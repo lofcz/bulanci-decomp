@@ -440,6 +440,51 @@ fn slots_belong_to_current_players_and_departure_cancels_pending_input() -> Resu
 }
 
 #[test]
+fn resync_and_frame_delivery_retire_inputs_owned_by_a_previous_occupant() -> Result<()> {
+    for same_profile in [true, false] {
+        let mut host = room(MatchConfig::default())?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let mut live = Predictor::new(host.snapshot())?;
+        let mut recovered = Predictor::new(host.snapshot())?;
+        for peer in [&mut live, &mut recovered] {
+            peer.set_local_player(1)?;
+            peer.predict(controls(7, 0))?;
+            peer.predict(controls(7, 1))?;
+            peer.predict(controls(8, 1))?;
+            peer.advance_to(6)?;
+        }
+        host.submit(controls(7, 0))?;
+        host.submit(controls(7, 1))?;
+        let mut replacement = host.roster()[1].clone();
+        if !same_profile {
+            replacement.name = "Replacement".into();
+        }
+        host.schedule(2, Command::Leave(1))?;
+        host.schedule(3, Command::Join(replacement))?;
+        live.receive(host.advance()?)?;
+        live.receive(host.advance()?)?;
+        recovered.sync(if same_profile {
+            host.sync_snapshot()
+        } else {
+            host.snapshot()
+        })?;
+        for peer in [&mut live, &mut recovered] {
+            assert_eq!(peer.local_player(), None);
+            assert_eq!(peer.next_input_tick(), 8);
+            peer.advance_to(7)?;
+        }
+        while host.tick() < 7 {
+            host.advance()?;
+        }
+        assert_eq!(host.frame(7).unwrap().inputs[0], controls(7, 0));
+        assert_eq!(live.snapshot(), host.snapshot());
+        assert_eq!(recovered.snapshot(), host.snapshot());
+    }
+    Ok(())
+}
+
+#[test]
 fn mismatched_engines_are_identified_before_parsing_game_state() -> Result<()> {
     let initial = room(MatchConfig::default())?.snapshot();
     assert_eq!(initial.config.simulation_id, SIMULATION_ID);

@@ -978,6 +978,9 @@ impl NetworkClient {
     }
 
     pub fn submit_predicted(&mut self, peer: &mut Predictor, frame: InputFrame) -> io::Result<()> {
+        if matches!(self.round_end, RoundEnd::Confirmed) {
+            return Ok(());
+        }
         let player = frame.player;
         if !self.playing
             || !self.slots.contains(&player)
@@ -1027,7 +1030,7 @@ impl NetworkClient {
         if !self.playing || !self.slots.contains(&input.player) {
             return Err(invalid("input slot is not owned by this connection"));
         }
-        if input.tick <= self.through {
+        if input.tick <= self.through || matches!(self.round_end, RoundEnd::Confirmed) {
             return Ok(());
         }
         if input.tick - self.through > MAX_INPUT_LEAD {
@@ -1157,11 +1160,14 @@ impl NetworkClient {
         self.send(Message::EndRound)
     }
 
-    fn confirm_round_end(&mut self) {
+    pub(crate) fn confirm_round_end(&mut self) {
         self.round_end = RoundEnd::Confirmed;
         self.pending_pause = None;
         self.pending_keys.clear();
         self.inputs.clear();
+        self.last_input_tick = self.through;
+        self.trim_input_at = None;
+        self.last_controls.fill(None);
     }
 
     pub fn send_bonus_key(&mut self, key: u8) -> io::Result<()> {

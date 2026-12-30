@@ -964,6 +964,16 @@ impl Inputs {
     fn at(&self, tick: u64) -> InputSlots {
         self.0.get(&tick).copied().unwrap_or_default()
     }
+
+    fn remove_player_from(&mut self, player: u8, tick: u64) {
+        self.0.retain(|&t, slots| {
+            if t < tick {
+                return true;
+            }
+            slots[player as usize] = None;
+            slots.iter().any(Option::is_some)
+        });
+    }
 }
 
 fn remember(history: &mut VecDeque<AuthoritativeFrame>, frame: AuthoritativeFrame) {
@@ -1147,9 +1157,7 @@ impl Authority {
             }
         }
         if let Some(id) = departing {
-            for (_, slots) in self.inputs.0.range_mut(tick..) {
-                slots[id as usize] = None;
-            }
+            self.inputs.remove_player_from(id, tick);
         }
         self.commands = schedule;
         Ok(())
@@ -1437,6 +1445,13 @@ impl Predictor {
         self.confirm_frames()
     }
 
+    fn release_player(&mut self, id: u8) {
+        if self.local_player == Some(id) {
+            self.local_player = None;
+        }
+        self.inputs.remove_player_from(id, self.confirmed_tick());
+    }
+
     fn confirm_frames(&mut self) -> Result<()> {
         let target = self.tick();
         let mut diverged = false;
@@ -1465,12 +1480,7 @@ impl Predictor {
                 .is_some_and(|hash| hash != frame.hash);
             for command in &frame.commands {
                 if let Command::Leave(id) = command {
-                    if self.local_player == Some(*id) {
-                        self.local_player = None;
-                    }
-                    for slots in self.inputs.0.values_mut() {
-                        slots[*id as usize] = None;
-                    }
+                    self.release_player(*id);
                 }
             }
             remember(&mut self.history, frame);
@@ -1519,14 +1529,16 @@ impl Predictor {
                 self.history = history;
             }
         }
-        self.confirmed = confirmed;
+        let previous = std::mem::replace(&mut self.confirmed, confirmed);
         self.buffered.retain(|&t, _| t > tick);
         self.inputs.0.retain(|&t, _| t > tick);
-        if self
-            .local_player
-            .is_some_and(|id| !self.confirmed.snapshot.roster.iter().any(|p| p.id == id))
-        {
-            self.local_player = None;
+        for owner in &previous.snapshot.roster {
+            if !self.confirmed.snapshot.roster.contains(owner)
+                || after(&self.history, through)
+                    .any(|frame| frame.commands.contains(&Command::Leave(owner.id)))
+            {
+                self.release_player(owner.id);
+            }
         }
         self.rewind(target)?;
         self.confirm_frames()

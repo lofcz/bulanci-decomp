@@ -7,7 +7,7 @@ use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::{LevelSource, LevelState};
 use bulanci_core::lockstep::{
     AuthoritativeFrame, Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry,
-    Snapshot, StateHash, MAX_PLAYERS, MAX_PREDICTION,
+    Snapshot, StateHash, MAX_PLAYERS,
 };
 use bulanci_core::replay::{Replay, ReplayPlayer, REPLAY_PART_TICKS};
 use bulanci_core::{FrameInputs, RoundMode, RoundRules, WorldState};
@@ -389,6 +389,9 @@ impl Session {
                 network.request_snapshot()?;
                 self.awaiting_snapshot = true;
             } else {
+                if peer.confirmed_snapshot().phase == Phase::Ended {
+                    network.confirm_round_end();
+                }
                 self.hud.record_network_scores(peer);
                 if let Some(replay) = &mut self.recording {
                     replay.record_confirmed(peer)?;
@@ -670,9 +673,7 @@ impl Session {
                     }
                 }
                 Timeline::Connected(peer) => {
-                    if peer.tick() - peer.confirmed_tick() >= MAX_PREDICTION
-                        || peer.phase() == Phase::Ended
-                    {
+                    if peer.confirmed_snapshot().phase == Phase::Ended {
                         break;
                     }
                     let endpoint = network
@@ -686,7 +687,11 @@ impl Session {
                     for frame in self.controls.frames(tick, input) {
                         endpoint.submit_predicted(peer, frame)?;
                     }
+                    let before = peer.tick();
                     peer.advance_to(tick)?;
+                    if peer.tick() == before {
+                        continue;
+                    }
                     self.hud.record_network_scores(peer);
                 }
                 Timeline::Playback(player) => {
@@ -733,6 +738,174 @@ mod tests {
             address: String::new(),
             room: String::new(),
             level: settings.level,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod prediction {
+        use super::*;
+        use crate::network::NetworkEvent;
+        use bulanci_core::lockstep::MAX_PREDICTION;
+        use bulanci_core::transport::{
+            receive, send, Message, Packet, CHUNK_BYTES, DATAGRAM_LIMIT,
+        };
+        use std::net::{Ipv4Addr, UdpSocket};
+
+        fn shot() -> InputFrame {
+            InputFrame {
+                tick: 2,
+                player: 0,
+                inputs: FrameInputs {
+                    shoot: true,
+                    ..FrameInputs::default()
+                },
+            }
+        }
+
+        fn score_match() -> Result<(Authority, Session, NetworkClient, UdpSocket)> {
+            let config = MatchConfig {
+                networked: true,
+                rules: RoundRules {
+                    mode: RoundMode::ScoreLimit,
+                    limit: 1,
+                    ..RoundRules::default()
+                },
+                ..MatchConfig::default()
+            };
+            let roster = (0..2)
+                .map(|id| RosterEntry {
+                    id,
+                    team: id,
+                    name: format!("P{id}"),
+                })
+                .collect();
+            let simulation = config.simulation()?;
+            let mut host = Authority::new(config, simulation, roster)?;
+            let initial = host.snapshot();
+            let mut game = Session::online(initial.clone(), &[0], &two_players().players[..1])?;
+            let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+            socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+            let mut client = NetworkClient::join(socket.local_addr()?, "P0")?;
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            let (n, to) = socket.recv_from(&mut bytes)?;
+            let Some(Packet::Direct { ticket, round, .. }) = Packet::decode(&bytes[..n]) else {
+                panic!("expected direct join");
+            };
+            socket.set_nonblocking(true)?;
+            let deliver = |message| {
+                send(
+                    &socket,
+                    to,
+                    &Packet::Direct {
+                        ticket,
+                        round,
+                        message,
+                    },
+                )
+            };
+            let encoded = initial.encode()?;
+            for (index, chunk) in encoded.chunks(CHUNK_BYTES).enumerate() {
+                deliver(Message::SnapshotChunk {
+                    id: 1,
+                    slot: 0,
+                    tick: 0,
+                    index: index as u32,
+                    count: encoded.len().div_ceil(CHUNK_BYTES) as u32,
+                    data: chunk.to_vec(),
+                })?;
+            }
+            host.schedule(1, Command::Start)?;
+            deliver(Message::Frame(host.advance()?))?;
+            for event in client.poll()? {
+                if let NetworkEvent::Frame(frame) = event {
+                    game.receive(frame, &mut client)?;
+                }
+            }
+            assert_eq!(game.confirmed(), (1, host.hash()));
+            Ok((host, game, client, socket))
+        }
+
+        #[test]
+        fn controls_reach_the_host_through_a_predicted_win_or_a_full_prediction_window(
+        ) -> Result<()> {
+            for predicted_win in [true, false] {
+                let (mut host, mut game, mut client, socket) = score_match()?;
+                let Timeline::Connected(peer) = &mut game.timeline else {
+                    unreachable!()
+                };
+                if predicted_win {
+                    peer.predict(shot())?;
+                }
+                for _ in 0..MAX_PREDICTION {
+                    peer.advance()?;
+                }
+                let stopped = peer.tick();
+                assert_eq!(peer.phase() == Phase::Ended, predicted_win);
+                assert_eq!(peer.confirmed_snapshot().phase, Phase::Playing);
+                let key = game.controls.keys[0][5];
+                let mut input = Input::default();
+                input.key(key, true);
+                input.key(key, false);
+                game.update(
+                    Duration::from_millis(17),
+                    Some(&input),
+                    Some(&mut client),
+                    false,
+                    |_| panic!("no simulation step should be repeated"),
+                )?;
+                let mut bytes = [0; DATAGRAM_LIMIT + 1];
+                while let Some((n, _)) = receive(&socket, &mut bytes)? {
+                    if let Some(Packet::Direct {
+                        message: Message::Inputs(inputs),
+                        ..
+                    }) = Packet::decode(&bytes[..n])
+                    {
+                        for input in inputs {
+                            host.submit(input)?;
+                        }
+                    }
+                }
+                while host.tick() < stopped {
+                    game.receive(host.advance()?, &mut client)?;
+                }
+                let Timeline::Connected(peer) = &mut game.timeline else {
+                    unreachable!()
+                };
+                assert_eq!(peer.phase(), Phase::Playing);
+                assert_eq!(peer.rollbacks() > 0, predicted_win);
+                peer.advance_to(stopped + 1)?;
+                let frame = host.advance()?;
+                assert!(frame.inputs[0].inputs.next_weapon);
+                assert_eq!(peer.hash(), frame.hash);
+                game.receive(frame, &mut client)?;
+                host.schedule(host.tick() + 1, Command::End)?;
+                game.receive(host.advance()?, &mut client)?;
+                assert_eq!(game.take_recording().unwrap().verify()?, host.snapshot());
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn confirmed_score_limit_closes_the_input_queue_without_an_end_command() -> Result<()> {
+            let (mut host, mut game, mut client, _socket) = score_match()?;
+            let pending = InputFrame {
+                tick: TICK_RATE + 1,
+                ..shot()
+            };
+            client.submit(pending.clone())?;
+            host.submit(shot())?;
+            while host.phase() != Phase::Ended && host.tick() < TICK_RATE {
+                let frame = host.advance()?;
+                assert!(!frame.commands.contains(&Command::End));
+                game.receive(frame, &mut client)?;
+            }
+            assert!(game.complete());
+            client.submit(pending)?;
+            let delay = host.config().input_delay;
+            assert_eq!(client.next_input_tick(host.tick(), delay), None);
+            assert_eq!(client.stats().unwrap().input_delay, delay);
+            assert_eq!(game.take_recording().unwrap().verify()?, host.snapshot());
+            Ok(())
         }
     }
 
