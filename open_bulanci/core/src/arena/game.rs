@@ -26,7 +26,7 @@ impl FromStr for Mode {
 }
 
 pub fn map_id(label: &str) -> Result<u8> {
-    if let Some(id) = ["mill", "grove", "fair"]
+    if let Some(id) = ["mill", "grove", "fair", "castle"]
         .iter()
         .position(|name| label.eq_ignore_ascii_case(name))
     {

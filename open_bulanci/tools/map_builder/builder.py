@@ -37,6 +37,8 @@ def plane(brush, x, y):
 
 
 class Arena:
+    supply_count = 24
+
     def __init__(self, number, name, theme, ground, width, height):
         self.number = number
         self.name = name
@@ -220,8 +222,7 @@ class Arena:
         zones, portals = navigation(floors, adjacent)
         routes = first_hops(zones, portals)
         occupied = self.sites + self.flags + self.spawns[0] + self.spawns[1]
-        count = 128 if self.theme == "Grove" else 24
-        self.loot += self.positions(floors, count - len(self.loot), occupied + self.loot, 111)
+        self.loot += self.positions(floors, self.supply_count - len(self.loot), occupied + self.loot, 111)
         drops = self.landings(floors, occupied)
         data = dict(
             id=self.number, name=self.name, theme=self.theme, ground=self.ground,

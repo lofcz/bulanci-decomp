@@ -8,6 +8,7 @@ mod collision;
 mod navigation;
 #[cfg(test)]
 mod tests;
+mod visibility;
 
 pub use acoustics::Acoustics;
 use navigation::{Area, Portal};
@@ -16,6 +17,7 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../../../assets/arenas/mill.arena"),
     include_bytes!("../../../assets/arenas/grove.arena"),
     include_bytes!("../../../assets/arenas/fair.arena"),
+    include_bytes!("../../../assets/arenas/castle.arena"),
 ];
 const ARCHIVE: &[u8] = b"OBAR\x01\0";
 
@@ -29,6 +31,7 @@ pub enum Theme {
     Mill,
     Grove,
     Fair,
+    Castle,
 }
 
 #[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq, Hash)]
@@ -61,6 +64,8 @@ pub enum PropKind {
     Spool,
     Pillow,
     Banner,
+    Crown,
+    Tower,
 }
 
 #[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq)]
@@ -138,6 +143,8 @@ pub struct Map {
     portals: Vec<Portal>,
     #[serde(skip)]
     sectors: Vec<Sector>,
+    #[serde(skip)]
+    visibility: visibility::Visibility,
 }
 
 impl Map {
@@ -166,6 +173,7 @@ impl Map {
     }
 
     fn prepare(&mut self) {
+        self.visibility = visibility::Visibility::load(self.id, self.areas.len());
         let width = self.width / SECTOR;
         let height = self.height / SECTOR;
         self.sectors = vec![Sector::default(); (width * height) as usize];

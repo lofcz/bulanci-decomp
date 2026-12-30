@@ -28,6 +28,8 @@ def shielded(cover, x, y, u, v):
 
 
 class Grove(Arena):
+    supply_count = 128
+
     def landings(self, floors, occupied):
         cover = set()
         clear = {

@@ -1,10 +1,11 @@
 use super::*;
 use std::collections::HashSet;
 
-fn walk_route(map: &Map, from: Point, to: Point) {
+fn walk_route(map: &Map, from: Point, to: Point) -> i64 {
     let waypoints = map.route(from, to);
     assert_eq!(waypoints.last(), Some(&to));
     let mut at = from;
+    let mut length = 0;
     for &next in &waypoints {
         let reached = map.walk(at, next.x - at.x, next.y - at.y);
         assert_eq!(
@@ -14,8 +15,10 @@ fn walk_route(map: &Map, from: Point, to: Point) {
         );
         assert_eq!(reached.z, map.support(reached));
         assert!(map.fits(reached));
+        length += at.distance_squared(next).isqrt();
         at = reached;
     }
+    length
 }
 
 #[test]
@@ -130,6 +133,47 @@ fn both_floors_at_the_mill_crossing_work_independently() {
 }
 
 #[test]
+fn castle_crossing_has_three_interconnected_but_separately_exposed_lanes() {
+    let map = Map::get(super::super::map_id("castle").unwrap());
+    let at = |x, y, z| Point::new(x * 32 + 16, y * 32 + 16, z);
+    let decks = [0, 64, 128].map(|z| at(45, 37, z));
+    for &from in &decks {
+        assert!(map.fits(from));
+        assert_eq!(map.support(from), from.z);
+        for &to in &decks {
+            if from != to {
+                walk_route(map, from, to);
+                let eye = Point::new(0, 0, HEIGHT / 2);
+                assert!(!map.clear(from + eye, to + eye));
+            }
+        }
+    }
+    for (from, to) in [
+        (at(45, 19, 16), at(45, 56, 16)),
+        (at(29, 37, 80), at(66, 37, 80)),
+        (at(45, 19, 144), at(45, 56, 144)),
+    ] {
+        assert!(map.clear(from, to) && map.clear(to, from));
+    }
+}
+
+#[test]
+fn castle_defenders_can_reach_either_site_before_attackers_and_rotate() {
+    let map = Map::get(super::super::map_id("Peřinový hrad").unwrap());
+    assert_eq!(map.theme, Theme::Castle);
+    let [throne, cellar] = map.sites;
+    assert!(throne.z > cellar.z);
+    for site in map.sites {
+        let run = |&spawn| walk_route(map, spawn, site);
+        let first_attacker = map.spawns[0].iter().map(run).min().unwrap();
+        let last_defender = map.spawns[1].iter().map(run).max().unwrap();
+        assert!(last_defender < first_attacker);
+    }
+    walk_route(map, throne, cellar);
+    walk_route(map, cellar, throne);
+}
+
+#[test]
 fn all_ramp_directions_share_surface_and_trace_geometry() {
     for id in 0..MAP_COUNT {
         let map = Map::get(id);
@@ -222,17 +266,12 @@ fn cross_map_runs_do_not_detour_along_the_outer_walls() {
         for side in 0..2 {
             let goal = map.flags[1 - side];
             for &start in map.spawns[side].iter().chain([&map.flags[side]]) {
-                let mut length = 0;
-                let mut previous = start;
-                let path = map.route(start, goal);
-                for &waypoint in &path {
-                    length += previous.distance_squared(waypoint).isqrt();
-                    previous = waypoint;
-                }
+                let length = walk_route(map, start, goal);
                 assert!(
                     length * 2 < start.distance_squared(goal).isqrt() * 3,
-                    "{} detour from {start:?} to {goal:?} via {path:?}",
-                    map.name
+                    "{} detour from {start:?} to {goal:?} via {:?}",
+                    map.name,
+                    map.route(start, goal)
                 );
             }
         }
