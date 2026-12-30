@@ -198,6 +198,15 @@ impl EngineSimulation {
         clear
     }
 
+    pub(super) fn retest_bot_targets(&mut self) {
+        for i in (0..self.state.players.len()).rev() {
+            let bot = &self.state.players[i];
+            if bot.is_bot() && bot.is_alive {
+                self.refresh_aim_zones(i);
+            }
+        }
+    }
+
     fn refresh_aim_zones(&mut self, i: usize) {
         let current = self.aim_zones(i);
         let previous = std::mem::replace(&mut self.state.players[i].bot.aim_zones, current);

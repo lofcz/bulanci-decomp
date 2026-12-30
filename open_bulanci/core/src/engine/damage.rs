@@ -188,6 +188,9 @@ impl EngineSimulation {
             self.arm_bot_timers(id);
         }
         self.collect_items(index);
+        if !self.state.players[index].is_bot() {
+            self.retest_bot_targets();
+        }
         self.state.events.push(GameEvent::Respawn { player: id });
         true
     }

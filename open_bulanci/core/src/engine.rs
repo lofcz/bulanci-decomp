@@ -129,9 +129,6 @@ impl EngineSimulation {
             next_event: 0,
             callback: &mut callback,
         };
-        let before = self.clock_ms;
-        self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
-        self.state.tick += 1;
         for (id, message) in std::mem::take(&mut self.posted) {
             match message {
                 ActorMessage::WeaponEmpty => self.equip_best_available(id),
@@ -143,9 +140,13 @@ impl EngineSimulation {
                 }
             }
         }
+        let before = self.clock_ms;
+        self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
+        self.state.tick += 1;
         self.advance_deaths();
         self.advance_teleports();
         self.update_items();
+        self.advance_bullets(&mut hits)?;
         for index in 0..self.state.players.len() {
             self.advance_weapon(index);
             hits.dispatch(self)?;
@@ -165,7 +166,6 @@ impl EngineSimulation {
         }
         self.advance_mines();
         self.advance_explosions(&mut hits)?;
-        self.advance_bullets(&mut hits)?;
         self.check_round(before);
         let mut expired = Vec::new();
         for timer in &mut self.state.timers {

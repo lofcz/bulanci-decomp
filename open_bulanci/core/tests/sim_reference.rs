@@ -4,6 +4,9 @@ use bulanci_core::levels::{LevelRuntime, LevelState};
 use bulanci_core::{FrameInputs, GameEvent, Position, RoundRules, Weapon, DOWN, LEFT, RIGHT, UP};
 
 const FIRE: u8 = 4;
+const TRAINING_INPUT: &[u8] = &[
+    UP, UP, LEFT, FIRE, UP, FIRE, RIGHT, FIRE, DOWN, FIRE, LEFT, FIRE, FIRE, FIRE, UP,
+];
 
 struct Training {
     sim: EngineSimulation,
@@ -17,6 +20,7 @@ impl Training {
         sim.add_player(0, 0, 124, 235);
         sim.start_round(RoundRules::training(), 7240);
         let (runtime, level) = LevelRuntime::load(65856, 7240, &mut sim)?;
+        sim.advance_level_intro(7380);
         Ok(Self {
             sim,
             runtime,
@@ -42,11 +46,38 @@ impl Training {
 }
 
 #[test]
+fn training_resolves_in_flight_hits_before_movement_and_retests_aim_on_respawn() -> Result<()> {
+    let mut game = Training::new()?;
+    for tick in 1..=1645 {
+        game.poll(tick - 1, TRAINING_INPUT)?;
+        let sim = &game.sim;
+        let events = &sim.state.events;
+        match tick {
+            987 => assert_eq!(sim.player(127).unwrap().bot.teleport_ms, 24720),
+            1236 => assert!(events.contains(&GameEvent::Teleport { player: 127 })),
+            1244 => {
+                let player = sim.player(0).unwrap();
+                assert!(!player.is_alive);
+                assert_eq!(player.bounds().origin(), Position::new(578, 346));
+            }
+            1625 => {
+                assert!(events.contains(&GameEvent::Respawn { player: 0 }));
+                assert!(events.contains(&GameEvent::Fired {
+                    player: 126,
+                    weapon: Weapon::Pistol,
+                }));
+            }
+            1634 => assert!(events.contains(&GameEvent::Teleport { player: 126 })),
+            1645 => assert!(events.contains(&GameEvent::Teleport { player: 125 })),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn burst_rocket_and_mine_markers_match_recorded_facing_origins_and_depletion() -> Result<()> {
     let mut game = Training::new()?;
-    let actions = [
-        UP, UP, LEFT, FIRE, UP, FIRE, RIGHT, FIRE, DOWN, FIRE, LEFT, FIRE, FIRE, FIRE, UP,
-    ];
     let mut markers = Vec::new();
     let mut depleted = Vec::new();
     for poll in 0..450 {
@@ -59,7 +90,7 @@ fn burst_rocket_and_mine_markers_match_recorded_facing_origins_and_depletion() -
         }
         let weapon = sim.player(0).unwrap().weapon;
         let first = sim.state.next_bullet_id;
-        game.poll(poll, &actions)?;
+        game.poll(poll, TRAINING_INPUT)?;
         let sim = &game.sim;
         let actor = sim.player(0).unwrap();
         if poll == 399 {
