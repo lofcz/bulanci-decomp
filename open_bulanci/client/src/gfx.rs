@@ -109,12 +109,12 @@ impl Texture {
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub(crate) struct Quad {
-    origin: [f32; 2],
-    across: [f32; 2],
-    down: [f32; 2],
+    pub(crate) origin: [f32; 2],
+    pub(crate) across: [f32; 2],
+    pub(crate) down: [f32; 2],
     region: [f32; 4],
-    tint: Color,
-    circle: u32,
+    pub(crate) tint: Color,
+    shape: u32,
 }
 
 pub(crate) struct Batch {
@@ -175,7 +175,7 @@ impl Canvas {
                 down: [0., dest.height],
                 region: [src.x, src.y, src.width, src.height],
                 tint,
-                circle: 0,
+                shape: 0,
             },
         );
     }
@@ -196,7 +196,7 @@ impl Canvas {
                 down,
                 region: [0., 0., 1., 1.],
                 tint,
-                circle: circle as u32,
+                shape: if circle { 2 } else { 1 },
             },
         );
     }

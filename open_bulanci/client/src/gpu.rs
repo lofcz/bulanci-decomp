@@ -10,6 +10,134 @@ const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
 struct SpriteSheet {
     image: Weak<Image>,
     binding: gpu::BindGroup,
+    translucent: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    left: u32,
+    top: u32,
+    right: u32,
+    bottom: u32,
+}
+
+impl Bounds {
+    fn visible(quad: &Quad) -> Option<Self> {
+        let axis = |index: usize, limit: u32| {
+            let origin = quad.origin[index];
+            let a = quad.across[index];
+            let b = quad.down[index];
+            let from = (origin + a.min(0.) + b.min(0.)).floor() as u32;
+            let to = (origin + a.max(0.) + b.max(0.)).ceil() as u32;
+            (from, to.min(limit))
+        };
+        let (left, right) = axis(0, WIDTH);
+        let (top, bottom) = axis(1, HEIGHT);
+        (left < right && top < bottom).then_some(Self {
+            left,
+            top,
+            right,
+            bottom,
+        })
+    }
+
+    fn overlaps(&self, other: Self) -> bool {
+        self.left < other.right
+            && other.left < self.right
+            && self.top < other.bottom
+            && other.top < self.bottom
+    }
+
+    fn include(&mut self, other: Self) {
+        self.left = self.left.min(other.left);
+        self.top = self.top.min(other.top);
+        self.right = self.right.max(other.right);
+        self.bottom = self.bottom.max(other.bottom);
+    }
+
+    fn copy(&self, encoder: &mut gpu::CommandEncoder, from: &gpu::Texture, to: &gpu::Texture) {
+        let mut src = from.as_image_copy();
+        let mut dst = to.as_image_copy();
+        src.origin = gpu::Origin3d {
+            x: self.left,
+            y: self.top,
+            z: 0,
+        };
+        dst.origin = src.origin;
+        encoder.copy_texture_to_texture(
+            src,
+            dst,
+            gpu::Extent3d {
+                width: self.right - self.left,
+                height: self.bottom - self.top,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+}
+
+#[derive(Default)]
+struct Layer {
+    draws: Vec<(usize, std::ops::Range<u32>)>,
+    background: Option<Bounds>,
+}
+
+#[derive(Default)]
+struct DrawPlan {
+    layers: Vec<Layer>,
+    writes: Vec<(Bounds, usize)>,
+}
+
+impl DrawPlan {
+    fn prepare(&mut self, canvas: &Canvas, sheets: &HashMap<usize, SpriteSheet>) {
+        for layer in &mut self.layers {
+            layer.draws.clear();
+            layer.background = None;
+        }
+        self.writes.clear();
+        let mut count = 1;
+        if self.layers.is_empty() {
+            self.layers.push(Layer::default());
+        }
+        for batch in &canvas.batches {
+            let key = batch.texture.key();
+            let masked = sheets[&key].translucent;
+            for index in batch.range.clone() {
+                let quad = &canvas.quads[index as usize];
+                let Some(area) = Bounds::visible(quad) else {
+                    continue;
+                };
+                let blend = masked || quad.tint.a < 255;
+                let prior = self
+                    .writes
+                    .iter()
+                    .filter(|(rect, _)| rect.overlaps(area))
+                    .map(|&(_, depth)| depth)
+                    .max()
+                    .unwrap_or(0);
+                let depth = prior + usize::from(blend);
+                if depth > 0 {
+                    self.writes.push((area, depth));
+                }
+                if self.layers.len() <= depth {
+                    self.layers.push(Layer::default());
+                }
+                count = count.max(depth + 1);
+                let layer = &mut self.layers[depth];
+                if blend {
+                    layer.background.get_or_insert(area).include(area);
+                }
+                if let Some((sheet, range)) = layer.draws.last_mut() {
+                    if *sheet == key && range.end == index {
+                        range.end += 1;
+                        continue;
+                    }
+                }
+                layer.draws.push((key, index..index + 1));
+            }
+        }
+        self.layers.truncate(count);
+    }
 }
 
 struct Display {
@@ -30,6 +158,9 @@ pub struct Renderer {
     instance_buffer: gpu::Buffer,
     logical: gpu::Texture,
     target: gpu::TextureView,
+    background: gpu::Texture,
+    background_binding: gpu::BindGroup,
+    plan: DrawPlan,
     display: Option<Display>,
 }
 
@@ -58,10 +189,11 @@ fn bind(
     device: &gpu::Device,
     pipeline: &gpu::RenderPipeline,
     view: &gpu::TextureView,
+    group: u32,
 ) -> gpu::BindGroup {
     device.create_bind_group(&gpu::BindGroupDescriptor {
         label: Some("Sprite sheet"),
-        layout: &pipeline.get_bind_group_layout(0),
+        layout: &pipeline.get_bind_group_layout(group),
         entries: &[gpu::BindGroupEntry {
             binding: 0,
             resource: gpu::BindingResource::TextureView(view),
@@ -106,7 +238,7 @@ fn pipeline(
             compilation_options: Default::default(),
             targets: &[Some(gpu::ColorTargetState {
                 format: surface.unwrap_or(FORMAT),
-                blend: surface.is_none().then_some(gpu::BlendState::ALPHA_BLENDING),
+                blend: None,
                 write_mask: gpu::ColorWrites::ALL,
             })],
         }),
@@ -161,8 +293,13 @@ impl Display {
 
 impl Renderer {
     pub async fn new(window: Option<Arc<Window>>) -> Result<Self> {
-        let instance =
-            gpu::Instance::new(gpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let descriptor = match &window {
+            Some(window) => {
+                gpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(window.clone()))
+            }
+            None => gpu::InstanceDescriptor::new_without_display_handle_from_env(),
+        };
+        let instance = gpu::Instance::new(descriptor);
         let surface = window
             .as_ref()
             .map(|w| instance.create_surface(w.clone()))
@@ -194,6 +331,15 @@ impl Renderer {
         desc.usage |= gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::COPY_SRC;
         let logical = device.create_texture(&desc);
         let target = logical.create_view(&Default::default());
+        let mut desc = image_descriptor(WIDTH, HEIGHT, "Sprite background");
+        desc.usage |= gpu::TextureUsages::COPY_DST;
+        let background = device.create_texture(&desc);
+        let background_binding = bind(
+            &device,
+            &sprites,
+            &background.create_view(&Default::default()),
+            1,
+        );
         let display = if let (Some(surface), Some(window)) = (surface, window) {
             let size = window.inner_size();
             let mut config = surface
@@ -209,7 +355,7 @@ impl Renderer {
             }
             config.present_mode = gpu::PresentMode::AutoVsync;
             let pipeline = pipeline(&device, &module, Some(config.format));
-            let binding = bind(&device, &pipeline, &target);
+            let binding = bind(&device, &pipeline, &target, 0);
             Some(Display {
                 instance,
                 window,
@@ -231,6 +377,9 @@ impl Renderer {
             instance_buffer,
             logical,
             target,
+            background,
+            background_binding,
+            plan: DrawPlan::default(),
             display,
         })
     }
@@ -255,10 +404,16 @@ impl Renderer {
                 &self.device,
                 &self.sprites,
                 &sheet.create_view(&Default::default()),
+                0,
             );
             slot.insert(SpriteSheet {
                 image: Arc::downgrade(&texture.0),
                 binding,
+                translucent: texture
+                    .0
+                    .rgba
+                    .chunks_exact(4)
+                    .any(|p| p[3] != 0 && p[3] != 255),
             });
         }
         Ok(())
@@ -287,18 +442,23 @@ impl Renderer {
             self.queue.write_buffer(&self.instance_buffer, 0, bytes);
         }
         let mut commands = self.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = pass(&mut commands, &self.target);
+        self.plan.prepare(canvas, &self.sheets);
+        for layer in &self.plan.layers {
+            if let Some(area) = layer.background {
+                area.copy(&mut commands, &self.logical, &self.background);
+            }
+            let mut pass = pass(&mut commands, &self.target, layer.background.is_none());
             pass.set_pipeline(&self.sprites);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
-            for batch in &canvas.batches {
-                pass.set_bind_group(0, &self.sheets[&batch.texture.key()].binding, &[]);
-                pass.draw(0..4, batch.range.clone());
+            pass.set_bind_group(1, &self.background_binding, &[]);
+            for (key, range) in &layer.draws {
+                pass.set_bind_group(0, &self.sheets[key].binding, &[]);
+                pass.draw(0..4, range.clone());
             }
         }
         if let (Some(frame), Some(display)) = (frame.as_ref(), self.display.as_ref()) {
             let backbuffer = frame.texture.create_view(&Default::default());
-            let mut pass = pass(&mut commands, &backbuffer);
+            let mut pass = pass(&mut commands, &backbuffer, true);
             let area = Rect::viewport(display.config.width, display.config.height);
             pass.set_viewport(area.x, area.y, area.width, area.height, 0.0, 1.0);
             pass.set_pipeline(&display.pipeline);
@@ -355,14 +515,22 @@ impl Renderer {
     }
 }
 
-fn pass<'a>(encoder: &'a mut gpu::CommandEncoder, view: &gpu::TextureView) -> gpu::RenderPass<'a> {
+fn pass<'a>(
+    encoder: &'a mut gpu::CommandEncoder,
+    view: &gpu::TextureView,
+    clear: bool,
+) -> gpu::RenderPass<'a> {
     encoder.begin_render_pass(&gpu::RenderPassDescriptor {
         color_attachments: &[Some(gpu::RenderPassColorAttachment {
             view,
             resolve_target: None,
             depth_slice: None,
             ops: gpu::Operations {
-                load: gpu::LoadOp::Clear(gpu::Color::BLACK),
+                load: if clear {
+                    gpu::LoadOp::Clear(gpu::Color::BLACK)
+                } else {
+                    gpu::LoadOp::Load
+                },
                 store: gpu::StoreOp::Store,
             },
         })],
@@ -394,7 +562,7 @@ mod tests {
         assert_eq!(pixels[(0, 4)].0, [0, 200, 100, 255]);
         assert_eq!(pixels[(23, 35)].0, [0, 200, 100, 255]);
         assert_eq!(pixels[(24, 35)].0, [0, 0, 0, 255]);
-        assert_eq!(pixels[(15, 15)].0, [100, 100, 50, 255]);
+        assert_eq!(pixels[(15, 15)].0, [101, 99, 47, 255]);
         assert_eq!(pixels[(770, 570)].0, [255; 4]);
         assert_eq!(pixels[(760, 560)].0, [0, 0, 0, 255]);
         let sprite_key = sheet.key();
@@ -407,5 +575,63 @@ mod tests {
         renderer.draw(&Canvas::new()).unwrap();
         assert!(renderer.sheets.is_empty());
         assert_eq!(renderer.capture().unwrap()[(15, 15)].0, [0, 0, 0, 255]);
+    }
+
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
+    fn overlapping_masks_use_current_rgb565_destination_and_subtractive_opacity() {
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None)).unwrap();
+        let mut canvas = Canvas::new();
+        let base = [33, 201, 88];
+        let src = [217, 14, 143];
+        let ramp = Texture::from_rgba(
+            256,
+            1,
+            (0..=255)
+                .flat_map(|alpha| [src[0], src[1], src[2], alpha])
+                .collect(),
+        )
+        .unwrap();
+        canvas.draw_rectangle(0, 0, 512, 3, Color::new(base[0], base[1], base[2], 255));
+        for y in 0..3 {
+            canvas.sprite(&ramp, None, Rect::new(0., y as f32, 256., 1.), Color::WHITE);
+        }
+        canvas.sprite(
+            &ramp,
+            None,
+            Rect::new(0., 1., 256., 1.),
+            Color::new(255, 255, 255, 191),
+        );
+        canvas.draw_rectangle(0, 2, 256, 1, Color::new(10, 115, 254, 163));
+        renderer.draw(&canvas).unwrap();
+        let pixels = renderer.capture().unwrap();
+        for x in 0..=255 {
+            for channel in 0..3 {
+                let mask = [248, 252, 248][channel];
+                let dst = i32::from(base[channel]) & mask;
+                let fg = i32::from(src[channel]);
+                let first = if x == 0 {
+                    i32::from(base[channel])
+                } else {
+                    dst + (fg - dst) * x / 255
+                };
+                let dst = first & mask;
+                let alpha = (x - 64).max(0);
+                let second = if alpha == 0 {
+                    first
+                } else {
+                    dst + (fg - dst) * alpha / 255
+                };
+                let fill = [10, 115, 254][channel];
+                let solid = fill + (dst - fill) * (255 - 163) / 255;
+                for (y, expected) in [first, second, solid].into_iter().enumerate() {
+                    assert_eq!(
+                        i32::from(pixels[(x as u32, y as u32)][channel]),
+                        expected,
+                        "channel {channel}, alpha {x}, row {y}"
+                    );
+                }
+            }
+        }
     }
 }
