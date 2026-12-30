@@ -597,9 +597,13 @@ impl Link {
     }
 
     pub fn packet(&self, now: Instant, message: Message) -> (SocketAddr, Packet) {
+        self.packet_on(self.route(now), message)
+    }
+
+    fn packet_on(&self, route: Route, message: Message) -> (SocketAddr, Packet) {
         let ticket = self.ticket;
         let round = self.round;
-        if let Some(broker) = self.broker.filter(|_| self.route(now) == Route::Relay) {
+        if let Some(broker) = self.broker.filter(|_| route == Route::Relay) {
             (
                 broker,
                 Packet::Relay {

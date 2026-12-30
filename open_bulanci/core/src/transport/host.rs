@@ -27,6 +27,8 @@ struct Transfer {
     next: usize,
     in_flight: VecDeque<(usize, Instant)>,
     progress: Instant,
+    relay: bool,
+    switch_after: Instant,
 }
 
 impl Transfer {
@@ -48,6 +50,8 @@ impl Transfer {
             next: 0,
             in_flight: VecDeque::with_capacity(chunks.min(TRANSFER_WINDOW)),
             progress: now,
+            relay: false,
+            switch_after: now + DIRECT_TIMEOUT,
         })
     }
 
@@ -55,6 +59,7 @@ impl Transfer {
         if let Some(position) = self.in_flight.iter().position(|&(id, _)| id == index) {
             self.in_flight.remove(position);
             self.progress = now;
+            self.switch_after = now + DIRECT_TIMEOUT;
         }
         self.next == self.count && self.in_flight.is_empty()
     }
@@ -77,6 +82,26 @@ impl Transfer {
         Some(index)
     }
 
+    fn route(&mut self, link: &Link, now: Instant) -> Route {
+        let route = link.route(now);
+        if route != Route::Direct || link.broker.is_none() {
+            self.relay = false;
+            self.switch_after = now + DIRECT_TIMEOUT;
+            return route;
+        }
+        if self.in_flight.is_empty() {
+            self.switch_after = now + DIRECT_TIMEOUT;
+        } else if now >= self.switch_after {
+            self.relay = !self.relay;
+            self.switch_after = now + DIRECT_TIMEOUT;
+        }
+        if self.relay {
+            Route::Relay
+        } else {
+            Route::Direct
+        }
+    }
+
     fn send_pending(
         &mut self,
         socket: &UdpSocket,
@@ -84,6 +109,7 @@ impl Transfer {
         slot: u8,
         now: Instant,
     ) -> io::Result<()> {
+        let route = self.route(link, now);
         while let Some(index) = self.next_chunk(now) {
             let begin = index * CHUNK_BYTES;
             let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
@@ -107,7 +133,7 @@ impl Transfer {
                     data,
                 }
             };
-            let (to, packet) = link.packet(now, message);
+            let (to, packet) = link.packet_on(route, message);
             send(socket, to, &packet)?;
         }
         Ok(())
@@ -1602,6 +1628,37 @@ mod tests {
             .unwrap();
         assert_eq!(receive_indices(&peer, false, 1), [2]);
         assert!(transfer.acknowledge(2, fallback + RETRY));
+    }
+
+    #[test]
+    fn stalled_payloads_retry_both_paths_without_extending_the_transfer_timeout() {
+        let start = Instant::now();
+        let endpoint = SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT));
+        let broker = SocketAddr::from((Ipv4Addr::LOCALHOST, BROKER_PORT));
+        let mut link = Link::new(random_token().unwrap(), Some(endpoint), Some(broker), start);
+        let mut transfer = Transfer::new(1, 0, vec![0; CHUNK_BYTES].into(), start).unwrap();
+        for (now, expected) in [
+            (start, Route::Direct),
+            (start + DIRECT_TIMEOUT, Route::Relay),
+            (start + DIRECT_TIMEOUT * 2, Route::Direct),
+        ] {
+            let (
+                _,
+                Packet::Direct {
+                    message: Message::Probe(id),
+                    ..
+                },
+            ) = link.probe(now).unwrap()
+            else {
+                panic!("expected direct probe")
+            };
+            link.observe(now, &Message::ProbeAck(id), false);
+            assert_eq!(link.route(now), Route::Direct);
+            assert_eq!(transfer.route(&link, now), expected);
+            assert_eq!(pending(&mut transfer, now), [0]);
+            assert_eq!(transfer.progress, start);
+        }
+        assert!(transfer.acknowledge(0, start + DIRECT_TIMEOUT * 2));
     }
 
     #[test]

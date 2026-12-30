@@ -2778,6 +2778,108 @@ fn a_rebound_guest_relays_until_the_new_direct_path_is_confirmed() {
 }
 
 #[test]
+fn large_transfers_use_the_broker_while_small_packets_keep_playing_directly() {
+    use bulanci_core::transport::CHUNK_BYTES;
+
+    let mut broker = Broker::bind(local()).unwrap();
+    let mut host_gateway = PacketProxy::new(broker.local_addr().unwrap());
+    let mut guest_gateway = PacketProxy::new(broker.local_addr().unwrap());
+    let path = UdpSocket::bind(local()).unwrap();
+    path.set_nonblocking(true).unwrap();
+    let direct = path.local_addr().unwrap();
+    let source = community_level("Courtyard");
+    let mut host = Player::new(
+        NetworkClient::broker_host_source(
+            host_gateway.addr(),
+            "transfer",
+            &[LocalPlayer::new("Host")],
+            MatchConfig::for_source(&source).unwrap(),
+            source.clone(),
+        ).unwrap(),
+    );
+    let mut guest = Player::new(
+        NetworkClient::broker_join(guest_gateway.addr(), "transfer", "Guest").unwrap(),
+    );
+    guest.client.require_source(&source).unwrap();
+    let mut blocked = [false; 2];
+    let mut relayed = [false; 2];
+    let mut lost_retry = false;
+    let mut shot = None;
+    let mut requested = false;
+    let mut live_frame = 0;
+    wait(|| {
+        for gateway in [&mut host_gateway, &mut guest_gateway] {
+            gateway.forward(|packet| {
+                match packet {
+                    Packet::Offer { peer, .. } => *peer = Some(direct),
+                    Packet::Relay { message: Message::SnapshotChunk { index, .. }, .. } => {
+                        relayed[0] = true;
+                        if *index == 0 && !lost_retry {
+                            lost_retry = true;
+                            return false;
+                        }
+                    }
+                    Packet::Relay { message: Message::ReplayChunk { .. }, .. } => relayed[1] = true,
+                    _ => {}
+                }
+                true
+            });
+        }
+        broker.poll().unwrap();
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, from)) = receive(&path, &mut bytes).unwrap() {
+            let Packet::Direct { message, .. } = Packet::decode(&bytes[..n]).unwrap() else {
+                panic!("unexpected direct packet");
+            };
+            match message {
+                Message::SnapshotChunk { .. } if n > CHUNK_BYTES => {
+                    blocked[0] = true;
+                    continue;
+                }
+                Message::ReplayChunk { .. } if n > CHUNK_BYTES => {
+                    blocked[1] = true;
+                    continue;
+                }
+                Message::Frame(frame) => live_frame = frame.tick,
+                _ => {}
+            }
+            let to = if Some(from) == host_gateway.other {
+                guest_gateway.other.unwrap()
+            } else {
+                assert_eq!(Some(from), guest_gateway.other);
+                host_gateway.other.unwrap()
+            };
+            path.send_to(&bytes[..n], to).unwrap();
+        }
+        host.poll();
+        guest.poll();
+        assert!(host.closed.is_none() && guest.closed.is_none());
+        if shot.is_none() && guest.tick() > 0 {
+            assert_eq!(guest.client.route(), Some(Route::Direct));
+            let tick = host.tick().max(guest.tick()) + 8;
+            guest.client.submit(input(1, tick)).unwrap();
+            shot = Some(tick);
+        }
+        if !requested && shot.is_some_and(|tick| guest.tick() >= tick) {
+            guest.client.request_replay().unwrap();
+            requested = true;
+        }
+        !guest.history.is_empty()
+    });
+    assert_eq!(blocked, [true; 2]);
+    assert_eq!(relayed, [true; 2]);
+    assert!(lost_retry);
+    assert_eq!(guest.client.route(), Some(Route::Direct));
+    assert_eq!(guest.initial, host.initial);
+    let tick = shot.unwrap();
+    assert_eq!(guest.frames[tick as usize - 1].inputs[1], input(1, tick));
+    let replay = &guest.history[0];
+    assert!(live_frame > replay.last_tick());
+    assert_eq!(recorded_frames(replay), host.frames[..replay.len()]);
+    assert_eq!(replay.verify().unwrap().hash, guest.frames[replay.len() - 1].hash);
+}
+
+#[test]
 fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restarting() {
     let mut broker = Broker::bind(local()).unwrap();
     let mut host_gateway = PacketProxy::new(broker.local_addr().unwrap());
