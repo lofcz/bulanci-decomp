@@ -21,12 +21,13 @@ pub(super) enum Field {
     Room,
     Name(usize),
     Limit,
+    Search,
 }
 
 impl Field {
     pub fn accepts(self, c: char) -> bool {
         match self {
-            Self::Name(_) => !c.is_control(),
+            Self::Name(_) | Self::Search => !c.is_control(),
             Self::Limit => c.is_ascii_digit(),
             Self::Address | Self::Broker => c.is_ascii_alphanumeric() || ".:-[]".contains(c),
             Self::Room => c.is_ascii_alphanumeric() || "-_".contains(c),
@@ -35,7 +36,7 @@ impl Field {
 
     pub fn max_len(self) -> usize {
         match self {
-            Self::Name(_) => 40,
+            Self::Name(_) | Self::Search => 40,
             Self::Limit => 4,
             Self::Address | Self::Broker => 128,
             Self::Room => 32,
@@ -195,22 +196,25 @@ impl Menus {
         }
         controls.push(C::button(Target::Options, 630, 260, "Nastavení"));
         if !lobby.join {
-            for (i, level) in self
-                .levels
+            if self.levels.len() > LEVEL_ROWS {
+                controls.push(C::new(Target::Field(Field::Search), 304, 292, 100, 22));
+            }
+            for (i, &index) in self
+                .visible_levels
                 .iter()
                 .skip(self.level_top)
                 .take(LEVEL_ROWS)
                 .enumerate()
             {
                 controls.push(C::new(
-                    Target::Level(level.key),
+                    Target::Level(self.levels[index].key),
                     261,
                     322 + i as i32 * 18,
                     180,
                     18,
                 ));
             }
-            if self.levels.len() > LEVEL_ROWS {
+            if self.visible_levels.len() > LEVEL_ROWS {
                 controls.push(C::new(Target::Step(-1), 442, 321, 17, 18));
                 controls.push(C::new(Target::Step(1), 442, 469, 17, 18));
             }

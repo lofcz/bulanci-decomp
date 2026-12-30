@@ -5,9 +5,11 @@ mod render;
 #[cfg(test)]
 mod tests;
 
-use bulanci_core::levels::LevelDescriptor;
+use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
+use std::collections::{BTreeSet, VecDeque};
 use winit::keyboard::KeyCode;
 
+use crate::gfx::Texture;
 use crate::input::Input;
 use layout::{Control, Field, Target};
 use model::Lobby;
@@ -31,7 +33,11 @@ enum Page {
 pub struct Menus {
     pub settings: Settings,
     levels: Vec<LevelDescriptor>,
+    visible_levels: Vec<usize>,
+    search: String,
     previews: Vec<std::cell::OnceCell<Option<u32>>>,
+    map_images: VecDeque<(u32, Texture)>,
+    unavailable_images: BTreeSet<u32>,
     pages: Vec<Page>,
     saved: Option<Settings>,
     history: Vec<Vec<history::Item>>,
@@ -75,7 +81,11 @@ impl Menus {
         }
         Self {
             settings,
+            visible_levels: (0..levels.len()).collect(),
+            search: String::new(),
             previews: vec![std::cell::OnceCell::new(); levels.len()],
+            map_images: VecDeque::new(),
+            unavailable_images: BTreeSet::new(),
             levels,
             pages: Vec::new(),
             saved: None,
@@ -131,7 +141,8 @@ impl Menus {
         };
         self.close();
         self.push(page);
-        self.reveal_level();
+        self.search.clear();
+        self.filter_levels();
         true
     }
 
@@ -169,6 +180,35 @@ impl Menus {
 
     pub fn set_replay_available(&mut self, available: bool) {
         self.replay = available;
+    }
+
+    pub fn requested_preview(&self) -> Option<u32> {
+        let Page::Lobby(lobby) = self.page()? else {
+            return None;
+        };
+        let key = self.settings.level;
+        if lobby.join
+            || lobby.network == Network::Internet
+            || STOCK_LEVELS.contains(&key)
+            || self.visible_levels.is_empty()
+            || self.editing == Some(Field::Search)
+            || self.unavailable_images.contains(&key)
+            || self.map_images.iter().any(|(cached, _)| *cached == key)
+        {
+            return None;
+        }
+        Some(key)
+    }
+
+    pub fn set_level_preview(&mut self, key: u32, preview: Option<Texture>) {
+        self.map_images.retain(|(cached, _)| *cached != key);
+        if let Some(texture) = preview {
+            self.unavailable_images.remove(&key);
+            self.map_images.push_front((key, texture));
+            self.map_images.truncate(8);
+        } else {
+            self.unavailable_images.insert(key);
+        }
     }
 
     pub fn waiting(&mut self, players: Vec<String>, capacity: u8) {
@@ -253,10 +293,36 @@ impl Menus {
     }
 
     fn level_index(&self) -> usize {
-        self.levels
+        self.visible_levels
             .iter()
-            .position(|v| v.key == self.settings.level)
+            .position(|&i| self.levels[i].key == self.settings.level)
             .unwrap_or_default()
+    }
+
+    fn filter_levels(&mut self) {
+        let query = self.search.trim().to_lowercase();
+        self.visible_levels.clear();
+        self.visible_levels.extend(
+            (0..self.levels.len()).filter(|&i| {
+                query.is_empty() || self.levels[i].title.to_lowercase().contains(&query)
+            }),
+        );
+        if let Some(&index) = self.visible_levels.get(self.level_index()) {
+            self.settings.level = self.levels[index].key;
+        }
+        self.level_top = self
+            .level_top
+            .min(self.visible_levels.len().saturating_sub(layout::LEVEL_ROWS));
+        self.reveal_level();
+        self.message.clear();
+    }
+
+    fn select_level(&mut self, row: usize) {
+        if let Some(&index) = self.visible_levels.get(row) {
+            self.settings.level = self.levels[index].key;
+            self.reveal_level();
+            self.focus = Some(Target::Level(self.settings.level));
+        }
     }
 
     fn reveal_level(&mut self) {
@@ -285,12 +351,10 @@ impl Menus {
                 .max((index + 1).saturating_sub(layout::LAN_ROWS));
             self.settings.lan_address = self.games[index].address.to_string();
             self.focus = Some(Target::Server(self.games[index].address));
-        } else if self.lobby().is_some_and(|lobby| !lobby.join) && !self.levels.is_empty() {
+        } else if self.lobby().is_some_and(|lobby| !lobby.join) && !self.visible_levels.is_empty() {
             let index = (self.level_index() as isize + direction)
-                .rem_euclid(self.levels.len() as isize) as usize;
-            self.settings.level = self.levels[index].key;
-            self.reveal_level();
-            self.focus = Some(Target::Level(self.settings.level));
+                .rem_euclid(self.visible_levels.len() as isize) as usize;
+            self.select_level(index);
         }
     }
 
@@ -329,6 +393,7 @@ impl Menus {
             Field::Broker => &mut self.settings.broker,
             Field::Room => &mut self.settings.room,
             Field::Limit => &mut self.limit,
+            Field::Search => &mut self.search,
         }
     }
 
@@ -361,11 +426,18 @@ impl Menus {
             }
         }
         self.select_all = selected;
+        if field == Field::Search
+            && (!input.text.is_empty()
+                || input.just_pressed(Backspace)
+                || input.just_pressed(Delete))
+        {
+            self.filter_levels();
+        }
     }
 
     fn start(&mut self) -> Option<MenuAction> {
         let lobby = self.lobby()?;
-        if !lobby.join && self.levels.is_empty() {
+        if !lobby.join && self.visible_levels.is_empty() {
             self.message = "Není dostupný žádný level.".into();
             return None;
         }
@@ -528,7 +600,11 @@ impl Menus {
             return None;
         }
         if key(Escape) {
-            if self.editing.take().is_some() {
+            if let Some(field) = self.editing.take() {
+                if field == Field::Search {
+                    self.search.clear();
+                    self.filter_levels();
+                }
                 self.focus = None;
                 return None;
             }
@@ -538,6 +614,14 @@ impl Menus {
         let hit = controls.iter().find(|c| c.contains(self.cursor));
         if input.left_pressed || input.left_released || self.press.is_some() {
             return self.pointer(input, hit);
+        }
+        if key(KeyF)
+            && (input.down(ControlLeft) || input.down(ControlRight))
+            && controls
+                .iter()
+                .any(|c| c.target == Target::Field(Field::Search))
+        {
+            return self.activate(Target::Field(Field::Search));
         }
         if key(Tab) {
             let reverse = input.down(ShiftLeft) || input.down(ShiftRight);
@@ -559,6 +643,24 @@ impl Menus {
         if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {
             self.push(Page::Help);
             return None;
+        }
+        if matches!(page, Page::Lobby(lobby) if !lobby.join) {
+            let last = self.visible_levels.len().saturating_sub(1);
+            let next = if key(Home) {
+                Some(0)
+            } else if key(End) {
+                Some(last)
+            } else if key(PageUp) {
+                Some(self.level_index().saturating_sub(layout::LEVEL_ROWS))
+            } else if key(PageDown) {
+                Some((self.level_index() + layout::LEVEL_ROWS).min(last))
+            } else {
+                None
+            };
+            if let Some(index) = next {
+                self.select_level(index);
+                return None;
+            }
         }
         let backward = key(ArrowLeft) || key(ArrowUp) || input.wheel > 0.;
         let forward = key(ArrowRight) || key(ArrowDown) || input.wheel < 0.;

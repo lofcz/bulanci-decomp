@@ -160,6 +160,46 @@ fn shared_keyboard_setup_and_rule_changes_reach_start() {
     assert_eq!(setup.players[1].keys[4], KeyCode::Numpad0);
 }
 
+fn community_catalog(size: u32) -> Vec<LevelDescriptor> {
+    (1..=size)
+        .map(|key| LevelDescriptor {
+            key,
+            guid: format!("map-{key}"),
+            version: 1,
+            title: format!("Aréna {key}"),
+        })
+        .collect()
+}
+
+#[test]
+fn large_catalog_search_and_paging_launch_the_visible_map() {
+    let mut menu = Menus::new(Settings::default(), community_catalog(760));
+    menu.open("setup/create/1/1/lan");
+    press(&mut menu, KeyCode::End);
+    assert_eq!(menu.requested_preview(), Some(760));
+    menu.set_level_preview(760, None);
+    assert_eq!(menu.requested_preview(), None);
+    press(&mut menu, KeyCode::PageUp);
+    assert_eq!(menu.requested_preview(), Some(751));
+    press(&mut menu, KeyCode::PageDown);
+    assert_eq!(menu.requested_preview(), None);
+    press(&mut menu, KeyCode::Home);
+    assert_eq!(menu.requested_preview(), Some(1));
+    click(&mut menu, 324, 302);
+    type_text(&mut menu, "Není zde");
+    assert!(menu.requested_preview().is_none());
+    assert!(click(&mut menu, 310, 523).is_none());
+    click(&mut menu, 324, 302);
+    type_text(&mut menu, "ARÉNA 132");
+    assert!(menu.requested_preview().is_none());
+    press(&mut menu, KeyCode::Enter);
+    assert_eq!(menu.requested_preview(), Some(132));
+    let Some(MenuAction::StartLocal(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.level, 132);
+}
+
 #[test]
 fn discovery_selection_is_stable_and_internet_requires_a_room() {
     let mut menu = menus();
@@ -335,6 +375,26 @@ fn render_menu_pages() -> anyhow::Result<()> {
     capture(&menu, "rules")?;
     menu.open("setup/join/3/1/lan");
     capture(&menu, "lan")?;
+    let pack = RetailAssets::load(&root.join("../orig/Bludiste.eap"))?;
+    let source = pack.level_source()?;
+    let mut catalog = community_catalog(760);
+    catalog.push(LevelRuntime::describe(&source, 1)?);
+    let (_, state) = LevelRuntime::load_source(
+        source,
+        0,
+        &mut bulanci_core::engine::EngineSimulation::new(),
+    )?;
+    let mut browsing = Menus::new(Settings::default(), catalog);
+    browsing.open("setup/create/1/1/lan");
+    press(&mut browsing, KeyCode::End);
+    let key = browsing.requested_preview().unwrap();
+    let empty = capture(&browsing, "community-pending")?;
+    browsing.set_level_preview(key, pack.texture(state.preface, 0));
+    assert!(browsing.requested_preview().is_none());
+    let loaded = capture(&browsing, "community")?;
+    assert!(
+        loaded.view(485, 321, 218, 160).to_image() != empty.view(485, 321, 218, 160).to_image()
+    );
     menu.open("history");
     for i in 0..menu.history.len() {
         menu.settings.history_page = i;

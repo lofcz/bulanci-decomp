@@ -183,6 +183,7 @@ impl Menus {
                     Field::Broker => &self.settings.broker,
                     Field::Room => &self.settings.room,
                     Field::Limit => &self.limit,
+                    Field::Search => &self.search,
                     Field::Name(slot) => {
                         &self.settings.players(self.lobby().unwrap().local)[slot].name
                     }
@@ -206,7 +207,11 @@ impl Menus {
                 } else {
                     x + 5
                 };
-                p.label(tx, y + (h - 13) / 2, text, 14, ink);
+                if field == Field::Search && value.is_empty() && !edit {
+                    p.label(tx, y + (h - 13) / 2, "Hledat...", 14, DIM);
+                } else {
+                    p.label(tx, y + (h - 13) / 2, text, 14, ink);
+                }
                 if edit && p.now % 1000 < 520 {
                     p.canvas
                         .draw_rectangle(tx + width + 1, y + 4, 1, h - 8, LIGHT);
@@ -413,21 +418,26 @@ impl Menus {
             p.label(250, 294, "Levely", 16, TEXT);
             p.frame(260, 320, 200, 170, FIELD, LINE);
             let selected = self.level_index();
-            if let Some(level) = self.levels.get(selected) {
+            if let Some(&index) = self.visible_levels.get(selected) {
+                let level = &self.levels[index];
                 p.label(
-                    356,
+                    409,
                     297,
-                    &format!("{} / {}", selected + 1, self.levels.len()),
+                    &format!("{} / {}", selected + 1, self.visible_levels.len()),
                     12,
                     DIM,
                 );
                 if lobby.network != Network::Internet {
-                    let mut preview = None;
-                    if let Some(retail) = p.retail {
-                        let id = self.previews[selected]
+                    let preview = if bulanci_core::levels::STOCK_LEVELS.contains(&level.key) {
+                        let id = self.previews[index]
                             .get_or_init(|| bulanci_core::levels::preface(level.key).ok());
-                        preview = id.and_then(|id| retail.texture(id, 0));
-                    }
+                        id.and_then(|id| p.retail?.texture(id, 0))
+                    } else {
+                        self.map_images
+                            .iter()
+                            .find(|(key, _)| *key == level.key)
+                            .map(|(_, texture)| texture.clone())
+                    };
                     if let Some(image) = preview {
                         let scale =
                             (218.0 / image.width() as f32).min(160.0 / image.height() as f32);
@@ -441,6 +451,8 @@ impl Menus {
                         );
                     }
                 }
+            } else {
+                p.center(360, 396, "Žádné levely", 14, DIM);
             }
         }
         if lobby.network == Network::Internet {
