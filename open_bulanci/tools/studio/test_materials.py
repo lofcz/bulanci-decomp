@@ -14,9 +14,9 @@ class Materials(unittest.TestCase):
             materials.bake(Path(folder))
             rgb = np.asarray(Image.open(Path(folder) / "materials.png"))
             normal = np.asarray(Image.open(Path(folder) / "materials_normals.png"))
-        self.assertEqual(rgb.shape, (768, 1280, 3))
+        self.assertEqual(rgb.shape, (1024, 1280, 3))
         self.assertEqual(normal.shape, rgb.shape)
-        cells = rgb.reshape(3, 256, 5, 256, 3)
+        cells = rgb.reshape(4, 256, 5, 256, 3)
         self.assertTrue((cells.std(axis=(1, 3)) > 1).all())
         vectors = normal / 127.5 - 1
         self.assertTrue((vectors[..., 2] > 0).all())

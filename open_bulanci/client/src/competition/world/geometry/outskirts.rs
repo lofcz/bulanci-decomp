@@ -5,8 +5,8 @@ use bulanci_core::arena::{
 };
 use std::f32::consts::TAU;
 
-const CANAL: u32 = 16;
-const WOODLAND: u32 = 17;
+const CANAL: u32 = 21;
+const WOODLAND: u32 = 22;
 const HORIZON: f32 = 16384.;
 struct Bank {
     start: [f32; 2],

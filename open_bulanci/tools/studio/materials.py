@@ -5,7 +5,7 @@ from PIL import Image
 
 
 SIDE = 256
-ROWS = 3
+ROWS = 4
 COLUMNS = 5
 Y, X = np.indices((SIDE, SIDE)) + 0.5
 TAU = np.pi * 2
@@ -183,6 +183,65 @@ def glass():
     return color([158, 211, 227], 1 + 0.14 * shine ** 16), 0.1 * shine
 
 
+def patchwork(rng):
+    warp = cloud(rng, 35)
+    thread = np.sin(TAU * X / 4) * np.sin(TAU * Y / 4)
+    u = X + 0.66 * warp
+    v = Y + 0.61 * cloud(rng, 54)
+    x, y = edge(u, 64), edge(v, 64)
+    squares = np.array([[0, 1, 2, 1], [3, 0, 4, 2], [4, 2, 1, 3], [1, 3, 0, 4]])[
+        np.floor(v / 64).astype(int) % 4, np.floor(u / 64).astype(int) % 4]
+    palette = np.array([[111, 130, 170], [128, 128, 170], [104, 141, 158],
+                        [131, 135, 174], [129, 121, 164]])
+    seam = 32 - np.maximum(x, y)
+    padding = np.clip(seam / 12, 0, 1)
+    fold = np.exp(-seam * 0.13) * np.cos((u + v) * 0.86) * (warp + 0.3)
+    down = 1 - (1 - padding) ** 2
+    gain = 0.71 + 0.29 * down + thread * 0.045 + fold * 0.04 + cloud(rng, 6) * 0.019
+    patch = palette[squares] * gain[..., None]
+    hem = np.clip(1.34 - abs(seam - 3.2), 0, 1)
+    stitch = hem * np.clip(3.2 - edge(u - v, 8), 0, 1)
+    ring = abs(np.hypot(x, y) - 13)
+    sparkle = np.clip(1.6 - abs((np.sqrt(x) + np.sqrt(y)) ** 2 - 18), 0, 1)
+    motif = np.where(squares % 2, sparkle, np.clip(1.5 - ring, 0, 1))
+    pattern = blend(patch, [189, 195, 219], 0.42 * stitch + motif * 0.24)
+    return pattern, 3.8 * down + 0.25 * fold + stitch * 0.58 + thread * 0.14 + 0.21 * motif
+
+
+def runner(rng):
+    nap = cloud(rng, 1.8, 3.6)
+    margin = SIDE / 2 - edge(X, SIDE)
+    shading = np.sin(TAU * X / 16) * 0.029 + nap * 0.039
+    velvet = color([182, 59, 86], 1 + shading + 0.034 * cloud(rng, 41))
+    band = np.clip(np.minimum(31 - margin, margin - 5), 0, 1)
+    velvet = blend(velvet, [87, 47, 98], band * 0.86)
+    piping = np.minimum(abs(margin - 7), abs(margin - 29))
+    piping = np.minimum(piping, abs(margin - 36))
+    braid = abs(abs(margin - 18) + edge(Y, 32) * 0.53 - 8.5)
+    gold = np.clip(2.23 - np.minimum(piping, braid * 1.18), 0, 1)
+    dash = np.clip(3 - edge(Y, 8), 0, 1) * np.clip(1.6 - abs(margin - 39), 0, 1)
+    gold = np.maximum(gold, dash)
+    star = (np.sqrt(edge(X, SIDE)) + np.sqrt(edge(Y, 128))) ** 2
+    center = np.maximum(np.clip(3.8 - abs(star - 42), 0, 1), np.clip(18 - star, 0, 1))
+    velvet = blend(velvet, [219, 118, 91], center * 0.73)
+    plate = color([243, 181, 82], 1 + shading)
+    return blend(velvet, plate, gold), 0.135 * nap + 0.69 * gold + 0.51 * center
+
+
+def scallops(rng):
+    row = np.floor(Y / 32).astype(int)
+    x = edge(X + (row % 2) * 16, 32)
+    y = (Y % 32) + 1
+    arc = np.sqrt(np.maximum(0, 16 ** 2 - x ** 2))
+    split = y < arc
+    scallop = np.where(split, y + 32, y)
+    rim = np.minimum(abs(arc - y), np.where(split, 32 - x, 16 - x))
+    h = np.clip(rim / 1.72, 0, 1)
+    sheen = (1 - np.cos(TAU * X / 4)) * 0.023 + 0.036 * cloud(rng, 7)
+    enamel = color([91, 128, 182], (0.63 + scallop / 78 + sheen) * (0.52 + 0.48 * h))
+    return enamel, 1.9 * h + 0.036 * scallop + sheen * 1.6
+
+
 def surfaces():
     rng = np.random.default_rng(180)
     yield masonry(rng, 64, 32, [167, 95, 67], [201, 168, 130], 1.5, True)
@@ -200,6 +259,11 @@ def surfaces():
     yield mushroom_cap(rng, [249, 47, 7], 54)
     yield mushroom_stem(rng)
     yield flagstones(rng)
+    yield patchwork(rng)
+    yield runner(rng)
+    yield masonry(rng, 64, 32, [167, 162, 181], [77, 74, 101], 0.73, True)
+    yield masonry(rng, 64, 32, [166, 113, 132], [89, 71, 103], 0.9, True)
+    yield scallops(rng)
 
 
 def normal_map(height):

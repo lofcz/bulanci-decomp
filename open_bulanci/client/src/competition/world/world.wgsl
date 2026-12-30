@@ -298,9 +298,11 @@ fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
 const mushroom_cap = 11u;
 const mushroom_stem = 14u;
 const flagstones = 15u;
-const canal = 16u;
-const woodland = 17u;
-const lantern = 18u;
+const shingles = 20u;
+const canal = 21u;
+const woodland = 22u;
+const window = 23u;
+const lantern = 24u;
 
 fn danger(p:vec2f, lit:vec3f) -> vec3f {
     if scene.zone.z<0. {
@@ -370,7 +372,7 @@ fn cloth(v:Surface, dx:vec2f, dy:vec2f) -> Material {
     let span = max(dot(dx,dx),dot(dy,dy));
     let mip = 0.5 * log2(max(1.e-10,span)) + log2(f32(textureDimensions(materials).x));
     var base = v.tint.rgb;
-    let tile = select(i32(v.kind),i32(flagstones)-1,v.kind==flagstones);
+    let tile = i32(v.kind)-select(0,1,v.kind>=flagstones);
     let soil = v.kind==5u || v.kind==8u;
     var uv = v.uv;
     let patchwork = noise(v.pos.xy/287.);
@@ -444,7 +446,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
     var n = normalize(v.normal);
     var base = v.tint.rgb;
     var gloss = 0.065;
-    if v.kind<10u || v.kind==flagstones {
+    if v.kind<10u || (v.kind>=flagstones && v.kind<=shingles) {
         let material = cloth(v,dx,dy);
         let detail = material.detail;
         base = material.base;
@@ -469,6 +471,8 @@ fn surface(v:Surface) -> @location(0) vec4f {
         let basis = sign(dx.x*dy.y-dx.y*dy.x)*inverseSqrt(max(1e-14,max(dot(u,u),dot(vdir,vdir))));
         n = normalize(n*detail.z+(u*detail.x-vdir*detail.y)*basis);
         gloss=select(0.66,0.09,v.kind==mushroom_stem);
+    } else if v.kind==window {
+        return vec4f(danger(v.pos.xy,base),1.);
     } else if v.kind>=lantern {
         let light = scene.lights[v.kind-lantern];
         if light.color.w>0. {

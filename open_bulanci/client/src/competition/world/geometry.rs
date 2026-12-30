@@ -13,7 +13,7 @@ pub(super) use models::{Batch, Instance};
 const CELL: i32 = 256;
 const PAINT: u32 = 10;
 const PAVING: u32 = 15;
-const LANTERN: u32 = 18;
+const LANTERN: u32 = 24;
 const UP: Vec3 = [0., 0., 1.];
 
 #[derive(Clone, Copy, Pod, Zeroable)]
