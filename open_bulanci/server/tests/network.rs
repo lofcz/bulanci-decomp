@@ -2050,6 +2050,178 @@ fn reconnecting_a_split_client_rebinds_its_seats_without_admitting_late_joiners(
 }
 
 #[test]
+fn the_first_tap_after_lan_rebinding_survives_a_gap_in_the_frames() {
+    let mut config = MatchConfig::default();
+    config.rules.limit = 4;
+    let mut host = Player::new(NetworkClient::host(local(), "Host", config.clone()).unwrap());
+    let mut guest =
+        Player::new(NetworkClient::join(host.client.local_addr().unwrap(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() >= 3
+    });
+    let before = guest.tick();
+    let addr = guest.client.local_addr().unwrap();
+    let resume = before + 144;
+    wait(|| {
+        host.poll();
+        host.tick() >= resume
+    });
+    guest.client.reconnect().unwrap();
+    assert_ne!(guest.client.local_addr().unwrap(), addr);
+    let mut tap = None;
+    let mut observed_partial_gap = false;
+    wait(|| {
+        host.poll();
+        guest.poll();
+        if guest.tick() > before && guest.tick() < resume {
+            observed_partial_gap = true;
+        }
+        let peer = guest.predictor.as_mut().unwrap();
+        if tap.is_none() && peer.confirmed_tick() > before {
+            if let Some(tick) = guest
+                .client
+                .next_input_tick(peer.tick(), config.input_delay)
+            {
+                let frame = InputFrame {
+                    tick,
+                    player: 1,
+                    inputs: FrameInputs {
+                        shoot: true,
+                        ..Default::default()
+                    },
+                };
+                guest.client.submit_predicted(peer, frame).unwrap();
+                peer.advance_to(tick).unwrap();
+                tap = Some(tick);
+            }
+        }
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert!(observed_partial_gap);
+    let shots: Vec<_> = host
+        .frames
+        .iter()
+        .filter(|frame| frame.inputs[1].inputs.shoot)
+        .map(|frame| frame.tick)
+        .collect();
+    assert_eq!(shots, [tap.unwrap()]);
+    assert_eq!(host.finish_round(), guest.finish_round());
+}
+
+#[test]
+fn queued_frames_from_before_a_render_stall_do_not_spend_the_next_tap() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick() >= 3
+    });
+    let before = guest.tick();
+    let mut queued = 0;
+    wait(|| {
+        host.poll();
+        proxy.forward(|packet| {
+            if queued < 2
+                && matches!(
+                    packet,
+                    Packet::Direct {
+                        message: Message::Frame(_),
+                        ..
+                    }
+                )
+            {
+                queued += 1;
+                true
+            } else {
+                false
+            }
+        });
+        host.tick() >= before + 75
+    });
+    guest.poll();
+    assert_eq!(guest.tick(), before + 2);
+    let peer = guest.predictor.as_ref().unwrap();
+    assert!(guest
+        .client
+        .next_input_tick(peer.tick(), peer.config().input_delay)
+        .is_none());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick() + 1 >= host.tick()
+    });
+    let peer = guest.predictor.as_ref().unwrap();
+    assert!(
+        guest
+            .client
+            .next_input_tick(peer.tick(), peer.config().input_delay)
+            .unwrap()
+            > host.tick()
+    );
+}
+
+#[test]
+fn a_stalled_rendering_host_does_not_inflate_relay_latency_on_resume() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_relay_only(true);
+    let addr = broker.local_addr().unwrap();
+    let mut host = Player::new(
+        NetworkClient::broker_host(addr, "pause", "Host", MatchConfig::default()).unwrap(),
+    );
+    broker.poll().unwrap();
+    let mut guest = Player::new(NetworkClient::broker_join(addr, "pause", "Guest").unwrap());
+    wait(|| {
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        guest.tick() >= 4
+    });
+    let before = guest.tick();
+    let pause = Instant::now();
+    wait(|| {
+        broker.poll().unwrap();
+        guest.poll();
+        pause.elapsed() >= Duration::from_millis(1700)
+    });
+    wait(|| {
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        guest.tick() > before
+    });
+    let stats = guest.client.stats().unwrap();
+    assert_eq!(stats.route, Route::Relay);
+    assert!(
+        u64::from(stats.input_delay) < bulanci_core::lockstep::MAX_PREDICTION,
+        "{stats:?}"
+    );
+    let peer = guest.predictor.as_mut().unwrap();
+    let tick = guest
+        .client
+        .next_input_tick(peer.tick(), peer.config().input_delay)
+        .unwrap();
+    let action = input(1, tick);
+    guest.client.submit_predicted(peer, action.clone()).unwrap();
+    peer.advance_to(tick).unwrap();
+    assert_eq!(peer.tick(), tick);
+    wait(|| {
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        host.tick().min(guest.tick()) >= tick
+    });
+    assert_eq!(host.frames[tick as usize - 1].inputs[1], action);
+    assert_eq!(host.frames[..tick as usize], guest.frames[..tick as usize]);
+}
+
+#[test]
 fn live_replay_transfer_repairs_a_gap_beyond_snapshot_history() {
     use bulanci_core::lockstep::RECOVERY_TICKS;
     let mut host =

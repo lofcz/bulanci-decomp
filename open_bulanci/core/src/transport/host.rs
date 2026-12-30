@@ -962,7 +962,7 @@ impl GameHost {
             self.next_tick = Some(now + self.config.tick_duration());
             self.broadcast(now, Message::Live { tick: 0 })?;
         }
-        for _ in 0..MAX_TICKS_PER_POLL {
+        for step in 1..=MAX_TICKS_PER_POLL {
             let next = self.next_tick.unwrap();
             if now < next {
                 break;
@@ -992,7 +992,13 @@ impl GameHost {
             {
                 self.replay = None;
             }
-            self.next_tick = Some(next + self.config.tick_duration_after(authority.tick()));
+            let interval = self.config.tick_duration_after(authority.tick());
+            let scheduled = next + interval;
+            self.next_tick = Some(if step == MAX_TICKS_PER_POLL && scheduled <= now {
+                now + interval
+            } else {
+                scheduled
+            });
             self.broadcast(now, Message::Frame(frame))?;
         }
         Ok(())

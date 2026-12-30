@@ -737,9 +737,15 @@ impl NetworkClient {
     }
 
     pub fn next_input_tick(&mut self, predicted_tick: u64, configured_delay: u8) -> Option<u64> {
-        let target = self
-            .through
-            .saturating_add(self.latency.delay(configured_delay));
+        if self.recovering
+            || self.next_sync.is_some()
+            || self.incoming.is_some()
+            || self.high_water.saturating_sub(self.through) >= MAX_PREDICTION
+        {
+            return None;
+        }
+        let latest = self.through.max(self.high_water);
+        let target = latest.saturating_add(self.latency.delay(configured_delay));
         let tick = predicted_tick
             .max(self.last_input_tick)
             .saturating_add(1)
@@ -779,7 +785,11 @@ impl NetworkClient {
         }
         let slot = player as usize;
         if let Some(previous) = &self.last_controls[slot] {
-            let first = previous.tick.max(self.through) + 1;
+            let first = previous
+                .tick
+                .max(self.through)
+                .max(self.high_water)
+                .saturating_add(1);
             let old = previous.inputs;
             let new = frame.inputs;
             let held = FrameInputs {
@@ -987,13 +997,18 @@ impl NetworkClient {
             self.socket = self.socket.reopen(DATAGRAM_LIMIT)?;
             self.reopen_after = now + KEEPALIVE;
         }
+        self.latency = Latency::default();
+        self.begin_recovery(now);
+        self.drive(now)
+    }
+
+    fn begin_recovery(&mut self, now: Instant) {
         self.recovering = true;
         self.next_send = now;
-        self.latency = Latency::default();
+        self.latency.pending.clear();
         if let Some(broker) = &mut self.rendezvous {
             broker.refresh = now;
         }
-        self.drive(now)
     }
 
     pub fn disconnect(&mut self) {
@@ -1026,11 +1041,7 @@ impl NetworkClient {
                 .as_ref()
                 .is_some_and(|link| now.duration_since(link.last_seen) >= KEEPALIVE * 2)
         {
-            self.recovering = true;
-            self.next_send = now;
-            if let Some(broker) = &mut self.rendezvous {
-                broker.refresh = now;
-            }
+            self.begin_recovery(now);
         }
         if let Some(broker) = &mut self.rendezvous {
             if now >= broker.refresh {
@@ -1095,8 +1106,10 @@ impl NetworkClient {
                 })?;
             }
         }
-        if let Some(ping) = self.latency.poll_ping(now) {
-            self.send(ping)?;
+        if !self.recovering {
+            if let Some(ping) = self.latency.poll_ping(now) {
+                self.send(ping)?;
+            }
         }
         self.flush_chat(now)?;
         if !self.pending_keys.is_empty() && now >= self.retry_keys {
@@ -1588,6 +1601,12 @@ impl NetworkClient {
             host.poll()?;
         }
         let now = Instant::now();
+        let resumed = self.playing
+            && !self.recovering
+            && self
+                .latency
+                .last_poll
+                .is_some_and(|last| now.duration_since(last) >= KEEPALIVE);
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
         for _ in 0..256 {
             let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
@@ -1599,6 +1618,9 @@ impl NetworkClient {
                     return Ok(events);
                 }
             }
+        }
+        if resumed {
+            self.begin_recovery(now);
         }
         #[cfg(target_arch = "wasm32")]
         if self.socket.is_closed() && now >= self.reopen_after {
