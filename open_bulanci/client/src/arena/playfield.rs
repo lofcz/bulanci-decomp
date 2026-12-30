@@ -93,7 +93,12 @@ impl Playfield<'_> {
 
     fn level_view(&mut self, level: Option<&RetailAssets>, view: &LevelView) {
         let Some(id) = view.resource() else { return };
-        if view.opacity == Some(0) {
+        if view.opacity == Some(0)
+            || view.x >= ARENA_WIDTH
+            || view.y >= ARENA_HEIGHT
+            || view.x.saturating_add(view.width) <= 0
+            || view.y.saturating_add(view.height) <= 0
+        {
             return;
         }
         let options = SpriteOptions {
@@ -398,6 +403,40 @@ mod tests {
         canvas.draw_rectangle(0, 0, cases.len() as i32, 1, Color::WHITE);
         scene.paint(&mut canvas);
         Ok(canvas)
+    }
+
+    #[test]
+    fn offscreen_level_frames_do_not_decode_images_or_masks() -> anyhow::Result<()> {
+        let mask = 0x10015;
+        let image = FIRST_LEVEL_RESOURCE;
+        let game = indexed_images(&[(mask, 180, 255)])?;
+        let level = indexed_images(&[(image, 1, 255)])?;
+        let mut scene = Playfield {
+            assets: &game,
+            pieces: Vec::new(),
+        };
+        let mut view = single_pixel_view()?;
+        view.resources = vec![image];
+        view.mask = Some(mask);
+        for (frame, (x, y)) in [(-1, 0), (0, -1), (ARENA_WIDTH, 0), (0, ARENA_HEIGHT)]
+            .into_iter()
+            .enumerate()
+        {
+            view.frame = frame;
+            view.x = x;
+            view.y = y;
+            scene.level_view(Some(&level), &view);
+        }
+        assert!(scene.pieces.is_empty());
+        assert!(game.sprites[&mask].get().is_none());
+        assert!(level.sprites[&image].get().is_none());
+        view.frame = 0;
+        view.x = ARENA_WIDTH - 1;
+        view.y = ARENA_HEIGHT - 1;
+        scene.level_view(Some(&level), &view);
+        assert_eq!(scene.pieces.len(), 1);
+        assert_eq!(scene.pieces[0].texture.0.rgba, [255, 255, 255, 180]);
+        Ok(())
     }
 
     #[test]

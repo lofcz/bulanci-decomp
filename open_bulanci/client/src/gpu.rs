@@ -1,4 +1,4 @@
-use crate::gfx::{Canvas, Image, Quad, Rect, Texture, HEIGHT, WIDTH};
+use crate::gfx::{Canvas, Coverage, Image, Quad, Rect, Texture, HEIGHT, WIDTH};
 use anyhow::{bail, Context, Result};
 use std::collections::{hash_map::Entry, HashMap};
 use std::sync::{Arc, Weak};
@@ -7,6 +7,7 @@ use winit::window::Window;
 
 const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
 const MAX_IDLE_FRAMES: u8 = 120;
+const SHEET_BYTE_BUDGET: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColorDepth {
@@ -18,7 +19,7 @@ pub enum ColorDepth {
 struct SpriteSheet {
     image: Weak<Image>,
     binding: gpu::BindGroup,
-    translucent: bool,
+    bytes: u64,
     idle_frames: u8,
 }
 
@@ -46,13 +47,25 @@ impl SpriteSheet {
         Ok(Self {
             image: Arc::downgrade(&texture.0),
             binding: bind(device, pipeline, &sheet.create_view(&Default::default()), 0),
+            bytes: texture.0.rgba.len() as u64,
             idle_frames: 0,
-            translucent: texture
-                .0
-                .rgba
-                .chunks_exact(4)
-                .any(|p| p[3] != 0 && p[3] != 255),
         })
+    }
+}
+
+fn trim_idle_sheets(sheets: &mut HashMap<usize, SpriteSheet>, mut excess: u64) {
+    let mut idle: Vec<_> = sheets
+        .iter()
+        .filter(|(_, sheet)| sheet.idle_frames > 0)
+        .map(|(&key, sheet)| (sheet.idle_frames, sheet.bytes, key))
+        .collect();
+    idle.sort_unstable();
+    for (_, bytes, key) in idle.into_iter().rev() {
+        sheets.remove(&key);
+        if bytes >= excess {
+            break;
+        }
+        excess -= bytes;
     }
 }
 
@@ -183,19 +196,22 @@ impl LayerGrid {
 struct DrawPlan {
     layers: Vec<Layer>,
     writes: LayerGrid,
+    compacted: Vec<Quad>,
 }
 
 impl DrawPlan {
-    fn prepare(
-        &mut self,
-        canvas: &Canvas,
-        mut upload: impl FnMut(&Texture) -> Result<bool>,
-    ) -> Result<()> {
+    fn prepare<'a>(
+        &'a mut self,
+        canvas: &'a Canvas,
+        mut upload: impl FnMut(&Texture) -> Result<()>,
+    ) -> Result<&'a [Quad]> {
         for layer in &mut self.layers {
             layer.draws.clear();
             layer.background = None;
         }
         self.writes.clear();
+        self.compacted.clear();
+        let mut instances = 0u32;
         let mut count = 1;
         if self.layers.is_empty() {
             self.layers.push(Layer::default());
@@ -212,10 +228,24 @@ impl DrawPlan {
             if visible.peek().is_none() {
                 continue;
             }
+            let masked = match batch.texture.coverage() {
+                Coverage::Empty => continue,
+                Coverage::Binary => false,
+                Coverage::Translucent => true,
+            };
             let key = batch.texture.key();
-            let masked = upload(&batch.texture)?;
-            for (index, area) in visible {
-                let quad = &canvas.quads[index as usize];
+            upload(&batch.texture)?;
+            for (source, area) in visible {
+                let quad = &canvas.quads[source as usize];
+                let index = instances;
+                if source != index {
+                    if self.compacted.is_empty() {
+                        self.compacted
+                            .extend_from_slice(&canvas.quads[..index as usize]);
+                    }
+                    self.compacted.push(*quad);
+                }
+                instances += 1;
                 let blend = masked || quad.tint.a < 255;
                 let depth = self.writes.place(area, blend);
                 if self.layers.len() <= depth {
@@ -236,7 +266,11 @@ impl DrawPlan {
             }
         }
         self.layers.truncate(count);
-        Ok(())
+        Ok(if self.compacted.is_empty() {
+            &canvas.quads[..instances as usize]
+        } else {
+            &self.compacted
+        })
     }
 }
 
@@ -255,6 +289,7 @@ pub struct Renderer {
     queue: gpu::Queue,
     sprites: gpu::RenderPipeline,
     sheets: HashMap<usize, SpriteSheet>,
+    sheet_byte_budget: u64,
     instance_buffer: gpu::Buffer,
     logical: gpu::Texture,
     target: gpu::TextureView,
@@ -348,6 +383,16 @@ fn pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+fn instance_capacity(required: u64, limit: u64) -> Result<u64> {
+    if required > limit {
+        bail!("sprite instances need {required} bytes, exceeding the device limit of {limit}");
+    }
+    Ok(required
+        .checked_next_power_of_two()
+        .unwrap_or(limit)
+        .min(limit))
 }
 
 fn vertex_buffer(device: &gpu::Device, capacity: u64) -> gpu::Buffer {
@@ -486,6 +531,7 @@ impl Renderer {
             queue,
             sprites,
             sheets: HashMap::new(),
+            sheet_byte_budget: SHEET_BYTE_BUDGET,
             instance_buffer,
             logical,
             target,
@@ -506,27 +552,35 @@ impl Renderer {
         } else {
             None
         };
+        let mut resident = 0;
         self.sheets.retain(|_, sheet| {
+            if sheet.idle_frames >= MAX_IDLE_FRAMES || sheet.image.strong_count() == 0 {
+                return false;
+            }
             sheet.idle_frames += 1;
-            sheet.idle_frames <= MAX_IDLE_FRAMES && sheet.image.strong_count() != 0
+            resident += sheet.bytes;
+            true
         });
-        self.plan.prepare(canvas, |texture| {
+        let instances = self.plan.prepare(canvas, |texture| {
             let sheet = match self.sheets.entry(texture.key()) {
                 Entry::Occupied(slot) => slot.into_mut(),
-                Entry::Vacant(slot) => slot.insert(SpriteSheet::new(
-                    &self.device,
-                    &self.queue,
-                    &self.sprites,
-                    texture,
-                )?),
+                Entry::Vacant(slot) => {
+                    let sheet =
+                        SpriteSheet::new(&self.device, &self.queue, &self.sprites, texture)?;
+                    resident += sheet.bytes;
+                    slot.insert(sheet)
+                }
             };
             sheet.idle_frames = 0;
-            Ok(sheet.translucent)
+            Ok(())
         })?;
-        let bytes = bytemuck::cast_slice(&canvas.quads);
+        if resident > self.sheet_byte_budget {
+            trim_idle_sheets(&mut self.sheets, resident - self.sheet_byte_budget);
+        }
+        let bytes = bytemuck::cast_slice(instances);
         if bytes.len() as u64 > self.instance_buffer.size() {
-            self.instance_buffer =
-                vertex_buffer(&self.device, bytes.len().next_power_of_two() as u64);
+            let size = instance_capacity(bytes.len() as u64, self.device.limits().max_buffer_size)?;
+            self.instance_buffer = vertex_buffer(&self.device, size);
         }
         if !bytes.is_empty() {
             self.queue.write_buffer(&self.instance_buffer, 0, bytes);
@@ -643,6 +697,75 @@ mod tests {
     use crate::gfx::Color;
 
     #[test]
+    fn visible_instances_close_batch_gaps_without_reordering_blends() -> Result<()> {
+        let mut plan = DrawPlan::default();
+        let mut canvas = Canvas::new();
+        let hidden = Texture::from_rgba(1, 1, vec![255; 4])?;
+        canvas.draw_rectangle(0, 0, 5, 5, Color::WHITE);
+        canvas.sprite(&hidden, None, Rect::new(-8., 0., 8., 8.), Color::WHITE);
+        let upload = |texture: &Texture| {
+            assert_ne!(texture.key(), hidden.key());
+            Ok(())
+        };
+        let prefix = plan.prepare(&canvas, upload)?;
+        assert_eq!(prefix.len(), 1);
+        assert_eq!(prefix.as_ptr(), canvas.quads.as_ptr());
+        canvas.draw_rectangle(2, 0, 6, 6, Color::BLACK);
+        canvas.draw_rectangle(0, HEIGHT as i32, 4, 4, Color::WHITE);
+        canvas.draw_rectangle(1, 1, 3, 3, Color::new(1, 2, 3, 127));
+        let packed = plan.prepare(&canvas, upload)?;
+        assert_eq!(packed.len(), 3);
+        assert_eq!(packed[0].origin, [0., 0.]);
+        assert_eq!(packed[1].origin, [2., 0.]);
+        assert_eq!(packed[2].origin, [1., 1.]);
+        let white = canvas.batches[0].texture.key();
+        assert_eq!(plan.layers[0].draws, [(white, 0..2)]);
+        assert_eq!(plan.layers[1].draws, [(white, 2..3)]);
+        canvas.clear();
+        canvas.draw_rectangle(-1, -1, 1, 1, Color::BLACK);
+        assert!(plan.prepare(&canvas, upload)?.is_empty());
+        assert!(plan.layers[0].draws.is_empty());
+        canvas.draw_rectangle(1, 2, 1, 1, Color::BLACK);
+        let only = plan.prepare(&canvas, upload)?;
+        assert_eq!(only.len(), 1);
+        assert_eq!(only[0].origin, [1., 2.]);
+        Ok(())
+    }
+
+    #[test]
+    fn empty_frames_skip_uploads_and_only_partial_masks_read_the_background() -> Result<()> {
+        let empty = Texture::from_rgba(1, 1, vec![30, 50, 90, 0])?;
+        let keyed = Texture::from_rgba(2, 1, vec![0, 0, 0, 0, 30, 50, 90, 255])?;
+        let partial = Texture::from_rgba(2, 1, vec![0, 0, 0, 255, 30, 50, 90, 254])?;
+        let mut canvas = Canvas::new();
+        for texture in [&empty, &keyed, &empty, &partial] {
+            canvas.sprite(texture, None, Rect::new(1., 2., 2., 1.), Color::WHITE);
+        }
+        let mut plan = DrawPlan::default();
+        let mut uploads = Vec::new();
+        let instances = plan.prepare(&canvas, |texture| {
+            uploads.push(texture.key());
+            Ok(())
+        })?;
+        assert_eq!(uploads, [keyed.key(), partial.key()]);
+        assert_eq!(instances.len(), 2);
+        assert_eq!(plan.layers.len(), 2);
+        assert_eq!(plan.layers[0].draws, [(keyed.key(), 0..1)]);
+        assert!(plan.layers[0].background.is_none());
+        assert_eq!(plan.layers[1].draws, [(partial.key(), 1..2)]);
+        assert!(plan.layers[1].background.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn instance_buffer_growth_respects_the_adapter_limit() -> Result<()> {
+        assert_eq!(instance_capacity(65_568, 256_000)?, 131_072);
+        assert_eq!(instance_capacity(65_568, 96_000)?, 96_000);
+        assert!(instance_capacity(96_048, 96_000).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn tile_boundaries_preserve_exact_blend_dependencies() {
         let mut grid = LayerGrid::default();
         for cell in [TILE_WIDTH, TILE_HEIGHT, WIDTH - 1, HEIGHT - 1] {
@@ -731,6 +854,51 @@ mod tests {
 
     #[test]
     #[ignore = "requires a wgpu adapter"]
+    fn scene_changes_trim_idle_sheets_and_restore_pixels_after_seeking() -> Result<()> {
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        renderer.sheet_byte_budget = 12;
+        let first = Texture::from_rgba(1, 1, vec![13, 0, 0, 255])?;
+        let second = Texture::from_rgba(2, 1, [0, 29, 0, 255].repeat(2))?;
+        let third = Texture::from_rgba(1, 1, vec![0, 0, 47, 255])?;
+        let draw = |renderer: &mut Renderer, frames: &[&Texture]| {
+            let mut canvas = Canvas::new();
+            for (x, texture) in frames.iter().enumerate() {
+                let area = Rect::new(x as f32, 0., 1., 1.);
+                canvas.sprite(texture, None, area, Color::WHITE);
+            }
+            renderer.draw(&canvas)
+        };
+        draw(&mut renderer, &[&first])?;
+        let original = renderer.capture()?;
+        draw(&mut renderer, &[&second])?;
+        assert_eq!(renderer.sheets.len(), 2);
+        draw(&mut renderer, &[&third])?;
+        assert!(!renderer.sheets.contains_key(&first.key()));
+        assert!(renderer.sheets.contains_key(&second.key()));
+        draw(&mut renderer, &[&first])?;
+        assert!(!renderer.sheets.contains_key(&second.key()));
+        assert!(renderer.sheets.contains_key(&third.key()));
+        assert!(renderer.capture()? == original);
+        draw(&mut renderer, &[&first, &second, &third])?;
+        assert_eq!(renderer.sheets.len(), 3);
+        let pixels = renderer.capture()?;
+        assert_eq!(pixels[(0, 0)].0, [13, 0, 0, 255]);
+        assert_eq!(pixels[(1, 0)].0, [0, 29, 0, 255]);
+        assert_eq!(pixels[(2, 0)].0, [0, 0, 47, 255]);
+        draw(&mut renderer, &[])?;
+        assert!(
+            renderer
+                .sheets
+                .values()
+                .map(|sheet| sheet.bytes)
+                .sum::<u64>()
+                <= 12
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
     fn offscreen_and_idle_sprites_do_not_hold_gpu_textures() -> Result<()> {
         let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
         let mut canvas = Canvas::new();
@@ -738,16 +906,21 @@ mod tests {
         let hidden = Texture::from_rgba(width, 1, vec![255; width as usize * 4])?;
         let sprite = Texture::from_rgba(1, 1, vec![12, 34, 56, 255])?;
         let dest = Rect::new(1., 1., 10., 10.);
-        canvas.sprite(
-            &hidden,
-            None,
-            Rect::new(WIDTH as f32, 0., width as f32, 1.),
-            Color::WHITE,
-        );
+        let initial_capacity = renderer.instance_buffer.size();
+        for _ in 0..2048 {
+            canvas.sprite(
+                &hidden,
+                None,
+                Rect::new(WIDTH as f32, 0., width as f32, 1.),
+                Color::WHITE,
+            );
+        }
         canvas.sprite(&sprite, None, dest, Color::WHITE);
         renderer.draw(&canvas)?;
+        assert_eq!(renderer.instance_buffer.size(), initial_capacity);
         assert_eq!(renderer.sheets.len(), 1);
         let first = renderer.capture()?;
+        assert_eq!(first[(1, 1)].0, [12, 34, 56, 255]);
         canvas.clear();
         for _ in 0..=MAX_IDLE_FRAMES {
             renderer.draw(&canvas)?;

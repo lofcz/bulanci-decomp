@@ -1,7 +1,7 @@
 use anyhow::{ensure, Result};
 use bytemuck::{Pod, Zeroable};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub const WIDTH: u32 = 800;
 pub const HEIGHT: u32 = 600;
@@ -65,11 +65,19 @@ impl Color {
 #[derive(Clone, Debug)]
 pub struct Texture(pub(crate) Arc<Image>);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Coverage {
+    Empty,
+    Binary,
+    Translucent,
+}
+
 #[derive(Debug)]
 pub(crate) struct Image {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    coverage: OnceLock<Coverage>,
 }
 
 impl Texture {
@@ -87,6 +95,7 @@ impl Texture {
             width,
             height,
             rgba,
+            coverage: OnceLock::new(),
         })))
     }
 
@@ -111,6 +120,21 @@ impl Texture {
     pub fn height(&self) -> u32 {
         self.0.height
     }
+
+    pub(crate) fn coverage(&self) -> Coverage {
+        *self.0.coverage.get_or_init(|| {
+            let mut coverage = Coverage::Empty;
+            for pixel in self.0.rgba.chunks_exact(4) {
+                match pixel[3] {
+                    0 => {}
+                    255 => coverage = Coverage::Binary,
+                    _ => return Coverage::Translucent,
+                }
+            }
+            coverage
+        })
+    }
+
     pub(crate) fn key(&self) -> usize {
         Arc::as_ptr(&self.0) as usize
     }
