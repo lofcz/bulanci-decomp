@@ -21,6 +21,58 @@ pub struct Fragment {
     pub life: f32,
 }
 
+#[derive(Copy, Clone)]
+struct Piece {
+    lo: Vector,
+    hi: Vector,
+}
+
+impl Piece {
+    fn center(self) -> Vector {
+        (self.hi + self.lo) * 0.5
+    }
+
+    fn volume(self) -> f32 {
+        let span = self.hi - self.lo;
+        span.x * span.y * span.z
+    }
+
+    fn fracture(self, point: Vector, mut seed: u32, limit: usize) -> Vec<Self> {
+        const MIN_EDGE: f32 = 5. / UNITS_PER_METER;
+        let mut pieces = Vec::with_capacity(limit);
+        pieces.push(self);
+        while pieces.len() < limit {
+            let mut selected = None;
+            let mut priority = 0.;
+            for (index, &piece) in pieces.iter().enumerate() {
+                let span = piece.hi - piece.lo;
+                let axis = span.max_position();
+                if span[axis] < 2. * MIN_EDGE {
+                    continue;
+                }
+                let nearby = 1. + piece.center().distance_squared(point);
+                let score = piece.volume() * span[axis] / nearby;
+                if score > priority {
+                    priority = score;
+                    selected = Some((index, axis));
+                }
+            }
+            let Some((index, axis)) = selected else { break };
+            let mut piece = pieces[index];
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let bias = (seed >> 16) as f32 / f32::from(u16::MAX);
+            let lo = piece.lo[axis];
+            let hi = piece.hi[axis];
+            let split = lo + (hi - lo) * (0.32 + bias * 0.36);
+            let split = split.clamp(lo + MIN_EDGE, hi - MIN_EDGE);
+            pieces[index].hi[axis] = split;
+            piece.lo[axis] = split;
+            pieces.push(piece);
+        }
+        pieces
+    }
+}
+
 struct Shard {
     body: RigidBodyHandle,
     half: Vector,
@@ -156,64 +208,51 @@ impl World {
         if let Some(handle) = self.fixtures[id].take() {
             self.physics.remove_collider(handle);
         }
-        let lo = meters(part.min);
-        let hi = meters(part.max);
-        let mut cuts = [1usize; 3];
-        let span = hi - lo;
-        let mut step = span;
-        for _ in 0..MAX_SHARDS_PER_BREAK {
-            let axis = step.max_position();
-            if step[axis] < 0.37 {
-                break;
-            }
-            let count = cuts.iter().product::<usize>();
-            if count + count / cuts[axis] > MAX_SHARDS_PER_BREAK {
-                break;
-            }
-            cuts[axis] += 1;
-            step[axis] = span[axis] / cuts[axis] as f32;
-        }
-
+        let bounds = Piece {
+            lo: meters(part.min),
+            hi: meters(part.max),
+        };
         let pressure = f32::from(hit.energy).sqrt();
         let point = meters(hit.pos);
         let inward = -meters(hit.normal).normalize_or_zero();
-        let center = (hi + lo) * 0.5;
-        let half = step * 0.43;
-        for z in 0..cuts[2] {
-            for y in 0..cuts[1] {
-                for x in 0..cuts[0] {
-                    let pos = lo
-                        + (Vector::new(x as f32, y as f32, z as f32) + Vector::splat(0.5)) * step;
-                    let offset = pos - center;
-                    let radial = offset.normalize_or_zero();
-
-                    let energy = pressure / (1. + point.distance_squared(pos));
-                    let impulse = (inward + radial * 1.35 + Vector::Z * 0.68) * energy;
-                    if self.shards.len() >= MAX_SHARDS {
-                        self.remove_oldest();
-                    }
-                    let body = RigidBodyBuilder::dynamic()
-                        .translation(pos)
-                        .angular_damping(0.9)
-                        .linear_damping(0.24)
-                        .ccd_enabled(true);
-                    let shape = ColliderBuilder::cuboid(half.x, half.y, half.z);
-                    let (handle, _) = self
-                        .physics
-                        .insert(body, surface(map, part.material, shape));
-                    let body = &mut self.physics.bodies[handle];
-                    let contact = pos + (point - pos).clamp(-half, half);
-                    let force = impulse * (body.mass().sqrt() * 0.9);
-                    let capped = force.clamp_length_max(13. * body.mass());
-                    body.apply_impulse_at_point(capped, contact, true);
-                    self.shards.push_back(Shard {
-                        body: handle,
-                        half,
-                        material: part.material,
-                        born: frame.tick,
-                    });
-                }
+        let mass_per_volume = f32::from(map.surface(part.material).density);
+        let seed = (id as u32)
+            ^ (hit.pos.x as u32).rotate_left(7)
+            ^ (hit.pos.y as u32).rotate_left(19)
+            ^ (hit.pos.z as u32).rotate_left(27);
+        let capacity = usize::from(part.hit_points(map));
+        let impact = usize::from(hit.energy).min(capacity);
+        let count = 4 + (MAX_SHARDS_PER_BREAK - 4) * impact / capacity;
+        for piece in bounds.fracture(point, seed, count) {
+            let pos = piece.center();
+            let half = (piece.hi - piece.lo) * 0.46;
+            let radial = (pos - bounds.center()).normalize_or_zero();
+            let energy = pressure / (1. + point.distance_squared(pos));
+            let impulse = (inward + radial * 1.35 + Vector::Z * 0.68) * energy;
+            if self.shards.len() >= MAX_SHARDS {
+                self.remove_oldest();
             }
+            let body = RigidBodyBuilder::dynamic()
+                .translation(pos)
+                .angular_damping(0.9)
+                .linear_damping(0.24)
+                .ccd_enabled(true);
+            let shape = ColliderBuilder::cuboid(half.x, half.y, half.z);
+            let (handle, _) = self.physics.insert(
+                body,
+                surface(map, part.material, shape).mass(mass_per_volume * piece.volume()),
+            );
+            let body = &mut self.physics.bodies[handle];
+            let contact = pos + (point - pos).clamp(-half, half);
+            let force = impulse * (body.mass().sqrt() * 0.9);
+            let capped = force.clamp_length_max(13. * body.mass());
+            body.apply_impulse_at_point(capped, contact, true);
+            self.shards.push_back(Shard {
+                body: handle,
+                half,
+                material: part.material,
+                born: frame.tick,
+            });
         }
     }
 }
@@ -282,5 +321,52 @@ impl Debris {
                 }
             })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::destruction::{record_impact, tests::panel_range};
+
+    fn split(material: &str) -> (f32, f32) {
+        let mut frame = panel_range(serde_json::json!([{
+            "min":[96,96,0],"max":[128,128,32],"material":material,"health":40,"tag":"cube"
+        }]));
+        let impact = Impact {
+            pos: Point::new(106, 128, 16),
+            normal: Point::new(0, 1, 0),
+            material: frame.map().parts[0].material,
+            energy: 40,
+            part: Some(0),
+            broken: false,
+        };
+        record_impact(&mut frame, impact);
+        let mut debris = Debris::default();
+        debris.observe(&frame);
+        let world = debris.world.as_ref().unwrap();
+        let mut total = 0.;
+        let mut fastest = 0f32;
+        for shard in &world.shards {
+            let body = &world.physics.bodies[shard.body];
+            total += body.mass();
+            fastest = fastest.max(body.linvel().length());
+        }
+        let density = f32::from(frame.map().surface(impact.material).density);
+        assert!(
+            (total / density - 1.).abs() < 0.001,
+            "body mass {total} != {density}"
+        );
+        let first = world.shards.front().unwrap().half;
+        assert!(world.shards.iter().any(|shard| shard.half != first));
+        (total, fastest)
+    }
+
+    #[test]
+    fn fragments_conserve_parent_mass_and_lighter_materials_accelerate_more() {
+        let timber = split("Timber");
+        let steel = split("Steel");
+        assert!(timber.0 < steel.0);
+        assert!(timber.1 > steel.1);
     }
 }

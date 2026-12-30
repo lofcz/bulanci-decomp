@@ -317,7 +317,7 @@ fn mines_fall_when_their_support_is_shattered() {
     assert_eq!(frame.ordnance[0].velocity, Point::default());
 }
 
-fn panel_range(parts: serde_json::Value) -> Frame {
+pub(super) fn panel_range(parts: serde_json::Value) -> Frame {
     let mut source = Map::source(0);
     source["parts"] = parts;
     source["solids"] = serde_json::json!([]);
