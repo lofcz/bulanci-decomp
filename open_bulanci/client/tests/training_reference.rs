@@ -1,0 +1,265 @@
+#![cfg(not(target_arch = "wasm32"))]
+
+mod support;
+
+use anyhow::Result;
+use bulanci_client::arena::{self, Hud};
+use bulanci_core::engine::EngineSimulation;
+use bulanci_core::levels::{LevelIntro, LevelRole, LevelRuntime, LevelSource};
+use bulanci_core::{FrameInputs, RoundRules};
+use flate2::Crc;
+use support::Reference;
+
+const SEED: u32 = 7240;
+const POLL_MS: u32 = 20;
+
+fn controls(poll: u32) -> FrameInputs {
+    use Action::*;
+    #[derive(Clone, Copy, PartialEq)]
+    enum Action {
+        Left,
+        Right,
+        Up,
+        Down,
+        Fire,
+    }
+    const KEYS: [Action; 15] = [
+        Up, Up, Left, Fire, Up, Fire, Right, Fire, Down, Fire, Left, Fire, Fire, Fire, Up,
+    ];
+    if poll % 31 >= 15 {
+        return FrameInputs::default();
+    }
+    let key = KEYS[(poll / 31) as usize % KEYS.len()];
+    FrameInputs {
+        left: key == Left,
+        right: key == Right,
+        up: key == Up,
+        down: key == Down,
+        shoot: key == Fire,
+        ..FrameInputs::default()
+    }
+}
+
+fn compare_training(map: u32, intro_ms: u32, frames: &[(u32, u32)]) -> Result<()> {
+    let mut capture = Reference::new()?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 124, 235);
+    sim.player_mut(0).unwrap().name = "Bulík".to_owned();
+    sim.start_round(RoundRules::training(), SEED);
+    let (mut runtime, mut level) = LevelRuntime::load_with_intro(
+        LevelSource::stock(map)?,
+        SEED,
+        &mut sim,
+        LevelRole::Offline,
+        LevelIntro {
+            elapsed_ms: intro_ms,
+            frame_interval_ms: Some(POLL_MS),
+            ..LevelIntro::default()
+        },
+    )?;
+    sim.advance_level_intro(intro_ms);
+    let hud = Hud::default();
+    let mut rgb565 = Vec::with_capacity(800 * 600 * 2);
+    let mut polls = 0;
+    for &(target, expected) in frames {
+        while polls < target {
+            runtime.step(&mut level, &mut sim, &[Some(controls(polls))], POLL_MS)?;
+            polls += 1;
+            capture.canvas.clear();
+            arena::draw(
+                &mut capture.canvas,
+                &capture.assets,
+                None,
+                &capture.fonts,
+                &sim.state,
+                &level,
+                level.now_ms as u32,
+                &[0],
+                &hud,
+            );
+        }
+        capture.gpu.draw(&capture.canvas)?;
+        let image = capture.gpu.capture()?;
+        if let Some(dir) = std::env::var_os("QA") {
+            image.save(capture.root.join(dir).join(format!("{map}-{polls:04}.png")))?;
+        }
+        rgb565.clear();
+        for pixel in image.pixels() {
+            let [r, g, b, _] = pixel.0.map(u16::from);
+            let color = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+            rgb565.extend_from_slice(&color.to_le_bytes());
+        }
+        let mut crc = Crc::new();
+        crc.update(&rgb565);
+        assert_eq!(crc.sum(), expected, "map {map}, poll {polls}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn dj_slaughter_training_matches_retail_180() -> Result<()> {
+    compare_training(
+        65855,
+        9780,
+        &[
+            (1, 0x5c91477b),
+            (47, 0xd3f965b4),
+            (91, 0x01bcbcae),
+            (137, 0xeac35d06),
+            (182, 0x595da4a2),
+            (226, 0x5c6c51c3),
+            (272, 0x3b8334a5),
+            (316, 0x61827643),
+            (362, 0x287eed67),
+            (407, 0xc763a257),
+            (452, 0x9cca1bda),
+            (497, 0xb7a79158),
+            (541, 0x1f14cda1),
+            (587, 0xf7bba1c3),
+            (631, 0x085dffd3),
+            (676, 0x9610fa9e),
+            (721, 0xb5b0980a),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn exitus_training_matches_retail_180() -> Result<()> {
+    compare_training(
+        65860,
+        8000,
+        &[
+            (1, 0x650298f7),
+            (47, 0x4fbf0bb1),
+            (91, 0x2699db04),
+            (136, 0xb850df70),
+            (182, 0xd1805417),
+            (227, 0x5f1f7a01),
+            (271, 0x1265cef2),
+            (316, 0xa584e376),
+            (362, 0x06bfb933),
+            (407, 0xa8bea148),
+            (451, 0x205046fa),
+            (496, 0x680aab05),
+            (542, 0x1f4b0725),
+            (589, 0x98dce870),
+            (632, 0x5559a36b),
+            (683, 0x8cc8c1f8),
+            (722, 0x0018984b),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn bedtime_story_training_matches_retail_180() -> Result<()> {
+    compare_training(
+        65856,
+        5020,
+        &[
+            (1, 0x7e524b16),
+            (47, 0x56311c8a),
+            (92, 0xc019513d),
+            (136, 0x9a2da59d),
+            (181, 0x4cec4a24),
+            (227, 0x4782ffcb),
+            (273, 0x8acd76d7),
+            (316, 0x2db481f7),
+            (361, 0xc30dd9f7),
+            (409, 0x9a715245),
+            (453, 0x67e9856d),
+            (500, 0xa0de731a),
+            (542, 0xfe5f6fc9),
+            (586, 0x7f084282),
+            (631, 0x7a6a1750),
+            (678, 0x86f5c1a6),
+            (721, 0xb769037c),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn steel_works_training_matches_retail_180() -> Result<()> {
+    compare_training(
+        65857,
+        11300,
+        &[
+            (1, 0x72aacc63),
+            (47, 0x5a52c98d),
+            (94, 0x63c1918f),
+            (137, 0x95200918),
+            (182, 0x9b574499),
+            (227, 0x4d40a41f),
+            (271, 0xa7a843bc),
+            (316, 0x1a0fef43),
+            (364, 0x0e306b97),
+            (408, 0xfb72565f),
+            (453, 0xc57d470d),
+            (497, 0x800a1bb5),
+            (541, 0xa05c247c),
+            (586, 0x7fa482a3),
+            (635, 0x073cf150),
+            (679, 0xae2bb46a),
+            (722, 0x4092fe7f),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn malaria_training_matches_retail_180() -> Result<()> {
+    compare_training(
+        65858,
+        9580,
+        &[
+            (1, 0x94ac86a2),
+            (47, 0x927c2738),
+            (94, 0x97b4d12d),
+            (136, 0x625b3392),
+            (182, 0xb0128b21),
+            (226, 0x5e4a1804),
+            (272, 0x13341cd1),
+            (316, 0x1abf8b58),
+            (362, 0xd373d017),
+            (408, 0x5547eed5),
+            (453, 0x1807aa9a),
+            (500, 0xdbcee9e3),
+            (543, 0x371899de),
+            (587, 0x31c39676),
+            (632, 0x2c99f03a),
+            (677, 0x157c55ac),
+            (721, 0x16699836),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn eight_bit_training_matches_retail_180() -> Result<()> {
+    compare_training(
+        65859,
+        8480,
+        &[
+            (1, 0xeae28e62),
+            (47, 0xf79b1208),
+            (94, 0x095a20b6),
+            (137, 0x72c7f444),
+            (187, 0x82c59b3f),
+            (227, 0xeeb3c4fa),
+            (280, 0x13f774dd),
+            (316, 0xcc33bdd4),
+            (365, 0x292cba32),
+            (410, 0x7dbcf026),
+            (455, 0x19d926c8),
+            (500, 0x6158aa4d),
+            (543, 0xf7ddd28f),
+            (589, 0xfabf225b),
+            (631, 0x5c24e60c),
+            (678, 0x97753e44),
+            (721, 0x91a90ce8),
+        ],
+    )
+}

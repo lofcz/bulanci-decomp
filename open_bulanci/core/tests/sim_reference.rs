@@ -60,6 +60,33 @@ impl Training {
 }
 
 #[test]
+fn exitus_teleports_the_training_bot_before_the_vampire_picks_a_direction() -> Result<()> {
+    let mut game = Training::load(65860, 8000)?;
+    for poll in 0..300 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert!(game
+        .sim
+        .state
+        .events
+        .contains(&GameEvent::Teleport { player: 126 }));
+    assert_eq!(game.sim.player(126).unwrap().bot.teleport_ms, 14_000);
+    assert_eq!(game.sim.player(32).unwrap().bot.wander_ms, 16_000);
+    for poll in 300..316 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert_eq!(
+        game.sim.player(126).unwrap().bounds().origin(),
+        Position::new(332, 233)
+    );
+    assert_eq!(
+        game.sim.player(32).unwrap().bounds().origin(),
+        Position::new(290, 110)
+    );
+    Ok(())
+}
+
+#[test]
 fn bedtime_story_orders_impacts_respawns_and_simultaneous_animation_markers() -> Result<()> {
     let mut game = Training::new()?;
     for tick in 1..=7451 {

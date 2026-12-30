@@ -13,6 +13,8 @@ mod timers;
 mod weapons;
 mod world;
 
+const MAX_ACTORS: usize = 15;
+
 pub const TICK_RATE: u64 = 60;
 pub const PLAYER_WIDTH: i32 = 51;
 pub const PLAYER_HEIGHT: i32 = 37;
@@ -183,8 +185,10 @@ impl EngineSimulation {
         self.advance_teleports();
         self.update_items();
         self.advance_bullets(&mut hits)?;
-        for index in 0..self.state.players.len() {
-            let id = self.state.players[index].id;
+        for id in self.timers.actor_ids(&self.state.players) {
+            let Some(index) = self.player_index(id) else {
+                continue;
+            };
             if !self.timers.before_level.contains(&ActorTimer::Movement(id)) {
                 self.advance_walk(index);
             }

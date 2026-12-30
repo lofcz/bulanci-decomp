@@ -1,4 +1,4 @@
-use super::{EngineSimulation, SimTunables};
+use super::{EngineSimulation, SimTunables, MAX_ACTORS};
 use crate::{
     GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState, ScriptObstacle,
     Timer, Weapon, WeaponMode, WorldState, RIGHT,
@@ -112,9 +112,14 @@ impl EngineSimulation {
             p.weapon = Weapon::MachineGun;
             p.speed_percent = 40;
         }
+        let register = if self.preparing_level {
+            p.is_roaming()
+        } else {
+            self.timers.active()
+        };
         self.state.players.push(p);
         self.state.players.sort_by_key(|p| p.id);
-        if self.preparing_level && (32..40).contains(&id) {
+        if register {
             self.timers.register_player(id);
         }
         if !self.preparing_level {
@@ -459,7 +464,8 @@ impl EngineSimulation {
             || world.round.cursor_track >= 3
             || world.round.paused_slots > 0x0f
             || (world.round.paused_slots != 0 && !world.round.paused)
-            || world.players.len() > 15
+            || world.players.len() > MAX_ACTORS
+            || !self.timers.valid_for(&world.players)
             || world.bullets.len() > 8192
             || world.mines.len() > 8192
             || world.obstacles.iter().any(|r| !valid_rect(r))
