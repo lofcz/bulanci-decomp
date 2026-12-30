@@ -467,6 +467,7 @@ fn scars_follow_terrain_depth_and_rotating_debris_leaves_no_retained_pixels() ->
         tint: Color::new(190, 17, 28, 239),
     };
     let shard = Fragment {
+        id: 1,
         pos: [415., 394., 14.],
         rotation: [0., 0., 0., 1.],
         half: [9., 3., 5.],

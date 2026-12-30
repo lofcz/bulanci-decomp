@@ -1,6 +1,7 @@
 use super::{delta, dot, unit, vector, Camera, Scene, Vec3, HEIGHT, WIDTH};
 use bulanci_core::arena::{
     map::{Map, Theme},
+    scenery::CutoutFx,
     Point, HZ,
 };
 use bytemuck::{Pod, Zeroable};
@@ -46,6 +47,7 @@ pub(super) struct Uniforms {
     bounds: Vector,
     zone: Vector,
     next_zone: Vector,
+    motion: Vector,
     lights: [Light; LAMPS + FLASHES],
     tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
 }
@@ -134,6 +136,12 @@ impl Uniforms {
             map.width as f32,
             map.height as f32,
         ];
+        if map.cutouts.iter().any(|c| c.fx != CutoutFx::None) {
+            frame.motion[1] = 1.;
+        }
+        if !map.interactions.currents.is_empty() {
+            frame.motion[2] = 1.;
+        }
         let direction = match map.theme {
             Theme::Castle => {
                 frame.ambient = [0.35, 0.35, 0.59, 1.];
@@ -183,6 +191,10 @@ impl Uniforms {
         self.right = extend(right, 0.);
         self.down = extend(down, 0.);
         self.eye = extend(eye, 0.);
+        if self.motion[1] + self.motion[2] > 0. {
+            const PERIOD: u32 = 16 * HZ;
+            self.motion[0] = std::f32::consts::TAU * (scene.tick % PERIOD) as f32 / PERIOD as f32;
+        }
         self.focus = scene.cutaway();
         self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);
@@ -201,7 +213,7 @@ impl Uniforms {
             };
             let light = Light {
                 origin: extend(vector(lamp.pos), lamp.radius as f32),
-                color: rgb(lamp.color, intensity),
+                color: rgb(lamp.color, intensity * scene.modulation(i)),
             };
             self.lights[i] = light;
             if enabled {
@@ -284,6 +296,23 @@ impl Tiles {
 }
 
 impl Scene {
+    pub(super) fn modulation(&self, index: usize) -> f32 {
+        let map = self.scenery.level();
+        let Some(pulse) = map
+            .interactions
+            .pulses
+            .iter()
+            .find(|p| usize::from(p.light) == index)
+        else {
+            return 1.;
+        };
+        let period = pulse.period.max(1);
+        let phase = self.tick.wrapping_add(pulse.phase) % period;
+        let beat = 0.5 + 0.5 * (std::f32::consts::TAU * phase as f32 / period as f32).cos();
+        let low = f32::from(pulse.minimum) * 0.01;
+        low + (1. - low) * beat * beat
+    }
+
     fn cutaway(&self) -> Vector {
         let map = self.scenery.terrain();
         let camera = self.camera;

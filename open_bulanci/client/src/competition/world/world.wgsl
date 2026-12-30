@@ -18,6 +18,7 @@ struct Scene {
     bounds: vec4f,
     zone: vec4f,
     next_zone: vec4f,
+    motion: vec4f,
     lights: array<Light, 96>,
     tiles: array<vec4u, 160>,
 }
@@ -90,7 +91,7 @@ fn sun_projection(@location(0) p:vec3f, @location(2) uv:vec2f, @location(4) kind
 
 @fragment
 fn altitude(v:ShadowSample) -> @location(0) vec4f {
-    if v.kind==cutout {
+    if v.kind>=cutout {
         let texel=vec2i(v.uv*vec2f(textureDimensions(artwork)));
         if textureLoad(artwork,texel,0,0).a<0.5 {
             discard;
@@ -323,15 +324,25 @@ struct Surface {
     @location(4) @interpolate(flat) kind:u32,
 }
 
+fn foliage(p:vec3f, weight:f32) -> vec3f {
+    let wind=scene.motion.x;
+    let phase=dot(p.xy,vec2f(0.0092,-0.0061));
+    let gust=sin(phase-wind*4.)+0.38*sin(phase*1.7-wind*9.);
+    let flutter=sin(phase*3.+wind*14.);
+    let sway=(0.8*gust+0.17*flutter)*weight;
+    return p+vec3f(4.4*sway,1.9*sway,0.82*weight*flutter);
+}
+
 @vertex
 fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
         @location(3) color:vec4f,@location(4) kind:u32,item:Placement) -> Surface {
-    let pos=transform(p,item);
+    var pos=transform(p,item);
+    if kind==wind_cutout {pos=foliage(pos,color.a);}
     let normal=normalize(rotate(n/item.size,item.angle));
     let paint=select(color.rgb*item.tint.rgb,color.rgb,color.a>0.);
     let slot=u32(round(item.tint.a*255.));
     let surface_kind=select(kind,lantern+slot,kind==window && slot<64u);
-    return Surface(clip(pos),pos,normal,uv,vec4f(paint,1.),surface_kind);
+    return Surface(clip(pos),pos,normal,uv,vec4f(paint,color.a),surface_kind);
 }
 
 const mushroom_cap = 11u;
@@ -344,6 +355,9 @@ const window = 23u;
 const lantern = 24u;
 const painted_ground = 128u;
 const cutout = 129u;
+const wind_cutout = 130u;
+const heat_cutout = 131u;
+const water_cutout = 132u;
 
 fn danger(p:vec2f, lit:vec3f) -> vec3f {
     if scene.zone.z<0. {
@@ -447,9 +461,14 @@ fn cloth(v:Surface, dx:vec2f, dy:vec2f) -> Material {
 
 fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     let inset=0.5/vec2f(textureDimensions(artwork));
-    let uv=clamp(v.uv,inset,vec2f(1.)-inset);
+    var uv=clamp(v.uv,inset,vec2f(1.)-inset);
+    if v.kind==heat_cutout {
+        let flame=dot(v.pos.xy,vec2f(0.095,-0.146));
+        let phase=scene.motion.x;
+        uv+=inset*vec2f(sin(flame+phase*32.),cos(flame*1.7-phase*18.))*1.18;
+    }
     let paint=textureSampleGrad(artwork,fabric,uv,0,dx,dy);
-    if v.kind==cutout && paint.a<0.5 {
+    if v.kind>=cutout && paint.a<0.5 {
         discard;
     }
     let relief_sample=textureSampleGrad(artwork,fabric,uv,1,dx,dy);
@@ -464,7 +483,21 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     let incident=scene.ambient.rgb*(0.78+0.22*v.normal.z)+scene.daylight.rgb*max(0.,dot(v.normal,scene.sun.xyz));
     let pigment=tint*relief_shade/mix(vec3f(1.),incident,0.84);
     let exposure=0.14+0.86*sunshine(v.pos+1.25*n);
-    return shaded(v.pos,illuminate(v.pos,n,v.pixel.xy,pigment,0.095,exposure));
+    var rgb=illuminate(v.pos,n,v.pixel.xy,pigment,0.095,exposure);
+    if v.kind==wind_cutout {
+        let flicker=sin(dot(v.pos,vec3f(0.054,0.032,0.067))-scene.motion.x*7.);
+        rgb*=1.+v.tint.a*0.058*flicker;
+    } else if v.kind==heat_cutout {
+        let glow=smoothstep(0.28,0.84,tint.r-tint.b*0.48);
+        let ripple=0.5+0.5*sin(0.16*v.pos.y+noise(v.pos.xy/15.)*6.+scene.motion.x*9.);
+        let ember=vec3f(1.,tint.g*0.79+0.13+0.24*ripple,tint.b+0.095*ripple);
+        rgb=mix(rgb,ember,0.78*glow);
+    } else if v.kind==water_cutout {
+        let phase=dot(v.pos.xy,vec2f(0.061,-0.151))-scene.motion.x*9.;
+        let shimmer=smoothstep(0.66,1.,sin(phase+noise(v.pos.xy/17.)*4.));
+        rgb+=vec3f(0.14,0.19,0.22)*shimmer;
+    }
+    return shaded(v.pos,rgb);
 }
 
 @fragment
@@ -513,7 +546,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
             discard;
         }
     }
-    if v.kind==cutout {
+    if v.kind>=cutout {
         return illustration(v,dx,dy,px,py);
     }
     var n = normalize(v.normal);

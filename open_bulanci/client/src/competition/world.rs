@@ -166,8 +166,10 @@ struct Flash {
 pub struct Scene {
     camera: Camera,
     focus: Option<Point>,
+    clearings: Vec<Point>,
     scenery: Scenery,
     broken_lights: u64,
+    tick: u32,
     zone: Option<(Zone, u32)>,
     sprites: Vec<Sprite>,
     decals: Vec<Decal>,
@@ -186,11 +188,22 @@ impl Scene {
             map: frame.map,
             banners: frame.mode != Mode::Ctf,
             fractures: frame.destruction.fractures(),
+            preview: frame.working_map().cloned(),
             ..Scenery::default()
         };
         let mut scene = Self::empty(camera, scenery);
         scene.zone = royale.then_some((zone, frame.tick));
         scene.broken_lights = frame.broken_lights;
+        scene.tick = frame.tick;
+        if !frame.map().cutouts.is_empty() {
+            scene.clearings.extend(
+                frame
+                    .players
+                    .iter()
+                    .filter(|player| player.visible && player.alive())
+                    .map(|player| player.pos),
+            );
+        }
         scene
     }
 
@@ -209,8 +222,10 @@ impl Scene {
         Self {
             camera,
             focus: None,
+            clearings: Vec::new(),
             scenery,
             broken_lights: 0,
+            tick: 0,
             zone: None,
             sprites: Vec::new(),
             decals: Vec::new(),

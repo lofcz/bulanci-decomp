@@ -78,7 +78,12 @@ impl Billboard {
         let (kind, [r, g, b]) = Finish::for_material(fragment.material);
         Self {
             area: fragment.rotation,
-            source: [x, y, z, fragment.life],
+            source: [
+                x,
+                y,
+                z,
+                (fragment.id.wrapping_mul(0x9e3779b9) >> 8) as f32 / 16777216.,
+            ],
             feet: fragment.pos,
             tint: Color::new(r, g, b, ((fragment.life * 6.).min(1.) * 255.) as u8),
             kind: kind as u32,
@@ -644,7 +649,8 @@ impl Renderer {
                 continue;
             }
             let [r, g, b] = lamp.color;
-            let size = lamp.radius as f32 * 0.19;
+            let glow = scene.modulation(index);
+            let size = lamp.radius as f32 * 0.19 * (0.68 + 0.32 * glow);
             if !intersects(lamp.pos, size) {
                 continue;
             }
@@ -652,7 +658,7 @@ impl Renderer {
                 area: [size, size, 0., 0.],
                 source: [0.; 4],
                 feet: vector(lamp.pos),
-                tint: Color::new(r, g, b, 180),
+                tint: Color::new(r, g, b, (180. * glow) as u8),
                 kind: GLOW,
                 slope: [0.; 2],
             });

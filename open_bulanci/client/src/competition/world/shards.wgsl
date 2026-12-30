@@ -27,7 +27,19 @@ fn shard(@builtin(vertex_index) n:u32, @location(0) rotation:vec4f,
     var tangent=vec3f(0.);
     tangent[(axis+1u)%3u]=1.;
     let c=corners[n%6u];
-    let local=(normal+tangent*c.x+cross(normal,tangent)*c.y)*extent.xyz;
+    var corner=normal+tangent*c.x+cross(normal,tangent)*c.y;
+    if style==fracture || style==splinter || style==crater {
+        let thin=select(select(1u,0u,extent.x<extent.y),2u,extent.z<min(extent.x,extent.y));
+        let tall=(thin+1u)%3u;
+        let wide=(thin+2u)%3u;
+        let seed=extent.w;
+        let tip=0.5+0.5*corner[tall]*select(-1.,1.,seed<0.5);
+        let cut=select(0.17,0.84,style==fracture)*tip;
+        corner[wide]=corner[wide]*(0.94-cut)+sin(seed*43.)*cut*0.78;
+        corner[tall]*=0.79+0.2*cos(seed*21.+corner[wide]);
+        corner[thin]*=select(0.92,0.48,style==fracture);
+    }
+    let local=corner*extent.xyz;
     let pos=center+spin(local,rotation);
     return Shard(clip(pos),pos,spin(normal,rotation),tint,c,style,local);
 }
@@ -47,7 +59,7 @@ fn filings(v:Shard) -> @location(0) vec4f {
     var lit=illuminate(v.pos,face,v.pixel.xy,base,shine,sunshine(v.pos+1.25*face));
     if glass {
         let flint=1.-abs(dot(face,scene.eye.xyz));
-        lit+=mix(scene.haze.rgb,vec3f(1.),0.86)*(flint*flint*0.55+edge*0.49);
+        lit+=mix(scene.haze.rgb,vec3f(1.),0.86)*(flint*flint*0.55+edge*0.36);
     }
     let opacity=select(v.tint.a,v.tint.a*(0.55+0.45*edge),glass);
     return vec4f(lit,opacity);

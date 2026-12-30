@@ -106,6 +106,7 @@ impl View<'_> {
                     [1.4, 1.11, 0.82]
                 };
                 self.scene.fragment(Fragment {
+                    id: seed.to_bits().rotate_left(11) ^ i,
                     pos: center(pos),
                     rotation: around([0.6 * c, 0.6 * s, 0.8], a + t * (s + 2.) * 0.16),
                     half: half.map(|v| v * power),
