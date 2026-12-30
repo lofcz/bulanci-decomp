@@ -60,6 +60,7 @@ pub struct Menus {
     map_images: VecDeque<(u32, Texture)>,
     unavailable_images: BTreeSet<u32>,
     pages: Vec<Page>,
+    parent_focus: Vec<Option<Target>>,
     pause_owner: PauseOwner,
     paused_for_settings: bool,
     chat: chat::Chat,
@@ -93,7 +94,8 @@ pub struct Menus {
 }
 
 impl Menus {
-    pub fn new(mut settings: Settings, levels: Vec<LevelDescriptor>) -> Self {
+    pub fn new(mut settings: Settings, mut levels: Vec<LevelDescriptor>) -> Self {
+        levels.sort_by_key(|level| level.version);
         settings.music = settings.music.min(100);
         settings.effects = settings.effects.min(100);
         for player in &mut settings.profiles {
@@ -118,6 +120,7 @@ impl Menus {
             unavailable_images: BTreeSet::new(),
             levels,
             pages: Vec::new(),
+            parent_focus: Vec::new(),
             pause_owner: PauseOwner::Offline,
             paused_for_settings: false,
             chat: chat::Chat::default(),
@@ -190,6 +193,7 @@ impl Menus {
             self.settings = saved;
         }
         self.pages.clear();
+        self.parent_focus.clear();
         self.rematch = None;
         self.pause_owner = PauseOwner::Offline;
         self.paused_for_settings = false;
@@ -344,11 +348,14 @@ impl Menus {
         if matches!(page, Page::Settings | Page::Keys(_) | Page::Rules) {
             self.saved = Some(self.settings.clone());
         }
+        self.parent_focus.push(self.focus);
         self.pages.push(page);
         self.reset_focus();
-        if page == Page::Settings {
-            self.focus = Some(Target::Save);
-        }
+        self.focus = match page {
+            Page::Settings => Some(Target::Save),
+            Page::Lobby(_) => Some(Target::Color(0)),
+            _ => None,
+        };
     }
 
     fn reset_focus(&mut self) {
@@ -368,6 +375,7 @@ impl Menus {
             self.rematch = None;
         }
         self.reset_focus();
+        self.focus = self.parent_focus.pop().flatten();
     }
 
     fn back(&mut self) -> Option<MenuAction> {
@@ -863,6 +871,7 @@ impl Menus {
         if enter || key(Space) {
             let target = match self.focus {
                 Some(Target::Scroll(Bar::Balance)) if enter => Target::Save,
+                Some(Target::Color(_)) if enter => Target::Start,
                 Some(Target::Levels | Target::Servers | Target::Scroll(_)) if enter => {
                     Target::Start
                 }

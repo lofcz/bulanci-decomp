@@ -28,9 +28,9 @@ impl Mode {
 
     pub(super) fn caption(self, limit: u32) -> String {
         match self {
-            Self::Kills => format!("Kdo {limit}krát zasáhne soupeře, vyhrál."),
+            Self::Kills => format!("Kdo {limit}-krát zasáhne soupeře, vyhrál."),
             Self::Time => format!("Hra končí po {limit} vteřinách."),
-            Self::Lives => format!("Kdo bude {limit}krát zabit, skončil."),
+            Self::Lives => format!("Kdo bude {limit}-krát zabit, skončil."),
         }
     }
 }

@@ -167,7 +167,7 @@ impl ListView {
     }
 }
 
-const SCROLL_WIDTH: i32 = 13;
+pub(super) const SCROLL_WIDTH: i32 = 13;
 const LEVEL_PITCH: i32 = 15;
 const LEVEL_HEIGHT: i32 = 164;
 pub(super) const LEVEL_ROWS: usize = (LEVEL_HEIGHT / LEVEL_PITCH) as usize;
@@ -331,7 +331,7 @@ impl Menus {
         for i in 0..lobby.local {
             let x = 261 + 130 * i as i32;
             controls.push(C::new(Target::Color(i), x, 60, 83, 31));
-            controls.push(C::new(Target::Field(Field::Name(i)), x - 9, 187, 100, 21));
+            controls.push(C::new(Target::Field(Field::Name(i)), x - 9, 188, 100, 23));
             controls.push(C::button(Target::Controls(i), x, 220, "Ovládání"));
         }
         if !lobby.join && lobby.total > 1 {
@@ -340,7 +340,7 @@ impl Menus {
         controls.push(C::button(Target::Options, 630, 260, "Nastavení"));
         if !lobby.join {
             if self.levels.len() > LEVEL_ROWS {
-                controls.push(C::new(Target::Field(Field::Search), 304, 292, 100, 22));
+                controls.push(C::new(Target::Field(Field::Search), 318, 292, 100, 22));
             }
             self.level_list().controls(controls);
         }

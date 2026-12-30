@@ -327,6 +327,66 @@ fn volume_balance_follows_the_drag_outside_the_window_and_saves() {
 }
 
 #[test]
+fn scrolling_the_catalog_keeps_the_selection_until_a_visible_row_is_pressed() {
+    let mut menu = Menus::new(Settings::default(), community_catalog(760));
+    menu.open("setup/create/1/1/lan");
+    assert_eq!(menu.settings.level, 1);
+    let mut input = Input::default();
+    input.mouse = (450., 338.);
+    input.button(true);
+    menu.update_at(&input, 100);
+    input.reset();
+    input.mouse = (620., 580.);
+    menu.update_at(&input, 120);
+    input.button(false);
+    menu.update_at(&input, 140);
+    assert_eq!(menu.level_top, menu.level_list().bottom());
+    assert_eq!(menu.settings.level, 1);
+    click(&mut menu, 350, 467);
+    assert_eq!(menu.settings.level, 760);
+    click(&mut menu, 437, 479);
+    assert_eq!(menu.level_left, 1);
+    click(&mut menu, 450, 327);
+    assert_eq!(menu.level_top, menu.level_list().bottom() - 1);
+    assert_eq!(menu.settings.level, 760);
+    input = Input::default();
+    input.key(KeyCode::ControlLeft, true);
+    input.key(KeyCode::ArrowUp, true);
+    menu.update(&input);
+    assert_eq!(menu.level_top, menu.level_list().bottom() - 21);
+    press(&mut menu, KeyCode::Home);
+    assert_eq!(menu.settings.level, 1);
+    assert_eq!(menu.level_top, 0);
+}
+
+#[test]
+fn disappearing_lan_scrollbar_releases_capture_without_joining() {
+    let mut menu = menus();
+    menu.open("setup/join/4/1/lan");
+    let game = |port| LanGame {
+        address: ([192, 168, 0, 9], port).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    };
+    menu.set_lan_games((3400..3416).map(game).collect());
+    let mut input = Input::default();
+    input.mouse = (638., 417.);
+    input.button(true);
+    menu.update_at(&input, 10);
+    assert_eq!(menu.game_top, 1);
+    input.reset();
+    menu.set_lan_games(vec![game(3456)]);
+    menu.update_at(&input, 400);
+    assert_eq!(menu.game_top, 0);
+    assert!(menu.press.is_none());
+    input.mouse = (285., 526.);
+    input.button(false);
+    assert!(menu.update_at(&input, 440).is_none());
+    assert!(menu.browsing_lan());
+}
+
+#[test]
 fn large_catalog_search_and_paging_launch_the_visible_map() {
     let mut menu = Menus::new(Settings::default(), community_catalog(760));
     menu.open("setup/create/1/1/lan");
@@ -787,6 +847,32 @@ fn render_menu_pages() -> anyhow::Result<()> {
         }
         Ok(frame)
     };
+    menu.open("setup/create/1/1/lan");
+    let training = capture(&menu, "training-setup")?;
+    click(&mut menu, 666, 271);
+    let settings = capture(&menu, "training-volume")?;
+    assert!(
+        settings.view(350, 235, 290, 140).to_image()
+            != training.view(350, 235, 290, 140).to_image()
+    );
+    let mut drag = Input::default();
+    drag.mouse = (495., 283.);
+    menu.update(&drag);
+    let hover = capture(&menu, "volume-hover")?;
+    drag.button(true);
+    menu.update(&drag);
+    let held = capture(&menu, "volume-held")?;
+    assert!(hover.view(494, 279, 6, 11).to_image() != held.view(494, 279, 6, 11).to_image());
+    drag.reset();
+    drag.mouse = (569., 283.);
+    menu.update(&drag);
+    let dragged = capture(&menu, "volume-drag")?;
+    assert!(held.view(494, 279, 6, 11).to_image() != dragged.view(494, 279, 6, 11).to_image());
+    assert_eq!(menu.settings.effects, 85);
+    drag.button(false);
+    menu.update(&drag);
+    capture(&menu, "volume-up")?;
+    press(&mut menu, KeyCode::Escape);
     menu.open("setup/create/3/3/lan");
     let lobby = capture(&menu, "local")?;
     click(&mut menu, 327, 83);

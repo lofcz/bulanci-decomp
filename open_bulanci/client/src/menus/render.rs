@@ -203,19 +203,96 @@ impl Painter<'_> {
         self.center(400, y + 19, title, 16, LIGHT);
     }
 
+    fn bezel(&mut self, x: i32, y: i32, w: i32, h: i32, opacity: u8, fill: bool) {
+        let edge = Color::new(183, 183, 183, opacity);
+        let groove = Color::new(87, 87, 87, opacity);
+        self.canvas.draw_rectangle_lines(x, y, w, h, edge);
+        self.canvas
+            .draw_rectangle_lines(x + 1, y + 1, w - 2, h - 2, groove);
+        self.canvas
+            .draw_rectangle_lines(x + 2, y + 2, w - 4, h - 4, edge);
+        if fill {
+            self.canvas
+                .draw_rectangle(x + 3, y + 3, w - 6, h - 6, Color::new(0, 0, 0, opacity));
+        }
+    }
+
+    fn list_label(
+        &mut self,
+        list: super::layout::ListView,
+        row: usize,
+        text: &str,
+        selected: bool,
+    ) {
+        let Control { x, y, w, h, .. } = list.area;
+        let font = self.fonts.pick(14);
+        let y0 =
+            y + row as i32 * list.pitch - list.top + (list.pitch - font.line_height as i32) / 2;
+        let mut pen = x + 5 - list.left;
+        let color = Color {
+            a: if selected { 255 } else { 133 },
+            ..GLYPH
+        };
+        if pen >= x
+            && y0 >= y
+            && y0 + font.line_height as i32 <= y + h
+            && pen + font.measure(text, 1) as i32 <= x + w
+        {
+            font.draw_cell_top(self.canvas, text, pen as f32, y0 as f32, color, 1);
+            return;
+        }
+        let advances = font.advances();
+        for ch in text.chars() {
+            if pen >= x + w {
+                break;
+            }
+            let index = utf32_to_cp1250(ch as u32) as usize;
+            let glyph = font.glyphs[index];
+            let top = (y0 + glyph.offset_y as i32).max(y);
+            let bottom = (y0 + glyph.height as i32).min(y + h);
+            let left = pen.max(x);
+            let right = (pen + glyph.width as i32).min(x + w);
+            if top < bottom && left < right {
+                let area = Rect::new(
+                    left as f32,
+                    top as f32,
+                    (right - left) as f32,
+                    (bottom - top) as f32,
+                );
+                let source = Rect::new(
+                    (glyph.offset_x as i32 + left - pen) as f32,
+                    (top - y0) as f32,
+                    area.width,
+                    area.height,
+                );
+                self.canvas.sprite(&font.atlas, Some(source), area, color);
+            }
+            pen += advances[index] + 1;
+        }
+    }
+
+    fn list_frame(&mut self, list: super::layout::ListView, focused: bool) {
+        let Control { x, y, w, h, .. } = list.area;
+        let width = w + if list.bottom() > 0 {
+            super::layout::SCROLL_WIDTH
+        } else {
+            0
+        };
+        let height = h + if list.right() > 0 {
+            super::layout::SCROLL_WIDTH
+        } else {
+            0
+        };
+        let opacity = if focused { 144 } else { 133 };
+        self.bezel(x - 3, y - 3, width + 6, height + 6, opacity, false);
+        self.canvas
+            .draw_rectangle(x, y, w, h, Color::new(0, 0, 0, opacity));
+    }
+
     fn pause_dialog(&mut self, chat: bool) {
-        let edge = Color::new(183, 183, 183, 191);
-        let groove = Color::new(87, 87, 87, 191);
         let height = if chat { 290 } else { 90 };
         let top = (600 - height) / 2;
-        self.canvas
-            .draw_rectangle_lines(247, top, 306, height, edge);
-        self.canvas
-            .draw_rectangle_lines(248, top + 1, 304, height - 2, groove);
-        self.canvas
-            .draw_rectangle_lines(249, top + 2, 302, height - 4, edge);
-        self.canvas
-            .draw_rectangle(250, top + 3, 300, height - 6, Color::new(0, 0, 0, 191));
+        self.bezel(247, top, 306, height, 191, true);
         let title = "Hra je pozastavena";
         let font = self.fonts.pick(16);
         let width = font.measure(title, 2) as i32 - 2;
@@ -254,7 +331,13 @@ impl Menus {
         let enabled = self.enabled(target);
         let active = enabled && active;
         let hovered = active && control.contains(self.cursor);
-        let hot = hovered || (active && self.focus == Some(target));
+        let focused = enabled
+            && if active {
+                self.focus == Some(target)
+            } else {
+                self.parent_focus.last() == Some(&Some(target))
+            };
+        let hot = hovered || focused;
         let pressed = hovered && self.press == Some(target);
         let outline = if hot { LIGHT } else { LINE };
         let ink = if hot { LIGHT } else { TEXT };
@@ -272,20 +355,14 @@ impl Menus {
                         &self.settings.players(self.lobby().unwrap().local)[slot].name
                     }
                 };
-                p.frame(
-                    x,
-                    y,
-                    w,
-                    h,
-                    if edit && self.select_all {
-                        SELECTED
-                    } else {
-                        FIELD
-                    },
-                    outline,
-                );
+                let opacity = if edit { 144 } else { 133 };
+                p.bezel(x, y, w, h, opacity, true);
+                if edit && self.select_all {
+                    p.canvas
+                        .draw_rectangle(x + 3, y + 3, w - 6, h - 6, SELECTED);
+                }
                 let text = p.fit(value, 14, w - 12, edit);
-                let width = p.fonts.pick(14).measure(text, 1) as i32;
+                let width = (p.fonts.pick(14).measure(text, 1) as i32 - 1).max(0);
                 let tx = if matches!(field, Field::Name(_)) {
                     x + (w - width) / 2
                 } else {
@@ -294,7 +371,19 @@ impl Menus {
                 if field == Field::Search && value.is_empty() && !edit {
                     p.label(tx, y + (h - 13) / 2, "Hledat...", 14, DIM);
                 } else {
-                    p.label(tx, y + (h - 13) / 2, text, 14, ink);
+                    let face = p.fonts.pick(14);
+                    let top = y + (h - face.line_height as i32) / 2;
+                    face.draw_cell_top(
+                        p.canvas,
+                        text,
+                        tx as f32,
+                        top as f32,
+                        Color {
+                            a: opacity,
+                            ..GLYPH
+                        },
+                        1,
+                    );
                 }
                 if edit && p.now % 1000 < 520 {
                     p.canvas
@@ -323,7 +412,8 @@ impl Menus {
             }
             Target::Color(slot) => {
                 let player = &self.settings.players(self.lobby().unwrap().local)[slot];
-                if !p.resource(0x10013, x + 1, y + 1, if hot { 255 } else { 205 }) {
+                let opacity = if focused { 144 } else { 133 };
+                if !p.resource(0x10013, x + 1, y + 1, opacity) {
                     for i in 0..8 {
                         p.canvas.draw_rectangle(
                             x + 2 + i % 4 * 21,
@@ -335,8 +425,13 @@ impl Menus {
                     }
                 }
                 let id = player.color as i32;
-                p.canvas
-                    .draw_rectangle_lines(x + id % 4 * 21, y + id / 4 * 16, 20, 15, ink);
+                p.canvas.draw_rectangle_lines(
+                    x + id % 4 * 21,
+                    y + id / 4 * 16,
+                    20,
+                    15,
+                    Color::new(238, 238, 238, opacity),
+                );
             }
             Target::Scroll(_) => self.draw_scroll(p, control, active),
             Target::Rule(mode) => {
@@ -361,32 +456,23 @@ impl Menus {
                     self.server_list()
                 };
                 for row in list.visible() {
-                    let top = y + row as i32 * list.pitch - list.top;
-                    let (selected, text) = if target == Target::Levels {
+                    if target == Target::Levels {
                         let map = &self.levels[self.visible_levels[row]];
-                        (self.settings.level == map.key, map.title.clone())
+                        p.list_label(list, row, &map.title, self.settings.level == map.key);
                     } else {
                         let game = &self.games[row];
                         let name = p.fit(&game.name, 14, 169, false);
-                        (
+                        let text = format!(
+                            "{name}    {} / {}    {}",
+                            game.players, game.capacity, game.address
+                        );
+                        p.list_label(
+                            list,
+                            row,
+                            &text,
                             self.settings.lan_address == game.address.to_string(),
-                            format!(
-                                "{name}    {} / {}    {}",
-                                game.players, game.capacity, game.address
-                            ),
-                        )
-                    };
-                    p.label(
-                        x + 5 - list.left,
-                        top + 1,
-                        p.fit(&text, 14, w - 9, false),
-                        14,
-                        if selected {
-                            GLYPH
-                        } else {
-                            Color::new(206, 206, 206, 133)
-                        },
-                    );
+                        );
+                    }
                 }
             }
             Target::History(button) => {
@@ -417,7 +503,7 @@ impl Menus {
                 };
                 let opacity = if !enabled {
                     48
-                } else if hot {
+                } else if focused {
                     255
                 } else {
                     133
@@ -429,7 +515,7 @@ impl Menus {
                     14
                 };
                 let face = p.fonts.pick(size);
-                let tx = x + (w - face.measure(label, 1) as i32) / 2;
+                let tx = x + (w - (face.measure(label, 1) as i32 - 1)) / 2;
                 let top = y + (h - face.line_height as i32) / 2 + pressed as i32;
                 p.fonts.draw_text(
                     p.canvas,
@@ -460,27 +546,53 @@ impl Menus {
         }
         if lobby.join {
             p.label(260, 265, "Level a pravidla vybírá hostitel.", 14, TEXT);
-        } else if lobby.total == 1 {
-            p.label(260, 265, "Trénink", 16, TEXT);
         } else {
-            let caption = self.settings.mode.caption(self.settings.limit());
-            p.label(352, 265, &caption, 14, TEXT);
+            let caption = if lobby.total == 1 {
+                p.fonts
+                    .pick(16)
+                    .draw_cell_top(p.canvas, "Typ hry:", 250., 260., STATIC_TEXT, 2);
+                Mode::Time.caption(bulanci_core::RoundRules::training().limit)
+            } else {
+                self.settings.mode.caption(self.settings.limit())
+            };
+            p.fonts
+                .pick(14)
+                .draw_cell_top(p.canvas, &caption, 351., 262., STATIC_TEXT, 2);
         }
         if !lobby.join {
-            p.label(250, 294, "Levely", 16, TEXT);
-            p.frame(260, 320, 200, 170, FIELD, LINE);
+            p.fonts
+                .pick(16)
+                .draw_cell_top(p.canvas, "Levely:", 250., 294., STATIC_TEXT, 2);
+            p.list_frame(
+                self.level_list(),
+                matches!(
+                    self.focus,
+                    Some(
+                        Target::Levels
+                            | Target::Scroll(
+                                super::scroll::Bar::LevelsX | super::scroll::Bar::LevelsY
+                            )
+                    )
+                ),
+            );
             let selected = self.level_index();
             if let Some(&index) = self.visible_levels.get(selected) {
                 let level = &self.levels[index];
-                p.label(
-                    409,
-                    297,
-                    &format!("{} / {}", selected + 1, self.visible_levels.len()),
-                    12,
-                    DIM,
-                );
-                if lobby.network != Network::Internet {
-                    let preview = if bulanci_core::levels::STOCK_LEVELS.contains(&level.key) {
+                let large_catalog = self.levels.len() > super::layout::LEVEL_ROWS;
+                if large_catalog {
+                    p.label(
+                        423,
+                        297,
+                        &format!("{} / {}", selected + 1, self.visible_levels.len()),
+                        12,
+                        DIM,
+                    );
+                }
+                let stock = bulanci_core::levels::STOCK_LEVELS.contains(&level.key);
+                if lobby.network != Network::Internet
+                    && (large_catalog || !stock || self.focus == Some(Target::Levels))
+                {
+                    let preview = if stock {
                         let id = self.previews[index]
                             .get_or_init(|| bulanci_core::levels::preface(level.key).ok());
                         id.and_then(|id| p.retail?.texture(id, 0))
@@ -541,7 +653,13 @@ impl Menus {
                 p.label(260, 385, "Například ws://192.168.1.5:34569", 14, DIM);
                 p.label(260, 431, "Adresa hostitele nebo brány", 14, TEXT);
             } else {
-                p.frame(260, 321, 387, 102, FIELD, LINE);
+                p.list_frame(
+                    self.server_list(),
+                    matches!(
+                        self.focus,
+                        Some(Target::Servers | Target::Scroll(super::scroll::Bar::Servers))
+                    ),
+                );
                 if self.games.is_empty() {
                     p.center(454, 364, "Hledám hry v síti LAN...", 14, DIM);
                 }
@@ -759,7 +877,7 @@ impl Menus {
             Page::Pause => p.pause_dialog(self.chat.enabled()),
             Page::Settings => {
                 let (x, y) = self.settings_origin();
-                p.frame(x, y, 290, 140, PANEL, LINE);
+                p.bezel(x, y, 290, 140, 191, true);
                 p.label(
                     x + 25,
                     y + 20,
@@ -850,7 +968,7 @@ impl Menus {
                 p.center(
                     400,
                     425,
-                    "Tab  další volba     Enter  potvrdit     Esc  zpět",
+                    "F1  nápověda     F2  zvuk     R  záznam     F11  celá obrazovka",
                     14,
                     DIM,
                 );
