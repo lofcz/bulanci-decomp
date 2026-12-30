@@ -404,8 +404,8 @@ impl LevelRuntime {
             }
         }
         self.update_zones(state, simulation)?;
-        self.advance_timers(state, simulation)?;
         self.advance_animations(state, simulation)?;
+        self.advance_timers(state, simulation)?;
         Ok(())
     }
 
@@ -481,7 +481,7 @@ impl LevelRuntime {
         state: &mut LevelState,
         simulation: &mut EngineSimulation,
     ) -> Result<()> {
-        for index in 0..state.views.len() {
+        for index in (0..state.views.len()).rev() {
             let mut advances = 0;
             loop {
                 let view = &state.views[index];

@@ -192,6 +192,23 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
 }
 
 #[test]
+fn malaria_advances_due_animation_frames_before_the_level_restarts_playback() -> Result<()> {
+    let (mut runtime, mut state, mut sim) = start(65858, LevelRole::Offline)?;
+    assert_eq!(state.timers[0].as_ref().unwrap().delay_ms, 5000);
+    advance(&mut runtime, &mut state, &mut sim, 599)?;
+    for slot in [6, 12] {
+        assert_eq!(state.view_at_slot(slot).unwrap().frame, 57);
+    }
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    for slot in [6, 12] {
+        let view = state.view_at_slot(slot).unwrap();
+        assert_eq!(view.frame, 58);
+        assert!(view.playing);
+    }
+    Ok(())
+}
+
+#[test]
 fn guard_shot_carries_its_directional_sprite_into_the_simulation() -> Result<()> {
     for (track, resource, w, h) in [(4, 65634, 9, 5), (5, 65632, 5, 9)] {
         let (mut runtime, mut state, mut sim) = start(65859, LevelRole::Client)?;
