@@ -930,6 +930,59 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn a_larger_hit_animation_draws_with_its_own_mask_and_opacity() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+        use bulanci_core::levels::{LevelRole, LevelSource};
+        let assets = super::super::tests::supplied_game()?;
+        let mut sim = EngineSimulation::new();
+        let (runtime, mut level) = LevelRuntime::load_with_role(
+            LevelSource::stock(STOCK_LEVELS[1])?,
+            17,
+            &mut sim,
+            LevelRole::Client,
+        )?;
+        let mouse = level.views.iter_mut().find(|view| view.slot == 9).unwrap();
+        let explosion = 0x100b2;
+        mouse.resources[3] = explosion;
+        mouse.mask = Some(65606);
+        mouse.opacity = Some(0);
+        runtime.receive(&mut level, &mut sim, &[2, 0])?;
+        let mut scene = Playfield {
+            assets: &assets,
+            pieces: Vec::new(),
+        };
+        scene.level_view(None, level.view_at_slot(9).unwrap());
+        assert!(scene.pieces.is_empty());
+        runtime.receive(&mut level, &mut sim, &[0, 10])?;
+        let hit = level.view_at_slot(9).unwrap();
+        assert_eq!(hit.resource(), Some(explosion));
+        scene.level_view(None, hit);
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 800, 515, Color::WHITE);
+        scene.paint(&mut canvas);
+        let blast = assets.texture(explosion, 0).unwrap();
+        hud::blit(&mut canvas, &blast, 0, 0);
+        for depth in [ColorDepth::TrueColor, ColorDepth::Rgb565] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            let mut visible = false;
+            for y in 0..blast.height() {
+                for x in 0..blast.width() {
+                    let expected = frame[(x, y)];
+                    visible |= expected != frame[(799, 0)];
+                    assert_eq!(frame[(hit.x as u32 + x, hit.y as u32 + y)], expected);
+                }
+            }
+            assert!(visible);
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
     fn teleport_destination_moves_into_equal_depth_scenery() -> anyhow::Result<()> {
         let assets = super::super::tests::supplied_game()?;
         let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;

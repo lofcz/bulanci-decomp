@@ -709,6 +709,35 @@ fn track_changes_only_preserve_flags_for_the_keep_sentinel() -> Result<()> {
 }
 
 #[test]
+fn animation_mask_and_opacity_follow_the_reused_frame_image() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local view = engine.create_anim(0, 0, 0, {65767, 65769, 65714})
+            engine.set_image_mask(view, 65606)
+            engine.set_opacity(view, 96)
+            engine.insert_view(engine.bind_to_slot(view, 10))
+        end
+        function Switch(track)
+            engine.set_anim(engine.get_slot(10), track, 0)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    for (track, overrides) in [
+        (0, (Some(65606), Some(96))),
+        (1, (Some(65606), Some(96))),
+        (2, (None, None)),
+        (0, (None, None)),
+    ] {
+        runtime.call(&mut state, &mut sim, "Switch", &[track])?;
+        let view = state.view_at_slot(10).unwrap();
+        assert_eq!((view.mask, view.opacity), overrides, "track {track}");
+    }
+    state.validate()
+}
+
+#[test]
 fn seeking_runs_markers_before_later_frame_motion_and_preserves_playback_time() -> Result<()> {
     let script = r#"
         function Initialize()

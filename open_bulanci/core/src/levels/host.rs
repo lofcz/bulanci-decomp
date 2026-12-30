@@ -213,8 +213,12 @@ impl<'a> Host<'a> {
             .asset(*key)
             .ok_or_else(|| invalid("missing level image"))?;
         let previous = view.depth();
-        view.width = asset.width;
-        view.height = asset.height;
+        if (view.width, view.height) != (asset.width, asset.height) {
+            view.width = asset.width;
+            view.height = asset.height;
+            view.opacity = None;
+            view.mask = None;
+        }
         update_depth_order(self.sim, view, previous);
         view.track = track;
         view.frame = 0;
