@@ -182,26 +182,6 @@ function M.attach(opts)
     b.set_tint(label, focus and C_PRIMARY or C_UNFOCUSED)
   end
 
-  local function extra_button(x, caption, route)
-    local parent = b.node("sg1")
-    local sprite = b.sprite(parent, DLG_NORMAL)
-    local label = b.text(parent, caption, 16, 1, "baseline")
-    local region = b.input_region(parent, BUTTON_W, BUTTON_H)
-    b.set_pos(sprite, x, WINDOW_Y + CONT_Y)
-    b.set_pos(region, x, WINDOW_Y + CONT_Y)
-    b.on_input(region, "press", function() focused_button = region end)
-    b.on_input(region, "click", function()
-      if b.state.active(opts.state) then opts.open(route) end
-    end)
-    return { x = x, caption = caption, sprite = sprite, label = label, region = region }
-  end
-
-  local extras = {
-    extra_button(370, "Nastavení", "settings"),
-    extra_button(470, "Nápověda", "help"),
-    extra_button(570, "Záznam", "replay"),
-  }
-
   local function kick_off()
     local role = sm == 0 and "create" or "join"
     local network = ct == 0 and "lan" or "internet"
@@ -293,10 +273,6 @@ function M.attach(opts)
     b.set_pos(cont_sprite, WINDOW_X + 20, cy)
     b.set_pos(cont_reg, WINDOW_X + 20, cy)
     refresh_button(cont_sprite, cont_lbl, cont_reg, WINDOW_X + 20, cy, "Dále")
-    for _, button in ipairs(extras) do
-      refresh_button(button.sprite, button.label, button.region, button.x, cy, button.caption)
-    end
-
   end)
 
   return {

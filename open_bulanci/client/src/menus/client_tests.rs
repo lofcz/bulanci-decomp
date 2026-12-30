@@ -165,9 +165,14 @@ fn splash_and_main_menu_controls() -> Result<()> {
     assert_eq!(client.app.phase, AppPhase::Intro);
     let splash = client.capture("intro")?;
     assert!(splash.as_raw() == &client.app.texture(INTRO_SPLASH).0.rgba);
+    client.input.mouse = (275., 143.);
     client.frame(1)?;
     assert_eq!(client.app.phase, AppPhase::Menu);
     let initial = client.capture("first-menu")?;
+    client.frame(142)?;
+    let opening = client.capture("opening-menu")?;
+    assert!(initial.view(35, 37, 64, 65).to_image() != opening.view(35, 37, 64, 65).to_image());
+    assert!(initial.view(35, 205, 64, 65).to_image() == opening.view(35, 205, 64, 65).to_image());
     for frame in 0..12 {
         client.input.mouse = ((25 * frame) as f32, (13 * frame) as f32);
         client.frame(16)?;
@@ -314,11 +319,11 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.watch_history_page(2)?;
     client.key(Escape)?;
     assert!(client.app.menus.movie.is_none());
-    client.click(402, 528)?;
+    client.key(F2)?;
     assert_eq!(client.app.menus.page(), Some(Page::Settings));
     client.capture("settings")?;
     client.key(Escape)?;
-    client.click(492, 528)?;
+    client.key(F1)?;
     assert_eq!(client.app.menus.page(), Some(Page::Help));
     client.capture("help")?;
     client.key(Escape)?;
@@ -413,7 +418,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.capture("replay-ended")?;
     client.leave()?;
     client.capture("return")?;
-    client.click(603, 529)?;
+    client.key(KeyR)?;
     assert_eq!(client.app.menus.page(), Some(Page::Replay));
     client.capture("replay-confirm")?;
     client.key(Enter)?;

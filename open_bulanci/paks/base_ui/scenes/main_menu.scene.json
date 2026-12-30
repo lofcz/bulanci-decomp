@@ -7,6 +7,10 @@
   ],
   "states": [
     {
+      "name": "menu_cursor",
+      "on": true
+    },
+    {
       "name": "sg1",
       "on": true
     },
@@ -127,7 +131,7 @@
         "x": 230,
         "y": 584
       },
-      "tint": "909090ff",
+      "tint": "cecece90",
       "text": "Verze: 1.80",
       "size": 11,
       "spacing": 1
@@ -667,7 +671,8 @@
     },
     {
       "kind": "group",
-      "name": "cursor_layer"
+      "name": "cursor_layer",
+      "state": "menu_cursor"
     }
   ]
 }

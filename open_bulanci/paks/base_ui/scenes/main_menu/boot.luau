@@ -41,6 +41,8 @@ end
 
 _G.MENU = M
 b.on_key("f1", function() M.open("help") end)
+b.on_key("f2", function() M.open("settings") end)
+b.on_key("r", function() M.open("replay") end)
 b.on_key("escape", function()
   M.click(M.current_sub == "exit" and 0 or 2)
 end)

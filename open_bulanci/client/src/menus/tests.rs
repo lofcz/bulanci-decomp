@@ -81,6 +81,46 @@ fn luau_routes_the_selected_players_to_local_setup() {
 }
 
 #[test]
+fn menu_dials_begin_on_the_first_frame_and_wait_for_each_track_to_finish() {
+    use crate::generated::assets::menu::widgets::menu_button::*;
+    use bulanci_core::scene::NodeKind;
+    let scene = scene();
+    let glow = MENU_BUTTON_OFF.raw();
+    let dim = MENU_BUTTON_ON.raw();
+    let tick = |time, hover| {
+        scene
+            .host()
+            .tick(
+                time,
+                FrameInput {
+                    x: if hover { 65. } else { 190. },
+                    y: 145.,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        scene
+            .host()
+            .draw_list()
+            .iter()
+            .filter_map(|item| match item.kind {
+                NodeKind::Sprite { handle, frame } if handle == glow || handle == dim => {
+                    Some((handle, frame))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(tick(10, false), [(glow, 0); 3]);
+    assert_eq!(tick(80, false)[0], (glow, 0));
+    assert_eq!(tick(81, false)[0], (glow, 1));
+    assert_eq!(tick(152, true), [(glow, 2), (glow, 0), (glow, 0)]);
+    assert_eq!(tick(507, false), [(glow, 7), (glow, 5), (glow, 0)]);
+    assert_eq!(tick(649, false)[1], (dim, 0));
+    assert_eq!(tick(1146, false), [(glow, 7), (dim, 7), (glow, 0)]);
+}
+
+#[test]
 fn first_screen_keyboard_routes_and_exit_confirmation() {
     let scene = scene();
     let mut now = 0;
@@ -127,6 +167,8 @@ fn scene_cursor_is_hidden_while_overlays_own_input() {
     for (key, route) in [
         ("h", "history"),
         ("f1", "help"),
+        ("f2", "settings"),
+        ("r", "replay"),
         ("enter", "setup/create/3/3/lan"),
     ] {
         time += 20;
@@ -153,7 +195,10 @@ fn scene_cursor_is_hidden_while_overlays_own_input() {
             }
         )));
         assert_eq!(has_sprite(icons::ICON_HISTORY_HI.raw()), key == "h");
-        assert_eq!(has_sprite(backgrounds::BG_START.raw()), key == "f1");
+        assert_eq!(
+            has_sprite(backgrounds::BG_START.raw()),
+            matches!(key, "f1" | "f2" | "r")
+        );
         time += 500;
         scene.host().tick(time, FrameInput::default()).unwrap();
         assert!(has_sprite(cursor::CURSOR_RETICLE.raw()));
