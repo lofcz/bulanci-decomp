@@ -4,7 +4,7 @@ use bulanci_core::levels::{
     GlobalVarValue, LevelAsset, LevelAssets, LevelEffect, LevelRole, LevelRuntime, LevelSource,
     LevelState, ViewKind, STOCK_LEVELS,
 };
-use bulanci_core::Position;
+use bulanci_core::{FrameInputs, Position, RoundRules};
 
 fn start(key: u32, role: LevelRole) -> Result<(LevelRuntime, LevelState, EngineSimulation)> {
     let mut sim = EngineSimulation::new();
@@ -97,6 +97,28 @@ fn switching_from_exitus_to_dj_slaughter_replaces_level_owned_actors_and_barrier
     advance(&mut runtime, &mut state, &mut sim, 1)?;
     assert_eq!(state.views[reel].frame, 0);
     assert!(state.views[reel].playing);
+    Ok(())
+}
+
+#[test]
+fn training_rabbit_and_bird_follow_the_recorded_track_sequence() -> Result<()> {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 0, 0);
+    sim.start_round(RoundRules::training(), 6592);
+    let (mut runtime, mut level) = LevelRuntime::load(65856, 6592, &mut sim)?;
+    for (time, slot, track, frame) in [(512, 6, 2, 1), (784, 4, 2, 2), (1152, 6, 2, 10)] {
+        for poll in sim.state.tick..time / 16 {
+            let input = FrameInputs {
+                right: poll < 15,
+                shoot: (31..46).contains(&poll) || (62..77).contains(&poll),
+                ..FrameInputs::default()
+            };
+            let expired = sim.tick_with_elapsed(&[Some(input)], 16);
+            runtime.tick(&mut level, &mut sim, &expired)?;
+        }
+        let view = level.view_at_slot(slot).unwrap();
+        assert_eq!((view.track, view.frame), (track, frame), "at {time} ms");
+    }
     Ok(())
 }
 
