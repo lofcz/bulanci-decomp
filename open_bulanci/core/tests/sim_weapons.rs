@@ -16,6 +16,24 @@ fn steps(s: &mut EngineSimulation, n: usize) {
 }
 
 #[test]
+fn newly_equipped_and_repeated_weapon_cycles_start_on_different_frames() {
+    let mut sim = arena();
+    sim.give_weapon(0, Weapon::MachineGun);
+    sim.fire_bullet(0);
+    steps(&mut sim, 34);
+    assert!(sim.player(0).unwrap().firing_since_ms.is_some());
+    sim.tick(&[]);
+    let p = sim.player(0).unwrap();
+    assert!(p.firing_since_ms.is_none());
+    assert_eq!(p.weapon_frame, 8);
+    sim.fire_bullet(0);
+    steps(&mut sim, 8);
+    assert_eq!(sim.state.next_bullet_id, 4);
+    sim.tick(&[]);
+    assert_eq!(sim.state.next_bullet_id, 5);
+}
+
+#[test]
 fn held_fire_and_cycle_are_edges_and_cannot_interrupt_a_shot() {
     let mut s = arena();
     s.give_weapon(0, Weapon::MachineGun);

@@ -81,7 +81,7 @@ impl EngineSimulation {
             p.ammo[Weapon::Shotgun as usize] = Weapon::Shotgun.capacity();
         }
         if p.is_vampire() {
-            p.color = 8;
+            p.color = 7;
             p.weapon = Weapon::MachineGun;
             p.speed_percent = 40;
         }
@@ -312,7 +312,7 @@ impl EngineSimulation {
                 || !valid_pos(p.pos)
                 || p.facing_dir > 3
                 || p.walk_frame > 7
-                || p.weapon_frame > 11
+                || p.weapon_frame > p.weapon.last_frame()
                 || p.opacity > 100
                 || p.sway.unsigned_abs() > 256
                 || !(40..=200).contains(&p.speed_percent)
@@ -323,7 +323,7 @@ impl EngineSimulation {
                 || p.deaths < 0
                 || p.kills < 0
                 || p.reload_progress > 16
-                || p.color > 8
+                || p.color > 7
                 || p.ammo.iter().zip(Weapon::MAX_AMMO).any(|(&n, max)| n > max)
             {
                 return Err("invalid actor".into());

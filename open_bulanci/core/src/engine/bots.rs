@@ -47,7 +47,7 @@ impl EngineSimulation {
 
     pub fn add_vampires(&mut self) {
         for id in 32..36 {
-            if self.spawn_player(id, 8) && id != 32 {
+            if self.spawn_player(id, 7) && id != 32 {
                 self.player_mut(id).unwrap().is_alive = false;
             }
         }

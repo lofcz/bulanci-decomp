@@ -86,8 +86,6 @@ impl EngineSimulation {
         }
         self.add_player(id, team, 0, 0);
         if self.place_player(id) {
-            let facing = self.rand_range(0, 3) as u8;
-            self.player_mut(id).unwrap().facing_dir = facing;
             true
         } else {
             self.remove_player(id);
@@ -100,6 +98,17 @@ impl EngineSimulation {
     }
 
     pub fn place_player(&mut self, id: u8) -> bool {
+        if !self.relocate_player(id) {
+            return false;
+        }
+        let facing = self.rand_range(0, 3) as u8;
+        if let Some(player) = self.player_mut(id) {
+            player.facing_dir = facing;
+        }
+        true
+    }
+
+    pub(super) fn relocate_player(&mut self, id: u8) -> bool {
         let Some(index) = self.player_index(id) else {
             return false;
         };
@@ -188,7 +197,7 @@ impl EngineSimulation {
             }
             self.state.teleports[i].frame = frame;
         }
-        self.state.teleports.retain(|t| t.frame < 7);
+        self.state.teleports.retain(|t| t.frame < 6);
     }
 
     pub(super) fn face(&mut self, index: usize, direction: u8, walk: bool) -> bool {
@@ -200,13 +209,15 @@ impl EngineSimulation {
         if p.walking {
             p.stop_walking();
         }
+        if p.facing_dir != direction && p.firing_since_ms.is_some() {
+            self.finish_weapon(index);
+        }
+        let p = &mut self.state.players[index];
         if p.facing_dir != direction {
             p.facing_dir = direction;
             p.bot.fire_ms = None;
-            if p.firing_since_ms.is_some() {
-                p.firing_since_ms = None;
-                p.weapon_frame = 0;
-            }
+            p.firing_since_ms = None;
+            p.weapon_frame = 0;
         }
         if walk {
             p.walking = true;

@@ -1,0 +1,218 @@
+use bulanci_core::engine::{EngineSimulation, TICK_RATE};
+use bulanci_core::{
+    BonusKind, FrameInputs, GameEvent, Position, RoundMode, RoundRules, Weapon, DOWN, LEFT, RIGHT,
+    UP,
+};
+
+fn game(mode: RoundMode, limit: u32) -> EngineSimulation {
+    let mut s = EngineSimulation::new();
+    s.add_player(0, 0, 100, 100);
+    s.add_player(1, 1, 700, 400);
+    s.start_round(
+        RoundRules {
+            mode,
+            limit,
+            ..Default::default()
+        },
+        45,
+    );
+    s
+}
+fn steps(s: &mut EngineSimulation, n: u64) {
+    for _ in 0..n {
+        s.tick(&[]);
+    }
+}
+
+#[test]
+fn raw_kills_and_ranking_follow_the_round_mode() {
+    for mode in [
+        RoundMode::ScoreLimit,
+        RoundMode::TimeLimit,
+        RoundMode::DeathLimit,
+    ] {
+        let mut sim = game(mode, 1);
+        assert!(sim.hit(1, 0, RIGHT));
+        assert!(!sim.hit(1, 0, LEFT));
+        assert_eq!(sim.player(0).unwrap().kills_by_victim, [0, 1, 0, 0]);
+        assert_eq!(sim.player(0).unwrap().kills, 1);
+        assert_eq!(sim.player(1).unwrap().deaths, 1);
+        assert_eq!(
+            sim.player(1).unwrap().score,
+            if mode == RoundMode::TimeLimit { -1 } else { 0 }
+        );
+        sim.tick(&[]);
+        if mode == RoundMode::TimeLimit {
+            assert!(!sim.state.round.finished);
+            steps(&mut sim, 59);
+        }
+        assert!(sim.state.round.finished);
+        assert_eq!(sim.state.round.winner, Some(0));
+        if mode == RoundMode::DeathLimit {
+            assert_eq!(sim.state.round.elimination_order, [1]);
+            assert!(!sim.respawn(1));
+        }
+    }
+}
+
+#[test]
+fn dead_actor_blocks_briefly_and_respawns_when_the_animation_ends() {
+    let mut sim = game(RoundMode::TimeLimit, 90);
+    assert!(sim.hit(1, 0, DOWN));
+    let death = sim.state.deaths[0];
+    assert_eq!(death.track, 0x1012d);
+    assert_eq!(death.duration_ms, 2975);
+    assert_eq!(death.collision_end_frame, 27);
+    steps(&mut sim, 137);
+    assert!(sim.state.deaths[0].collision.is_some());
+    sim.tick(&[]);
+    assert!(sim.state.deaths[0].collision.is_none());
+    steps(&mut sim, 40);
+    assert!(!sim.player(1).unwrap().is_alive);
+    sim.tick(&[]);
+    assert!(sim.player(1).unwrap().is_alive);
+    assert!(sim.state.deaths.is_empty());
+    assert!(sim.state.events.contains(&GameEvent::Respawn { player: 1 }));
+}
+
+#[test]
+fn shield_and_multi_hit_opponents_credit_only_lethal_hits() {
+    let mut sim = game(RoundMode::TimeLimit, 180);
+    let enemy = sim.add_opponent(3, 3, 400, 4).unwrap();
+    let ai = sim.player(enemy).unwrap();
+    assert_eq!(
+        (ai.id, ai.color, ai.speed_percent, ai.weapon),
+        (36, 3, 200, Weapon::MachineGun)
+    );
+    sim.give_bonus(enemy, BonusKind::Invulnerability);
+    assert!(!sim.hit(enemy, 0, UP));
+    assert_eq!(sim.player(enemy).unwrap().hits_remaining, 3);
+    sim.player_mut(enemy).unwrap().invulnerable = false;
+    assert!(!sim.hit(enemy, 0, UP));
+    assert!(!sim.hit(enemy, 0, UP));
+    assert!(sim.hit(enemy, 0, UP));
+    assert_eq!(sim.player(0).unwrap().kills, 1);
+    assert_eq!(sim.player(0).unwrap().kills_by_victim, [0; 4]);
+    assert!(sim.respawn(enemy));
+    assert_eq!(sim.player(enemy).unwrap().hits_remaining, 3);
+}
+
+#[test]
+fn pause_freezes_timers_and_repeated_bonuses_refresh_their_duration() {
+    let mut sim = game(RoundMode::TimeLimit, 120);
+    sim.give_bonus(0, BonusKind::Invisibility);
+    sim.give_bonus(0, BonusKind::UnlimitedAmmo);
+    sim.give_bonus(0, BonusKind::Time);
+    sim.fire_bullet(0);
+    assert_eq!(sim.player(0).unwrap().ammo[0], 5);
+    assert_eq!(sim.state.round.remaining_seconds, 135);
+    steps(&mut sim, 60);
+    sim.give_bonus(0, BonusKind::Invisibility);
+    sim.add_timer(19, 1, 0);
+    sim.set_paused(true);
+    steps(&mut sim, 600);
+    assert_eq!(sim.state.tick, 60);
+    sim.set_paused(false);
+    assert_eq!(sim.tick(&[]), [19]);
+    steps(&mut sim, 1139);
+    assert!(sim.player(0).unwrap().invisible);
+    assert!(!sim.player(0).unwrap().unlimited_ammo);
+    steps(&mut sim, 60);
+    assert!(!sim.player(0).unwrap().invisible);
+    assert_eq!(sim.state.round.remaining_seconds, 114);
+}
+
+#[test]
+fn training_and_vampire_slots_follow_distinct_rules() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 300, 150);
+    sim.start_round(RoundRules::training(), 123);
+    assert_eq!(sim.state.round.remaining_seconds, 150);
+    for id in 125..=127 {
+        let bot = sim.player(id).unwrap();
+        assert!(bot.unlimited_ammo);
+        assert!((5000..=15000).contains(&bot.bot.teleport_ms));
+        assert_eq!(bot.bot.wander_ms, 0);
+    }
+    sim.give_bonus(125, BonusKind::Time);
+    assert_eq!(sim.state.round.remaining_seconds, 135);
+    sim.add_vampires();
+    assert_eq!(
+        sim.state
+            .players
+            .iter()
+            .filter(|p| p.is_vampire() && p.is_alive)
+            .count(),
+        1
+    );
+    let vampire = sim.player(32).unwrap();
+    assert_eq!(
+        (vampire.speed_percent, vampire.color, vampire.weapon),
+        (40, 7, Weapon::MachineGun)
+    );
+    assert!(sim.hit(32, 0, LEFT));
+    assert_eq!(sim.state.deaths[0].track, 0x100cf);
+    assert_eq!(sim.state.deaths[1].track, 0x100da);
+    assert!(sim.respawn(32));
+    assert_eq!(sim.player(32).unwrap().opacity, 0);
+    steps(&mut sim, 6);
+    assert_eq!(sim.player(32).unwrap().opacity, 10);
+}
+
+#[test]
+fn training_bot_waits_for_a_visible_clear_line_of_fire() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(125, 1, 600, 100);
+    sim.add_obstacle(260, 30, 270, 220);
+    steps(&mut sim, 120);
+    assert!(sim.player(125).unwrap().bot.target_dir.is_none());
+    sim.state.obstacles.clear();
+    sim.give_bonus(0, BonusKind::Invisibility);
+    steps(&mut sim, 60);
+    assert!(sim.player(125).unwrap().bot.target_dir.is_none());
+    sim.player_mut(0).unwrap().invisible = false;
+    steps(&mut sim, 92);
+    assert_eq!(sim.player(125).unwrap().facing_dir, LEFT);
+    assert!(sim.state.next_bullet_id >= 1);
+}
+
+#[test]
+fn long_match_survives_snapshot_restore_and_replays_identically() {
+    let mut sim = game(RoundMode::TimeLimit, 300);
+    sim.add_obstacle(316, 190, 396, 270);
+    sim.add_opponent(2, 2, 70, -1);
+    sim.add_opponent(3, 4, 125, 4);
+    sim.place_mine(412, 385);
+    sim.give_weapon(1, Weapon::RocketLauncher);
+    let mut replay = sim.clone();
+    for frame in 0..(300 * TICK_RATE) {
+        let input = |phase: u64| FrameInputs {
+            left: phase % 400 < 100,
+            right: phase % 400 >= 200 && phase % 400 < 300,
+            up: phase % 400 >= 100 && phase % 400 < 200,
+            down: phase % 400 >= 300,
+            shoot: phase % 19 == 0,
+            next_weapon: phase % 133 == 0,
+        };
+        let inputs = [Some(input(frame)), Some(input(frame + 221))];
+        sim.tick(&inputs);
+        replay.tick(&inputs);
+        assert_eq!(sim, replay, "tick {frame}");
+        if frame % 311 == 0 {
+            sim.validate().unwrap();
+            let bytes = postcard::to_allocvec(&sim).unwrap();
+            replay = postcard::from_bytes(&bytes).unwrap();
+        }
+    }
+    assert!(sim.state.round.finished);
+    assert_eq!(sim.state.tick, 18000);
+    assert_eq!(sim.state.round.remaining_seconds, 0);
+    assert!(sim.state.next_bullet_id > 20);
+    assert!(sim.state.players.iter().any(|p| p.deaths > 0));
+    assert!(sim
+        .state
+        .players
+        .iter()
+        .all(|p| p.pos != Position::default()));
+}

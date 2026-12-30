@@ -35,6 +35,18 @@ impl Weapon {
     pub fn duration_ms(self) -> u64 {
         [210, 781, 355, 355, 639, 355][self as usize]
     }
+
+    pub fn frame_ms(self) -> u64 {
+        if self == Self::Pistol {
+            42
+        } else {
+            71
+        }
+    }
+
+    pub fn last_frame(self) -> u8 {
+        (self.duration_ms() / self.frame_ms() - 1) as u8
+    }
     pub fn track(self, facing: u8) -> u32 {
         0x1010d + self as u32 * 4 + ((facing as u32 + 1) & 3)
     }

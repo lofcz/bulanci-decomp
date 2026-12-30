@@ -192,7 +192,7 @@ impl EngineSimulation {
         for i in (0..self.state.mines.len()).rev() {
             let m = &mut self.state.mines[i];
             let elapsed = now.saturating_sub(m.placed_ms);
-            m.frame = ((elapsed / 71).min(16) % 16) as u8;
+            m.frame = (elapsed / 71).min(15) as u8;
             m.armed = elapsed >= 2000;
             if m.armed {
                 let zone = m.bounds().expand(10);
@@ -218,7 +218,7 @@ impl EngineSimulation {
                 self.apply_blast(e);
             }
         }
-        self.state.explosions.retain(|e| e.frame < 11);
+        self.state.explosions.retain(|e| e.frame < 10);
     }
 
     fn apply_blast(&mut self, e: Explosion) {

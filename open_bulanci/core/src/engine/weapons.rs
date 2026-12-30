@@ -117,7 +117,7 @@ impl EngineSimulation {
     pub(super) fn finish_weapon(&mut self, i: usize) {
         let p = &mut self.state.players[i];
         p.firing_since_ms = None;
-        p.weapon_frame = 0;
+        p.weapon_frame = p.weapon.last_frame();
         if p.weapon != Weapon::Pistol && p.ammo[p.weapon as usize] == 0 {
             if std::mem::take(&mut p.holds_shotgun) {
                 self.spawn_pickup(Weapon::Shotgun);
@@ -164,11 +164,19 @@ impl EngineSimulation {
         let dir = p.facing_dir;
         let weapon = p.weapon;
         let age = now.saturating_sub(start);
-        if age >= weapon.duration_ms() {
+        if p.weapon_frame == weapon.last_frame() {
+            if age >= weapon.frame_ms() {
+                p.firing_since_ms = Some(start + weapon.frame_ms());
+                p.weapon_frame = 0;
+            }
+            return;
+        }
+        let frame = age / weapon.frame_ms();
+        if frame >= u64::from(weapon.last_frame()) {
             self.finish_weapon(i);
             return;
         }
-        let frame = (age / if weapon == Weapon::Pistol { 42 } else { 71 }) as u8;
+        let frame = frame as u8;
         if p.weapon_frame == frame {
             return;
         }

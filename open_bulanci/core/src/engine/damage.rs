@@ -28,7 +28,7 @@ impl Death {
             frame: 0,
             started_ms: now,
             pos: actor.animation_anchor().offset(-anchor_x, -anchor_y),
-            duration_ms: frames as u64 * frame_ms,
+            duration_ms: (frames as u64 - 1) * frame_ms,
             collision: (track != 0x100da).then(|| actor.hitbox()),
             collision_end_frame: if track < 0x10127 { 3 } else { frames * 3 / 4 },
         }
@@ -157,7 +157,7 @@ impl EngineSimulation {
         } else {
             Weapon::Pistol
         };
-        if !self.place_player(id) {
+        if !self.relocate_player(id) {
             return false;
         }
         let now = self.elapsed_ms();
