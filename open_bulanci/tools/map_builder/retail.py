@@ -2,6 +2,7 @@ import json
 from math import atan2, cos, hypot, radians, sin, sqrt
 
 from builder import Arena, MAPS, UNIT, center
+from decks import Walkway
 
 
 WIDTH, HEIGHT = 56, 44
@@ -34,14 +35,16 @@ def cells(bounds):
 
 
 class Retail(Arena):
-    def __init__(self, number, slug, name, theme, material):
+    def __init__(self, number, slug, name, theme, material, music):
         super().__init__(number, name, theme, material, WIDTH, HEIGHT)
         self.slug = f"retail_{slug}"
         self.ground_texture = f"maps/{self.slug}/ground.png"
         self.atlas = f"maps/{self.slug}/sprites.png"
         self.sheet = json.loads((MAPS / self.slug / "atlas.json").read_text())
+        self.interactions["music"] = music
 
-    def sprite(self, name, x, y, rise=0, base=0.5, solids=(), part=None, profile=None, grid=(8, 8)):
+    def sprite(self, name, x, y, rise=0, base=0.5, solids=(), part=None, profile=None, grid=(8, 8),
+               cast_shadow=True, fx=None):
         left, top, w, h = self.sheet["sprites"][name]
         sx, sy = self.sheet["width"], self.sheet["height"]
         depth = h * SCALE_Y - rise * TILT
@@ -55,6 +58,10 @@ class Retail(Arena):
             item["solids"] = solids
         if part is not None:
             item["part"] = part
+        if not cast_shadow:
+            item["cast_shadow"] = False
+        if fx:
+            item["fx"] = fx
         if profile:
             columns, rows = grid
             points = []
@@ -120,6 +127,20 @@ def monitor(club, x, y, side):
     club.brushes.append(dict(shape="block", lo=low, hi=high, edge=3, tint=[40, 45, 59],
                              solid=wall, replace=True))
     front = high[0] if side > 0 else low[0]
+    center_x = low[0] + UNIT
+    for radius, color, depth in ((28, [113, 115, 129], 0.5), (25, [14, 14, 18], 1),
+                                 (20, [29, 33, 40], 1.5), (9, [68, 61, 58], 2)):
+        grille = [[round(center_x + radius * cos(radians(a)), 3),
+                   round(high[1] + depth, 3), round(54 + radius * sin(radians(a)), 3)]
+                  for a in range(0, 360, 20)]
+        club.brushes.append(dict(shape="cap", points=grille, normal=[0, 1, 0],
+                                 tint=color, solid=wall))
+    for y_offset in (13, 118):
+        for i in range(4):
+            slot = low[1] + y_offset + i * 7
+            club.brushes.append(dict(shape="block", lo=[low[0] + 8, slot, 109],
+                                     hi=[high[0] - 8, slot + 4, 110], edge=0,
+                                     tint=[12, 14, 17], solid=wall))
     for speaker in (40, 120):
         middle = low[1] + speaker
         for z, size in ((38, 31), (86, 15)):
@@ -134,7 +155,14 @@ def monitor(club, x, y, side):
 
 
 def dj_slaughter():
-    club = Retail(4, "dj_slaughter", "Vybíjená", "Fair", "Carpet")
+    club = Retail(4, "dj_slaughter", "Vybíjená", "Fair", "Carpet", 65861)
+    club.interactions["pulses"] = [
+        dict(light=i, period=period, phase=offset, minimum=floor)
+        for i, (period, offset, floor) in enumerate((
+            (120, 0, 43), (60, 30, 67), (120, 60, 38), (60, 0, 67),
+            (120, 30, 56), (120, 60, 43), (60, 0, 29), (60, 30, 29),
+        ))
+    ]
     stage = club.footprint("Timber", 330, (0, 0, 800, 160), (0, 160, 40, 233),
                           (0, 233, 20, 310), (670, 160, 800, 180),
                           (760, 180, 800, 300), (775, 300, 800, 365))
@@ -143,10 +171,11 @@ def dj_slaughter():
         bottom = 0.99 if u > 0.81 else 0.87
         return max(0, min(330, (bottom - v) * 470))
 
-    club.sprite("stage", 0, 0, 330, solids=stage, profile=speakers, grid=(16, 12))
+    club.sprite("stage", 0, 0, 330, solids=stage, profile=speakers, grid=(16, 12), cast_shadow=False)
     club.sprite("turntable", 448, 81, 52, 153)
     club.sprite("disc_jockey", 463, 63, 130, 120)
-    club.span(16, 16, 24, "Steel")
+    for section in club.span(16, 16, 24, "Steel"):
+        Walkway(club, section).steel(disco=True)
     for x in (16, 27, 39):
         club.wall(x, 16, 1, 1, "Steel", 48)
     monitor(club, 10, 29, 1)
@@ -169,9 +198,10 @@ def dj_slaughter():
 
 
 def bedtime_story():
-    meadow = Retail(5, "bedtime_story", "Na dobrou noc", "Grove", "Grass")
+    meadow = Retail(5, "bedtime_story", "Na dobrou noc", "Grove", "Grass", 65868)
     house = meadow.footprint("Timber", 162, (444, 210, 592, 246), (444, 293, 597, 329))
-    meadow.span(31, 21, 11, "Timber", depth=4)
+    for section in meadow.span(31, 21, 11, "Timber", depth=4):
+        Walkway(meadow, section).planks(moss=False)
 
     def mushroom(u, v):
         stem = ridge(v, [(0, 130), (0.77, 116), (0.93, 0), (1, 0)])
@@ -206,7 +236,7 @@ def bedtime_story():
 
 
 def steel_works():
-    mill = Retail(6, "steel_works", "Noční směna", "Mill", "Steel")
+    mill = Retail(6, "steel_works", "Noční směna", "Mill", "Steel", 65863)
     drum = mill.footprint("Steel", 143, (232, 148, 410, 220), (200, 190, 232, 220),
                           (127, 220, 367, 296), (162, 296, 320, 342), (220, 240, 300, 370),
                           (320, 296, 342, 315), (367, 232, 390, 256))
@@ -217,14 +247,14 @@ def steel_works():
 
     mill.sprite("steel_drum", 129, 99, 143, solids=drum, profile=cylinder, grid=(20, 20))
     crucibles = mill.footprint("Steel", 89, (685, 148, 799, 245), (695, 254, 799, 362))
-    mill.sprite("crucibles", 675, 143, 89, solids=crucibles,
+    mill.sprite("crucibles", 675, 143, 89, solids=crucibles, cast_shadow=False,
                 profile=lambda u, v: 89 * dome(u, (v * 2) % 1), grid=(10, 16))
-    mill.sprite("molten_steel", 701, 180, 9, 94)
+    mill.sprite("molten_steel", 701, 180, 9, 94, fx="Heat", cast_shadow=False)
     ladle = mill.footprint("Steel", 87, (641, 0, 743, 60))
-    mill.sprite("ladle", 635, 0, 87, solids=ladle, profile=lambda u, v: 87 * dome(u, v))
+    mill.sprite("ladle", 635, 0, 87, solids=ladle, profile=lambda u, v: 87 * dome(u, v), cast_shadow=False)
     stacks = mill.footprint("Steel", 63, (447, 450, 524, 515), (136, 0, 168, 27),
                             (579, 0, 610, 30), (0, 390, 36, 431), (0, 0, 27, 23))
-    mill.sprite("pipes", 422, 447, 33, solids=stacks,
+    mill.sprite("pipes", 422, 447, 33, solids=stacks, cast_shadow=False,
                 profile=lambda u, v: 61 * dome((u * 2) % 1, 0.5), grid=(12, 3))
     mill.interactions["pipes"] = [
         dict(min=[320, 61, 0], max=[384, 67, 41], exit=[336, 79, 16], facing=[0, 1, 0], outlet=3, delay=120),
@@ -238,7 +268,8 @@ def steel_works():
     mill.sprite("support", 736, 323, 226)
     boxes = mill.breakable("Timber", "foundry boxes", 63, (623, 475, 724, 515), 123)
     mill.sprite("crates", 551, 425, 62, part=boxes, profile=lambda u, v: min(63, 225 * (1 - v)))
-    mill.span(20, 7, 18, "Steel", 96)
+    for section in mill.span(20, 7, 18, "Steel", 96):
+        Walkway(mill, section).steel(disco=False)
     for x in (20, 37):
         mill.wall(x, 7, 1, 1, "Steel", 80)
     mill.clusters("shipping crate", "crate", "Timber", 33,
@@ -257,16 +288,16 @@ def steel_works():
 
 
 def malaria():
-    jungle = Retail(7, "malaria", "Malárie", "Grove", "Grass")
+    jungle = Retail(7, "malaria", "Malárie", "Grove", "Grass", 65869)
     cliff = jungle.footprint("Stone", 117, (120, 0, 312, 77), (250, 77, 325, 108),
                              (290, 108, 353, 137), (313, 137, 352, 175))
-    jungle.sprite("cliff", 110, 0, 118, solids=cliff,
+    jungle.sprite("cliff", 110, 0, 118, solids=cliff, cast_shadow=False,
                   profile=lambda u, v: 119 * dome(u, v, cx=0.5 + 0.47 * v, cy=0, rx=0.51, ry=1.1))
     stones = jungle.footprint("Stone", 64, (334, 376, 395, 445), (395, 354, 454, 406))
-    jungle.sprite("rocks", 317, 347, 69, solids=stones,
+    jungle.sprite("rocks", 317, 347, 69, solids=stones, cast_shadow=False,
                   profile=lambda u, v: 71 * dome(u + v, 0.5, 0.99, rx=0.39))
     roots = jungle.footprint("Timber", 134, (586, 237, 651, 284))
-    jungle.sprite("canopy", 432, 61, 190, solids=roots,
+    jungle.sprite("canopy", 432, 61, 190, solids=roots, fx="Wind",
                   profile=lambda u, v: 148 * (1 - v) + 116 * dome(u, v, cy=0.32, ry=0.41),
                   grid=(12, 12))
     for name, x, y, base, rise in (
@@ -276,9 +307,10 @@ def malaria():
         ("lower_fern", 690, 320, 104, 120), ("trunk", 0, 0, 156, 286),
         ("near_leaves", 0, 236, 220, 244),
     ):
-        jungle.sprite(name, x, y, rise, base,
+        jungle.sprite(name, x, y, rise, base, fx="Wind" if name != "trunk" else None,
                       profile=lambda u, v: rise * (1 - v) + 25 * dome(u, v))
-    jungle.span(19, 16, 13, "Timber", 96)
+    for section in jungle.span(19, 16, 13, "Timber", 96):
+        Walkway(jungle, section).planks(moss=True)
     for x in (19, 31):
         jungle.wall(x, 16, 1, 1, "Timber", 80)
     jungle.clusters("hollow branch", "logs", "Timber", 28,
@@ -294,7 +326,7 @@ def malaria():
 
 
 def eight_bit():
-    grid = Retail(8, "eight_bit", "V zajetí 8-bitu", "Mill", "Tile")
+    grid = Retail(8, "eight_bit", "V zajetí 8-bitu", "Mill", "Tile", 65864)
     portals = [(30, 185, 105, 243), (442, 67, 515, 131), (694, 377, 770, 440)]
     grid.interactions["portals"] = [
         dict(min=[round(x * SCALE_X), round(y * SCALE_Y), 0],
@@ -303,9 +335,9 @@ def eight_bit():
              exits=[j for j in range(len(portals)) if j != i])
         for i, (x, y, right, bottom) in enumerate(portals)
     ]
-    box = grid.solid(7, 27, 10, 7, 64, "Steel", accessible=True)
-    grid.ramp(1, 29, "East", 3, "Glass", 64)
-    grid.ramp(17, 29, "West", 3, "Glass", 64)
+    box = grid.solid(7, 27, 9, 7, 64, "Steel", accessible=True)
+    Walkway(grid, grid.ramp(1, 29, "East", 3, "Glass", 64)).wire()
+    Walkway(grid, grid.ramp(16, 29, "West", 3, "Glass", 64)).wire()
     grid.loot.append(center(12, 30, 64))
     grid.sprite("crate", 58, 250, 64, solids=[box],
                 profile=lambda u, v: min(64, (1 - v) * 233), grid=(4, 8))
@@ -336,11 +368,15 @@ def eight_bit():
 
 
 def exitus():
-    yard = Retail(9, "exitus", "Exitus", "Grove", "Grass")
+    yard = Retail(9, "exitus", "Exitus", "Grove", "Grass", 65862)
+    yard.interactions["currents"] = [
+        dict(path=[[0, 488, 0], [120, 439, 0], [241, 411, 0], [338, 348, 0],
+                   [392, 211, 0], [463, 88, 0], [496, 0, 0]], radius=35)
+    ]
     stream = yard.footprint("Sand", 13, (0, 140, 140, 175), (140, 110, 180, 135),
                             (185, 0, 225, 50), (225, 0, 259, 17), (123, 129, 157, 150), (0, 175, 17, 200))
     walk = yard.span(11, 5, 4, "Timber", 32, depth=4)
-    yard.sprite("bridge", 112, 33, solids=stream + walk,
+    yard.sprite("bridge", 112, 33, solids=stream + walk, cast_shadow=False,
                 profile=lambda u, v: min(32, min(u, 1 - u) * 112), grid=(8, 2))
     rocks = yard.footprint("Stone", 65, (343, 421, 386, 456), (370, 399, 410, 430),
                            (385, 368, 441, 409), (427, 349, 541, 387), (541, 373, 583, 410))
@@ -350,9 +386,9 @@ def exitus():
             (0.13, 0.81, 0.09, 0.14), (0.20, 0.63, 0.08, 0.13), (0.32, 0.48, 0.13, 0.16),
             (0.46, 0.28, 0.13, 0.18), (0.67, 0.26, 0.1, 0.19), (0.83, 0.49, 0.1, 0.15)))
 
-    yard.sprite("rocks", 330, 322, 63, solids=rocks, profile=boulders, grid=(22, 14))
-    yard.sprite("upper_pine", 625, 0, 128, 104)
-    yard.sprite("lower_pine", 678, 250, 146, 132)
+    yard.sprite("rocks", 330, 322, 63, solids=rocks, profile=boulders, grid=(22, 14), cast_shadow=False)
+    yard.sprite("upper_pine", 625, 0, 128, 104, fx="Wind")
+    yard.sprite("lower_pine", 678, 250, 146, 132, fx="Wind")
     grave = yard.footprint("Stone", 73, (413, 93, 549, 138), (428, 134, 486, 167))
     yard.sprite("grave_floor", 404, 56)
     yard.sprite("grave", 404, 56, 106, 1, solids=grave)

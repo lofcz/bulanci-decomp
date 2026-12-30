@@ -237,6 +237,41 @@ fn muting_does_not_queue_new_effects_or_change_the_menu_clock() {
 
 #[cfg(test)]
 #[test]
+#[ignore = "requires the supplied executable in orig"]
+fn packed_map_tracks_follow_the_active_map_and_stop_on_exit() -> anyhow::Result<()> {
+    use bulanci_core::arena::{map::MAP_COUNT, Frame, Phase, Point};
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+    let assets = crate::arena::RetailAssets::load(&path)?;
+    let audio = super::AudioManager::with_output(Output::idle());
+    audio.master.set(0);
+    audio.set_volumes(100, 0);
+    let mut tracks = std::collections::BTreeSet::new();
+    for map in (0..MAP_COUNT).chain([0]) {
+        let frame = Frame {
+            map,
+            tick: 1,
+            phase: Phase::Live,
+            ..Frame::default()
+        };
+        audio.arena_frame(&assets, &frame, &[], Point::default(), 0.);
+        let track = audio.output.track.borrow();
+        if let Some(id) = frame.map().interactions.music {
+            let sink = track.as_ref().expect("map track failed to decode");
+            assert!(!sink.empty());
+            assert_eq!(sink.volume(), 0.);
+            tracks.insert(id);
+        } else {
+            assert!(track.is_none());
+        }
+    }
+    assert_eq!(tracks.len(), 6);
+    audio.stop_arena();
+    assert!(audio.output.track.borrow().is_none());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn match_pause_keeps_its_own_loop_and_focus_cannot_resume_the_arena() {
     let audio = super::AudioManager::with_output(Output::idle());
     let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");

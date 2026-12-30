@@ -1,6 +1,24 @@
 from builder import UNIT
 
 
+def preview(data):
+    landmarks = {
+        "mill": ("Warehouse", [1024, 768, 42], 29.79, 43, 0.81, 2.58),
+        "grove": ("Grove", [4096, 4096, 42], -23.49, 43, 0.79, 2.58),
+        "fair": ("Market", [1152, 896, 42], -37.24, 43, 0.81, 2.58),
+        "castle": ("Castle", [1072, 862, 81], -23.49, 43, 0.85, 2.58),
+        "retail_dj_slaughter": ("DJ Slaughter", [1030, 459, 55], 0, 55, 0.68, 0),
+        "retail_bedtime_story": ("Bedtime", [1180, 652, 60], 0, 55, 0.66, 0),
+        "retail_steel_works": ("Steelworks", [606, 704, 66], 0, 55, 0.59, 0),
+        "retail_malaria": ("Malaria", [1250, 676, 75], 0, 55, 0.55, 0),
+        "retail_eight_bit": ("8-bit", [745, 548, 37], 0, 55, 0.53, 0),
+        "retail_exitus": ("Exitus", [1356, 589, 62], 0, 55, 0.56, 0),
+    }
+    label, center, yaw, pitch, zoom, orbit = landmarks[data["slug"]]
+    data["short_name"] = label
+    data["preview"] = dict(center=center, yaw=yaw, pitch=pitch, zoom=zoom, orbit=orbit)
+
+
 def fixtures(arena, drops):
     markers = arena.spawns[0] + arena.spawns[1] + arena.sites + arena.flags + arena.loot + drops
     occupied = {(x // UNIT, y // UNIT) for x, y, _ in markers}

@@ -2,10 +2,10 @@ import argparse
 import json
 from pathlib import Path
 
-from builder import Arena, MAPS
+from builder import Arena, CONTENT, MAPS
 from castle import castle
 from fair import fair
-from fixtures import fixtures
+from fixtures import fixtures, preview
 from grove import grove
 from mill import mill
 from retail import dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus
@@ -24,12 +24,16 @@ def readable(data):
 
 
 def author_maps(selected):
+    masses = json.loads((CONTENT / "materials" / "object_mass_grams.json").read_text())
     for author in (mill, grove, fair, castle, dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus):
         arena = author()
         if selected and arena.slug not in selected:
             continue
         data = arena.source()
         fixtures(arena, data["drops"])
+        for part in data["parts"]:
+            part["mass_grams"] = masses[part["tag"]]
+        preview(data)
         (MAPS / f"{arena.slug}.json").write_text(readable(data), encoding="utf-8")
 
 

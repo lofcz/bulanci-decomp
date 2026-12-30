@@ -12,6 +12,23 @@ mod tests;
 pub struct Layout {
     pub portals: Vec<Portal>,
     pub pipes: Vec<Pipe>,
+    pub pulses: Vec<Pulse>,
+    pub currents: Vec<Current>,
+    pub music: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pulse {
+    pub light: u8,
+    pub period: u32,
+    pub phase: u32,
+    pub minimum: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Current {
+    pub path: Vec<Point>,
+    pub radius: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +75,28 @@ impl Layout {
             self.portals.len() <= 128 && self.pipes.len() <= 128,
             "too many portal mouths"
         );
+        ensure!(
+            self.pulses.len() <= map.lights.len() && self.currents.len() <= 32,
+            "too many animated effects"
+        );
+        for pulse in &self.pulses {
+            ensure!(
+                usize::from(pulse.light) < map.lights.len()
+                    && (1..=HZ * 60).contains(&pulse.period)
+                    && pulse.phase < pulse.period
+                    && pulse.minimum <= 100,
+                "invalid light pulse"
+            );
+        }
+        for current in &self.currents {
+            ensure!(
+                (1..=1024).contains(&current.radius)
+                    && (2..=128).contains(&current.path.len())
+                    && current.path.iter().all(|&p| bounds(p, p))
+                    && current.path.windows(2).all(|p| p[0] != p[1]),
+                "invalid stream path"
+            );
+        }
         for (i, portal) in self.portals.iter().enumerate() {
             ensure!(
                 bounds(portal.min, portal.max) && inside(portal.landing, portal.min, portal.max),

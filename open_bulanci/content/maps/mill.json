@@ -115,30 +115,30 @@
     44
   ],
   "parts": [
-    {"min": [258, 226, 0], "max": [286, 254, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0},
-    {"min": [450, 354, 0], "max": [478, 382, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0},
-    {"min": [224, 322, 0], "max": [256, 350, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0},
-    {"min": [386, 1218, 0], "max": [414, 1246, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0},
-    {"min": [578, 1346, 0], "max": [606, 1374, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0},
-    {"min": [384, 1346, 0], "max": [416, 1374, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0},
-    {"min": [1248, 384, 0], "max": [1280, 416, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [1280, 384, 0], "max": [1312, 416, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [1282, 419, 0], "max": [1310, 445, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0},
-    {"min": [1472, 173, 0], "max": [1504, 179, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0},
-    {"min": [1504, 173, 0], "max": [1536, 179, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0},
-    {"min": [1184, 1280, 0], "max": [1216, 1312, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [1216, 1280, 0], "max": [1248, 1312, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [1218, 1315, 0], "max": [1246, 1341, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0},
-    {"min": [1408, 1069, 0], "max": [1440, 1075, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0},
-    {"min": [1440, 1069, 0], "max": [1472, 1075, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0},
-    {"min": [672, 256, 0], "max": [704, 288, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [706, 227, 0], "max": [734, 253, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0},
-    {"min": [640, 1024, 0], "max": [672, 1056, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [674, 1059, 0], "max": [702, 1085, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0},
-    {"min": [1472, 512, 0], "max": [1504, 544, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [1506, 515, 0], "max": [1534, 541, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0},
-    {"min": [1728, 1152, 0], "max": [1760, 1184, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0},
-    {"min": [1762, 1155, 0], "max": [1790, 1181, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0}
+    {"min": [258, 226, 0], "max": [286, 254, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0, "mass_grams": 18400},
+    {"min": [450, 354, 0], "max": [478, 382, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0, "mass_grams": 18400},
+    {"min": [224, 322, 0], "max": [256, 350, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0, "mass_grams": 2700},
+    {"min": [386, 1218, 0], "max": [414, 1246, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0, "mass_grams": 18400},
+    {"min": [578, 1346, 0], "max": [606, 1374, 41], "material": "Timber", "tag": "yarn spool", "mesh": "spool", "health": 0, "mass_grams": 18400},
+    {"min": [384, 1346, 0], "max": [416, 1374, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0, "mass_grams": 2700},
+    {"min": [1248, 384, 0], "max": [1280, 416, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [1280, 384, 0], "max": [1312, 416, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [1282, 419, 0], "max": [1310, 445, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [1472, 173, 0], "max": [1504, 179, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0, "mass_grams": 16400},
+    {"min": [1504, 173, 0], "max": [1536, 179, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0, "mass_grams": 16400},
+    {"min": [1184, 1280, 0], "max": [1216, 1312, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [1216, 1280, 0], "max": [1248, 1312, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [1218, 1315, 0], "max": [1246, 1341, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [1408, 1069, 0], "max": [1440, 1075, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0, "mass_grams": 16400},
+    {"min": [1440, 1069, 0], "max": [1472, 1075, 48], "material": "Glass", "tag": "display pane", "mesh": "window", "health": 0, "mass_grams": 16400},
+    {"min": [672, 256, 0], "max": [704, 288, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [706, 227, 0], "max": [734, 253, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [640, 1024, 0], "max": [672, 1056, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [674, 1059, 0], "max": [702, 1085, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [1472, 512, 0], "max": [1504, 544, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [1506, 515, 0], "max": [1534, 541, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [1728, 1152, 0], "max": [1760, 1184, 32], "material": "Timber", "tag": "shipping crate", "mesh": "crate", "health": 0, "mass_grams": 44500},
+    {"min": [1762, 1155, 0], "max": [1790, 1181, 34], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500}
   ],
   "ground_texture": "",
   "atlas": "",
@@ -1434,6 +1434,7 @@
     [112, 784, 0],
     [1936, 784, 0]
   ],
+  "interactions": {},
   "sites": [
     [1392, 304, 0],
     [1328, 1232, 0]
@@ -1565,5 +1566,7 @@
     [1648, 1168, 0],
     [944, 1136, 0],
     [944, 208, 0]
-  ]
+  ],
+  "short_name": "Warehouse",
+  "preview": {"center": [1024, 768, 42], "yaw": 29.79, "pitch": 43, "zoom": 0.81, "orbit": 2.58}
 }
