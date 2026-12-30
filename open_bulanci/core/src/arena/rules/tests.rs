@@ -512,3 +512,91 @@ fn one_hundred_player_storm_elimination_counts_environment_deaths_and_leaves_one
         .all(|p| p.deaths == 1 && !p.alive() && p.kills == 0));
     assert_eq!(arena.frame.players[champion].deaths, 0);
 }
+
+#[test]
+fn flag_reinforcements_join_the_next_wave_after_waiting_the_minimum_delay() {
+    let mut arena = game(Mode::Ctf, 0);
+    arena.frame.tick = HZ + 7;
+    Rules::default().init(&mut arena.frame);
+    let wave = arena.frame.tick + FLAG_REINFORCEMENTS;
+    let die = |frame: &mut Frame, victim: u8| {
+        frame.players[victim as usize].hp = 0;
+        frame.events = vec![Event::Kill {
+            killer: 1,
+            victim,
+            weapon: Weapon::Shotgun,
+        }];
+        Rules::default().after(frame);
+    };
+    die(&mut arena.frame, 0);
+    arena.frame.tick = wave - RESPAWN_DELAY;
+    die(&mut arena.frame, 2);
+    arena.frame.tick += 1;
+    die(&mut arena.frame, 4);
+    assert_eq!(arena.frame.players[0].respawn_at, wave);
+    assert_eq!(arena.frame.players[2].respawn_at, wave);
+    assert_eq!(
+        arena.frame.players[4].respawn_at,
+        wave + FLAG_REINFORCEMENTS
+    );
+    arena.frame.tick = wave - 1;
+    play(&mut arena, &[], 1);
+    assert!(arena.frame.players[0].alive() && arena.frame.players[2].alive());
+    assert_ne!(arena.frame.players[0].pos, arena.frame.players[2].pos);
+    assert!(!arena.frame.players[4].alive());
+}
+
+#[test]
+fn flag_carriers_intercept_each_other_when_no_teammates_can_recover_the_flag() {
+    let mut arena = Arena::new(Settings {
+        seats: 2,
+        ..Settings::new(Mode::Ctf)
+    })
+    .unwrap();
+    let mut inputs = [Command::default(); 2];
+    let mut bots = crate::arena::bots::Squad::default();
+    for team in 0..2 {
+        let home = arena.frame.map().flags[team];
+        arena.frame.players[team].pos = home;
+        arena.frame.objectives.flags[1 - team].carrier = Some(team as u8);
+        arena.frame.objectives.flags[1 - team].pos = home;
+    }
+    let bases = arena.frame.map().flags;
+    for _ in 0..HZ {
+        bots.command(&arena.frame, &mut inputs);
+        arena.step(&inputs);
+    }
+    for (actor, home) in arena.frame.players.iter().zip(bases) {
+        assert!(actor.pos.distance_squared(home) > i64::from(TOUCH_RADIUS).pow(2));
+    }
+}
+
+#[test]
+fn a_bot_can_reach_and_bring_back_a_flag_on_every_baked_map() {
+    for map in 0..MAP_COUNT {
+        let mut arena = Arena::new(Settings {
+            seats: 2,
+            map,
+            limit: 1,
+            ..Settings::new(Mode::Ctf)
+        })
+        .unwrap();
+        arena.frame.players[1].bot = false;
+        let mut inputs = [Command::default(); 2];
+        let mut bots = crate::arena::bots::Squad::default();
+        for _ in 0..TEAM_TIME_LIMIT {
+            bots.command(&arena.frame, &mut inputs);
+            arena.step(&inputs);
+            if arena.frame.phase == Phase::Finished {
+                break;
+            }
+        }
+        assert_eq!(
+            arena.frame.objectives.reason,
+            Some(EndReason::Captures),
+            "{}",
+            arena.frame.map().name
+        );
+        assert_eq!(arena.frame.scores, [1, 0]);
+    }
+}

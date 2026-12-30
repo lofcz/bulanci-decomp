@@ -81,19 +81,52 @@ fn team_goal(frame: &Frame, actor: &Actor) -> Point {
     match frame.mode {
         Mode::Ctf => {
             let flags = frame.objectives.flags;
-            if flags[enemy].carrier == Some(actor.id) {
-                return map.flags[home];
-            }
-            if !flags[home].home() && (guard || role % 3 == 0) {
-                return flags[home].pos;
-            }
-            if guard {
-                if let Some(carrier) = flags[enemy].carrier.and_then(|id| frame.player(id)) {
-                    return carrier.pos;
+            let carrying = flags[enemy].carrier == Some(actor.id);
+            let own = flags[home];
+            if !own.home() {
+                let recover = own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
+                let intercept = if carrying {
+                    !frame
+                        .players
+                        .iter()
+                        .any(|p| p.id != actor.id && p.team == actor.team && p.alive())
+                } else {
+                    guard || flags[enemy].carrier.is_some()
+                };
+                if recover || intercept {
+                    return own.pos;
                 }
-                return map.spawns[home][role % map.spawns[home].len()];
             }
-            flags[enemy].pos
+            if !carrying && !flags[enemy].home() {
+                return flags[enemy].pos;
+            }
+            let start = map.flags[if carrying { enemy } else { home }];
+            let base = map.flags[if carrying { home } else { enemy }];
+            let span = base - start;
+            let forward = |point: Point| {
+                let v = point - start;
+                i64::from(v.x) * i64::from(span.x) + i64::from(v.y) * i64::from(span.y)
+            };
+            let attack = frame.seed >> (actor.team * 2);
+            let lane = (role + usize::from(actor.deaths) + (attack % 3) as usize) % 3;
+            let depth = forward(base);
+            let progress = forward(actor.pos) * 3;
+            if lane == 0 || progress >= depth * 2 {
+                return base;
+            }
+            let flank = if lane == 1 { -1 } else { 1 };
+            let leg = if progress < depth { 1 } else { 2 };
+            let lane_goal = Point::new(
+                start.x + span.x * (leg * 2 + 1) / 6 - flank * span.y / 3,
+                start.y + span.y * (leg * 2 + 1) / 6 + flank * span.x / 3,
+                0,
+            );
+            map.drops
+                .iter()
+                .copied()
+                .filter(|&p| forward(p) * 3 > depth * i64::from(leg))
+                .min_by_key(|&p| flat_sq(p, lane_goal))
+                .unwrap_or(base)
         }
         Mode::Competitive => {
             let bomb = frame.objectives.bomb;

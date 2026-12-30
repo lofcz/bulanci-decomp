@@ -14,6 +14,7 @@ pub use royale::{Supply, Zone};
 pub use vote::{Cooldown, Vote, VoteCommand};
 
 const RESPAWN_DELAY: u32 = 3 * HZ;
+const FLAG_REINFORCEMENTS: u32 = 6 * HZ;
 const TEAM_TIME_LIMIT: u32 = 600 * HZ;
 const FREEZE_TIME: u32 = 3 * HZ;
 const ROUND_TIME: u32 = 115 * HZ;
@@ -257,7 +258,12 @@ fn score_kills(frame: &mut Frame) {
         if matches!(frame.mode, Mode::Ctf | Mode::Tdm)
             || (frame.mode == Mode::Lives && dead.lives > 0)
         {
-            dead.respawn_at = frame.tick + RESPAWN_DELAY;
+            let ready = frame.tick + RESPAWN_DELAY;
+            dead.respawn_at = if frame.mode == Mode::Ctf {
+                ready + frame.phase_end.saturating_sub(ready) % FLAG_REINFORCEMENTS
+            } else {
+                ready
+            };
         } else {
             dead.lives = 0;
         }
