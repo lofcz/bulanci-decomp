@@ -207,7 +207,7 @@ fn training_score_enters_the_record_table() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
-fn training_highlights_only_the_new_entry_among_identical_results() -> Result<()> {
+fn training_highlights_the_first_matching_entry_when_identical_scores_survive() -> Result<()> {
     let mut client = Client::new(true)?;
     client.frame(0)?;
     crate::menus::tests::repeated_training_score(&mut client.app.menus);
@@ -217,7 +217,7 @@ fn training_highlights_only_the_new_entry_among_identical_results() -> Result<()
     let plain = client.capture("training-repeat-unhighlighted")?;
     for row in 0..6 {
         let name = |frame: &RgbaImage| frame.view(387, 217 + row * 26, 94, 23).to_image();
-        assert_eq!(name(&highlighted) != name(&plain), row == 3);
+        assert_eq!(name(&highlighted) != name(&plain), row == 2);
     }
     Ok(())
 }
@@ -335,9 +335,7 @@ fn tied_round(players: usize) -> Result<Client> {
     Ok(client)
 }
 
-#[test]
-#[ignore = "requires original game assets and an offscreen GPU"]
-fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
+fn timed_round_with_shot(limit: u32) -> Result<(Client, u8)> {
     use crate::menus::{MatchSetup, MenuAction, Mode, Network};
     let mut client = Client::with_seed(true, 280743)?;
     let players = client.app.menus.settings.players(2).to_vec();
@@ -350,7 +348,7 @@ fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
         total: 2,
         mode: Mode::Time,
         weapon_mode: bulanci_core::WeaponMode::AllWeapons,
-        limit: 1,
+        limit,
         network: Network::Local,
         address: String::new(),
         room: String::new(),
@@ -361,6 +359,60 @@ fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
     client.input.key(shoot, true);
     client.frame(20)?;
     client.input.key(shoot, false);
+    Ok((client, victim))
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn seeking_across_a_kill_restores_the_live_hud_including_rolling_digits() -> Result<()> {
+    let (mut client, _) = timed_round_with_shot(10)?;
+    let panel = |client: &mut Client, name| -> Result<_> {
+        Ok(client.capture(name)?.view(0, 495, 800, 105).to_image())
+    };
+    let seek = |client: &mut Client, key| -> Result<()> {
+        client.input.key(key, true);
+        client.frame(0)?;
+        client.input.key(key, false);
+        client.frame(0)
+    };
+    client.frame(14)?;
+    for _ in 0..3 {
+        client.frame(250)?;
+    }
+    let world = client.app.game.session.as_ref().unwrap().world();
+    let score = |slot| world.players.iter().find(|p| p.id == slot).unwrap().score;
+    assert_eq!((score(0), score(1)), (1, -1));
+    let rolling = panel(&mut client, "score-live-1750")?;
+    client.frame(250)?;
+    let moving = panel(&mut client, "score-live-2000")?;
+    let digits = |frame: &RgbaImage| frame.view(71, 41, 31, 13).to_image();
+    assert_ne!(digits(&rolling), digits(&moving));
+    for _ in 0..12 {
+        client.frame(250)?;
+    }
+    let settled = panel(&mut client, "score-live-5000")?;
+    client.advance_until(|app| app.menus.showing_scores())?;
+    client.app.perform(crate::menus::MenuAction::Replay)?;
+    let start = panel(&mut client, "score-replay-start")?;
+    seek(&mut client, KeyCode::ArrowRight)?;
+    assert!(settled == panel(&mut client, "score-replay-5000")?);
+    for _ in 0..7 {
+        client.frame(250)?;
+    }
+    seek(&mut client, KeyCode::ArrowLeft)?;
+    assert!(rolling == panel(&mut client, "score-replay-1750")?);
+    client.frame(250)?;
+    assert!(moving == panel(&mut client, "score-replay-2000")?);
+    seek(&mut client, KeyCode::Home)?;
+    assert!(start == panel(&mut client, "score-replay-home")?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
+    use crate::menus::MenuAction;
+    let (mut client, victim) = timed_round_with_shot(1)?;
     let game = client.app.game.session.as_ref().unwrap();
     assert!(game.complete());
     assert_eq!(game.world().round.winner, None);

@@ -1376,6 +1376,18 @@ fn tied_scores_follow_the_podium_and_record_table_order() {
 }
 
 #[test]
+fn empty_saved_board_still_starts_with_default_training_scores() {
+    let mut settings = Settings::default();
+    settings.records.insert("training".into(), Vec::new());
+    let player = ScoreRow::record("Karel".into(), 0, 6);
+    assert_eq!(settings.record("training", &player), None);
+    let board = &settings.records["training"];
+    assert_eq!(board.len(), 6);
+    assert!(board[0].matches_record(&ScoreRow::record("Žezlík".into(), 30, 10)));
+    assert!(board[5].matches_record(&ScoreRow::record("Cvalík".into(), 5, 10)));
+}
+
+#[test]
 fn identical_training_scores_retain_the_new_runs_position() {
     let mut menu = menus();
     repeated_training_score(&mut menu);
@@ -1385,6 +1397,7 @@ fn identical_training_scores_retain_the_new_runs_position() {
         ("Karel", "Karel")
     );
     assert_eq!(menu.record_index, Some(3));
+    assert!(board[2].matches_record(&board[3]));
 }
 
 pub(super) fn repeated_training_score(menu: &mut Menus) {

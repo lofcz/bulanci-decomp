@@ -1,3 +1,4 @@
+use crate::arena::Hud;
 use crate::input::Input;
 use crate::menus::{LocalPlayer, MatchSetup, Mode};
 use crate::network::NetworkClient;
@@ -150,8 +151,15 @@ enum Timeline {
     Playback(Box<ReplayPlayer>),
 }
 
+fn record_replay_scores(player: &ReplayPlayer, hud: &mut Hud) {
+    let snapshot = player.snapshot();
+    if let Some(level) = &snapshot.level {
+        hud.record_scores(&snapshot.simulation.state, level.now_ms as u32);
+    }
+}
+
 pub struct Session {
-    pub(super) hud: crate::arena::Hud,
+    pub(super) hud: Hud,
     timeline: Timeline,
     recording: Option<Replay>,
     controls: Controls,
@@ -221,8 +229,18 @@ impl Session {
         controls: Controls,
         first_tick: u64,
     ) -> Self {
+        let mut hud = Hud::default();
+        match &timeline {
+            Timeline::Local(host) => {
+                if let Some(level) = host.level() {
+                    hud.record_scores(&host.simulation().state, level.now_ms as u32);
+                }
+            }
+            Timeline::Playback(player) => record_replay_scores(player, &mut hud),
+            Timeline::Connected(_) => {}
+        }
         Self {
-            hud: crate::arena::Hud::default(),
+            hud,
             timeline,
             recording,
             controls,
@@ -407,7 +425,20 @@ impl Session {
                 target = self.first_tick;
             }
             if target != now {
-                player.seek(target)?;
+                if target < now {
+                    player.seek(target)?;
+                    let time = player
+                        .snapshot()
+                        .level
+                        .as_ref()
+                        .map_or(0, |level| level.now_ms);
+                    self.hud.rewind_scores(time as u32);
+                } else {
+                    while player.snapshot().tick < target {
+                        ensure!(player.advance()?, "replay ended before tick {target}");
+                        record_replay_scores(player, &mut self.hud);
+                    }
+                }
                 self.ticker = Ticker::default();
                 seek = true;
             }
@@ -419,6 +450,7 @@ impl Session {
             }
             if self.replay_paused && input.just_pressed(KeyCode::Period) {
                 player.advance()?;
+                record_replay_scores(player, &mut self.hud);
             }
         }
         Ok(seek)
@@ -484,6 +516,10 @@ impl Session {
                         h.submit(frame)?;
                     }
                     let frame = h.advance()?;
+                    if let Some(level) = h.level() {
+                        self.hud
+                            .record_scores(&h.simulation().state, level.now_ms as u32);
+                    }
                     if let Some(replay) = &mut self.recording {
                         replay.record(frame)?;
                     }
@@ -509,6 +545,7 @@ impl Session {
                 }
                 Timeline::Playback(player) => {
                     player.advance()?;
+                    record_replay_scores(player, &mut self.hud);
                 }
             }
             after_tick(self);

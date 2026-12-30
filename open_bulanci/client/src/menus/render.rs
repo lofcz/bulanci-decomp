@@ -892,6 +892,10 @@ impl Menus {
             {
                 cell(column, text_top(191, 23), title, GLYPH, true);
             }
+            let highlight = self
+                .record_index
+                .and_then(|index| board.get(index))
+                .and_then(|retained| board.iter().position(|row| row.matches_record(retained)));
             let mut rank = 0;
             let mut previous = None;
             for (i, row) in board.iter().take(6).enumerate() {
@@ -900,7 +904,7 @@ impl Menus {
                     rank += 1;
                 }
                 previous = Some(diff);
-                let selected = self.record_index == Some(i);
+                let selected = highlight == Some(i);
                 let values = [
                     rank.to_string(),
                     row.name.clone(),

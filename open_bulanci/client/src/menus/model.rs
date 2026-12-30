@@ -336,16 +336,15 @@ impl Settings {
     }
 
     pub(super) fn record(&mut self, level_guid: &str, player: &ScoreRow) -> Option<usize> {
-        let board = self
-            .records
-            .entry(level_guid.to_owned())
-            .or_insert_with(|| {
+        let board = self.records.entry(level_guid.to_owned()).or_default();
+        if board.is_empty() {
+            board.extend(
                 ["Žezlík", "Kapslík", "Čmelík", "Uhlík", "Terčík", "Cvalík"]
                     .into_iter()
                     .zip([30, 25, 20, 15, 10, 5])
-                    .map(|(name, kills)| ScoreRow::record(name.into(), kills, 10))
-                    .collect()
-            });
+                    .map(|(name, kills)| ScoreRow::record(name.into(), kills, 10)),
+            );
+        }
         let mut position = board.len();
         board.push(player.clone());
         ScoreRow::rank_with_swaps(board, ScoreRow::difference, |left, right| {
@@ -461,6 +460,10 @@ impl ScoreRow {
 
     pub(crate) fn difference(&self) -> i32 {
         self.kills.saturating_sub(self.deaths)
+    }
+
+    pub(super) fn matches_record(&self, other: &Self) -> bool {
+        self.kills == other.kills && self.deaths == other.deaths && self.name == other.name
     }
 }
 

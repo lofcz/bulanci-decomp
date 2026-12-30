@@ -20,8 +20,54 @@ const PANEL_LEFT: [i32; 4] = [12, 149, 556, 693];
 
 #[derive(Default)]
 pub struct Hud {
-    scores: [Cell<Option<Counter>>; PANEL_LEFT.len()],
+    scores: [ScoreTrack; PANEL_LEFT.len()],
     negative_digits: OnceCell<Texture>,
+}
+
+#[derive(Default)]
+struct ScoreTrack {
+    changes: Vec<(u32, i32)>,
+    rendered: Cell<Option<(usize, Counter)>>,
+}
+
+impl Hud {
+    pub(crate) fn record_scores(&mut self, world: &WorldState, now: u32) {
+        for player in world.players.iter().filter(|player| !player.is_bot()) {
+            let Some(track) = self.scores.get_mut(player.id as usize) else {
+                continue;
+            };
+            if track
+                .changes
+                .last()
+                .is_none_or(|&(_, value)| value != player.score)
+            {
+                track.changes.push((now, player.score));
+            }
+        }
+    }
+
+    pub(crate) fn rewind_scores(&mut self, now: u32) {
+        for track in &mut self.scores {
+            let end = track.changes.partition_point(|&(time, _)| time <= now);
+            track.changes.truncate(end);
+            track.rendered.set(None);
+        }
+    }
+}
+
+impl ScoreTrack {
+    fn sample(&self, value: i32, now: u32, height: u32, strip: u32) -> Counter {
+        let (seen, mut counter) = self.rendered.get().unwrap_or_else(|| {
+            let (time, initial) = self.changes.first().copied().unwrap_or((now, value));
+            (0, Counter::new(initial, time, height))
+        });
+        for &(time, target) in &self.changes[seen..] {
+            counter.update(target, time, height, strip);
+        }
+        counter.update(value, now, height, strip);
+        self.rendered.set(Some((self.changes.len(), counter)));
+        counter
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -81,7 +127,9 @@ impl Counter {
             self.negative = self.value < 0;
         }
         if self.value != value {
-            if !self.scrolling && self.offsets != Self::positions(value, height) {
+            if self.offsets == Self::positions(value, height) {
+                self.negative = value < 0;
+            } else if !self.scrolling {
                 self.scrolling = true;
                 self.last_step = now;
             }
@@ -167,12 +215,8 @@ fn score(
     if frame.height() * 10 > strip.height() {
         return;
     }
-    let tracker = &hud.scores[player.id as usize];
-    let mut counter = tracker
-        .get()
-        .unwrap_or_else(|| Counter::new(player.score, now, frame.height()));
-    counter.update(player.score, now, frame.height(), strip.height());
-    tracker.set(Some(counter));
+    let counter =
+        hud.scores[player.id as usize].sample(player.score, now, frame.height(), strip.height());
     let strip = if counter.negative {
         hud.negative_digits.get_or_init(|| {
             let mut pixels = strip.0.rgba.clone();
@@ -394,6 +438,73 @@ mod tests {
         counter.update(9, 3000, 13, 130);
         assert_eq!(counter.offsets, [0, 0, 117]);
         assert!(!counter.scrolling);
+    }
+
+    #[test]
+    fn replay_restores_the_original_scroll_phase_across_successive_scores() {
+        let mut world = WorldState::default();
+        world.players.push(Player::default());
+        let mut hud = Hud::default();
+        for (now, value) in [(0, 0), (500, -1), (685, -2)] {
+            world.players[0].score = value;
+            hud.record_scores(&world, now);
+        }
+        let sample = |hud: &Hud, now, value| hud.scores[0].sample(value, now, 13, 130);
+        assert_eq!(sample(&hud, 4000, -2).offsets, [0, 0, 26]);
+        hud.rewind_scores(750);
+        let moving = sample(&hud, 750, -2);
+        assert_eq!(moving.offsets, [0, 0, 2]);
+        assert!(moving.negative);
+        hud.rewind_scores(600);
+        assert_eq!(sample(&hud, 600, -1).offsets, [0, 0, 1]);
+        hud.record_scores(&world, 685);
+        assert_eq!(sample(&hud, 750, -2).offsets, moving.offsets);
+        hud.rewind_scores(0);
+        let initial = sample(&hud, 0, 0);
+        assert_eq!(initial.offsets, [0; 3]);
+        assert!(!initial.negative);
+    }
+
+    #[test]
+    fn a_sign_change_with_the_same_digits_does_not_need_a_timer_tick() {
+        let mut counter = Counter::new(-1, 0, 13);
+        counter.update(1, 20, 13, 130);
+        assert!(!counter.negative);
+        counter.update(-1001, 40, 13, 130);
+        assert!(counter.negative);
+        assert!(!counter.scrolling);
+        assert_eq!(counter.offsets, [0, 0, 13]);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn stationary_score_changes_only_the_red_tint_when_the_sign_flips() -> anyhow::Result<()> {
+        use crate::gpu::Renderer;
+        use image::GenericImageView;
+
+        let assets = super::super::tests::supplied_game()?;
+        let hud = Hud::default();
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let mut render = |value, now| -> anyhow::Result<_> {
+            let mut canvas = Canvas::new();
+            let player = Player {
+                score: value,
+                ..Default::default()
+            };
+            score(&mut canvas, &assets, &hud, &player, now, 0, 0);
+            renderer.draw(&canvas)?;
+            Ok(renderer.capture()?.view(0, 0, 31, 13).to_image())
+        };
+        let positive = render(1, 0)?;
+        let negative = render(-1, 20)?;
+        assert_ne!(positive, negative);
+        for (plain, tinted) in positive.pixels().zip(negative.pixels()) {
+            assert!(plain[0] <= tinted[0]);
+            assert_eq!(plain.0[1..], tinted.0[1..]);
+        }
+        assert_eq!(render(1001, 40)?, positive);
+        Ok(())
     }
 
     #[test]
