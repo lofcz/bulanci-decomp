@@ -18,11 +18,20 @@ impl Lobby {
         match field {
             Field::Name => self.name = draft.trim().to_owned(),
             Field::Room => self.room = draft.trim().to_owned(),
+            Field::Address if self.route == Route::Lan => {
+                if let Some(port) = draft.parse::<u16>().ok().filter(|p| *p != 0) {
+                    if port != self.lan.port {
+                        self.lan.reset(port);
+                    }
+                } else {
+                    self.error = Some("Enter a UDP port from 1 to 65535.".to_owned());
+                }
+            }
             Field::Address if !self.room.is_empty() => self.broker = draft.trim().to_owned(),
             Field::Address => match self.route {
                 Route::Host => self.bind = draft.trim().to_owned(),
                 Route::Join => self.server = draft.trim().to_owned(),
-                Route::Local => (),
+                Route::Local | Route::Lan => (),
             },
             Field::Players => {
                 if let Ok(n) = draft.parse::<u16>() {
@@ -58,9 +67,26 @@ impl Lobby {
         }
         self.error = None;
         self.commit();
+        if self.error.is_some() {
+            return None;
+        }
         self.focus = target;
         match target {
-            Target::Tab(route) => self.route = route,
+            Target::Tab(route) => {
+                if self.route == Route::Lan && route != Route::Lan {
+                    self.lan.reset(self.lan.port);
+                }
+                self.route = route;
+            }
+            Target::Game(row) => self.lan.select(self.lan.first() + row),
+            Target::Page(dir) => {
+                self.lan.select(
+                    self.lan
+                        .first()
+                        .saturating_add_signed(dir as isize * ROWS as isize),
+                );
+                self.focus = Target::Game(0);
+            }
             Target::Edit(field) => self.begin(field),
             Target::RoomAction => {
                 if !self.room.is_empty() {
@@ -91,7 +117,10 @@ impl Lobby {
             Target::Play => return self.start(false),
             Target::Broadcast => return self.start(true),
             Target::Back => return Some(Action::Back),
-            Target::Replay => return Some(Action::Replay),
+            Target::Replay => {
+                self.lan.reset(self.lan.port);
+                return Some(Action::Replay);
+            }
         }
         None
     }
@@ -105,6 +134,7 @@ impl Lobby {
             Target::Edit(Field::Room),
             Target::RoomAction,
             Target::Edit(Field::Address),
+            Target::Game(self.lan.index().unwrap_or_default() % ROWS),
             Target::Mode(settings.mode),
             Target::Map(settings.map),
             Target::Edit(Field::Players),
@@ -123,6 +153,9 @@ impl Lobby {
             let at = if previous { count - step } else { step };
             let t = controls[(i + at) % count];
             if self.enabled(t) {
+                if let Target::Game(row) = t {
+                    self.lan.select(self.lan.first() + row);
+                }
                 self.focus = t;
                 return;
             }
@@ -148,6 +181,11 @@ impl Lobby {
                 }
             }
             Target::RoomAction => return,
+            Target::Game(_) | Target::Page(_) => {
+                self.lan.advance(dir);
+                self.focus = Target::Game(self.lan.index().unwrap_or_default() % ROWS);
+                return;
+            }
             Target::Map(_) => {
                 Target::Map((i32::from(settings.map) + dir).rem_euclid(i32::from(MAP_COUNT)) as u8)
             }
@@ -197,6 +235,7 @@ impl Lobby {
                 self.clock.as_millis() as u64,
                 |ch| match field {
                     Field::Name | Field::Room => !ch.is_control(),
+                    Field::Address if self.route == Route::Lan => ch.is_ascii_digit(),
                     Field::Address => !ch.is_control() && !ch.is_whitespace(),
                     Field::Players | Field::Limit => ch.is_ascii_digit(),
                 },
@@ -204,6 +243,7 @@ impl Lobby {
                     s.len()
                         <= match field {
                             Field::Name => NAME_LIMIT,
+                            Field::Address if self.route == Route::Lan => 5,
                             Field::Address | Field::Room => 256,
                             Field::Players => 3,
                             Field::Limit => 4,
@@ -221,7 +261,9 @@ impl Lobby {
             }
             return None;
         }
-        if key(Tab) || key(ArrowDown) || key(ArrowUp) {
+        if matches!(self.focus, Target::Game(_)) && (key(ArrowDown) || key(ArrowUp)) {
+            self.cycle(self.focus, if key(ArrowDown) { 1 } else { -1 });
+        } else if key(Tab) || key(ArrowDown) || key(ArrowUp) {
             self.navigate(key(ArrowUp) || shift);
         } else if key(ArrowLeft) || key(ArrowRight) || key(PageUp) || key(PageDown) {
             let step = if shift || key(PageUp) || key(PageDown) {
@@ -243,7 +285,7 @@ impl Lobby {
             } else if enter
                 && matches!(
                     self.focus,
-                    Target::Map(_) | Target::Mode(_) | Target::Tab(_)
+                    Target::Game(_) | Target::Map(_) | Target::Mode(_) | Target::Tab(_)
                 )
             {
                 Target::Play
@@ -256,7 +298,7 @@ impl Lobby {
             return self.activate(Target::Broadcast);
         } else if key(KeyP) {
             return self.activate(Target::Play);
-        } else if key(KeyM) && self.route != Route::Join {
+        } else if key(KeyM) && self.route.setup() {
             self.cycle(Target::Map(self.settings().map), 1);
         } else if let Some(i) = [Digit1, Digit2, Digit3, Digit4, Digit5]
             .into_iter()
@@ -269,6 +311,9 @@ impl Lobby {
 
     pub fn update(&mut self, input: &Input, dt: Duration) -> Option<Action> {
         self.clock += dt;
+        if self.route == Route::Lan && self.pressed.is_none() && !input.left_pressed {
+            self.lan.poll();
+        }
         #[cfg(any(test, target_arch = "wasm32"))]
         while let Some(edit) = crate::input::keyboard::next_edit() {
             if self.editing.is_none() {
@@ -323,10 +368,12 @@ impl Lobby {
         }
         if input.wheel.is_finite() && input.wheel != 0. {
             let hovered = self.hover.or_else(|| {
-                (input.mouse.0 < 416. && self.route != Route::Join)
+                (input.mouse.0 < 416. && self.route.setup())
                     .then_some(Target::Map(self.settings().map))
             });
-            if let Some(
+            if let Some(t @ Target::Game(_)) = hovered {
+                self.cycle(t, if input.wheel < 0. { 1 } else { -1 });
+            } else if let Some(
                 t @ (Target::Mode(_)
                 | Target::Map(_)
                 | Target::Step(..)

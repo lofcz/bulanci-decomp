@@ -75,7 +75,9 @@ fn direct_and_local_routes_keep_separate_addresses_and_a_shared_name() {
         else {
             panic!()
         };
-        assert_eq!(addr, format!("0.0.0.0:{DEFAULT_PORT}"));
+        let endpoint: std::net::SocketAddr = addr.parse().unwrap();
+        assert!(endpoint.ip().is_unspecified());
+        assert_eq!(endpoint.port(), DEFAULT_PORT);
     }
     click(&mut l, Target::Tab(Route::Local));
     assert!(matches!(
@@ -230,6 +232,7 @@ fn room_codes_switch_the_address_without_overwriting_local_servers() {
 fn hosts_can_generate_and_clear_a_valid_room_code() {
     let mut l = Lobby::default();
     click(&mut l, Target::Tab(Route::Host));
+    let bind = l.bind.clone();
     click(&mut l, Target::RoomAction);
     let Some(Action::Start {
         host: Some(addr),
@@ -244,5 +247,57 @@ fn hosts_can_generate_and_clear_a_valid_room_code() {
     assert_eq!(addr, format!("127.0.0.1:{BROKER_PORT}"));
     assert!(valid_room(&code));
     click(&mut l, Target::RoomAction);
-    assert_eq!(l.address(), format!("0.0.0.0:{DEFAULT_PORT}"));
+    assert_eq!(l.address(), bind);
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn lan_discovery_is_independent_of_direct_servers_rooms_and_local_settings() {
+    use bulanci_core::arena::host::Host;
+    use std::{net::Ipv4Addr, time::Instant};
+
+    let mut lobby = Lobby::default();
+    assert_eq!(lobby.hit((594., 58.)), Some(Target::Tab(Route::Host)));
+    assert_eq!(lobby.hit((710., 58.)), Some(Target::Tab(Route::Join)));
+    let original = lobby.settings();
+    click(&mut lobby, Target::Tab(Route::Join));
+    type_in(&mut lobby, Field::Room, "LocalParty");
+    type_in(&mut lobby, Field::Address, "my.broker:34569");
+    click(&mut lobby, Target::Tab(Route::Lan));
+    assert!(!lobby.enabled(Target::Play));
+    assert!(!lobby.enabled(Target::Broadcast));
+    let settings = Settings::new(Mode::Competitive);
+    let mut host = Host::bind((Ipv4Addr::LOCALHOST, 0).into(), settings, None, false).unwrap();
+    let addr = host.local_addr().unwrap();
+    host.advertise("Sklad", 1).unwrap();
+    type_in(&mut lobby, Field::Address, &addr.port().to_string());
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        lobby.update(&Input::default(), Duration::from_millis(16));
+        host.poll().unwrap();
+        if lobby.lan.current().is_some_and(|game| game.addr == addr) {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    assert_eq!(lobby.settings().mode, settings.mode);
+    assert!(lobby.enabled(Target::Play) && lobby.enabled(Target::Broadcast));
+    click(&mut lobby, Target::Game(0));
+    let Some(Action::Start {
+        join: Some(endpoint),
+        watch: true,
+        host: None,
+        room: None,
+        ..
+    }) = key(&mut lobby, KeyB)
+    else {
+        panic!()
+    };
+    assert_eq!(endpoint, addr.to_string());
+    click(&mut lobby, Target::Tab(Route::Join));
+    assert_eq!(lobby.address(), "my.broker:34569");
+    assert_eq!(lobby.room, "LocalParty");
+    click(&mut lobby, Target::Tab(Route::Local));
+    assert_eq!(lobby.settings(), original);
 }

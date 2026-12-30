@@ -121,6 +121,7 @@ impl Lobby {
                 match route {
                     Route::Local => "Local",
                     Route::Host => "Host",
+                    Route::Lan => "LAN",
                     Route::Join => "Join",
                 },
                 tint,
@@ -130,6 +131,9 @@ impl Lobby {
         if self.route == Route::Local {
             d.canvas.draw_circle(448, 152, 4., AQUA);
             d.text(462, 152, "Offline match   /   Bots fill empty seats", PALE);
+        } else if self.route == Route::Lan {
+            self.field(&mut d, Field::Address, "UDP port");
+            self.browse(&mut d);
         } else {
             self.field(&mut d, Field::Room, "Room");
             let (a, tint) = self.button(&mut d, Target::RoomAction, false);
@@ -168,7 +172,7 @@ impl Lobby {
         }
         if self.route == Route::Join {
             self.connect(&mut d);
-        } else {
+        } else if self.route.setup() {
             self.modes(&mut d);
         }
         self.actions(&mut d);
@@ -244,7 +248,29 @@ impl Lobby {
             )
         };
         d.text(40, 403, &sub, PALE);
-        if self.route != Route::Join {
+        if self.route == Route::Lan {
+            if let Some(game) = self.lan.current() {
+                d.panel(24, 440, 372, 64, PAPER);
+                d.fill(24, 442, 3, 60, color);
+                d.text(40, 458, &d.fit(&game.addr.to_string(), 340), WHITE);
+                let info = &game.listing;
+                let slots = if !info.available(false) {
+                    "Full".to_owned()
+                } else if info.waiting_for > info.players {
+                    format!("Waiting for {} more", info.waiting_for - info.players)
+                } else if info.open == 1 {
+                    "1 open seat".to_owned()
+                } else {
+                    format!("{} open seats", info.open)
+                };
+                d.text(
+                    40,
+                    484,
+                    &format!("{slots}    /    Spectators   {}", info.spectators),
+                    PALE,
+                );
+            }
+        } else if self.route.setup() {
             for id in 0..MAP_COUNT {
                 let t = Target::Map(id);
                 let a = t.area();
@@ -431,11 +457,96 @@ impl Lobby {
         }
     }
 
+    fn browse(&self, d: &mut Deck) {
+        let count = self.lan.games.len();
+        let start = self.lan.first();
+        let end = (start + ROWS).min(count);
+        if count == 0 {
+            d.fill(436, 198, 324, 1, LINE);
+            let (title, hint) = if let Some(error) = &self.lan.error {
+                ("LAN unavailable", d.fit(error, 300))
+            } else {
+                (
+                    "Looking for games on your network",
+                    format!("Scanning UDP port {} every second.", self.lan.port),
+                )
+            };
+            d.text(444, 232, title, GOLD);
+            d.text(444, 260, &hint, PALE);
+            d.text(444, 339, "Host a game", WHITE);
+            d.text(444, 366, "On another device, select Host and", PALE);
+            d.text(444, 389, "leave the room code blank.", PALE);
+            d.text(444, 442, "Know the server address?", WHITE);
+            d.text(444, 469, "Select Join to enter it directly.", PALE);
+            return;
+        }
+        let page = if count > ROWS {
+            format!("LAN games    {} - {end} of {count}", start + 1)
+        } else {
+            format!("LAN games    {count}")
+        };
+        d.canvas.draw_circle(445, 201, 4., AQUA);
+        d.text(458, 201, &page, PALE);
+        if count > ROWS {
+            for dir in [-1, 1] {
+                let (a, tint) = self.button(d, Target::Page(dir), false);
+                d.center(a.cx(), a.cy(), if dir < 0 { "<" } else { ">" }, tint);
+            }
+        }
+        let current = self.lan.index();
+        for (row, game) in self.lan.games[start..end].iter().enumerate() {
+            let target = Target::Game(row);
+            let a = target.area();
+            let active = current == Some(start + row);
+            let info = &game.listing;
+            let hot = self.highlight(target);
+            let color = accent(info.settings.mode);
+            let bg = if hot {
+                SOFT
+            } else if active {
+                REST
+            } else {
+                DARK
+            };
+            d.panel(a.x, a.y, a.w, a.h, bg);
+            if active {
+                d.fill(a.x, a.y + 2, 3, a.h - 4, color);
+            }
+            let seats = if info.available(false) {
+                format!("{} / {}", info.players, info.settings.seats)
+            } else {
+                "Full".into()
+            };
+            let delay = format!("{} ms", game.latency.as_millis());
+            d.text(a.x + 14, a.y + 18, &d.fit(&info.name, 205), WHITE);
+            d.text(
+                a.x + a.w - 14 - d.font.width(&seats),
+                a.y + 18,
+                &seats,
+                if info.available(false) { AQUA } else { GOLD },
+            );
+            let (_, map) = map_style(Map::get(info.settings.map).theme);
+            let mode = format!("{}  /  {map}", info.settings.mode.name());
+            d.text(
+                a.x + 14,
+                a.y + 43,
+                &d.fit(&mode, 222),
+                if active { color } else { PALE },
+            );
+            d.text(
+                a.x + a.w - 14 - d.font.width(&delay),
+                a.y + 43,
+                &delay,
+                MUTED,
+            );
+        }
+    }
+
     fn actions(&self, d: &mut Deck) {
         let labels = match self.route {
             Route::Local => ["Play", "Broadcast"],
             Route::Host => ["Host match", "Host as viewer"],
-            Route::Join => ["Join match", "Spectate"],
+            Route::Join | Route::Lan => ["Join match", "Spectate"],
         };
         for (i, t) in [Target::Play, Target::Broadcast].into_iter().enumerate() {
             let (a, tint) = self.button(d, t, i == 0);

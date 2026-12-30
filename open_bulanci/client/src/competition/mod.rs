@@ -1,5 +1,6 @@
 mod connection;
 mod controls;
+mod discovery;
 mod effects;
 mod hud;
 mod launcher;

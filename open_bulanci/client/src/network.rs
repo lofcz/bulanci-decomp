@@ -177,14 +177,14 @@ struct LanListing {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-struct LanProbe {
-    socket: UdpSocket,
-    ipv6: bool,
+pub(crate) struct LanProbe {
+    pub(crate) socket: UdpSocket,
+    pub(crate) ipv6: bool,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl LanProbe {
-    fn new(destination: SocketAddr) -> io::Result<Self> {
+    pub(crate) fn new(destination: SocketAddr) -> io::Result<Self> {
         let socket = bind_local(wildcard(destination))?;
         if destination.is_ipv4() {
             socket.set_broadcast(true)?;
@@ -454,6 +454,11 @@ fn lan_discovery_tracks_adapter_changes_and_keeps_fixed_destinations() {
 }
 
 impl LanBrowser {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn destinations(port: u16) -> Vec<SocketAddr> {
+        Self::connected_destinations(port).unwrap_or_else(|| lan_destinations(port, [], []))
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(port: u16) -> io::Result<Self> {
         let mut browser = Self::with_destinations(lan_destinations(port, [], []))?;

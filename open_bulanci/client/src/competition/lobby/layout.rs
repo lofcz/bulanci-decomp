@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) const TABS: [Route; 4] = [Route::Local, Route::Host, Route::Lan, Route::Join];
+#[cfg(target_arch = "wasm32")]
 pub(super) const TABS: [Route; 3] = [Route::Local, Route::Host, Route::Join];
 
 #[derive(Clone, Copy)]
@@ -34,9 +37,19 @@ impl Target {
         use Target::*;
         match self {
             Tab(tab) => {
-                let i = TABS.iter().position(|t| *t == tab).unwrap();
-                Area::new(436 + 110 * i as i32, 38, 104, 40)
+                let i = TABS.iter().position(|t| *t == tab).unwrap() as i32;
+                #[cfg(target_arch = "wasm32")]
+                let (x, w) = (436 + i * 110, 104);
+                #[cfg(not(target_arch = "wasm32"))]
+                let (x, w) = match tab {
+                    Route::Lan => (612, 60),
+                    Route::Join => (678, 82),
+                    _ => (436 + i * 88, 82),
+                };
+                Area::new(x, 38, w, 40)
             }
+            Page(dir) => Area::new(if dir < 0 { 658 } else { 712 }, 180, 48, 42),
+            Game(row) => Area::new(436, 230 + 66 * row as i32, 324, 61),
             Edit(Field::Room) => Area::new(24, 88, 272, 42),
             RoomAction => Area::new(302, 88, 94, 42),
             Edit(Field::Name) => Area::new(436, 86, 324, 40),
@@ -73,17 +86,34 @@ impl Lobby {
     pub(super) fn enabled(&self, t: Target) -> bool {
         match t {
             Target::Tab(Route::Host) => !cfg!(target_arch = "wasm32"),
+            Target::Tab(Route::Lan) => !cfg!(target_arch = "wasm32"),
+            Target::Game(row) => {
+                self.route == Route::Lan && self.lan.first() + row < self.lan.games.len()
+            }
+            Target::Page(dir) => {
+                self.route == Route::Lan
+                    && if dir < 0 {
+                        self.lan.first() > 0
+                    } else {
+                        self.lan.first() + ROWS < self.lan.games.len()
+                    }
+            }
+            Target::Play | Target::Broadcast if self.route == Route::Lan => self
+                .lan
+                .current()
+                .is_some_and(|game| game.listing.available(t == Target::Broadcast)),
             Target::Replay => self.last_replay,
             Target::RoomAction => {
                 self.route == Route::Host || (self.route == Route::Join && !self.room.is_empty())
             }
-            Target::Edit(Field::Room | Field::Address) => self.route != Route::Local,
+            Target::Edit(Field::Room) => self.route.manual(),
+            Target::Edit(Field::Address) => self.route != Route::Local,
             Target::Edit(Field::Name) => true,
             Target::Edit(Field::Players) | Target::Step(Field::Players, _) => {
-                self.route != Route::Join && self.settings().mode != Mode::Competitive
+                self.route.setup() && self.settings().mode != Mode::Competitive
             }
             Target::Mode(_) | Target::Step(..) | Target::Edit(Field::Limit) | Target::Map(_) => {
-                self.route != Route::Join
+                self.route.setup()
             }
             _ => true,
         }
@@ -100,6 +130,8 @@ impl Lobby {
                 Edit(Field::Address),
             ])
             .chain(bulanci_core::arena::Mode::ALL.into_iter().map(Mode))
+            .chain((0..ROWS).map(Game))
+            .chain([Page(-1), Page(1)])
             .chain(
                 [Field::Players, Field::Limit]
                     .into_iter()

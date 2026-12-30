@@ -4,7 +4,10 @@ mod layout;
 #[cfg(test)]
 mod tests;
 
-use super::Font;
+use super::{
+    discovery::{Discovery, ROWS},
+    Font,
+};
 use crate::gfx::{Canvas, Texture};
 use crate::input::Input;
 use crate::menus::LineEdit;
@@ -34,7 +37,18 @@ pub(super) enum Action {
 enum Route {
     Local,
     Host,
+    Lan,
     Join,
+}
+
+impl Route {
+    fn setup(self) -> bool {
+        matches!(self, Self::Local | Self::Host)
+    }
+
+    fn manual(self) -> bool {
+        matches!(self, Self::Join | Self::Host)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -49,6 +63,8 @@ enum Field {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Target {
     Tab(Route),
+    Game(usize),
+    Page(i8),
     Edit(Field),
     Step(Field, i8),
     Mode(Mode),
@@ -73,6 +89,7 @@ pub(super) struct Lobby {
     name: String,
     bind: String,
     server: String,
+    lan: Discovery,
     room: String,
     broker: String,
     presets: [Settings; Mode::ALL.len()],
@@ -92,8 +109,13 @@ impl Default for Lobby {
             last_replay: false,
             error: None,
             route: Route::Local,
+            lan: Discovery::default(),
             name: "Bulík".to_owned(),
-            bind: format!("0.0.0.0:{DEFAULT_PORT}"),
+            #[cfg(not(target_arch = "wasm32"))]
+            bind: std::net::SocketAddr::new(crate::network::lan_host_ip(), DEFAULT_PORT)
+                .to_string(),
+            #[cfg(target_arch = "wasm32")]
+            bind: String::new(),
             room: String::new(),
             broker: if cfg!(target_arch = "wasm32") {
                 format!("ws://127.0.0.1:{}", BROKER_PORT + 1)
@@ -123,6 +145,11 @@ impl Default for Lobby {
 
 impl Lobby {
     fn settings(&self) -> Settings {
+        if self.route == Route::Lan {
+            if let Some(game) = self.lan.current() {
+                return game.listing.settings;
+            }
+        }
         self.presets[self.selected]
     }
 
@@ -132,7 +159,7 @@ impl Lobby {
 
     fn address(&self) -> &str {
         match self.route {
-            Route::Local => "",
+            Route::Local | Route::Lan => "",
             _ if !self.room.is_empty() => &self.broker,
             Route::Host => &self.bind,
             Route::Join => &self.server,
@@ -142,6 +169,7 @@ impl Lobby {
     fn value(&self, field: Field) -> String {
         match field {
             Field::Name => self.name.clone(),
+            Field::Address if self.route == Route::Lan => self.lan.port.to_string(),
             Field::Address => self.address().to_owned(),
             Field::Room => self.room.clone(),
             Field::Players => self.settings().seats.to_string(),
@@ -155,7 +183,20 @@ impl Lobby {
             self.error = Some("Enter your player name.".into());
             return None;
         }
-        let room = (self.route != Route::Local && !self.room.is_empty()).then(|| self.room.clone());
+        if self.route == Route::Lan {
+            let game = self.lan.current().filter(|g| g.listing.available(watch))?;
+            let action = Action::Start {
+                settings: game.listing.settings,
+                name: self.name.trim().to_owned(),
+                watch,
+                host: None,
+                join: Some(game.addr.to_string()),
+                room: None,
+            };
+            self.lan.reset(self.lan.port);
+            return Some(action);
+        }
+        let room = (self.route.manual() && !self.room.is_empty()).then(|| self.room.clone());
         if room.as_ref().is_some_and(|s| !valid_room(s)) {
             self.begin(Field::Room);
             self.error = Some("Room codes use 1 to 32 letters, digits, - or _.".into());
@@ -193,6 +234,7 @@ impl Lobby {
     pub fn text_input_mode(&self) -> Option<&'static str> {
         Some(match self.editing.as_ref()?.field {
             Field::Name | Field::Room => "text",
+            Field::Address if self.route == Route::Lan => "numeric",
             Field::Address => "url",
             Field::Players | Field::Limit => "numeric",
         })
