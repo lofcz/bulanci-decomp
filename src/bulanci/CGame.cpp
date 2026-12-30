@@ -78,9 +78,9 @@ namespace {
         NetCommand type;
         DPID recipient;
         uchar playerCount, joinedPlayers;
-        uchar versions[GameSlot::PlayerCount];
+        uchar slotVersions[GameSlot::PlayerCount];
         union {
-            DPID playerIds[GameSlot::PlayerCount];
+            DPID slotOwners[GameSlot::PlayerCount];
             struct {
                 DPID host;
                 JoinError reason;
@@ -91,12 +91,23 @@ namespace {
 
         bool Rejected() const { return rejection.host == 0; }
     };
+    struct LevelGuidField {
+        char text[LevelGuidLength];
+
+        void Set(const char* guid) { memcpy(text, guid, sizeof(text)); }
+    };
     template<class Header>
     struct LevelListMessage {
+        enum { PayloadSize = LobbyPacketSize - sizeof(Header) };
         Header header;
-        char levelGuids[LobbyPacketSize - sizeof(Header)];
+        union {
+            LevelGuidField levelGuids[PayloadSize / sizeof(LevelGuidField)];
+            uchar payload[PayloadSize];
+        };
 
-        DWORD ByteLength() const { return sizeof(Header) + header.levelCount * LevelGuidLength; }
+        DWORD ByteLength() const {
+            return offsetof(LevelListMessage, levelGuids) + header.levelCount * sizeof(LevelGuidField);
+        }
     };
     typedef LevelListMessage<JoinHeader> JoinMessage;
     typedef LevelListMessage<RosterHeader> RosterMessage;
@@ -260,7 +271,7 @@ namespace {
 
     C_ASSERT(sizeof(NetCommand) == 1);
     C_ASSERT(sizeof(JoinError) == sizeof(DPID));
-    C_ASSERT(sizeof(NetworkMessage) == LobbyPacketSize);
+    C_ASSERT(sizeof(NetworkMessage) == 0x4000);
     C_ASSERT(sizeof(PlayerMessage) == 2);
     C_ASSERT(sizeof(WeaponMessage) == 3);
     C_ASSERT(sizeof(PickupMessage) == 4);
@@ -275,10 +286,13 @@ namespace {
     C_ASSERT(sizeof(WeaponModeMessage) == 2);
     C_ASSERT(sizeof(LevelMessage) == 38);
     C_ASSERT(sizeof(PlayerTextMessage) == 4096);
-    C_ASSERT(sizeof(JoinMessage) == 0x4000);
+    C_ASSERT(sizeof(LevelGuidField) == 36);
+    C_ASSERT(sizeof(JoinMessage) == LobbyPacketSize);
     C_ASSERT(sizeof(JoinHeader) == 42);
     C_ASSERT(sizeof(RosterHeader) == 35);
     C_ASSERT(sizeof(RosterMessage) == LobbyPacketSize);
+    C_ASSERT(offsetof(JoinMessage, levelGuids) == sizeof(JoinHeader));
+    C_ASSERT(offsetof(RosterMessage, levelGuids) == sizeof(RosterHeader));
     C_ASSERT(sizeof(NetworkPosition) == 4);
     C_ASSERT(sizeof(PickupSpawnMessage) == 7);
     C_ASSERT(sizeof(ShotgunSpawnMessage) == 5);
@@ -291,9 +305,9 @@ namespace {
     struct LevelGuidText {
         char text[LevelGuidLength + 1];
 
-        explicit LevelGuidText(const char* field) {
+        explicit LevelGuidText(const LevelGuidField& field) {
             text[LevelGuidLength] = 0;
-            memcpy(text, field, LevelGuidLength);
+            memcpy(text, field.text, sizeof(field));
         }
     };
 }
@@ -518,11 +532,11 @@ void CGame::OpenNetworkSession() {
             message->header.localPlayerCount = config.localPlayerCount;
             message->header.version = config.version;
             message->header.levelCount = config.LevelCount();
-            char* destination = message->levelGuids;
-            for (int i = config.LevelCount(); i--;) {
+            LevelGuidField* destination = message->levelGuids;
+            for (int i = message->header.levelCount; i--;) {
                 CBulanciConfigStore::Level* entry = config.LevelAt(i);
-                memcpy(destination, CDsShortNarrowConversion(entry->guid.c_str()).text, LevelGuidLength);
-                destination += LevelGuidLength;
+                destination->Set(CDsShortNarrowConversion(entry->guid.c_str()).text);
+                ++destination;
             }
             BroadcastPacket(*message);
             ShowConnectingDialog();
@@ -1080,9 +1094,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             break;
         const JoinHeader& request = incoming.join.header;
         const uchar& requested = request.localPlayerCount;
-        uchar packet[sizeof(RosterMessage)];
-        RosterMessage* roster = new (packet) RosterMessage;
-        RosterHeader& reply = roster->header;
+        RosterMessage roster;
+        RosterHeader& reply = roster.header;
         memset(&reply, 0, sizeof(reply));
         reply.type = NetRoster;
         reply.recipient = sender;
@@ -1090,9 +1103,9 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             CDsString sharedGuids[SharedLevelCapacity];
             int count = 0;
             int remaining = request.levelCount;
-            const char* source = incoming.join.levelGuids;
+            const LevelGuidField* source = incoming.join.levelGuids;
             while (remaining--) {
-                LevelGuidText guidText(source);
+                LevelGuidText guidText(*source);
                 CDsString guid(CDsShortWideConversion(guidText.text));
                 const int available = sharedLevelGuids.count;
                 for (int i = 0; i < available; ++i) {
@@ -1102,7 +1115,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
                         break;
                     }
                 }
-                source += LevelGuidLength;
+                ++source;
             }
             if (count) {
                 RebuildLevelList(sharedGuids, count);
@@ -1114,14 +1127,13 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
                 for (uchar i = 0; i < requested; ++i)
                     players[joinedPlayers++].peer = peer;
                 for (uchar i = 0; i < joinedPlayers; ++i) {
-                    reply.versions[i] = players[i].peer->version;
-                    reply.playerIds[i] = players[i].peer->playerId;
+                    reply.slotVersions[i] = players[i].peer->version;
+                    reply.slotOwners[i] = players[i].peer->playerId;
                 }
-                char* destination = roster->levelGuids;
+                LevelGuidField* destination = roster.levelGuids;
                 for (int i = count; i--;) {
-                    memcpy(
-                        destination, CDsShortNarrowConversion(sharedGuids[i].c_str()).text, LevelGuidLength);
-                    destination += LevelGuidLength;
+                    destination->Set(CDsShortNarrowConversion(sharedGuids[i].c_str()).text);
+                    ++destination;
                 }
                 reply.levelCount = count;
             } else {
@@ -1133,7 +1145,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         reply.joinedPlayers = joinedPlayers;
         reply.playerCount = playerCount;
         reply.seed = seed;
-        BroadcastPacket(*roster);
+        BroadcastPacket(roster);
         if (joinedPlayers == playerCount && sessionState == WaitingForPlayers)
             IDSEventHandler::PostEventIfPresent(
                 modalChild, CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
@@ -1165,27 +1177,27 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         playerCount = reply.playerCount;
         joinedPlayers = reply.joinedPlayers;
         peerCount = 0;
-        DPID lastPlayerId = 0;
+        DPID previousOwner = 0;
         GamePeer* peer;
         for (uchar i = 0; i < joinedPlayers; ++i) {
-            if (lastPlayerId != reply.playerIds[i]) {
+            if (previousOwner != reply.slotOwners[i]) {
                 peer = &peers[peerCount++];
                 peer->firstLocalPlayer = i;
                 peer->localPlayerCount = 0;
-                lastPlayerId = peer->playerId = reply.playerIds[i];
-                peer->version = reply.versions[i];
-                if (lastPlayerId == config.playerId)
+                previousOwner = peer->playerId = reply.slotOwners[i];
+                peer->version = reply.slotVersions[i];
+                if (previousOwner == config.playerId)
                     config.firstLocalPlayer = i;
             }
             players[i].peer = peer;
             ++peer->localPlayerCount;
         }
         CDsString sharedGuids[SharedLevelCapacity];
-        const char* source = incoming.roster.levelGuids;
+        const LevelGuidField* source = incoming.roster.levelGuids;
         for (int i = 0; i < reply.levelCount; ++i) {
-            LevelGuidText guidText(source);
+            LevelGuidText guidText(*source);
             sharedGuids[i].Assign(CDsShortWideConversion(guidText.text));
-            source += LevelGuidLength;
+            ++source;
         }
         RebuildLevelList(sharedGuids, reply.levelCount);
         if (joinedPlayers == playerCount) {
