@@ -83,9 +83,27 @@ pub(crate) enum LevelEvent {
     Animate,
     TraceActor(u8),
     Impact(usize, GameEvent),
+    InsertByDepth(usize),
 }
 
 impl GameEvent {
+    pub(crate) fn fires_at_muzzle(self) -> bool {
+        matches!(
+            self,
+            Self::Fired {
+                weapon: crate::Weapon::Pistol | crate::Weapon::Shotgun,
+                ..
+            }
+        )
+    }
+
+    pub(crate) fn adds_entity(self) -> bool {
+        matches!(
+            self,
+            Self::Explosion { .. } | Self::Teleport { .. } | Self::WeaponMarker { .. }
+        )
+    }
+
     pub(crate) fn zone_actor(self) -> Option<u8> {
         match self {
             Self::Respawn { player }
@@ -115,6 +133,7 @@ impl<E> HitDispatch<'_, E> {
 
     fn dispatch(&mut self, sim: &mut EngineSimulation) -> Result<bool, E> {
         let mut target_present = true;
+        let mut muzzle_shot = None;
         let first = self.next_event;
         while let Some(&event) = sim.state.events.get(self.next_event) {
             let index = self.next_event;
@@ -132,12 +151,19 @@ impl<E> HitDispatch<'_, E> {
                 GameEvent::Death { .. } => {
                     (self.callback)(sim, LevelEvent::Impact(index, event))?;
                 }
+                _ if event.fires_at_muzzle() => muzzle_shot = Some(index),
+                _ if event.adds_entity() => {
+                    (self.callback)(sim, LevelEvent::InsertByDepth(index))?;
+                }
                 _ => {
                     if let Some(slot) = event.zone_actor() {
                         self.trace_actor(sim, slot)?;
                     }
                 }
             }
+        }
+        if let Some(index) = muzzle_shot {
+            (self.callback)(sim, LevelEvent::InsertByDepth(index))?;
         }
         Ok(target_present)
     }
@@ -178,6 +204,7 @@ impl EngineSimulation {
         self.tick_with_level(inputs, delta_ms, |sim, event| match event {
             LevelEvent::Animate
             | LevelEvent::TraceActor(_)
+            | LevelEvent::InsertByDepth(_)
             | LevelEvent::Impact(_, GameEvent::Death { .. }) => Ok(true),
             LevelEvent::Impact(_, event) => callback(sim, event),
         })
@@ -309,6 +336,7 @@ impl EngineSimulation {
             hits.dispatch(self)?;
         }
         self.advance_mines();
+        hits.dispatch(self)?;
         self.check_round(before);
         let mut expired = Vec::new();
         for timer in &mut self.state.timers {
@@ -341,7 +369,7 @@ mod tests {
                     assert_eq!(sim.elapsed_ms(), 20);
                     sim.spawn_shot(150, 94, RIGHT, 8, 1);
                 }
-                LevelEvent::TraceActor(_) => {}
+                LevelEvent::TraceActor(_) | LevelEvent::InsertByDepth(_) => {}
                 LevelEvent::Impact(_, event) => {
                     impacts.push(event);
                     sim.set_script_obstacle(1, 20, None, false);

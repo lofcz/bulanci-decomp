@@ -333,12 +333,16 @@ impl EngineSimulation {
         Ok(())
     }
 
-    fn blast_target(&self, collider: Collider, rect: MapObstacle) -> Option<u8> {
+    fn blast_target(&self, collider: &mut Collider, rect: MapObstacle) -> Option<u8> {
         let (slot, bounds) = match collider {
             Collider::Scenery => return None,
-            Collider::Player(slot) => (slot, self.player(slot)?.hitbox_with(self.tunables)),
-            Collider::View { id, .. } => {
-                let view = self.state.script_obstacles.iter().find(|o| o.id == id)?;
+            Collider::Player(slot) => (*slot, self.player(*slot)?.hitbox_with(self.tunables)),
+            Collider::View { index, id, .. } => {
+                let views = &self.state.script_obstacles;
+                if views.get(*index).is_none_or(|o| o.id != *id) {
+                    *index = views.iter().position(|o| o.id == *id)?;
+                }
+                let view = &views[*index];
                 (view.slot, view.bounds)
             }
         };
@@ -361,10 +365,10 @@ impl EngineSimulation {
             let rect = pos.rect(4, 4);
             let Some((index, slot)) =
                 candidates
-                    .iter()
+                    .iter_mut()
                     .enumerate()
                     .rev()
-                    .find_map(|(i, &(collider, _))| {
+                    .find_map(|(i, (collider, _))| {
                         self.blast_target(collider, rect).map(|slot| (i, slot))
                     })
             else {
@@ -378,8 +382,18 @@ impl EngineSimulation {
                 }
             }
             if matches!(candidates[index].0, Collider::View { .. }) {
-                if let Some(view) = self.state.script_obstacles.iter().find(|o| o.slot == slot) {
-                    candidates[index].0 = Collider::View { id: view.id, slot };
+                if let Some((offset, view)) = self
+                    .state
+                    .script_obstacles
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.slot == slot)
+                {
+                    candidates[index].0 = Collider::View {
+                        index: offset,
+                        id: view.id,
+                        slot,
+                    };
                 }
             }
             Ok(true)

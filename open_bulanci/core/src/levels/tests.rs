@@ -730,8 +730,14 @@ fn blast_rays_follow_collected_views_when_an_earlier_hit_rebinds_their_slots() -
     for (slot, expected) in [(22, &[20, 22, 22, 22, 22][..]), (255, &[20][..])] {
         let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
         let mut sim = EngineSimulation::new();
-        sim.add_player(0, 0, 100, 100);
+        sim.state.round.rules.mode = crate::RoundMode::DeathLimit;
+        sim.state.round.rules.limit = 1;
+        sim.add_player(0, 0, 211, 200);
         sim.add_player(1, 1, 389, 200);
+        sim.add_player(36, 2, 300, 125);
+        let opponent = sim.player_mut(36).unwrap();
+        opponent.hits_remaining = 4;
+        opponent.max_hits = 4;
         runtime.call(&mut state, &mut sim, "Setup", &[slot])?;
         sim.explode(crate::Position::new(250, 158).rect(101, 84), 0);
         runtime.step(&mut state, &mut sim, &[], 142)?;
@@ -745,7 +751,26 @@ fn blast_rays_follow_collected_views_when_an_earlier_hit_rebinds_their_slots() -
             .collect::<Vec<_>>();
         assert_eq!(hits, expected);
         assert_eq!(sim.player(1).unwrap().is_alive, slot == 22);
-        assert_eq!(sim.player(0).unwrap().kills, i32::from(slot != 22));
+        let deaths = sim
+            .state
+            .deaths
+            .iter()
+            .map(|death| death.player_id)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            deaths,
+            if slot == 22 {
+                &[36, 0][..]
+            } else {
+                &[36, 1, 0][..]
+            }
+        );
+        assert_eq!(sim.state.round.elimination_order, &deaths[1..]);
+        assert!(sim.player(36).unwrap().respawn_ms.is_some());
+        assert!(sim.player(0).unwrap().respawn_ms.is_none());
+        let owner = sim.player(0).unwrap();
+        assert_eq!(owner.kills, deaths.len() as i32);
+        assert_eq!(owner.kills_by_victim, [1, u32::from(slot != 22), 0, 0]);
         state.validate()?;
     }
     Ok(())
@@ -773,6 +798,97 @@ fn each_blast_probe_reacquires_the_hit_slot_after_a_view_replaces_itself() -> Re
     assert_eq!(state.effects.len(), 9 * 4);
     assert_eq!(state.views.len(), 1);
     state.validate()?;
+    Ok(())
+}
+
+#[test]
+fn native_weapon_insertions_restore_depth_order_after_their_muzzle_callbacks() -> Result<()> {
+    use crate::Weapon;
+
+    let script = r#"
+        function Setup()
+            local wall = engine.create_obstacle(130, 50, 180, 160)
+            engine.bind_to_slot(engine.insert_view(wall), 20)
+            engine.set_insert_mode(2)
+        end
+        function Mark()
+            engine.insert_view(engine.create_image(0, 0, 0x10013))
+        end
+        function Hit(victim)
+            assert(victim == 20)
+            Mark()
+            engine.set_insert_mode(0)
+        end
+    "#;
+    for (weapon, marker_ms, wall_hit) in [
+        (Weapon::Pistol, 0, true),
+        (Weapon::Shotgun, 0, true),
+        (Weapon::MachineGun, 71, true),
+        (Weapon::RocketLauncher, 142, false),
+        (Weapon::Mine, 142, false),
+    ] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.give_weapon(0, weapon);
+        runtime.call(&mut state, &mut sim, "Setup", &[])?;
+        let input = Some(FrameInputs {
+            shoot: true,
+            ..Default::default()
+        });
+        runtime.step(&mut state, &mut sim, &[input], 10)?;
+        if marker_ms != 0 {
+            assert_eq!(state.layer, 2, "{weapon:?} before its marker");
+            runtime.step(&mut state, &mut sim, &[], marker_ms)?;
+        }
+        runtime.call(&mut state, &mut sim, "Mark", &[])?;
+        let layers = state.views[1..]
+            .iter()
+            .map(|view| view.layer)
+            .collect::<Vec<_>>();
+        let expected = if wall_hit { &[2, 1][..] } else { &[1][..] };
+        assert_eq!(layers, expected, "{weapon:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn death_inserts_its_animation_before_the_victim_leaves_a_scripted_zone() -> Result<()> {
+    let script = r#"
+        function Watch()
+            engine.define_simple_trace_area(5, 145, 10, 290, 190)
+            engine.set_insert_mode(2)
+        end
+        function EnterZone(id, slot)
+            assert(id == 5 and slot == 1)
+        end
+        function LeaveZone(id, slot)
+            assert(id == 5 and slot == 1)
+            engine.insert_view(engine.create_image(0, 0, 0x10013))
+        end
+        function Shoot()
+            engine.fire_shot(165, 100, 1, 0, 1)
+        end
+    "#;
+    for scripted in [true, false] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 165, 100);
+        runtime.call(&mut state, &mut sim, "Watch", &[])?;
+        if scripted {
+            runtime.call(&mut state, &mut sim, "Shoot", &[])?;
+        } else {
+            let input = Some(FrameInputs {
+                shoot: true,
+                ..Default::default()
+            });
+            runtime.step(&mut state, &mut sim, &[input], 10)?;
+        }
+        assert_eq!(sim.player(1).unwrap().deaths, 1);
+        assert_eq!(state.views.len(), 1);
+        assert_eq!(state.views[0].layer, 1, "scripted = {scripted}");
+    }
     Ok(())
 }
 

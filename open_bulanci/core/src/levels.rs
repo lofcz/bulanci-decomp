@@ -584,6 +584,7 @@ impl LevelRuntime {
                 Ok(true)
             }
             GameEvent::Death { victim, .. } => {
+                state.layer = 1;
                 self.retest_actor(state, simulation, victim)?;
                 Ok(true)
             }
@@ -615,7 +616,13 @@ impl LevelRuntime {
                     self.retest_actor(state, sim, slot)?;
                     Ok(true)
                 }
-                LevelEvent::Impact(index, _) if inline_events.binary_search(&index).is_ok() => {
+                LevelEvent::Impact(index, _) | LevelEvent::InsertByDepth(index)
+                    if inline_events.binary_search(&index).is_ok() =>
+                {
+                    Ok(true)
+                }
+                LevelEvent::InsertByDepth(_) => {
+                    state.layer = 1;
                     Ok(true)
                 }
                 LevelEvent::Impact(_, hit) => self.dispatch_hit(state, sim, hit),
@@ -644,8 +651,17 @@ impl LevelRuntime {
             }
         }
         self.advance_scene_timers(state, simulation)?;
+        let mut muzzle_shot = false;
         for index in 0..simulated {
-            self.dispatch_hit(state, simulation, simulation.state.events[index])?;
+            let event = simulation.state.events[index];
+            muzzle_shot |= event.fires_at_muzzle();
+            if event.adds_entity() {
+                state.layer = 1;
+            }
+            self.dispatch_hit(state, simulation, event)?;
+        }
+        if muzzle_shot {
+            state.layer = 1;
         }
         self.finish_tick(state, simulation)
     }

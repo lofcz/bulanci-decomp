@@ -93,7 +93,11 @@ impl<'a> Host<'a> {
                     self.notifications
                         .push(HostNotification::HitSuccess { attacker, victim });
                 }
-                GameEvent::Death { victim, .. } if !self.state.zones.is_empty() => {
+                GameEvent::Death { victim, .. } => {
+                    self.state.layer = 1;
+                    if self.state.zones.is_empty() {
+                        continue;
+                    }
                     let actor = ZoneActor::at_slot(self.sim, victim);
                     if !self.state.update_zone_actor(victim, actor) {
                         continue;

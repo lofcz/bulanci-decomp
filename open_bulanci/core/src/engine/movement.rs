@@ -11,7 +11,7 @@ const PORTAL_HEIGHT: i32 = 61;
 pub(super) enum Collider {
     Scenery,
     Player(u8),
-    View { id: u32, slot: u8 },
+    View { index: usize, id: u32, slot: u8 },
 }
 
 impl Collider {
@@ -50,10 +50,12 @@ impl EngineSimulation {
             .state
             .script_obstacles
             .iter()
-            .filter(move |o| !shots || !o.fire_through)
-            .map(|o| {
+            .enumerate()
+            .filter(move |(_, o)| !shots || !o.fire_through)
+            .map(|(index, o)| {
                 (
                     Collider::View {
+                        index,
                         id: o.id,
                         slot: o.slot,
                     },
