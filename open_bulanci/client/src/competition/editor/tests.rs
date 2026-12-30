@@ -1,0 +1,315 @@
+use super::document::{Id, Kind};
+use super::view::{dist, CENTER};
+use super::*;
+use bulanci_core::arena::map::Map;
+use serde_json::json;
+use std::fs;
+use std::path::PathBuf;
+use winit::keyboard::KeyCode;
+
+struct Sandbox(PathBuf);
+impl Sandbox {
+    fn new() -> Result<Self> {
+        let dir = std::env::temp_dir().join(format!(
+            "map-editor-{}-{}",
+            std::process::id(),
+            fastrand::u64(..)
+        ));
+        fs::create_dir(&dir)?;
+        Ok(Self(dir))
+    }
+    fn editor(&self) -> Result<Editor> {
+        Editor::open(&self.0, 0)
+    }
+    fn blank(&self) -> Result<Editor> {
+        let mut editor = self.editor()?;
+        editor.leave(Leave::New, true)?;
+        Ok(editor)
+    }
+}
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn key(editor: &mut Editor, code: KeyCode) -> Result<Action> {
+    let mut input = Input::default();
+    input.pressed.push(code);
+    editor.refresh(&input, Duration::from_millis(16))
+}
+
+fn drag(editor: &mut Editor, start: Pixel, end: Pixel) -> Result<()> {
+    let mut input = Input::default();
+    input.mouse = start.into();
+    input.inside = true;
+    input.left_pressed = true;
+    input.left_down = true;
+    editor.refresh(&input, Duration::from_millis(16))?;
+    input.mouse = end.into();
+    input.left_pressed = false;
+    input.left_released = true;
+    input.left_down = false;
+    editor.refresh(&input, Duration::from_millis(16))?;
+    Ok(())
+}
+
+#[test]
+fn every_template_opens_without_changing_map_data() -> Result<()> {
+    let dir = Sandbox::new()?;
+    for index in 0..Map::count() {
+        let mut editor = Editor::open(&dir.0, index)?;
+        let model = Map::get(index);
+        let doc = &editor.doc;
+        assert_eq!(doc.source, Map::source(index));
+        assert_eq!(doc.map.solids, model.solids);
+        assert_eq!(doc.map.scenery, model.scenery);
+        assert_eq!(doc.map.cutouts, model.cutouts);
+        assert_eq!(doc.map.lights, model.lights);
+        assert!(!doc.dirty);
+        for kind in Kind::ALL {
+            if !kind.list(&editor.doc.source).is_empty() {
+                editor.doc.selected = vec![Id(kind, 0)];
+                assert!(editor.rows().len() >= 3);
+            }
+        }
+        let doc = &mut editor.doc;
+        doc.change_layer(0, true)?;
+        doc.change_layer(0, true)?;
+        assert_eq!(doc.source, Map::source(index));
+        assert_eq!(doc.map.solids, model.solids);
+    }
+    Ok(())
+}
+
+#[test]
+fn view_orbit_zoom_and_layer_pick_use_the_render_projection() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    let doc = &mut editor.doc;
+    let v = &mut editor.view;
+    doc.put(
+        Kind::Solid,
+        json!([[320, 320, 0], [608, 448, 96], "East", "Brick"]),
+        true,
+    )?;
+    doc.put(
+        Kind::Solid,
+        json!([[320, 320, 192], [608, 448, 208], "Flat", "Brick"]),
+        true,
+    )?;
+    let target = [464., 384., 48.];
+    v.focus(target, 1.);
+    assert!(dist(v.camera.project_f32(target), CENTER) < 0.001);
+    let at = [307., 285.];
+    let world = v.camera.unproject(at, target[2]);
+    v.zoom(at, 3.);
+    for _ in 0..15 {
+        v.advance(0.016);
+    }
+    assert!(dist(v.camera.unproject(at, target[2]), world) < 0.001);
+    v.orbit(1., 0.4);
+    v.top();
+    let pixel = v.camera.project_f32(target);
+    assert_eq!(v.pick(doc, pixel), Some(Id(Kind::Solid, 1)));
+    assert_eq!(v.pick(doc, pixel), Some(Id(Kind::Solid, 0)));
+    doc.change_layer(0, true)?;
+    assert_eq!(v.under(doc, pixel), vec![Id(Kind::Solid, 0)]);
+    assert_eq!(v.ground(doc, pixel)[2], 48.);
+    Ok(())
+}
+
+#[test]
+fn linked_art_and_walkable_indices_survive_moves_deletion_and_undo() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut doc = dir.blank()?.doc;
+    for x in [320, 640] {
+        doc.put(
+            Kind::Solid,
+            json!([[x, 320, 0], [x + 96, 416, 96], "Flat", "Brick"]),
+            true,
+        )?;
+    }
+    let mesh = scenery::meshes()[0];
+    doc.edit("Attach", |s, _| {
+        s["scenery"] = json!([{"mesh":mesh,"origin":[688.,368.,0.],"solid":1}]);
+        s["brushes"] =
+            json!([{"shape":"block","lo":[640,320,0],"hi":[736,416,96],"edge":1.0,"solid":1}]);
+        Ok(())
+    })?;
+    doc.selected = vec![Id(Kind::Solid, 1), Id(Kind::Mesh, 0)];
+    doc.translate([32., 0., 0.])?;
+    assert_eq!(doc.source["scenery"][0]["origin"][0], 720.);
+    assert_eq!(doc.source["brushes"][0]["lo"][0], 672.);
+    doc.selected = vec![Id(Kind::Solid, 0)];
+    doc.delete()?;
+    assert_eq!(doc.source["walkable"], json!([0]));
+    assert_eq!(doc.source["scenery"][0]["solid"], 0);
+    assert_eq!(doc.source["brushes"][0]["solid"], 0);
+    doc.selected = vec![Id(Kind::Solid, 0)];
+    doc.duplicate(128)?;
+    assert_eq!(doc.source["scenery"][1]["solid"], 1);
+    assert_eq!(doc.source["scenery"][1]["origin"][0], 848.);
+    let state = doc.source.clone();
+    doc.delete()?;
+    assert_eq!(doc.map.scenery.len(), 1);
+    doc.undo(false)?;
+    assert_eq!(state, doc.source);
+    let at = doc.revision;
+    assert!(doc.translate([-9999., 0., 0.]).is_err());
+    assert_eq!(at, doc.revision);
+    assert_eq!(state, doc.source);
+    Ok(())
+}
+
+#[test]
+fn mouse_tools_inspector_and_shortcuts_round_trip() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    let src = editor.doc.source.clone();
+    key(&mut editor, KeyCode::Digit4)?;
+    drag(&mut editor, CENTER, [361., 338.])?;
+    assert_eq!(editor.doc.map.solids.len(), 1);
+    let id = Id(Kind::Solid, 0);
+    assert_eq!(editor.doc.active(), Some(id));
+    let before = id.position(&editor.doc.source);
+    key(&mut editor, KeyCode::ArrowRight)?;
+    assert_eq!(id.position(&editor.doc.source)[0], before[0] + 32.);
+    let row = editor
+        .rows()
+        .iter()
+        .position(|row| row.label == "Penetration")
+        .unwrap();
+    editor.modify(row, 0, Some("115"))?;
+    assert_eq!(editor.rows()[row].value, "115");
+    key(&mut editor, KeyCode::Delete)?;
+    assert!(editor.doc.map.solids.is_empty());
+    let deleted = editor.doc.source.clone();
+    for _ in 0..4 {
+        editor.doc.undo(false)?;
+    }
+    assert_eq!(editor.doc.source, src);
+    for _ in 0..4 {
+        editor.doc.undo(true)?;
+    }
+    assert_eq!(editor.doc.source, deleted);
+    Ok(())
+}
+
+#[test]
+fn keyboard_chords_survive_press_and_release_between_two_frames() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let mut input = Input::default();
+    input.key(KeyCode::ControlLeft, true);
+    input.key(KeyCode::KeyS, true);
+    input.key(KeyCode::KeyS, false);
+    input.key(KeyCode::ControlLeft, false);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert!(editor.project.path.is_file());
+    Ok(())
+}
+
+#[test]
+fn editable_json_reopens_and_rejects_lost_updates() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    editor.project.save(&mut editor.doc)?;
+    let path = editor.project.path.clone();
+    let mut other = dir.editor()?;
+    editor.modify(0, 0, Some("Paper lantern"))?;
+    editor.project.save(&mut editor.doc)?;
+    assert!(!editor.doc.dirty);
+    assert!(other.project.save(&mut other.doc).is_err());
+    let again = Editor::open(&path, 0)?;
+    assert_eq!(editor.doc.source, again.doc.source);
+    assert_eq!(again.doc.map.name, "Paper lantern");
+    assert!(editor
+        .project
+        .save_as(&mut editor.doc, "../unsafe")
+        .is_err());
+    editor.project.save_as(&mut editor.doc, "lantern")?;
+    let copy = Editor::open(&dir.0.join("lantern.json"), 0)?;
+    assert_eq!(copy.doc.map.id, Map::count());
+    assert_eq!(copy.doc.map.slug, "lantern");
+    assert_eq!(copy.doc.map.name, "Paper lantern");
+    assert_ne!(again.doc.map.id, copy.doc.map.id);
+    Ok(())
+}
+
+#[test]
+#[ignore = "builds a complete content pack"]
+fn compile_and_playtest_do_not_commit_unsaved_changes() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    editor.modify(0, 0, Some("In progress"))?;
+    let worker = editor.project.start(&editor.doc, None)?;
+    let result = worker.receiver.recv_timeout(Duration::from_secs(180))??;
+    assert!(result.is_none());
+    let path = editor.project.path.with_extension("pack");
+    assert!(path.metadata()?.len() > 0);
+    let maps = bulanci_core::arena::content::inspect(&path)?;
+    assert_eq!(maps[0].2, "In progress");
+    assert!(!editor.project.path.exists());
+    key(&mut editor, KeyCode::F5)?;
+    let (settings, _playtest) = editor
+        .job
+        .take()
+        .unwrap()
+        .receiver
+        .recv_timeout(Duration::from_secs(180))??
+        .unwrap();
+    assert_eq!(settings.mode, editor.mode);
+    let game = bulanci_core::arena::Match::playtest(settings, _playtest)?;
+    assert_eq!(game.frame().map().name, "In progress");
+    assert!(editor.doc.dirty);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result<()> {
+    use crate::font::load_bitmap_font_from_bytes;
+    use crate::gpu::Renderer;
+    let font = load_bitmap_font_from_bytes(
+        include_bytes!("../../../../assets/fonts/bitmap/font_large.png"),
+        include_bytes!("../../../../assets/fonts/bitmap/font_large.json"),
+    )?;
+    let font = Font(&font);
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let mut draw = |editor: &Editor, name: &str| -> Result<image::RgbaImage> {
+        canvas.clear();
+        editor.draw(&mut canvas, &font);
+        renderer.draw(&canvas)?;
+        let image = renderer.capture()?;
+        if let Some(folder) = std::env::var_os("BULANCI_EDITOR_CAPTURE") {
+            image.save(Path::new(&folder).join(format!("{name}.png")))?;
+        }
+        Ok(image)
+    };
+    let dir = Sandbox::new()?;
+    for index in 0..Map::count() {
+        let template = Editor::open(&dir.0, index)?;
+        draw(&template, &template.doc.map.slug)?;
+    }
+    let mut editor = dir.blank()?;
+    editor.view.focus([832., 576., 0.], 1.);
+    editor.clean_view = true;
+    let before = draw(&editor, "blank")?;
+    editor.clean_view = false;
+    key(&mut editor, KeyCode::Digit4)?;
+    drag(&mut editor, [220., 215.], [407., 380.])?;
+    let selected = draw(&editor, "selected")?;
+    editor.clean_view = true;
+    let edited = draw(&editor, "placed")?;
+    let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        a.pixels().zip(b.pixels()).filter(|(x, y)| x != y).count()
+    };
+    assert!(changed(&before, &edited) > 8000);
+    assert!(changed(&selected, &edited) > 50000);
+    editor.doc.undo(false)?;
+    let restored = draw(&editor, "restored")?;
+    assert_eq!(changed(&before, &restored), 0);
+    Ok(())
+}

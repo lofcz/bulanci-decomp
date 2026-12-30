@@ -1,0 +1,264 @@
+use super::*;
+use crate::competition::editor::document::Id;
+
+impl Editor {
+    fn scene_ids(&self) -> impl Iterator<Item = Id> + '_ {
+        self.doc
+            .marks
+            .iter()
+            .map(|(id, _)| *id)
+            .filter(|id| self.filter.is_none_or(|k| id.0 == k))
+    }
+
+    fn panel_len(&self) -> usize {
+        match self.tab {
+            Tab::Scene => self.scene_ids().count(),
+            Tab::Inspect => self.rows().len(),
+            Tab::Assets => self.meshes.len(),
+        }
+    }
+
+    pub(in crate::competition::editor) fn scroll_panel(&mut self, by: i32) {
+        if let Some(Modal::Open { entries, start }) = &mut self.modal {
+            *start = (*start as i32 + by).clamp(0, entries.len().saturating_sub(FILE_ROWS) as i32)
+                as usize;
+        } else {
+            self.scroll = (self.scroll as i32 + by)
+                .clamp(0, self.panel_len().saturating_sub(VISIBLE) as i32)
+                as usize;
+        }
+    }
+
+    fn offset(&self, n: usize) -> usize {
+        self.scroll.min(n.saturating_sub(VISIBLE))
+    }
+
+    pub(super) fn panel_buttons(&self, b: &mut Vec<Button>) {
+        for (i, (tab, title)) in [
+            (Tab::Inspect, "Inspect"),
+            (Tab::Scene, "Scene"),
+            (Tab::Assets, "Assets"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            b.push(
+                Button::new(
+                    [PANEL + 3 + i as i32 * 69, 51, 69, 32],
+                    title,
+                    Cmd::Tab(tab),
+                    match tab {
+                        Tab::Inspect => "Inspect a selection or change map settings",
+                        Tab::Scene => "Select and frame an object by name",
+                        Tab::Assets => "Choose any mesh in this content pack",
+                    },
+                )
+                .active(self.tab == tab),
+            );
+        }
+        let count = self.panel_len();
+        let scroll = self.offset(count);
+        let y = |i: usize| FIRST + (i - scroll) as i32 * ROW;
+        if count > VISIBLE {
+            b.push(
+                Button::new([596, 521, 29, 25], "<", Cmd::Scroll(-10), "Previous rows")
+                    .on(scroll != 0),
+            );
+            b.push(
+                Button::new([760, 521, 29, 25], ">", Cmd::Scroll(10), "More rows")
+                    .on(scroll + VISIBLE < count),
+            );
+        }
+        match self.tab {
+            Tab::Scene => {
+                b.push(Button::new(
+                    [596, 91, 24, 24],
+                    "<",
+                    Cmd::Filter(-1),
+                    "Previous category",
+                ));
+                b.push(Button::new(
+                    [765, 91, 24, 24],
+                    ">",
+                    Cmd::Filter(1),
+                    "Next category",
+                ));
+                for (i, id) in self.scene_ids().enumerate().skip(scroll).take(VISIBLE) {
+                    b.push(
+                        Button::new(
+                            [596, y(i), 193, 24],
+                            id.name(&self.doc.source),
+                            Cmd::Select(id),
+                            "Select and frame   Shift adds",
+                        )
+                        .active(self.doc.selected.contains(&id)),
+                    );
+                }
+            }
+            Tab::Assets => {
+                for (i, name) in self.meshes.iter().enumerate().skip(scroll).take(VISIBLE) {
+                    b.push(
+                        Button::new(
+                            [596, y(i), 193, 24],
+                            *name,
+                            Cmd::Asset(i),
+                            "Click on the map to place this mesh",
+                        )
+                        .active(self.asset == i),
+                    );
+                }
+            }
+            Tab::Inspect => {
+                for (i, row) in self
+                    .rows()
+                    .into_iter()
+                    .enumerate()
+                    .skip(scroll)
+                    .take(VISIBLE)
+                {
+                    if row.heading() {
+                        continue;
+                    }
+                    let tip = if row.editable() {
+                        "Click the value to edit it"
+                    } else {
+                        "Click to cycle"
+                    };
+                    let value = if row.value.is_empty() {
+                        "-"
+                    } else if matches!(row.label, "Floor art" | "Atlas") {
+                        row.value.rsplit('/').next().unwrap_or(&row.value)
+                    } else {
+                        &row.value
+                    };
+                    let mut area = [673, y(i), 116, 24];
+                    if row.arrows() {
+                        area = [694, y(i), 74, 24];
+                        b.push(Button::new(
+                            [673, y(i), 20, 24],
+                            "-",
+                            Cmd::Property(i, -1),
+                            "Previous value",
+                        ));
+                        b.push(Button::new(
+                            [769, y(i), 20, 24],
+                            "+",
+                            Cmd::Property(i, 1),
+                            "Next value",
+                        ));
+                    }
+                    b.push(Button::new(area, value, Cmd::Property(i, 0), tip));
+                }
+            }
+        }
+        let active = self.doc.active();
+        if self.tab == Tab::Inspect && active.is_some() {
+            let id = active.unwrap();
+            if matches!(id.0, Kind::Mesh | Kind::Cutout) && count <= VISIBLE {
+                if id.owner(&self.doc.source).is_some() {
+                    b.push(Button::new(
+                        [596, 521, 93, 24],
+                        "Owner",
+                        Cmd::Owner,
+                        "Select the parent collision object",
+                    ));
+                    b.push(Button::new(
+                        [696, 521, 93, 24],
+                        "Unlink",
+                        Cmd::Unlink,
+                        "Detach from collision",
+                    ));
+                } else if self.doc.selected.iter().any(|id| id.0.bind().is_some()) {
+                    b.push(Button::new(
+                        [596, 521, 193, 24],
+                        "Attach to selection",
+                        Cmd::Attach,
+                        "Follow the selected block, light or part",
+                    ));
+                }
+            }
+            b.push(Button::new(
+                [596, 550, 56, 20],
+                "Map",
+                Cmd::Map,
+                "Back to map settings",
+            ));
+            b.push(
+                Button::new(
+                    [656, 550, 61, 20],
+                    "Clone",
+                    Cmd::Clone,
+                    "Duplicate   Ctrl+D",
+                )
+                .on(!id.0.fixed()),
+            );
+            b.push(
+                Button::new(
+                    [721, 550, 68, 20],
+                    "Delete",
+                    Cmd::Delete,
+                    "Remove this selection",
+                )
+                .on(!id.0.fixed()),
+            );
+        }
+    }
+
+    pub(super) fn draw_panel(&self, c: &mut Canvas, f: &Font) {
+        fill(c, [PANEL - 3, TOP, 3, BOTTOM - TOP], SHADE);
+        fill(c, [PANEL, TOP, 800 - PANEL, BOTTOM - TOP], FRAME);
+        fill(c, [PANEL, TOP, 1, BOTTOM - TOP], RIM);
+        fill(c, [PANEL, 84, 800 - PANEL, 1], RIM);
+        let count = self.panel_len();
+        let scroll = self.offset(count);
+        let mut title = match self.tab {
+            Tab::Scene => self.filter.map_or("All items", Kind::label).to_owned(),
+            Tab::Assets => format!("Pack meshes   {count}"),
+            Tab::Inspect => self
+                .doc
+                .active()
+                .map_or_else(|| "Map settings".into(), |id| id.name(&self.doc.source)),
+        };
+        if self.tab == Tab::Inspect && self.doc.selected.len() > 1 {
+            title = format!("{} selected", self.doc.selected.len());
+        }
+        let max = if self.tab == Tab::Scene { 139 } else { 191 };
+        f.center(c, 692, 95, &trim(f, &title, max), ACCENT);
+        if count > VISIBLE {
+            let range = format!("{} - {}  /  {count}", scroll + 1, scroll + VISIBLE);
+            f.center(c, 692, 526, &trim(f, &range, 129), MUTED);
+            let height = VISIBLE as i32 * ROW;
+            let grip = (height * VISIBLE as i32 / count as i32).max(10);
+            let pos = (height - grip) * scroll as i32 / (count - VISIBLE) as i32;
+            fill(c, [794, FIRST + pos, 2, grip], ACCENT);
+        }
+        if count == 0 {
+            f.center(c, 692, 236, "No items", MUTED);
+        }
+        if self.tab == Tab::Inspect {
+            for (i, row) in self.rows().iter().skip(scroll).take(VISIBLE).enumerate() {
+                let top = FIRST + i as i32 * ROW;
+                if row.heading() {
+                    fill(c, [596, top, 193, 23], PLATE);
+                    f.center(c, 692, top + 4, row.label, BLUE);
+                } else {
+                    f.text(c, 596, top + 4, &trim(f, row.label, 76), MUTED);
+                }
+            }
+        }
+        if self.tab != Tab::Inspect || self.doc.active().is_none() {
+            let status = match self.tab {
+                Tab::Inspect => self
+                    .project
+                    .path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+                Tab::Scene => "Shift adds to selection".into(),
+                Tab::Assets => "Click the map to place".into(),
+            };
+            f.center(c, 692, 551, &trim(f, &status, 193), MUTED);
+        }
+    }
+}

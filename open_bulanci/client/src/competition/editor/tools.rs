@@ -1,0 +1,360 @@
+use super::document::{list, unbind, Id, Kind};
+use super::view::{dist, snap, Bounds, Pixel, Vec3};
+use super::{Editor, Tab};
+use anyhow::{ensure, Context, Result};
+use bulanci_core::arena::scenery;
+use serde_json::{json, Value};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Tool {
+    Select,
+    Pan,
+    Orbit,
+    Block,
+    Ramp,
+    Deck,
+    Breakable,
+    Mesh,
+    Light,
+    Supply,
+}
+
+impl Tool {
+    pub const ALL: [Self; 10] = [
+        Self::Select,
+        Self::Pan,
+        Self::Orbit,
+        Self::Block,
+        Self::Ramp,
+        Self::Deck,
+        Self::Breakable,
+        Self::Mesh,
+        Self::Light,
+        Self::Supply,
+    ];
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            Self::Select => "Select or drag to move  ·  Shift adds  ·  Ctrl drags height",
+            Self::Pan => "Drag to pan  ·  Hold Space for temporary pan",
+            Self::Orbit => "Drag to orbit  ·  Hold Alt for temporary orbit",
+            Self::Block => "Block  ·  Drag a rectangle or click for a cube",
+            Self::Ramp => "Ramp  ·  Drag from the low end to the high end",
+            Self::Deck => "Platform  ·  Drag to add an elevated floor",
+            Self::Breakable => "Breakable  ·  Drag to place a destructible part",
+            Self::Mesh => "Mesh  ·  Choose an asset, then click the map",
+            Self::Light => "Light  ·  Click to place, drag for a custom radius",
+            Self::Supply => "Supply  ·  Place a pickup for battle royale",
+        }
+    }
+
+    pub fn places(self) -> bool {
+        !matches!(self, Self::Pan | Self::Orbit | Self::Select)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Drag {
+    Pan(Pixel),
+    Orbit(Pixel),
+    Shift { start: Pixel, vertical: bool },
+    Place { point: Vec3, start: Pixel },
+    Box { start: Pixel, append: bool },
+}
+
+pub(super) struct Draft {
+    pub kind: Kind,
+    pub value: Value,
+    pub bounds: Bounds,
+    pub walkable: bool,
+}
+
+fn mesh_box(name: &str, mut b: Bounds) -> Result<Value> {
+    let (lo, hi) = scenery::bounds(name).context("Asset is missing")?;
+    let size: Vec3 = std::array::from_fn(|i| (b.hi[i] - b.lo[i]) / (hi[i] - lo[i]).max(0.001));
+    for i in 0..3 {
+        b.lo[i] -= lo[i] * size[i];
+    }
+    Ok(serde_json::to_value(scenery::MeshInstance::new(
+        name, b.lo, size,
+    ))?)
+}
+
+impl Editor {
+    pub(super) fn choose_tool(&mut self, tool: Tool) {
+        self.tool = tool;
+        self.drag = None;
+        if tool == Tool::Mesh {
+            self.tab = Tab::Assets;
+            self.scroll = self.asset.saturating_sub(3);
+        }
+    }
+
+    pub(super) fn placement(&self, p: Pixel, force_floor: bool) -> Vec3 {
+        if force_floor {
+            self.view.at(p, self.doc.floor as f32)
+        } else {
+            self.view.ground(&self.doc, p)
+        }
+    }
+
+    pub(super) fn draft(&self, point: Vec3, start: Pixel) -> Result<Draft> {
+        let mut b = Bounds::point(point);
+        let drag = dist(start, self.cursor) > 4.;
+        let end = self.view.at(self.cursor, point[2]);
+        let unit = self.view.grid as f32;
+        let size = match self.tool {
+            Tool::Ramp => [288., 128., 96.],
+            Tool::Deck => [256., 192., 16.],
+            Tool::Breakable => [64.; 3],
+            _ => [96.; 3],
+        };
+        let mut slope = "Flat";
+        for axis in 0..2 {
+            if drag && end[axis] != point[axis] {
+                b.lo[axis] = point[axis].min(end[axis]);
+                b.hi[axis] = point[axis].max(end[axis]);
+            } else {
+                let half = size[axis] / 2.;
+                b.lo[axis] = point[axis] - half;
+                b.hi[axis] = point[axis] + half;
+            }
+        }
+        if matches!(self.tool, Tool::Block | Tool::Deck | Tool::Ramp) {
+            for axis in 0..2 {
+                b.lo[axis] = snap(b.lo[axis], 32);
+                b.hi[axis] = snap(b.hi[axis], 32).max(b.lo[axis] + 32.);
+            }
+        }
+        b.hi[2] += size[2];
+        if self.tool == Tool::Ramp {
+            let axis = usize::from((end[1] - point[1]).abs() > (end[0] - point[0]).abs());
+            let rising = end[axis] >= point[axis];
+            let rise = ((b.hi[axis] - b.lo[axis]) / 3.).round().max(1.);
+            b.hi[2] = b.lo[2] + rise;
+            b.ramp = Some((axis, rising));
+            slope = match (axis, rising) {
+                (0, true) => "East",
+                (0, false) => "West",
+                (_, true) => "South",
+                _ => "North",
+            };
+        }
+        if self.tool == Tool::Deck {
+            b.lo[2] += 80.;
+            b.hi[2] += 80.;
+        }
+        let src = &self.doc.source;
+        let material = self
+            .doc
+            .active()
+            .and_then(|id| match id.0 {
+                Kind::Solid => Some(&id.value(src)[3]),
+                Kind::Part => Some(&id.value(src)["material"]),
+                _ => None,
+            })
+            .or_else(|| list(src, "/surfaces").first().map(|s| &s["material"]))
+            .unwrap_or(&src["ground"]);
+        let int = |p: Vec3| p.map(|c| c.round() as i32);
+        let (kind, value) = match self.tool {
+            Tool::Breakable => {
+                let mesh = self.meshes.get(self.asset).copied().unwrap_or_default();
+                let tag = if mesh.is_empty() { "breakable" } else { mesh };
+                (
+                    Kind::Part,
+                    json!({"min":int(b.lo),"max":int(b.hi),"material":material,"mesh":mesh,"tag":tag,"health":0}),
+                )
+            }
+            Tool::Light => {
+                b = Bounds::point([point[0], point[1], point[2] + 96.]);
+                let radius = if drag {
+                    dist([end[0], end[1]], [point[0], point[1]])
+                        .max(unit)
+                        .round() as i32
+                } else {
+                    256
+                };
+                (Kind::Light, json!([int(b.lo), radius, [255, 210, 137]]))
+            }
+            Tool::Supply => {
+                b = Bounds::point(point);
+                (Kind::Loot, json!(int(point)))
+            }
+            Tool::Mesh => {
+                let name = *self
+                    .meshes
+                    .get(self.asset)
+                    .context("Pack contains no meshes")?;
+                let (lo, hi) = scenery::bounds(name).context("Missing mesh bounds")?;
+                let scale = if drag {
+                    (b.hi[0] - b.lo[0]).max(b.hi[1] - b.lo[1])
+                        / (hi[0] - lo[0]).max(hi[1] - lo[1]).max(0.001)
+                } else {
+                    96. / (0..3).map(|i| hi[i] - lo[i]).fold(0.001, f32::max)
+                };
+                for i in 0..3 {
+                    let span = (hi[i] - lo[i]) * scale;
+                    let origin = if i == 2 {
+                        point[2]
+                    } else {
+                        (b.lo[i] + b.hi[i] - span) * 0.5
+                    };
+                    b.lo[i] = origin;
+                    b.hi[i] = origin + span;
+                }
+                (Kind::Mesh, mesh_box(name, b)?)
+            }
+            _ => (Kind::Solid, json!([int(b.lo), int(b.hi), slope, material])),
+        };
+        Ok(Draft {
+            kind,
+            value,
+            bounds: b,
+            walkable: matches!(self.tool, Tool::Deck | Tool::Ramp),
+        })
+    }
+
+    pub(super) fn bind(&mut self, link: bool) -> Result<()> {
+        let id = self.doc.active().context("Select a mesh")?;
+        self.doc.edit("Link art", |level, selected| {
+            ensure!(
+                matches!(id.0, Kind::Mesh | Kind::Cutout),
+                "Select the art last"
+            );
+            let path = format!("{}/{}", id.0.path(), id.1);
+            let art = level.pointer_mut(&path).context("Missing art")?;
+            unbind(art);
+            if link {
+                let owner = selected
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|v| v.0.bind().is_some())
+                    .context("Shift-select a block and a mesh")?;
+                let key = owner.0.bind().unwrap();
+                ensure!(
+                    id.0 != Kind::Cutout || owner.0 != Kind::Light,
+                    "Sprites can bind to blocks or parts"
+                );
+                art[key] = json!(owner.1);
+                if id.0 == Kind::Mesh && owner.0 == Kind::Solid {
+                    art["replace"] = json!(true);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub(super) fn horizontal_grid(&self) -> i32 {
+        if self.doc.selected.iter().any(|id| id.0 == Kind::Solid) {
+            self.view.grid.max(32)
+        } else {
+            self.view.grid
+        }
+    }
+
+    pub(super) fn translation(&self, start: Pixel, vertical: bool) -> Vec3 {
+        if dist(start, self.cursor) < 3. {
+            return [0.; 3];
+        }
+        let cam = self.view.camera;
+        if vertical {
+            return [
+                0.,
+                0.,
+                snap((start[1] - self.cursor[1]) / cam.zoom, self.view.grid),
+            ];
+        }
+        let [a, b] = cam.unproject(start, 0.);
+        let [c, d] = cam.unproject(self.cursor, 0.);
+        [
+            snap(c - a, self.horizontal_grid()),
+            snap(d - b, self.horizontal_grid()),
+            0.,
+        ]
+    }
+
+    pub(super) fn pick(&mut self, at: Pixel, append: bool, vertical: bool) {
+        if let Some(id) = self.view.pick(&self.doc, at) {
+            let owner = id.owner(&self.doc.source);
+            let id = if self.doc.active() == Some(id) {
+                id
+            } else if self.doc.selected.contains(&owner.unwrap_or(id)) {
+                owner.unwrap_or(id)
+            } else {
+                id
+            };
+            let selected = &mut self.doc.selected;
+            if append && selected.contains(&id) {
+                selected.retain(|v| *v != id);
+                return;
+            }
+            if !append && !selected.contains(&id) {
+                selected.clear();
+            }
+            selected.retain(|v| *v != id);
+            selected.push(id);
+            self.reset();
+            self.drag = Some(Drag::Shift {
+                start: at,
+                vertical,
+            });
+        } else {
+            self.drag = Some(Drag::Box { start: at, append });
+        }
+    }
+
+    pub(super) fn end_drag(&mut self, drag: Drag, repeat: bool) -> Result<()> {
+        match drag {
+            Drag::Place { point, start } => {
+                let draft = self.draft(point, start)?;
+                self.doc.put(draft.kind, draft.value, draft.walkable)?;
+                if !repeat {
+                    self.reset();
+                }
+            }
+            Drag::Box { start, append } => {
+                if !append {
+                    self.doc.selected.clear();
+                }
+                if dist(start, self.cursor) > 3. {
+                    for &(id, b) in &self.doc.marks {
+                        if b.lo == b.hi && !self.view.marker(id) {
+                            continue;
+                        }
+                        let p = self.view.camera.project_f32(b.center());
+                        if (0..2).all(|i| {
+                            (start[i].min(self.cursor[i])..=start[i].max(self.cursor[i]))
+                                .contains(&p[i])
+                        }) && !self.doc.selected.contains(&id)
+                        {
+                            self.doc.selected.push(id);
+                        }
+                    }
+                }
+                self.reset();
+            }
+            Drag::Shift { start, vertical } => {
+                let delta = self.translation(start, vertical);
+                self.doc.translate(delta)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub(super) fn select(&mut self, id: Id, append: bool) {
+        if !append {
+            self.doc.selected.clear();
+        }
+        if self.doc.selected.contains(&id) {
+            self.doc.selected.retain(|v| *v != id);
+        } else {
+            self.doc.selected.push(id);
+        }
+        self.reset();
+        if !append {
+            self.view.frame_selection(&self.doc);
+        }
+    }
+}

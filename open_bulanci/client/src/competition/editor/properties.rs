@@ -1,0 +1,382 @@
+use super::document::{list, resize, Kind};
+use super::Editor;
+use anyhow::{ensure, Context, Result};
+use bulanci_core::arena::Mode;
+use serde_json::{json, Value};
+
+enum Field {
+    Position(usize),
+    Size(usize),
+    Number(String, f32),
+    Angle(String),
+    Text(String),
+    Choice(String, Vec<String>),
+    Toggle(String),
+    Walkable,
+    Play,
+    Heading,
+}
+
+pub(super) struct Row {
+    pub label: &'static str,
+    pub value: String,
+    field: Field,
+}
+
+fn number(n: f32) -> String {
+    if n.fract() == 0. {
+        format!("{n:.0}")
+    } else {
+        format!("{n:.3}")
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .into()
+    }
+}
+
+impl Row {
+    fn new(label: &'static str, value: impl Into<String>, field: Field) -> Self {
+        Self {
+            label,
+            value: value.into(),
+            field,
+        }
+    }
+    fn title(label: &'static str) -> Self {
+        Self::new(label, "", Field::Heading)
+    }
+    fn numeric(label: &'static str, n: f32, path: String, step: f32) -> Self {
+        Self::new(label, number(n), Field::Number(path, step))
+    }
+    fn text(label: &'static str, path: String, src: &Value) -> Self {
+        Self::new(
+            label,
+            src.pointer(&path)
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+            Field::Text(path),
+        )
+    }
+    fn choice(label: &'static str, path: String, src: &Value, choices: Vec<String>) -> Self {
+        let text = src
+            .pointer(&path)
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        Self::new(
+            label,
+            if text.is_empty() { "None" } else { text },
+            Field::Choice(path, choices),
+        )
+    }
+    fn toggle(label: &'static str, enabled: bool, field: Field) -> Self {
+        Self::new(label, if enabled { "Yes" } else { "No" }, field)
+    }
+    pub fn heading(&self) -> bool {
+        matches!(self.field, Field::Heading)
+    }
+    pub fn arrows(&self) -> bool {
+        !matches!(
+            self.field,
+            Field::Text(_) | Field::Walkable | Field::Toggle(_) | Field::Heading
+        )
+    }
+    pub fn editable(&self) -> bool {
+        matches!(
+            self.field,
+            Field::Position(_)
+                | Field::Size(_)
+                | Field::Text(_)
+                | Field::Number(_, _)
+                | Field::Angle(_)
+        )
+    }
+    pub fn textual(&self) -> bool {
+        matches!(self.field, Field::Text(_))
+    }
+}
+
+fn names(items: impl IntoIterator<Item = impl ToString>) -> Vec<String> {
+    items.into_iter().map(|n| n.to_string()).collect()
+}
+
+fn step<T: PartialEq + Clone>(items: &[T], value: &T, dir: i32) -> Result<T> {
+    ensure!(!items.is_empty(), "No choices available in this pack");
+    let i = items
+        .iter()
+        .position(|v| v == value)
+        .map(|i| (i as i32 + dir).rem_euclid(items.len() as i32) as usize)
+        .unwrap_or_default();
+    Ok(items[i].clone())
+}
+
+fn write(src: &mut Value, path: &str, value: Value) -> Result<()> {
+    if let Some(slot) = src.pointer_mut(path) {
+        *slot = value;
+    } else {
+        let (parent, key) = path.rsplit_once('/').context("Missing attribute path")?;
+        if parent.ends_with("/tint") {
+            let base = parent.strip_suffix("/tint").unwrap();
+            let target = src.pointer_mut(base).context("No such mesh")?;
+            target["tint"] = json!([255, 255, 255]);
+            target["tint"][key.parse::<usize>()?] = value;
+        } else {
+            let target = src.pointer_mut(parent).context("Missing object")?;
+            target
+                .as_object_mut()
+                .context("Missing attribute")?
+                .insert(key.into(), value);
+        }
+    }
+    Ok(())
+}
+
+impl Editor {
+    pub(super) fn rows(&self) -> Vec<Row> {
+        let mut rows = Vec::new();
+        let src = &self.doc.source;
+        let surfaces = list(src, "/surfaces");
+        let materials = || names(surfaces.iter().filter_map(|s| s["material"].as_str()));
+        let mut material = &src["ground"];
+        let grid = self.view.grid as f32;
+        let num = |key: &str, n: f32| {
+            src.pointer(key)
+                .and_then(Value::as_f64)
+                .map(|x| x as f32)
+                .unwrap_or(n)
+        };
+        if let Some(id) = self.doc.active() {
+            let v = id.value(src);
+            let base = format!("{}/{}", id.0.path(), id.1);
+            let path = |key: &str| format!("{base}/{key}");
+            let color = |key: &str| {
+                ["Red", "Green", "Blue"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, label)| {
+                        let target = path(&format!("{key}/{i}"));
+                        Row::numeric(label, num(&target, 255.), target, 5.)
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let pos = id.position(src);
+            for (i, label) in ["X", "Y", "Z"].into_iter().enumerate() {
+                rows.push(Row::new(label, number(pos[i]), Field::Position(i)));
+            }
+            if matches!(id.0, Kind::Solid | Kind::Part) {
+                let bounds = id.bounds(src);
+                for (i, label) in ["Width", "Depth", "Height"].into_iter().enumerate() {
+                    rows.push(Row::new(
+                        label,
+                        number(bounds.hi[i] - bounds.lo[i]),
+                        Field::Size(i),
+                    ));
+                }
+                let key = if id.0 == Kind::Part { "material" } else { "3" };
+                material = if id.0 == Kind::Solid { &v[3] } else { &v[key] };
+                rows.push(Row::choice("Material", path(key), src, materials()));
+                if id.0 == Kind::Part {
+                    rows.push(Row::text("Tag", path("tag"), src));
+                    rows.push(Row::numeric(
+                        "Health",
+                        num(&path("health"), 0.),
+                        path("health"),
+                        5.,
+                    ));
+                    let mut choices = vec![String::new()];
+                    choices.extend(names(&self.meshes));
+                    rows.push(Row::choice("Mesh", path("mesh"), src, choices));
+                } else {
+                    rows.push(Row::choice(
+                        "Slope",
+                        path("2"),
+                        src,
+                        names(["Flat", "East", "South", "West", "North"]),
+                    ));
+                    rows.push(Row::toggle("Walkable", id.walkable(src), Field::Walkable));
+                }
+            } else {
+                material = &Value::Null;
+                match id.0 {
+                    Kind::Mesh | Kind::Cutout => {
+                        let mesh = id.0 == Kind::Mesh;
+                        if mesh {
+                            rows.push(Row::choice("Mesh", path("mesh"), src, names(&self.meshes)));
+                        }
+                        let labels = if mesh {
+                            &["Scale X", "Scale Y", "Scale Z"][..]
+                        } else {
+                            &["Width", "Height"][..]
+                        };
+                        for (i, label) in labels.iter().enumerate() {
+                            let attr = path(&format!("size/{i}"));
+                            rows.push(Row::numeric(label, num(&attr, 1.), attr, 1.));
+                        }
+                        for (key, label) in [("yaw", "Yaw"), ("tilt", "Tilt")] {
+                            if mesh && key == "tilt" {
+                                continue;
+                            }
+                            let angle = num(&path(key), 0.).to_degrees();
+                            rows.push(Row::new(label, number(angle), Field::Angle(path(key))));
+                        }
+                        rows.extend(color("tint"));
+                        if mesh {
+                            for (key, label) in [("contact", "Contact"), ("canopy", "Canopy")] {
+                                rows.push(Row::numeric(label, num(&path(key), 0.), path(key), 1.));
+                            }
+                            for (key, label) in [("replace", "Replace"), ("banner", "Banner")] {
+                                rows.push(Row::toggle(
+                                    label,
+                                    v[key].as_bool().unwrap_or_default(),
+                                    Field::Toggle(path(key)),
+                                ));
+                            }
+                        } else {
+                            for (i, label) in
+                                ["U min", "V min", "U max", "V max"].into_iter().enumerate()
+                            {
+                                let attr = path(&format!("uv/{i}"));
+                                rows.push(Row::numeric(label, num(&attr, 0.), attr, 0.01));
+                            }
+                        }
+                    }
+                    Kind::Light => {
+                        rows.push(Row::numeric("Radius", num(&path("1"), 1.), path("1"), grid));
+                        rows.extend(color("2"));
+                    }
+                    Kind::Prop => {
+                        rows.push(Row::numeric("Size", num(&path("2"), 1.), path("2"), 1.))
+                    }
+                    _ => {}
+                }
+            }
+        } else {
+            rows.push(Row::text("Name", "/name".into(), src));
+            let mode = match self.mode {
+                Mode::Tdm => "TDM",
+                Mode::Ctf => "CTF",
+                Mode::Competitive => "5v5",
+                Mode::BattleRoyale => "Royale",
+                Mode::Lives => "Lives",
+            };
+            rows.push(Row::new("Mode", mode, Field::Play));
+            rows.push(Row::choice("Ground", "/ground".into(), src, materials()));
+            rows.push(Row::numeric(
+                "Width",
+                self.doc.map.width as f32,
+                "/width".into(),
+                128.,
+            ));
+            rows.push(Row::numeric(
+                "Depth",
+                self.doc.map.height as f32,
+                "/height".into(),
+                128.,
+            ));
+            rows.push(Row::text("Floor art", "/ground_texture".into(), src));
+            rows.push(Row::text("Atlas", "/atlas".into(), src));
+        }
+        if let Some(i) = surfaces.iter().position(|s| s["material"] == *material) {
+            rows.push(Row::title("Shared surface"));
+            rows.push(Row::text("Tag", format!("/surfaces/{i}/tag"), src));
+            for (key, label, step) in [
+                ("density", "Density", 25.),
+                ("friction", "Friction", 1.),
+                ("restitution", "Bounce", 1.),
+                ("penetration", "Penetration", 5.),
+                ("absorption", "Absorb", 1.),
+                ("toughness", "Strength", 5.),
+            ] {
+                let path = format!("/surfaces/{i}/{key}");
+                rows.push(Row::numeric(label, num(&path, 0.), path, step));
+            }
+        }
+        rows
+    }
+
+    pub(super) fn modify(&mut self, idx: usize, dir: i32, typed: Option<&str>) -> Result<()> {
+        let row = self
+            .rows()
+            .into_iter()
+            .nth(idx)
+            .context("Select a property")?;
+        if typed.is_none() && dir == 0 && row.editable() {
+            self.prompt(Some(idx), row.label, row.value);
+            return Ok(());
+        }
+        let by = if dir == 0 { 1 } else { dir };
+        let numeric = |step: f32| -> Result<f32> {
+            let next = if let Some(value) = typed {
+                value.trim().parse::<f32>()?
+            } else {
+                row.value.parse::<f32>()? + step * by as f32
+            };
+            ensure!(
+                next.is_finite() && next.abs() <= 65536.,
+                "Enter a value between -65536 and 65536"
+            );
+            Ok(next)
+        };
+        let grid = self.view.grid as f32;
+        let active = || self.doc.active().context("Select an object");
+        let (path, value) = match row.field {
+            Field::Position(axis) => {
+                let mut delta = [0.; 3];
+                delta[axis] = numeric(if axis == 2 {
+                    grid
+                } else {
+                    self.horizontal_grid() as f32
+                })? - active()?.position(&self.doc.source)[axis];
+                return self.doc.translate(delta);
+            }
+            Field::Size(axis) => {
+                let id = active()?;
+                let value = numeric(if axis == 2 {
+                    grid.min(16.)
+                } else {
+                    self.horizontal_grid() as f32
+                })?
+                .round();
+                return self
+                    .doc
+                    .edit("Resize", |src, _| resize(src, id, axis, value));
+            }
+            Field::Toggle(path) => {
+                let on = self
+                    .doc
+                    .source
+                    .pointer(&path)
+                    .and_then(Value::as_bool)
+                    .unwrap_or_default();
+                (path, json!(!on))
+            }
+            Field::Walkable => return self.doc.toggle_floor(active()?),
+            Field::Choice(path, choices) => {
+                let current = self
+                    .doc
+                    .source
+                    .pointer(&path)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                (path, json!(step(&choices, &current, by)?))
+            }
+            Field::Play => {
+                self.mode = step(&Mode::ALL, &self.mode, by)?;
+                return Ok(());
+            }
+            Field::Text(path) => (path, json!(typed.unwrap_or_default().trim())),
+            Field::Number(path, n) => {
+                let next = numeric(n)?;
+                let value = if next.fract() == 0. {
+                    json!(next as i32)
+                } else {
+                    json!(next)
+                };
+                (path, value)
+            }
+            Field::Angle(path) => (path, json!(numeric(15.)?.to_radians())),
+            Field::Heading => return Ok(()),
+        };
+        self.doc.edit(row.label, |src, _| write(src, &path, value))
+    }
+}

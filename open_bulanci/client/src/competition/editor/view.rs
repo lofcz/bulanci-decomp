@@ -1,0 +1,327 @@
+use super::document::{Document, Id, Kind};
+use super::world::Camera;
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+pub(super) type Vec3 = [f32; 3];
+pub(super) type Pixel = [f32; 2];
+pub(super) const CENTER: Pixel = [322., 302.];
+
+pub(super) fn dist(a: Pixel, b: Pixel) -> f32 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+pub(super) fn snap(value: f32, grid: i32) -> f32 {
+    (value / grid as f32).round() * grid as f32
+}
+
+fn transform(p: Vec3, o: Vec3, yaw: f32) -> Vec3 {
+    if yaw == 0. {
+        return p;
+    }
+    let (s, c) = yaw.sin_cos();
+    let x = p[0] - o[0];
+    let y = p[1] - o[1];
+    [o[0] + x * c - y * s, o[1] + x * s + y * c, p[2]]
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Bounds {
+    pub lo: Vec3,
+    pub hi: Vec3,
+    pub ramp: Option<(usize, bool)>,
+    pub pivot: Vec3,
+    pub yaw: f32,
+    pub tilt: f32,
+}
+
+impl Bounds {
+    pub fn point(p: Vec3) -> Self {
+        Self {
+            lo: p,
+            hi: p,
+            pivot: p,
+            yaw: 0.,
+            tilt: 0.,
+            ramp: None,
+        }
+    }
+
+    pub fn translate(&self, delta: Vec3) -> Self {
+        let shift = |p: Vec3| std::array::from_fn(|i| p[i] + delta[i]);
+        Self {
+            lo: shift(self.lo),
+            hi: shift(self.hi),
+            pivot: shift(self.pivot),
+            ..*self
+        }
+    }
+
+    fn rotate(self, p: Vec3) -> Vec3 {
+        let [x, y, z] = self.pivot;
+        let (s, c) = self.tilt.sin_cos();
+        transform(
+            [
+                p[0],
+                y + c * (p[1] - y) - s * (p[2] - z),
+                z + s * (p[1] - y) + c * (p[2] - z),
+            ],
+            [x, y, z],
+            self.yaw,
+        )
+    }
+
+    fn unrotate(self, p: Vec3, o: Vec3) -> Vec3 {
+        let [x, y, z] = transform(p, o, -self.yaw);
+        let (s, c) = self.tilt.sin_cos();
+        [
+            x,
+            o[1] + c * (y - o[1]) + s * (z - o[2]),
+            o[2] - s * (y - o[1]) + c * (z - o[2]),
+        ]
+    }
+
+    pub fn center(self) -> Vec3 {
+        let m = std::array::from_fn(|i| (self.lo[i] + self.hi[i]) * 0.5);
+        self.rotate(m)
+    }
+
+    pub fn faces(self, camera: Camera) -> [Pixel; 8] {
+        std::array::from_fn(|corner| {
+            let mut xyz = std::array::from_fn(|i| {
+                if corner & (1 << i) == 0 {
+                    self.lo[i]
+                } else {
+                    self.hi[i]
+                }
+            });
+            if let Some((axis, rising)) = self.ramp {
+                if (corner & (1 << axis) != 0) != rising {
+                    xyz[2] = self.lo[2];
+                }
+            }
+            camera.project_f32(self.rotate(xyz))
+        })
+    }
+
+    pub fn hit(self, ray: Ray) -> Option<f32> {
+        if self.lo == self.hi {
+            return None;
+        }
+        let origin = self.unrotate(ray.origin, self.pivot);
+        let direction = self.unrotate(ray.direction, [0.; 3]);
+        let mut near = f32::INFINITY;
+        let mut far = f32::NEG_INFINITY;
+        let mut clip = |b: f32, m: f32| {
+            if m.abs() < 1e-6 {
+                return b >= 0.;
+            }
+            if m > 0. {
+                far = far.max(-b / m)
+            } else {
+                near = near.min(-b / m)
+            }
+            near >= far
+        };
+        for axis in 0..3 {
+            if !clip(origin[axis] - self.lo[axis], direction[axis])
+                || !clip(self.hi[axis] - origin[axis], -direction[axis])
+            {
+                return None;
+            }
+        }
+        if let Some((axis, rising)) = self.ramp {
+            let slope = (self.hi[2] - self.lo[2]) / (self.hi[axis] - self.lo[axis]);
+            let (run, d) = if rising {
+                (origin[axis] - self.lo[axis], direction[axis])
+            } else {
+                (self.hi[axis] - origin[axis], -direction[axis])
+            };
+            if !clip(
+                self.lo[2] - origin[2] + slope * run,
+                slope * d - direction[2],
+            ) {
+                return None;
+            }
+        }
+        Some(near)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Ray {
+    origin: Vec3,
+    direction: Vec3,
+}
+
+impl Ray {
+    fn new(camera: Camera, p: Pixel) -> Self {
+        let [x, y] = camera.unproject(p, 0.);
+        let (s, c) = camera.yaw.sin_cos();
+        let v = camera.pitch.tan().recip();
+        Self {
+            origin: [x, y, 0.],
+            direction: [-s * v, c * v, 1.],
+        }
+    }
+}
+
+pub(super) struct View {
+    pub camera: Camera,
+    pub grid: i32,
+    pub draw_grid: bool,
+    pub markers: bool,
+    pub guides: bool,
+    anchor: Pixel,
+    target_zoom: f32,
+    min_zoom: f32,
+    last_click: Option<(Pixel, Id)>,
+}
+
+impl View {
+    pub fn new(document: &Document) -> Self {
+        let mut view = Self {
+            camera: Camera::default(),
+            grid: 32,
+            draw_grid: false,
+            markers: true,
+            guides: true,
+            anchor: CENTER,
+            target_zoom: 1.,
+            min_zoom: 0.01,
+            last_click: None,
+        };
+        view.fit(document);
+        view
+    }
+
+    pub fn fit(&mut self, doc: &Document) {
+        let map = &doc.map;
+        let size = [map.width as f32, map.height as f32];
+        self.camera = Camera::default();
+        self.min_zoom = (505. / size[0]).min(446. / size[1] / self.camera.pitch.sin());
+        self.focus(
+            [size[0] / 2., size[1] / 2., doc.floor as f32],
+            self.min_zoom,
+        );
+    }
+
+    pub fn focus(&mut self, point: Vec3, zoom: f32) {
+        self.camera.zoom = zoom.clamp(self.min_zoom * 0.5, 6.);
+        self.target_zoom = self.camera.zoom;
+        self.camera.center = point;
+        self.pan([400., 300.], CENTER);
+    }
+
+    pub fn frame_selection(&mut self, doc: &Document) {
+        let Some(id) = doc.active() else {
+            self.fit(doc);
+            return;
+        };
+        let b = id.bounds(&doc.source);
+        let dim = (0..3).map(|i| b.hi[i] - b.lo[i]).fold(180f32, f32::max);
+        self.focus(b.center(), (300. / dim).min(1.7));
+    }
+
+    pub fn pan(&mut self, from: Pixel, to: Pixel) {
+        let [a, b] = self.camera.unproject(from, 0.);
+        let [x, y] = self.camera.unproject(to, 0.);
+        self.camera.center[0] += a - x;
+        self.camera.center[1] += b - y;
+        self.last_click = None;
+    }
+
+    pub fn orbit(&mut self, dx: f32, dy: f32) {
+        let z = self.camera.center[2];
+        let [x, y] = self.camera.unproject(CENTER, z);
+        self.camera.yaw = (self.camera.yaw + dx).rem_euclid(TAU);
+        self.camera.pitch = (self.camera.pitch + dy).clamp(23f32.to_radians(), FRAC_PI_2);
+        self.focus([x, y, z], self.camera.zoom);
+    }
+
+    pub fn top(&mut self) {
+        let pitch = if self.camera.pitch == FRAC_PI_2 {
+            Camera::default().pitch
+        } else {
+            FRAC_PI_2
+        };
+        self.orbit(-self.camera.yaw, pitch - self.camera.pitch);
+    }
+
+    pub fn zoom(&mut self, anchor: Pixel, steps: f32) {
+        self.anchor = anchor;
+        self.target_zoom = (self.target_zoom * 1.22f32.powf(steps)).clamp(self.min_zoom * 0.5, 6.);
+    }
+
+    pub fn advance(&mut self, dt: f32) {
+        if self.target_zoom == self.camera.zoom {
+            return;
+        }
+        let anchor = self.anchor;
+        let z = self.camera.center[2];
+        let [x, y] = self.camera.unproject(anchor, z);
+        let fade = (-25. * dt).exp();
+        self.camera.zoom = self.target_zoom + fade * (self.camera.zoom - self.target_zoom);
+        if (self.camera.zoom - self.target_zoom).abs() < 0.0001 {
+            self.camera.zoom = self.target_zoom;
+        }
+        self.pan(self.camera.project_f32([x, y, z]), anchor);
+    }
+
+    pub fn at(&self, p: Pixel, z: f32) -> Vec3 {
+        let [x, y] = self.camera.unproject(p, z);
+        [snap(x, self.grid), snap(y, self.grid), z]
+    }
+
+    pub fn ground(&self, doc: &Document, p: Pixel) -> Vec3 {
+        let ray = Ray::new(self.camera, p);
+        let z = doc
+            .marks
+            .iter()
+            .filter(|(id, _)| matches!(id.0, Kind::Solid | Kind::Part))
+            .filter_map(|(_, b)| b.hit(ray))
+            .fold(doc.floor as f32, f32::max);
+        self.at(p, z.round())
+    }
+
+    pub fn marker(&self, id: Id) -> bool {
+        self.markers
+            && match id.0 {
+                Kind::Site | Kind::Flag => true,
+                Kind::Light => self.camera.zoom >= 0.18,
+                Kind::Blue | Kind::Red => self.camera.zoom >= 0.34,
+                Kind::Drop | Kind::Loot => self.camera.zoom > 0.65,
+                _ => false,
+            }
+    }
+
+    pub fn under(&self, doc: &Document, p: Pixel) -> Vec<Id> {
+        let ray = Ray::new(self.camera, p);
+        let mut hits = Vec::new();
+        for &(id, b) in doc.marks.iter().rev() {
+            if b.lo == b.hi {
+                let d = dist(self.camera.project_f32(b.lo), p);
+                if (self.marker(id) || id.0 == Kind::Light) && d < 10. {
+                    hits.push((id, f32::MAX, -d));
+                }
+            } else if let Some(depth) = b.hit(ray) {
+                hits.push((id, depth, 0.));
+            }
+        }
+        hits.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| b.2.total_cmp(&a.2)));
+        hits.into_iter().map(|(id, _, _)| id).collect()
+    }
+
+    pub fn pick(&mut self, doc: &Document, p: Pixel) -> Option<Id> {
+        let candidates = self.under(doc, p);
+        let pick = self
+            .last_click
+            .take()
+            .filter(|(at, _)| dist(*at, p) <= 4.)
+            .and_then(|(_, last)| candidates.iter().position(|&id| id == last))
+            .and_then(|i| candidates.get(i + 1))
+            .or_else(|| candidates.first())
+            .copied();
+        self.last_click = pick.map(|id| (p, id));
+        pick
+    }
+}

@@ -1,0 +1,359 @@
+use super::project::slug;
+use super::tools::{Drag, Tool};
+use super::view::{Pixel, CENTER};
+use super::{Action, Cmd, Editor, Leave, Modal};
+use crate::input::Input;
+use crate::menus::LineEdit;
+use anyhow::{Context, Result};
+use bulanci_core::arena::Settings;
+use winit::keyboard::KeyCode::*;
+
+fn modifier(input: &Input, keys: &[winit::keyboard::KeyCode]) -> bool {
+    keys.iter()
+        .any(|&key| input.down(key) || input.just_pressed(key))
+}
+
+fn shift(input: &Input) -> bool {
+    modifier(input, &[ShiftLeft, ShiftRight])
+}
+fn control(input: &Input) -> bool {
+    modifier(input, &[ControlLeft, ControlRight, SuperLeft, SuperRight])
+}
+fn alt(input: &Input) -> bool {
+    modifier(input, &[AltLeft, AltRight])
+}
+
+impl Editor {
+    pub(super) fn prompt(&mut self, field: Option<usize>, title: &str, draft: String) {
+        let mut line = LineEdit::default();
+        line.focus(draft.len(), self.clock.as_millis() as u64, true);
+        self.modal = Some(Modal::Edit {
+            field,
+            title: title.into(),
+            draft,
+            line,
+        });
+    }
+
+    fn perform(&mut self, cmd: Cmd, append: bool) -> Result<Action> {
+        self.notice = None;
+        match cmd {
+            Cmd::Exit => return self.leave(Leave::Exit, false),
+            Cmd::New => return self.leave(Leave::New, false),
+            Cmd::Open => {
+                self.modal = Some(Modal::Open {
+                    entries: self.project.entries(),
+                    start: 0,
+                })
+            }
+            Cmd::Save => {
+                self.project.save(&mut self.doc)?;
+                self.announce(format!("Saved {}", self.project.path.display()), false);
+            }
+            Cmd::SaveAs => {
+                let name = self.project.next_name(slug(&self.doc.source));
+                self.prompt(None, "Save a copy", name);
+            }
+            Cmd::Play | Cmd::Compile => {
+                let settings = (cmd == Cmd::Play).then(|| Settings::new(self.mode));
+                self.job = Some(self.project.start(&self.doc, settings)?);
+            }
+            Cmd::Help => self.modal = Some(Modal::Help),
+            Cmd::Cancel => self.modal = None,
+            Cmd::Confirm => {
+                if let Some(Modal::Confirm(next)) = self.modal.take() {
+                    return self.leave(next, true);
+                }
+            }
+            Cmd::Accept => {
+                if let Some(Modal::Edit { field, draft, .. }) = &self.modal {
+                    let text = draft.clone();
+                    if let Some(index) = *field {
+                        self.modify(index, 0, Some(&text))?;
+                    } else {
+                        self.project.save_as(&mut self.doc, text.trim())?;
+                        self.announce(format!("Saved {}", self.project.path.display()), false);
+                    }
+                    self.modal = None;
+                }
+            }
+            Cmd::Load(i) => {
+                if let Some(Modal::Open { entries, .. }) = &self.modal {
+                    let location = entries.get(i).context("No such map")?.0.clone();
+                    return self.leave(Leave::Load(location), false);
+                }
+            }
+            Cmd::Undo | Cmd::Redo => {
+                let redo = cmd == Cmd::Redo;
+                if self.doc.can_step(redo) {
+                    let label = self.doc.undo(redo)?;
+                    self.reset();
+                    self.announce(
+                        format!("{}  ·  {label}", if redo { "Redo" } else { "Undo" }),
+                        false,
+                    );
+                }
+            }
+            Cmd::Clone => {
+                if !self.doc.selected.is_empty() {
+                    self.doc.duplicate(self.view.grid)?;
+                    self.reset();
+                }
+            }
+            Cmd::Delete => {
+                self.doc.delete()?;
+                self.reset();
+            }
+            Cmd::Focus => self.view.frame_selection(&self.doc),
+            Cmd::Fit => self.view.fit(&self.doc),
+            Cmd::Top => self.view.top(),
+            Cmd::Zoom(step) => self.view.zoom(CENTER, step as f32),
+            Cmd::Grid => self.view.draw_grid = !self.view.draw_grid,
+            Cmd::Snap => {
+                self.view.grid = if self.view.grid >= 128 {
+                    1
+                } else {
+                    self.view.grid * 2
+                }
+            }
+            Cmd::Markers => self.view.markers = !self.view.markers,
+            Cmd::Slice | Cmd::Floor(_) => {
+                let step = if let Cmd::Floor(n) = cmd { n } else { 0 };
+                let old = self.doc.floor;
+                self.doc.change_layer(step, cmd == Cmd::Slice)?;
+                self.view.camera.center[2] += (self.doc.floor - old) as f32;
+            }
+            Cmd::Tab(tab) => {
+                self.scroll = 0;
+                self.tab = tab;
+            }
+            Cmd::Tool(tool) => self.choose_tool(tool),
+            Cmd::Select(id) => self.select(id, append),
+            Cmd::Asset(i) => {
+                self.asset = i;
+                self.tool = Tool::Mesh;
+            }
+            Cmd::Property(i, d) => self.modify(i, d, None)?,
+            Cmd::Scroll(d) => self.scroll_panel(d),
+            Cmd::Map => {
+                self.doc.selected.clear();
+                self.reset();
+            }
+            Cmd::Filter(d) => {
+                let kinds = super::document::Kind::ALL;
+                let current = self
+                    .filter
+                    .and_then(|k| kinds.iter().position(|v| *v == k))
+                    .map_or(0, |i| i + 1);
+                let index = (current as i32 + d).rem_euclid(kinds.len() as i32 + 1);
+                self.filter = (index > 0).then(|| kinds[index as usize - 1]);
+                self.scroll = 0;
+            }
+            Cmd::Attach => self.bind(true)?,
+            Cmd::Unlink => self.bind(false)?,
+            Cmd::Owner => {
+                if let Some(owner) = self.doc.active().and_then(|id| id.owner(&self.doc.source)) {
+                    self.select(owner, false);
+                }
+            }
+        }
+        Ok(Action::None)
+    }
+
+    fn hotkey(&mut self, input: &Input, dt: f32) -> Result<Option<Cmd>> {
+        let key = |code| input.just_pressed(code);
+        if key(Escape) || input.right_pressed_at.is_some() {
+            if self.drag.take().is_some() {
+                return Ok(None);
+            }
+            if self.tool != Tool::Select || !self.doc.selected.is_empty() {
+                self.reset();
+                self.doc.selected.clear();
+                return Ok(None);
+            }
+            if key(Escape) {
+                return Ok(Some(Cmd::Exit));
+            }
+        }
+        if self.drag.is_some() {
+            return Ok(None);
+        }
+        let cmd = if control(input) {
+            match () {
+                _ if key(KeyS) && shift(input) => Cmd::SaveAs,
+                _ if key(KeyS) => Cmd::Save,
+                _ if key(KeyO) => Cmd::Open,
+                _ if key(KeyN) => Cmd::New,
+                _ if key(KeyB) => Cmd::Compile,
+                _ if key(KeyD) => Cmd::Clone,
+                _ if key(KeyY) || key(KeyZ) && shift(input) => Cmd::Redo,
+                _ if key(KeyZ) => Cmd::Undo,
+                _ => return Ok(None),
+            }
+        } else {
+            for (key_code, tool) in [
+                Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0,
+            ]
+            .into_iter()
+            .zip(Tool::ALL)
+            {
+                if key(key_code) {
+                    return Ok(Some(Cmd::Tool(tool)));
+                }
+            }
+            let turn = i32::from(input.down(KeyE)) - i32::from(input.down(KeyQ));
+            if turn != 0 {
+                self.view.orbit(turn as f32 * dt * 1.6, 0.);
+            }
+            let arrow = |a, b| i32::from(key(a)) - i32::from(key(b));
+            let (x, y) = (arrow(ArrowRight, ArrowLeft), arrow(ArrowDown, ArrowUp));
+            if x != 0 || y != 0 {
+                let step = if shift(input) {
+                    self.view.grid
+                } else {
+                    self.horizontal_grid()
+                } as f32;
+                if self.doc.selected.is_empty() {
+                    self.view.pan([0., 0.], [-32. * x as f32, -32. * y as f32]);
+                } else if shift(input) {
+                    self.doc.translate([0., 0., (x - y) as f32 * step])?;
+                } else {
+                    self.doc.translate([x as f32 * step, y as f32 * step, 0.])?;
+                }
+                return Ok(None);
+            }
+            let shortcuts = [
+                (KeyH, Cmd::Help),
+                (F1, Cmd::Help),
+                (F5, Cmd::Play),
+                (KeyF, Cmd::Focus),
+                (Home, Cmd::Fit),
+                (KeyG, Cmd::Grid),
+                (KeyN, Cmd::Snap),
+                (KeyM, Cmd::Markers),
+                (KeyP, Cmd::Top),
+                (PageUp, Cmd::Floor(1)),
+                (PageDown, Cmd::Floor(-1)),
+                (KeyL, Cmd::Slice),
+                (Delete, Cmd::Delete),
+                (Backspace, Cmd::Delete),
+                (Minus, Cmd::Zoom(-1)),
+                (Equal, Cmd::Zoom(1)),
+            ];
+            let Some((_, cmd)) = shortcuts.into_iter().find(|&(code, _)| key(code)) else {
+                return Ok(None);
+            };
+            cmd
+        };
+        Ok(Some(cmd))
+    }
+
+    fn handle_modal(&mut self, input: &Input, press: Option<Pixel>) -> Result<Action> {
+        if input.just_pressed(Escape) || input.right_pressed_at.is_some() {
+            return self.perform(Cmd::Cancel, false);
+        }
+        if let Some(cmd) = press.and_then(|at| self.button_at(at)) {
+            return self.perform(cmd, false);
+        }
+        if input.just_pressed(Enter) || input.just_pressed(NumpadEnter) {
+            match self.modal {
+                Some(Modal::Edit { .. }) => return self.perform(Cmd::Accept, false),
+                Some(Modal::Help) => self.modal = None,
+                _ => {}
+            }
+        }
+        if input.wheel != 0. {
+            self.scroll_panel(-input.wheel.round() as i32 * 2);
+        }
+        if let Some(Modal::Edit { line, draft, .. }) = &mut self.modal {
+            line.edit(
+                draft,
+                input,
+                self.clock.as_millis() as u64,
+                |c| !c.is_control(),
+                |s| s.len() <= 160,
+            );
+        }
+        Ok(Action::None)
+    }
+
+    pub(super) fn handle(&mut self, input: &Input, dt: f32) -> Result<Action> {
+        if self.drag.is_none() {
+            self.view.advance(dt);
+        }
+        if input.focus_lost || input.pointer_cancelled || !input.focused() {
+            self.drag = None;
+            return Ok(Action::None);
+        }
+        let press = input
+            .pressed_at
+            .map(Pixel::from)
+            .or_else(|| (input.left_pressed && input.inside).then_some(self.cursor));
+        if self.modal.is_some() {
+            return self.handle_modal(input, press);
+        }
+        if input.just_pressed(Tab) || self.clean_view && input.just_pressed(Escape) {
+            self.clean_view = !self.clean_view;
+            self.drag = None;
+            return Ok(Action::None);
+        }
+        if self.clean_view {
+            return Ok(Action::None);
+        }
+        if let Some(cmd) = self.hotkey(input, dt)? {
+            return self.perform(cmd, shift(input));
+        }
+        if self.drag.is_none() {
+            if self.inside && input.wheel != 0. {
+                if self.cursor[0] >= super::ui::PANEL as f32 {
+                    self.scroll_panel(
+                        -(input.wheel.abs().ceil() * input.wheel.signum()) as i32 * 2,
+                    );
+                } else if self.over_world(self.cursor) {
+                    self.view.zoom(self.cursor, input.wheel.clamp(-5., 5.));
+                }
+            }
+            if let Some(at) = press {
+                if let Some(cmd) = self.button_at(at) {
+                    return self.perform(cmd, shift(input));
+                }
+                if !self.over_world(at) {
+                    return Ok(Action::None);
+                }
+                if input.down(Space) || self.tool == Tool::Pan {
+                    self.drag = Some(Drag::Pan(at));
+                } else if alt(input) || self.tool == Tool::Orbit {
+                    self.drag = Some(Drag::Orbit(at));
+                } else if self.tool.places() {
+                    let point = self.placement(at, control(input));
+                    self.drag = Some(Drag::Place { point, start: at });
+                } else {
+                    self.pick(at, shift(input), control(input));
+                }
+            }
+        }
+        if let Some(drag) = self.drag {
+            match drag {
+                Drag::Orbit(at) => {
+                    self.view.orbit(
+                        (self.cursor[0] - at[0]) * 0.011,
+                        (self.cursor[1] - at[1]) * 0.008,
+                    );
+                    self.drag = Some(Drag::Orbit(self.cursor));
+                }
+                Drag::Pan(at) => {
+                    self.view.pan(at, self.cursor);
+                    self.drag = Some(Drag::Pan(self.cursor));
+                }
+                _ => {}
+            }
+            if input.left_released || !input.left_down {
+                self.drag = None;
+                if self.inside || matches!(drag, Drag::Box { .. }) {
+                    self.end_drag(drag, shift(input))?;
+                }
+            }
+        }
+        Ok(Action::None)
+    }
+}
