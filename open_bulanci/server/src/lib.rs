@@ -18,6 +18,12 @@ const MAX_ROOMS: usize = 256;
 const MAX_CONNECTIONS_PER_ROOM: usize = 16;
 const MAX_CANCELLATIONS: usize = MAX_ROOMS * (MAX_CONNECTIONS_PER_ROOM + 1);
 
+#[derive(PartialEq, Eq, Hash)]
+enum Cancellation {
+    Endpoint(SocketAddr, Token),
+    Lease(Token),
+}
+
 struct Member {
     addr: SocketAddr,
     key: Token,
@@ -40,7 +46,7 @@ pub struct Broker {
     relayed: u64,
     hosted_limit: usize,
     uploads: HashMap<Token, hosted::Upload>,
-    cancellations: HashMap<(SocketAddr, Token), Instant>,
+    cancellations: HashMap<Cancellation, Instant>,
 }
 
 impl Broker {
@@ -116,7 +122,10 @@ impl Broker {
             Packet::Create { key, .. }
             | Packet::Register { key, .. }
             | Packet::Find { key, .. }
-                if self.cancellations.contains_key(&(from, key)) =>
+                if self.cancellations.contains_key(&Cancellation::Lease(key))
+                    || self
+                        .cancellations
+                        .contains_key(&Cancellation::Endpoint(from, key)) =>
             {
                 return Ok(());
             }
@@ -167,7 +176,14 @@ impl Broker {
             }
             Packet::Unregister { key } => {
                 let mut host = (from, key);
-                self.uploads.retain(|_, upload| !upload.owned_by(from, key));
+                let mut canceled = Cancellation::Endpoint(from, key);
+                self.uploads.retain(|_, upload| {
+                    if upload.owned_by(from, key) {
+                        canceled = Cancellation::Lease(key);
+                        return false;
+                    }
+                    true
+                });
                 if let Some(ticket) = self.routes.iter().find_map(|(ticket, name)| {
                     self.rooms
                         .get(name)?
@@ -179,6 +195,7 @@ impl Broker {
                     if let Some(name) = self.routes.remove(&ticket) {
                         if let Some(room) = self.rooms.get_mut(&name) {
                             room.guests.remove(&ticket);
+                            canceled = Cancellation::Lease(key);
                             if room
                                 .hosted
                                 .as_ref()
@@ -199,14 +216,10 @@ impl Broker {
                         }
                     }
                 }
-                for lease in [(from, key), host] {
-                    if self.cancellations.len() < MAX_CANCELLATIONS {
-                        self.cancellations.entry(lease).or_insert(now);
-                    }
-                }
                 self.rooms.retain(|_, room| {
                     let keep = (room.host.addr, room.host.key) != host;
                     if !keep {
+                        canceled = Cancellation::Lease(key);
                         for (&ticket, guest) in &room.guests {
                             let _ = send(
                                 &self.socket,
@@ -222,6 +235,12 @@ impl Broker {
                     }
                     keep
                 });
+                let managed = (host.1 != key).then_some(Cancellation::Lease(host.1));
+                for cancellation in std::iter::once(canceled).chain(managed) {
+                    if self.cancellations.len() < MAX_CANCELLATIONS {
+                        self.cancellations.entry(cancellation).or_insert(now);
+                    }
+                }
             }
             Packet::Refresh {
                 room,
@@ -249,7 +268,8 @@ impl Broker {
                 }
                 guest.addr = from;
                 guest.detached = false;
-                self.cancellations.remove(&(from, key));
+                self.cancellations
+                    .remove(&Cancellation::Endpoint(from, key));
                 self.handle(
                     Packet::Find {
                         room,
@@ -534,6 +554,62 @@ mod tests {
     }
 
     #[test]
+    fn retired_rooms_cannot_be_reopened_by_retries_from_the_previous_port() {
+        use bulanci_core::transport::CHUNK_BYTES;
+
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let first = UdpSocket::bind(local).unwrap();
+        let rebound = UdpSocket::bind(local).unwrap();
+        let from = first.local_addr().unwrap();
+        let to = rebound.local_addr().unwrap();
+        let now = Instant::now();
+        for managed in [false, true] {
+            let mut broker = Broker::bind(local).unwrap();
+            let key = random_token().unwrap();
+            let open = |key, sequence| {
+                if managed {
+                    Packet::Create {
+                        room: "rebind".into(),
+                        key,
+                        chunks: 2,
+                    }
+                } else {
+                    Packet::Register {
+                        room: "rebind".into(),
+                        key,
+                        sequence,
+                    }
+                }
+            };
+            broker.handle(open(key, 1), from, now).unwrap();
+            broker.handle(open(key, 2), to, now).unwrap();
+            if managed {
+                let transfer = *broker.uploads.keys().next().unwrap();
+                broker
+                    .upload(to, transfer, 0, vec![1; CHUNK_BYTES], now)
+                    .unwrap();
+                assert!(broker.uploads[&transfer].owned_by(to, key));
+            } else {
+                assert_eq!(broker.rooms["rebind"].host.addr, to);
+            }
+            broker.handle(Packet::Unregister { key }, to, now).unwrap();
+            broker.handle(open(key, 1), from, now).unwrap();
+            assert!(broker.uploads.is_empty());
+            assert!(broker.rooms.is_empty());
+            let replacement = random_token().unwrap();
+            broker.handle(open(replacement, 1), to, now).unwrap();
+            if managed {
+                assert!(broker
+                    .uploads
+                    .values()
+                    .any(|upload| upload.owned_by(to, replacement)));
+            } else {
+                assert_eq!(broker.rooms["rebind"].host.key, replacement);
+            }
+        }
+    }
+
+    #[test]
     fn a_lost_offer_can_be_recovered_from_a_new_port_without_another_reservation() {
         let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
         let host = UdpSocket::bind(local).unwrap();
@@ -566,7 +642,7 @@ mod tests {
         broker.handle(find.clone(), first_addr, now).unwrap();
         let ticket = *broker.routes.keys().next().unwrap();
         let rebound = now + RECONNECT_GRACE;
-        broker.handle(find, second_addr, rebound).unwrap();
+        broker.handle(find.clone(), second_addr, rebound).unwrap();
         assert_eq!(broker.routes.len(), 1);
         assert_eq!(broker.rooms[&room].guests.len(), 1);
         let guest = &broker.rooms[&room].guests[&ticket];
@@ -608,6 +684,7 @@ mod tests {
         broker
             .handle(Packet::Unregister { key }, second_addr, rebound)
             .unwrap();
+        broker.handle(find, first_addr, rebound).unwrap();
         assert!(broker.rooms[&room].guests.is_empty());
         assert!(broker.routes.is_empty());
     }
