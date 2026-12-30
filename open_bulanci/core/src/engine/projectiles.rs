@@ -345,20 +345,21 @@ impl EngineSimulation {
             m.frame = (elapsed / 71).min(15) as u8;
             m.armed = elapsed >= 2000;
         }
-        self.trigger_contact_mines();
+        self.trigger_contact_mines(None);
     }
 
-    pub(super) fn trigger_contact_mines(&mut self) {
+    pub(super) fn trigger_contact_mines(&mut self, moved: Option<MapObstacle>) {
         for i in (0..self.state.mines.len()).rev() {
             let m = &self.state.mines[i];
             if m.armed {
                 let zone = m.bounds().expand(10);
-                if self
-                    .state
-                    .players
-                    .iter()
-                    .any(|p| p.is_alive && zone.overlaps(p.hitbox_with(self.tunables)))
-                {
+                let occupied = match moved {
+                    Some(hitbox) => zone.overlaps(hitbox),
+                    None => self.state.players.iter().any(|p| {
+                        p.is_alive && !p.is_roaming() && zone.overlaps(p.hitbox_with(self.tunables))
+                    }),
+                };
+                if occupied {
                     self.trigger_mine(i);
                 }
             }

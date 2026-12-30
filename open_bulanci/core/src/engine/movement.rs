@@ -207,6 +207,14 @@ impl EngineSimulation {
         self.state.players[index].pos = pos;
     }
 
+    pub(super) fn check_actor_contacts(&mut self, index: usize) {
+        self.collect_items(index);
+        let player = &self.state.players[index];
+        if player.is_alive && !self.state.mines.is_empty() {
+            self.trigger_contact_mines(Some(player.hitbox_with(self.tunables)));
+        }
+    }
+
     fn refresh_movement_zones(&mut self, index: usize) {
         if self.state.players[index].is_bot() {
             self.refresh_aim_zones(index, [LEFT, RIGHT, UP, DOWN]);
@@ -228,7 +236,7 @@ impl EngineSimulation {
         self.move_player_to(index, pos);
         let linked_opponent = !self.preparing_level && self.state.players[index].is_roaming();
         if linked_opponent {
-            self.collect_items(index);
+            self.check_actor_contacts(index);
             self.refresh_movement_zones(index);
         }
         let facing = self.rand_range(0, 3) as u8;
@@ -336,15 +344,16 @@ impl EngineSimulation {
             }
         }
         for (order, frame) in arrivals.into_iter().flatten() {
-            let Some(point) = self
+            let Some(active) = self
                 .state
                 .teleports
-                .iter()
+                .iter_mut()
                 .find(|t| t.depth_order == order)
-                .copied()
             else {
                 continue;
             };
+            active.frame = frame;
+            let point = *active;
             if let Some(index) = self.player_index(point.player_id) {
                 let pos = self.center_for_hitbox(point.destination);
                 let player = &mut self.state.players[index];
@@ -355,17 +364,9 @@ impl EngineSimulation {
                     pos.offset(sway, 0)
                 };
                 self.move_player_to(index, pos);
-                self.collect_items(index);
+                self.check_actor_contacts(index);
                 self.refresh_movement_zones(index);
                 hits.trace_actor(self, point.player_id)?;
-            }
-            if let Some(active) = self
-                .state
-                .teleports
-                .iter_mut()
-                .find(|t| t.depth_order == order)
-            {
-                active.frame = frame;
             }
         }
         self.state.teleports.retain(|t| t.frame < 6);
@@ -376,13 +377,13 @@ impl EngineSimulation {
         let actor = &mut self.state.players[index];
         if actor.sway != 0 {
             actor.sway = 0;
-            self.collect_items(index);
+            self.check_actor_contacts(index);
         }
         let actor = &mut self.state.players[index];
         let before = actor.bounds();
         actor.stop_walking();
         if actor.bounds() != before {
-            self.collect_items(index);
+            self.check_actor_contacts(index);
         }
     }
 
@@ -413,7 +414,7 @@ impl EngineSimulation {
             p.walk_started_ms = now;
         }
         if p.bounds() != before {
-            self.collect_items(index);
+            self.check_actor_contacts(index);
         }
         true
     }
@@ -496,7 +497,7 @@ impl EngineSimulation {
         let blocked = p.is_roaming() && (dx, dy) != unclamped;
         let moved = p.bounds() != before;
         if moved {
-            self.collect_items(index);
+            self.check_actor_contacts(index);
             self.refresh_movement_zones(index);
         }
         if blocked {
@@ -515,5 +516,115 @@ impl Player {
         self.steps = 0;
         self.velocity_x = 0;
         self.velocity_y = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::LevelEvent;
+
+    fn right() -> Option<FrameInputs> {
+        Some(FrameInputs {
+            right: true,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn mine_arming_checks_humans_and_training_bots_but_roamers_trigger_on_their_own_move() {
+        for id in [0, 3, 125, 127, 32, 36] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(id, 0, 100, 100);
+            sim.player_mut(id).unwrap().bot.wander_ms = 5000;
+            sim.place_mine(100, 115);
+            sim.tick_with_elapsed(&[], 2000);
+            if matches!(id, 32 | 36) {
+                assert!(sim.state.mines[0].armed);
+                sim.add_player(0, 1, 500, 300);
+                sim.tick_with_elapsed(&[right()], 20);
+                sim.tick_with_elapsed(&[right()], 47);
+                assert_eq!(sim.player(0).unwrap().pos.x, 507);
+                assert!(sim.state.explosions.is_empty());
+                let index = sim.player_index(id).unwrap();
+                assert!(sim.face(index, RIGHT, true));
+                sim.tick_with_elapsed(&[right()], 120);
+                assert_eq!(sim.player(id).unwrap().pos.x, 107);
+            }
+            assert!(sim.state.mines.is_empty());
+            assert_eq!(sim.state.explosions.len(), 1);
+            assert_eq!(sim.state.explosions[0].started_ms, sim.elapsed_ms());
+        }
+    }
+
+    #[test]
+    fn simultaneous_mine_contacts_follow_actor_steps_instead_of_planting_order() {
+        for mines in [[154, 454], [454, 154]] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(0, 0, 100, 100);
+            sim.add_player(1, 1, 400, 100);
+            for x in mines {
+                sim.place_mine(x, 115);
+            }
+            sim.tick_with_elapsed(&[], 2000);
+            sim.tick_with_elapsed(&[right(), right()], 20);
+            assert!(sim.state.explosions.is_empty());
+            sim.tick_with_elapsed(&[right(), right()], 47);
+            assert!(sim.state.mines.is_empty());
+            assert_eq!(sim.state.explosions.len(), 2);
+            assert_eq!(sim.state.explosions[0].pos.x, 104);
+            assert_eq!(sim.state.explosions[1].pos.x, 404);
+        }
+    }
+
+    #[test]
+    fn landing_triggers_a_mine_before_a_walk_step_leaves_the_zone() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.place_mine(327, 220);
+        sim.tick_with_elapsed(&[], 2000);
+        let zone = sim.state.mines[0].bounds().expand(10);
+        for _ in 0..2 {
+            sim.tick_with_elapsed(&[right()], 20);
+        }
+        assert!(sim.teleport(0, 350, 200, false));
+        for _ in 0..10 {
+            sim.tick_with_elapsed(&[right()], 20);
+        }
+        assert!(sim.state.explosions.is_empty());
+        sim.tick_with_elapsed(&[right()], 20);
+        let actor = sim.player(0).unwrap();
+        assert_eq!(actor.hitbox().x1, 355);
+        assert!(!zone.overlaps(actor.hitbox()));
+        assert!(sim.state.mines.is_empty());
+        assert_eq!(sim.state.explosions.len(), 1);
+        assert_eq!(sim.state.explosions[0].started_ms, sim.elapsed_ms());
+    }
+
+    #[test]
+    fn landing_releases_the_portal_collision_before_zone_callbacks() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 500, 300);
+        sim.tick_with_elapsed(&[right()], 20);
+        assert!(sim.teleport(0, 350, 200, false));
+        for _ in 0..10 {
+            sim.tick_with_elapsed(&[right()], 20);
+        }
+        assert!(!sim.teleport(1, 350, 236, false));
+        sim.tick_with_level(&[right()], 20, |sim, event| {
+            if let LevelEvent::TraceActor(0) = event {
+                let hitbox = sim.player(0).unwrap().hitbox();
+                assert_eq!(hitbox.y2, 235);
+                assert!(!sim.teleport(0, 600, 400, false));
+                assert!(!sim.teleport(1, 350, 234, false));
+                assert!(sim.teleport(1, 350, 236, false));
+            }
+            Ok::<_, ()>(true)
+        })
+        .unwrap();
+        assert_eq!(sim.state.teleports.len(), 2);
+        assert_eq!(sim.state.teleports[0].frame, 3);
+        assert_eq!(sim.state.teleports[1].frame, 0);
     }
 }

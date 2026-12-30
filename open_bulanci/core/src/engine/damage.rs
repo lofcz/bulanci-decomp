@@ -201,10 +201,10 @@ impl EngineSimulation {
         }
         self.state.deaths.retain(|d| d.player_id != id);
         if id >= 125 && self.replace_weapon(index, weapon) {
-            self.collect_items(index);
+            self.check_actor_contacts(index);
         }
         self.move_player_to(index, pos);
-        self.collect_items(index);
+        self.check_actor_contacts(index);
         if self.state.players[index].is_bot() {
             self.refresh_aim_zones(index, [LEFT, RIGHT, UP, DOWN]);
         }
@@ -216,7 +216,6 @@ impl EngineSimulation {
             self.retest_bot_targets();
         }
         self.state.events.push(GameEvent::Respawn { player: id });
-        self.trigger_contact_mines();
         true
     }
 
