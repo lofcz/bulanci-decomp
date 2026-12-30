@@ -120,7 +120,7 @@ private:
     uint scoreBySlot[GameSlot::PlayerCount];
     int deathCount;
     int opacity;
-    uchar lastAttacker;
+    uchar pendingAttackerSlot;
     int previousFacing;
     CDSImage::Point reservedPoint;
     CDSImage::Point previousWeaponAnchor;

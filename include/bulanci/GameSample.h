@@ -10,7 +10,7 @@ namespace GameSample {
         ShotgunFire, RadioPress, ShotgunPickup, Reload, StartStop,
         Countdown, PistolEmpty, IconClick, PistolFire, ShotgunDeath, Death,
         History, Exit, Quit, StartGame, Play, Score, VolumePreview,
-        TimeBonus, Invisibility, Ammo, OpponentBonus, Shield, Teleport, Help,
+        TimeBonus, Invisibility, UnlimitedAmmo, OpponentBonus, Invulnerability, Teleport, Help,
         VampireSpawn, VampireAttacker, VampireVictim
     };
 }

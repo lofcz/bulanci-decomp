@@ -227,14 +227,14 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     previousWeaponAnchor.Set(0, 0);
     reservedPoint.Set(0, 0);
     previousFacing = direction;
-    lastAttacker = GameSlot::None;
+    pendingAttackerSlot = GameSlot::None;
     facingAxis = 0;
     quipIndex = playerSlot;
     hitsRemaining = hits;
     maxHits = hits;
     if (IsBotSlot(playerSlot)) {
         quipIndex &= GameSlot::LastPlayer;
-        if (!quipIndex)
+        if (quipIndex == GameSlot::FirstPlayer)
             quipIndex = GameSlot::LastPlayer;
     }
     memset(ammo, 0, sizeof(ammo));

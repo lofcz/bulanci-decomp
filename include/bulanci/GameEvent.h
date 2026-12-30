@@ -150,6 +150,7 @@ namespace LevelEvent {
 
 namespace GameSlot {
     enum {
+        FirstPlayer = 0,
         PlayerCount = 4,
         LastPlayer = PlayerCount - 1,
         Vampire = 32,

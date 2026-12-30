@@ -161,9 +161,9 @@ divided by 44,100 bytes per second, rounded to milliseconds.
 | 30 | `VolumePreview` | `sample_30.wav` | 1.469 | `CVolume` previews the mix, looping while it holds mouse capture. |
 | 31 | `TimeBonus` | `sample_31.wav` | 1.001 | Player slot 0 collects extra time. |
 | 32 | `Invisibility` | `sample_32.wav` | 0.440 | Player slot 0 collects invisibility. |
-| 33 | `Ammo` | `sample_33.wav` | 1.036 | Player slot 0 collects unlimited ammunition. |
+| 33 | `UnlimitedAmmo` | `sample_33.wav` | 1.036 | Player slot 0 collects unlimited ammunition. |
 | 34 | `OpponentBonus` | `sample_34.wav` | 0.781 | Another player collects a bonus. |
-| 35 | `Shield` | `sample_35.wav` | 0.951 | Player slot 0 collects invulnerability. |
+| 35 | `Invulnerability` | `sample_35.wav` | 0.951 | Player slot 0 collects invulnerability. |
 | 36 | `Teleport` | `sample_36.wav` | 0.087 | `CBulanek::TeleportTo` successfully creates a teleport pair. |
 | 37 | `Help` | `sample_37.wav` | 1.800 | Combat Pillows opens Help. The slot remains in v1.80. |
 | 38 | `VampireSpawn` | `sample_38.wav` | 1.495 | Vampire respawns. |

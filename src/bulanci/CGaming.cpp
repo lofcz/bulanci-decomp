@@ -72,7 +72,7 @@ void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, ucha
         shots.Insert(shot, 0, true);
         AddEntity(shot, GameLayer::ByDepth);
     }
-    int sound;
+    CWeapon::Sound sound;
     switch (flags & SoundMask) {
     case PistolSound:
         sound = CWeapon::PistolFire;
@@ -116,7 +116,7 @@ void CGaming::InsertVampires() {
 void CGaming::InsertPlayers() {
     SetInsertLayer(GameLayer::ByDepth);
     uchar count = game->PlayerCount();
-    for (uchar slot = 0; slot < count; ++slot)
+    for (uchar slot = GameSlot::FirstPlayer; slot < count; ++slot)
         SpawnPlayerAtSlot(slot);
     if (count == 1) {
         for (uchar slot = GameSlot::Bot; slot < GameSlot::Count; ++slot)
@@ -899,8 +899,8 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
 void CGaming::CollectBonus(CBulanek* actor, CGameView* item, uint bonusIndex) {
     DetachEntity(item);
     actor->CollectBonus(static_cast<GameBonus::Kind>(bonusIndex));
-    int sound = GameSample::OpponentBonus;
-    if (!actor->slot) {
+    GameSample::Id sound = GameSample::OpponentBonus;
+    if (actor->slot == GameSlot::FirstPlayer) {
         switch (bonusIndex) {
         case GameBonus::Invisibility:
             sound = GameSample::Invisibility;
@@ -909,10 +909,10 @@ void CGaming::CollectBonus(CBulanek* actor, CGameView* item, uint bonusIndex) {
             sound = GameSample::TimeBonus;
             break;
         case GameBonus::Invulnerability:
-            sound = GameSample::Shield;
+            sound = GameSample::Invulnerability;
             break;
         case GameBonus::UnlimitedAmmo:
-            sound = GameSample::Ammo;
+            sound = GameSample::UnlimitedAmmo;
             break;
         }
     }
@@ -1183,7 +1183,7 @@ CGaming::CGaming(CGame* owner) {
         AddChild(GetEntityRoot());
         scorePanel = new CPanel(game);
         AddChild(scorePanel);
-        for (uchar slot = 0; slot < game->PlayerCount(); ++slot)
+        for (uchar slot = GameSlot::FirstPlayer; slot < game->PlayerCount(); ++slot)
             scorePanel->UpdatePlayerAmmoStrip(PlayerAt(slot));
     } catch (CDSException*) {
         entityRoot->ReleaseObject();

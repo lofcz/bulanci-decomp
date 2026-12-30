@@ -11,13 +11,13 @@
 #include <limits.h>
 #include "DSRandom.h"
 
-static uint attackerQuipSamples[GameSlot::PlayerCount] = {
+static GameSample::Id attackerQuipSamples[GameSlot::PlayerCount] = {
     GameSample::Player1Attacker, GameSample::Player2Attacker, GameSample::Player3Attacker, GameSample::Player4Attacker
 };
-static uint spawnQuipSamples[GameSlot::PlayerCount] = {
+static GameSample::Id spawnQuipSamples[GameSlot::PlayerCount] = {
     GameSample::Player1Spawn, GameSample::Player2Spawn, GameSample::Player3Spawn, GameSample::Player4Spawn
 };
-static uint victimQuipSamples[GameSlot::PlayerCount] = {
+static GameSample::Id victimQuipSamples[GameSlot::PlayerCount] = {
     GameSample::Player1Victim, GameSample::Player2Victim, GameSample::Player3Victim, GameSample::Player4Victim
 };
 
@@ -646,15 +646,15 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     Hide();
     CGaming* arena = gaming;
     active = false;
-    lastAttacker = attacker;
-    int sample = GameSample::Death;
+    pendingAttackerSlot = attacker;
+    GameSample::Id sample = GameSample::Death;
     if (arena->GetWeaponKindAtSlot(attacker) == CWeapon::Shotgun)
         sample = GameSample::ShotgunDeath;
     ++deathCount;
     GameSound::StopAndDetach(attackerQuip);
     if (flags & CDeath::Blast) {
-        arena->SendScriptEvent(lastAttacker, GameEvent::AttackerQuip, 0, 0);
-        lastAttacker = GameSlot::None;
+        arena->SendScriptEvent(pendingAttackerSlot, GameEvent::AttackerQuip, 0, 0);
+        pendingAttackerSlot = GameSlot::None;
     } else {
         deathSound = GameSound::CreateSamplePlayer(
             GameSound::EffectsChannel, NULL, sample, GameSound::GetPan(&bounds), this);
@@ -853,9 +853,9 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
             attackerQuip = NULL;
         } else if (victimQuip == sound) {
             victimQuip = NULL;
-            if (lastAttacker != GameSlot::None) {
-                gaming->SendScriptEvent(lastAttacker, GameEvent::AttackerQuip, 0, 0);
-                lastAttacker = GameSlot::None;
+            if (pendingAttackerSlot != GameSlot::None) {
+                gaming->SendScriptEvent(pendingAttackerSlot, GameEvent::AttackerQuip, 0, 0);
+                pendingAttackerSlot = GameSlot::None;
             }
         }
         return;
