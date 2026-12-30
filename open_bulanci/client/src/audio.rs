@@ -1,3 +1,4 @@
+mod competition;
 mod samples;
 mod scene;
 
@@ -86,6 +87,7 @@ fn gains(master: u8, music: u8, effects: u8, background: i32, movie: bool) -> Ga
 }
 
 pub struct AudioManager {
+    competition: RefCell<competition::ArenaAudio>,
     dialog: OnceCell<Output>,
     pause: RefCell<Option<Output>>,
     movie: RefCell<Option<Output>>,
@@ -108,6 +110,7 @@ impl AudioManager {
 
     fn with_output(output: Output) -> Self {
         let manager = Self {
+            competition: RefCell::default(),
             dialog: OnceCell::new(),
             pause: RefCell::new(None),
             movie: RefCell::new(None),
@@ -303,6 +306,7 @@ impl AudioManager {
     }
 
     fn reset_music(&self, replay_paused: bool) {
+        self.stop_arena();
         self.fade.set(None);
         self.set_volume_preview(None, None);
         self.stop_movie();

@@ -13,14 +13,14 @@ use std::collections::BTreeMap;
 #[cfg(test)]
 mod tests;
 
-const DEFAULT_BANK: u32 = 0x10004;
-const EFFECTS_BANK: u32 = 0x10003;
+pub(super) const DEFAULT_BANK: u32 = 0x10004;
+pub(super) const EFFECTS_BANK: u32 = 0x10003;
 const PAUSE_MUSIC: u32 = 0x1014b;
 const BLAST: u8 = 0x80;
 
 #[derive(Clone, Copy)]
 #[repr(usize)]
-enum Sample {
+pub(super) enum Sample {
     ShotgunFire = 13,
     ShotgunPickup = 15,
     Reload = 16,
@@ -41,7 +41,7 @@ enum Sample {
 
 #[derive(Clone, Copy)]
 #[repr(usize)]
-enum Effect {
+pub(super) enum Effect {
     MinePickup = 0,
     Explosion = 1,
     MachineGunPickup = 2,

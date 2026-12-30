@@ -1,0 +1,724 @@
+use super::{
+    output::Voice,
+    scene::{Effect, Sample, DEFAULT_BANK, EFFECTS_BANK},
+    AudioManager, Pcm,
+};
+use crate::arena::RetailAssets;
+use bulanci_core::arena::{
+    combat::{aim_at, HEIGHT},
+    net::{Sound, SoundKind},
+    rules::{ObjectiveEvent, BOMB_TIMER},
+    Event, Frame, Mode, Phase, Point, Weapon, HZ,
+};
+use std::f32::consts::FRAC_PI_4;
+
+const MAX_VOICES: usize = 24;
+const MAX_COPIES: usize = 4;
+const MAX_STARTS: usize = 8;
+const FULL_PAN: i32 = 1500;
+const EAR_HEIGHT: Point = Point::new(0, 0, HEIGHT / 2);
+const CLOSE_RANGE: i32 = 384;
+const BEEP_RANGE: i32 = 896;
+
+#[derive(Default)]
+pub(super) struct ArenaAudio {
+    last: Option<(u64, Mode, u8, u32)>,
+    voices: Vec<(Voice, Cue)>,
+    pending: Vec<Cue>,
+    scratch: Vec<u8>,
+}
+
+impl AudioManager {
+    pub(crate) fn stop_arena(&self) {
+        let mut audio = self.competition.borrow_mut();
+        audio.last = None;
+        audio.voices.clear();
+        audio.pending.clear();
+        audio.scratch.clear();
+    }
+
+    pub(crate) fn arena_frame(
+        &self,
+        assets: &RetailAssets,
+        frame: &Frame,
+        extra: &[Sound],
+        ear: Point,
+        yaw: f32,
+    ) {
+        let mut audio = self.competition.borrow_mut();
+        let previous = audio
+            .last
+            .replace((frame.seed, frame.mode, frame.map, frame.tick));
+        if !self.effects_active() || self.match_paused.get() {
+            audio.voices.clear();
+            return;
+        }
+        let last = match previous {
+            Some((seed, mode, map, tick))
+                if (seed, mode, map) == (frame.seed, frame.mode, frame.map)
+                    && tick <= frame.tick =>
+            {
+                if tick == frame.tick {
+                    return;
+                }
+                Some(tick)
+            }
+            _ => {
+                audio.voices.clear();
+                frame.tick.checked_sub(1)
+            }
+        };
+        let listener = Listener { frame, ear, yaw };
+        audio.voices.retain(|(voice, _)| !voice.finished());
+        for &event in &frame.events {
+            if let Some(cue) = listener.event(event) {
+                audio.queue(cue);
+            }
+        }
+        for &sound in extra {
+            if sound.tick <= frame.tick && last.is_none_or(|tick| sound.tick > tick) {
+                if let Some(cue) = listener.hidden(sound) {
+                    audio.queue(cue);
+                }
+            }
+        }
+        if let Some(cue) = listener.clock(last) {
+            audio.queue(cue);
+        }
+        audio.play(self, assets);
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+impl AudioManager {
+    pub(crate) fn idle_arena() -> Self {
+        Self::with_output(super::Output::idle())
+    }
+
+    pub(crate) fn arena_mix(&self) -> (usize, Vec<u8>) {
+        let audio = self.competition.borrow();
+        (audio.voices.len(), audio.scratch.clone())
+    }
+}
+
+impl ArenaAudio {
+    fn queue(&mut self, cue: Cue) {
+        if let Some(same) = self.pending.iter_mut().find(|other| {
+            other.same_sound(cue) && other.pan.abs_diff(cue.pan) < (FULL_PAN / 3) as u32
+        }) {
+            if cue.priority() > same.priority() {
+                *same = cue;
+            }
+        } else if self.pending.len() < MAX_STARTS {
+            self.pending.push(cue);
+        } else if let Some(quietest) = self.pending.iter_mut().min_by_key(|sound| sound.priority())
+        {
+            if cue.priority() > quietest.priority() {
+                *quietest = cue;
+            }
+        }
+    }
+
+    fn play(&mut self, manager: &AudioManager, assets: &RetailAssets) {
+        self.pending
+            .sort_unstable_by_key(|cue| std::cmp::Reverse(cue.priority()));
+        let overlap = self.voices.len() + self.pending.len();
+        let headroom = (2. / overlap.max(2) as f32).sqrt();
+        for cue in self.pending.drain(..) {
+            let copies = self
+                .voices
+                .iter()
+                .filter(|(_, other)| other.same_sound(cue))
+                .count();
+            if copies >= MAX_COPIES || self.voices.len() >= MAX_VOICES {
+                let Some((index, (_, quietest))) = self
+                    .voices
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (_, other))| copies < MAX_COPIES || other.same_sound(cue))
+                    .min_by_key(|(_, (_, other))| other.priority())
+                else {
+                    continue;
+                };
+                if quietest.priority() > cue.priority() {
+                    continue;
+                }
+                self.voices.remove(index);
+            }
+            let Some(sample) = cue.clip.load(assets) else {
+                continue;
+            };
+            let mut mixed = cue;
+            mixed.gain *= headroom;
+            let pcm = mixed.render(sample, &mut self.scratch);
+            if let Some(voice) = manager.play_voice(pcm, cue.pan) {
+                self.voices.push((voice, cue));
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Clip {
+    bank: u32,
+    index: usize,
+}
+
+impl Clip {
+    fn load(self, assets: &RetailAssets) -> Option<Pcm<'_>> {
+        Pcm::bank(assets, self.bank, self.index)
+    }
+}
+
+fn sample(index: Sample) -> Cue {
+    Cue::new(Clip {
+        bank: DEFAULT_BANK,
+        index: index as usize,
+    })
+}
+
+fn effect(index: Effect) -> Cue {
+    Cue::new(Clip {
+        bank: EFFECTS_BANK,
+        index: index as usize,
+    })
+}
+
+#[derive(Clone, Copy)]
+struct Cue {
+    clip: Clip,
+    pitch: u32,
+    max_ms: u32,
+    gain: f32,
+    pan: i32,
+    muffled: bool,
+    high_pass: bool,
+    announcement: bool,
+}
+
+impl Cue {
+    fn new(clip: Clip) -> Self {
+        Self {
+            clip,
+            pitch: 100,
+            max_ms: 1600,
+            gain: 0.6,
+            pan: 0,
+            muffled: false,
+            high_pass: false,
+            announcement: false,
+        }
+    }
+
+    fn tune(mut self, pitch_percent: u32, max_ms: u32) -> Self {
+        self.pitch = pitch_percent;
+        self.max_ms = max_ms;
+        self
+    }
+
+    fn bright(mut self) -> Self {
+        self.high_pass = true;
+        self
+    }
+
+    fn announce(mut self) -> Self {
+        self.announcement = true;
+        self
+    }
+
+    fn priority(self) -> u16 {
+        (self.gain * 255.) as u16 + if self.announcement { 256 } else { 0 }
+    }
+
+    fn same_sound(self, other: Self) -> bool {
+        self.clip == other.clip && self.pitch == other.pitch
+    }
+
+    fn pan(mut self, right: f32, volume: f32) -> Self {
+        self.pan = (right.clamp(-1., 1.) * FULL_PAN as f32).round() as i32;
+        self.gain *= volume;
+        self
+    }
+
+    fn render<'a>(self, pcm: Pcm<'_>, output: &'a mut Vec<u8>) -> Pcm<'a> {
+        let rate = (pcm.rate * self.pitch / 100).clamp(8000, 192000);
+        let frames = pcm.frames().min((rate * self.max_ms / 1000) as usize);
+        let fade = (rate / 80) as usize;
+        output.clear();
+        output.reserve(frames * 2);
+        let mut bass = 0.;
+        let mut low = 0.;
+        let channels = pcm.samples.chunks_exact(usize::from(pcm.channels) * 2);
+        for (i, data) in channels.take(frames).enumerate() {
+            let mut value = f32::from(i16::from_le_bytes([data[0], data[1]]));
+            if pcm.channels == 2 {
+                value = (value + f32::from(i16::from_le_bytes([data[2], data[3]]))) * 0.5;
+            }
+            if self.high_pass {
+                bass += (value - bass) * 0.38;
+                value -= bass;
+            }
+            if self.muffled {
+                low += (value - low) * 0.16;
+                value = low;
+            }
+            let remaining = frames - i - 1;
+            let ramp = remaining.min(fade) as f32 / fade as f32;
+            let sample = (value * self.gain * ramp) as i16;
+            output.extend_from_slice(&sample.to_le_bytes());
+        }
+        Pcm {
+            samples: output.as_slice(),
+            rate,
+            channels: 1,
+        }
+    }
+}
+
+fn combat_cue(kind: SoundKind) -> Cue {
+    use Weapon::*;
+    match kind {
+        SoundKind::Shot(Pistol) => sample(Sample::PistolFire),
+        SoundKind::Shot(Shotgun) => sample(Sample::ShotgunFire),
+        SoundKind::Shot(MachineGun) => effect(Effect::MachineGunFire),
+        SoundKind::Shot(Rocket) => effect(Effect::RocketFire),
+        SoundKind::Shot(Mine) => effect(Effect::MinePickup),
+        SoundKind::Shot(Detonator) => sample(Sample::PistolEmpty),
+        SoundKind::Shot(Sniper) => sample(Sample::ShotgunFire).tune(72, 1400),
+        SoundKind::Shot(Flash | Smoke | Explosive) => effect(Effect::RocketPickup).tune(112, 160),
+        SoundKind::Blast(Flash) => sample(Sample::PistolFire).tune(138, 150).bright(),
+        SoundKind::Blast(Smoke) => effect(Effect::RocketFire).tune(83, 1500).bright(),
+        SoundKind::Blast(Explosive) => effect(Effect::Explosion).tune(87, 1300),
+        SoundKind::Blast(_) => effect(Effect::Explosion),
+        SoundKind::Dash => sample(Sample::Teleport).tune(75, 120),
+        SoundKind::Light => sample(Sample::Reload).tune(171, 230).bright(),
+    }
+}
+
+struct Listener<'a> {
+    frame: &'a Frame,
+    ear: Point,
+    yaw: f32,
+}
+
+impl Listener<'_> {
+    fn actor(&self, id: u8) -> Option<Point> {
+        self.frame.player(id).filter(|p| p.visible).map(aim_at)
+    }
+
+    fn spatial(&self, mut cue: Cue, pos: Point, range: i32) -> Option<Cue> {
+        let d2 = self.ear.distance_squared(pos);
+        if d2 >= i64::from(range).pow(2) {
+            return None;
+        }
+        let distance = (d2 as f32).sqrt();
+        let delta = pos - self.ear;
+        let (s, c) = self.yaw.sin_cos();
+        let right = (delta.x as f32 * c + delta.y as f32 * s) / distance.max(HEIGHT as f32);
+        let blocked = !self.frame.map().clear(self.ear, pos);
+        let range = if blocked { range / 2 } else { range } as f32;
+        if distance >= range {
+            return None;
+        }
+        let fraction = distance / range;
+        cue.muffled = blocked || fraction > 0.75;
+        Some(cue.pan(right, (1. - fraction) * if blocked { 0.72 } else { 1. }))
+    }
+
+    fn hidden(&self, sound: Sound) -> Option<Cue> {
+        if sound.strength == 0 {
+            return None;
+        }
+        let right = match sound.bearing {
+            0..=7 => (f32::from(sound.bearing) * FRAC_PI_4 - self.yaw).cos(),
+            Sound::CENTER => 0.,
+            _ => return None,
+        };
+        let mut cue = combat_cue(sound.kind);
+        cue.muffled = sound.strength < 64;
+        Some(cue.pan(right, f32::from(sound.strength) / 255.))
+    }
+
+    fn event(&self, event: Event) -> Option<Cue> {
+        let (kind, pos) = match event {
+            Event::Shot { weapon, from, .. } => (SoundKind::Shot(weapon), from),
+            Event::Blast { weapon, pos } => (SoundKind::Blast(weapon), pos),
+            Event::Dash { player } => (SoundKind::Dash, self.actor(player)?),
+            Event::Light { index } => (
+                SoundKind::Light,
+                self.frame.map().lights.get(usize::from(index))?.pos,
+            ),
+            Event::Hit { victim, .. } => {
+                let actor = self.frame.player(victim)?;
+                if !actor.alive() || !actor.visible {
+                    return None;
+                }
+                return self.spatial(
+                    sample(Sample::ShotgunDeath).tune(124, 80),
+                    aim_at(actor),
+                    CLOSE_RANGE,
+                );
+            }
+            Event::Kill { victim, weapon, .. } => {
+                let cue = if weapon == Weapon::Shotgun {
+                    Sample::ShotgunDeath
+                } else {
+                    Sample::Death
+                };
+                return self.spatial(sample(cue), self.actor(victim)?, CLOSE_RANGE * 2);
+            }
+            Event::Objective(objective) => return self.objective(objective),
+        };
+        self.spatial(combat_cue(kind), pos, kind.range())
+    }
+
+    fn objective(&self, event: ObjectiveEvent) -> Option<Cue> {
+        use ObjectiveEvent::*;
+        let cue = match event {
+            VoteStarted { .. } => sample(Sample::Countdown).tune(104, 120),
+            VotePassed(_) => sample(Sample::Countdown).tune(137, 180),
+            VoteFailed(_) => sample(Sample::Countdown).tune(75, 235),
+            FlagTaken { .. } => sample(Sample::Reload),
+            FlagDropped { .. } => effect(Effect::MachineGunEnd).tune(80, 320),
+            FlagReturned { .. } => sample(Sample::Reload).tune(115, 565),
+            Captured { .. } => sample(Sample::StartStop).tune(118, 700),
+            BombTaken { player } => {
+                return self.spatial(effect(Effect::MinePickup), self.actor(player)?, CLOSE_RANGE)
+            }
+            BombDropped { player } => {
+                return self.spatial(
+                    effect(Effect::RocketPickup),
+                    self.actor(player)?,
+                    CLOSE_RANGE,
+                )
+            }
+            Planted { .. } => sample(Sample::Countdown).tune(72, 400),
+            Defused { .. } => sample(Sample::Reload).tune(90, 700),
+            Detonated { .. } => return None,
+            ZoneClosed { .. } => sample(Sample::Countdown).tune(62, 420),
+            SupplyTaken { player, weapon } => {
+                let item = match weapon {
+                    Weapon::Pistol => sample(Sample::Reload),
+                    Weapon::Shotgun | Weapon::Sniper => sample(Sample::ShotgunPickup),
+                    Weapon::MachineGun => effect(Effect::MachineGunPickup),
+                    Weapon::Rocket | Weapon::Explosive => effect(Effect::RocketPickup),
+                    _ => effect(Effect::MinePickup),
+                };
+                return self.spatial(item, self.actor(player)?, CLOSE_RANGE);
+            }
+            RoundStarted { .. } => sample(Sample::StartStop),
+            RoundEnded { .. } => sample(Sample::StartStop).tune(84, 880),
+        };
+        Some(cue.announce())
+    }
+
+    fn clock(&self, last: Option<u32>) -> Option<Cue> {
+        let frame = self.frame;
+        if frame.phase == Phase::Warmup {
+            let remaining = frame.phase_end.saturating_sub(frame.tick);
+            let before = frame.phase_end.saturating_sub(last.unwrap_or(frame.tick));
+            let crossed = before.div_ceil(HZ) > remaining.div_ceil(HZ);
+            return (remaining > 0 && (crossed || last.is_none()))
+                .then(|| sample(Sample::Countdown).announce());
+        }
+        let bomb = &frame.objectives.bomb;
+        if frame.phase != Phase::Live {
+            return None;
+        }
+        let pulse = bomb.last_pulse(frame.tick)?;
+        if last.is_some_and(|tick| pulse <= tick) {
+            return None;
+        }
+        let remaining = (bomb.explodes_at - pulse) as f32 / BOMB_TIMER as f32;
+        let range = (BEEP_RANGE as f32 / (1. + 2. * remaining)) as i32;
+        let beep = sample(Sample::Countdown).tune(146, 78);
+        self.spatial(beep, bomb.pos + EAR_HEIGHT, range)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::super::Output;
+    use super::*;
+    use bulanci_core::arena::{Actor, MAX_PLAYERS};
+    use std::f32::consts::{FRAC_PI_2, PI};
+
+    fn packet(bearing: u8, strength: u8) -> Sound {
+        Sound {
+            tick: 1,
+            kind: SoundKind::Shot(Weapon::Pistol),
+            bearing,
+            strength,
+        }
+    }
+
+    fn stereo_energy(cue: Cue, pcm: Pcm<'_>) -> [f32; 2] {
+        let mut bytes = vec![];
+        let mixed = cue.render(pcm, &mut bytes);
+        std::array::from_fn(|channel| mixed.channel(channel, cue.pan).map(|s| s * s).sum())
+    }
+
+    #[test]
+    fn hidden_shots_follow_camera_and_preserve_range_bands_in_pcm() {
+        let mut frame = Frame::default();
+        frame.players.push(Actor::default());
+        let mut listener = Listener {
+            frame: &frame,
+            ear: Point::default(),
+            yaw: 0.,
+        };
+        assert!(listener.event(Event::Dash { player: 0 }).is_none());
+        assert!(listener.hidden(packet(Sound::CENTER + 1, 255)).is_none());
+        assert!(listener.hidden(packet(0, 0)).is_none());
+        let bytes = [0xff, 0x7f, 0, 0x80].repeat(500);
+        let source = Pcm::new(&bytes, 1, 16, 22050).unwrap();
+        let pan = |ear: &Listener<'_>, bearing, strength| {
+            stereo_energy(ear.hidden(packet(bearing, strength)).unwrap(), source)
+        };
+        let [left, right] = pan(&listener, 0, 255);
+        assert!(right > left * 10.);
+        let levels = [255, 191, 127, 63].map(|s| pan(&listener, 0, s)[1]);
+        assert!(levels.windows(2).all(|pair| pair[0] > pair[1]));
+        let [left, right] = pan(&listener, Sound::CENTER, 255);
+        assert_eq!(left, right);
+        listener.yaw = FRAC_PI_2;
+        let [left, right] = pan(&listener, 0, 255);
+        assert_eq!(left, right);
+        let [left, right] = pan(&listener, 2, 255);
+        assert!(right > left * 10.);
+        listener.yaw = PI;
+        let [left, right] = pan(&listener, Sound::CENTER, 255);
+        assert_eq!(left, right);
+        let [left, right] = pan(&listener, 0, 255);
+        assert!(left > right * 10.);
+    }
+
+    #[test]
+    fn a_hidden_shooter_on_another_floor_does_not_sound_due_east() {
+        let mut frame = Frame {
+            tick: HZ,
+            phase: Phase::Live,
+            ..Frame::default()
+        };
+        let start = frame.map().spawns[0][0];
+        for id in 0..=1 {
+            let mut player = Actor {
+                id,
+                team: id,
+                connected: true,
+                ..Actor::default()
+            };
+            player.spawn(start + Point::new(0, 0, i32::from(id) * 3 * HEIGHT), 0);
+            frame.players.push(player);
+        }
+        frame.players[0].flash_until = frame.tick + HZ;
+        let ear = aim_at(&frame.players[0]);
+        let from = aim_at(&frame.players[1]);
+        frame.events.push(Event::Shot {
+            player: 1,
+            weapon: Weapon::Sniper,
+            from,
+            to: ear,
+        });
+        let (screen, cues) = bulanci_core::arena::net::perspective(&frame, 0);
+        assert!(screen.events.is_empty());
+        assert!(!screen.players[1].visible);
+        assert_eq!(cues.len(), 1);
+        let listener = Listener {
+            frame: &screen,
+            ear,
+            yaw: 0.,
+        };
+        let cue = listener.hidden(cues[0]).unwrap();
+        let data = [0xff, 0x7f, 0, 0x80].repeat(500);
+        let pcm = Pcm::new(&data, 1, 16, 22050).unwrap();
+        let [left, right] = stereo_energy(cue, pcm);
+        assert!(left > 0.);
+        assert_eq!(left, right);
+    }
+
+    #[test]
+    fn walls_reduce_range_and_damp_high_frequencies() {
+        let frame = Frame::default();
+        let map = frame.map();
+        let (ear, pos) = map
+            .solids
+            .iter()
+            .find_map(|wall| {
+                let y = (wall.min.y + wall.max.y) / 2;
+                let ear = Point::new(wall.min.x - HEIGHT, y, wall.min.z);
+                let pos = Point::new(wall.max.x + HEIGHT, y, wall.min.z);
+                (map.fits(ear)
+                    && map.fits(pos)
+                    && ear.distance_squared(pos) < 400 * 400
+                    && !map.clear(ear + EAR_HEIGHT, pos + EAR_HEIGHT))
+                .then_some((ear + EAR_HEIGHT, pos + EAR_HEIGHT))
+            })
+            .expect("arena has a thin partition");
+        let listener = Listener {
+            frame: &frame,
+            ear,
+            yaw: 0.,
+        };
+        let cue = combat_cue(SoundKind::Shot(Weapon::Pistol));
+        let blocked = listener
+            .spatial(cue, pos, SoundKind::Shot(Weapon::Pistol).range())
+            .unwrap();
+        assert!(blocked.muffled);
+        let d = ear.distance_squared(pos).isqrt() as i32;
+        assert!(listener.spatial(cue, pos, d + d / 2).is_none());
+        let source = [0xff, 0x7f, 0, 0x80].repeat(500);
+        let pcm = Pcm::new(&source, 1, 16, 22050).unwrap();
+        let mut dry = blocked;
+        dry.muffled = false;
+        assert!(stereo_energy(blocked, pcm)[1] < stereo_energy(dry, pcm)[1] * 0.1);
+        assert!(listener
+            .spatial(cue, ear + Point::new(0, 0, CLOSE_RANGE), CLOSE_RANGE)
+            .is_none());
+    }
+
+    #[test]
+    fn countdown_survives_skipped_updates_and_stops_after_defuse() {
+        let mut frame = Frame {
+            phase_end: 3 * HZ,
+            ..Frame::default()
+        };
+        let ear = frame.map().spawns[0][0] + EAR_HEIGHT;
+        let beep = |frame: &Frame, tick| {
+            Listener {
+                frame,
+                ear,
+                yaw: 0.,
+            }
+            .clock(Some(tick))
+        };
+        frame.tick = HZ + 1;
+        assert!(beep(&frame, HZ - 2).unwrap().announcement);
+        assert!(beep(&frame, HZ).is_none());
+        frame.phase = Phase::Live;
+        frame.objectives.bomb.site = Some(0);
+        frame.objectives.bomb.pos = ear - EAR_HEIGHT;
+        frame.objectives.bomb.explodes_at = HZ + BOMB_TIMER;
+        frame.tick = 2 * HZ + 1;
+        assert!(!beep(&frame, 2 * HZ - 2).unwrap().announcement);
+        frame.tick = 2 * HZ + HZ / 2;
+        assert!(beep(&frame, frame.tick - 1).is_none());
+        frame.tick = BOMB_TIMER - HZ;
+        assert!(beep(&frame, frame.tick - HZ / 4).is_some());
+        frame.objectives.bomb.site = None;
+        assert!(beep(&frame, frame.tick - HZ / 4).is_none());
+    }
+
+    #[test]
+    fn simultaneous_fire_keeps_nearby_shots_and_announcements_bounded() {
+        let mut mixer = ArenaAudio::default();
+        for n in 0..MAX_PLAYERS {
+            let cue = combat_cue(SoundKind::Shot(Weapon::ALL[n % Weapon::ALL.len()]));
+            mixer.queue(cue.pan((n as f32).sin(), 0.25));
+        }
+        let close = combat_cue(SoundKind::Shot(Weapon::Sniper));
+        mixer.queue(close);
+        mixer.queue(close);
+        mixer.queue(sample(Sample::StartStop).announce());
+        assert_eq!(mixer.pending.len(), MAX_STARTS);
+        assert!(mixer.pending.iter().any(|cue| cue.announcement));
+        assert_eq!(
+            mixer
+                .pending
+                .iter()
+                .filter(|cue| cue.priority() == close.priority())
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the supplied executable in orig"]
+    fn original_effects_mix_to_distinct_audible_pcm_without_a_device() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+        let assets = RetailAssets::load(&path).unwrap();
+        let mut waveforms = vec![];
+        let verify = |kind| {
+            let cue = combat_cue(kind);
+            let source = cue.clip.load(&assets).unwrap();
+            let mut bytes = vec![];
+            let output = cue.render(source, &mut bytes);
+            assert!(output.duration_ms() >= 60, "{kind:?} is too short");
+            assert!(
+                output.channel(0, 0).any(|s| s.abs() > 0.035),
+                "{kind:?} is silent"
+            );
+            assert_eq!(output.channel(0, 0).last(), Some(0.));
+            (output.rate, bytes)
+        };
+        for weapon in Weapon::ALL {
+            let waveform = verify(SoundKind::Shot(weapon));
+            if !matches!(weapon, Weapon::Smoke | Weapon::Flash) {
+                waveforms.push(waveform);
+            }
+        }
+        for kind in [
+            SoundKind::Blast(Weapon::Flash),
+            SoundKind::Blast(Weapon::Smoke),
+            SoundKind::Blast(Weapon::Explosive),
+            SoundKind::Blast(Weapon::Rocket),
+            SoundKind::Light,
+            SoundKind::Dash,
+        ] {
+            waveforms.push(verify(kind));
+        }
+        for (index, waveform) in waveforms.iter().enumerate() {
+            assert!(!waveforms[..index].contains(waveform));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the supplied executable in orig"]
+    fn event_delivery_is_unique_across_pause_replay_and_snapshot_retries() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+        let assets = RetailAssets::load(&path).unwrap();
+        let audio = AudioManager::with_output(Output::idle());
+        let mut frame = Frame {
+            tick: 1,
+            phase: Phase::Live,
+            ..Frame::default()
+        };
+        let ear = frame.map().spawns[0][0] + EAR_HEIGHT;
+        let play = |frame: &Frame| {
+            audio.arena_frame(&assets, frame, &[packet(0, 255)], ear, 0.);
+            audio.competition.borrow().voices.len()
+        };
+        frame
+            .events
+            .push(Event::Objective(ObjectiveEvent::RoundStarted { round: 1 }));
+        assert_eq!(play(&frame), 2);
+        assert_eq!(play(&frame), 2);
+        frame.tick += 1;
+        frame.events.clear();
+        assert_eq!(play(&frame), 2);
+        frame.tick += 1;
+        frame.events.push(Event::Blast {
+            pos: ear,
+            weapon: Weapon::Flash,
+        });
+        assert_eq!(play(&frame), 3);
+        audio.set_focused(false);
+        frame.tick += 1;
+        assert_eq!(play(&frame), 0);
+        audio.set_focused(true);
+        assert_eq!(play(&frame), 0);
+        audio.set_volumes(0, 0);
+        frame.tick += 1;
+        assert_eq!(play(&frame), 0);
+        audio.set_volumes(0, 100);
+        for _ in 0..MAX_VOICES + 5 {
+            frame.tick += 1;
+            assert!(play(&frame) <= MAX_VOICES);
+        }
+        assert_eq!(audio.competition.borrow().voices.len(), MAX_COPIES);
+        frame.tick = 2;
+        assert_eq!(play(&frame), 1);
+        audio.stop_music();
+        assert_eq!(audio.competition.borrow().voices.len(), 0);
+    }
+}
