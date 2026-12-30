@@ -127,6 +127,7 @@ impl Replay {
                         .map_or(self.initial.hash, |frame| frame.hash),
             "replay checkpoint does not match the final frame"
         );
+        checkpoint.validate()?;
         Ok(std::mem::replace(self, Self::new(checkpoint)))
     }
 
@@ -253,12 +254,10 @@ impl Replay {
             "replay checkpoint mismatch"
         );
         let overlap = (earlier.len() - prefix).min(self.len());
-        if overlap != 0 {
-            ensure!(
-                earlier.frames[prefix + overlap - 1].hash == self.frames[overlap - 1].hash,
-                "replay history disagrees with confirmed match"
-            );
-        }
+        ensure!(
+            earlier.frames[prefix..prefix + overlap] == self.frames[..overlap],
+            "replay history disagrees with confirmed match"
+        );
         earlier.frames.truncate(prefix + overlap);
         earlier.frames.extend(self.frames.drain(overlap..));
         *self = earlier;

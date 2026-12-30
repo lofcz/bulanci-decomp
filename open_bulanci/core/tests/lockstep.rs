@@ -845,6 +845,51 @@ fn late_replay_transfer_fills_long_gaps_without_recording_future_ticks() -> Resu
 }
 
 #[test]
+fn replay_history_checks_every_overlapping_command_and_hash_before_merging() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut history = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    history.record(host.advance()?)?;
+    let mut local = Replay::new(host.snapshot());
+    for _ in 0..3 {
+        let frame = host.advance()?;
+        history.record(frame.clone())?;
+        local.record(frame)?;
+    }
+    let before = local.clone();
+    let mut bad_hash = history.clone();
+    bad_hash.frames[1].hash[0] ^= 1;
+    let mut bad_command = history.clone();
+    bad_command.frames[1].commands = Box::new([Command::Pause(true)]);
+    for damaged in [bad_hash, bad_command] {
+        let incoming = Replay::decode(&damaged.encode()?)?;
+        assert!(incoming.verify().is_err());
+        assert!(local.merge_history(incoming).is_err());
+        assert_eq!(local, before);
+    }
+    local.merge_history(history)?;
+    assert_eq!(local.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn replay_rotation_rejects_changed_checkpoint_data_without_losing_the_current_part() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut recording = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    recording.record(host.advance()?)?;
+    let checkpoint = host.snapshot();
+    let mut damaged = checkpoint.clone();
+    damaged.simulation.state.rng_state ^= 1;
+    assert!(recording.continue_from(damaged).is_err());
+    let head = recording.continue_from(checkpoint.clone())?;
+    assert_eq!(head.verify()?, checkpoint);
+    recording.record(host.advance()?)?;
+    assert_eq!(recording.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let mut replay = Replay::new(host.snapshot());
