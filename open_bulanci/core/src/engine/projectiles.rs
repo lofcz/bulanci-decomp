@@ -1,4 +1,4 @@
-use super::EngineSimulation;
+use super::{EngineSimulation, HitDispatch};
 use crate::{
     Bullet, Explosion, GameEvent, MapObstacle, Mine, Position, ShotKind, ShotSprite, DOWN, LEFT,
     NO_OWNER, RIGHT, UP,
@@ -134,7 +134,7 @@ impl EngineSimulation {
         true
     }
 
-    pub(super) fn advance_bullets(&mut self) {
+    pub(super) fn advance_bullets<E>(&mut self, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let now = self.elapsed_ms();
         let arena = Position::default().rect(self.tunables.arena_w - 1, self.tunables.arena_h);
         for i in 0..self.state.bullets.len() {
@@ -152,6 +152,7 @@ impl EngineSimulation {
                     .origin()
                     .offset(delta_x * step / 4, delta_y * step / 4);
                 if self.impact(shot, before.union(intermediate.rect(w, h))) {
+                    hits.dispatch(self)?;
                     shot.is_active = false;
                     break;
                 }
@@ -162,6 +163,7 @@ impl EngineSimulation {
             self.state.bullets[i] = shot;
         }
         self.state.bullets.retain(|b| b.is_active);
+        Ok(())
     }
 
     pub fn place_mine(&mut self, x: i32, y: i32) {
@@ -238,7 +240,7 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn advance_explosions(&mut self) {
+    pub(super) fn advance_explosions<E>(&mut self, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let now = self.elapsed_ms();
         self.state.explosions.retain(|e| e.frame < 10);
         for i in 0..self.state.explosions.len() {
@@ -246,35 +248,50 @@ impl EngineSimulation {
             let frame = (now.saturating_sub(e.started_ms) / 71).min(10) as u8;
             self.state.explosions[i].frame = frame;
             if e.frame < 2 && frame >= 2 {
-                self.apply_blast(e);
+                self.apply_blast(e, hits)?;
             }
         }
+        Ok(())
     }
 
-    fn apply_blast(&mut self, e: Explosion) {
+    fn apply_blast<E>(&mut self, e: Explosion, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let area = e.bounds().expand(60);
-        let candidates = self
+        let mut candidates = self
             .colliders(true)
             .filter(|(_, r)| area.overlaps(*r))
+            .map(|(slot, _)| slot)
             .collect::<Vec<_>>();
         if candidates.is_empty() {
-            return;
+            return Ok(());
         }
         let center = Position::new((area.x1 + area.x2 - 4) / 2, (area.y1 + area.y2 - 4) / 2);
-        let mut probe = |pos: Position, flags: u8| {
-            let Some(&(slot, _)) = candidates
-                .iter()
-                .rev()
-                .find(|(slot, r)| *slot != NO_OWNER && r.overlaps(pos.rect(4, 4)))
-            else {
-                return false;
+        let mut probe = |pos: Position, flags: u8| -> Result<bool, E> {
+            let rect = pos.rect(4, 4);
+            let Some(index) = candidates.iter().rposition(|&slot| {
+                if slot == NO_OWNER {
+                    return false;
+                }
+                if let Some(player) = self.player(slot) {
+                    return player.hitbox_with(self.tunables).overlaps(rect);
+                }
+                self.state
+                    .script_obstacles
+                    .iter()
+                    .any(|o| o.slot == slot && o.bounds.overlaps(rect))
+            }) else {
+                return Ok(false);
             };
-            for _ in 0..4 {
+            let slot = candidates[index];
+            for attempt in 1..=4 {
                 self.hit(slot, e.owner_id, flags);
+                if !hits.dispatch(self)? {
+                    candidates.remove(index);
+                    return Ok(attempt == 4);
+                }
             }
-            true
+            Ok(true)
         };
-        probe(center, 0x80);
+        probe(center, 0x80)?;
         let rays = [
             (-6, 0),
             (6, 0),
@@ -288,7 +305,7 @@ impl EngineSimulation {
         for (dir, (dx, dy)) in rays.into_iter().enumerate().rev() {
             for step in 1..=15 {
                 let flags = (dir as u8 & 3) | if step <= 11 { 0x80 } else { 0 };
-                if probe(center.offset(step * dx, step * dy), flags) {
+                if probe(center.offset(step * dx, step * dy), flags)? {
                     break;
                 }
             }
@@ -299,5 +316,6 @@ impl EngineSimulation {
                 self.trigger_mine(i);
             }
         }
+        Ok(())
     }
 }

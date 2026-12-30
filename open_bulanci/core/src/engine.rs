@@ -1,4 +1,4 @@
-use crate::{FrameInputs, Position, WorldState};
+use crate::{FrameInputs, GameEvent, Position, WorldState};
 use serde::{Deserialize, Serialize};
 
 mod bots;
@@ -62,18 +62,66 @@ pub struct EngineSimulation {
     posted: Vec<(u8, ActorMessage)>,
 }
 
+struct HitDispatch<'a, E> {
+    next_event: usize,
+    callback: &'a mut dyn FnMut(&mut EngineSimulation, GameEvent) -> Result<bool, E>,
+}
+
+impl<E> HitDispatch<'_, E> {
+    fn dispatch(&mut self, sim: &mut EngineSimulation) -> Result<bool, E> {
+        let mut target_present = true;
+        let first = self.next_event;
+        while let Some(&event) = sim.state.events.get(self.next_event) {
+            self.next_event += 1;
+            match event {
+                GameEvent::Hit { victim, .. } if sim.player(victim).is_none() => {
+                    let present = (self.callback)(sim, event)?;
+                    if self.next_event == first + 1 {
+                        target_present = present;
+                    }
+                }
+                GameEvent::HitSuccess { attacker, .. } if sim.player(attacker).is_none() => {
+                    (self.callback)(sim, event)?;
+                }
+                _ => {}
+            }
+        }
+        Ok(target_present)
+    }
+}
+
 impl EngineSimulation {
-    pub fn tick(&mut self, inputs: &[Option<FrameInputs>]) -> Vec<i32> {
+    pub fn next_tick_ms(&self) -> u32 {
         let phase = self.state.tick % TICK_RATE;
         let elapsed = (phase + 1) * 1000 / TICK_RATE - phase * 1000 / TICK_RATE;
-        self.tick_with_elapsed(inputs, elapsed as u32)
+        elapsed as u32
+    }
+
+    pub fn tick(&mut self, inputs: &[Option<FrameInputs>]) -> Vec<i32> {
+        self.tick_with_elapsed(inputs, self.next_tick_ms())
     }
 
     pub fn tick_with_elapsed(&mut self, inputs: &[Option<FrameInputs>], delta_ms: u32) -> Vec<i32> {
+        let Ok(expired) = self.tick_with_hits(inputs, delta_ms, |_, _| {
+            Ok::<_, std::convert::Infallible>(true)
+        });
+        expired
+    }
+
+    pub fn tick_with_hits<E>(
+        &mut self,
+        inputs: &[Option<FrameInputs>],
+        delta_ms: u32,
+        mut callback: impl FnMut(&mut Self, GameEvent) -> Result<bool, E>,
+    ) -> Result<Vec<i32>, E> {
         self.state.events.clear();
         if self.state.round.paused || self.state.round.finished {
-            return Vec::new();
+            return Ok(Vec::new());
         }
+        let mut hits = HitDispatch {
+            next_event: 0,
+            callback: &mut callback,
+        };
         let before = self.clock_ms;
         self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;
@@ -93,6 +141,7 @@ impl EngineSimulation {
         self.update_items();
         for index in 0..self.state.players.len() {
             self.advance_weapon(index);
+            hits.dispatch(self)?;
             self.advance_walk(index);
             let player = &self.state.players[index];
             if player.is_bot() {
@@ -105,10 +154,11 @@ impl EngineSimulation {
                     .unwrap_or_default();
                 self.controls(index, input);
             }
+            hits.dispatch(self)?;
         }
         self.advance_mines();
-        self.advance_explosions();
-        self.advance_bullets();
+        self.advance_explosions(&mut hits)?;
+        self.advance_bullets(&mut hits)?;
         self.check_round(before);
         let mut expired = Vec::new();
         for timer in &mut self.state.timers {
@@ -119,7 +169,7 @@ impl EngineSimulation {
                 }
             }
         }
-        expired
+        Ok(expired)
     }
 }
 

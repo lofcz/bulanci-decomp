@@ -184,6 +184,83 @@ fn a_thin_script_wall_stops_a_swept_shot_unless_marked_fire_through() {
 }
 
 #[test]
+fn destroying_a_wall_opens_the_path_for_a_second_shot_in_the_same_tick() {
+    let mut sim = arena();
+    sim.add_player(1, 1, 200, 100);
+    sim.set_script_obstacle(999, 20, Some(Position::new(169, 90).rect(1, 40)), false);
+    for _ in 0..2 {
+        sim.spawn_shot(150, 94, RIGHT, 8, 1);
+    }
+    let mut calls = Vec::new();
+    sim.tick_with_hits(&[], 50, |sim, event| {
+        calls.push(event);
+        if matches!(event, GameEvent::Hit { victim: 20, .. }) {
+            sim.set_script_obstacle(999, 20, None, false);
+            return Ok::<_, ()>(false);
+        }
+        Ok(true)
+    })
+    .unwrap();
+    assert_eq!(
+        calls,
+        [
+            GameEvent::Hit {
+                victim: 20,
+                attacker: 8,
+                flags: RIGHT
+            },
+            GameEvent::HitSuccess {
+                attacker: 8,
+                victim: 1
+            },
+        ]
+    );
+    assert!(!sim.player(1).unwrap().is_alive);
+    assert!(sim.state.bullets.is_empty());
+}
+
+#[test]
+fn a_blast_ray_continues_if_the_wall_breaks_before_its_fourth_hit() {
+    for break_after in 1..=4 {
+        let mut sim = arena();
+        sim.add_player(1, 1, 389, 200);
+        sim.set_script_obstacle(999, 20, Some(Position::new(322, 198).rect(1, 4)), false);
+        sim.explode(Position::new(250, 158).rect(101, 84), 0);
+        let mut hits = 0;
+        sim.tick_with_hits(&[], 142, |sim, event| {
+            assert_eq!(
+                event,
+                GameEvent::Hit {
+                    victim: 20,
+                    attacker: 0,
+                    flags: 0x80 | RIGHT
+                }
+            );
+            hits += 1;
+            if hits == break_after {
+                sim.set_script_obstacle(999, 20, None, false);
+            }
+            Ok::<_, ()>(hits != break_after)
+        })
+        .unwrap();
+        assert_eq!(hits, break_after);
+        assert_eq!(sim.player(1).unwrap().is_alive, break_after == 4);
+    }
+}
+
+#[test]
+fn script_errors_stop_simulation_before_the_next_impact() {
+    let mut sim = arena();
+    sim.set_script_obstacle(999, 20, Some(Position::new(169, 90).rect(1, 40)), false);
+    for _ in 0..2 {
+        sim.spawn_shot(150, 94, RIGHT, 0, 1);
+    }
+    let result = sim.tick_with_hits(&[], 50, |_, _| Err("Hit failed"));
+    assert_eq!(result, Err("Hit failed"));
+    assert_eq!(sim.state.events.len(), 1);
+}
+
+#[test]
 fn launcher_and_explosion_apply_damage_only_on_their_markers() {
     let mut s = arena();
     s.add_player(1, 1, 300, 100);
