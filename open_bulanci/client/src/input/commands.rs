@@ -17,6 +17,21 @@ pub(crate) struct ButtonChange {
 }
 
 impl Input {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    pub(crate) fn modifier_at_press(&self, key: KeyCode, modifiers: &[KeyCode]) -> bool {
+        let after = self
+            .changes
+            .iter()
+            .position(|event| event.pressed && event.source == Source::Key(key))
+            .map_or(&[][..], |at| &self.changes[at + 1..]);
+        modifiers.iter().any(|&modifier| {
+            after
+                .iter()
+                .find(|event| event.source == Source::Key(modifier))
+                .map_or_else(|| self.down(modifier), |event| !event.pressed)
+        })
+    }
+
     pub(super) fn record_button(&mut self, source: Source, pressed: bool, cancelled: bool) {
         self.changes.push(ButtonChange {
             at: self.command_time,

@@ -85,7 +85,7 @@ impl Bounds {
         self.rotate(m)
     }
 
-    pub fn faces(self, camera: Camera) -> [Pixel; 8] {
+    fn corners(self) -> [Vec3; 8] {
         std::array::from_fn(|corner| {
             let mut xyz = std::array::from_fn(|i| {
                 if corner & (1 << i) == 0 {
@@ -99,8 +99,30 @@ impl Bounds {
                     xyz[2] = self.lo[2];
                 }
             }
-            camera.project_f32(self.rotate(xyz))
+            self.rotate(xyz)
         })
+    }
+
+    pub fn faces(self, camera: Camera) -> [Pixel; 8] {
+        self.corners().map(|p| camera.project_f32(p))
+    }
+
+    pub fn envelope(self, grid: i32) -> ([i32; 3], [i32; 3]) {
+        let corners = self.corners();
+        let lower = std::array::from_fn(|i| {
+            let step = if i == 2 { 1. } else { grid as f32 };
+            let coordinate = corners.iter().map(|p| p[i]).fold(f32::INFINITY, f32::min);
+            ((coordinate / step + 0.0001).floor() * step) as i32
+        });
+        let upper = std::array::from_fn(|i| {
+            let step = if i == 2 { 1. } else { grid as f32 };
+            let coordinate = corners
+                .iter()
+                .map(|p| p[i])
+                .fold(f32::NEG_INFINITY, f32::max);
+            (((coordinate / step - 0.0001).ceil() * step) as i32).max(lower[i] + step as i32)
+        });
+        (lower, upper)
     }
 
     pub fn hit(self, ray: Ray) -> Option<f32> {
@@ -300,7 +322,7 @@ impl View {
         for &(id, b) in doc.marks.iter().rev() {
             if b.lo == b.hi {
                 let d = dist(self.camera.project_f32(b.lo), p);
-                if (self.marker(id) || id.0 == Kind::Light) && d < 10. {
+                if (self.marker(id) || doc.selected.contains(&id)) && d < 10. {
                     hits.push((id, f32::MAX, -d));
                 }
             } else if let Some(depth) = b.hit(ray) {

@@ -124,6 +124,11 @@ impl Editor {
                 draw_marker(c, f, cam.project_f32(b.lo), id, doc);
             }
         }
+        for issue in &doc.issues {
+            if let Some((_, b)) = doc.marks.iter().find(|(id, _)| *id == issue.target) {
+                draw_box(c, cam, *b, RED);
+            }
+        }
         let delta = if let Some(Drag::Shift { start, vertical }) = self.drag {
             self.translation(start, vertical)
         } else {

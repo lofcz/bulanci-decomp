@@ -1,4 +1,5 @@
-use super::document::{list, unbind, Id, Kind};
+use super::audit::CELL;
+use super::document::{insert, list, unbind, Id, Kind};
 use super::view::{dist, snap, Bounds, Pixel, Vec3};
 use super::{Editor, Tab};
 use anyhow::{ensure, Context, Result};
@@ -122,8 +123,8 @@ impl Editor {
         }
         if matches!(self.tool, Tool::Block | Tool::Deck | Tool::Ramp) {
             for axis in 0..2 {
-                b.lo[axis] = snap(b.lo[axis], 32);
-                b.hi[axis] = snap(b.hi[axis], 32).max(b.lo[axis] + 32.);
+                b.lo[axis] = snap(b.lo[axis], CELL);
+                b.hi[axis] = snap(b.hi[axis], CELL).max(b.lo[axis] + CELL as f32);
             }
         }
         b.hi[2] += size[2];
@@ -214,6 +215,44 @@ impl Editor {
         })
     }
 
+    pub(super) fn collider(&mut self, kind: Kind) -> Result<()> {
+        let id = self.doc.active().context("Select artwork")?;
+        ensure!(
+            matches!(id.0, Kind::Mesh | Kind::Cutout) && id.owner(&self.doc.source).is_none(),
+            "Select an unlinked mesh or sprite"
+        );
+        ensure!(
+            matches!(kind, Kind::Solid | Kind::Part),
+            "Choose a solid or a breakable"
+        );
+        self.doc.edit("Fit collision", |level, selected| {
+            let grid = if kind == Kind::Solid { CELL } else { 1 };
+            let (mut lo, mut hi) = id.bounds(level).envelope(grid);
+            for (i, key) in ["width", "height"].into_iter().enumerate() {
+                lo[i] = lo[i].max(0);
+                hi[i] = hi[i].min(level[key].as_i64().unwrap_or_default() as i32);
+            }
+            lo[2] = lo[2].max(0);
+            let material = &level["ground"];
+            let value = if kind == Kind::Part {
+                let tag = id.value(level)["mesh"]
+                    .as_str()
+                    .unwrap_or_else(|| id.0.label());
+                json!({"min":lo,"max":hi,"material":material,"mesh":"","tag":tag})
+            } else {
+                json!([lo, hi, "Flat", material])
+            };
+            let owner = insert(level, kind, value)?;
+            let art = &mut level.pointer_mut(id.0.path()).context("Missing artwork")?[id.1];
+            art[kind.bind().unwrap()] = json!(owner.1);
+            if id.0 == Kind::Mesh && kind == Kind::Solid {
+                art["replace"] = json!(true);
+            }
+            *selected = vec![owner];
+            Ok(())
+        })
+    }
+
     pub(super) fn bind(&mut self, link: bool) -> Result<()> {
         let id = self.doc.active().context("Select a mesh")?;
         self.doc.edit("Link art", |level, selected| {
@@ -247,7 +286,7 @@ impl Editor {
 
     pub(super) fn horizontal_grid(&self) -> i32 {
         if self.doc.selected.iter().any(|id| id.0 == Kind::Solid) {
-            self.view.grid.max(32)
+            self.view.grid.max(CELL)
         } else {
             self.view.grid
         }
@@ -276,24 +315,17 @@ impl Editor {
 
     pub(super) fn pick(&mut self, at: Pixel, append: bool, vertical: bool) {
         if let Some(id) = self.view.pick(&self.doc, at) {
-            let owner = id.owner(&self.doc.source);
-            let id = if self.doc.active() == Some(id) {
-                id
-            } else if self.doc.selected.contains(&owner.unwrap_or(id)) {
-                owner.unwrap_or(id)
-            } else {
-                id
-            };
+            let group = id.group(&self.doc.source);
             let selected = &mut self.doc.selected;
             if append && selected.contains(&id) {
-                selected.retain(|v| *v != id);
+                selected.retain(|v| !group.contains(v));
                 return;
             }
-            if !append && !selected.contains(&id) {
+            if !append && !group.iter().any(|member| selected.contains(member)) {
                 selected.clear();
             }
-            selected.retain(|v| *v != id);
-            selected.push(id);
+            selected.retain(|v| !group.contains(v));
+            selected.extend(group);
             self.reset();
             self.drag = Some(Drag::Shift {
                 start: at,

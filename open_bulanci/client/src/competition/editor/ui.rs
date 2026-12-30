@@ -86,7 +86,7 @@ impl Button {
     fn draw(&self, c: &mut Canvas, f: &Font, mouse: Pixel) {
         let [x, y, w, h] = self.rect;
         let over = self.enabled && contains(self.rect, mouse);
-        let danger = matches!(self.cmd, Cmd::Delete | Cmd::Confirm);
+        let danger = matches!(self.cmd, Cmd::Delete | Cmd::Confirm | Cmd::Locate);
         let primary = matches!(self.cmd, Cmd::Play | Cmd::Accept | Cmd::Confirm);
         let tab = matches!(self.cmd, Cmd::Tab(_));
         let color = if !self.enabled {
@@ -350,6 +350,20 @@ impl Editor {
             b.push(Button::new([x, 534, w, 28], label, cmd, tip).active(active));
         }
         self.panel_buttons(&mut b);
+        let count = self.doc.issues.len();
+        if count > 0 {
+            let label = if count == 1 {
+                "1 issue".to_owned()
+            } else {
+                format!("{count} issues")
+            };
+            b.push(Button::new(
+                [591, 575, 204, 22],
+                format!("{label}    /    Locate"),
+                Cmd::Locate,
+                "Find the next blocked marker or invalid block",
+            ));
+        }
         b
     }
 

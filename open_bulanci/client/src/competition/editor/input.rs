@@ -6,21 +6,25 @@ use crate::input::Input;
 use crate::menus::LineEdit;
 use anyhow::{Context, Result};
 use bulanci_core::arena::Settings;
-use winit::keyboard::KeyCode::*;
+use winit::keyboard::{KeyCode, KeyCode::*};
 
-fn modifier(input: &Input, keys: &[winit::keyboard::KeyCode]) -> bool {
+const SHIFT: &[KeyCode] = &[ShiftLeft, ShiftRight];
+const CONTROL: &[KeyCode] = &[ControlLeft, ControlRight, SuperLeft, SuperRight];
+const ALT: &[KeyCode] = &[AltLeft, AltRight];
+
+fn modifier(input: &Input, keys: &[KeyCode]) -> bool {
     keys.iter()
         .any(|&key| input.down(key) || input.just_pressed(key))
 }
 
 fn shift(input: &Input) -> bool {
-    modifier(input, &[ShiftLeft, ShiftRight])
+    modifier(input, SHIFT)
 }
 fn control(input: &Input) -> bool {
-    modifier(input, &[ControlLeft, ControlRight, SuperLeft, SuperRight])
+    modifier(input, CONTROL)
 }
 fn alt(input: &Input) -> bool {
-    modifier(input, &[AltLeft, AltRight])
+    modifier(input, ALT)
 }
 
 impl Editor {
@@ -134,6 +138,20 @@ impl Editor {
                 self.tool = Tool::Mesh;
             }
             Cmd::Property(i, d) => self.modify(i, d, None)?,
+            Cmd::Locate => {
+                let issues = &self.doc.issues;
+                let index = issues
+                    .iter()
+                    .position(|issue| Some(issue.target) == self.doc.active())
+                    .map_or(0, |i| (i + 1) % issues.len());
+                if let Some(issue) = issues.get(index).cloned() {
+                    if self.doc.sliced {
+                        self.doc.change_layer(0, true)?;
+                    }
+                    self.select(issue.target, false);
+                    self.announce(issue.message, true);
+                }
+            }
             Cmd::Scroll(d) => self.scroll_panel(d),
             Cmd::Map => {
                 self.doc.selected.clear();
@@ -150,6 +168,7 @@ impl Editor {
                 self.scroll = 0;
             }
             Cmd::Attach => self.bind(true)?,
+            Cmd::Collider(kind) => self.collider(kind)?,
             Cmd::Unlink => self.bind(false)?,
             Cmd::Owner => {
                 if let Some(owner) = self.doc.active().and_then(|id| id.owner(&self.doc.source)) {
@@ -178,16 +197,28 @@ impl Editor {
         if self.drag.is_some() {
             return Ok(None);
         }
-        let cmd = if control(input) {
-            match () {
-                _ if key(KeyS) && shift(input) => Cmd::SaveAs,
-                _ if key(KeyS) => Cmd::Save,
-                _ if key(KeyO) => Cmd::Open,
-                _ if key(KeyN) => Cmd::New,
-                _ if key(KeyB) => Cmd::Compile,
-                _ if key(KeyD) => Cmd::Clone,
-                _ if key(KeyY) || key(KeyZ) && shift(input) => Cmd::Redo,
-                _ if key(KeyZ) => Cmd::Undo,
+        let first = input
+            .pressed
+            .iter()
+            .copied()
+            .find(|k| !CONTROL.contains(k) && !SHIFT.contains(k) && !ALT.contains(k));
+        let held = |keys| {
+            first.map_or_else(
+                || modifier(input, keys),
+                |code| input.modifier_at_press(code, keys),
+            )
+        };
+        let cmd = if held(CONTROL) {
+            match first {
+                Some(KeyS) if held(SHIFT) => Cmd::SaveAs,
+                Some(KeyS) => Cmd::Save,
+                Some(KeyO) => Cmd::Open,
+                Some(KeyN) => Cmd::New,
+                Some(KeyB) => Cmd::Compile,
+                Some(KeyD) => Cmd::Clone,
+                Some(KeyZ) if held(SHIFT) => Cmd::Redo,
+                Some(KeyY) => Cmd::Redo,
+                Some(KeyZ) => Cmd::Undo,
                 _ => return Ok(None),
             }
         } else {
@@ -208,14 +239,14 @@ impl Editor {
             let arrow = |a, b| i32::from(key(a)) - i32::from(key(b));
             let (x, y) = (arrow(ArrowRight, ArrowLeft), arrow(ArrowDown, ArrowUp));
             if x != 0 || y != 0 {
-                let step = if shift(input) {
+                let step = if held(SHIFT) {
                     self.view.grid
                 } else {
                     self.horizontal_grid()
                 } as f32;
                 if self.doc.selected.is_empty() {
                     self.view.pan([0., 0.], [-32. * x as f32, -32. * y as f32]);
-                } else if shift(input) {
+                } else if held(SHIFT) {
                     self.doc.translate([0., 0., (x - y) as f32 * step])?;
                 } else {
                     self.doc.translate([x as f32 * step, y as f32 * step, 0.])?;

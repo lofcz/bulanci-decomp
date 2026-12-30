@@ -61,6 +61,12 @@ fn every_template_opens_without_changing_map_data() -> Result<()> {
         let mut editor = Editor::open(&dir.0, index)?;
         let model = Map::get(index);
         let doc = &editor.doc;
+        assert!(
+            doc.issues.is_empty(),
+            "{} has {} issues",
+            doc.map.name,
+            doc.issues.len()
+        );
         assert_eq!(doc.source, Map::source(index));
         assert_eq!(doc.map.solids, model.solids);
         assert_eq!(doc.map.scenery, model.scenery);
@@ -149,7 +155,8 @@ fn linked_art_and_walkable_indices_survive_moves_deletion_and_undo() -> Result<(
     doc.selected = vec![Id(Kind::Solid, 0)];
     doc.duplicate(128)?;
     assert_eq!(doc.source["scenery"][1]["solid"], 1);
-    assert_eq!(doc.source["scenery"][1]["origin"][0], 848.);
+    let copy_x = doc.source["solids"][1][0][0].as_i64().unwrap() as f64;
+    assert_eq!(doc.source["scenery"][1]["origin"][0], copy_x + 48.);
     let state = doc.source.clone();
     doc.delete()?;
     assert_eq!(doc.map.scenery.len(), 1);
@@ -197,6 +204,181 @@ fn mouse_tools_inspector_and_shortcuts_round_trip() -> Result<()> {
 }
 
 #[test]
+fn diagnose_blocked_markers_and_overlaps_without_losing_a_draft() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    let doc = &mut editor.doc;
+    let spawn = doc.map.spawns[0][0];
+    let x = spawn.x.div_euclid(32) * 32;
+    let y = spawn.y.div_euclid(32) * 32;
+    let block = json!([[x, y, 0], [x + 32, y + 32, 64], "Flat", "Brick"]);
+    doc.put(Kind::Solid, block.clone(), false)?;
+    assert!(doc
+        .issues
+        .iter()
+        .any(|issue| issue.target == Id(Kind::Blue, 0)));
+    doc.put(Kind::Solid, block, false)?;
+    assert!(doc
+        .issues
+        .iter()
+        .any(|issue| issue.message.contains("overlaps")));
+    doc.undo(false)?;
+    doc.duplicate(32)?;
+    assert!(!doc
+        .issues
+        .iter()
+        .any(|issue| issue.message.contains("overlaps")));
+    doc.undo(false)?;
+    doc.undo(false)?;
+    assert!(doc.issues.is_empty());
+    assert!(doc.dirty);
+    editor.project.save(doc)?;
+    assert!(!doc.dirty);
+    doc.undo(true)?;
+    assert!(doc.dirty);
+    doc.undo(false)?;
+    assert!(!doc.dirty);
+    Ok(())
+}
+
+fn field(editor: &Editor, label: &str) -> usize {
+    editor
+        .rows()
+        .iter()
+        .position(|row| row.label == label)
+        .expect("property")
+}
+
+#[test]
+fn fitting_collision_keeps_rotated_pack_art_linked_to_the_object() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    editor.tool = Tool::Mesh;
+    let draft = editor.draft([576., 608., 0.], CENTER)?;
+    editor.doc.put(draft.kind, draft.value, false)?;
+    editor.modify(field(&editor, "Yaw"), 0, Some("37"))?;
+    let art = editor.doc.active().unwrap();
+    let (lo, hi) = art.bounds(&editor.doc.source).envelope(1);
+    editor.collider(Kind::Solid)?;
+    let solid = editor.doc.active().unwrap();
+    assert_eq!(art.owner(&editor.doc.source), Some(solid));
+    assert!(editor.doc.map.scenery[0].replace);
+    let b = solid.bounds(&editor.doc.source);
+    for i in 0..3 {
+        assert!(b.lo[i] <= lo[i] as f32 && b.hi[i] >= hi[i] as f32);
+    }
+    editor.doc.undo(false)?;
+    editor.collider(Kind::Part)?;
+    assert_eq!(art.owner(&editor.doc.source), Some(Id(Kind::Part, 0)));
+    editor.doc.delete()?;
+    assert!(editor.doc.map.scenery.is_empty());
+    editor.doc.undo(false)?;
+    assert_eq!(editor.doc.map.scenery[0].part, Some(0));
+    Ok(())
+}
+
+#[test]
+fn multi_block_sprites_keep_their_full_shape_across_edits() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut doc = dir.blank()?.doc;
+    let atlas = (0..Map::count())
+        .map(Map::get)
+        .find(|m| !m.atlas.is_empty())
+        .unwrap()
+        .atlas
+        .clone();
+    doc.edit("Set sprite", |source, _| {
+        source["atlas"] = json!(atlas);
+        source["solids"] = json!([
+            [[128, 128, 0], [160, 160, 40], "Flat", "Brick"],
+            [[160, 128, 0], [192, 160, 40], "Flat", "Brick"]
+        ]);
+        source["cutouts"] =
+            json!([{"origin":[160.,144.,0.],"size":[64.,48.],"uv":[0.,0.,1.,1.],"solids":[0,1]}]);
+        Ok(())
+    })?;
+    doc.selected = Id(Kind::Cutout, 0).group(&doc.source);
+    doc.translate([32., 32., 0.])?;
+    assert_eq!(doc.map.cutouts[0].origin, [192., 176., 0.]);
+    assert_eq!(doc.map.solids[1].min.x, 192);
+    doc.duplicate(96)?;
+    assert_eq!(doc.map.cutouts[1].solids, [2, 3]);
+    assert_eq!(doc.map.cutouts[1].origin[0], doc.map.solids[3].min.x as f32);
+    doc.selected = Id(Kind::Cutout, 0).group(&doc.source);
+    doc.delete()?;
+    assert_eq!(doc.map.cutouts.len(), 1);
+    assert_eq!(doc.map.cutouts[0].solids, [0, 1]);
+    Ok(())
+}
+
+#[test]
+fn invalid_sources_never_replace_the_last_drawable_map() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let initial = editor.doc.revision;
+    for (path, value) in [
+        ("/surfaces/0/density", json!(0)),
+        ("/surfaces/0/penetration", json!(301)),
+        ("/solids/0/1/0", json!(-1)),
+        ("/scenery/0/mesh", json!("missing/preview_model")),
+        ("/scenery/0/solid", json!(65535)),
+        ("/brushes/0", json!({"shape":"runner","solid":65535})),
+        ("/ground_texture", json!("not_in_pack.png")),
+    ] {
+        assert!(
+            editor
+                .doc
+                .edit("Change", |level, _| {
+                    *level.pointer_mut(path).expect("editable property") = value;
+                    Ok(())
+                })
+                .is_err(),
+            "{path}"
+        );
+        assert_eq!(editor.doc.revision, initial);
+        assert!(!editor.doc.can_step(false));
+    }
+    Ok(())
+}
+
+#[test]
+fn new_camera_light_links_and_manual_mass_survive_pack_preview() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    editor.view.orbit(0.8, 0.07);
+    editor.view.focus([832., 544., 24.], 0.72);
+    let at = field(&editor, "Lobby");
+    editor.modify(at, 0, None)?;
+    editor.view.fit(&editor.doc);
+    editor.modify(field(&editor, "Camera"), 0, None)?;
+    assert!(dist(editor.view.camera.project_f32([832., 544., 24.]), CENTER) < 0.001);
+    let color = [255, 225, 164];
+    for x in [288, 896] {
+        editor
+            .doc
+            .put(Kind::Light, json!([[x, 256, 80], 256, color]), false)?;
+    }
+    editor.modify(field(&editor, "Pulse"), 0, None)?;
+    editor.doc.duplicate(32)?;
+    assert_eq!(editor.doc.map.interactions.pulses.len(), 2);
+    editor.doc.selected = vec![Id(Kind::Light, 0)];
+    editor.doc.delete()?;
+    assert_eq!(editor.doc.map.interactions.pulses[0].light, 0);
+    assert_eq!(editor.doc.map.interactions.pulses[1].light, 1);
+    editor.doc.put(Kind::Part,json!({"min":[288,704,0],"max":[320,736,32],"tag":"parcel","material":"Timber","mesh":editor.meshes[0]}),false)?;
+    editor.modify(field(&editor, "Mass (g)"), 0, Some("125000"))?;
+    assert_eq!(editor.doc.map.parts[0].mass_grams, 125000);
+    editor.project.save(&mut editor.doc)?;
+    let again = Editor::open(&editor.project.path, 0)?;
+    assert_eq!(again.doc.source, editor.doc.source);
+    assert_eq!(
+        again.doc.map.interactions.pulses,
+        editor.doc.map.interactions.pulses
+    );
+    Ok(())
+}
+
+#[test]
 fn keyboard_chords_survive_press_and_release_between_two_frames() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;
@@ -207,6 +389,38 @@ fn keyboard_chords_survive_press_and_release_between_two_frames() -> Result<()> 
     input.key(KeyCode::ControlLeft, false);
     editor.refresh(&input, Duration::from_millis(32))?;
     assert!(editor.project.path.is_file());
+    input.reset();
+    input.key(KeyCode::ControlLeft, true);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    input.reset();
+    input.key(KeyCode::KeyN, true);
+    input.key(KeyCode::KeyN, false);
+    input.key(KeyCode::ControlLeft, false);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert_eq!(editor.doc.map.name, "Untitled");
+    let grid = editor.view.grid;
+    input.reset();
+    input.key(KeyCode::ControlLeft, true);
+    input.key(KeyCode::ControlLeft, false);
+    input.key(KeyCode::KeyN, true);
+    input.key(KeyCode::KeyN, false);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert!(editor.modal.is_none());
+    assert_ne!(grid, editor.view.grid);
+    input.reset();
+    input.key(KeyCode::SuperLeft, true);
+    input.key(KeyCode::ShiftRight, true);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    input.reset();
+    input.key(KeyCode::KeyS, true);
+    input.key(KeyCode::KeyS, false);
+    input.key(KeyCode::ShiftRight, false);
+    input.key(KeyCode::SuperLeft, false);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert!(matches!(
+        editor.modal,
+        Some(Modal::Edit { field: None, .. })
+    ));
     Ok(())
 }
 

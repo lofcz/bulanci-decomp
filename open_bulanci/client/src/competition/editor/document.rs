@@ -1,3 +1,4 @@
+use super::audit;
 use super::view::{Bounds, Vec3};
 use anyhow::{ensure, Context, Result};
 use bulanci_core::arena::{map::Map, scenery};
@@ -12,7 +13,6 @@ pub(super) enum Kind {
     Mesh,
     Cutout,
     Light,
-    Prop,
     Site,
     Flag,
     Blue,
@@ -22,13 +22,12 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 11] = [
         Self::Solid,
         Self::Part,
         Self::Mesh,
         Self::Cutout,
         Self::Light,
-        Self::Prop,
         Self::Site,
         Self::Flag,
         Self::Blue,
@@ -42,7 +41,6 @@ impl Kind {
             Self::Solid => "/solids",
             Self::Mesh => "/scenery",
             Self::Cutout => "/cutouts",
-            Self::Prop => "/props",
             Self::Light => "/lights",
             Self::Part => "/parts",
             Self::Site => "/sites",
@@ -59,7 +57,6 @@ impl Kind {
             Self::Solid => "Brush",
             Self::Mesh => "Mesh",
             Self::Cutout => "Sprite",
-            Self::Prop => "Decoration",
             Self::Light => "Light",
             Self::Part => "Breakable",
             Self::Site => "Bomb site",
@@ -82,7 +79,7 @@ impl Kind {
         match self {
             Self::Mesh | Self::Cutout => "/origin",
             Self::Part => "/min",
-            Self::Prop | Self::Light | Self::Solid => "/0",
+            Self::Light | Self::Solid => "/0",
             _ => "",
         }
     }
@@ -92,6 +89,11 @@ impl Kind {
     }
 
     fn items(self, level: &mut Value) -> Result<&mut Vec<Value>> {
+        if matches!(self, Self::Mesh | Self::Part | Self::Cutout)
+            && level.pointer(self.path()).is_none()
+        {
+            level[&self.path()[1..]] = json!([]);
+        }
         level
             .pointer_mut(self.path())
             .and_then(Value::as_array_mut)
@@ -144,7 +146,6 @@ impl Id {
                 v[3].as_str().unwrap_or(""),
                 if v[2] == "Flat" { "block" } else { "ramp" }
             ),
-            Kind::Prop => format!("{}  {id}", v[1].as_str().unwrap_or("Prop")),
             Kind::Part => format!("{}  {id}", v["tag"].as_str().unwrap_or("Breakable")),
             kind => format!("{}  {id}", kind.label()),
         }
@@ -181,6 +182,23 @@ impl Id {
             })
     }
 
+    pub fn group(self, source: &Value) -> Vec<Id> {
+        let mut ids = Vec::new();
+        if let Some(owner) = self.owner(source) {
+            ids.push(owner);
+        }
+        if self.0 == Kind::Cutout {
+            for entry in list(self.value(source), "/solids").iter().filter_map(index) {
+                let id = Id(Kind::Solid, entry);
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+        ids.push(self);
+        ids
+    }
+
     pub fn bounds(self, source: &Value) -> Bounds {
         let v = self.value(source);
         let p = self.position(source);
@@ -213,11 +231,6 @@ impl Id {
                 b.tilt = v["tilt"].as_f64().unwrap_or_default() as f32;
                 b.lo = [p[0] - w * 0.5, p[1] - 1., p[2]];
                 b.hi = [p[0] + w * 0.5, p[1] + 1., p[2] + h];
-            }
-            Kind::Prop => {
-                let side = v[2].as_f64().unwrap_or(32.) as f32;
-                b.lo = [p[0] - side * 0.5, p[1] - side * 0.5, p[2]];
-                b.hi = [p[0] + side * 0.5, p[1] + side * 0.5, p[2] + side];
             }
             _ => {}
         }
@@ -257,7 +270,7 @@ impl Id {
         }
         if let Some(key) = self.0.bind() {
             for path in ["scenery", "cutouts", "brushes"] {
-                if let Some(meshes) = level[path].as_array_mut() {
+                if let Some(meshes) = level.get_mut(path).and_then(Value::as_array_mut) {
                     for mesh in meshes
                         .iter_mut()
                         .filter(|m| binding(m, key) == Some(self.1))
@@ -270,7 +283,11 @@ impl Id {
         Ok(())
     }
 
-    fn duplicate(self, level: &mut Value) -> Result<Self> {
+    fn duplicate(
+        self,
+        level: &mut Value,
+        copy_solid: impl Fn(usize) -> Option<usize>,
+    ) -> Result<Self> {
         ensure!(!self.0.fixed(), "This marker is required once per slot");
         let v = self.value(level).clone();
         let other = insert(level, self.0, v)?;
@@ -281,13 +298,28 @@ impl Id {
                 .push(json!(other.1));
         }
         if let Some(key) = self.0.bind() {
-            for path in ["scenery", "cutouts", "brushes"] {
-                if let Some(meshes) = level[path].as_array_mut() {
+            for path in ["/scenery", "/cutouts", "/brushes", "/interactions/pulses"] {
+                if let Some(meshes) = level.pointer_mut(path).and_then(Value::as_array_mut) {
                     for i in 0..meshes.len() {
                         if binding(&meshes[i], key) == Some(self.1) {
                             let mut copy = meshes[i].clone();
-                            unbind(&mut copy);
-                            copy[key] = json!(other.1);
+                            if key == "solid" {
+                                if let Some(ids) =
+                                    copy.get_mut("solids").and_then(Value::as_array_mut)
+                                {
+                                    ids.retain_mut(|old| {
+                                        if let Some(new) = index(old).and_then(&copy_solid) {
+                                            *old = json!(new);
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    });
+                                }
+                            }
+                            if index(&copy[key]).is_some() {
+                                copy[key] = json!(other.1);
+                            }
                             meshes.push(copy);
                         }
                     }
@@ -317,8 +349,8 @@ pub(super) fn unbind(v: &mut Value) {
 }
 
 fn remap_art(level: &mut Value, key: &str, remap: impl Fn(&mut Value) -> bool + Copy) {
-    for path in ["scenery", "cutouts", "brushes"] {
-        if let Some(rows) = level[path].as_array_mut() {
+    for path in ["/scenery", "/cutouts", "/brushes", "/interactions/pulses"] {
+        if let Some(rows) = level.pointer_mut(path).and_then(Value::as_array_mut) {
             rows.retain_mut(|m| {
                 let linked = binding(m, key).is_some();
                 if let Some(entry) = m.get_mut(key) {
@@ -367,7 +399,7 @@ pub(super) fn resize(level: &mut Value, id: Id, axis: usize, extent: f32) -> Res
     end[axis] = json!((at + extent).round() as i32);
     let key = id.0.bind().context("No block selected")?;
     for path in ["scenery", "cutouts", "brushes"] {
-        if let Some(rows) = level[path].as_array_mut() {
+        if let Some(rows) = level.get_mut(path).and_then(Value::as_array_mut) {
             for row in rows.iter_mut().filter(|m| binding(m, key) == Some(id.1)) {
                 for_point(row, |p| {
                     p[axis] = json!(at + (vector(p)[axis] - at) * factor);
@@ -439,7 +471,6 @@ fn visible_source(level: &Value, ceiling: i32) -> Value {
         Kind::Solid,
         Kind::Light,
         Kind::Part,
-        Kind::Prop,
         Kind::Mesh,
         Kind::Cutout,
     ] {
@@ -515,31 +546,42 @@ pub(super) struct Document {
     pub selected: Vec<Id>,
     pub map: Arc<Map>,
     pub marks: Vec<(Id, Bounds)>,
+    pub issues: Vec<audit::Issue>,
     pub revision: u64,
     pub layers: Vec<i32>,
     pub floor: i32,
     pub sliced: bool,
     pub dirty: bool,
-    saved: Vec<u8>,
+    saved: Option<Vec<u8>>,
     past: History,
     future: History,
 }
 
 fn check_source(level: &Value) -> Result<()> {
-    for k in [Kind::Solid, Kind::Part] {
-        for (i, _) in k.list(level).iter().enumerate() {
-            let b = Id(k, i).bounds(level);
+    for k in [Kind::Mesh, Kind::Part] {
+        for item in k.list(level) {
+            if let Some(name) = item["mesh"].as_str().filter(|name| !name.is_empty()) {
+                ensure!(
+                    scenery::mesh(name).is_some(),
+                    "Pack has no mesh named {name}"
+                );
+            }
+        }
+    }
+    for k in ["atlas", "ground_texture"] {
+        if let Some(name) = level[k].as_str().filter(|name| !name.is_empty()) {
+            let bytes = bulanci_core::arena::content::read(name)
+                .with_context(|| format!("Pack has no image at {name}"))?;
             ensure!(
-                (0..3).all(|a| b.lo[a] < b.hi[a]),
-                "{} {} needs a positive size",
-                k.label(),
-                i + 1
+                bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+                "Expected a PNG at {name}"
             );
         }
     }
     ensure!(
-        Kind::Light.list(level).len() <= 64,
-        "A map can have up to 64 lights"
+        Kind::Cutout.list(level).is_empty()
+            || level["atlas"].as_str().is_some_and(|s| !s.is_empty()),
+        "Sprites require an atlas"
     );
     Ok(())
 }
@@ -566,8 +608,9 @@ impl Document {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
         let mut doc = Self {
+            issues: audit::inspect(&map, &source),
             layers: heights(&source),
-            saved: serde_json::to_vec(&source)?,
+            saved: Some(serde_json::to_vec(&source)?),
             source,
             selected: vec![],
             map,
@@ -583,8 +626,15 @@ impl Document {
         Ok(doc)
     }
 
+    pub fn unsaved(source: Value) -> Result<Self> {
+        let mut doc = Self::open(source)?;
+        doc.saved = None;
+        doc.dirty = true;
+        Ok(doc)
+    }
+
     pub fn saved(&mut self) -> Result<()> {
-        self.saved = serde_json::to_vec(&self.source)?;
+        self.saved = Some(serde_json::to_vec(&self.source)?);
         self.dirty = false;
         Ok(())
     }
@@ -654,6 +704,7 @@ impl Document {
     fn install(&mut self, source: Value, selected: Vec<Id>) -> Result<()> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
+        let issues = audit::inspect(&map, &source);
         let levels = heights(&source);
         let floor = levels
             .iter()
@@ -674,12 +725,16 @@ impl Document {
         } else {
             map
         };
-        self.dirty = serde_json::to_vec(&source)? != self.saved;
+        self.dirty = match &self.saved {
+            Some(saved) => *saved != serde_json::to_vec(&source)?,
+            None => true,
+        };
         self.source = source;
         self.selected = selected;
         self.floor = floor;
         self.layers = levels;
         self.map = shown;
+        self.issues = issues;
         self.refresh();
         Ok(())
     }
@@ -754,13 +809,22 @@ impl Document {
     pub fn duplicate(&mut self, offset: i32) -> Result<()> {
         self.edit("Duplicate", |level, selected| {
             let original = roots(level, selected);
+            let delta = audit::clone_offset(level, &original, offset)?;
+            let base = Kind::Solid.list(level).len();
+            let solids: Vec<_> = original
+                .iter()
+                .filter(|id| id.0 == Kind::Solid)
+                .map(|id| id.1)
+                .collect();
             selected.clear();
             for id in original {
-                let copy = id.duplicate(level)?;
+                let copy = id.duplicate(level, |i| {
+                    solids.iter().position(|&old| old == i).map(|n| base + n)
+                })?;
                 if matches!(copy.0, Kind::Mesh | Kind::Cutout) {
                     unbind(&mut copy.0.items(level)?[copy.1]);
                 }
-                copy.translate(level, [offset as f32, offset as f32, 0.])?;
+                copy.translate(level, delta)?;
                 selected.push(copy);
             }
             Ok(())

@@ -93,6 +93,9 @@ fn copy_source(doc: &Document, stem: &str) -> Result<Value> {
     if doc.map.id < count && doc.map.name == Map::get(doc.map.id).name {
         source["name"] = json!(stem.replace(['-', '_'], " "));
     }
+    if doc.map.id < count && doc.map.short_name == Map::get(doc.map.id).short_name {
+        source["short_name"] = json!("");
+    }
     Ok(source)
 }
 
@@ -230,7 +233,13 @@ impl Project {
         ] {
             source[key] = json!([]);
         }
-        for key in ["atlas", "ground_texture", "interactions"] {
+        for key in [
+            "atlas",
+            "ground_texture",
+            "interactions",
+            "short_name",
+            "preview",
+        ] {
             source.as_object_mut().unwrap().remove(key);
         }
         for path in [
@@ -247,8 +256,7 @@ impl Project {
                 }
             }
         }
-        let mut doc = Document::open(source)?;
-        doc.dirty = true;
+        let doc = Document::unsaved(source)?;
         Ok((
             Project {
                 path,

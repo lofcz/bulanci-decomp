@@ -1,3 +1,4 @@
+mod audit;
 mod document;
 mod input;
 mod project;
@@ -93,9 +94,11 @@ enum Cmd {
     Scroll(i32),
     Unlink,
     Attach,
+    Collider(document::Kind),
     Owner,
     Filter(i32),
     Map,
+    Locate,
 }
 
 pub(super) struct Editor {

@@ -8,12 +8,16 @@ enum Field {
     Position(usize),
     Size(usize),
     Number(String, f32),
+    Mass(String),
     Angle(String),
     Text(String),
     Choice(String, Vec<String>),
     Toggle(String),
     Walkable,
     Play,
+    Pulse(usize),
+    SetView,
+    RecallView,
     Heading,
 }
 
@@ -77,7 +81,13 @@ impl Row {
     pub fn arrows(&self) -> bool {
         !matches!(
             self.field,
-            Field::Text(_) | Field::Walkable | Field::Toggle(_) | Field::Heading
+            Field::Text(_)
+                | Field::Walkable
+                | Field::Toggle(_)
+                | Field::Pulse(_)
+                | Field::SetView
+                | Field::RecallView
+                | Field::Heading
         )
     }
     pub fn editable(&self) -> bool {
@@ -87,6 +97,7 @@ impl Row {
                 | Field::Size(_)
                 | Field::Text(_)
                 | Field::Number(_, _)
+                | Field::Mass(_)
                 | Field::Angle(_)
         )
     }
@@ -182,6 +193,12 @@ impl Editor {
                         path("health"),
                         5.,
                     ));
+                    let grams = v["mass_grams"].as_u64().unwrap_or_default();
+                    rows.push(Row::new(
+                        "Mass (g)",
+                        grams.to_string(),
+                        Field::Mass(path("mass_grams")),
+                    ));
                     let mut choices = vec![String::new()];
                     choices.extend(names(&self.meshes));
                     rows.push(Row::choice("Mesh", path("mesh"), src, choices));
@@ -231,6 +248,11 @@ impl Editor {
                                 ));
                             }
                         } else {
+                            rows.push(Row::toggle(
+                                "Shadow",
+                                v["cast_shadow"].as_bool().unwrap_or(true),
+                                Field::Toggle(path("cast_shadow")),
+                            ));
                             for (i, label) in
                                 ["U min", "V min", "U max", "V max"].into_iter().enumerate()
                             {
@@ -242,15 +264,27 @@ impl Editor {
                     Kind::Light => {
                         rows.push(Row::numeric("Radius", num(&path("1"), 1.), path("1"), grid));
                         rows.extend(color("2"));
-                    }
-                    Kind::Prop => {
-                        rows.push(Row::numeric("Size", num(&path("2"), 1.), path("2"), 1.))
+                        let pulse = list(src, "/interactions/pulses")
+                            .iter()
+                            .position(|p| p["light"] == id.1);
+                        rows.push(Row::toggle("Pulse", pulse.is_some(), Field::Pulse(id.1)));
+                        if let Some(i) = pulse {
+                            for (key, label) in [
+                                ("period", "Period"),
+                                ("phase", "Phase"),
+                                ("minimum", "Floor %"),
+                            ] {
+                                let path = format!("/interactions/pulses/{i}/{key}");
+                                rows.push(Row::numeric(label, num(&path, 0.), path, 1.));
+                            }
+                        }
                     }
                     _ => {}
                 }
             }
         } else {
             rows.push(Row::text("Name", "/name".into(), src));
+            rows.push(Row::text("Title", "/short_name".into(), src));
             let mode = match self.mode {
                 Mode::Tdm => "TDM",
                 Mode::Ctf => "CTF",
@@ -274,6 +308,16 @@ impl Editor {
             ));
             rows.push(Row::text("Floor art", "/ground_texture".into(), src));
             rows.push(Row::text("Atlas", "/atlas".into(), src));
+            rows.push(Row::new("Lobby", "Use view", Field::SetView));
+            if self.doc.map.preview.is_some() {
+                rows.push(Row::new("Camera", "Recall", Field::RecallView));
+                rows.push(Row::numeric(
+                    "Orbit / s",
+                    num("/preview/orbit", 0.),
+                    "/preview/orbit".into(),
+                    1.,
+                ));
+            }
         }
         if let Some(i) = surfaces.iter().position(|s| s["material"] == *material) {
             rows.push(Row::title("Shared surface"));
@@ -346,10 +390,46 @@ impl Editor {
                     .source
                     .pointer(&path)
                     .and_then(Value::as_bool)
-                    .unwrap_or_default();
+                    .unwrap_or_else(|| path.ends_with("/cast_shadow"));
                 (path, json!(!on))
             }
             Field::Walkable => return self.doc.toggle_floor(active()?),
+            Field::Pulse(light) => {
+                return self.doc.edit("Pulse", |level, _| {
+                    let pulses = &mut level["interactions"]["pulses"];
+                    if pulses.is_null() {
+                        *pulses = json!([]);
+                    }
+                    let pulses = pulses.as_array_mut().context("Missing light pulse list")?;
+                    if let Some(i) = pulses.iter().position(|p| p["light"] == light) {
+                        pulses.remove(i);
+                    } else {
+                        pulses.push(json!({
+                            "light": light, "period": bulanci_core::arena::HZ * 2,
+                            "phase": 0, "minimum": 20
+                        }));
+                    }
+                    Ok(())
+                });
+            }
+            Field::SetView => {
+                let c = self.view.camera;
+                let z = c.center[2];
+                let [x, y] = c.unproject(super::view::CENTER, z);
+                let orbit = self.doc.map.preview.map_or(0., |p| p.orbit);
+                let view = json!({
+                    "center": [x,y,z], "pitch": c.pitch.to_degrees(),
+                    "yaw": c.yaw.to_degrees(), "zoom": c.zoom.max(0.05), "orbit": orbit
+                });
+                ("/preview".into(), view)
+            }
+            Field::RecallView => {
+                let v = self.doc.map.preview.context("Save a lobby camera first")?;
+                self.view.camera.pitch = v.pitch.to_radians();
+                self.view.camera.yaw = v.yaw.to_radians();
+                self.view.focus(v.center, v.zoom);
+                return Ok(());
+            }
             Field::Choice(path, choices) => {
                 let current = self
                     .doc
@@ -365,6 +445,14 @@ impl Editor {
                 return Ok(());
             }
             Field::Text(path) => (path, json!(typed.unwrap_or_default().trim())),
+            Field::Mass(path) => {
+                let grams = if let Some(value) = typed {
+                    value.trim().parse::<u32>()?
+                } else {
+                    row.value.parse::<u32>()?.saturating_add_signed(by * 100)
+                };
+                (path, json!(grams))
+            }
             Field::Number(path, n) => {
                 let next = numeric(n)?;
                 let value = if next.fract() == 0. {

@@ -119,7 +119,19 @@ impl Editor {
                     if row.heading() {
                         continue;
                     }
-                    let tip = if row.editable() {
+                    let tip = if row.label == "Mass (g)" {
+                        "Mass in grams   0 computes weight from volume and density"
+                    } else if row.label == "Health" {
+                        "Hit points   0 uses surface strength"
+                    } else if row.label == "Mode" {
+                        self.mode.name()
+                    } else if row.label == "Lobby" {
+                        "Set the lobby camera from the current view"
+                    } else if row.label == "Camera" {
+                        "Return to the saved lobby view"
+                    } else if row.label == "Orbit / s" {
+                        "Degrees per second in the lobby"
+                    } else if row.editable() {
                         "Click the value to edit it"
                     } else {
                         "Click to cycle"
@@ -174,6 +186,19 @@ impl Editor {
                         "Attach to selection",
                         Cmd::Attach,
                         "Follow the selected block, light or part",
+                    ));
+                } else if self.doc.selected.len() == 1 {
+                    b.push(Button::new(
+                        [596, 521, 93, 24],
+                        "Fit block",
+                        Cmd::Collider(Kind::Solid),
+                        "Fit a solid block around the artwork",
+                    ));
+                    b.push(Button::new(
+                        [696, 521, 93, 24],
+                        "Breakable",
+                        Cmd::Collider(Kind::Part),
+                        "Fit a breakable part around the artwork",
                     ));
                 }
             }
