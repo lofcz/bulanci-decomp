@@ -3,7 +3,11 @@ package org.openbulanci.game;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
 import android.content.DialogInterface;
+import android.os.Build;
 import android.text.InputType;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -11,6 +15,26 @@ import android.widget.EditText;
 import java.util.concurrent.CompletableFuture;
 
 public final class BulanciActivity extends NativeActivity {
+    public void fullscreen(boolean enabled) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowInsetsController bars = getWindow().getInsetsController();
+                if (bars == null) return;
+                if (enabled) {
+                    bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    bars.hide(WindowInsets.Type.navigationBars());
+                } else {
+                    bars.show(WindowInsets.Type.navigationBars());
+                }
+            } else {
+                int flags = enabled ? View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        : View.SYSTEM_UI_FLAG_VISIBLE;
+                getWindow().getDecorView().setSystemUiVisibility(flags);
+            }
+        });
+    }
+
     public CompletableFuture<String> editText(String mode, String value) {
         CompletableFuture<String> result = new CompletableFuture<>();
         runOnUiThread(() -> {

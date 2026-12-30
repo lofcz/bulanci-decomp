@@ -33,6 +33,30 @@ impl HasDisplayHandle for Window {
     }
 }
 
+fn with_activity(
+    app: &AndroidApp,
+    f: impl FnOnce(&mut JNIEnv, JObject) -> Result<()>,
+) -> Result<()> {
+    let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? };
+    let mut env = vm.get_env()?;
+    env.with_local_frame(8, |env| {
+        let activity = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
+        f(env, activity)
+    })
+}
+
+pub(crate) fn fullscreen(app: &AndroidApp, enabled: bool) -> Result<()> {
+    with_activity(app, |env, activity| {
+        env.call_method(
+            activity,
+            "fullscreen",
+            "(Z)V",
+            &[JValue::Bool(enabled.into())],
+        )?;
+        Ok(())
+    })
+}
+
 #[derive(Default)]
 pub(crate) struct Keyboard {
     active: Option<(TextEdit, GlobalRef)>,
@@ -49,9 +73,7 @@ impl Keyboard {
         if !tapped && self.active.is_none() {
             return Ok(());
         }
-        let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? };
-        let mut env = vm.get_env()?;
-        env.with_local_frame(8, |env| {
+        with_activity(app, |env, activity| {
             if let Some((field, future)) = &self.active {
                 if menus.text_edit().as_ref() != Some(field) {
                     env.call_method(future, "cancel", "(Z)Z", &[JValue::Bool(0)])?;
@@ -70,7 +92,6 @@ impl Keyboard {
             }
             if tapped {
                 if let Some(field) = menus.text_edit() {
-                    let activity = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
                     self.active = Some(Self::open(env, activity, field)?);
                 }
             }

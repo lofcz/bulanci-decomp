@@ -268,7 +268,7 @@ impl Default for Settings {
         Self {
             music: 50,
             effects: 50,
-            fullscreen: false,
+            fullscreen: cfg!(target_os = "android"),
             lobby: LobbyOptions::default(),
             profiles: [
                 player("Bulík", 0, arrows),

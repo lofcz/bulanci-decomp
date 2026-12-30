@@ -63,7 +63,10 @@ impl Game {
                 self.player.input.cancel_all();
                 self.controls = Controls::default();
             }
-            MainEvent::GainedFocus => self.set_focus(true)?,
+            MainEvent::GainedFocus => {
+                self.set_focus(true)?;
+                crate::android::fullscreen(app, self.player.app.menus.settings.fullscreen)?;
+            }
             MainEvent::LostFocus => self.set_focus(false)?,
             MainEvent::Resume { .. } => self.resumed = true,
             MainEvent::Pause => {
@@ -99,6 +102,15 @@ impl Game {
             return Ok(false);
         };
         let tapped = self.player.input.tapped_field();
+        if self
+            .player
+            .app
+            .menus
+            .handle_display_shortcut(&mut self.player.input)
+        {
+            self.player.app.save_preferences();
+            crate::android::fullscreen(app, self.player.app.menus.settings.fullscreen)?;
+        }
         if self.player.frame(Some(renderer))? {
             return Ok(true);
         }
