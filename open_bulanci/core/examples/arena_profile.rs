@@ -2,7 +2,9 @@ use anyhow::{ensure, Result};
 use bulanci_core::arena::net::{
     Client, Peer, Replicator, DATAGRAM_LIMIT, SNAPSHOT_INTERVAL, SPECTATOR_DELAY,
 };
-use bulanci_core::arena::{Event, Match, Mode, Phase, Settings, HZ};
+use bulanci_core::arena::{
+    map_id, rules::ObjectiveEvent, Event, Match, Mode, Phase, Settings, Weapon, HZ, SOLO,
+};
 use std::time::{Duration, Instant};
 
 fn report(label: &str, samples: &mut [Duration]) {
@@ -29,6 +31,16 @@ fn main() -> Result<()> {
         settings.seats = n.parse()?;
     }
     let replicate = args.next().as_deref() != Some("solo");
+    if let Some(seed) = args.next() {
+        settings.seed = seed.parse()?;
+    }
+    if let Some(map) = args.next() {
+        settings.map = map_id(&map)?;
+    }
+    ensure!(
+        args.next().is_none(),
+        "expected mode ticks limit seats [solo|network] [seed] [map]"
+    );
     ensure!(ticks > 0, "positive duration required");
     let mut game = Match::new(settings, true)?;
     let mut publisher = Replicator::default();
@@ -42,18 +54,50 @@ fn main() -> Result<()> {
     let mut host = Vec::new();
     let (mut bytes, mut packets) = (0u64, 0usize);
     let (mut frags, mut shots, mut dashes, mut lights) = (0, 0, 0, 0);
+    let mut fired = [0u32; Weapon::ALL.len()];
+    let mut kills = [0u32; Weapon::ALL.len()];
+    let mut first_kill = None;
+    let mut pickups = 0;
+    let mut planted = 0;
+    let mut defused = 0;
+    let mut captures = 0;
+    let mut population = Vec::new();
     for _ in 0..ticks {
         let start = Instant::now();
         let frame = game.step()?;
         sim.push(start.elapsed());
         for event in &frame.events {
             match event {
-                Event::Shot { .. } => shots += 1,
-                Event::Kill { .. } => frags += 1,
+                Event::Shot { weapon, .. } => {
+                    fired[*weapon as usize] += 1;
+                    shots += 1;
+                }
+                Event::Kill { killer, weapon, .. } => {
+                    first_kill.get_or_insert(frame.tick);
+                    if *killer != SOLO {
+                        kills[*weapon as usize] += 1;
+                    }
+                    frags += 1;
+                }
+                Event::Objective(ObjectiveEvent::SupplyTaken { .. }) => pickups += 1,
+                Event::Objective(ObjectiveEvent::Planted { .. }) => planted += 1,
+                Event::Objective(ObjectiveEvent::Defused { .. }) => defused += 1,
+                Event::Objective(ObjectiveEvent::Captured { .. }) => captures += 1,
                 Event::Dash { .. } => dashes += 1,
                 Event::Light { .. } => lights += 1,
                 _ => {}
             }
+        }
+        if mode == Mode::BattleRoyale
+            && (frame.tick == HZ * 2
+                || frame.tick == HZ * 15 / 2
+                || frame.tick == HZ * 15
+                || frame.tick.is_multiple_of(HZ * 30))
+        {
+            population.push((
+                frame.tick,
+                frame.players.iter().filter(|p| p.alive()).count(),
+            ));
         }
         let mut cost = start.elapsed();
         if replicate {
@@ -99,7 +143,29 @@ fn main() -> Result<()> {
     let frame = game.frame();
     let seconds = f64::from(frame.tick) / f64::from(HZ);
     let remaining = frame.players.iter().filter(|p| p.alive()).count();
+    println!(
+        "{} seed {}, {seconds:.2}s played",
+        frame.map().name,
+        settings.seed
+    );
     println!("{:?} {} seats, {} ticks, {} alive, {frags} kills, {shots} shots, {dashes} dashes, {lights} lights; {:?} score {:?} result {:?}",frame.mode,frame.players.len(),frame.tick,remaining,frame.phase,frame.scores,frame.objectives.reason);
+    if let Some(tick) = first_kill {
+        println!("First death at {:.2}s", f64::from(tick) / f64::from(HZ));
+    }
+    if !population.is_empty() {
+        let live = population
+            .iter()
+            .map(|(tick, count)| format!("{:.1}s={count}", f64::from(*tick) / f64::from(HZ)))
+            .collect::<Vec<_>>()
+            .join("  ");
+        println!("Survivors  {live}");
+    }
+    println!("{pickups} supplies, {planted} planted, {defused} defused, {captures} flags captured");
+    for (i, w) in Weapon::ALL.iter().enumerate() {
+        if fired[i] != 0 {
+            println!("{:16} {:5} shots {:4} kills", w.name(), fired[i], kills[i]);
+        }
+    }
     if !broadcasts.is_empty() {
         println!(
             "{} recipients, {packets} packets, {bytes} bytes, average {:.1} KiB/s per recipient",
