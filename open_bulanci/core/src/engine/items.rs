@@ -232,7 +232,7 @@ impl EngineSimulation {
             }
         }
         match kind {
-            BonusKind::Invisibility => p.invisible = true,
+            BonusKind::Invisibility => self.set_invisibility(i, true),
             BonusKind::Invulnerability => p.invulnerable = true,
             BonusKind::UnlimitedAmmo => p.unlimited_ammo = true,
             BonusKind::Time => {
@@ -278,20 +278,22 @@ impl EngineSimulation {
                 self.give_bonus(id, kind);
             }
         }
-        for p in &mut self.state.players {
-            for (i, until) in p.bonus_until_ms.iter_mut().enumerate() {
+        for i in 0..self.state.players.len() {
+            for kind in BonusKind::TIMED {
+                let p = &mut self.state.players[i];
+                let until = &mut p.bonus_until_ms[kind as usize];
                 if *until != 0 && *until <= now {
                     *until = 0;
-                    let kind = BonusKind::TIMED[i];
+                    let player = p.id;
                     match kind {
-                        BonusKind::Invisibility => p.invisible = false,
+                        BonusKind::Invisibility => self.set_invisibility(i, false),
                         BonusKind::Invulnerability => p.invulnerable = false,
                         BonusKind::UnlimitedAmmo => p.unlimited_ammo = false,
                         BonusKind::Time => unreachable!(),
                     }
                     self.state
                         .events
-                        .push(GameEvent::BonusEnded { player: p.id, kind });
+                        .push(GameEvent::BonusEnded { player, kind });
                 }
             }
         }

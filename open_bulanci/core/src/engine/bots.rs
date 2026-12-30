@@ -239,6 +239,20 @@ impl EngineSimulation {
         }
     }
 
+    pub(super) fn set_invisibility(&mut self, i: usize, invisible: bool) {
+        let player = &mut self.state.players[i];
+        player.invisible = invisible;
+        if player.is_bot() {
+            return;
+        }
+        let id = player.id;
+        if invisible {
+            self.remove_aim_target(id);
+        } else {
+            self.retest_bot_targets();
+        }
+    }
+
     pub(super) fn refresh_aim_zones(&mut self, i: usize, order: [u8; 4]) {
         let visible = self.state.players[i].is_alive;
         let current = self.aim_zones(i);
@@ -306,5 +320,58 @@ impl EngineSimulation {
             self.state.players[i].bot.fire_ms = None;
             self.fire_bullet(id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::BonusKind;
+
+    #[test]
+    fn invisibility_immediately_frees_a_guard_to_target_another_arrival() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 350, 350);
+        sim.add_player(36, 2, 600, 100);
+        sim.tick_with_elapsed(&[], 20);
+        assert_eq!(sim.player(36).unwrap().bot.fire_ms, Some(220));
+        sim.give_bonus(0, BonusKind::Invisibility);
+        let guard = &sim.player(36).unwrap().bot;
+        assert_eq!(guard.aim_zones[LEFT as usize], 0);
+        assert_eq!(guard.active_zone, None);
+        assert_eq!(guard.fire_ms, None);
+        assert!(sim.teleport(1, 260, 94, false));
+        sim.tick_with_elapsed(&[], 213);
+        assert_eq!(sim.player(36).unwrap().bot.fire_ms, Some(433));
+        sim.tick_with_elapsed(&[], 200);
+        for _ in 0..8 {
+            sim.tick_with_elapsed(&[], 50);
+        }
+        assert!(sim.player(0).unwrap().is_alive);
+        assert!(!sim.player(1).unwrap().is_alive);
+        assert_eq!(sim.player(36).unwrap().kills_by_victim, [0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn invisibility_expiry_rolls_reactions_in_reverse_zone_order_before_bot_actions() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 400, 200);
+        sim.give_bonus(0, BonusKind::Invisibility);
+        sim.tick_with_elapsed(&[], 19_999);
+        sim.add_player(125, 1, 100, 200);
+        sim.add_player(126, 2, 700, 200);
+        sim.set_seed(13);
+        sim.tick_with_elapsed(&[], 1);
+        assert!(!sim.player(0).unwrap().invisible);
+        assert_eq!(sim.state.bullets.len(), 1);
+        assert_eq!(sim.state.bullets[0].owner_id, 126);
+        assert_eq!(sim.player(125).unwrap().bot.fire_ms, Some(20_500));
+        for _ in 0..8 {
+            sim.tick_with_elapsed(&[], 50);
+        }
+        assert!(!sim.player(0).unwrap().is_alive);
+        assert_eq!(sim.player(126).unwrap().kills, 1);
+        assert_eq!(sim.player(125).unwrap().bot.fire_ms, None);
     }
 }

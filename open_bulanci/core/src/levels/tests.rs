@@ -832,6 +832,59 @@ fn teleport_landing_retests_zones_while_the_pair_is_still_active() -> Result<()>
 }
 
 #[test]
+fn landing_traps_can_end_one_teleport_and_start_another_without_skipping_arrivals() -> Result<()> {
+    let script = r#"
+        function Launch(replace)
+            engine.set_global(1, replace)
+            engine.define_simple_trace_area(4, 300, 100, 365, 150)
+            assert(engine.teleport_player_to(0, 300, 100, 1) == 1)
+            assert(engine.teleport_player_to(1, 500, 200, 1) == 1)
+        end
+        function EnterZone(id, slot)
+            assert(slot == 0)
+            engine.fire_shot(310, 110, 1, 1, 1)
+            if engine.get_global(1) == 1 then
+                assert(engine.teleport_player_to(2, 610, 300, 1) == 1)
+            end
+        end
+        function LeaveZone() end
+    "#;
+    for replace in [false, true] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Host)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 100, 220);
+        sim.add_player(2, 2, 100, 360);
+        runtime.call(&mut state, &mut sim, "Launch", &[i32::from(replace)])?;
+        runtime.step(&mut state, &mut sim, &[], 213)?;
+        assert!(!sim.player(0).unwrap().is_alive);
+        assert_eq!(sim.player(1).unwrap().kills, 1);
+        assert_eq!(
+            sim.player(1).unwrap().hitbox().origin(),
+            crate::Position::new(500, 200)
+        );
+        assert_eq!(sim.state.teleports.len(), 1 + usize::from(replace));
+        assert_eq!(sim.state.teleports[0].player_id, 1);
+        assert_eq!(sim.state.teleports[0].frame, 3);
+        if replace {
+            assert_eq!(sim.state.teleports[1].player_id, 2);
+            assert_eq!(sim.state.teleports[1].frame, 0);
+            runtime.step(&mut state, &mut sim, &[], 212)?;
+            assert_eq!(sim.player(2).unwrap().pos, crate::Position::new(100, 360));
+            runtime.step(&mut state, &mut sim, &[], 1)?;
+            assert_eq!(
+                sim.player(2).unwrap().hitbox().origin(),
+                crate::Position::new(610, 300)
+            );
+        }
+        runtime.step(&mut state, &mut sim, &[], 213)?;
+        assert!(sim.state.teleports.is_empty());
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()> {
     fn advance(
         runtime: &mut LevelRuntime,

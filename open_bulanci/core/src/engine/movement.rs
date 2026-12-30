@@ -1,4 +1,4 @@
-use super::{ActorMessage, EngineSimulation, PLAYER_SPEED};
+use super::{ActorMessage, EngineSimulation, MAX_ACTORS, PLAYER_SPEED};
 use crate::{
     FrameInputs, GameEvent, MapObstacle, Player, Position, SceneOrder, Teleport, DOWN, LEFT,
     NO_OWNER, RIGHT, UP,
@@ -270,27 +270,51 @@ impl EngineSimulation {
         &mut self,
         hits: &mut super::HitDispatch<'_, E>,
     ) -> Result<(), E> {
+        if self.state.teleports.is_empty() {
+            return Ok(());
+        }
         let now = self.elapsed_ms();
-        for i in 0..self.state.teleports.len() {
-            let point = self.state.teleports[i];
+        let mut arrivals = [None; MAX_ACTORS];
+        for (next, point) in arrivals.iter_mut().zip(&mut self.state.teleports) {
             let frame = (now.saturating_sub(point.started_ms) / 71).min(7) as u8;
             if point.frame < 3 && frame >= 3 {
-                if let Some(index) = self.player_index(point.player_id) {
-                    let pos = self.center_for_hitbox(point.destination);
-                    let player = &mut self.state.players[index];
-                    let sway = std::mem::take(&mut player.sway);
-                    let pos = if player.facing_dir < UP {
-                        pos.offset(0, sway)
-                    } else {
-                        pos.offset(sway, 0)
-                    };
-                    self.move_player_to(index, pos);
-                    self.collect_items(index);
-                    self.refresh_movement_zones(index);
-                    hits.trace_actor(self, point.player_id)?;
-                }
+                *next = Some((point.depth_order, frame));
+            } else {
+                point.frame = frame;
             }
-            self.state.teleports[i].frame = frame;
+        }
+        for (order, frame) in arrivals.into_iter().flatten() {
+            let Some(point) = self
+                .state
+                .teleports
+                .iter()
+                .find(|t| t.depth_order == order)
+                .copied()
+            else {
+                continue;
+            };
+            if let Some(index) = self.player_index(point.player_id) {
+                let pos = self.center_for_hitbox(point.destination);
+                let player = &mut self.state.players[index];
+                let sway = std::mem::take(&mut player.sway);
+                let pos = if player.facing_dir < UP {
+                    pos.offset(0, sway)
+                } else {
+                    pos.offset(sway, 0)
+                };
+                self.move_player_to(index, pos);
+                self.collect_items(index);
+                self.refresh_movement_zones(index);
+                hits.trace_actor(self, point.player_id)?;
+            }
+            if let Some(active) = self
+                .state
+                .teleports
+                .iter_mut()
+                .find(|t| t.depth_order == order)
+            {
+                active.frame = frame;
+            }
         }
         self.state.teleports.retain(|t| t.frame < 6);
         Ok(())
