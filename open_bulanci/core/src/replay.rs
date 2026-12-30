@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
+use std::sync::Arc;
 
 pub const REPLAY_MAGIC: &[u8; 4] = b"OBRP";
 pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
@@ -236,6 +237,10 @@ impl Replay {
     }
 
     pub fn into_player(self) -> Result<ReplayPlayer> {
+        Arc::new(self).shared_player()
+    }
+
+    pub fn shared_player(self: Arc<Self>) -> Result<ReplayPlayer> {
         self.validate()?;
         let game = Timeline::new(self.initial.clone())?;
         Ok(ReplayPlayer {
@@ -249,7 +254,7 @@ impl Replay {
 }
 
 pub struct ReplayPlayer {
-    replay: Replay,
+    replay: Arc<Replay>,
     game: Timeline,
     position: usize,
     checkpoints: BTreeMap<usize, Box<[u8]>>,

@@ -20,6 +20,7 @@ use session::Session;
 #[cfg(not(target_arch = "wasm32"))]
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use winit::keyboard::KeyCode;
 
@@ -39,7 +40,7 @@ pub struct Game {
     seed: Option<u32>,
     client: Option<NetworkClient>,
     discovery: Option<LanBrowser>,
-    last_replay: Option<Replay>,
+    last_replay: Option<Arc<Replay>>,
     replay_path: Option<PathBuf>,
     output: Option<PathBuf>,
     saved_rounds: usize,
@@ -89,7 +90,7 @@ impl Game {
             seed: options.seed,
             client: None,
             discovery: None,
-            last_replay,
+            last_replay: last_replay.map(Arc::new),
             replay_path: options.replay.clone(),
             output: options.record.clone(),
             saved_rounds: 0,
@@ -105,7 +106,7 @@ impl Game {
     }
     pub fn restore_last(&mut self, bytes: &[u8]) {
         if self.replay_path.is_none() && self.last_replay.is_none() {
-            self.last_replay = Replay::decode(bytes).ok();
+            self.last_replay = Replay::decode(bytes).ok().map(Arc::new);
         }
     }
     fn disconnect(&mut self) {
@@ -480,7 +481,7 @@ impl ClientApp {
             .context("Missing bulanci.dat or bulanci.exe, use --data")?;
         self.finish_recording()?;
         let replay = if let Some(path) = &self.game.replay_path {
-            Replay::load(path)?
+            Arc::new(Replay::load(path)?)
         } else {
             self.game
                 .last_replay
@@ -505,7 +506,7 @@ impl ClientApp {
             }
             return Ok(());
         };
-        self.game.last_replay = Some(recording);
+        self.game.last_replay = Some(Arc::new(recording));
         self.menus.set_replay_available(true);
         if !cfg!(target_arch = "wasm32") && self.direct && self.game.output.is_none() {
             return Ok(());

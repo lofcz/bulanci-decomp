@@ -10,6 +10,7 @@ use bulanci_core::lockstep::{
 };
 use bulanci_core::replay::{Replay, ReplayPlayer};
 use bulanci_core::{FrameInputs, RoundMode, RoundRules, WorldState};
+use std::sync::Arc;
 use std::time::Duration;
 use winit::keyboard::KeyCode;
 
@@ -183,8 +184,8 @@ impl Session {
         ))
     }
 
-    pub fn playback(replay: Replay) -> Result<Self> {
-        let mut player = replay.into_player()?;
+    pub fn playback(replay: impl Into<Arc<Replay>>) -> Result<Self> {
+        let mut player = replay.into().shared_player()?;
         while player.snapshot().phase == Phase::Lobby {
             ensure!(player.advance()?, "replay ends before the match starts");
         }
