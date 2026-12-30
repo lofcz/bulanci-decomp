@@ -68,6 +68,9 @@ impl Hud {
         }
         if let Some(label) = outcome(frame) {
             d.banner(&label, 206, GOLD);
+            if let Some(mvp) = frame.players.iter().find(|p| p.round_mvp) {
+                d.banner(&format!("MVP   {}", mvp.name), 245, team(mvp.team));
+            }
         } else if !player.alive() && frame.phase == Phase::Live {
             let text = if player.respawn_at > now {
                 format!("Respawn in {}", (player.respawn_at - now).div_ceil(HZ))

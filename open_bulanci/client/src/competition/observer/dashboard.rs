@@ -82,7 +82,7 @@ impl Observer {
         }
         if self.panel == Panel::Scores {
             if let Some(frame) = self.frame() {
-                if (148..652).contains(&x)
+                if SCORE_X.contains(&x)
                     && (FIRST_ROW..FIRST_ROW + ROW * ROWS as i32).contains(&y)
                 {
                     let offset =
@@ -133,6 +133,7 @@ impl Observer {
                 self.page,
                 self.director.subject(frame).map(|p| p.id),
                 "Click a live player to follow",
+                true,
             ),
             Panel::Help => d.help(self.recording.is_some()),
             Panel::Tactics => self.draw_map(&mut d, frame),
@@ -182,7 +183,17 @@ impl Deck<'_> {
         let result = outcome(f).filter(|_| o.panel == Panel::None);
         self.header(f, o.panel == Panel::None && result.is_none());
         if let Some(label) = result {
-            self.banner(&label, 68, GOLD);
+            self.banner(&self.fit(&label, 286), 68, GOLD);
+            if f.objectives.vote.is_none() {
+                if let Some(player) = f.players.iter().find(|p| p.round_mvp && p.visible) {
+                    let name = self.fit(&player.name, 194);
+                    let w = self.font.width(&name) + 72;
+                    let x = 400 - w / 2;
+                    self.panel(x, 90, w, 30, INK);
+                    self.text(x + 12, 105, "MVP", GOLD);
+                    self.text(x + 56, 105, &name, team(player.team));
+                }
+            }
         }
         self.panel(576, 12, 94, 34, INK);
         self.center(
