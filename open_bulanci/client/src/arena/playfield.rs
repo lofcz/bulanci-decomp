@@ -305,14 +305,19 @@ fn playfield<'a>(
             scene.image(&texture, death.pos, depth, death.depth_order);
         }
     }
+    let arena = Position::default().rect(ARENA_WIDTH, ARENA_HEIGHT);
     for shot in world.bullets.iter().filter(|b| b.is_active) {
         if let Some(sprite) = shot.sprite {
+            let bounds = shot.bounds();
+            if !bounds.overlaps(arena) {
+                continue;
+            }
             let pack = assets.level_owner(level_pack, sprite.resource);
             if let Some(texture) = pack.texture(sprite.resource, 0) {
                 scene.image(
                     &texture,
                     shot.pos,
-                    shot.pos.y + sprite.height + shot.depth_offset(),
+                    bounds.y2.saturating_add(shot.depth_offset()),
                     shot.depth_order,
                 );
             }
@@ -513,6 +518,61 @@ mod tests {
         canvas.draw_rectangle(0, 0, cases.len() as i32, 1, Color::WHITE);
         scene.paint(&mut canvas);
         Ok(canvas)
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter"]
+    fn custom_shots_decode_only_on_entry_and_clip_at_all_four_corners() -> anyhow::Result<()> {
+        let id = FIRST_LEVEL_RESOURCE;
+        let mut bitmap = Vec::new();
+        for field in [2u32, 2, 6, 8, u32::MAX] {
+            bitmap.extend(field.to_le_bytes());
+        }
+        bitmap.extend([255, 0, 0, 0, 0, 0]);
+        for color in [0xff0000u32, 0x00ff00, 0x0000ff, 0xffffff] {
+            bitmap.extend(color.to_le_bytes());
+        }
+        let pack = bitmap_pack(std::iter::once((id, bitmap)))?;
+        let game = indexed_images(&[(id, 1, 255)])?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.clear();
+        let sprite = Some(bulanci_core::ShotSprite {
+            resource: id,
+            width: 2,
+            height: 2,
+        });
+        let mut sim = EngineSimulation::new();
+        for (x, y) in [
+            (-2, 0),
+            (0, -2),
+            (ARENA_WIDTH, 0),
+            (0, ARENA_HEIGHT),
+            (0, i32::MAX),
+        ] {
+            sim.spawn_shot_ex(x, y, RIGHT, NO_OWNER, 1, sprite);
+        }
+        let scene = playfield(&game, Some(&pack), &sim.state, &level, 0, &[]);
+        assert!(scene.pieces.is_empty());
+        assert!(pack.sprites[&id].get().is_none());
+        for x in [-1, ARENA_WIDTH - 1] {
+            for y in [-1, ARENA_HEIGHT - 1] {
+                sim.spawn_shot_ex(x, y, RIGHT, NO_OWNER, 1, sprite);
+            }
+        }
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 800, 600, Color::BLACK);
+        playfield(&game, Some(&pack), &sim.state, &level, 0, &[]).paint(&mut canvas);
+        assert!(game.sprites[&id].get().is_none());
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        renderer.draw(&canvas)?;
+        let frame = renderer.capture()?;
+        assert_eq!(frame[(0, 0)].0, [255, 255, 255, 255]);
+        assert_eq!(frame[(799, 0)].0, [0, 0, 255, 255]);
+        assert_eq!(frame[(0, 514)].0, [0, 255, 0, 255]);
+        assert_eq!(frame[(799, 514)].0, [255, 0, 0, 255]);
+        assert_eq!(frame[(799, 515)].0, [0, 0, 0, 255]);
+        Ok(())
     }
 
     #[test]

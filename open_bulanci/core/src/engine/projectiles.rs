@@ -36,9 +36,9 @@ impl Bullet {
         if self.kind == ShotKind::Buckshot {
             let delta = self.pellet_offset(self.step + 1) - self.pellet_offset(self.step);
             if self.facing_dir < UP {
-                self.pos.y += delta;
+                self.pos.y = self.pos.y.saturating_add(delta);
             } else {
-                self.pos.x += delta;
+                self.pos.x = self.pos.x.saturating_add(delta);
             }
         }
         self.step += 1;
@@ -65,6 +65,24 @@ impl Explosion {
     pub fn bounds(self) -> MapObstacle {
         self.pos.rect(101, 84)
     }
+}
+
+#[test]
+fn distant_script_buckshot_expires_without_wrapping_its_spread() {
+    let mut sim = EngineSimulation::new();
+    let count = usize::from(Bullet::PELLET_COUNT);
+    for (edge, pellet) in [(i32::MIN, 0), (i32::MAX, count - 1)] {
+        let start = sim.state.bullets.len();
+        sim.spawn_shot(100, edge, RIGHT, NO_OWNER, 2);
+        sim.spawn_shot(edge, 100, UP, NO_OWNER, 2);
+        let mut horizontal = sim.state.bullets[start + pellet];
+        let mut vertical = sim.state.bullets[start + count + pellet];
+        horizontal.advance();
+        vertical.advance();
+        assert_eq!((horizontal.pos.y, vertical.pos.x), (edge, edge));
+    }
+    sim.tick_with_elapsed(&[], 50);
+    assert!(sim.state.bullets.is_empty());
 }
 
 impl EngineSimulation {
