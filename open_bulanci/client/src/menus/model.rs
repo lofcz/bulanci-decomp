@@ -184,7 +184,7 @@ impl LineEdit {
             }
             return;
         }
-        for key in &input.pressed {
+        for key in &input.edit_keys {
             match key {
                 Backspace | Delete if self.selected => {
                     text.clear();

@@ -43,6 +43,7 @@ pub struct Input {
     pub wheel: f32,
     pub text: String,
     pub pressed: Vec<KeyCode>,
+    pub(crate) edit_keys: Vec<KeyCode>,
     pub inside: bool,
     held: BTreeSet<KeyCode>,
     unfocused: bool,
@@ -81,7 +82,11 @@ impl Input {
             return;
         }
         if let Some(key) = key {
-            self.key(key, true);
+            if repeat {
+                self.edit_key(key);
+            } else {
+                self.key(key, true);
+            }
         }
         if let Some(text) = text {
             self.text.extend(text.chars().filter(|c| !c.is_control()));
@@ -225,11 +230,26 @@ impl Input {
             .or(self.right_pressed_at)
     }
 
+    fn edit_key(&mut self, key: KeyCode) {
+        use KeyCode::*;
+        if matches!(
+            key,
+            Backspace | Delete | ArrowLeft | ArrowRight | Home | End | Insert
+        ) {
+            self.edit_keys.push(key);
+        }
+    }
+
+    pub(crate) fn press_key(&mut self, key: KeyCode) {
+        self.pressed.push(key);
+        self.edit_key(key);
+    }
+
     pub fn key(&mut self, key: KeyCode, down: bool) {
         if down {
             self.touch.physical_input();
             if self.held.insert(key) {
-                self.pressed.push(key);
+                self.press_key(key);
             }
         } else {
             self.held.remove(&key);
@@ -246,6 +266,7 @@ impl Input {
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();
+        self.edit_keys.clear();
         self.text.clear();
         self.wheel = 0.;
     }
@@ -370,6 +391,49 @@ mod tests {
             assert!(input.down(KeyCode::KeyX));
             assert_eq!(input.text, "x");
         }
+    }
+
+    #[test]
+    fn held_edit_keys_repeat_in_player_names_without_new_control_presses() {
+        use crate::menus::{Menus, Settings};
+        use KeyCode::*;
+
+        let mut menu = Menus::new(Settings::default(), Vec::new());
+        assert!(menu.open("setup/create/2/2/lan"));
+        let mut input = Input::default();
+        input.mouse = (290., 200.);
+        for down in [true, false] {
+            input.button(down);
+            menu.update(&input);
+            input.reset();
+        }
+        assert_eq!(menu.text_edit().unwrap().text, "Bulík");
+        input.keyboard_event(Some(ArrowLeft), true, false, false, None);
+        menu.update(&input);
+        input.reset();
+        for _ in 0..2 {
+            input.keyboard_event(Some(ArrowLeft), true, false, true, None);
+        }
+        assert!(input.down(ArrowLeft));
+        assert!(!input.just_pressed(ArrowLeft));
+        assert!(input.scene_keys(false).is_empty());
+        input.key(ArrowLeft, false);
+        input.keyboard_event(Some(Delete), true, false, false, None);
+        input.keyboard_event(Some(Delete), true, false, true, None);
+        assert_eq!(input.pressed, [Delete]);
+        menu.update(&input);
+        assert_eq!(menu.text_edit().unwrap().text, "Buk");
+        input.reset();
+        input.key(Delete, false);
+        input.keyboard_event(Some(Backspace), true, false, false, None);
+        menu.update(&input);
+        input.reset();
+        input.keyboard_event(Some(Backspace), true, false, true, None);
+        menu.update(&input);
+        assert_eq!(menu.text_edit().unwrap().text, "k");
+        input.cancel_all();
+        input.keyboard_event(Some(Backspace), true, false, true, None);
+        assert!(input.edit_keys.is_empty());
     }
 
     #[test]

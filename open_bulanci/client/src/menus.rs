@@ -992,8 +992,8 @@ impl Menus {
         );
         if field == Field::Search
             && (!input.text.is_empty()
-                || input.just_pressed(Backspace)
-                || input.just_pressed(Delete))
+                || input.edit_keys.contains(&Backspace)
+                || input.edit_keys.contains(&Delete))
         {
             self.filter_levels();
         }

@@ -711,6 +711,9 @@ fn browser_chat_submits_each_message_once_when_frames_are_delayed() {
     press(&mut menu, KeyCode::Tab);
     for text in ["Ahoj", "Hrajeme?"] {
         ob_text_edit("insert", text);
+        ob_text_edit("insert", "čř");
+        ob_text_edit("Backspace", "");
+        ob_text_edit("Backspace", "");
         ob_text_edit("Enter", "");
     }
     for expected in ["Ahoj", "Hrajeme?"] {
@@ -1401,6 +1404,24 @@ fn changed_map_replaces_the_selected_preview_and_search_entry_once() {
         .all(|key| ![7, 760, 761].contains(&key)));
     assert_eq!(menu.search_titles.len(), menu.previews.len());
     assert_eq!(menu.levels.len(), menu.previews.len());
+}
+
+#[test]
+fn repeated_backspace_refreshes_the_map_search_on_each_edit() {
+    let mut menu = Menus::new(Settings::default(), community_catalog(50));
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 324, 302);
+    type_text(&mut menu, "Aréna 32x");
+    assert!(menu.visible_levels.is_empty());
+    let mut input = Input::default();
+    input.key(KeyCode::Backspace, true);
+    menu.update(&input);
+    assert_eq!(menu.visible_levels.len(), 1);
+    input.reset();
+    input.edit_keys.push(KeyCode::Backspace);
+    menu.update(&input);
+    assert_eq!(menu.search, "Aréna 3");
+    assert_eq!(menu.visible_levels.len(), 11);
 }
 
 #[test]

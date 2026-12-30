@@ -107,7 +107,7 @@ impl Menus {
             }
             _ => return,
         }
-        input.pressed.push(if chat {
+        input.press_key(if chat {
             KeyCode::Enter
         } else {
             KeyCode::Delete
@@ -407,7 +407,7 @@ impl Chat {
             return None;
         }
         if !input.down(KeyCode::ControlLeft) && !input.down(KeyCode::ControlRight) {
-            for &key in &input.pressed {
+            for &key in &input.edit_keys {
                 self.edit(key);
             }
             for ch in input.text.chars().filter(|ch| !ch.is_control()) {
