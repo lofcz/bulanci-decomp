@@ -5,7 +5,7 @@ mod source;
 
 use crate::engine::EngineSimulation;
 use crate::luau_vm::Program;
-use crate::GameEvent;
+use crate::{GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
 pub(crate) use host::Host;
 pub use model::*;
@@ -13,6 +13,13 @@ use serde::{Deserialize, Serialize};
 pub use source::{content_hash, LevelSource, STOCK_LEVELS};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct ZoneActor {
+    bounds: MapObstacle,
+    hitbox: MapObstacle,
+    invisible: bool,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LevelData {
@@ -27,6 +34,7 @@ pub struct LevelData {
     pub role: LevelRole,
     pub now_ms: u64,
     pub stopped: bool,
+    zone_actors: BTreeMap<u8, ZoneActor>,
     slots: BTreeMap<u8, u32>,
     layer: u8,
     streams: BTreeMap<i32, Stream>,
@@ -106,6 +114,12 @@ impl LevelState {
             "level capacity exceeded"
         );
         ensure!(self.layer <= 2, "invalid scene layer");
+        ensure!(
+            self.zone_actors
+                .keys()
+                .all(|slot| matches!(slot, 0..=3 | 32..=39 | 125..=127)),
+            "invalid trace area actor"
+        );
         let assets = self.source.assets();
         for (index, view) in self.views.iter().enumerate() {
             ensure!(
@@ -309,6 +323,7 @@ impl LevelRuntime {
             state.stopped = true;
             state.timers.clear();
             state.zones.clear();
+            state.zone_actors.clear();
             state.views.clear();
             state.slots.clear();
             state.streams.clear();
@@ -417,22 +432,33 @@ impl LevelRuntime {
         if state.zones.is_empty() {
             return Ok(());
         }
-        for slot in (0u8..4).rev().chain(125..128) {
+        for slot in (0u8..4).rev().chain(32..40).chain(125..128) {
             let actor = simulation
                 .player(slot)
                 .filter(|actor| actor.is_alive)
-                .map(|actor| (actor.hitbox_with(simulation.tunables), actor.invisible));
+                .map(|actor| ZoneActor {
+                    bounds: actor.bounds(),
+                    hitbox: actor.hitbox_with(simulation.tunables),
+                    invisible: actor.invisible,
+                });
+            let previous = match actor {
+                Some(active) => state.zone_actors.insert(slot, active),
+                None => state.zone_actors.remove(&slot),
+            };
+            if previous == actor || (state.stopped && (32..40).contains(&slot)) {
+                continue;
+            }
             let bit = if slot < 4 { slot } else { 9 + (127 - slot) };
+            let mask = 1u32.wrapping_shl(bit.into());
             for i in (0..state.zones.len()).rev() {
                 let zone = &mut state.zones[i];
-                if slot >= 125 && zone.flags & LevelZone::INCLUDE_BOTS == 0 {
+                if slot >= 4 && zone.flags & LevelZone::INCLUDE_BOTS == 0 {
                     continue;
                 }
-                let inside = actor.is_some_and(|(area, invisible)| {
-                    (!invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
-                        && zone.contains(area)
+                let inside = actor.is_some_and(|active| {
+                    (!active.invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
+                        && zone.contains(active.hitbox)
                 });
-                let mask = 1 << bit;
                 if (zone.occupants & mask != 0) != inside {
                     zone.occupants ^= mask;
                     let id = zone.id;

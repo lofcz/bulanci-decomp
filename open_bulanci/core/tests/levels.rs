@@ -317,7 +317,7 @@ fn cover_markers_remove_the_collision_shape_and_portals_move_the_actor() -> Resu
     Ok(())
 }
 
-fn editor_script() -> Vec<u8> {
+fn editor_script(opponent: bool) -> Vec<u8> {
     let mut code = vec![0, 11, 1, 0];
     code.extend_from_slice(&1000i32.to_le_bytes());
     for (slot, text) in [
@@ -342,11 +342,19 @@ fn editor_script() -> Vec<u8> {
         code.extend(value.to_le_bytes());
     }
     code.push(83);
-    for value in [19i32, 0, 0, 800, 515, 4] {
+    let flags = if opponent { 12 } else { 4 };
+    for value in [19i32, 0, 0, 800, 515, flags] {
         code.push(0);
         code.extend(value.to_le_bytes());
     }
     code.push(50);
+    if opponent {
+        code.push(101);
+        for value in [2i32, 1, 100, 0] {
+            code.push(0);
+            code.extend(value.to_le_bytes());
+        }
+    }
     code.extend(ret);
     let empty = code.len() as u32;
     code.push(0);
@@ -375,8 +383,7 @@ fn editor_script() -> Vec<u8> {
     bytes
 }
 
-#[test]
-fn editor_bytecode_supplies_metadata_assets_and_collision_shapes() -> Result<()> {
+fn editor_assets() -> LevelAssets {
     let mut assets = LevelAssets::new();
     assets.insert(
         100002,
@@ -386,7 +393,41 @@ fn editor_bytecode_supplies_metadata_assets_and_collision_shapes() -> Result<()>
             frames: Vec::new(),
         },
     );
-    let bytes = editor_script();
+    assets
+}
+
+#[test]
+fn roaming_opponents_only_retest_zones_after_a_change() -> Result<()> {
+    let level = LevelSource::community(100006, &editor_script(true), editor_assets())?;
+    let mut sim = EngineSimulation::new();
+    let (mut runtime, mut state) = LevelRuntime::load_source(level, 4, &mut sim)?;
+    assert_eq!(state.zones[0].occupants, 0);
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert!(sim.state.teleports.is_empty());
+    sim.player_mut(36).unwrap().pos = Position::new(240, 230);
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert_eq!(state.zones[0].occupants, 1 << 4);
+    assert_eq!(sim.state.teleports[0].player_id, 36);
+    assert_eq!(sim.state.teleports[0].destination, Position::new(460, 200));
+    sim.add_player(1, 1, 660, 300);
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert_eq!(state.zones[0].occupants, (1 << 4) | (1 << 1));
+    sim.add_player(39, 2, 0, 0);
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert_eq!(state.zones[0].occupants, 1 << 4);
+    let mut restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+    LevelRuntime::restore(&restored)?.tick(&mut restored, &mut sim, &[])?;
+    assert_eq!(restored.zones[0].occupants, 1 << 4);
+    sim.player_mut(1).unwrap().pos.x += 1;
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert_eq!(state.zones[0].occupants, (1 << 4) | (1 << 1));
+    Ok(())
+}
+
+#[test]
+fn editor_bytecode_supplies_metadata_assets_and_collision_shapes() -> Result<()> {
+    let assets = editor_assets();
+    let bytes = editor_script(false);
     let level = LevelSource::community(100006, &bytes, assets.clone())?;
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 10, 10);

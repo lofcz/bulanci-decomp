@@ -1,7 +1,7 @@
 use anyhow::{ensure, Context, Result};
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{LevelRuntime, LevelSource, LevelState, ViewKind};
-use bulanci_core::RoundRules;
+use bulanci_core::{Position, RoundRules};
 use serde::Deserialize;
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -16,6 +16,43 @@ struct Description {
 #[derive(Deserialize)]
 struct Trace {
     calls: BTreeMap<String, usize>,
+}
+
+#[test]
+#[ignore = "requires local community EAP archives"]
+fn authored_portals_transport_vampires_and_scripted_opponents() -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/maps/herniarchiv/files");
+    for (name, destination) in [
+        ("460532ad.eap", Position::new(9, 464)),
+        ("b550bce3.eap", Position::new(436, 11)),
+    ] {
+        let source = LevelSource::from_eap(&fs::read(root.join(name))?)?;
+        for (slot, mask) in [(32, 256), (34, 64), (36, 16), (39, 2)] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(0, 0, 0, 0);
+            sim.start_round(RoundRules::training(), 6592);
+            let (mut runtime, mut level) =
+                LevelRuntime::load_source(source.clone(), 6592, &mut sim)?;
+            let portal = level.zones[0].bounds;
+            let actor = sim.player_mut(slot).context("missing scripted actor")?;
+            actor.is_alive = true;
+            actor.pos.x += portal.x1 - actor.hitbox().x1;
+            actor.pos.y += portal.y1 - actor.hitbox().y1;
+            runtime.tick(&mut level, &mut sim, &[])?;
+            assert_eq!(level.zones[0].occupants, mask);
+            let effect = sim.state.teleports.first().context("missing teleport")?;
+            assert_eq!(effect.player_id, slot);
+            assert_eq!(effect.destination, destination);
+            for _ in 0..13 {
+                let expired = sim.tick(&[]);
+                runtime.tick(&mut level, &mut sim, &expired)?;
+            }
+            let hitbox = sim.player(slot).unwrap().hitbox();
+            assert_eq!(Position::new(hitbox.x1, hitbox.y1), destination);
+            assert_eq!(level.zones[0].occupants, 0);
+        }
+    }
+    Ok(())
 }
 
 fn exercise(bytes: &[u8], script: &Description, trace: &Trace) -> Result<()> {
