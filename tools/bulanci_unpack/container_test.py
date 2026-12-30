@@ -1,4 +1,6 @@
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 import zlib
 
@@ -16,6 +18,16 @@ def archive(size, *chunks):
 
 
 class ContainerTest(unittest.TestCase):
+    def test_external_level_with_default_directory_growth(self):
+        sign = struct.pack("<IiiB", 2002 << 11 | 3 << 6 | 19, 0, 0, 2)
+        directory = struct.pack("<iiIIIqI", 1, 32, 90, 69632, unpack.CLASS_SIGN, 0, len(sign))
+        payload = directory + struct.pack("<I", unpack.CLASS_SIGN) + sign
+        with tempfile.TemporaryDirectory() as output:
+            manifest = unpack.unpack(archive(len(payload), payload), 0, Path(output), "level2.eap", "eap")
+        self.assertEqual(manifest.eap_format_tag, 32)
+        self.assertEqual(manifest.resources[0]["id"], 69632)
+        self.assertNotIn("master pack", " ".join(manifest.notes))
+
     def test_partial_raw_block_after_deflated_block(self):
         full = bytes(unpack.CHUNK_SIZE)
         for tail in (b"x", bytes(range(251)), zlib.compress(b"a" * 100)):

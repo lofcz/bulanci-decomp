@@ -28,15 +28,14 @@ from typing import Iterable, List, Optional, Tuple
 
 CONTAINER_MAGIC = 0x50495A47  # ASCII 'GZIP' as little-endian uint32
 CHUNK_SIZE = 32768
-# Second int32 in a bundle. Editor.exe always writes 8 (Level.Compile); the
-# native game's master pack writes 32 instead. Treat it as an opaque format
-# tag and only enforce the per-record marker.
-FORMAT_TAG_EDITOR = 8
-FORMAT_TAG_OVERLAY = 32
-MARKER_HEADER = 90
+EDITOR_DIRECTORY_GROWTH = 8
+DEFAULT_DIRECTORY_GROWTH = 32
+CLASS_STREAM_RESOURCE_INFO = 90
+FORMAT_TAG_EDITOR = EDITOR_DIRECTORY_GROWTH
+FORMAT_TAG_OVERLAY = DEFAULT_DIRECTORY_GROWTH
+MARKER_HEADER = CLASS_STREAM_RESOURCE_INFO
 # ResourceItem.WriteHeader: uint32 ID + uint32 ClassID + int64 Position + uint32 Size = 20 bytes.
 HEADER_RECORD_SIZE = 20
-# Each header is preceded on disk by an int32 == 90 (Level.Compile).
 HEADER_RECORD_STRIDE = 4 + HEADER_RECORD_SIZE  # 24 bytes per resource header on disk
 
 CLASS_BITMAP_JPEG = 21
@@ -262,16 +261,13 @@ def sniff_payload(payload: bytes) -> str:
     if len(payload) < 12:
         return "unknown"
     count = struct.unpack_from("<i", payload, 0)[0]
-    # We don't constrain the second int32 (format tag) - editor-compiled .eap
-    # writes 8, the game's master pack writes 32; both share the same per-
-    # record layout. The strong signal is the marker 90 at offset 8.
     if count <= 0 or count > 1_000_000:
         return "unknown"
     need = 8 + count * HEADER_RECORD_STRIDE
     if need > len(payload):
         return "unknown"
-    first_record_marker = struct.unpack_from("<i", payload, 8)[0]
-    if first_record_marker != MARKER_HEADER:
+    entry_class = struct.unpack_from("<I", payload, 8)[0]
+    if entry_class != CLASS_STREAM_RESOURCE_INFO:
         return "unknown"
     return "eap-bundle"
 
@@ -282,16 +278,10 @@ def sniff_payload(payload: bytes) -> str:
 
 
 def parse_eap_bundle(payload: bytes) -> Tuple[List[ResourceHeader], int, int]:
-    """Parse the (count, format-tag, headers, data) layout of a compiled bundle.
-
-    Returns `(headers, data_section_start, format_tag)`. `format_tag` is the
-    second int32: `8` for editor-compiled .eap (Level.Compile), `32` for the
-    native game's master pack inside bulanci.exe's overlay.
-    """
+    """Return resource headers, data section start and CDSCollection growth."""
     if len(payload) < 8:
         raise ValueError(".eap payload too short for header")
-    count = struct.unpack_from("<i", payload, 0)[0]
-    format_tag = struct.unpack_from("<i", payload, 4)[0]
+    count, growth = struct.unpack_from("<ii", payload)
     if count < 0 or count > 10_000_000:
         raise ValueError(f"Implausible resource count {count}")
 
@@ -300,13 +290,12 @@ def parse_eap_bundle(payload: bytes) -> Tuple[List[ResourceHeader], int, int]:
     for i in range(count):
         if off + HEADER_RECORD_STRIDE > len(payload):
             raise ValueError(f"Header {i}/{count} runs past end of payload")
-        m = struct.unpack_from("<i", payload, off)[0]
-        if m != MARKER_HEADER:
-            raise ValueError(f"Expected marker {MARKER_HEADER} at offset {off}, got {m}")
-        rid, classid, position, size = struct.unpack_from("<IIqI", payload, off + 4)
+        entry_class, rid, classid, position, size = struct.unpack_from("<IIIqI", payload, off)
+        if entry_class != CLASS_STREAM_RESOURCE_INFO:
+            raise ValueError(f"Expected CDSStrmResInfo at offset {off}, got class {entry_class}")
         headers.append(ResourceHeader(rid, classid, position, size))
         off += HEADER_RECORD_STRIDE
-    return headers, off, format_tag
+    return headers, off, growth
 
 
 # --------------------------------------------------------------------------------------
@@ -3678,18 +3667,10 @@ def unpack(
         except Exception as exc:  # noqa: BLE001
             mf.notes.append(f"XML parse warning: {exc}")
     elif kind == "eap-bundle":
-        headers, data_start, format_tag = parse_eap_bundle(payload)
+        headers, data_start, growth = parse_eap_bundle(payload)
         data_section = payload[data_start:]
         mf.eap_count = len(headers)
-        mf.eap_format_tag = format_tag
-        tag_note = f"format tag = {format_tag}"
-        if format_tag == FORMAT_TAG_EDITOR:
-            tag_note += " (editor-compiled .eap)"
-        elif format_tag == FORMAT_TAG_OVERLAY:
-            tag_note += " (native game master pack)"
-        else:
-            tag_note += " (unknown variant)"
-        mf.notes.append(tag_note)
+        mf.eap_format_tag = growth
         # Ambient palette inheritance state for BitmapSprite resources.
         # Mirrors the engine's render context: the FLX palette buffer
         # in CBulPicture +0x6c..+0x46b is left live across consecutive
@@ -3997,7 +3978,7 @@ def _print_summary(mf: Manifest) -> None:
     print(f"  payload kind     : {mf.payload_kind}")
     if mf.eap_count:
         print(f"  resource count   : {mf.eap_count}")
-        print(f"  format tag       : {mf.eap_format_tag}")
+        print(f"  directory growth : {mf.eap_format_tag}")
         by_class: dict = {}
         for r in mf.resources:
             by_class[r["className"]] = by_class.get(r["className"], 0) + 1

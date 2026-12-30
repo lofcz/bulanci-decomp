@@ -119,13 +119,18 @@ section's raw data (the standard PE overlay convention).
 
 ## `.eap` bundle layout
 
+The directory is a serialized [`CDSCollection`](../../src/bulanci/CDSCollection.cpp)
+of [`CDSStrmResInfo` objects](../../src/bulanci/CDSResources.cpp). The editor
+writes a growth increment of 8. The game master packs and older standalone
+levels use the collection default of 32. The manifest retains the field name
+`eap_format_tag` for this increment. Use `source_type` to distinguish an
+external level from a PE overlay.
+
 ```
 int32 count
-int32 format_tag                           // 8 for editor-compiled .eap (Level.Compile);
-                                           // 32 for the native game's master pack inside
-                                           // bulanci.exe's overlay. Treated as opaque.
+int32 growth
 repeat count times:
-    int32 = 90                             // per-record marker (always 90)
+    uint32 = 90                            // CDSStrmResInfo class ID
     uint32 ID
     uint32 ClassID                         // see table below
     int64  Position                        // offset into the data section
@@ -140,7 +145,7 @@ data section:                              // back-to-back resource entries
 
 The first half of the table is the editor-visible class set (defined in
 `Editor.ResourceItems`);
-the second half is recovered from `bulanci.exe`'s master pack (format tag 32)
+the second half is recovered from `bulanci.exe`'s master pack
 and was reverse-engineered from the binary plus its decompiled CDS\* classes.
 
 | ClassID | Class             | Encoding                                                                                                   |
