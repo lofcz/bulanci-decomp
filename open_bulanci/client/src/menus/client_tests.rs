@@ -43,7 +43,12 @@ struct Client {
 
 impl Client {
     fn new(skip_intro: bool) -> Result<Self> {
-        let mut args = vec!["--mute".into()];
+        const REFERENCE_NOON_MS: u32 = 12 * 60 * 60 * 1000;
+        let mut args = vec![
+            "--mute".into(),
+            "--seed".into(),
+            REFERENCE_NOON_MS.to_string(),
+        ];
         if skip_intro {
             args.push("--skip-intro".into());
         }
@@ -259,21 +264,20 @@ fn splash_and_main_menu_controls() -> Result<()> {
     assert_eq!(poem_rows(&client), [549]);
     client.frame(25 * 120)?;
     assert_eq!(poem_rows(&client), [524, 538]);
-    let brightest = |frame: &RgbaImage, y| {
-        frame
-            .view(10, y, 205, 13)
-            .pixels()
-            .map(|(_, _, pixel)| pixel[1])
-            .max()
-            .unwrap()
+    let title_ink = |frame: &RgbaImage, top: u32| {
+        let [r, g, b, _] = frame[(110, top + 2)].0;
+        [r & 248, g & 252, b & 248]
     };
-    let entering = brightest(&client.capture("poem-enter")?, 524);
+    let entering = client.capture("poem-enter")?;
+    assert_eq!(title_ink(&entering, 524), [112, 112, 112]);
     client.frame(80 * 120)?;
-    let middle = brightest(&client.capture("poem-middle")?, 444);
+    let middle = client.capture("poem-middle")?;
+    assert_eq!(title_ink(&middle, 444), [176, 176, 176]);
+    let title = middle.view(10, 444, 205, 13);
+    assert_eq!(title.pixels().filter(|(_, _, p)| p[1] == 176).count(), 93);
     client.frame(50 * 120)?;
-    let leaving = brightest(&client.capture("poem-leave")?, 394);
-    assert_eq!(middle, 176);
-    assert!(entering < middle && leaving < middle);
+    let leaving = client.capture("poem-leave")?;
+    assert_eq!(title_ink(&leaving, 394), [64, 68, 64]);
     client.app = ClientApp::new(&Options::parse(["--mute".into()])?)?;
     client.app.preferences = Box::<Preferences>::default();
     client.input.mouse = (290., 529.);

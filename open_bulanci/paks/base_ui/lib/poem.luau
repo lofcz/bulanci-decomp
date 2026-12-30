@@ -10,6 +10,7 @@ local LINE_H = 13
 local SPACING = 1
 local PITCH = LINE_H + 1
 local SCROLL_MS, DELAY_MS = 120, 3000
+local POEM_COUNT = 13
 
 local function parse_line(raw)
   local rest = raw:match("^%[CENTER%] ?(.*)$")
@@ -19,8 +20,6 @@ local function parse_line(raw)
   return { text = raw, align = "left" }
 end
 
--- Split on "\n" with Rust `str::lines()` semantics (a single trailing
--- newline does not yield a final empty line; blank stanza lines are kept).
 local function split_lines(s)
   local out = {}
   local start = 1
@@ -42,7 +41,7 @@ end
 
 function M.load()
   local poems = {}
-  for i = 0, 12 do
+  for i = POEM_COUNT - 1, 0, -1 do
     local txt = b.read_text("poems/poem_" .. i .. ".txt")
     if txt then
       local lines = {}
@@ -55,7 +54,6 @@ function M.load()
   return poems
 end
 
--- opts: { parent, state }
 function M.mount(opts)
   opts = opts or {}
   local parent = b.group(opts.parent or b.ROOT)
