@@ -1,4 +1,4 @@
-use super::super::{textures, VOLUMES, VOLUME_RANGE};
+use super::super::{textures, Scenery, VOLUMES, VOLUME_RANGE};
 use super::{delta, dot, unit, vector, Point, Uniforms, Vec3, Vector, FLASHES, LAMPS};
 use bulanci_core::arena::destruction::Terrain;
 use wgpu as gpu;
@@ -76,6 +76,67 @@ impl Occlusion {
         }
     }
 
+    pub fn refresh(&mut self, queue: &gpu::Queue, before: &Scenery, after: &Scenery) {
+        let map = after.terrain();
+        let changes = map
+            .parts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, part)| (before.broken(i) != after.broken(i)).then_some(part))
+            .collect::<Vec<_>>();
+        let changed = |p: Point, radius: i32| {
+            let reach = i64::from(radius + 1);
+            changes
+                .iter()
+                .any(|part| p.distance_squared(part.closest(p)) <= reach * reach)
+        };
+        let mut directions = None;
+        let mut tile = [255; LAMP * LAMP];
+        for (i, light) in map.lights.iter().enumerate() {
+            if !changed(light.pos, light.radius) {
+                continue;
+            }
+            let rays = directions.get_or_insert_with(|| rays(LAMP));
+            blockers(map, light.pos, light.radius as f32, rays, &mut tile);
+            self.write(queue, i, 0, LAMP, &tile);
+        }
+        for origin in &mut self.origins {
+            let [x, y, z, reach] = *origin;
+            if reach > 0.
+                && changed(
+                    Point::new(x as i32, y as i32, z as i32),
+                    reach.ceil() as i32,
+                )
+            {
+                *origin = [0.; 4];
+            }
+        }
+    }
+
+    fn write(&self, queue: &gpu::Queue, i: usize, base: usize, side: usize, tile: &[u8]) {
+        let mut target = self.view.texture().as_image_copy();
+        let columns = WIDTH / side;
+        target.origin = gpu::Origin3d {
+            x: ((i % columns) * side) as u32,
+            y: (base + (i / columns) * side) as u32,
+            z: 0,
+        };
+        queue.write_texture(
+            target,
+            tile,
+            gpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side as u32),
+                rows_per_image: None,
+            },
+            gpu::Extent3d {
+                width: side as u32,
+                height: side as u32,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
     pub fn update(
         &mut self,
         queue: &gpu::Queue,
@@ -100,26 +161,7 @@ impl Occlusion {
             let source = Point::new(x as i32, y as i32, z as i32);
             let mut tile = [255; BURST * BURST];
             blockers(map, source, radius, &self.directions, &mut tile);
-            let mut target = self.view.texture().as_image_copy();
-            target.origin = gpu::Origin3d {
-                x: ((i % COLUMNS) * BURST) as u32,
-                y: (WIDTH + (i / COLUMNS) * BURST) as u32,
-                z: 0,
-            };
-            queue.write_texture(
-                target,
-                &tile,
-                gpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(BURST as u32),
-                    rows_per_image: None,
-                },
-                gpu::Extent3d {
-                    width: BURST as u32,
-                    height: BURST as u32,
-                    depth_or_array_layers: 1,
-                },
-            );
+            self.write(queue, i, WIDTH, BURST, &tile);
             self.origins[i] = origin;
         }
     }

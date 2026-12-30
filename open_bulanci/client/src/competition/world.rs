@@ -1,8 +1,9 @@
 use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
 use bulanci_core::arena::{
     destruction::{State, Terrain},
-    map::{Map, Prop, PropKind},
+    map::Map,
     rules::Zone,
+    scenery::MeshInstance,
     Frame, Mode, Point,
 };
 
@@ -62,11 +63,10 @@ impl Scenery {
             .unwrap_or_else(|| Map::get(self.map))
     }
 
-    fn props(&self) -> impl Iterator<Item = &Prop> {
-        self.level()
-            .props
-            .iter()
-            .filter(move |p| self.banners || p.kind != PropKind::Banner)
+    fn props(&self) -> impl Iterator<Item = &MeshInstance> {
+        self.level().scenery.iter().filter(move |p| {
+            (self.banners || !p.banner) && p.part.is_none_or(|id| !self.broken(usize::from(id)))
+        })
     }
 }
 
@@ -350,12 +350,10 @@ mod tests {
                 ..Default::default()
             };
             let flags = Scene::new(Camera::default(), &frame).scenery;
-            assert!(flags
-                .props()
-                .eq(map.props.iter().filter(|p| p.kind != PropKind::Banner)));
+            assert!(flags.props().eq(map.scenery.iter().filter(|p| !p.banner)));
             frame.mode = Mode::Tdm;
             let regular = Scene::new(Camera::default(), &frame).scenery;
-            assert!(regular.props().eq(map.props.iter()));
+            assert!(regular.props().eq(map.scenery.iter()));
             assert!(flags != regular);
         }
     }

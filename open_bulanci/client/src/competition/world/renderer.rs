@@ -191,6 +191,9 @@ fn bind(
 struct Level {
     scenery: super::Scenery,
     artwork: Artwork,
+    shadow: gpu::TextureView,
+    sun: gpu::BindGroup,
+    contacts: gpu::TextureView,
     lamps: lighting::Occlusion,
     retained: bool,
     uniforms: Uniforms,
@@ -220,7 +223,7 @@ impl Level {
             .map(|level| level.artwork)
             .filter(|art| art.matches(map))
             .unwrap_or_else(|| Artwork::new(device, queue, map));
-        let geometry = Geometry::new(scenery.clone());
+        let geometry = Geometry::new(scenery);
         let vertex = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
             label: Some("Arena geometry"),
             contents: bytemuck::cast_slice(&geometry.vertices),
@@ -251,31 +254,10 @@ impl Level {
             uniforms,
             &[(4, artwork.cutouts())],
         );
-        {
-            let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
-                label: Some("Bake sunlight"),
-                color_attachments: &[Some(attachment(&shadow))],
-                ..Default::default()
-            });
-            pass.set_pipeline(&pipelines.shadow);
-            pass.set_bind_group(0, &camera, &[]);
-            pass.set_vertex_buffer(0, vertex.slice(..));
-            pass.set_index_buffer(index.slice(..), gpu::IndexFormat::Uint32);
-            pass.set_vertex_buffer(1, instances.slice(..));
-            pass.draw_indexed(geometry.terrain.clone(), 0, 0..1);
-            for model in &geometry.models {
-                draw_model(
-                    &mut pass,
-                    &instances,
-                    model.indices.clone(),
-                    model.instances.clone(),
-                );
-            }
-        }
         let lamps = lighting::Occlusion::new(device, queue, scenery.terrain());
         let contacts = lighting::contact::bake(device, queue, scenery);
         let masks = |sheet| [(1, &shadow), (2, &lamps.view), (3, &contacts), (4, sheet)];
-        Self {
+        let level = Self {
             scenery: scenery.clone(),
             retained: false,
             uniforms: Uniforms::new(map),
@@ -305,7 +287,47 @@ impl Level {
             ),
             artwork,
             lamps,
+            sun: camera,
+            shadow,
+            contacts,
+        };
+        level.sunlight(commands, &pipelines.shadow);
+        level
+    }
+
+    fn sunlight(&self, commands: &mut gpu::CommandEncoder, pipeline: &gpu::RenderPipeline) {
+        let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
+            label: Some("Bake sunlight"),
+            color_attachments: &[Some(attachment(&self.shadow))],
+            ..Default::default()
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &self.sun, &[]);
+        pass.set_vertex_buffer(0, self.vertex.slice(..));
+        pass.set_index_buffer(self.index.slice(..), gpu::IndexFormat::Uint32);
+        pass.set_vertex_buffer(1, self.instances.slice(..));
+        Chunk::intact(&self.chunks, &self.scenery, |range| {
+            pass.draw_indexed(range, 0, 0..1)
+        });
+        for model in &self.models {
+            Chunk::intact(&model.chunks, &self.scenery, |range| {
+                draw_model(&mut pass, &self.instances, model.indices.clone(), range)
+            });
         }
+    }
+
+    fn fracture(
+        &mut self,
+        queue: &gpu::Queue,
+        commands: &mut gpu::CommandEncoder,
+        scenery: &super::Scenery,
+        pipeline: &gpu::RenderPipeline,
+    ) {
+        self.lamps.refresh(queue, &self.scenery, scenery);
+        lighting::contact::refresh(queue, &self.contacts, &self.scenery, scenery);
+        self.scenery = scenery.clone();
+        self.retained = false;
+        self.sunlight(commands, pipeline);
     }
 }
 
@@ -611,7 +633,7 @@ impl Renderer {
         pass.set_vertex_buffer(0, level.vertex.slice(..));
         pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
         for model in &level.models {
-            Chunk::visible(&model.chunks, camera, |range| {
+            Chunk::visible(&model.chunks, camera, &level.scenery, |range| {
                 draw_model(
                     pass,
                     &level.instances,
@@ -621,7 +643,7 @@ impl Renderer {
             });
         }
         pass.set_vertex_buffer(1, level.instances.slice(..));
-        Chunk::visible(&level.chunks, camera, |range| {
+        Chunk::visible(&level.chunks, camera, &level.scenery, |range| {
             pass.draw_indexed(range, 0, 0..1);
         });
         pass.set_pipeline(&self.pipelines.ground);
@@ -646,7 +668,7 @@ impl Renderer {
         if self
             .level
             .as_ref()
-            .is_none_or(|level| level.scenery != scene.scenery)
+            .is_none_or(|level| !level.scenery.same_level(&scene.scenery))
         {
             self.level = Some(Level::new(
                 device,
@@ -659,6 +681,9 @@ impl Renderer {
             ));
         }
         let level = self.level.as_mut().unwrap();
+        if level.scenery != scene.scenery {
+            level.fracture(queue, commands, &scene.scenery, &self.pipelines.shadow);
+        }
         let previous = level.uniforms;
         let flashes = level.uniforms.update(scene, &map);
         level

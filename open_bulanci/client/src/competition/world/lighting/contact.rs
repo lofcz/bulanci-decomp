@@ -1,21 +1,50 @@
 use super::super::textures::{descriptor, image};
 use super::super::Scenery;
-use bulanci_core::arena::map::PropKind;
 use bulanci_core::arena::Point;
 
 struct Contacts {
+    offset: [i32; 2],
     size: [usize; 2],
     spacing: i32,
     pixels: Vec<[u8; 4]>,
 }
 
 impl Contacts {
-    fn new(scenery: &Scenery) -> Self {
+    fn patch(scenery: &Scenery, before: Option<&Scenery>) -> Self {
         let map = scenery.terrain();
         let scale = ((map.width.max(map.height) + 2047) / 2048).max(2);
-        let width = (map.width / scale) as usize;
-        let height = (map.height / scale) as usize;
+        let extent = [(map.width / scale).max(1), (map.height / scale).max(1)];
+        let mut offset = [0; 2];
+        let mut end = extent;
+        if let Some(previous) = before {
+            offset = extent;
+            end = [0; 2];
+            let mut include = |lo: Point, hi: Point, pad: i32| {
+                for (i, (a, b)) in [(lo.x, hi.x), (lo.y, hi.y)].into_iter().enumerate() {
+                    offset[i] = offset[i].min(((a - pad) / scale).max(0));
+                    end[i] = end[i].max(((b + pad) / scale + 1).min(extent[i]));
+                }
+            };
+            let changed = |i| scenery.broken(i) != previous.broken(i);
+            for (i, part) in map.parts.iter().enumerate() {
+                if changed(i) {
+                    include(
+                        part.min,
+                        part.max,
+                        27.max(10 + (part.max.z - part.min.z) / 3),
+                    );
+                }
+            }
+            for mesh in &map.scenery {
+                if mesh.contact > 0 && mesh.part.is_some_and(|id| changed(id as usize)) {
+                    include(mesh.pos(), mesh.pos(), mesh.contact + 16);
+                }
+            }
+        }
+        let width = (end[0] - offset[0]).max(0) as usize;
+        let height = (end[1] - offset[1]).max(0) as usize;
         let mut contacts = Self {
+            offset,
             size: [width, height],
             spacing: scale,
             pixels: vec![[0; 4]; width * height],
@@ -31,17 +60,10 @@ impl Contacts {
                 contacts.stamp(part.min, part.max, 10 + (part.max.z - part.min.z) / 3, 0.84);
             }
         }
-        for prop in scenery.props() {
-            let footprint = match prop.kind {
-                PropKind::Pillow => prop.size * 3 / 10,
-                PropKind::Tower => prop.size / 3,
-                PropKind::Crown => prop.size / 7,
-                PropKind::Mushroom | PropKind::Pine => continue,
-                PropKind::Spool => prop.size / 4,
-                PropKind::Banner => 3,
-            };
+        for prop in scenery.props().filter(|mesh| mesh.contact > 0) {
+            let footprint = prop.contact;
             let span = Point::new(footprint, footprint, 0);
-            contacts.stamp(prop.pos - span, prop.pos + span, 16, 1.);
+            contacts.stamp(prop.pos() - span, prop.pos() + span, 16, 1.);
         }
         for light in &map.lights {
             let base = Point {
@@ -55,19 +77,23 @@ impl Contacts {
 
     fn stamp(&mut self, lo: Point, hi: Point, radius: i32, strength: f32) {
         let step = self.spacing;
-        let range = |a: i32, b: i32, extent: usize| {
-            let first = (a - radius).max(0) / step;
-            let last = ((b + radius) / step).min(extent as i32 - 1);
+        let range = |a: i32, b: i32, i: usize| {
+            let first = ((a - radius) / step - self.offset[i]).max(0);
+            let last = ((b + radius) / step - self.offset[i]).min(self.size[i] as i32 - 1);
             first..=last
         };
+        let xs = range(lo.x, hi.x, 0);
+        if xs.is_empty() {
+            return;
+        }
         let axis = |coord: i32, a: i32, b: i32| {
             let p = coord * step + step / 2;
             (a - p).max(p - b).max(0) as f32
         };
-        for y in range(lo.y, hi.y, self.size[1]) {
-            let dy = axis(y, lo.y, hi.y);
-            for x in range(lo.x, hi.x, self.size[0]) {
-                let dx = axis(x, lo.x, hi.x);
+        for y in range(lo.y, hi.y, 1) {
+            let dy = axis(y + self.offset[1], lo.y, hi.y);
+            for x in xs.clone() {
+                let dx = axis(x + self.offset[0], lo.x, hi.x);
                 let brush = (1. - (dx * dx + dy * dy).sqrt() / radius as f32).max(0.);
                 let value = (255. * strength * brush * brush) as u8;
                 let sample = &mut self.pixels[y as usize * self.size[0] + x as usize];
@@ -87,16 +113,49 @@ pub(in super::super) fn bake(
     queue: &wgpu::Queue,
     scenery: &Scenery,
 ) -> wgpu::TextureView {
-    let contacts = Contacts::new(scenery);
+    let contacts = Contacts::patch(scenery, None);
     let [width, height] = contacts.size;
     let desc = descriptor(
         "Floor and platform contacts",
         width as u32,
         height as u32,
         wgpu::TextureFormat::Rgba8Unorm,
-        wgpu::TextureUsages::TEXTURE_BINDING,
+        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
     );
     image(device, queue, &desc, bytemuck::cast_slice(&contacts.pixels))
+}
+
+pub(in super::super) fn refresh(
+    queue: &wgpu::Queue,
+    view: &wgpu::TextureView,
+    before: &Scenery,
+    after: &Scenery,
+) {
+    let patch = Contacts::patch(after, Some(before));
+    let [width, height] = patch.size.map(|dim| dim as u32);
+    if width == 0 || height == 0 {
+        return;
+    }
+    let mut target = view.texture().as_image_copy();
+    target.origin = wgpu::Origin3d {
+        x: patch.offset[0] as u32,
+        y: patch.offset[1] as u32,
+        z: 0,
+    };
+    queue.write_texture(
+        target,
+        bytemuck::cast_slice(&patch.pixels),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(width * 4),
+            rows_per_image: None,
+        },
+        wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+    );
 }
 
 #[cfg(test)]
@@ -110,16 +169,17 @@ mod tests {
             banners: true,
             ..Scenery::default()
         };
-        let contacts = Contacts::new(&scene);
+        let contacts = Contacts::patch(&scene, None);
+        assert!(scene.props().any(|tree| tree.canopy_z > 0));
         for tree in scene
             .props()
-            .filter(|p| matches!(p.kind, PropKind::Pine | PropKind::Mushroom))
+            .filter(|p| p.canopy > 0 && p.contact == 0 && p.solid.is_some() && p.canopy_z > 0)
         {
-            let x = tree.pos.x / contacts.spacing;
-            let y = tree.pos.y / contacts.spacing;
+            let x = tree.pos().x / contacts.spacing;
+            let y = tree.pos().y / contacts.spacing;
             let sample = contacts.pixels[y as usize * contacts.size[0] + x as usize];
             assert!(sample[0] > 0);
-            assert_ne!(i32::from(sample[2]), tree.pos.z);
+            assert_ne!(i32::from(sample[2]), tree.canopy_z);
         }
     }
 }

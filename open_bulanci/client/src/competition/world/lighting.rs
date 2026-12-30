@@ -326,12 +326,30 @@ impl Scene {
                 hit.pos.x > 0 && hit.pos.y > 0 && hit.pos.x < map.width && hit.pos.y < map.height
             })
         });
-        let overhang = self.scenery.props().any(|prop| {
-            let center = prop.pos + Point::new(0, 0, prop.size * 2 / 3);
-            let path = delta(vector(center), vector(foot));
+        let ahead = |center: Vec3, radius: f32| {
+            let path = delta(center, vector(foot));
             let along = dot(path, eye);
-            let reach = prop.size as f32 * 0.52 + 18.;
+            let reach = radius + 18.;
             along > 15. && dot(path, path) - along * along < reach * reach
+        };
+        let overhang = self.scenery.props().any(|prop| {
+            if prop.canopy <= 0 {
+                return false;
+            }
+            let center = prop.pos() + Point::new(0, 0, prop.canopy_z + prop.canopy * 2 / 3);
+            ahead(vector(center), prop.canopy as f32 * 0.52)
+        }) || map.cutouts.iter().any(|cutout| {
+            if cutout
+                .part
+                .is_some_and(|id| self.scenery.broken(usize::from(id)))
+                || cutout.tilt.cos().abs() < 0.1
+            {
+                return false;
+            }
+            let corners = cutout.corners();
+            let center = std::array::from_fn(|i| (corners[0][i] + corners[2][i]) * 0.5);
+            let [w, h] = cutout.size;
+            ahead(center, w.hypot(h) * 0.5)
         });
         let radius = if blocked {
             70.
