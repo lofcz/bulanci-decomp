@@ -56,6 +56,11 @@ fn simulation_id() -> [u8; 32] {
         for file in files {
             let key = file.to_str().unwrap().replace('\\', "/");
             let source = fs::read_to_string(&file).unwrap().replace("\r\n", "\n");
+            let source = if key == "src/lib.rs" {
+                source.replace("pub mod arena;\n", "")
+            } else {
+                source
+            };
             inputs.insert(key, source);
         }
     }
@@ -87,8 +92,52 @@ fn simulation_id() -> [u8; 32] {
     hash.finalize().into()
 }
 
+fn arena_id() -> [u8; 32] {
+    fn gather(dir: &Path, files: &mut Vec<PathBuf>) {
+        if !dir.is_dir() {
+            return;
+        }
+        for item in fs::read_dir(dir).unwrap() {
+            let path = item.unwrap().path();
+            if path.is_dir() {
+                gather(&path, files);
+            } else if matches!(
+                path.extension().and_then(|s| s.to_str()),
+                Some("rs" | "arena")
+            ) {
+                files.push(path);
+            }
+        }
+    }
+
+    let mut files = Vec::new();
+    for dir in ["src/arena", "../assets/arenas"] {
+        println!("cargo:rerun-if-changed={dir}");
+        gather(Path::new(dir), &mut files);
+    }
+    files.sort_by_key(|path| path.to_str().unwrap().replace('\\', "/"));
+    let mut hash = Blake2s256::new();
+    for path in files {
+        let name = path.to_str().unwrap().replace('\\', "/");
+        let body = if name.ends_with(".rs") {
+            fs::read_to_string(&path)
+                .unwrap()
+                .replace("\r\n", "\n")
+                .into_bytes()
+        } else {
+            fs::read(&path).unwrap()
+        };
+        for part in [name.as_bytes(), &body] {
+            hash.update((part.len() as u64).to_le_bytes());
+            hash.update(part);
+        }
+    }
+    hash.finalize().into()
+}
+
 fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(output.join("arena.id"), arena_id()).unwrap();
     fs::write(output.join("simulation.id"), simulation_id()).unwrap();
     let pack_path = Path::new("../assets.pack");
     println!("cargo:rerun-if-changed={}", pack_path.display());

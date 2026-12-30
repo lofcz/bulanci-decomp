@@ -13,7 +13,7 @@ use tungstenite::{
     accept_with_config, protocol::WebSocketConfig, Error, HandshakeError, Message, WebSocket,
 };
 
-const MAX_SOCKETS: usize = 64;
+const MAX_SOCKETS: usize = bulanci_core::arena::MAX_PLAYERS + 32;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 const POLL_INTERVAL: Duration = Duration::from_millis(1);
 
@@ -239,6 +239,22 @@ fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io
         for _ in 0..64 {
             match ws.read() {
                 Ok(Message::Binary(data)) => {
+                    if data.starts_with(bulanci_core::arena::wire::PROTOCOL) {
+                        if let Some(packet) = bulanci_core::arena::wire::Packet::decode(&data) {
+                            use bulanci_core::arena::wire::Packet as Arena;
+                            if matches!(
+                                packet,
+                                Arena::Hello { .. }
+                                    | Arena::Enter { .. }
+                                    | Arena::Input { .. }
+                                    | Arena::Leave { .. }
+                            ) {
+                                peer.socket.send(&data)?;
+                                last_input = Instant::now();
+                            }
+                        }
+                        continue;
+                    }
                     let Some(packet) = Packet::decode(&data) else {
                         if let Some(reply) = Packet::rejection(&data) {
                             if !written(ws.flush())? || !written(ws.send(Message::Binary(reply)))? {

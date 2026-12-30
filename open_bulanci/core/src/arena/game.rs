@@ -26,6 +26,12 @@ impl FromStr for Mode {
 }
 
 pub fn map_id(label: &str) -> Result<u8> {
+    if let Some(id) = ["mill", "grove", "fair"]
+        .iter()
+        .position(|name| label.eq_ignore_ascii_case(name))
+    {
+        return Ok(id as u8);
+    }
     if let Ok(id) = label.parse::<u8>() {
         ensure!(id < MAP_COUNT, "arena map number must be 0..{MAP_COUNT}");
         return Ok(id);
@@ -162,6 +168,7 @@ impl Arena {
             bail!("no such seat");
         };
         ensure!(actor.connected && !actor.kicked, "seat is unavailable");
+        self.frame.objectives.handoff(pilot.id);
         actor.name.clone_from(&pilot.name);
         actor.bot = pilot.bot;
         Ok(())

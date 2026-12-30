@@ -1,3 +1,5 @@
+mod arena;
+
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::MatchConfig;
 use bulanci_core::transport::{invalid, BROKER_PORT, DEFAULT_PORT};
@@ -10,6 +12,13 @@ use std::time::Duration;
 
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
+    if std::env::args().skip(1).any(|arg| arg == "--arena") {
+        if std::env::args().any(|arg| matches!(arg.as_str(), "-h" | "--help")) {
+            println!("{}", arena::HELP);
+            return Ok(());
+        }
+        return arena::run(args);
+    }
     let mut broker = false;
     let mut relay_only = false;
     let mut hosted_rooms = None;
@@ -76,6 +85,7 @@ fn main() -> io::Result<()> {
   Rendezvous       --broker [--relay-only] [--hosted-rooms 0..16]
                    Up to {DEFAULT_HOSTED_ROOMS} managed matches by default
   Defaults         UDP {DEFAULT_PORT} for matches, UDP {BROKER_PORT} for rendezvous, TCP on UDP port + 1 for WebSockets");
+                println!("{}", arena::HELP);
                 return Ok(());
             }
             _ => return Err(invalid(format!("unknown option {arg}"))),

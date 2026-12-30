@@ -119,6 +119,7 @@ pub struct FrameInputs {
     pub next_weapon: bool,
 }
 
+pub mod arena;
 pub mod assets;
 pub mod clock;
 pub mod eap;

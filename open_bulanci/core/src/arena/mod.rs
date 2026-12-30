@@ -4,12 +4,15 @@ use std::ops::{Add, Sub};
 pub mod bots;
 pub mod combat;
 mod game;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod host;
 mod live;
 pub use live::Match;
 pub mod map;
 pub mod net;
 pub mod rules;
 pub mod tape;
+pub mod wire;
 pub use game::{
     map_id, Arena, Pilot, Settings, COMPETITIVE_SEATS, DEFAULT_PORT, MAX_LIMIT, SIMULATION_ID,
 };
