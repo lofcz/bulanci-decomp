@@ -1,7 +1,7 @@
 use super::{delta, dot, unit, vector, Camera, Scene, Vec3, HEIGHT, WIDTH};
 use bulanci_core::arena::{
     map::{Map, Theme},
-    scenery::CutoutFx,
+    scenery::{mesh, CutoutFx},
     Point, HZ,
 };
 use bytemuck::{Pod, Zeroable};
@@ -138,7 +138,14 @@ impl Uniforms {
             map.width as f32,
             map.height as f32,
         ];
-        if map.cutouts.iter().any(|c| c.fx != CutoutFx::None) {
+        if map.cutouts.iter().any(|c| c.fx != CutoutFx::None)
+            || map
+                .scenery
+                .iter()
+                .map(|s| &s.mesh)
+                .chain(map.parts.iter().map(|p| &p.mesh))
+                .any(|id| mesh(id).is_some_and(|m| m.animated))
+        {
             frame.motion[1] = 1.;
         }
         if !map.interactions.currents.is_empty() {

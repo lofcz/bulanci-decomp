@@ -93,6 +93,7 @@ fn sun_projection(@location(0) p:vec3f, @location(2) uv:vec2f, @location(4) kind
 
 @fragment
 fn altitude(v:ShadowSample) -> @location(0) vec4f {
+    if v.kind==spark {discard;}
     if v.kind>=cutout {
         let texel=vec2i(v.uv*vec2f(textureDimensions(artwork)));
         if textureLoad(artwork,texel,0,0).a<0.5 {
@@ -343,6 +344,18 @@ fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
     let normal=normalize(rotate(n/item.size,item.angle));
     let paint=select(color.rgb*item.tint.rgb,color.rgb,color.a>0.);
     let slot=u32(round(item.tint.a*255.));
+    if kind==spark {
+        let phase=scene.motion.x;
+        let seed=dot(pos,vec3f(0.096,0.038,-0.047));
+        let lift=sin(21.*phase+seed);
+        pos+=vec3f(sin(14.*phase+seed)*2.1,cos(19.*phase+seed)*1.3,lift*4.);
+        let glow=paint*vec3f(1.,0.78+0.22*lift,0.7+0.3*lift);
+        var pixel=clip(pos);
+        if slot<64u && scene.lights[slot].color.w<=0. {
+            pixel=vec4f(2.,2.,2.,1.);
+        }
+        return Surface(pixel,pos,normal,uv,vec4f(glow,1.),window);
+    }
     let surface_kind=select(kind,lantern+slot,kind==window && slot<64u);
     return Surface(clip(pos),pos,normal,uv,vec4f(paint,color.a),surface_kind);
 }
@@ -355,6 +368,7 @@ const canal = 21u;
 const woodland = 22u;
 const window = 23u;
 const lantern = 24u;
+const spark = 88u;
 const painted_ground = 128u;
 const foreground_flag = 256u;
 const cutout = 129u;

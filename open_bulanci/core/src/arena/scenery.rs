@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 pub const VERTEX_BYTES: usize = 40;
+pub const SURFACE_COUNT: u32 = 24;
+pub const SPARK: u32 = 88;
 const HEADER_BYTES: usize = 12;
 const FOLDERS: [&str; 2] = ["studio/props/", "meshes/"];
 const MAX_VERTICES: usize = 1 << 20;
@@ -72,7 +74,9 @@ impl MeshInstance {
             self.mesh
         );
         ensure!(
-            (0..=65536).contains(&self.contact) && (0..=65536).contains(&self.canopy),
+            (0..=65536).contains(&self.contact)
+                && (0..=65536).contains(&self.canopy)
+                && self.canopy_z.unsigned_abs() <= 65536,
             "invalid shadow or canopy size"
         );
         Ok(())
@@ -111,6 +115,7 @@ pub enum CutoutFx {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Cutout {
+    pub canopy: bool,
     pub fx: CutoutFx,
     pub cast_shadow: bool,
     pub origin: [f32; 3],
@@ -129,6 +134,7 @@ pub struct Cutout {
 impl Default for Cutout {
     fn default() -> Self {
         Self {
+            canopy: false,
             fx: CutoutFx::None,
             cast_shadow: true,
             origin: [0.; 3],
@@ -211,6 +217,7 @@ impl Cutout {
 pub struct Mesh<'a> {
     pub vertices: &'a [u8],
     pub indices: &'a [u8],
+    pub animated: bool,
     pub lo: [f32; 3],
     pub hi: [f32; 3],
 }
@@ -241,6 +248,7 @@ impl<'a> Mesh<'a> {
         let (points, faces) = bytes[HEADER_BYTES..].split_at(vertices * VERTEX_BYTES);
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
+        let mut animated = false;
         for v in points.chunks_exact(VERTEX_BYTES) {
             let channel = |i: usize| f32::from_bits(word(&v[4 * i..4 * i + 4]));
             ensure!(
@@ -251,6 +259,12 @@ impl<'a> Mesh<'a> {
                 (3..6).any(|i| channel(i).abs() > 1e-6_f32),
                 "invalid OBMS normal"
             );
+            let surface = word(&v[36..40]);
+            ensure!(
+                surface < SURFACE_COUNT || surface == SPARK,
+                "unavailable OBMS surface"
+            );
+            animated |= surface == SPARK;
             for i in 0..3 {
                 lo[i] = lo[i].min(channel(i));
                 hi[i] = hi[i].max(channel(i));
@@ -265,6 +279,7 @@ impl<'a> Mesh<'a> {
         Ok(Self {
             vertices: points,
             indices: faces,
+            animated,
             lo,
             hi,
         })
@@ -366,7 +381,7 @@ pub enum Shape {
 impl Brush {
     pub fn validate(&self) -> Result<()> {
         ensure!(
-            self.surface < 24 && self.period > 0. && self.period.is_finite(),
+            self.surface < SURFACE_COUNT && self.period > 0. && self.period.is_finite(),
             "invalid brush material"
         );
         match &self.shape {
@@ -461,6 +476,10 @@ mod tests {
         let start = bad_index.len() - 4;
         bad_index[start..].copy_from_slice(&3u32.to_le_bytes());
         assert!(Mesh::decode(&bad_index).is_err());
+        let mut bad_surface = bytes.clone();
+        let start = HEADER_BYTES + VERTEX_BYTES - 4;
+        bad_surface[start..start + 4].copy_from_slice(&SURFACE_COUNT.to_le_bytes());
+        assert!(Mesh::decode(&bad_surface).is_err());
         bytes[HEADER_BYTES..HEADER_BYTES + 4].copy_from_slice(&f32::NAN.to_le_bytes());
         assert!(Mesh::decode(&bytes).is_err());
     }

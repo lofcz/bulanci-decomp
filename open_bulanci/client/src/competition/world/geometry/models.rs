@@ -297,7 +297,7 @@ mod tests {
             for v in &geometry.vertices {
                 assert!(v.pos.into_iter().chain(v.uv).all(f32::is_finite));
                 assert!((dot(v.normal, v.normal) - 1.).abs() < 1e-3);
-                assert!(v.surface < PAVING || matches!(v.surface, 20 | 23));
+                assert!(v.surface < scenery::SURFACE_COUNT || v.surface == scenery::SPARK);
                 assert!(matches!(v.tint[3], 0 | 255));
             }
             for cell in &geometry.models[0].chunks {
