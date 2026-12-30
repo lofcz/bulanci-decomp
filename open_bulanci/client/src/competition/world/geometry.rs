@@ -6,6 +6,7 @@ use std::ops::Range;
 
 mod castle;
 mod fittings;
+mod grove;
 mod landmarks;
 mod lantern;
 mod market;
@@ -126,6 +127,9 @@ impl Geometry {
                         m.fortification(map, solid);
                         return;
                     }
+                    if map.theme == Theme::Grove && m.woodland(map, solid) {
+                        return;
+                    }
                     if !Builder::tree_footing(map, solid)
                         && !m.crate_stack(solid)
                         && !m.bedding(map, solid)
@@ -141,6 +145,9 @@ impl Geometry {
         }
         for (index, lamp) in map.lights.iter().enumerate() {
             mesh.add((lamp.pos.x / CELL, lamp.pos.y / CELL), |m| {
+                if map.theme == Theme::Grove {
+                    m.clearing(map, lamp.pos);
+                }
                 m.lantern(
                     vector(lamp.pos),
                     map.floor(lamp.pos) as f32,
