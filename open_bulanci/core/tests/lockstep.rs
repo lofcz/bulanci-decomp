@@ -45,6 +45,60 @@ fn controls(tick: u64, player: u8) -> InputFrame {
 }
 
 #[test]
+fn match_clock_has_no_drift_and_countdown_freezes_scripts_inputs_and_timers() -> Result<()> {
+    let config = MatchConfig {
+        countdown: true,
+        ..MatchConfig::for_map(65855)?
+    };
+    let minute: std::time::Duration = (0..60 * TICK_RATE)
+        .map(|tick| config.tick_duration_after(tick))
+        .sum();
+    assert_eq!(minute, std::time::Duration::from_secs(60));
+    let mut host = room(config)?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    host.schedule(32, Command::Pause(true))?;
+    host.schedule(40, Command::Pause(false))?;
+    let mut initial_level = None;
+    for tick in 1..=5 * TICK_RATE + 8 {
+        host.submit(controls(tick, 0))?;
+        peer.advance()?;
+        let frame = host.advance()?;
+        peer.receive(frame.clone())?;
+        replay.record(frame)?;
+        let paused = tick.saturating_sub(31).min(8);
+        let expected = ((tick - paused - 1) / TICK_RATE) as u8;
+        assert_eq!(host.countdown(), Some(expected));
+        assert_eq!(peer.countdown(), host.countdown());
+        assert_eq!(host.world().tick, 0);
+        assert_eq!(
+            host.world().players[0].previous_input,
+            FrameInputs::default()
+        );
+        assert_eq!(
+            host.level().unwrap(),
+            initial_level.get_or_insert_with(|| host.level().unwrap().clone())
+        );
+        if tick == 34 {
+            peer.sync(Snapshot::decode(&host.snapshot().encode()?)?)?;
+        }
+    }
+    let start = host.advance()?;
+    peer.receive(start.clone())?;
+    replay.record(start)?;
+    assert_eq!(host.countdown(), None);
+    assert_eq!(host.world().tick, 1);
+    assert_eq!(host.snapshot(), peer.snapshot());
+    let mut player = replay.into_player()?;
+    player.seek(5 * TICK_RATE + 8)?;
+    assert_eq!(player.snapshot().countdown(), Some(4));
+    player.advance()?;
+    assert_eq!(*player.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn delayed_inputs_reordered_delivery_and_resends_converge() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let initial = host.snapshot();

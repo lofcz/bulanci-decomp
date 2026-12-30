@@ -5,6 +5,7 @@ use anyhow::{ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+use std::time::Duration;
 
 pub const PROTOCOL_VERSION: u16 = 1;
 pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
@@ -15,6 +16,7 @@ pub const MAX_PREDICTION: u64 = 24;
 pub const MAX_INPUT_LEAD: u64 = 120;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_COMMANDS: usize = 16;
+const COUNTDOWN_TICKS: u16 = (5 * TICK_RATE) as u16;
 const SNAPSHOT_MAGIC: &[u8; 4] = b"OBSN";
 pub type StateHash = [u8; 32];
 
@@ -30,6 +32,7 @@ pub struct MatchConfig {
     pub content_hash: StateHash,
     pub community: bool,
     pub networked: bool,
+    pub countdown: bool,
 }
 
 impl Default for MatchConfig {
@@ -45,11 +48,22 @@ impl Default for MatchConfig {
             content_hash: [0; 32],
             community: false,
             networked: false,
+            countdown: false,
         }
     }
 }
 
 impl MatchConfig {
+    pub fn tick_duration(&self) -> Duration {
+        self.tick_duration_after(0)
+    }
+
+    pub fn tick_duration_after(&self, completed_ticks: u64) -> Duration {
+        let tick = completed_ticks % TICK_RATE;
+        let nanos = |ticks: u64| (ticks * 1_000_000_000).div_ceil(TICK_RATE);
+        Duration::from_nanos(nanos(tick + 1) - nanos(tick))
+    }
+
     fn level_role(&self) -> LevelRole {
         if self.networked {
             LevelRole::Host
@@ -226,9 +240,15 @@ pub struct Snapshot {
     pub hash: StateHash,
     source: Option<LevelSource>,
     recent: VecDeque<AuthoritativeFrame>,
+    countdown_ticks: u16,
 }
 
 impl Snapshot {
+    pub fn countdown(&self) -> Option<u8> {
+        (self.countdown_ticks != 0)
+            .then(|| ((COUNTDOWN_TICKS - self.countdown_ticks) as u64 / TICK_RATE) as u8)
+    }
+
     pub fn state_hash(&self) -> Result<StateHash> {
         let mut hash = Blake2s256::new();
         hash.update(postcard::to_allocvec(&(
@@ -236,6 +256,7 @@ impl Snapshot {
             self.tick,
             &self.roster,
             self.phase,
+            self.countdown_ticks,
             &self.simulation,
             self.level.is_some(),
         ))?);
@@ -250,6 +271,15 @@ impl Snapshot {
         self.config.validate()?;
         self.simulation.validate().map_err(anyhow::Error::msg)?;
         let world = &self.simulation.state;
+        if self.countdown_ticks != 0 {
+            ensure!(
+                self.config.countdown
+                    && self.countdown_ticks <= COUNTDOWN_TICKS
+                    && matches!(self.phase, Phase::Playing | Phase::Paused)
+                    && world.tick == 0,
+                "inconsistent round countdown"
+            );
+        }
         ensure!(
             world.level_id == self.config.map_key,
             "simulation level mismatch"
@@ -498,6 +528,9 @@ impl Timeline {
             Command::Leave(id) => sim.remove_player(*id),
             Command::Start => {
                 let config = &state.config;
+                if config.countdown {
+                    state.countdown_ticks = COUNTDOWN_TICKS;
+                }
                 sim.start_round(config.rules, config.seed);
                 sim.state.level_id = config.map_key;
                 if config.community || config.map_key != 0 {
@@ -516,7 +549,10 @@ impl Timeline {
                 }
             }
             Command::Pause(paused) => sim.set_paused(*paused),
-            Command::End => sim.end_round(),
+            Command::End => {
+                state.countdown_ticks = 0;
+                sim.end_round();
+            }
         }
         Ok(())
     }
@@ -532,11 +568,15 @@ impl Timeline {
             .checked_add(1)
             .context("match tick overflow")?;
         self.snapshot.simulation.state.events.clear();
+        let counting_down = self.snapshot.countdown_ticks != 0;
         for command in commands {
             self.command(command)?;
         }
         let state = &mut self.snapshot;
-        if state.phase == Phase::Playing {
+        if counting_down && state.phase == Phase::Playing {
+            state.countdown_ticks -= 1;
+        }
+        if state.phase == Phase::Playing && state.countdown_ticks == 0 {
             let expired = state.simulation.tick(inputs);
             if let (Some(runtime), Some(level)) = (&mut self.runtime, &mut state.level) {
                 runtime.tick(level, &mut state.simulation, &expired)?;
@@ -726,6 +766,7 @@ impl Authority {
             tick: 0,
             level: None,
             recent: VecDeque::new(),
+            countdown_ticks: 0,
         };
         snapshot.hash = snapshot.state_hash()?;
         Self::from_snapshot(snapshot)
@@ -746,6 +787,9 @@ impl Authority {
     }
     pub fn phase(&self) -> Phase {
         self.game.snapshot.phase
+    }
+    pub fn countdown(&self) -> Option<u8> {
+        self.game.snapshot.countdown()
     }
     pub fn snapshot(&self) -> Snapshot {
         self.game.snapshot.clone()
@@ -904,6 +948,9 @@ impl Predictor {
     }
     pub fn phase(&self) -> Phase {
         self.live().phase
+    }
+    pub fn countdown(&self) -> Option<u8> {
+        self.live().countdown()
     }
     pub fn config(&self) -> &MatchConfig {
         &self.live().config
