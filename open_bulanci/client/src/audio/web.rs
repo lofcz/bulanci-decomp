@@ -167,12 +167,13 @@ impl Output {
     }
 
     fn pcm(&self, pcm: Pcm<'_>, pan: i32) -> Result<AudioBuffer, JsValue> {
-        let stereo = pcm.stereo(pan);
         let buffer = self
             .context
-            .create_buffer(2, (stereo.len() / 2) as u32, pcm.rate as f32)?;
+            .create_buffer(2, pcm.frames() as u32, pcm.rate as f32)?;
+        let mut plane = Vec::with_capacity(pcm.frames());
         for channel in 0..2 {
-            let plane: Vec<_> = stereo.iter().skip(channel).step_by(2).copied().collect();
+            plane.clear();
+            plane.extend(pcm.channel(channel, pan));
             buffer.copy_to_channel(&plane, channel as i32)?;
         }
         Ok(buffer)

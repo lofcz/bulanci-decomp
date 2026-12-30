@@ -129,6 +129,157 @@ fn silent_voice() -> (Voice, impl Iterator) {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn explicit_replay_seek_resets_the_sound_clock_and_steps_do_not_queue_effects() {
+    let audio = AudioManager::with_output(crate::audio::output::Output::idle());
+    let clip = Pcm::new(&[0, 0], 1, 16, 22050).unwrap();
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    let world = &mut sim.state;
+    world.events.push(GameEvent::Fired {
+        player: 0,
+        weapon: Weapon::Pistol,
+    });
+    let plays = std::cell::Cell::new(0);
+    let emit = |_| {
+        let voice = audio.play_voice(clip, 0)?;
+        plays.set(plays.get() + 1);
+        Some(voice)
+    };
+    world.tick = 100;
+    scene.dispatch(world, None, None, emit);
+    assert_eq!(plays.get(), 1);
+    world.tick = 30;
+    scene.dispatch(world, None, None, emit);
+    assert_eq!(plays.get(), 1);
+    scene.set_replay_transport(&audio, false, true);
+    scene.dispatch(world, None, None, emit);
+    assert_eq!(plays.get(), 2);
+    scene.set_replay_transport(&audio, true, true);
+    assert!(scene.effects.is_empty());
+    for tick in 10..=12 {
+        world.tick = tick;
+        scene.dispatch(world, None, None, emit);
+    }
+    scene.set_replay_transport(&audio, false, false);
+    scene.dispatch(world, None, None, emit);
+    assert_eq!(plays.get(), 2);
+    world.tick += 1;
+    scene.dispatch(world, None, None, emit);
+    assert_eq!(plays.get(), 3);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn closing_or_replacing_the_arena_stops_unfinished_effects() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.state.events.push(GameEvent::Fired {
+        player: 0,
+        weapon: Weapon::Pistol,
+    });
+    for close in [true, false] {
+        let mut scene = MatchAudio::default();
+        let mut sounds = Vec::new();
+        let mut emit = |cue| {
+            let (voice, queue) = silent_voice();
+            sounds.push((cue, voice.0.clone(), queue));
+            Some(voice)
+        };
+        scene.dispatch(&sim.state, None, Some(4), &mut emit);
+        scene.dispatch(&sim.state, None, None, &mut emit);
+        scene.dispatch(&sim.state, None, None, &mut emit);
+        assert_eq!(sounds.len(), 2);
+        assert_eq!(sounds[0].0, sample(Sample::StartStop, 0));
+        assert_eq!(
+            sounds[1].0,
+            sample(Sample::PistolFire, actor_pan(&sim.state, 0))
+        );
+        for (_, sink, queue) in &mut sounds {
+            queue.by_ref().take(1000).for_each(drop);
+            assert!(!sink.empty());
+        }
+        if close {
+            assert!(scene.close());
+        } else {
+            drop(scene);
+        }
+        for (_, sink, mut queue) in sounds {
+            queue.by_ref().take(1000).for_each(drop);
+            assert!(sink.empty());
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn later_deaths_replace_the_victims_callback_and_blast_consumes_the_reply() {
+    let mut sim = EngineSimulation::new();
+    for id in 0..3 {
+        sim.add_player(id, id, 100 + 200 * i32::from(id), 100);
+    }
+    let mut scene = MatchAudio::default();
+    let world = &mut sim.state;
+    let queues = std::cell::RefCell::new(Vec::new());
+    let lines = std::cell::RefCell::new(Vec::new());
+    let play = |index, _| {
+        let (voice, queue) = silent_voice();
+        queues.borrow_mut().push(queue);
+        lines.borrow_mut().push(index);
+        Some(voice)
+    };
+    let death = |attacker, flags| GameEvent::Death {
+        victim: 0,
+        attacker,
+        flags,
+        weapon: Some(Weapon::Pistol),
+    };
+    for attacker in [1, 2] {
+        world.tick += 1;
+        world.events = vec![death(attacker, 0)];
+        scene.schedule(world, None, None, play);
+    }
+    world.events.clear();
+    queues.borrow_mut()[0].by_ref().take(8100).for_each(drop);
+    scene.schedule(world, None, None, play);
+    assert_eq!(*lines.borrow(), [Sample::Death as usize; 2]);
+    queues.borrow_mut()[1].by_ref().take(8100).for_each(drop);
+    scene.schedule(world, None, None, play);
+    assert_eq!(lines.borrow()[2], quip_base(&world.players[0]) + 2);
+    world.tick += 1;
+    world.events = vec![death(1, BLAST)];
+    scene.schedule(world, None, None, play);
+    assert_eq!(lines.borrow()[3], quip_base(&world.players[1]) + 1);
+    queues.borrow_mut()[2].by_ref().take(8100).for_each(drop);
+    scene.schedule(world, None, None, play);
+    assert_eq!(lines.borrow().len(), 4);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn departing_victim_cannot_trigger_an_attackers_line_afterwards() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(1, 1, 600, 100);
+    let mut scene = MatchAudio::default();
+    let queues = std::cell::RefCell::new(Vec::new());
+    let play = |_, _| {
+        let (voice, queue) = silent_voice();
+        queues.borrow_mut().push(queue);
+        Some(voice)
+    };
+    assert!(sim.hit(0, 1, 0));
+    scene.schedule(&sim.state, None, None, play);
+    queues.borrow_mut()[0].by_ref().take(8100).for_each(drop);
+    scene.schedule(&sim.state, None, None, play);
+    sim.remove_player(0);
+    queues.borrow_mut()[1].by_ref().take(8100).for_each(drop);
+    scene.schedule(&sim.state, None, None, play);
+    assert_eq!(queues.borrow().len(), 2);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn death_and_quips_follow_voice_completion_across_pause() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 150, 110);

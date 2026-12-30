@@ -383,26 +383,33 @@ impl Session {
         }
         Ok(())
     }
-    pub(super) fn playback_keys(&mut self, input: &Input) -> Result<()> {
+    pub(super) fn playback_keys(&mut self, input: &Input) -> Result<bool> {
+        let mut seek = false;
         if let Timeline::Playback(player) = &mut self.timeline {
             let now = player.snapshot().tick;
             let skip = TICK_RATE * SEEK_SECONDS;
+            let mut target = now;
             if input.just_pressed(KeyCode::Space) {
                 if player.finished() {
-                    player.seek(self.first_tick)?;
+                    target = self.first_tick;
                     self.replay_paused = false;
                 } else {
                     self.replay_paused = !self.replay_paused;
                 }
             }
             if input.just_pressed(KeyCode::ArrowRight) {
-                player.seek((now + skip).min(player.last_tick()))?;
+                target = now.saturating_add(skip).min(player.last_tick());
             }
             if input.just_pressed(KeyCode::ArrowLeft) {
-                player.seek(now.saturating_sub(skip).max(self.first_tick))?;
+                target = now.saturating_sub(skip).max(self.first_tick);
             }
             if input.just_pressed(KeyCode::Home) {
-                player.seek(self.first_tick)?;
+                target = self.first_tick;
+            }
+            if target != now {
+                player.seek(target)?;
+                self.ticker = Ticker::default();
+                seek = true;
             }
             if input.just_pressed(KeyCode::ArrowUp) {
                 self.replay_speed = (self.replay_speed * 2).min(8);
@@ -414,7 +421,7 @@ impl Session {
                 player.advance()?;
             }
         }
-        Ok(())
+        Ok(seek)
     }
     fn bonus_keys(&mut self, input: &Input, mut network: Option<&mut NetworkClient>) -> Result<()> {
         if self.playback_active() || self.countdown().is_some() || self.world().round.paused {
@@ -462,11 +469,8 @@ impl Session {
         if self.complete() && !self.playback_active() {
             return Ok(());
         }
-        if let Some(input) = input {
-            self.playback_keys(input)?;
-            if !menu_open && !self.awaiting_snapshot {
-                self.bonus_keys(input, network.as_deref_mut())?;
-            }
+        if let Some(input) = input.filter(|_| !menu_open && !self.awaiting_snapshot) {
+            self.bonus_keys(input, network.as_deref_mut())?;
         }
         self.controls.latch(input);
         if (menu_open && network.is_none()) || self.replay_paused || self.awaiting_snapshot {
@@ -691,11 +695,13 @@ mod tests {
             let mut playback = Session::playback(recording)?;
             let mut input = Input::default();
             input.key(KeyCode::Space, true);
-            playback.update(Duration::ZERO, Some(&input), None, false, |_| {})?;
+            assert!(!playback.playback_keys(&input)?);
+            assert!(playback.replay_paused);
             for rewind in [KeyCode::Home, KeyCode::ArrowLeft] {
                 for key in [KeyCode::Period, rewind] {
                     let mut input = Input::default();
                     input.key(key, true);
+                    assert_eq!(playback.playback_keys(&input)?, key == rewind);
                     playback.update(
                         Duration::from_millis(40),
                         Some(&input),
@@ -713,9 +719,9 @@ mod tests {
             }
             let mut last = Input::default();
             last.key(KeyCode::ArrowRight, true);
-            playback.update(Duration::ZERO, Some(&last), None, false, |_| {})?;
+            assert!(playback.playback_keys(&last)?);
             assert!(playback.complete());
-            playback.update(Duration::ZERO, Some(&input), None, false, |_| {})?;
+            assert!(playback.playback_keys(&input)?);
             assert_eq!(playback.confirmed(), first);
             assert!(!playback.replay_paused);
         }

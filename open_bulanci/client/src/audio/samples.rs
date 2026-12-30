@@ -81,21 +81,33 @@ impl<'a> Pcm<'a> {
     }
 
     pub fn duration_ms(self) -> u64 {
-        self.samples.len() as u64 * 1000 / (2 * self.channels as u64 * self.rate as u64)
+        self.frames() as u64 * 1000 / self.rate as u64
     }
 
+    pub fn frames(self) -> usize {
+        self.samples.len() / (2 * usize::from(self.channels))
+    }
+
+    pub fn channel(self, channel: usize, pan: i32) -> impl ExactSizeIterator<Item = f32> + 'a {
+        let offset = if self.channels == 1 { 0 } else { channel * 2 };
+        let balance = if channel == 0 {
+            -pan.max(0)
+        } else {
+            pan.min(0)
+        };
+        let gain = attenuation(balance) / 32768.0;
+        self.samples
+            .chunks_exact(2 * usize::from(self.channels))
+            .map(move |frame| {
+                gain * f32::from(i16::from_le_bytes([frame[offset], frame[offset + 1]]))
+            })
+    }
+
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub fn stereo(self, pan: i32) -> Vec<f32> {
-        let left = attenuation(-pan.max(0)) / 32768.0;
-        let right = attenuation(pan.min(0)) / 32768.0;
-        let mut output = Vec::with_capacity(self.samples.len() / self.channels as usize);
-        for frame in self.samples.chunks_exact(2 * self.channels as usize) {
-            let l = i16::from_le_bytes([frame[0], frame[1]]) as f32;
-            let r = if self.channels == 1 {
-                l
-            } else {
-                i16::from_le_bytes([frame[2], frame[3]]) as f32
-            };
-            output.extend([left * l, right * r]);
+        let mut output = Vec::with_capacity(self.frames() * 2);
+        for (left, right) in self.channel(0, pan).zip(self.channel(1, pan)) {
+            output.extend([left, right]);
         }
         output
     }
@@ -145,6 +157,26 @@ mod tests {
         assert!(Pcm::new(&frames[1..], 2, 16, 44100).is_none());
         assert!(Pcm::new(&frames, 0, 16, 44100).is_none());
         assert!(Pcm::new(&frames, 1, 16, 0).is_none());
+    }
+
+    #[test]
+    fn web_channels_and_interleaved_output_preserve_the_same_stereo_frames() {
+        let bytes = [0, 64, 0, 128, 0, 224, 0, 32];
+        let pcm = Pcm::new(&bytes, 2, 16, 44100).unwrap();
+        assert_eq!(pcm.frames(), 2);
+        assert_eq!(pcm.channel(0, 0).collect::<Vec<_>>(), [0.5, -0.25]);
+        assert_eq!(pcm.channel(1, 0).collect::<Vec<_>>(), [-1.0, 0.25]);
+        for channels in [1, 2] {
+            let pcm = Pcm::new(&bytes, channels, 16, 44100).unwrap();
+            for pan in [-1500, 0, 1500] {
+                let interleaved = pcm.stereo(pan);
+                for channel in 0..2 {
+                    let plane = pcm.channel(channel, pan);
+                    assert_eq!(plane.len(), pcm.frames());
+                    assert!(plane.eq(interleaved.iter().skip(channel).step_by(2).copied()));
+                }
+            }
+        }
     }
 
     #[test]

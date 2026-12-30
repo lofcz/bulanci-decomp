@@ -95,22 +95,35 @@ pub struct AudioManager {
     fade: Cell<Option<AudioFade>>,
     volume: Cell<i32>,
     focused: Cell<bool>,
+    match_paused: Cell<bool>,
+    replay_paused: Cell<bool>,
 }
 
 impl AudioManager {
     pub fn new() -> Option<Self> {
-        Some(Self {
+        Some(Self::with_output(Output::new()?))
+    }
+
+    fn with_output(output: Output) -> Self {
+        let manager = Self {
             pause: RefCell::new(None),
             movie: RefCell::new(None),
             preview: Cell::new(None),
-            output: Output::new()?,
+            output,
+            #[cfg(not(target_arch = "wasm32"))]
             master: Cell::new(100),
+            #[cfg(target_arch = "wasm32")]
+            master: Cell::new(MASTER_VOLUME.with(Cell::get)),
             music: Cell::new(50),
             effects: Cell::new(50),
             fade: Cell::new(None),
             volume: Cell::new(100),
             focused: Cell::new(true),
-        })
+            match_paused: Cell::new(false),
+            replay_paused: Cell::new(false),
+        };
+        manager.apply_volumes();
+        manager
     }
 
     pub fn update(&self) {
@@ -131,14 +144,28 @@ impl AudioManager {
 
     pub fn set_focused(&self, focused: bool) {
         if self.focused.replace(focused) != focused {
-            self.pause
-                .borrow()
-                .as_ref()
-                .unwrap_or(&self.output)
-                .set_focused(focused);
+            self.apply_focus();
             if let Some(output) = self.movie.borrow().as_ref() {
                 output.set_focused(focused);
             }
+        }
+    }
+
+    fn set_replay_paused(&self, paused: bool) {
+        if self.replay_paused.replace(paused) != paused {
+            self.apply_focus();
+        }
+    }
+
+    fn active(&self) -> bool {
+        self.focused.get() && !self.replay_paused.get()
+    }
+
+    fn apply_focus(&self) {
+        self.output
+            .set_focused(self.active() && !self.match_paused.get());
+        if let Some(output) = self.pause.borrow().as_ref() {
+            output.set_focused(self.active());
         }
     }
 
@@ -217,15 +244,11 @@ impl AudioManager {
     }
 
     fn pause_match(&self, track: Option<&[u8]>) {
-        if self.pause.borrow().is_some() {
+        if self.match_paused.replace(true) {
             return;
         }
-        let Some(output) = self.output.auxiliary() else {
-            return;
-        };
-        self.output.set_focused(false);
-        output.set_focused(self.focused.get());
-        self.pause.replace(Some(output));
+        self.pause.replace(self.output.auxiliary());
+        self.apply_focus();
         self.apply_volumes();
         if let (Some(bytes), Some(pause)) = (track, self.pause.borrow().as_ref()) {
             pause.play_music(bytes);
@@ -233,8 +256,9 @@ impl AudioManager {
     }
 
     fn resume_match(&self) {
-        if self.pause.take().is_some() {
-            self.output.set_focused(self.focused.get());
+        if self.match_paused.replace(false) {
+            self.pause.take();
+            self.apply_focus();
         }
     }
 
@@ -245,10 +269,19 @@ impl AudioManager {
     }
 
     pub fn stop_music(&self) {
+        self.reset_music(false);
+    }
+
+    fn reset_music(&self, replay_paused: bool) {
         self.fade.set(None);
+        self.set_volume_preview(None, None);
         self.stop_movie();
         self.output.stop_music();
-        self.resume_match();
+        self.pause.take();
+        self.match_paused.set(false);
+        self.replay_paused.set(replay_paused);
+        self.apply_focus();
+        self.set_bg_volume_percent(100);
     }
 
     pub fn set_bg_volume_percent(&self, volume_percent: i32) {
@@ -288,17 +321,17 @@ impl AudioManager {
     }
 
     fn play_sample(&self, sample: Pcm<'_>, pan: i32) {
-        if self.focused.get() && self.effects.get() > 0 {
-            self.pause
-                .borrow()
-                .as_ref()
-                .unwrap_or(&self.output)
-                .play_sfx(sample, pan);
+        if self.active() && self.effects.get() > 0 {
+            if let Some(output) = self.pause.borrow().as_ref() {
+                output.play_sfx(sample, pan);
+            } else if !self.match_paused.get() {
+                self.output.play_sfx(sample, pan);
+            }
         }
     }
 
     fn play_voice(&self, sample: Pcm<'_>, pan: i32) -> Option<output::Voice> {
-        if !self.focused.get() || self.effects.get() == 0 {
+        if !self.active() || self.effects.get() == 0 {
             return None;
         }
         self.output.play_voice(sample, pan)

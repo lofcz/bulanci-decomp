@@ -6,6 +6,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+fn music_source(bytes: &[u8]) -> Option<impl Source<Item = i16> + Send + 'static> {
+    Decoder::new_looped(Cursor::new(bytes.to_vec())).ok()
+}
+
 struct PcmCursor {
     position: Arc<AtomicUsize>,
     frames: u64,
@@ -50,6 +54,13 @@ impl Drop for Voice {
     }
 }
 
+#[derive(Clone)]
+enum Device {
+    Stream(OutputStreamHandle),
+    #[cfg(test)]
+    Idle,
+}
+
 pub(super) struct Output {
     track: RefCell<Option<Sink>>,
     cursor: RefCell<Option<PcmCursor>>,
@@ -58,15 +69,19 @@ pub(super) struct Output {
     music: Cell<f32>,
     effects: Cell<f32>,
     focused: Cell<bool>,
-    handle: OutputStreamHandle,
+    device: Device,
     _stream: Option<OutputStream>,
 }
 impl Output {
     pub fn new() -> Option<Self> {
         let (_stream, handle) = OutputStream::try_default().ok()?;
-        Some(Self::with_stream(handle, Some(_stream)))
+        Some(Self::with_stream(Device::Stream(handle), Some(_stream)))
     }
-    fn with_stream(handle: OutputStreamHandle, _stream: Option<OutputStream>) -> Self {
+    #[cfg(test)]
+    pub(super) fn idle() -> Self {
+        Self::with_stream(Device::Idle, None)
+    }
+    fn with_stream(device: Device, _stream: Option<OutputStream>) -> Self {
         Self {
             track: RefCell::default(),
             cursor: RefCell::default(),
@@ -75,18 +90,21 @@ impl Output {
             music: Cell::new(1.0),
             effects: Cell::new(1.0),
             focused: Cell::new(true),
-            handle,
+            device,
             _stream,
         }
     }
     pub fn auxiliary(&self) -> Option<Self> {
-        Some(Self::with_stream(self.handle.clone(), None))
+        Some(Self::with_stream(self.device.clone(), None))
     }
     pub fn set_volumes(&self, music: f32, effects: f32) {
-        self.music.set(music);
-        self.effects.set(effects);
-        if let Some(track) = self.track.borrow().as_ref() {
-            track.set_volume(music);
+        if self.music.replace(music) != music {
+            if let Some(track) = self.track.borrow().as_ref() {
+                track.set_volume(music);
+            }
+        }
+        if self.effects.replace(effects) == effects {
+            return;
         }
         for sink in self
             .sounds
@@ -99,7 +117,9 @@ impl Output {
         }
     }
     pub fn set_focused(&self, focused: bool) {
-        self.focused.set(focused);
+        if self.focused.replace(focused) == focused {
+            return;
+        }
         for sink in self
             .track
             .borrow()
@@ -127,29 +147,29 @@ impl Output {
     }
     pub fn play_music(&self, bytes: &[u8]) {
         self.stop_music();
-        let Ok(decoder) = Decoder::new(Cursor::new(bytes.to_vec())) else {
+        let Some(decoder) = music_source(bytes) else {
             return;
         };
-        let Ok(sink) = Sink::try_new(&self.handle) else {
+        let Some(sink) = self.sink(self.music.get()) else {
             return;
         };
-        sink.set_volume(self.music.get());
-        if !self.focused.get() {
-            sink.pause();
-        }
-        sink.append(decoder.repeat_infinite());
+        sink.append(decoder);
         self.track.replace(Some(sink));
     }
-    fn effect_sink(&self) -> Option<Sink> {
-        let sink = Sink::try_new(&self.handle).ok()?;
-        sink.set_volume(self.effects.get());
+    fn sink(&self, volume: f32) -> Option<Sink> {
+        let sink = match &self.device {
+            Device::Stream(handle) => Sink::try_new(handle).ok()?,
+            #[cfg(test)]
+            Device::Idle => Sink::new_idle().0,
+        };
+        sink.set_volume(volume);
         if !self.focused.get() {
             sink.pause();
         }
         Some(sink)
     }
     fn start_effect(&self, pcm: Pcm<'_>, pan: i32) -> Option<Arc<Sink>> {
-        let sink = Arc::new(self.effect_sink()?);
+        let sink = Arc::new(self.sink(self.effects.get())?);
         sink.append(SamplesBuffer::new(2, pcm.rate, pcm.stereo(pan)));
         self.sounds.borrow_mut().push(sink.clone());
         Some(sink)
@@ -166,7 +186,7 @@ impl Output {
         }
     }
     pub fn start_preview(&self, pcm: Pcm<'_>, repeat: bool) {
-        let Some(sink) = self.effect_sink() else {
+        let Some(sink) = self.sink(self.effects.get()) else {
             return;
         };
         let clip = SamplesBuffer::new(2, pcm.rate, pcm.stereo(0));
@@ -179,13 +199,9 @@ impl Output {
     }
     pub fn play_pcm_track(&self, pcm: Pcm<'_>, delay_ms: u64) {
         self.stop_music();
-        let Ok(sink) = Sink::try_new(&self.handle) else {
+        let Some(sink) = self.sink(self.music.get()) else {
             return;
         };
-        sink.set_volume(self.music.get());
-        if !self.focused.get() {
-            sink.pause();
-        }
         let (cursor, source) = PcmCursor::track(SamplesBuffer::new(2, pcm.rate, pcm.stereo(0)));
         sink.append(source.delay(Duration::from_millis(delay_ms)));
         self.cursor.replace(Some(cursor));
@@ -194,6 +210,69 @@ impl Output {
     pub fn update(&self) {
         self.sounds.borrow_mut().retain(|sink| !sink.empty());
     }
+}
+
+#[cfg(test)]
+#[test]
+fn match_pause_keeps_its_own_loop_and_focus_cannot_resume_the_arena() {
+    let audio = super::AudioManager::with_output(Output::idle());
+    let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");
+    let clip = Pcm::wav(bytes).unwrap();
+    audio.play_bg_music_at_percent(bytes, 100);
+    let voice = audio.play_voice(clip, 0).unwrap();
+    let paused = |output: &Output| output.track.borrow().as_ref().unwrap().is_paused();
+    audio.pause_match(Some(bytes));
+    assert!(paused(&audio.output));
+    assert!(voice.0.is_paused());
+    assert!(!paused(audio.pause.borrow().as_ref().unwrap()));
+    audio.set_focused(false);
+    assert!(paused(audio.pause.borrow().as_ref().unwrap()));
+    audio.set_focused(true);
+    assert!(!paused(audio.pause.borrow().as_ref().unwrap()));
+    assert!(paused(&audio.output));
+    assert!(voice.0.is_paused());
+    audio.set_replay_paused(true);
+    assert!(paused(audio.pause.borrow().as_ref().unwrap()));
+    audio.resume_match();
+    assert!(audio.pause.borrow().is_none());
+    assert!(voice.0.is_paused());
+    audio.set_replay_paused(false);
+    assert!(!paused(&audio.output));
+    assert!(!voice.0.is_paused());
+}
+
+#[cfg(test)]
+#[test]
+fn movie_ducking_and_volume_changes_do_not_leak_into_the_next_track() {
+    let audio = super::AudioManager::with_output(Output::idle());
+    let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");
+    let clip = Pcm::wav(bytes).unwrap();
+    let volume = |output: &Output| output.track.borrow().as_ref().unwrap().volume();
+    audio.play_bg_music_at_percent(bytes, 70);
+    audio.play_movie(clip.samples, clip.rate, clip.channels);
+    assert_eq!(volume(&audio.output), 0.0);
+    assert_eq!(volume(audio.movie.borrow().as_ref().unwrap()), 1.0);
+    audio.set_volumes(0, 100);
+    assert_eq!(volume(audio.movie.borrow().as_ref().unwrap()), 0.0);
+    audio.set_volumes(50, 50);
+    audio.stop_movie();
+    assert!(volume(&audio.output) > 0.0);
+    audio.stop_music();
+    assert!(audio.movie_position().is_none());
+    audio.output.play_pcm_track(clip, 0);
+    assert_eq!(volume(&audio.output), 1.0);
+}
+
+#[cfg(test)]
+#[test]
+fn looping_decoder_restarts_the_source_without_padding() {
+    let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");
+    let frames = Pcm::wav(bytes).unwrap().frames();
+    let mut source = music_source(bytes).unwrap();
+    let first: Vec<_> = source.by_ref().take(frames).collect();
+    assert_eq!(first.len(), frames);
+    assert!(first.iter().any(|sample| *sample != 0));
+    assert!(source.take(frames).eq(first));
 }
 
 #[cfg(test)]

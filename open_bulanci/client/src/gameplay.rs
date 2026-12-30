@@ -749,6 +749,13 @@ impl ClientApp {
         if self.phase == AppPhase::Playing && !self.menus.active() {
             if let Some(game) = &mut self.game.session {
                 game.pause(self.game.client.as_mut(), true)?;
+                if game.playback_active() {
+                    if let Some(audio) = self.audio.as_ref() {
+                        self.game
+                            .audio_state
+                            .set_replay_transport(audio, true, false);
+                    }
+                }
                 self.menus.pause();
             }
         }
@@ -767,10 +774,29 @@ impl ClientApp {
         {
             return self.open_pause();
         }
-        if self.game.ending.is_some() {
-            if blocked && playback {
+        if playback {
+            let game = &mut self.game;
+            let session = game.session.as_mut().unwrap();
+            let seek = match controls {
+                Some(input) => session.playback_keys(input)?,
+                None => false,
+            };
+            if let Some(audio) = &self.audio {
+                let (_, _, paused, _) = session.replay_status().unwrap();
+                game.audio_state
+                    .set_replay_transport(audio, blocked || paused, seek);
+            }
+            if seek && !session.complete() {
+                game.score_shown = false;
+                game.ending = None;
+                self.update_game_audio();
                 return Ok(());
             }
+            if blocked {
+                return Ok(());
+            }
+        }
+        if self.game.ending.is_some() {
             return self.update_ending(controls, delta);
         }
         let game = self.game.session.as_mut().context("missing game state")?;
@@ -820,18 +846,6 @@ impl ClientApp {
     fn update_ending(&mut self, input: Option<&Input>, mut delta: Duration) -> Result<()> {
         let game = &mut self.game;
         let session = game.session.as_mut().context("missing game state")?;
-        if session.playback_active() {
-            if let Some(input) = input {
-                session.playback_keys(input)?;
-            }
-            if !session.complete() {
-                game.ending = None;
-                game.score_shown = false;
-                game.audio_state = Default::default();
-                self.update_game_audio();
-                return Ok(());
-            }
-        }
         let ending = game.ending.as_mut().unwrap();
         if let Some((_, _, paused, speed)) = session.replay_status() {
             delta = if !paused {

@@ -112,10 +112,12 @@ fn quip_base(player: &Player) -> usize {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Reply {
-    Victim { victim: u8, attacker: u8 },
-    Attacker(u8),
+#[derive(Default)]
+struct Speech {
+    death: Option<Voice>,
+    victim: Option<Voice>,
+    attacker: Option<Voice>,
+    pending_attacker: Option<u8>,
 }
 
 #[derive(Default, PartialEq, Eq)]
@@ -134,19 +136,28 @@ pub struct MatchAudio {
     paused: bool,
     phase: ArenaPhase,
     countdown: Option<u8>,
-    pending: Vec<(Voice, Reply)>,
-    speaking: BTreeMap<u8, Voice>,
+    effects: Vec<Voice>,
+    speech: BTreeMap<u8, Speech>,
 }
 
 impl MatchAudio {
+    pub(crate) fn set_replay_transport(&mut self, audio: &AudioManager, paused: bool, seek: bool) {
+        if seek {
+            *self = Self::default();
+            audio.reset_music(paused);
+        } else {
+            audio.set_replay_paused(paused);
+        }
+    }
+
     fn close(&mut self) -> bool {
         if self.phase == ArenaPhase::Closed {
             return false;
         }
         self.phase = ArenaPhase::Closed;
         self.track = 0;
-        self.pending.clear();
-        self.speaking.clear();
+        self.effects.clear();
+        self.speech.clear();
         true
     }
 
@@ -185,11 +196,7 @@ impl MatchAudio {
         level: Option<&LevelState>,
         countdown: Option<u8>,
     ) {
-        let play_voice = |index, pan| {
-            let pcm = Pcm::bank(assets, DEFAULT_BANK, index)?;
-            audio.play_voice(pcm, pan)
-        };
-        for cue in self.schedule(world, level, countdown, play_voice) {
+        self.dispatch(world, level, countdown, |cue| {
             match cue {
                 Cue::Pause => audio.pause_match(assets.resource(PAUSE_MUSIC).and_then(music)),
                 Cue::Resume => audio.resume_match(),
@@ -197,16 +204,34 @@ impl MatchAudio {
                     if let Some(bytes) = assets.level_owner(pack, id).resource(id).and_then(music) {
                         audio.play_bg_music_at_percent(bytes, 100);
                     } else {
-                        audio.stop_music();
+                        audio.output.stop_music();
                     }
                 }
                 Cue::Sample { bank, index, pan } => {
                     let owner = assets.level_owner(pack, bank);
-                    if let Some(pcm) = Pcm::bank(owner, bank, index) {
-                        audio.play_sample(pcm, pan);
-                    }
+                    return audio.play_voice(Pcm::bank(owner, bank, index)?, pan);
                 }
             }
+            None
+        });
+    }
+
+    fn dispatch(
+        &mut self,
+        world: &WorldState,
+        level: Option<&LevelState>,
+        countdown: Option<u8>,
+        mut emit: impl FnMut(Cue) -> Option<Voice>,
+    ) {
+        let cues = self.schedule(world, level, countdown, |index, pan| {
+            emit(Cue::Sample {
+                bank: DEFAULT_BANK,
+                index,
+                pan,
+            })
+        });
+        for cue in cues {
+            self.effects.extend(emit(cue));
         }
     }
 
@@ -237,6 +262,7 @@ impl MatchAudio {
         if paused {
             return cues;
         }
+        self.effects.retain(|voice| !voice.finished());
         if self.countdown != countdown {
             self.countdown = countdown;
             match countdown {
@@ -314,8 +340,10 @@ impl MatchAudio {
                     flags,
                     weapon,
                 } => {
-                    self.speaking.remove(&victim);
+                    let speech = self.speech.entry(victim).or_default();
+                    speech.attacker = None;
                     if flags & BLAST != 0 {
+                        speech.pending_attacker = None;
                         self.attacker_quip(world, attacker, &mut play_voice);
                     } else {
                         let index = if weapon == Some(Weapon::Shotgun) {
@@ -323,10 +351,9 @@ impl MatchAudio {
                         } else {
                             Sample::Death
                         };
-                        if let Some(voice) = play_voice(index as usize, at(victim)) {
-                            self.pending
-                                .push((voice, Reply::Victim { victim, attacker }));
-                        }
+                        speech.pending_attacker = Some(attacker);
+                        self.effects.extend(speech.death.take());
+                        speech.death = play_voice(index as usize, at(victim));
                     }
                 }
                 GameEvent::Respawn { player } => {
@@ -381,30 +408,27 @@ impl MatchAudio {
         world: &WorldState,
         play: &mut impl FnMut(usize, i32) -> Option<Voice>,
     ) {
-        self.speaking.retain(|_, voice| !voice.finished());
-        if self.pending.is_empty() {
-            return;
-        }
         let mut replies = Vec::new();
-        self.pending.retain(|(voice, reply)| {
-            if voice.finished() {
-                replies.push(*reply);
-                false
-            } else {
-                true
+        self.speech.retain(|&id, speech| {
+            let Some(player) = actor(world, id) else {
+                return false;
+            };
+            if speech.attacker.as_ref().is_some_and(Voice::finished) {
+                speech.attacker = None;
             }
+            if speech.victim.as_ref().is_some_and(Voice::finished) {
+                speech.victim = None;
+                replies.extend(speech.pending_attacker.take());
+            }
+            if speech.death.as_ref().is_some_and(Voice::finished) {
+                speech.death = None;
+                self.effects.extend(speech.victim.take());
+                speech.victim = play(quip_base(player) + 2, actor_pan(world, id));
+            }
+            speech.death.is_some() || speech.victim.is_some() || speech.attacker.is_some()
         });
-        for reply in replies {
-            match reply {
-                Reply::Victim { victim, attacker } => {
-                    if let Some(p) = actor(world, victim) {
-                        if let Some(voice) = play(quip_base(p) + 2, actor_pan(world, victim)) {
-                            self.pending.push((voice, Reply::Attacker(attacker)));
-                        }
-                    }
-                }
-                Reply::Attacker(id) => self.attacker_quip(world, id, play),
-            }
+        for id in replies {
+            self.attacker_quip(world, id, play);
         }
     }
 
@@ -417,11 +441,9 @@ impl MatchAudio {
         let Some(p) = actor(world, id).filter(|p| p.is_alive) else {
             return;
         };
-        if self.speaking.contains_key(&id) {
-            return;
-        }
-        if let Some(voice) = play(quip_base(p) + 1, actor_pan(world, id)) {
-            self.speaking.insert(id, voice);
+        let speech = self.speech.entry(id).or_default();
+        if speech.attacker.is_none() {
+            speech.attacker = play(quip_base(p) + 1, actor_pan(world, id));
         }
     }
 }
