@@ -166,6 +166,7 @@ pub struct GameHost {
     clients: Vec<Participant>,
     authority: Option<Authority>,
     replay: Option<Replay>,
+    end_requested: bool,
     next_tick: Option<Instant>,
     next_heartbeat: Instant,
     next_snapshot: u32,
@@ -227,6 +228,7 @@ impl GameHost {
             clients: Vec::new(),
             authority: None,
             replay: None,
+            end_requested: false,
             next_tick: None,
             next_heartbeat: Instant::now(),
             next_snapshot: 0,
@@ -448,6 +450,7 @@ impl GameHost {
                 client.last_snapshot = Some(now);
             }
             self.next_tick = None;
+            self.end_requested = false;
             self.authority = Some(authority);
         }
         Ok(())
@@ -466,6 +469,7 @@ impl GameHost {
         }
         self.authority = None;
         self.replay = None;
+        self.end_requested = false;
         self.next_tick = None;
     }
 
@@ -527,6 +531,7 @@ impl GameHost {
         if self.clients.is_empty() {
             self.authority = None;
             self.replay = None;
+            self.end_requested = false;
             self.next_tick = None;
             return Ok(());
         }
@@ -553,7 +558,7 @@ impl GameHost {
                         .map_err(invalid)?;
                 }
                 if self.clients.len() == 1 {
-                    authority.schedule(tick, Command::End).map_err(invalid)?;
+                    self.end_requested = true;
                 }
             }
         }
@@ -641,6 +646,19 @@ impl GameHost {
             }
             Message::Leave => return self.drop_client(index, now),
             Message::Rematch => return self.ready(index, now),
+            Message::EndRound if self.next_tick.is_some() => {
+                if let Some(game) = &self.authority {
+                    if game.phase() == Phase::Ended {
+                        self.clients[index].send(
+                            &self.socket,
+                            now,
+                            Message::RoundEnded { tick: game.tick() },
+                        )?;
+                    } else {
+                        self.end_requested = true;
+                    }
+                }
+            }
             Message::Join | Message::Resume { .. } => {
                 if let Some(authority) =
                     self.authority.as_ref().filter(|_| self.next_tick.is_some())
@@ -1025,7 +1043,11 @@ impl GameHost {
                         let seats = (1u8 << client.players.len()) - 1;
                         mask | (seats << client.slot)
                     });
-            if self.clients.len() > 1 && paused != authority.pause_mask() {
+            if std::mem::take(&mut self.end_requested) {
+                authority
+                    .schedule(authority.tick() + 1, Command::End)
+                    .map_err(invalid)?;
+            } else if self.clients.len() > 1 && paused != authority.pause_mask() {
                 authority
                     .schedule(authority.tick() + 1, Command::PauseSlots(paused))
                     .map_err(invalid)?;

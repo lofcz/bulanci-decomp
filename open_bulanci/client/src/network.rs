@@ -1,8 +1,8 @@
 use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::{
-    AuthoritativeFrame, InputFrame, MatchConfig, Predictor, Snapshot, HISTORY_TICKS,
-    MAX_INPUT_LEAD, MAX_PLAYERS, MAX_PREDICTION,
+    AuthoritativeFrame, Command, InputFrame, MatchConfig, Phase, Predictor, Snapshot,
+    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PLAYERS, MAX_PREDICTION,
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
@@ -358,6 +358,13 @@ struct Incoming {
 #[path = "network/lobby.rs"]
 mod lobby;
 
+#[derive(Clone, Copy)]
+enum RoundEnd {
+    Open,
+    Requested(Instant),
+    Confirmed,
+}
+
 pub struct NetworkClient {
     lobby: lobby::Lobby,
     socket: Socket,
@@ -402,6 +409,7 @@ pub struct NetworkClient {
     last_chat: u32,
     pause_sequence: u32,
     pending_pause: Option<(bool, Instant)>,
+    round_end: RoundEnd,
     bonus_sequence: u32,
     pending_keys: Vec<u8>,
     retry_keys: Instant,
@@ -457,6 +465,7 @@ impl NetworkClient {
             last_chat: 0,
             pause_sequence: 0,
             pending_pause: None,
+            round_end: RoundEnd::Open,
             bonus_sequence: 0,
             pending_keys: Vec::new(),
             retry_keys: now,
@@ -780,6 +789,7 @@ impl NetworkClient {
             return None;
         }
         if self.recovering
+            || !matches!(self.round_end, RoundEnd::Open)
             || self.next_sync.is_some()
             || self.incoming.is_some()
             || self.high_water.saturating_sub(self.through) >= MAX_PREDICTION
@@ -969,6 +979,28 @@ impl NetworkClient {
             sequence: self.pause_sequence,
             paused,
         })
+    }
+
+    pub fn end_round(&mut self) -> io::Result<()> {
+        if self.closed || !self.playing {
+            return Err(invalid("no active match"));
+        }
+        if matches!(self.round_end, RoundEnd::Open) {
+            self.send_end_round(Instant::now())?;
+        }
+        Ok(())
+    }
+
+    fn send_end_round(&mut self, now: Instant) -> io::Result<()> {
+        self.round_end = RoundEnd::Requested(now + RETRY);
+        self.send(Message::EndRound)
+    }
+
+    fn confirm_round_end(&mut self) {
+        self.round_end = RoundEnd::Confirmed;
+        self.pending_pause = None;
+        self.pending_keys.clear();
+        self.inputs.clear();
     }
 
     pub fn send_bonus_key(&mut self, key: u8) -> io::Result<()> {
@@ -1202,6 +1234,9 @@ impl NetworkClient {
         if self.next_sync.is_some_and(|retry| now >= retry) {
             self.request_snapshot()?;
         }
+        if matches!(self.round_end, RoundEnd::Requested(retry) if now >= retry) {
+            self.send_end_round(now)?;
+        }
         if self.next_replay.is_some_and(|retry| now >= retry) {
             self.request_replay()?;
         }
@@ -1347,6 +1382,9 @@ impl NetworkClient {
             self.next_sync = None;
             self.observe_tick(tick, None);
             self.through = tick;
+            if snapshot.phase == Phase::Ended {
+                self.confirm_round_end();
+            }
             self.inputs.retain(|input| input.tick > tick);
             self.frames.retain(|&t, _| t > tick);
             if self.playing {
@@ -1375,6 +1413,9 @@ impl NetworkClient {
         if self.playing && self.next_sync.is_none() && self.incoming.is_none() {
             while let Some(frame) = self.frames.remove(&(self.through + 1)) {
                 self.through = frame.tick;
+                if frame.commands.contains(&Command::End) {
+                    self.confirm_round_end();
+                }
                 self.inputs.retain(|input| input.tick > self.through);
                 events.push(NetworkEvent::Frame(frame));
             }
@@ -1492,6 +1533,11 @@ impl NetworkClient {
             Message::Live { tick } => {
                 self.live = true;
                 self.observe_tick(tick, None);
+            }
+            Message::RoundEnded { tick } if tick >= self.through => {
+                self.live = true;
+                self.observe_tick(tick, None);
+                self.confirm_round_end();
             }
             Message::Frame(frame) if frame.tick > self.through => {
                 self.live = true;
@@ -1687,6 +1733,7 @@ impl NetworkClient {
             self.trim_input_at = None;
             self.last_controls.fill(None);
             self.pending_pause = None;
+            self.round_end = RoundEnd::Open;
             self.bonus_sequence = 0;
             self.pending_keys.clear();
             self.pending_chat.clear();
@@ -1701,7 +1748,7 @@ impl NetworkClient {
             let latest = self.high_water.max(self.through);
             let current = match &message {
                 Message::Lobby { .. } => !self.playing,
-                Message::Live { tick } => *tick >= latest,
+                Message::Live { tick } | Message::RoundEnded { tick } => *tick >= latest,
                 Message::Frame(frame) => frame.tick > latest,
                 Message::SnapshotChunk { id, tick, .. } => *id > self.completed && *tick >= latest,
                 _ => false,

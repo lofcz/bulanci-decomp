@@ -1247,6 +1247,205 @@ fn bonus_key_sequences_survive_reordering_and_belong_to_their_peer() {
 }
 
 #[test]
+fn paused_round_end_recovers_lost_requests_and_final_frames_without_ending_the_rematch() {
+    let mut host = Player::new(
+        NetworkClient::host(
+            local(),
+            "Host",
+            MatchConfig {
+                capacity: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let addr = host.client.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(addr);
+    let mut guest = Player::new(
+        NetworkClient::join_local(
+            proxy.addr(),
+            &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+        )
+        .unwrap(),
+    );
+    assert!(guest.client.end_round().is_err());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick().min(host.tick()) > 0
+    });
+    host.client.set_paused(true).unwrap();
+    guest.client.set_paused(true).unwrap();
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        [&host, &guest]
+            .iter()
+            .all(|p| p.predictor.as_ref().unwrap().pause_mask() == 0b111)
+    });
+    guest.client.end_round().unwrap();
+    guest.client.end_round().unwrap();
+    let mut requests = 0;
+    let mut early_request = None;
+    let mut early_reply = None;
+    let mut lost_final = false;
+    let mut confirmed = false;
+    wait(|| {
+        host.poll();
+        let mut duplicate = None;
+        proxy.forward(|packet| {
+            let Packet::Direct {
+                round: 0, message, ..
+            } = packet
+            else {
+                return true;
+            };
+            match message {
+                Message::EndRound => {
+                    requests += 1;
+                    if requests == 1 {
+                        early_request = Some(packet.clone());
+                        return false;
+                    }
+                    if requests == 2 {
+                        duplicate = Some(packet.clone());
+                    }
+                }
+                Message::Frame(frame) if !confirmed && frame.commands.contains(&Command::End) => {
+                    lost_final = true;
+                    return false;
+                }
+                Message::RoundEnded { .. } if early_reply.is_none() => {
+                    early_reply = Some(packet.clone());
+                    return false;
+                }
+                Message::RoundEnded { .. } => confirmed = true,
+                Message::Live { .. } | Message::Progress { .. } if !confirmed => return false,
+                _ => {}
+            }
+            true
+        });
+        if let Some(packet) = duplicate {
+            send(&proxy.socket, addr, &packet).unwrap();
+        }
+        guest.poll();
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert!(requests >= 3 && confirmed && lost_final);
+    assert_eq!(guest.predictor.as_ref().unwrap().pause_mask(), 0);
+    let tape = host.finish_round();
+    assert_eq!(guest.finish_round(), tape);
+    assert_eq!(tape.frames.last().unwrap().commands, [Command::End]);
+    guest.client.request_replay().unwrap();
+    host.client.rematch().unwrap();
+    guest.client.rematch().unwrap();
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick().min(host.tick()) >= 3
+    });
+    assert_eq!(guest.history, [tape]);
+    assert_eq!(guest.client.local_slots(), [1, 2]);
+    send(&proxy.socket, addr, &early_request.unwrap()).unwrap();
+    send(&proxy.socket, proxy.other.unwrap(), &early_reply.unwrap()).unwrap();
+    let tick = host.tick().max(guest.tick()) + 8;
+    guest.client.submit(input(2, tick)).unwrap();
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick().min(host.tick()) >= tick
+    });
+    assert_eq!(guest.phase(), Phase::Playing);
+    assert_eq!(host.frames[tick as usize - 1].inputs[2], input(2, tick));
+    let observed = guest.tick();
+    assert!(guest.client.next_input_tick(observed, 3).is_some());
+    host.client.end_round().unwrap();
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.phase() == Phase::Ended && host.phase() == Phase::Ended
+    });
+    assert_eq!(host.finish_round(), guest.finish_round());
+}
+
+#[test]
+fn brokered_round_end_follows_departing_seats_even_when_the_last_opponent_leaves() {
+    for keep_opponent in [false, true] {
+        let mut broker = Broker::bind(local()).unwrap();
+        broker.set_relay_only(true);
+        let addr = broker.local_addr().unwrap();
+        let config = MatchConfig {
+            capacity: if keep_opponent { 4 } else { 3 },
+            ..Default::default()
+        };
+        let mut host =
+            Player::new(NetworkClient::broker_host(addr, "end", "Host", config).unwrap());
+        let mut pair = Player::new(
+            NetworkClient::broker_join_local(
+                addr,
+                "end",
+                &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+            )
+            .unwrap(),
+        );
+        wait(|| {
+            broker.poll().unwrap();
+            host.poll();
+            pair.poll();
+            pair.client.local_slots() == [1, 2]
+        });
+        let mut other = keep_opponent
+            .then(|| Player::new(NetworkClient::broker_join(addr, "end", "Other").unwrap()));
+        wait(|| {
+            broker.poll().unwrap();
+            host.poll();
+            pair.poll();
+            if let Some(other) = &mut other {
+                other.poll();
+            }
+            host.tick().min(pair.tick()) > 0
+        });
+        pair.client.set_paused(true).unwrap();
+        wait(|| {
+            broker.poll().unwrap();
+            host.poll();
+            pair.poll();
+            if let Some(other) = &mut other {
+                other.poll();
+            }
+            host.phase() == Phase::Paused && pair.phase() == Phase::Paused
+        });
+        if let Some(other) = &mut other {
+            other.client.end_round().unwrap();
+        }
+        pair.client.disconnect();
+        broker.poll().unwrap();
+        host.client.end_round().unwrap();
+        wait(|| {
+            broker.poll().unwrap();
+            host.poll();
+            if let Some(other) = &mut other {
+                other.poll();
+            }
+            host.phase() == Phase::Ended && other.as_ref().is_none_or(|p| p.phase() == Phase::Ended)
+        });
+        let tape = host.finish_round();
+        assert_eq!(
+            tape.frames.last().unwrap().commands,
+            [Command::Leave(1), Command::Leave(2), Command::End]
+        );
+        if let Some(mut other) = other {
+            assert_eq!(tape, other.finish_round());
+        }
+    }
+}
+
+#[test]
 fn losing_the_lan_rematch_cancel_does_not_reopen_an_expired_seat() {
     for rounds in [1, 2] {
         let mut config = MatchConfig::default();

@@ -306,6 +306,10 @@ pub enum Message {
         ready: u8,
         total: u8,
     },
+    EndRound,
+    RoundEnded {
+        tick: u64,
+    },
 }
 
 impl Message {
