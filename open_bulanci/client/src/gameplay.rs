@@ -5,7 +5,9 @@ use crate::app::ClientApp;
 use crate::arena::{self, RetailAssets};
 use crate::gfx::{Canvas, Color};
 use crate::input::Input;
-use crate::library::{find_game, MapLibrary};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::library::find_game;
+use crate::library::MapLibrary;
 use crate::menus::{self, MatchSetup, MenuAction, Network, ScoreRow};
 use crate::network::{self, LanBrowser, NetworkClient, NetworkEvent, BROKER_PORT, DEFAULT_PORT};
 use crate::options::Options;
@@ -15,6 +17,7 @@ use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
 use bulanci_core::replay::Replay;
 use chat::Chat;
 use session::Session;
+#[cfg(not(target_arch = "wasm32"))]
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -43,9 +46,26 @@ pub struct Game {
 
 impl Game {
     pub fn load(options: &Options) -> Result<(Self, Vec<LevelDescriptor>)> {
-        let path = find_game(options);
-        let retail = path.as_deref().map(RetailAssets::load).transpose()?;
-        let (maps, descriptors) = MapLibrary::load(options, path.as_deref())?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let (retail, (maps, descriptors), last_replay) = {
+            let path = find_game(options);
+            let assets = path.as_deref().map(RetailAssets::load).transpose()?;
+            (assets, MapLibrary::load(options, path.as_deref())?, None)
+        };
+        #[cfg(target_arch = "wasm32")]
+        let (retail, (maps, descriptors), last_replay) = {
+            let assets = if options.files.executable.is_empty() {
+                None
+            } else {
+                Some(RetailAssets::from_bytes(&options.files.executable)?)
+            };
+            let replay = if options.files.replay.is_empty() {
+                None
+            } else {
+                Some(Replay::decode(&options.files.replay)?)
+            };
+            (assets, MapLibrary::load(options, None)?, replay)
+        };
         let game = Self {
             retail,
             maps,
@@ -57,7 +77,7 @@ impl Game {
             client: None,
             discovery: None,
             chat: Chat::default(),
-            last_replay: None,
+            last_replay,
             replay_path: options.replay.clone(),
             output: options.record.clone(),
             score_shown: false,
@@ -70,7 +90,7 @@ impl Game {
         self.last_replay.is_some() || self.replay_path.as_ref().is_some_and(|p| p.is_file())
     }
     pub fn restore_last(&mut self, bytes: &[u8]) {
-        if self.replay_path.is_none() {
+        if self.replay_path.is_none() && self.last_replay.is_none() {
             self.last_replay = Replay::decode(bytes).ok();
         }
     }
@@ -82,6 +102,7 @@ impl Game {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
     if let Ok(ip) = address.parse::<IpAddr>() {
         return Ok(SocketAddr::new(ip, port));
@@ -100,6 +121,57 @@ fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
     addresses
         .min_by_key(|addr| addr.is_ipv6())
         .with_context(|| format!("no address for {address}"))
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+fn gateway_url(address: &str, default_port: u16, secure: bool) -> Result<String> {
+    use std::net::{IpAddr, SocketAddr};
+    let address = address.trim();
+    if address.starts_with("wss://") || address.starts_with("ws://") {
+        return Ok(address.to_owned());
+    }
+    let (host, port) = if let Ok(socket) = address.parse::<SocketAddr>() {
+        let host = match socket {
+            SocketAddr::V4(addr) => addr.ip().to_string(),
+            SocketAddr::V6(addr) => format!("[{}]", addr.ip()),
+        };
+        (host, socket.port())
+    } else if let Ok(ip) = address.parse::<IpAddr>() {
+        let host = if ip.is_ipv6() {
+            format!("[{ip}]")
+        } else {
+            ip.to_string()
+        };
+        (host, default_port)
+    } else if let Some((host, port)) = address.rsplit_once(':') {
+        (host.to_string(), port.parse()?)
+    } else {
+        (address.to_string(), default_port)
+    };
+    anyhow::ensure!(
+        !host.is_empty() && port > 0,
+        "A game server address is required"
+    );
+    let ws_port = port.checked_add(1).context("invalid websocket port")?;
+    let scheme = if secure { "wss" } else { "ws" };
+    Ok(format!("{scheme}://{host}:{ws_port}"))
+}
+
+#[test]
+fn web_gateways_use_sibling_port_or_explicit_url() {
+    assert_eq!(
+        gateway_url("ws://localhost:5000/play", 34568, false).unwrap(),
+        "ws://localhost:5000/play"
+    );
+    assert_eq!(
+        gateway_url("server.local", 34568, true).unwrap(),
+        "wss://server.local:34569"
+    );
+    assert_eq!(
+        gateway_url("[::1]:4000", 34568, false).unwrap(),
+        "ws://[::1]:4001"
+    );
+    assert!(gateway_url("demo:65535", 34568, true).is_err());
 }
 
 impl ClientApp {
@@ -159,6 +231,7 @@ impl ClientApp {
             .collect();
         let seed = self.game.seed.unwrap_or_else(|| fastrand::u32(..));
         let countdown = !self.direct;
+        #[cfg(not(target_arch = "wasm32"))]
         let endpoint = match setup.network {
             Network::Local => None,
             Network::Internet => Some(resolve(&setup.address, BROKER_PORT)?),
@@ -174,9 +247,32 @@ impl ClientApp {
                 Some(addr)
             }
         };
+        #[cfg(target_arch = "wasm32")]
+        let endpoint = match setup.network {
+            Network::Local => None,
+            mode => {
+                let secure = web_sys::window()
+                    .and_then(|w| w.location().protocol().ok())
+                    .as_deref()
+                    == Some("https:");
+                let port = if mode == Network::Lan {
+                    DEFAULT_PORT
+                } else {
+                    BROKER_PORT
+                };
+                Some(gateway_url(&setup.address, port, secure)?)
+            }
+        };
         if let Some(addr) = endpoint {
             let brokered = setup.network == Network::Internet;
             let client = if join {
+                #[cfg(target_arch = "wasm32")]
+                let mut client = NetworkClient::join_websocket_local(
+                    &addr,
+                    brokered.then_some(setup.room.as_str()),
+                    &names,
+                )?;
+                #[cfg(not(target_arch = "wasm32"))]
                 let mut client = if brokered {
                     NetworkClient::broker_join_local(addr, &setup.room, &names)?
                 } else {
@@ -190,6 +286,15 @@ impl ClientApp {
             } else {
                 let (source, _) = self.game.maps.open(setup.level)?;
                 let config = session::config(&setup, &source, seed, countdown)?;
+                #[cfg(target_arch = "wasm32")]
+                {
+                    anyhow::ensure!(
+                        brokered,
+                        "V prohlížeči založte místnost přes internetový server"
+                    );
+                    NetworkClient::host_websocket_local(&addr, &setup.room, &names, config, source)?
+                }
+                #[cfg(not(target_arch = "wasm32"))]
                 if brokered {
                     NetworkClient::broker_host_source(addr, &setup.room, &names, config, source)?
                 } else {
@@ -264,6 +369,8 @@ impl ClientApp {
                 .save(path)
                 .with_context(|| format!("saving {}", path.display()))?;
         }
+        #[cfg(target_arch = "wasm32")]
+        crate::asset::web_bridge::publish_replay(replay.encode()?);
         if !self.direct {
             self.preferences.set_bytes(LAST_REPLAY, &replay.encode()?);
         }

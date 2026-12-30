@@ -33,6 +33,7 @@ fn simulation_id() -> [u8; 32] {
         "src/lib.rs",
         "src/engine.rs",
         "src/engine",
+        "src/gameplay/patch.rs",
         "src/levels.rs",
         "src/levels",
         "src/luau_vm.rs",

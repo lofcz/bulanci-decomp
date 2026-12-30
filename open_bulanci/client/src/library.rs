@@ -10,6 +10,8 @@ const CZECH: i32 = 1;
 #[derive(Default)]
 pub struct MapLibrary {
     paths: BTreeMap<u32, PathBuf>,
+    #[cfg(target_arch = "wasm32")]
+    memory: BTreeMap<u32, std::sync::Arc<[u8]>>,
     pub custom: Option<u32>,
 }
 
@@ -46,6 +48,17 @@ impl MapLibrary {
     pub fn load(options: &Options, game: Option<&Path>) -> Result<(Self, Vec<LevelDescriptor>)> {
         let mut catalog = LevelRuntime::catalog(CZECH)?;
         let mut maps = Self::default();
+        #[cfg(target_arch = "wasm32")]
+        for bytes in &options.files.maps {
+            let source = LevelSource::from_eap(bytes)?;
+            if maps
+                .memory
+                .insert(source.map_key(), bytes.clone())
+                .is_none()
+            {
+                catalog.push(LevelRuntime::describe(&source, CZECH)?);
+            }
+        }
         if let Some(path) = options.map_path() {
             maps.custom = Some(maps.register(path, &mut catalog)?);
         }
@@ -101,6 +114,12 @@ impl MapLibrary {
     pub fn open(&self, key: u32) -> Result<(LevelSource, Option<RetailAssets>)> {
         if STOCK_LEVELS.contains(&key) {
             return Ok((LevelSource::stock(key)?, None));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(bytes) = self.memory.get(&key) {
+            let pack = RetailAssets::from_bytes(bytes)?;
+            let source = pack.level_source()?;
+            return Ok((source, Some(pack)));
         }
         let path = self.paths.get(&key).with_context(|| {
             format!("Community map {key:08x} is missing, install its .eap in Maps")

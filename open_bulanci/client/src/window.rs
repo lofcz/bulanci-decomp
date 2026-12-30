@@ -3,7 +3,9 @@ use crate::gfx::{Canvas, Rect, HEIGHT, WIDTH};
 use crate::gpu::Renderer;
 use crate::input::Input;
 use crate::options::Options;
-use anyhow::{Context, Result};
+#[cfg(not(target_arch = "wasm32"))]
+use anyhow::Context;
+use anyhow::Result;
 use std::sync::Arc;
 use std::time::Duration;
 use web_time::Instant;
@@ -27,6 +29,12 @@ struct Player {
 impl Player {
     fn new(options: Options) -> Result<Self> {
         let app = ClientApp::new(&options)?;
+        #[cfg(target_arch = "wasm32")]
+        let options = {
+            let mut options = options;
+            options.files = Default::default();
+            options
+        };
         Ok(Self {
             options,
             app,
@@ -73,6 +81,8 @@ impl Player {
     }
 
     fn stop(&mut self, renderer: Option<&Renderer>) -> Result<()> {
+        #[cfg(target_arch = "wasm32")]
+        let _ = renderer;
         if self.stopped {
             return Ok(());
         }
@@ -231,6 +241,17 @@ impl Desktop {
         self.error = error.or(self.player.stop(self.renderer.as_ref()).err());
         if let Some(e) = &self.error {
             eprintln!("Game stopped: {e:#}");
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+            if let Some(element) = doc.get_element_by_id("restart") {
+                if let Some(error) = &self.error {
+                    if let Some(status) = doc.get_element_by_id("reason") {
+                        status.set_text_content(Some(&format!("{error:#}")));
+                    }
+                }
+                let _ = element.remove_attribute("hidden");
+            }
         }
         event_loop.exit();
     }

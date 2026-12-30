@@ -1,8 +1,8 @@
+#[cfg(not(target_arch = "wasm32"))]
 use anyhow::Result;
-use bulanci_client::{
-    options::{self, Options},
-    window,
-};
+#[cfg(not(target_arch = "wasm32"))]
+use bulanci_client::options;
+use bulanci_client::{options::Options, window};
 #[cfg(not(target_arch = "wasm32"))]
 use bulanci_core::replay::Replay;
 
@@ -36,8 +36,23 @@ fn main() -> Result<()> {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn main() {
-    if let Err(e) = window::run(Options::default()) {
-        wasm_bindgen::throw_str(&format!("{e:#}"));
-    }
+fn main() {}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn start_game(
+    executable: Vec<u8>,
+    maps: js_sys::Array,
+    replay: Vec<u8>,
+    arguments: js_sys::Array,
+) -> Result<(), wasm_bindgen::JsValue> {
+    let args = arguments.iter().filter_map(|s| s.as_string());
+    let mut options = Options::parse(args).map_err(|e| format!("{e:#}"))?;
+    options.files.executable = executable;
+    options.files.maps = maps
+        .iter()
+        .map(|bytes| js_sys::Uint8Array::new(&bytes).to_vec().into())
+        .collect();
+    options.files.replay = replay;
+    window::run(options).map_err(|e| format!("{e:#}").into())
 }

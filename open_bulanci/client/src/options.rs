@@ -34,6 +34,8 @@ pub const HELP: &str = "Open Bulánci
 
 #[derive(Default, Debug)]
 pub struct Options {
+    #[cfg(target_arch = "wasm32")]
+    pub files: BrowserFiles,
     pub data: Option<PathBuf>,
     pub maps: Option<PathBuf>,
     pub level: Option<String>,
@@ -59,6 +61,14 @@ pub struct Options {
     pub ticks: Option<u64>,
     pub headless: bool,
     pub help: bool,
+}
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Debug, Default)]
+pub struct BrowserFiles {
+    pub executable: Vec<u8>,
+    pub maps: Vec<std::sync::Arc<[u8]>>,
+    pub replay: Vec<u8>,
 }
 
 impl Options {
@@ -169,6 +179,10 @@ impl Options {
         levels: &[LevelDescriptor],
         custom: Option<u32>,
     ) -> Result<Option<MenuAction>> {
+        #[cfg(target_arch = "wasm32")]
+        if !self.files.replay.is_empty() {
+            return Ok(Some(MenuAction::Replay));
+        }
         if self.replay.is_some() {
             return Ok(Some(MenuAction::Replay));
         }
