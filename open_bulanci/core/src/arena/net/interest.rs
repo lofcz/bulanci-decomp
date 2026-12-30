@@ -1,6 +1,7 @@
 use super::super::{
     combat,
     rules::{Bomb, ObjectiveEvent},
+    steps::{self, Step},
     Actor, Event, Frame, Mode, Point, Weapon, MAX_PLAYERS,
 };
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ const LOUD_SHOT_RANGE: i32 = 1536;
 const DASH_RANGE: i32 = 360;
 const GLASS_RANGE: i32 = 448;
 const BLAST_RANGE: i32 = 1664;
+const NEAREST_STEPS: usize = 8;
 const EAR: Point = Point::new(0, 0, combat::HEIGHT / 2);
 const _: () = assert!(MAX_PLAYERS <= u128::BITS as usize);
 
@@ -21,6 +23,7 @@ pub enum SoundKind {
     Blast(Weapon),
     Dash,
     Light,
+    Step,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -43,6 +46,7 @@ impl SoundKind {
             Self::Blast(_) => BLAST_RANGE,
             Self::Dash => DASH_RANGE,
             Self::Light => GLASS_RANGE,
+            Self::Step => steps::RANGE,
         }
     }
 }
@@ -302,8 +306,40 @@ impl Scope<'_> {
             return;
         }
         let Some(viewer) = self.viewer else { return };
+        let ear = combat::aim_at(viewer);
+        let mut hidden_steps = [0; Sound::CENTER as usize + 1];
+        let mut visible_steps = [(0, 0); NEAREST_STEPS];
+        let mut count = 0;
         for &event in &self.frame.events {
             let sound = match event {
+                Event::Step { player, step } => {
+                    if !viewer.alive() {
+                        continue;
+                    }
+                    let Some(actor) = self.frame.player(player) else {
+                        continue;
+                    };
+                    let pos = Step::origin(actor);
+                    let Some(path) = self.frame.map().acoustics(ear, pos, step.range()) else {
+                        continue;
+                    };
+                    if !self.has(player) {
+                        let amplitude = &mut hidden_steps[bearing(pos - ear) as usize];
+                        *amplitude = (*amplitude).max(strength(path));
+                    } else if count < NEAREST_STEPS {
+                        visible_steps[count] = (path.distance, out.len());
+                        out.push((tick, event));
+                        count += 1;
+                    } else if let Some((distance, index)) =
+                        visible_steps.iter_mut().max_by_key(|s| s.0)
+                    {
+                        if path.distance < *distance {
+                            *distance = path.distance;
+                            out[*index] = (tick, event);
+                        }
+                    }
+                    continue;
+                }
                 Event::Shot {
                     player,
                     weapon,
@@ -362,28 +398,34 @@ impl Scope<'_> {
                 out.push((tick, event));
             }
         }
+        for (bearing, strength) in hidden_steps.into_iter().enumerate() {
+            if strength > 0 {
+                sounds.push(Sound {
+                    tick,
+                    kind: SoundKind::Step,
+                    bearing: bearing as u8,
+                    strength,
+                });
+            }
+        }
     }
 
     fn audible(&self, listener: &Actor, pos: Point, kind: SoundKind) -> Option<Sound> {
         let ear = combat::aim_at(listener);
-        if !listener.alive() || !within(ear, pos, kind.range()) {
+        if !listener.alive() {
             return None;
         }
-        let range = if self.frame.map().clear(ear, pos) {
-            kind.range()
-        } else {
-            kind.range() / 2
-        };
-        let distance = ear.distance_squared(pos).isqrt() as i32;
-        if distance >= range {
-            return None;
-        }
-        let band = (distance * 4 / range) as u8;
+        let path = self.frame.map().acoustics(ear, pos, kind.range())?;
         Some(Sound {
             tick: self.frame.tick,
             kind,
             bearing: bearing(pos - ear),
-            strength: u8::MAX - band * 64,
+            strength: strength(path),
         })
     }
+}
+
+fn strength(path: super::super::map::Acoustics) -> u8 {
+    let band = (path.distance * 4 / path.range) as u8;
+    u8::MAX - band * 64
 }

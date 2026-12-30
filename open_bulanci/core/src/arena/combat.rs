@@ -1,4 +1,6 @@
-use super::{map::Map, Actor, Command, Event, Frame, Point, Projectile, Smoke, Weapon, HZ};
+use super::{
+    map::Map, steps::Stride, Actor, Command, Event, Frame, Point, Projectile, Smoke, Weapon, HZ,
+};
 use spatial::{indices, Partition, Positions};
 use std::collections::VecDeque;
 
@@ -129,7 +131,8 @@ fn through_smoke(map: &Map, clouds: &[Smoke], tick: u32, from: Point, to: Point)
 }
 
 pub fn visible(frame: &Frame, from: Point, to: Point) -> bool {
-    !obscured(frame, from, to) && frame.map().clear(from, to)
+    let map = frame.map();
+    map.potentially_visible(from, to) && !obscured(frame, from, to) && map.clear(from, to)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -137,6 +140,7 @@ pub struct Combat {
     map: Option<u8>,
     lamps: Partition<u64>,
     bodies: Partition<u128>,
+    strides: Vec<Stride>,
     history: VecDeque<Positions>,
 }
 
@@ -235,17 +239,28 @@ impl Combat {
     pub fn step(&mut self, frame: &mut Frame, commands: &[Command]) {
         frame.smokes.retain(|smoke| smoke.expires > frame.tick);
         self.bodies.fill(&frame.players);
+        self.strides.resize(frame.players.len(), Stride::default());
         let command = |i| commands.get(i).copied().unwrap_or_default();
         for i in 0..frame.players.len() {
             if !frame.players[i].alive() {
                 continue;
             }
             let mut player = std::mem::take(&mut frame.players[i]);
+            let start = player.pos;
+            let fraction = player.remainder;
             let nearby = self
                 .bodies
                 .nearby(player.pos, 2 * motion::DASH_SPEED + HEIGHT);
             if prepare(frame, &mut player, command(i), nearby) {
                 frame.events.push(Event::Dash { player: player.id });
+            }
+            if let Some(step) =
+                self.strides[i].advance(frame.map(), frame.tick, start, fraction, &player)
+            {
+                frame.events.push(Event::Step {
+                    player: player.id,
+                    step,
+                });
             }
             frame.players[i] = player;
         }

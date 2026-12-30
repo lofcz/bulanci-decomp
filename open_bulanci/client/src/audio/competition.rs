@@ -1,6 +1,6 @@
 use super::{
     output::Voice,
-    scene::{Effect, Sample, DEFAULT_BANK, EFFECTS_BANK},
+    scene::{Effect, MenuCue, Sample, DEFAULT_BANK, EFFECTS_BANK},
     AudioManager, Pcm,
 };
 use crate::arena::RetailAssets;
@@ -8,6 +8,7 @@ use bulanci_core::arena::{
     combat::{aim_at, HEIGHT},
     net::{Sound, SoundKind, SNAPSHOT_INTERVAL},
     rules::{ObjectiveEvent, BOMB_TIMER},
+    steps::{Step, Surface},
     Event, Frame, Mode, Phase, Point, Weapon, HZ,
 };
 use std::f32::consts::FRAC_PI_4;
@@ -155,7 +156,10 @@ impl ArenaAudio {
             };
             let mut mixed = cue;
             mixed.gain *= headroom;
-            let pcm = mixed.render(sample, &mut self.scratch);
+            let texture = cue
+                .texture
+                .and_then(|(clip, gain)| Some((clip.load(assets)?, gain)));
+            let pcm = mixed.render(sample, texture, &mut self.scratch);
             if let Some(voice) = manager.play_voice(pcm, cue.pan) {
                 self.voices.push((voice, cue));
             }
@@ -192,6 +196,7 @@ fn effect(index: Effect) -> Cue {
 #[derive(Clone, Copy)]
 struct Cue {
     clip: Clip,
+    texture: Option<(Clip, f32)>,
     pitch: u32,
     max_ms: u32,
     gain: f32,
@@ -205,6 +210,7 @@ impl Cue {
     fn new(clip: Clip) -> Self {
         Self {
             clip,
+            texture: None,
             pitch: 100,
             max_ms: 1600,
             gain: 0.6,
@@ -236,7 +242,7 @@ impl Cue {
     }
 
     fn same_sound(self, other: Self) -> bool {
-        self.clip == other.clip && self.pitch == other.pitch
+        self.clip == other.clip && self.texture == other.texture && self.pitch == other.pitch
     }
 
     fn pan(mut self, right: f32, volume: f32) -> Self {
@@ -245,7 +251,12 @@ impl Cue {
         self
     }
 
-    fn render<'a>(self, pcm: Pcm<'_>, output: &'a mut Vec<u8>) -> Pcm<'a> {
+    fn render<'a>(
+        self,
+        pcm: Pcm<'_>,
+        texture: Option<(Pcm<'_>, f32)>,
+        output: &'a mut Vec<u8>,
+    ) -> Pcm<'a> {
         let rate = (pcm.rate * self.pitch / 100).clamp(8000, 192000);
         let frames = pcm.frames().min((rate * self.max_ms / 1000) as usize);
         let fade = (rate / 80) as usize;
@@ -253,11 +264,22 @@ impl Cue {
         output.reserve(frames * 2);
         let mut bass = 0.;
         let mut low = 0.;
+        let mut layer = texture.map(|(sound, gain)| {
+            (
+                sound.samples.chunks_exact(usize::from(sound.channels) * 2),
+                gain,
+            )
+        });
         let channels = pcm.samples.chunks_exact(usize::from(pcm.channels) * 2);
         for (i, data) in channels.take(frames).enumerate() {
             let mut value = f32::from(i16::from_le_bytes([data[0], data[1]]));
             if pcm.channels == 2 {
                 value = (value + f32::from(i16::from_le_bytes([data[2], data[3]]))) * 0.5;
+            }
+            if let Some((track, gain)) = &mut layer {
+                if let Some(data) = track.next() {
+                    value += f32::from(i16::from_le_bytes([data[0], data[1]])) * *gain;
+                }
             }
             if self.high_pass {
                 bass += (value - bass) * 0.38;
@@ -280,6 +302,46 @@ impl Cue {
     }
 }
 
+fn footstep(step: Step) -> Cue {
+    let (pitch, length, volume, texture) = match step.surface {
+        Surface::Stone => (
+            92,
+            116,
+            0.50,
+            Some((sample(Sample::ShotgunPickup).clip, 0.42)),
+        ),
+        Surface::Wood => (
+            80,
+            146,
+            0.45,
+            Some((sample(Sample::ShotgunDeath).clip, 0.40)),
+        ),
+        Surface::Metal => (
+            102,
+            122,
+            0.50,
+            Some((sample(Sample::PistolEmpty).clip, 0.53)),
+        ),
+        Surface::Fabric => (71, 96, 0.32, None),
+        Surface::Soil => (
+            85,
+            156,
+            0.55,
+            Some((
+                Clip {
+                    bank: DEFAULT_BANK,
+                    index: MenuCue::RadioPress as usize,
+                },
+                1.6,
+            )),
+        ),
+    };
+    let mut cue = sample(Sample::Death).tune(pitch + u32::from(step.right) * 5, length);
+    cue.gain *= if step.light { volume * 0.4 } else { volume };
+    cue.texture = texture;
+    cue
+}
+
 fn combat_cue(kind: SoundKind) -> Cue {
     use Weapon::*;
     match kind {
@@ -297,6 +359,11 @@ fn combat_cue(kind: SoundKind) -> Cue {
         SoundKind::Blast(_) => effect(Effect::Explosion),
         SoundKind::Dash => sample(Sample::Teleport).tune(75, 120),
         SoundKind::Light => sample(Sample::Reload).tune(171, 230).bright(),
+        SoundKind::Step => footstep(Step {
+            surface: Surface::Fabric,
+            right: false,
+            light: false,
+        }),
     }
 }
 
@@ -312,22 +379,17 @@ impl Listener<'_> {
     }
 
     fn spatial(&self, mut cue: Cue, pos: Point, range: i32) -> Option<Cue> {
-        let d2 = self.ear.distance_squared(pos);
-        if d2 >= i64::from(range).pow(2) {
-            return None;
-        }
-        let distance = (d2 as f32).sqrt();
+        let path = self.frame.map().acoustics(self.ear, pos, range)?;
+        let distance = path.distance as f32;
         let delta = pos - self.ear;
         let (s, c) = self.yaw.sin_cos();
         let right = (delta.x as f32 * c + delta.y as f32 * s) / distance.max(HEIGHT as f32);
-        let blocked = !self.frame.map().clear(self.ear, pos);
-        let range = if blocked { range / 2 } else { range } as f32;
-        if distance >= range {
-            return None;
-        }
-        let fraction = distance / range;
-        cue.muffled = blocked || fraction > 0.75;
-        Some(cue.pan(right, (1. - fraction) * if blocked { 0.72 } else { 1. }))
+        let fraction = distance / path.range as f32;
+        cue.muffled = path.muffled || fraction > 0.75;
+        Some(cue.pan(
+            right,
+            (1. - fraction) * if path.muffled { 0.72 } else { 1. },
+        ))
     }
 
     fn hidden(&self, sound: Sound) -> Option<Cue> {
@@ -349,6 +411,10 @@ impl Listener<'_> {
             Event::Shot { weapon, from, .. } => (SoundKind::Shot(weapon), from),
             Event::Blast { weapon, pos } => (SoundKind::Blast(weapon), pos),
             Event::Dash { player } => (SoundKind::Dash, self.actor(player)?),
+            Event::Step { player, step } => {
+                let actor = self.frame.player(player).filter(|p| p.visible)?;
+                return self.spatial(footstep(step), Step::origin(actor), step.range());
+            }
             Event::Light { index } => (
                 SoundKind::Light,
                 self.frame.map().lights.get(usize::from(index))?.pos,
@@ -459,7 +525,7 @@ mod tests {
 
     fn stereo_energy(cue: Cue, pcm: Pcm<'_>) -> [f32; 2] {
         let mut bytes = vec![];
-        let mixed = cue.render(pcm, &mut bytes);
+        let mixed = cue.render(pcm, None, &mut bytes);
         std::array::from_fn(|channel| mixed.channel(channel, cue.pan).map(|s| s * s).sum())
     }
 
@@ -647,7 +713,7 @@ mod tests {
             let cue = combat_cue(kind);
             let source = cue.clip.load(&assets).unwrap();
             let mut bytes = vec![];
-            let output = cue.render(source, &mut bytes);
+            let output = cue.render(source, None, &mut bytes);
             assert!(output.duration_ms() >= 60, "{kind:?} is too short");
             assert!(
                 output.channel(0, 0).any(|s| s.abs() > 0.035),
@@ -669,6 +735,7 @@ mod tests {
             SoundKind::Blast(Weapon::Rocket),
             SoundKind::Light,
             SoundKind::Dash,
+            SoundKind::Step,
         ] {
             waveforms.push(verify(kind));
         }

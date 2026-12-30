@@ -12,6 +12,7 @@ pub use live::Match;
 pub mod map;
 pub mod net;
 pub mod rules;
+pub mod steps;
 pub mod tape;
 pub mod wire;
 pub use game::{
@@ -74,6 +75,7 @@ pub struct Command {
     pub aim: Point,
     pub fire: bool,
     pub dash: bool,
+    pub walk: bool,
     pub interact: bool,
     pub drop_bomb: bool,
     pub weapon: Option<Weapon>,
@@ -156,6 +158,10 @@ pub enum Event {
         damage: u8,
     },
     Objective(rules::ObjectiveEvent),
+    Step {
+        player: u8,
+        step: steps::Step,
+    },
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
