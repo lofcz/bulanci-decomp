@@ -1,0 +1,202 @@
+use bulanci_core::engine::EngineSimulation;
+use bulanci_core::{
+    BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, Weapon,
+    WeaponMode, RIGHT,
+};
+
+fn arena() -> EngineSimulation {
+    let mut s = EngineSimulation::new();
+    s.add_player(0, 0, 100, 100);
+    s
+}
+fn steps(s: &mut EngineSimulation, n: usize) {
+    for _ in 0..n {
+        s.tick(&[]);
+    }
+}
+
+#[test]
+fn held_fire_and_cycle_are_edges_and_cannot_interrupt_a_shot() {
+    let mut s = arena();
+    s.give_weapon(0, Weapon::MachineGun);
+    let held = [Some(FrameInputs {
+        shoot: true,
+        next_weapon: true,
+        ..Default::default()
+    })];
+    for _ in 0..100 {
+        s.tick(&held);
+    }
+    let p = s.player(0).unwrap();
+    assert_eq!(p.weapon, Weapon::MachineGun);
+    assert_eq!(p.ammo[4], 3);
+    assert_eq!(s.state.next_bullet_id, 4);
+    s.tick(&[]);
+    s.tick(&[Some(FrameInputs {
+        next_weapon: true,
+        ..Default::default()
+    })]);
+    assert_eq!(s.player(0).unwrap().weapon, Weapon::Pistol);
+}
+
+#[test]
+fn pistol_reload_has_sixteen_steps_and_respects_player_count() {
+    for (count, ticks_per_step) in [(1, 9), (2, 30)] {
+        let mut s = arena();
+        if count == 2 {
+            s.add_player(1, 1, 700, 400);
+        }
+        for i in 0..5 {
+            s.fire_bullet(0);
+            if i < 4 {
+                steps(&mut s, 15);
+            }
+        }
+        assert_eq!(s.player(0).unwrap().ammo[0], 0);
+        steps(&mut s, ticks_per_step * 16 - 1);
+        assert_eq!(s.player(0).unwrap().reload_progress, 15);
+        assert_eq!(s.player(0).unwrap().ammo[0], 0);
+        s.fire_bullet(0);
+        assert!(s.state.events.contains(&GameEvent::Empty { player: 0 }));
+        s.tick(&[]);
+        assert_eq!(s.player(0).unwrap().ammo[0], 5);
+        assert!(s.state.events.contains(&GameEvent::Reloaded { player: 0 }));
+    }
+}
+
+#[test]
+fn burst_fires_four_independent_rounds_on_markers() {
+    let mut s = arena();
+    s.set_seed(123);
+    s.give_weapon(0, Weapon::MachineGun);
+    s.fire_bullet(0);
+    for (tick, count) in [
+        (4, 0),
+        (5, 1),
+        (12, 1),
+        (13, 2),
+        (21, 2),
+        (22, 3),
+        (29, 3),
+        (30, 4),
+    ] {
+        while s.state.tick < tick {
+            s.tick(&[]);
+        }
+        assert_eq!(s.state.next_bullet_id, count);
+    }
+    assert!(s
+        .state
+        .bullets
+        .iter()
+        .all(|b| b.kind == ShotKind::Burst && b.velocity_y.abs() <= 4));
+    assert_ne!(s.state.bullets[0].velocity_y, s.state.bullets[1].velocity_y);
+    assert_eq!(s.player(0).unwrap().ammo[4], 3);
+}
+
+#[test]
+fn five_pellets_spread_but_only_the_blocked_ones_are_removed() {
+    let mut s = arena();
+    s.give_weapon(0, Weapon::Shotgun);
+    s.fire_bullet(0);
+    steps(&mut s, 6);
+    let ys = s.state.bullets.iter().map(|b| b.pos.y).collect::<Vec<_>>();
+    assert_eq!(ys, [92, 97, 102, 107, 112]);
+    s.add_obstacle(260, 90, 261, 97);
+    steps(&mut s, 3);
+    assert!(!s.state.bullets.iter().any(|b| b.pellet == 0));
+    assert!(s.state.bullets.iter().any(|b| b.pellet == 4));
+    assert_eq!(s.player(0).unwrap().ammo[1], 3);
+}
+
+#[test]
+fn a_thin_script_wall_stops_a_swept_shot_unless_marked_fire_through() {
+    for fire_through in [false, true] {
+        let mut s = arena();
+        s.add_player(1, 1, 200, 100);
+        s.set_script_obstacle(
+            999,
+            20,
+            Some(MapObstacle {
+                x1: 169,
+                y1: 90,
+                x2: 170,
+                y2: 130,
+            }),
+            fire_through,
+        );
+        s.fire_bullet(0);
+        steps(&mut s, 3);
+        assert_eq!(s.player(1).unwrap().is_alive, !fire_through);
+        assert_eq!(s.player(0).unwrap().kills, fire_through as i32);
+        assert!(s.state.bullets.is_empty());
+        assert!(s.state.events.contains(&GameEvent::Hit {
+            victim: if fire_through { 1 } else { 20 },
+            attacker: 0,
+            flags: RIGHT
+        }));
+    }
+}
+
+#[test]
+fn launcher_and_explosion_apply_damage_only_on_their_markers() {
+    let mut s = arena();
+    s.add_player(1, 1, 300, 100);
+    s.give_weapon(0, Weapon::RocketLauncher);
+    s.fire_bullet(0);
+    steps(&mut s, 8);
+    assert!(s.state.bullets.is_empty());
+    assert_eq!(s.player(0).unwrap().ammo[5], 2);
+    s.tick(&[]);
+    assert_eq!(s.state.bullets[0].kind, ShotKind::Rocket);
+    assert_eq!(s.player(0).unwrap().ammo[5], 1);
+    steps(&mut s, 9);
+    assert_eq!(s.state.explosions.len(), 1);
+    assert!(s.player(1).unwrap().is_alive);
+    steps(&mut s, 8);
+    assert!(s.player(1).unwrap().is_alive);
+    s.tick(&[]);
+    assert!(!s.player(1).unwrap().is_alive);
+    assert_eq!(s.player(0).unwrap().kills, 1);
+}
+
+#[test]
+fn delayed_mine_arms_and_triggers_on_hidden_targets() {
+    let mut s = arena();
+    s.give_weapon(0, Weapon::Mine);
+    s.fire_bullet(0);
+    steps(&mut s, 8);
+    assert!(s.state.mines.is_empty());
+    s.tick(&[]);
+    assert_eq!(s.state.mines[0].pos, Position::new(100, 102));
+    assert_eq!(s.player(0).unwrap().ammo[2], 0);
+    s.give_bonus(0, BonusKind::Invisibility);
+    steps(&mut s, 119);
+    assert_eq!(s.state.mines.len(), 1);
+    assert_eq!(s.player(0).unwrap().weapon, Weapon::Pistol);
+    s.tick(&[]);
+    assert!(s.state.mines.is_empty());
+    steps(&mut s, 9);
+    assert!(!s.player(0).unwrap().is_alive);
+}
+
+#[test]
+fn basic_mode_has_one_shared_shotgun_returned_on_death() {
+    let mut s = arena();
+    s.add_player(1, 1, 600, 300);
+    s.start_round(
+        RoundRules {
+            weapon_mode: WeaponMode::BasicWeapons,
+            ..Default::default()
+        },
+        99,
+    );
+    assert_eq!(s.state.pickups[0].slot, 100);
+    let pos = s.state.pickups[0].pos;
+    s.player_mut(0).unwrap().pos = pos;
+    s.tick(&[]);
+    assert!(s.state.pickups.is_empty());
+    assert_eq!(s.player(0).unwrap().weapon, Weapon::Shotgun);
+    s.hit(0, 1, RIGHT);
+    assert_eq!(s.state.pickups[0].weapon, Weapon::Shotgun);
+}

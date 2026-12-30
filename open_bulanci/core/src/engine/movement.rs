@@ -1,0 +1,308 @@
+use super::{EngineSimulation, PLAYER_SPEED};
+use crate::{
+    FrameInputs, GameEvent, MapObstacle, Player, Position, Teleport, DOWN, LEFT, NO_OWNER, RIGHT,
+    UP,
+};
+
+impl EngineSimulation {
+    pub(super) fn colliders(&self, shots: bool) -> impl Iterator<Item = (u8, MapObstacle)> + '_ {
+        let t = self.tunables;
+        self.state
+            .obstacles
+            .iter()
+            .map(|&r| (NO_OWNER, r))
+            .chain(
+                self.state
+                    .script_obstacles
+                    .iter()
+                    .filter(move |o| !shots || !o.fire_through)
+                    .map(|o| (o.slot, o.bounds)),
+            )
+            .chain(
+                self.state
+                    .players
+                    .iter()
+                    .filter(|p| p.is_alive)
+                    .map(move |p| (p.id, p.hitbox_with(t))),
+            )
+            .chain(
+                self.state
+                    .deaths
+                    .iter()
+                    .filter_map(|d| d.collision.map(|r| (NO_OWNER, r))),
+            )
+            .chain(
+                self.state
+                    .teleports
+                    .iter()
+                    .filter(|p| p.frame < 3)
+                    .map(move |p| (NO_OWNER, p.destination.rect(t.player_w, t.player_h))),
+            )
+    }
+
+    pub(super) fn safe_position(&mut self, w: i32, h: i32) -> Option<Position> {
+        let max_x = self.tunables.arena_w - w;
+        let max_y = self.tunables.arena_h - h;
+        if max_x < 0 || max_y < 0 {
+            return None;
+        }
+        for _ in 0..128 {
+            let y = self.rand_range(0, max_y);
+            let x = self.rand_range(0, max_x);
+            let p = Position::new(x, y);
+            if !self.colliders(false).any(|(_, r)| r.overlaps(p.rect(w, h))) {
+                return Some(p);
+            }
+        }
+        let mut rows = vec![0];
+        rows.extend(
+            self.colliders(false)
+                .map(|(_, r)| r.y2)
+                .filter(|y| (0..=max_y).contains(y)),
+        );
+        rows.sort_unstable();
+        rows.dedup();
+        for y in rows {
+            let mut x = 0;
+            while x <= max_x {
+                let p = Position::new(x, y);
+                let Some(next) = self
+                    .colliders(false)
+                    .filter(|(_, r)| r.overlaps(p.rect(w, h)))
+                    .map(|(_, r)| r.x2)
+                    .max()
+                else {
+                    return Some(p);
+                };
+                x = next;
+            }
+        }
+        None
+    }
+
+    pub fn spawn_player(&mut self, id: u8, team: u8) -> bool {
+        if self.player(id).is_some() {
+            return false;
+        }
+        self.add_player(id, team, 0, 0);
+        if self.place_player(id) {
+            let facing = self.rand_range(0, 3) as u8;
+            self.player_mut(id).unwrap().facing_dir = facing;
+            true
+        } else {
+            self.remove_player(id);
+            false
+        }
+    }
+
+    fn center_for_hitbox(&self, corner: Position) -> Position {
+        corner.offset(self.tunables.player_w / 2, self.tunables.player_h - 31)
+    }
+
+    pub fn place_player(&mut self, id: u8) -> bool {
+        let Some(index) = self.player_index(id) else {
+            return false;
+        };
+        let prev = self.state.players[index].is_alive;
+        self.state.players[index].is_alive = false;
+        let t = self.tunables;
+        let mut pos = None;
+        while let Some(p) = self.pending_spawn_points.pop() {
+            let hitbox = p
+                .offset(-t.player_w / 2, 31 - t.player_h)
+                .rect(t.player_w, t.player_h);
+            if Position::default()
+                .rect(t.arena_w, t.arena_h)
+                .contains(hitbox)
+                && !self.colliders(false).any(|(_, r)| r.overlaps(hitbox))
+            {
+                pos = Some(p);
+                break;
+            }
+        }
+        let pos = pos.or_else(|| {
+            self.safe_position(t.player_w, t.player_h)
+                .map(|p| self.center_for_hitbox(p))
+        });
+        self.state.players[index].is_alive = prev;
+        if let Some(pos) = pos {
+            self.state.players[index].pos = pos;
+            return true;
+        }
+        false
+    }
+
+    pub fn teleport(&mut self, id: u8, x: i32, y: i32, allow_occupied: bool) -> bool {
+        let Some(index) = self.player_index(id) else {
+            return false;
+        };
+        let p = &self.state.players[index];
+        if !p.is_alive || self.state.teleports.iter().any(|t| t.player_id == id) {
+            return false;
+        }
+        let t = self.tunables;
+        let source = p.hitbox_with(t).origin();
+        let destination = if x == -1 {
+            let Some(point) = self.safe_position(t.player_w, t.player_h) else {
+                return false;
+            };
+            point
+        } else {
+            let target = Position::new(x, y);
+            if !allow_occupied
+                && self
+                    .colliders(false)
+                    .any(|(_, r)| r.overlaps(target.rect(t.player_w, t.player_h)))
+            {
+                return false;
+            }
+            target
+        };
+        if self.state.players[index].is_roaming() {
+            self.state.players[index].stop_walking();
+        }
+        self.state.teleports.push(Teleport {
+            player_id: id,
+            source,
+            destination,
+            frame: 0,
+            started_ms: self.elapsed_ms(),
+        });
+        self.state.events.push(GameEvent::Teleport { player: id });
+        if id >= 125 {
+            self.reset_bot_timers(id);
+        }
+        true
+    }
+
+    pub(super) fn advance_teleports(&mut self) {
+        let now = self.elapsed_ms();
+        for i in 0..self.state.teleports.len() {
+            let point = self.state.teleports[i];
+            let frame = (now.saturating_sub(point.started_ms) / 71).min(7) as u8;
+            if point.frame < 3 && frame >= 3 {
+                let pos = self.center_for_hitbox(point.destination);
+                if let Some(p) = self.player_mut(point.player_id) {
+                    p.pos = pos;
+                }
+            }
+            self.state.teleports[i].frame = frame;
+        }
+        self.state.teleports.retain(|t| t.frame < 7);
+    }
+
+    pub(super) fn face(&mut self, index: usize, direction: u8, walk: bool) -> bool {
+        let now = self.elapsed_ms();
+        let p = &mut self.state.players[index];
+        if self.state.teleports.iter().any(|t| t.player_id == p.id) {
+            return false;
+        }
+        if p.walking {
+            p.stop_walking();
+        }
+        if p.facing_dir != direction {
+            p.facing_dir = direction;
+            p.bot.fire_ms = None;
+            if p.firing_since_ms.is_some() {
+                p.firing_since_ms = None;
+                p.weapon_frame = 0;
+            }
+        }
+        if walk {
+            p.walking = true;
+            p.walk_started_ms = now;
+        }
+        true
+    }
+
+    pub(super) fn controls(&mut self, index: usize, input: FrameInputs) {
+        let previous = std::mem::replace(&mut self.state.players[index].previous_input, input);
+        if !self.state.players[index].is_alive {
+            return;
+        }
+        for (dir, down, was_down) in [
+            (LEFT, input.left, previous.left),
+            (RIGHT, input.right, previous.right),
+            (UP, input.up, previous.up),
+            (DOWN, input.down, previous.down),
+        ] {
+            if down == was_down {
+                continue;
+            }
+            if down {
+                self.face(index, dir, true);
+            } else if self.state.players[index].facing_dir == dir {
+                self.state.players[index].stop_walking();
+            }
+        }
+        let id = self.state.players[index].id;
+        if input.shoot && !previous.shoot {
+            self.fire_bullet(id);
+        }
+        if input.next_weapon && !previous.next_weapon {
+            self.cycle_weapon(id);
+        }
+    }
+
+    pub(super) fn advance_walk(&mut self, index: usize) {
+        let now = self.elapsed_ms();
+        let p = &mut self.state.players[index];
+        p.velocity_x = 0;
+        p.velocity_y = 0;
+        if !p.is_alive || !p.walking {
+            return;
+        }
+        let step = p.steps.saturating_add(1);
+        let delay = if p.speed_percent == 100 {
+            step.saturating_mul(378) / 8
+        } else {
+            step.saturating_mul(37800 / (8 * p.speed_percent.clamp(40, 200) as u64))
+        };
+        if now.saturating_sub(p.walk_started_ms) < delay {
+            return;
+        }
+        let t = self.tunables;
+        let (dx, dy) = p.walk_delta();
+        let dir = p.facing_dir;
+        let (mut dx, mut dy, sway) = if dir < UP {
+            (dx * t.player_speed / PLAYER_SPEED, 0, dy)
+        } else {
+            (0, dy * t.player_speed / PLAYER_SPEED, dx)
+        };
+        let prev = p.hitbox_with(t);
+        let proposed = prev.origin().offset(dx, dy).rect(t.player_w, t.player_h);
+        let wall = self
+            .colliders(false)
+            .find(|(_, r)| proposed.overlaps(*r) && !prev.overlaps(*r))
+            .map(|(_, r)| r);
+        let unclamped = (dx, dy);
+        match dir {
+            LEFT => dx = dx.max(wall.map_or(0, |r| r.x2) - prev.x1),
+            RIGHT => dx = dx.min(wall.map_or(t.arena_w, |r| r.x1) - prev.x2),
+            UP => dy = dy.max(wall.map_or(0, |r| r.y2) - prev.y1),
+            DOWN => dy = dy.min(wall.map_or(t.arena_h, |r| r.y1) - prev.y2),
+            _ => return,
+        }
+        let p = &mut self.state.players[index];
+        p.pos = p.pos.offset(dx, dy);
+        p.velocity_x = dx;
+        p.velocity_y = dy;
+        p.steps = step;
+        p.walk_frame = (step % 8) as u8;
+        p.sway += sway;
+        if p.is_roaming() && (dx, dy) != unclamped {
+            self.wander(index);
+        }
+    }
+}
+
+impl Player {
+    pub(super) fn stop_walking(&mut self) {
+        self.walking = false;
+        self.sway = 0;
+        self.walk_frame = 0;
+        self.steps = 0;
+        self.velocity_x = 0;
+        self.velocity_y = 0;
+    }
+}

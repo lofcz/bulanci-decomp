@@ -1,0 +1,237 @@
+use super::EngineSimulation;
+use crate::{Death, GameEvent, Player, RoundMode, Weapon, DOWN, LEFT, NO_OWNER, RIGHT, UP};
+
+const BLAST: u8 = 0x80;
+
+impl Death {
+    fn new(actor: &Player, track: u32, now: u64) -> Self {
+        let (anchor_x, anchor_y, frames, frame_ms) = match track {
+            0x100cc | 0x100cd => (71, 63, 31, 71),
+            0x100ce | 0x100cf => (68, 66, 31, 71),
+            0x100d0 | 0x100d1 => (64, 66, 31, 71),
+            0x100d2 | 0x100d3 => (64, 58, 31, 71),
+            0x100da => (34, 153, 15, 57),
+            0x10127 => (39, 32, 33, 85),
+            0x10128 => (39, 39, 36, 85),
+            0x10129 => (70, 49, 33, 85),
+            0x1012a => (67, 49, 36, 85),
+            0x1012b => (36, 49, 36, 85),
+            0x1012c => (16, 49, 33, 85),
+            0x1012d => (17, 34, 36, 85),
+            0x1012e => (17, 42, 33, 85),
+            _ => unreachable!(),
+        };
+        Self {
+            player_id: actor.id,
+            color: actor.color,
+            track,
+            frame: 0,
+            started_ms: now,
+            pos: actor.animation_anchor().offset(-anchor_x, -anchor_y),
+            duration_ms: frames as u64 * frame_ms,
+            collision: (track != 0x100da).then(|| actor.hitbox()),
+            collision_end_frame: if track < 0x10127 { 3 } else { frames * 3 / 4 },
+        }
+    }
+
+    fn frame_time(self) -> u64 {
+        match self.track {
+            0x100da => 57,
+            0x100cc..=0x100d3 => 71,
+            _ => 85,
+        }
+    }
+}
+
+fn death_track(facing: u8, direction: u8, blast: bool, vampire: bool) -> (u8, u32) {
+    if blast || vampire {
+        return (
+            direction,
+            0x100cc + 2 * ((direction as u32 + 1) & 3) + u32::from(vampire),
+        );
+    }
+    let facing = match (facing, direction) {
+        (LEFT | RIGHT, UP | DOWN) => UP,
+        (UP | DOWN, LEFT | RIGHT) => RIGHT,
+        (f, _) => f,
+    };
+    let track = match (facing, direction) {
+        (LEFT, LEFT) => 0x10129,
+        (LEFT, RIGHT) => 0x1012a,
+        (RIGHT, LEFT) => 0x1012b,
+        (RIGHT, RIGHT) => 0x1012c,
+        (UP, UP) => 0x1012e,
+        (UP, DOWN) => 0x1012d,
+        (DOWN, UP) => 0x10128,
+        (DOWN, DOWN) => 0x10127,
+        _ => unreachable!(),
+    };
+    (facing, track)
+}
+
+impl EngineSimulation {
+    pub fn hit(&mut self, victim: u8, attacker: u8, flags: u8) -> bool {
+        if victim == NO_OWNER {
+            return false;
+        }
+        self.state.events.push(GameEvent::Hit {
+            victim,
+            attacker,
+            flags,
+        });
+        let Some(index) = self.player_index(victim) else {
+            return false;
+        };
+        let now = self.elapsed_ms();
+        let p = &mut self.state.players[index];
+        if !p.is_alive || p.invulnerable {
+            return false;
+        }
+        if p.is_roaming() && p.hits_remaining > 1 {
+            p.hits_remaining -= 1;
+            return false;
+        }
+        let vampire = p.is_vampire();
+        let flags = if vampire { flags | BLAST } else { flags };
+        let (facing, track) = death_track(p.facing_dir, flags & 3, flags & BLAST != 0, vampire);
+        p.stop_walking();
+        p.facing_dir = facing;
+        p.hits_remaining = p.max_hits;
+        p.deaths = p.deaths.saturating_add(1);
+        p.is_alive = false;
+        p.fade_started_ms = None;
+        p.opacity = 100;
+        p.firing_since_ms = None;
+        p.weapon_frame = 0;
+        p.ammo[1..].fill(0);
+        let release_shotgun = std::mem::take(&mut p.holds_shotgun);
+        let death = Death::new(p, track, now);
+        let rules = self.state.round.rules;
+        if !p.is_bot() && rules.mode == RoundMode::DeathLimit && p.deaths as u32 >= rules.limit {
+            self.state.round.elimination_order.push(victim);
+            p.respawn_ms = None;
+        } else {
+            p.respawn_ms = Some(now + death.duration_ms);
+        }
+        self.state.deaths.push(death);
+        if vampire {
+            self.state.deaths.push(Death::new(p, 0x100da, now));
+        }
+        if !p.is_bot() {
+            p.weapon = Weapon::Pistol;
+        }
+        self.state.teleports.retain(|t| t.player_id != victim);
+        self.state.events.push(GameEvent::Death {
+            victim,
+            attacker,
+            flags,
+        });
+        if attacker != NO_OWNER {
+            if let Some(owner) = self.player_mut(attacker) {
+                owner.kills = owner.kills.saturating_add(1);
+                if let Some(count) = owner.kills_by_victim.get_mut(victim as usize) {
+                    *count = count.saturating_add(1);
+                }
+            }
+            self.state
+                .events
+                .push(GameEvent::HitSuccess { attacker, victim });
+        }
+        if release_shotgun {
+            self.spawn_pickup(Weapon::Shotgun);
+        }
+        self.update_scores();
+        true
+    }
+
+    pub fn respawn(&mut self, id: u8) -> bool {
+        let Some(index) = self.player_index(id) else {
+            return false;
+        };
+        if self.state.round.elimination_order.contains(&id) {
+            return false;
+        }
+        let facing = self.rand_range(0, 3) as u8;
+        let weapon = if id >= 125 && self.rand_range(0, 100) < 10 {
+            Weapon::Shotgun
+        } else {
+            Weapon::Pistol
+        };
+        if !self.place_player(id) {
+            return false;
+        }
+        let now = self.elapsed_ms();
+        let p = &mut self.state.players[index];
+        p.facing_dir = facing;
+        p.respawn_ms = None;
+        p.is_alive = true;
+        p.stop_walking();
+        if p.is_vampire() {
+            p.opacity = 0;
+            p.fade_started_ms = Some(now);
+        }
+        if id >= 125 {
+            p.weapon = weapon;
+            p.ammo = Weapon::MAX_AMMO;
+        }
+        self.state.deaths.retain(|d| d.player_id != id);
+        self.reset_bot_timers(id);
+        self.state.events.push(GameEvent::Respawn { player: id });
+        true
+    }
+
+    pub(super) fn advance_deaths(&mut self) {
+        let now = self.elapsed_ms();
+        self.state.deaths.retain_mut(|death| {
+            let age = now.saturating_sub(death.started_ms);
+            if age >= death.duration_ms {
+                return false;
+            }
+            death.frame = (age / death.frame_time()) as u8;
+            if death.frame >= death.collision_end_frame {
+                death.collision = None;
+            }
+            true
+        });
+        let mut revive = None;
+        if self.state.game_started
+            && self.state.level_id == 0x10144
+            && now >= self.state.round.next_vampire_ms
+        {
+            self.state.round.next_vampire_ms = now + 7000;
+            revive = self
+                .state
+                .players
+                .iter()
+                .find(|p| p.is_vampire() && p.respawn_ms.is_some())
+                .map(|p| p.id);
+        }
+        for i in 0..self.state.players.len() {
+            let p = &mut self.state.players[i];
+            if let Some(start) = p.fade_started_ms {
+                p.opacity = ((now.saturating_sub(start) / 100).min(10) * 10) as u8;
+                if p.opacity == 100 {
+                    p.fade_started_ms = None;
+                }
+            }
+            let id = p.id;
+            let vampire = p.is_vampire();
+            if p.respawn_ms
+                .is_some_and(|time| time <= now || Some(id) == revive)
+                && self.respawn(id)
+                && vampire
+                && self.rand_range(0, 2) == 0
+            {
+                if let Some(extra) = self
+                    .state
+                    .players
+                    .iter()
+                    .find(|a| a.is_vampire() && !a.is_alive)
+                    .map(|a| a.id)
+                {
+                    self.respawn(extra);
+                }
+            }
+        }
+    }
+}

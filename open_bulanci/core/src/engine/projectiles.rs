@@ -1,0 +1,276 @@
+use super::EngineSimulation;
+use crate::{
+    Bullet, Explosion, GameEvent, MapObstacle, Mine, Position, ShotKind, DOWN, LEFT, NO_OWNER,
+    RIGHT, UP,
+};
+
+impl Bullet {
+    pub fn bounds(self) -> MapObstacle {
+        let (w, h) = self.kind.dimensions(self.facing_dir);
+        self.pos.rect(w, h)
+    }
+
+    fn advance(&mut self) {
+        self.pos = self.pos.offset(self.velocity_x, self.velocity_y);
+        if self.kind == ShotKind::Buckshot {
+            let at = |step: u32| {
+                let half_width = 5 * step as i32;
+                (2 * half_width * self.pellet as i32) / 4 - half_width
+            };
+            let delta = at(self.step + 1) - at(self.step);
+            if self.facing_dir < UP {
+                self.pos.y += delta;
+            } else {
+                self.pos.x += delta;
+            }
+        }
+        self.step += 1;
+        self.next_step_ms += 50;
+    }
+}
+
+impl Mine {
+    pub fn bounds(self) -> MapObstacle {
+        self.pos.rect(31, 18)
+    }
+}
+
+impl Explosion {
+    pub fn bounds(self) -> MapObstacle {
+        self.pos.rect(101, 84)
+    }
+}
+
+impl EngineSimulation {
+    pub fn spawn_shot(&mut self, x: i32, y: i32, direction: u8, slot: u8, flags: u8) {
+        let kind = match flags & 3 {
+            1 => ShotKind::Bullet,
+            2 => ShotKind::Buckshot,
+            3 => ShotKind::Rocket,
+            _ => return,
+        };
+        self.launch(Position::new(x, y), direction, slot, kind);
+    }
+
+    pub(super) fn launch(&mut self, pos: Position, dir: u8, owner: u8, kind: ShotKind) {
+        if dir > DOWN {
+            return;
+        }
+        let speed = self.tunables.bullet_speed;
+        let drift = if kind == ShotKind::Burst {
+            self.rand_range(-4, 4)
+        } else {
+            0
+        };
+        let (velocity_x, velocity_y) = match dir {
+            LEFT => (-speed, -drift),
+            RIGHT => (speed, drift),
+            UP => (-drift, -speed),
+            _ => (drift, speed),
+        };
+        let mut shot = Bullet {
+            pos,
+            owner_id: owner,
+            velocity_x,
+            velocity_y,
+            is_active: true,
+            facing_dir: dir,
+            kind,
+            next_step_ms: self.elapsed_ms() + 50,
+            ..Bullet::default()
+        };
+        if self.impact(shot, shot.bounds()) {
+            return;
+        }
+        for pellet in 0..if kind == ShotKind::Buckshot { 5 } else { 1 } {
+            self.state.next_bullet_id = self.state.next_bullet_id.wrapping_add(1).max(1);
+            shot.id = self.state.next_bullet_id;
+            shot.pellet = pellet;
+            self.state.bullets.push(shot);
+        }
+    }
+
+    fn impact(&mut self, shot: Bullet, sweep: MapObstacle) -> bool {
+        let hit = self
+            .colliders(true)
+            .find(|(_, r)| r.overlaps(sweep))
+            .map(|(slot, _)| slot);
+        let Some(victim) = hit else {
+            return false;
+        };
+        if shot.kind == ShotKind::Rocket {
+            self.explode(shot.bounds(), shot.owner_id);
+        } else {
+            self.hit(victim, shot.owner_id, shot.facing_dir);
+        }
+        true
+    }
+
+    pub(super) fn advance_bullets(&mut self) {
+        let now = self.elapsed_ms();
+        let arena = Position::default().rect(self.tunables.arena_w - 1, self.tunables.arena_h);
+        for i in 0..self.state.bullets.len() {
+            let mut shot = self.state.bullets[i];
+            if !shot.is_active || shot.next_step_ms > now {
+                continue;
+            }
+            let before = shot.bounds();
+            shot.advance();
+            let delta_x = shot.pos.x - before.x1;
+            let delta_y = shot.pos.y - before.y1;
+            let (w, h) = shot.kind.dimensions(shot.facing_dir);
+            for step in 1..=4 {
+                let intermediate = before
+                    .origin()
+                    .offset(delta_x * step / 4, delta_y * step / 4);
+                if self.impact(shot, before.union(intermediate.rect(w, h))) {
+                    shot.is_active = false;
+                    break;
+                }
+            }
+            if !arena.contains(shot.bounds()) {
+                shot.is_active = false;
+            }
+            self.state.bullets[i] = shot;
+        }
+        self.state.bullets.retain(|b| b.is_active);
+    }
+
+    pub fn place_mine(&mut self, x: i32, y: i32) {
+        self.plant_mine(Position::new(x, y).offset(-15, -20), NO_OWNER);
+    }
+
+    pub(super) fn plant_mine(&mut self, pos: Position, owner_id: u8) {
+        self.state.mines.push(Mine {
+            pos,
+            owner_id,
+            placed_ms: self.elapsed_ms(),
+            armed: false,
+            frame: 0,
+        });
+    }
+
+    pub fn explode(&mut self, source: MapObstacle, owner_id: u8) {
+        let pos = source.origin().offset(
+            (source.x2 - source.x1 - 101) / 2,
+            (source.y2 - source.y1 - 84) / 2,
+        );
+        self.state.explosions.push(Explosion {
+            owner_id,
+            pos,
+            started_ms: self.elapsed_ms(),
+            track: 0x100b2,
+            frame: 0,
+        });
+        self.state.events.push(GameEvent::Explosion { pos });
+    }
+
+    fn trigger_mine(&mut self, i: usize) {
+        let mine = self.state.mines.remove(i);
+        self.explode(mine.bounds(), mine.owner_id);
+    }
+
+    pub(super) fn detonate_mines(&mut self, owner: u8) -> (usize, usize) {
+        let mut total = 0;
+        let mut fired = 0;
+        for i in (0..self.state.mines.len()).rev() {
+            let m = self.state.mines[i];
+            if m.owner_id != owner {
+                continue;
+            }
+            total += 1;
+            if m.armed {
+                fired += 1;
+                self.trigger_mine(i);
+            }
+        }
+        (fired, total)
+    }
+
+    pub(super) fn advance_mines(&mut self) {
+        let now = self.elapsed_ms();
+        for i in (0..self.state.mines.len()).rev() {
+            let m = &mut self.state.mines[i];
+            let elapsed = now.saturating_sub(m.placed_ms);
+            m.frame = ((elapsed / 71).min(16) % 16) as u8;
+            m.armed = elapsed >= 2000;
+            if m.armed {
+                let zone = m.bounds().expand(10);
+                if self
+                    .state
+                    .players
+                    .iter()
+                    .any(|p| p.is_alive && zone.overlaps(p.hitbox_with(self.tunables)))
+                {
+                    self.trigger_mine(i);
+                }
+            }
+        }
+    }
+
+    pub(super) fn advance_explosions(&mut self) {
+        let now = self.elapsed_ms();
+        for i in 0..self.state.explosions.len() {
+            let e = self.state.explosions[i];
+            let frame = (now.saturating_sub(e.started_ms) / 71).min(11) as u8;
+            self.state.explosions[i].frame = frame;
+            if e.frame < 2 && frame >= 2 {
+                self.apply_blast(e);
+            }
+        }
+        self.state.explosions.retain(|e| e.frame < 11);
+    }
+
+    fn apply_blast(&mut self, e: Explosion) {
+        let area = e.bounds().expand(60);
+        let candidates = self
+            .colliders(true)
+            .filter(|(_, r)| area.overlaps(*r))
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
+            return;
+        }
+        let center = Position::new((area.x1 + area.x2 - 4) / 2, (area.y1 + area.y2 - 4) / 2);
+        let mut probe = |pos: Position, flags: u8| {
+            let Some(&(slot, _)) = candidates
+                .iter()
+                .rev()
+                .find(|(slot, r)| *slot != NO_OWNER && r.overlaps(pos.rect(4, 4)))
+            else {
+                return false;
+            };
+            for _ in 0..4 {
+                self.hit(slot, e.owner_id, flags);
+                if self.player(slot).is_none() {
+                    break;
+                }
+            }
+            true
+        };
+        probe(center, 0x80);
+        let rays = [
+            (-6, 0),
+            (6, 0),
+            (0, -6),
+            (0, 6),
+            (-4, -4),
+            (4, 4),
+            (4, -4),
+            (-4, 4),
+        ];
+        for (dir, (dx, dy)) in rays.into_iter().enumerate().rev() {
+            for step in 1..=15 {
+                let flags = (dir as u8 & 3) | if step <= 11 { 0x80 } else { 0 };
+                if probe(center.offset(step * dx, step * dy), flags) {
+                    break;
+                }
+            }
+        }
+        for i in (0..self.state.mines.len()).rev() {
+            let m = self.state.mines[i];
+            if m.armed && area.overlaps(m.bounds()) {
+                self.trigger_mine(i);
+            }
+        }
+    }
+}

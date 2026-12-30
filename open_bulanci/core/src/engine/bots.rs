@@ -1,0 +1,180 @@
+use super::EngineSimulation;
+use crate::{BotState, MapObstacle, Weapon, DOWN, LEFT, RIGHT, UP};
+
+impl EngineSimulation {
+    pub fn add_training_bots(&mut self) {
+        for id in 125..=127 {
+            if self.player(id).is_none() {
+                let color = self.rand_range(0, 7) as u8;
+                self.spawn_player(id, color);
+            }
+        }
+    }
+
+    pub fn add_opponent(
+        &mut self,
+        color: i32,
+        hits: i32,
+        speed_percent: i32,
+        weapon: i32,
+    ) -> Option<u8> {
+        let id = (36..40).find(|&slot| self.player(slot).is_none())?;
+        let color = if (0..8).contains(&color) {
+            color as u8
+        } else {
+            self.rand_range(0, 7) as u8
+        };
+        let weapon = if weapon < 0 {
+            [
+                Weapon::Pistol,
+                Weapon::Shotgun,
+                Weapon::MachineGun,
+                Weapon::RocketLauncher,
+            ][self.rand_range(0, 3) as usize]
+        } else {
+            *Weapon::ALL.get(weapon as usize)?
+        };
+        if !self.spawn_player(id, color) {
+            return None;
+        }
+        let p = self.player_mut(id)?;
+        p.speed_percent = speed_percent.clamp(40, 200);
+        p.max_hits = hits.max(1);
+        p.hits_remaining = p.max_hits;
+        p.weapon = weapon;
+        Some(id)
+    }
+
+    pub fn add_vampires(&mut self) {
+        for id in 32..36 {
+            if self.spawn_player(id, 8) && id != 32 {
+                self.player_mut(id).unwrap().is_alive = false;
+            }
+        }
+    }
+
+    pub(super) fn reset_bot_timers(&mut self, id: u8) {
+        if id < 4 {
+            return;
+        }
+        let now = self.elapsed_ms();
+        let mut bot = BotState::default();
+        if id >= 125 {
+            bot.teleport_ms = now + self.rand_range(5, 15) as u64 * 1000;
+        } else {
+            bot.aim_ms = now + 2000;
+            bot.wander_ms = now + self.rand_range(1, 10) as u64 * 1000;
+        }
+        if let Some(p) = self.player_mut(id) {
+            p.bot = bot;
+        }
+    }
+
+    pub(super) fn wander(&mut self, i: usize) {
+        let p = &self.state.players[i];
+        if !p.is_alive || p.firing_since_ms.is_some() {
+            return;
+        }
+        if self.rand_range(0, 12) == 0 && self.state.players[i].walking {
+            self.state.players[i].stop_walking();
+            return;
+        }
+        let dir = self.rand_range(0, 3) as u8;
+        self.face(i, dir, true);
+    }
+
+    fn line_of_fire(&self, actor: MapObstacle, victim: MapObstacle, dir: u8) -> bool {
+        let gap = if dir < UP {
+            let (x1, x2) = if dir == LEFT {
+                (victim.x2, actor.x1)
+            } else {
+                (actor.x2, victim.x1)
+            };
+            MapObstacle {
+                x1,
+                x2,
+                y1: actor.y1.max(victim.y1),
+                y2: actor.y2.min(victim.y2),
+            }
+        } else {
+            let (y1, y2) = if dir == UP {
+                (victim.y2, actor.y1)
+            } else {
+                (actor.y2, victim.y1)
+            };
+            MapObstacle {
+                y1,
+                y2,
+                x1: actor.x1.max(victim.x1),
+                x2: actor.x2.min(victim.x2),
+            }
+        };
+        if gap.x1 >= gap.x2 || gap.y1 >= gap.y2 {
+            return false;
+        }
+        let cover = self
+            .colliders(true)
+            .filter_map(|(_, r)| gap.overlaps(r).then_some(r))
+            .fold(gap, MapObstacle::union);
+        let blocked_x = cover.x1 != gap.x1 && cover.x2 != gap.x2;
+        let blocked_y = cover.y1 != gap.y1 && cover.y2 != gap.y2;
+        !blocked_y && (dir < UP || !blocked_x)
+    }
+
+    fn target_direction(&self, i: usize) -> Option<u8> {
+        let actor = self.state.players[i].hitbox_with(self.tunables);
+        [LEFT, RIGHT, UP, DOWN].into_iter().find(|&dir| {
+            self.state.players.iter().any(|target| {
+                !target.is_bot()
+                    && target.is_alive
+                    && !target.invisible
+                    && self.line_of_fire(actor, target.hitbox_with(self.tunables), dir)
+            })
+        })
+    }
+
+    pub(super) fn advance_bot(&mut self, i: usize) {
+        let now = self.elapsed_ms();
+        let p = &self.state.players[i];
+        if !p.is_alive || !p.is_bot() {
+            return;
+        }
+        let id = p.id;
+        let roaming = p.is_roaming();
+        let idle = p.firing_since_ms.is_none();
+        if idle && roaming && now >= p.bot.wander_ms {
+            self.wander(i);
+            self.reset_bot_timers(id);
+        } else if idle && !roaming && now >= p.bot.teleport_ms {
+            self.teleport(id, -1, -1, false);
+        }
+        let target = self.target_direction(i);
+        let p = &mut self.state.players[i];
+        let recheck = roaming && now >= p.bot.aim_ms;
+        if recheck {
+            p.bot.aim_ms = now + 2000;
+        }
+        if target != p.bot.target_dir || recheck {
+            p.bot.target_dir = target;
+            p.bot.fire_ms = None;
+            if let Some(dir) = target {
+                if self.face(i, dir, false) {
+                    let delay = if roaming {
+                        20000 / self.state.players[i].speed_percent.max(1) as u64
+                    } else {
+                        self.rand_range(0, 3) as u64 * 500
+                    };
+                    self.state.players[i].bot.fire_ms = Some(now + delay);
+                }
+            }
+        }
+        if self.state.players[i]
+            .bot
+            .fire_ms
+            .is_some_and(|time| time <= now)
+        {
+            self.state.players[i].bot.fire_ms = None;
+            self.fire_bullet(id);
+        }
+    }
+}

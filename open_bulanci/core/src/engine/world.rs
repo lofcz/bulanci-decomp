@@ -1,0 +1,359 @@
+use super::{EngineSimulation, SimTunables, TICK_RATE};
+use crate::{
+    GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState, ScriptObstacle,
+    Timer, Weapon, WeaponMode, WorldState, RIGHT,
+};
+
+impl EngineSimulation {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_tunables(tunables: SimTunables) -> Self {
+        Self {
+            tunables,
+            ..Self::default()
+        }
+    }
+
+    pub fn set_tunables(&mut self, tunables: SimTunables) {
+        self.tunables = tunables;
+    }
+
+    pub fn reset(&mut self) {
+        self.state = WorldState::default();
+        self.pending_spawn_points.clear();
+    }
+
+    pub fn elapsed_ms(&self) -> u64 {
+        self.state.tick.saturating_mul(1000) / TICK_RATE
+    }
+
+    pub fn set_seed(&mut self, seed: u32) {
+        self.state.rng_state = seed;
+    }
+
+    pub fn rand_range(&mut self, low: i32, high: i32) -> i32 {
+        if high < low {
+            return low;
+        }
+        self.state.rng_state = self
+            .state
+            .rng_state
+            .wrapping_mul(214013)
+            .wrapping_add(2531011);
+        let sample = ((self.state.rng_state >> 16) & 32767) as i64;
+        (low as i64 + sample * (high as i64 - low as i64 + 1) / 32768) as i32
+    }
+
+    pub fn player(&self, id: u8) -> Option<&Player> {
+        self.state.players.iter().find(|p| p.id == id)
+    }
+
+    pub fn player_mut(&mut self, id: u8) -> Option<&mut Player> {
+        self.state.players.iter_mut().find(|p| p.id == id)
+    }
+
+    pub(super) fn player_index(&self, id: u8) -> Option<usize> {
+        self.state.players.iter().position(|p| p.id == id)
+    }
+
+    pub fn add_player(&mut self, id: u8, team: u8, x: i32, y: i32) {
+        if !matches!(id, 0..=3 | 32..=39 | 125..=127) || self.player(id).is_some() {
+            return;
+        }
+        let mut p = Player {
+            id,
+            team,
+            color: team,
+            pos: Position::new(x, y),
+            facing_dir: RIGHT,
+            is_alive: true,
+            speed_percent: 100,
+            hits_remaining: 1,
+            max_hits: 1,
+            opacity: 100,
+            ammo: [Weapon::Pistol.capacity(), 0, 0, 0, 0, 0],
+            ..Player::default()
+        };
+        if p.is_bot() {
+            p.unlimited_ammo = true;
+            p.ammo[Weapon::Shotgun as usize] = Weapon::Shotgun.capacity();
+        }
+        if p.is_vampire() {
+            p.color = 8;
+            p.weapon = Weapon::MachineGun;
+            p.speed_percent = 40;
+        }
+        self.state.players.push(p);
+        self.state.players.sort_by_key(|p| p.id);
+        self.reset_bot_timers(id);
+        self.update_scores();
+    }
+
+    pub fn remove_player(&mut self, id: u8) {
+        self.state.players.retain(|p| p.id != id);
+        self.state.deaths.retain(|d| d.player_id != id);
+        self.state.teleports.retain(|p| p.player_id != id);
+        self.state
+            .round
+            .elimination_order
+            .retain(|&slot| slot != id);
+        self.state.mines.retain(|m| m.owner_id != id);
+        self.state.bullets.retain(|b| b.owner_id != id);
+    }
+
+    pub fn add_obstacle(&mut self, x1: i32, y1: i32, x2: i32, y2: i32) {
+        self.state.obstacles.push(MapObstacle { x1, y1, x2, y2 });
+    }
+
+    pub fn set_obstacle_bounds(&mut self, index: usize, x1: i32, y1: i32, x2: i32, y2: i32) {
+        if let Some(area) = self.state.obstacles.get_mut(index) {
+            *area = MapObstacle { x1, y1, x2, y2 };
+        }
+    }
+
+    pub fn set_script_obstacle(
+        &mut self,
+        id: u32,
+        slot: u8,
+        bounds: Option<MapObstacle>,
+        fire_through: bool,
+    ) {
+        let objects = &mut self.state.script_obstacles;
+        if let Some(bounds) = bounds {
+            let item = ScriptObstacle {
+                id,
+                slot,
+                bounds,
+                fire_through,
+            };
+            if let Some(prev) = objects.iter_mut().find(|o| o.id == id) {
+                *prev = item;
+            } else {
+                objects.push(item);
+            }
+        } else {
+            objects.retain(|o| o.id != id);
+        }
+    }
+
+    pub fn add_timer(&mut self, slot_id: i32, delay_ticks: i32, flags: i32) {
+        let timer = Timer {
+            slot_id,
+            remaining_ticks: delay_ticks,
+            flags,
+        };
+        if let Some(old) = self.state.timers.iter_mut().find(|t| t.slot_id == slot_id) {
+            *old = timer;
+        } else {
+            self.state.timers.push(timer);
+        }
+    }
+
+    pub fn stop_timer(&mut self, slot_id: i32) {
+        self.state.timers.retain(|timer| timer.slot_id != slot_id);
+    }
+
+    pub fn set_paused(&mut self, paused: bool) {
+        self.state.round.paused = paused;
+    }
+
+    pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        let old = std::mem::take(&mut self.state);
+        let rules = RoundRules {
+            limit: rules.limit.max(1),
+            ..rules
+        };
+        self.state = WorldState {
+            game_started: true,
+            level_id: old.level_id,
+            obstacles: old.obstacles,
+            script_obstacles: old.script_obstacles,
+            timers: old.timers,
+            rng_state: seed,
+            round: RoundState {
+                rules,
+                remaining_seconds: rules.limit,
+                next_pickup_ms: if rules.training { 10000 } else { 5000 },
+                next_bonus_ms: 25000,
+                next_vampire_ms: 7000,
+                ..RoundState::default()
+            },
+            ..WorldState::default()
+        };
+        for player in old.players {
+            if player.id >= 125 && !rules.training {
+                continue;
+            }
+            self.add_player(player.id, player.team, player.pos.x, player.pos.y);
+            if let Some(p) = self.player_mut(player.id) {
+                p.name = player.name;
+                p.color = player.color;
+                p.facing_dir = player.facing_dir;
+                if p.is_roaming() {
+                    p.max_hits = player.max_hits;
+                    p.hits_remaining = p.max_hits;
+                    p.speed_percent = player.speed_percent;
+                    p.weapon = player.weapon;
+                    if p.is_vampire() && p.id != 32 {
+                        p.is_alive = false;
+                    }
+                }
+            }
+        }
+        if rules.training {
+            self.add_training_bots();
+        }
+        if rules.weapon_mode == WeaponMode::BasicWeapons && !rules.training {
+            self.spawn_pickup(Weapon::Shotgun);
+        }
+        self.update_scores();
+    }
+
+    pub fn end_round(&mut self) {
+        if self.state.round.finished {
+            return;
+        }
+        self.update_scores();
+        self.state.round.finished = true;
+        self.state.game_started = false;
+        let mut ranked = self
+            .state
+            .players
+            .iter()
+            .filter(|p| !p.is_bot())
+            .collect::<Vec<_>>();
+        ranked.sort_by_key(|p| std::cmp::Reverse(p.score));
+        let winner = match ranked.as_slice() {
+            [first, second, ..] if first.score == second.score => None,
+            [first, ..] => Some(first.id),
+            _ => None,
+        };
+        self.state.round.winner = winner;
+        self.state.events.push(GameEvent::RoundComplete { winner });
+    }
+
+    pub(super) fn update_scores(&mut self) {
+        let rules = self.state.round.rules;
+        let limit = rules.limit.min(i32::MAX as u32) as i32;
+        for player in &mut self.state.players {
+            player.score = match rules.mode {
+                RoundMode::ScoreLimit => player.kills,
+                RoundMode::TimeLimit => player.kills - player.deaths,
+                RoundMode::DeathLimit => (limit - player.deaths).max(0),
+            };
+        }
+    }
+
+    pub(super) fn check_round(&mut self) {
+        if !self.state.game_started {
+            return;
+        }
+        let rules = self.state.round.rules;
+        let players = self.state.players.iter().filter(|p| !p.is_bot());
+        match rules.mode {
+            RoundMode::TimeLimit => {
+                if self.state.tick % TICK_RATE == 0 {
+                    self.state.round.remaining_seconds =
+                        self.state.round.remaining_seconds.saturating_sub(1);
+                    if self.state.round.remaining_seconds == 0 {
+                        self.end_round();
+                    }
+                }
+            }
+            RoundMode::ScoreLimit => {
+                if players.into_iter().any(|p| p.kills as u32 >= rules.limit) {
+                    self.end_round();
+                }
+            }
+            RoundMode::DeathLimit => {
+                if !self.state.round.elimination_order.is_empty()
+                    && players.filter(|p| (p.deaths as u32) < rules.limit).count() <= 1
+                {
+                    self.end_round();
+                }
+            }
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        let t = self.tunables;
+        if !(1..=16384).contains(&t.arena_w)
+            || !(1..=16384).contains(&t.arena_h)
+            || !(1..=t.arena_w).contains(&t.player_w)
+            || !(1..=t.arena_h).contains(&t.player_h)
+            || !(1..=256).contains(&t.player_speed)
+            || !(1..=1024).contains(&t.bullet_speed)
+        {
+            return Err("invalid gameplay dimensions or speed".into());
+        }
+        let world = &self.state;
+        let valid_pos = |p: Position| p.x.unsigned_abs() <= 65536 && p.y.unsigned_abs() <= 65536;
+        let valid_rect =
+            |r: &MapObstacle| valid_pos(r.origin()) && valid_pos(Position::new(r.x2, r.y2));
+        if world.tick > u64::MAX / 2000
+            || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
+            || world.players.len() > 15
+            || world.bullets.len() > 8192
+            || world.mines.len() > 8192
+            || world.obstacles.iter().any(|r| !valid_rect(r))
+            || world
+                .script_obstacles
+                .iter()
+                .any(|o| !valid_rect(&o.bounds))
+        {
+            return Err("invalid world limits".into());
+        }
+        let mut seen = [false; 128];
+        for p in &world.players {
+            if !matches!(p.id, 0..=3 | 32..=39 | 125..=127)
+                || seen[p.id as usize]
+                || !valid_pos(p.pos)
+                || p.facing_dir > 3
+                || p.walk_frame > 7
+                || p.weapon_frame > 11
+                || p.opacity > 100
+                || p.sway.unsigned_abs() > 256
+                || !(40..=200).contains(&p.speed_percent)
+                || p.steps > world.tick
+                || p.max_hits < 1
+                || p.hits_remaining < 1
+                || p.hits_remaining > p.max_hits
+                || p.deaths < 0
+                || p.kills < 0
+                || p.reload_progress > 16
+                || p.color > 8
+                || p.ammo.iter().zip(Weapon::MAX_AMMO).any(|(&n, max)| n > max)
+            {
+                return Err("invalid actor".into());
+            }
+            seen[p.id as usize] = true;
+        }
+        if world.bullets.iter().any(|b| {
+            !valid_pos(b.pos)
+                || b.facing_dir > 3
+                || b.pellet > 4
+                || b.step > 65536
+                || b.velocity_x.unsigned_abs() > 1024
+                || b.velocity_y.unsigned_abs() > 1024
+        }) || world.mines.iter().any(|m| !valid_pos(m.pos))
+            || world.pickups.iter().any(|p| !valid_pos(p.pos))
+            || world.bonuses.iter().any(|b| !valid_pos(b.pos))
+            || world.explosions.iter().any(|e| !valid_pos(e.pos))
+            || world.deaths.iter().any(|d| {
+                !valid_pos(d.pos)
+                    || d.duration_ms == 0
+                    || d.collision.iter().any(|r| !valid_rect(r))
+            })
+            || world
+                .teleports
+                .iter()
+                .any(|t| !valid_pos(t.source) || !valid_pos(t.destination))
+            || self.pending_spawn_points.iter().any(|p| !valid_pos(*p))
+        {
+            return Err("invalid object or projectile".into());
+        }
+        Ok(())
+    }
+}
