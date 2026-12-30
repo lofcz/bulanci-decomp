@@ -1,6 +1,6 @@
 use bulanci_core::transport::{
-    decode_request, random_token, receive, send, valid_room, Packet, Token, DATAGRAM_LIMIT,
-    SESSION_TIMEOUT,
+    decode_request, random_token, receive, send, valid_room, Message, Packet, Token,
+    DATAGRAM_LIMIT, RECONNECT_GRACE, SESSION_TIMEOUT,
 };
 use std::collections::HashMap;
 use std::io;
@@ -21,6 +21,7 @@ struct Member {
     addr: SocketAddr,
     key: Token,
     last_seen: Instant,
+    detached: bool,
 }
 
 struct Room {
@@ -85,7 +86,12 @@ impl Broker {
         self.rooms.retain(|_, room| {
             let alive = now.duration_since(room.host.last_seen) < SESSION_TIMEOUT;
             room.guests.retain(|ticket, guest| {
-                let keep = alive && now.duration_since(guest.last_seen) < SESSION_TIMEOUT;
+                let timeout = if guest.detached {
+                    RECONNECT_GRACE
+                } else {
+                    SESSION_TIMEOUT
+                };
+                let keep = alive && now.duration_since(guest.last_seen) < timeout;
                 if !keep {
                     self.routes.remove(ticket);
                 }
@@ -105,9 +111,10 @@ impl Broker {
             } => self.upload(from, transfer, index, data, now)?,
             Packet::Register { room, key } if valid_room(&room) => {
                 if let Some(current) = self.rooms.get_mut(&room) {
-                    if current.host.addr != from || current.host.key != key {
+                    if current.host.key != key {
                         return self.deny(from, key, "Room name already in use");
                     }
+                    current.host.addr = from;
                     current.host.last_seen = now;
                 } else {
                     if self.rooms.len() >= MAX_ROOMS {
@@ -120,6 +127,7 @@ impl Broker {
                                 addr: from,
                                 key,
                                 last_seen: now,
+                                detached: false,
                             },
                             guests: HashMap::new(),
                             hosted: None,
@@ -153,6 +161,37 @@ impl Broker {
                     }
                     keep
                 });
+            }
+            Packet::Refresh {
+                room,
+                key,
+                ticket,
+                relay_only,
+            } if valid_room(&room) => {
+                let Some(session) = self.rooms.get_mut(&room) else {
+                    return self.deny(from, key, "Room not found");
+                };
+                let Some(guest) = session
+                    .guests
+                    .get_mut(&ticket)
+                    .filter(|guest| guest.key == key)
+                else {
+                    return self.deny(from, key, "Your reservation expired");
+                };
+                if let Some(host) = &mut session.hosted {
+                    host.reconnect(guest, from);
+                }
+                guest.addr = from;
+                guest.detached = false;
+                self.handle(
+                    Packet::Find {
+                        room,
+                        key,
+                        relay_only,
+                    },
+                    from,
+                    now,
+                )?;
             }
             Packet::Find {
                 room,
@@ -190,6 +229,7 @@ impl Broker {
                             addr: from,
                             key,
                             last_seen: now,
+                            detached: false,
                         },
                     );
                     self.routes.insert(ticket, room);
@@ -226,6 +266,13 @@ impl Broker {
                     return Ok(());
                 };
                 let to = if from == guest.addr {
+                    guest.detached = matches!(
+                        packet,
+                        Packet::Relay {
+                            message: Message::Detached,
+                            ..
+                        }
+                    );
                     guest.last_seen = now;
                     room.host.addr
                 } else if from == room.host.addr {

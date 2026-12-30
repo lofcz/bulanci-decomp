@@ -975,9 +975,8 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
                     ..Default::default()
                 },
             };
-            guest.client.submit(frame.clone()).unwrap();
-            prediction.predict(frame).unwrap();
-            prediction.advance().unwrap();
+            guest.client.submit_predicted(prediction, frame).unwrap();
+            prediction.advance_to(tick).unwrap();
             *deadline += config.tick_duration_after(elapsed_ticks);
             elapsed_ticks += 1;
         }
@@ -1275,6 +1274,31 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
         .any(|frame| frame.inputs[1].inputs.shoot && frame.inputs[2].inputs.shoot));
     assert_eq!(guest.client.config().unwrap().seed, config.seed);
     assert_eq!(guest.client.config().unwrap().rules.limit, 42);
+    tunnel.websocket.close(None).unwrap();
+    let before = guest.tick();
+    wait(|| {
+        gateway.poll().unwrap();
+        broker.poll().unwrap();
+        guest.poll();
+        guest.tick() >= before + 10
+    });
+    tunnel.websocket = BrowserTunnel::new(&mut gateway).websocket;
+    owner.client.reconnect().unwrap();
+    wait(|| {
+        gateway.poll().unwrap();
+        tunnel.poll();
+        broker.poll().unwrap();
+        guest.poll();
+        owner.poll();
+        owner.tick() >= before + 15
+    });
+    assert_eq!(owner.client.local_slots(), [0, 1]);
+    assert_eq!(owner.client.roster().len(), 4);
+    assert_eq!(
+        owner.frames[..(before + 15) as usize],
+        guest.frames[..(before + 15) as usize]
+    );
+    assert_eq!(broker.hosted_count(), 1);
     drop(tunnel);
     wait(|| {
         gateway.poll().unwrap();
@@ -1315,6 +1339,143 @@ fn disabled_and_wrong_gateways_reject_room_creation() {
     }
     assert!(server.roster().is_empty());
     assert_eq!(broker.room_count(), 0);
+}
+
+#[test]
+fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restarting() {
+    let mut broker = Broker::bind(local()).unwrap();
+    let mut host_gateway = PacketProxy::new(broker.local_addr().unwrap());
+    let mut guest_gateway = PacketProxy::new(broker.local_addr().unwrap());
+    let path = UdpSocket::bind(local()).unwrap();
+    path.set_nonblocking(true).unwrap();
+    let direct = path.local_addr().unwrap();
+    let mut host = Player::new(
+        NetworkClient::broker_host(
+            host_gateway.addr(),
+            "switch",
+            "Host",
+            MatchConfig::default(),
+        )
+        .unwrap(),
+    );
+    let mut guest =
+        Player::new(NetworkClient::broker_join(guest_gateway.addr(), "switch", "Guest").unwrap());
+    let mut stage = 0;
+    let mut sent = 0;
+    let mut intercepted = 0;
+    wait(|| {
+        for gateway in [&mut host_gateway, &mut guest_gateway] {
+            gateway.forward(|packet| {
+                if let Packet::Offer { peer, .. } = packet {
+                    *peer = Some(direct);
+                }
+                true
+            });
+        }
+        broker.poll().unwrap();
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, source)) = receive(&path, &mut bytes).unwrap() {
+            if matches!(stage, 1 | 2) {
+                intercepted += 1;
+                continue;
+            }
+            let to = if Some(source) == host_gateway.other {
+                guest_gateway.other.unwrap()
+            } else {
+                assert_eq!(Some(source), guest_gateway.other);
+                host_gateway.other.unwrap()
+            };
+            path.send_to(&bytes[..n], to).unwrap();
+        }
+        host.poll();
+        guest.poll();
+        match stage {
+            0 if guest.tick() >= 6 && guest.client.route() == Some(Route::Direct) => {
+                assert_eq!(broker.relayed_packets(), 0);
+                stage = 1;
+            }
+            1 if guest.client.route() == Some(Route::Relay)
+                && broker.relayed_packets() > 10
+                && guest.tick() + 1 >= host.tick() =>
+            {
+                guest.client.send_chat("via relay").unwrap();
+                stage = 2;
+            }
+            2 if host.chats.len() == 1 && guest.chats.len() == 1 => stage = 3,
+            3 if guest.client.route() == Some(Route::Direct) => {
+                sent = host.tick() + 8;
+                guest.client.submit(input(1, sent)).unwrap();
+                stage = 4;
+            }
+            _ => {}
+        }
+        stage == 4 && guest.tick().min(host.tick()) >= sent
+    });
+    assert!(intercepted > 60);
+    assert_eq!(guest.initial, host.initial);
+    assert_eq!(guest.frames[..sent as usize], host.frames[..sent as usize]);
+    assert_eq!(guest.frames[sent as usize - 1].inputs[1], input(1, sent));
+    assert_eq!(host.chats, [(1, "via relay".to_owned())]);
+    assert_eq!(guest.chats, host.chats);
+}
+
+#[test]
+fn reconnecting_a_split_client_rebinds_its_seats_without_admitting_late_joiners() {
+    let mut host = Player::new(
+        NetworkClient::host(
+            local(),
+            "Owner",
+            MatchConfig {
+                capacity: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let addr = host.client.local_addr().unwrap();
+    let mut guest = Player::new(
+        NetworkClient::join_local(addr, &[LocalPlayer::new("One"), LocalPlayer::new("Two")])
+            .unwrap(),
+    );
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick().min(host.tick()) >= 2
+    });
+    let old = guest.client.local_addr().unwrap();
+    let roster = guest.client.roster().to_owned();
+    guest.client.set_paused(true).unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.phase() == Phase::Paused
+    });
+    let gap = host.tick() + 15;
+    wait(|| {
+        host.poll();
+        host.tick() >= gap
+    });
+    guest.client.reconnect().unwrap();
+    assert_ne!(guest.client.local_addr().unwrap(), old);
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() >= gap
+    });
+    assert_eq!(guest.client.roster(), roster);
+    assert_eq!(guest.client.local_slots(), [1, 2]);
+    assert_eq!(guest.predictor.as_ref().unwrap().pause_mask(), 0b110);
+    guest.client.set_paused(false).unwrap();
+    let tick = host.tick() + 8;
+    guest.client.submit(input(2, tick)).unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.tick().min(guest.tick()) >= tick
+    });
+    assert_eq!(host.frames[..tick as usize], guest.frames[..tick as usize]);
+    assert!(matches!(host.phase(), Phase::Playing));
+    assert_eq!(host.frames[tick as usize - 1].inputs[2], input(2, tick));
 }
 
 #[test]

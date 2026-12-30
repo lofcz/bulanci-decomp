@@ -100,26 +100,29 @@ impl Peer {
             Packet::Create { key, .. } => self.lease = Some(*key),
             Packet::Find {
                 key, relay_only, ..
+            }
+            | Packet::Refresh {
+                key, relay_only, ..
             } => {
                 *relay_only = true;
                 self.lease = Some(*key);
             }
             Packet::Direct {
                 ticket,
-                message: GameMessage::Accept { .. },
+                message: GameMessage::Accept { .. } | GameMessage::Join | GameMessage::Resume { .. },
             } => {
                 self.leave = Some(Packet::Direct {
                     ticket: *ticket,
-                    message: GameMessage::Leave,
+                    message: GameMessage::Detached,
                 });
             }
             Packet::Relay {
                 ticket,
-                message: GameMessage::Accept { .. },
+                message: GameMessage::Accept { .. } | GameMessage::Join,
             } => {
                 self.leave = Some(Packet::Relay {
                     ticket: *ticket,
-                    message: GameMessage::Leave,
+                    message: GameMessage::Detached,
                 });
             }
             Packet::Direct {
@@ -141,8 +144,7 @@ impl Drop for Peer {
     fn drop(&mut self) {
         if let Some(packet) = &self.leave {
             let _ = send(&self.socket, self.target, packet);
-        }
-        if let Some(key) = self.lease {
+        } else if let Some(key) = self.lease {
             let _ = send(&self.socket, self.target, &Packet::Unregister { key });
         }
     }

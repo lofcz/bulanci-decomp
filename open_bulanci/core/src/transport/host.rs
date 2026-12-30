@@ -111,6 +111,9 @@ impl Transfer {
 
 struct Participant {
     link: Link,
+    admission: Option<Token>,
+    rebind: Option<(SocketAddr, Token, Instant)>,
+    detached: bool,
     slot: u8,
     players: Vec<LocalPlayer>,
     transfer: Option<Transfer>,
@@ -284,6 +287,7 @@ impl GameHost {
         self.admit(
             Link::new(ticket, Some(socket), None, now),
             players.to_vec(),
+            None,
             now,
         )?;
         self.embedded = true;
@@ -322,7 +326,13 @@ impl GameHost {
         Ok(())
     }
 
-    fn admit(&mut self, link: Link, mut players: Vec<LocalPlayer>, now: Instant) -> io::Result<()> {
+    fn admit(
+        &mut self,
+        link: Link,
+        mut players: Vec<LocalPlayer>,
+        admission: Option<Token>,
+        now: Instant,
+    ) -> io::Result<()> {
         let roster = self.roster();
         let slot = roster.len();
         let full = self.authority.is_some() || slot + players.len() > self.config.capacity as usize;
@@ -354,6 +364,9 @@ impl GameHost {
         }
         self.clients.push(Participant {
             link,
+            admission,
+            rebind: None,
+            detached: false,
             slot: slot as u8,
             players,
             transfer: None,
@@ -512,6 +525,21 @@ impl GameHost {
     fn client_message(&mut self, index: usize, message: Message, now: Instant) -> io::Result<()> {
         match message {
             Message::Leave => return self.drop_client(index, now),
+            Message::Join | Message::Resume { .. } => {
+                if let Some(authority) =
+                    self.authority.as_ref().filter(|_| self.next_tick.is_some())
+                {
+                    self.clients[index].send(
+                        &self.socket,
+                        now,
+                        Message::Live {
+                            tick: authority.tick(),
+                        },
+                    )?;
+                } else {
+                    self.send_lobby(now)?;
+                }
+            }
             Message::Ping(id) => self.clients[index].send(&self.socket, now, Message::Pong(id))?,
             Message::RequestReplay => self.send_history(index, now)?,
             Message::ChunkAck { id, index: chunk } => {
@@ -594,8 +622,47 @@ impl GameHost {
         if let Some(index) = self.clients.iter().position(|c| c.link.ticket == ticket) {
             let client = &mut self.clients[index];
             if !client.link.accepts(from, relay) {
-                return Ok(());
+                if relay || client.link.broker.is_some() || client.admission.is_none() {
+                    return Ok(());
+                }
+                match message {
+                    Message::Join => {
+                        let challenge = match client.rebind {
+                            Some((addr, nonce, issued))
+                                if addr == from
+                                    && now.duration_since(issued) < HANDSHAKE_TIMEOUT =>
+                            {
+                                nonce
+                            }
+                            _ => random_token()?,
+                        };
+                        client.rebind = Some((from, challenge, now));
+                        return send(
+                            &self.socket,
+                            from,
+                            &Packet::Direct {
+                                ticket,
+                                message: Message::ResumeChallenge(challenge),
+                            },
+                        );
+                    }
+                    Message::Resume {
+                        challenge,
+                        previous,
+                    } if client.admission == Some(previous)
+                        && client.rebind.is_some_and(|(addr, nonce, issued)| {
+                            addr == from
+                                && nonce == challenge
+                                && now.duration_since(issued) < HANDSHAKE_TIMEOUT
+                        }) =>
+                    {
+                        client.link.update_peer(Some(from));
+                        client.rebind = None;
+                    }
+                    _ => return Ok(()),
+                }
             }
+            client.detached = matches!(message, Message::Detached);
             client.link.observe(now, &message, relay);
             if matches!(message, Message::Probe) && !relay {
                 return send(
@@ -663,7 +730,7 @@ impl GameHost {
                     );
                     return send(&self.socket, to, &packet);
                 }
-                self.admit(admission.link, players, now)?;
+                self.admit(admission.link, players, Some(challenge), now)?;
             }
             _ => {}
         }
@@ -707,14 +774,22 @@ impl GameHost {
                 }
             }
             Packet::Offer { key, ticket, peer } => {
-                if self
+                if !self
                     .registration
                     .as_ref()
                     .is_some_and(|r| r.addr == from && r.key == key)
-                    && self.pending.len() < ADMISSION_LIMIT
-                    && !self.clients.iter().any(|c| c.link.ticket == ticket)
-                    && !self.pending.contains_key(&ticket)
                 {
+                    return Ok(());
+                }
+                if let Some(client) = self.clients.iter_mut().find(|c| c.link.ticket == ticket) {
+                    if client.link.broker == Some(from) {
+                        client.link.update_peer(peer);
+                    }
+                } else if let Some(admission) = self.pending.get_mut(&ticket) {
+                    if admission.link.broker == Some(from) {
+                        admission.link.update_peer(peer);
+                    }
+                } else if self.pending.len() < ADMISSION_LIMIT {
                     self.pending.insert(
                         ticket,
                         Admission {
@@ -818,7 +893,12 @@ impl GameHost {
         }
         for index in (0..self.clients.len()).rev() {
             let client = &mut self.clients[index];
-            if now.duration_since(client.link.last_seen) >= SESSION_TIMEOUT
+            let timeout = if client.detached {
+                RECONNECT_GRACE
+            } else {
+                SESSION_TIMEOUT
+            };
+            if now.duration_since(client.link.last_seen) >= timeout
                 || client
                     .transfer
                     .as_ref()

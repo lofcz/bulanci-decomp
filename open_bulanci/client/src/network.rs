@@ -291,6 +291,10 @@ pub struct NetworkClient {
     roster: Vec<LocalPlayer>,
     config: Option<MatchConfig>,
     expected: Option<MatchConfig>,
+    admission: Option<Token>,
+    recovering: bool,
+    #[cfg(target_arch = "wasm32")]
+    reopen_after: Instant,
     opened: Instant,
     next_send: Instant,
     next_gap: Instant,
@@ -335,6 +339,10 @@ impl NetworkClient {
             roster: Vec::new(),
             config: None,
             expected: None,
+            admission: None,
+            recovering: false,
+            #[cfg(target_arch = "wasm32")]
+            reopen_after: now,
             opened: now,
             next_send: now,
             next_gap: now,
@@ -641,7 +649,7 @@ impl NetworkClient {
 
     pub fn next_input_tick(&self, predicted_tick: u64, configured_delay: u8) -> u64 {
         predicted_tick
-            .saturating_add(u64::from(configured_delay.max(1)))
+            .saturating_add(1)
             .max(
                 self.through
                     .saturating_add(self.latency.delay(configured_delay)),
@@ -790,6 +798,38 @@ impl NetworkClient {
         Ok(())
     }
 
+    pub fn reconnect(&mut self) -> io::Result<()> {
+        if self.closed {
+            return Err(invalid("the room has closed"));
+        }
+        let now = Instant::now();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if self.host.is_some() {
+                return Err(invalid("this connection owns the local authority"));
+            }
+            let server = self
+                .rendezvous
+                .as_ref()
+                .map(|r| r.addr)
+                .or_else(|| self.link.as_ref().and_then(|l| l.peer))
+                .ok_or_else(|| invalid("no remote endpoint"))?;
+            self.socket = connect_socket(server)?;
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.socket = self.socket.reopen(DATAGRAM_LIMIT)?;
+            self.reopen_after = now + KEEPALIVE;
+        }
+        self.recovering = true;
+        self.next_send = now;
+        self.latency = Latency::default();
+        if let Some(broker) = &mut self.rendezvous {
+            broker.refresh = now;
+        }
+        self.drive(now)
+    }
+
     pub fn disconnect(&mut self) {
         if self.closed {
             return;
@@ -814,21 +854,39 @@ impl NetworkClient {
     }
 
     fn drive(&mut self, now: Instant) -> io::Result<()> {
+        if !self.recovering
+            && self
+                .link
+                .as_ref()
+                .is_some_and(|link| now.duration_since(link.last_seen) >= KEEPALIVE * 2)
+        {
+            self.recovering = true;
+            self.next_send = now;
+            if let Some(broker) = &mut self.rendezvous {
+                broker.refresh = now;
+            }
+        }
         if let Some(broker) = &mut self.rendezvous {
             if now >= broker.refresh {
                 broker.refresh = now
-                    + if self.link.is_some() {
+                    + if self.link.is_some() && !self.recovering {
                         LEASE_REFRESH
                     } else {
                         RETRY
                     };
-                let request = match &broker.upload {
-                    Some(bytes) => Packet::Create {
+                let request = match (&broker.upload, &self.link) {
+                    (Some(bytes), _) => Packet::Create {
                         room: broker.room.clone(),
                         key: broker.key,
                         chunks: bytes.len().div_ceil(CHUNK_BYTES) as u16,
                     },
-                    None => Packet::Find {
+                    (None, Some(link)) => Packet::Refresh {
+                        room: broker.room.clone(),
+                        key: broker.key,
+                        ticket: link.ticket,
+                        relay_only: broker.relay_only,
+                    },
+                    (None, None) => Packet::Find {
                         room: broker.room.clone(),
                         key: broker.key,
                         relay_only: broker.relay_only,
@@ -844,7 +902,7 @@ impl NetworkClient {
             send(&self.socket, addr, &packet)?;
         }
         if now >= self.next_send {
-            if self.slots.is_empty() {
+            if self.slots.is_empty() || self.recovering {
                 self.next_send = now + RETRY;
                 self.send(Message::Join)?;
             } else {
@@ -1049,11 +1107,20 @@ impl NetworkClient {
         match message {
             Message::Pong(id) => self.latency.pong(id, now),
             Message::Challenge(challenge) if self.slots.is_empty() => {
+                self.admission = Some(challenge);
                 self.send(Message::Accept {
                     challenge,
                     players: self.profiles.clone(),
                     expected: self.expected.clone(),
                 })?;
+            }
+            Message::ResumeChallenge(challenge) => {
+                if let Some(previous) = self.admission {
+                    self.send(Message::Resume {
+                        challenge,
+                        previous,
+                    })?;
+                }
             }
             Message::Lobby {
                 slot,
@@ -1201,7 +1268,11 @@ impl NetworkClient {
                         return Ok(());
                     }
                     Packet::Offer { key, ticket, peer } if key == broker.key => {
-                        if self.link.is_none() {
+                        if let Some(link) = &mut self.link {
+                            if link.ticket == ticket {
+                                link.update_peer(peer);
+                            }
+                        } else {
                             broker.upload = None;
                             self.link = Some(Link::new(ticket, peer, Some(from), now));
                             self.next_send = now;
@@ -1233,6 +1304,18 @@ impl NetworkClient {
             return Ok(());
         }
         link.observe(now, &message, relay);
+        if self.recovering
+            && matches!(
+                message,
+                Message::Lobby { .. }
+                    | Message::Live { .. }
+                    | Message::Frame(_)
+                    | Message::SnapshotChunk { .. }
+            )
+        {
+            self.recovering = false;
+            self.next_send = now;
+        }
         if matches!(message, Message::Probe) && !relay {
             return send(
                 &self.socket,
@@ -1267,6 +1350,10 @@ impl NetworkClient {
                     return Ok(events);
                 }
             }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if self.socket.is_closed() && now >= self.reopen_after {
+            self.reconnect()?;
         }
         let last = self
             .link

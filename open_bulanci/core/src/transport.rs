@@ -28,6 +28,7 @@ pub const MAX_REPLAY_CHUNKS: usize =
     (crate::replay::MAX_REPLAY_BYTES + crate::replay::MAX_REPLAY_BYTES / 128 + 1024)
         .div_ceil(CHUNK_BYTES);
 pub const SESSION_TIMEOUT: Duration = Duration::from_secs(12);
+pub const RECONNECT_GRACE: Duration = Duration::from_secs(3);
 pub const KEEPALIVE: Duration = Duration::from_millis(500);
 pub const RETRY: Duration = Duration::from_millis(120);
 pub const LEASE_REFRESH: Duration = Duration::from_secs(2);
@@ -178,6 +179,12 @@ pub enum Packet {
         index: u16,
         data: Vec<u8>,
     },
+    Refresh {
+        room: String,
+        key: Token,
+        ticket: Token,
+        relay_only: bool,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -251,6 +258,12 @@ pub enum Message {
         data: Vec<u8>,
     },
     ReplayUnavailable,
+    Detached,
+    ResumeChallenge(Token),
+    Resume {
+        challenge: Token,
+        previous: Token,
+    },
 }
 
 struct Envelope<'a> {
@@ -415,6 +428,14 @@ impl Link {
             self.broker == Some(from)
         } else {
             self.peer == Some(from)
+        }
+    }
+
+    pub fn update_peer(&mut self, peer: Option<SocketAddr>) {
+        if self.peer != peer {
+            self.peer = peer;
+            self.last_probe = None;
+            self.direct_ack = None;
         }
     }
 

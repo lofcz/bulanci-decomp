@@ -17,6 +17,12 @@ pub(super) struct Hosted {
 }
 
 impl Hosted {
+    pub(super) fn reconnect(&mut self, guest: &Member, addr: SocketAddr) {
+        if self.owner.addr == guest.addr && self.owner.key == guest.key {
+            self.owner.addr = addr;
+        }
+    }
+
     pub(super) fn accepts(&self, from: SocketAddr, key: Token) -> bool {
         (from == self.owner.addr && key == self.owner.key) || self.game.has_players()
     }
@@ -123,6 +129,7 @@ impl Broker {
                 addr: from,
                 key,
                 last_seen: now,
+                detached: false,
             },
             room,
             chunks,
@@ -180,6 +187,7 @@ impl Broker {
             addr: game.local_addr()?,
             key: host_key,
             last_seen: now,
+            detached: false,
         };
         self.rooms.insert(
             room.clone(),

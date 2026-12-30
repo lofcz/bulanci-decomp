@@ -75,6 +75,12 @@ For an HTTPS site, put the gateway behind a TLS endpoint that forwards WebSocket
 
 Creating a browser room uses a broker gateway. The broker runs its authority in process, accepts the level script and simulation metadata, and releases the room when its creator leaves. Native clients can join the same code over UDP. The default `--hosted-rooms 4` counts both active hosted rooms and pending uploads. Set it to 0 to disable managed hosting or choose a limit up to 16. A room description is limited to 2 MiB before compression.
 
+## Interrupted play
+
+Leave the client open during a brief outage. A silent connection times out after 12 seconds. When the gateway detects an unexpected WebSocket close, it holds the seats for three seconds so the same browser page can reconnect. The original seats, colors and pause ownership stay together. Leaving explicitly releases them immediately. Reloading the page or restarting a client loses its in-memory reservation.
+
+The host resends missing frames and transfers a fresh checkpoint for a longer gap. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues. For a saved match use `bulanci_client --join 192.168.1.20:34568 --record match.obrp`, then `bulanci_client --verify-replay match.obrp`.
+
 ## Connection checks
 
 - A simulation or protocol mismatch requires matching server, broker and client builds. A map mismatch requires the same edition of the community file. Native clients can select its directory with `--maps DIR`.

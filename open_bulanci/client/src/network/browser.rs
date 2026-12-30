@@ -79,20 +79,23 @@ impl BrowserSocket {
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         Ok((Ipv4Addr::UNSPECIFIED, 0).into())
     }
+
+    pub fn is_closed(&self) -> bool {
+        self.socket.ready_state() == WebSocket::CLOSED && self.queue.borrow().is_empty()
+    }
+
+    pub fn reopen(&self, max_packet: usize) -> io::Result<Self> {
+        Self::new(self.remote, Some(&self.socket.url()), max_packet)
+    }
 }
 
 pub fn send(socket: &BrowserSocket, bytes: &[u8]) -> io::Result<()> {
     let ws = &socket.socket;
     match ws.ready_state() {
-        WebSocket::CONNECTING => Ok(()),
         WebSocket::OPEN if ws.buffered_amount() < 262144 => {
             ws.send_with_u8_array(bytes).map_err(js_error)
         }
-        WebSocket::OPEN => Ok(()),
-        _ => Err(io::Error::new(
-            io::ErrorKind::ConnectionAborted,
-            "WebSocket closed",
-        )),
+        _ => Ok(()),
     }
 }
 
@@ -106,12 +109,6 @@ pub fn receive(
             .ok_or_else(|| invalid("packet too long"))?
             .copy_from_slice(&bytes);
         return Ok(Some((bytes.len(), socket.remote)));
-    }
-    if socket.socket.ready_state() == WebSocket::CLOSED {
-        return Err(io::Error::new(
-            io::ErrorKind::ConnectionAborted,
-            "WebSocket closed",
-        ));
     }
     Ok(None)
 }
