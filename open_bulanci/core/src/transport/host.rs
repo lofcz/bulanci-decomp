@@ -989,10 +989,21 @@ impl GameHost {
             return Ok(());
         };
         if !pending.link.accepts(from, relay) {
-            return Ok(());
+            if relay
+                || pending.link.broker.is_some()
+                || round != 0
+                || !matches!(message, Message::Join)
+            {
+                return Ok(());
+            }
+            pending.challenge = random_token()?;
+            pending.link.update_peer(Some(from));
         }
         pending.link.observe(now, &message, relay);
         match message {
+            Message::Leave => {
+                self.pending.remove(&ticket);
+            }
             Message::Probe(sequence) if !relay => send(
                 &self.socket,
                 from,

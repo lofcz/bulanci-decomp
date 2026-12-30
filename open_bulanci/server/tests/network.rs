@@ -2795,11 +2795,11 @@ fn large_transfers_use_the_broker_while_small_packets_keep_playing_directly() {
             &[LocalPlayer::new("Host")],
             MatchConfig::for_source(&source).unwrap(),
             source.clone(),
-        ).unwrap(),
+        )
+        .unwrap(),
     );
-    let mut guest = Player::new(
-        NetworkClient::broker_join(guest_gateway.addr(), "transfer", "Guest").unwrap(),
-    );
+    let mut guest =
+        Player::new(NetworkClient::broker_join(guest_gateway.addr(), "transfer", "Guest").unwrap());
     guest.client.require_source(&source).unwrap();
     let mut blocked = [false; 2];
     let mut relayed = [false; 2];
@@ -2812,14 +2812,20 @@ fn large_transfers_use_the_broker_while_small_packets_keep_playing_directly() {
             gateway.forward(|packet| {
                 match packet {
                     Packet::Offer { peer, .. } => *peer = Some(direct),
-                    Packet::Relay { message: Message::SnapshotChunk { index, .. }, .. } => {
+                    Packet::Relay {
+                        message: Message::SnapshotChunk { index, .. },
+                        ..
+                    } => {
                         relayed[0] = true;
                         if *index == 0 && !lost_retry {
                             lost_retry = true;
                             return false;
                         }
                     }
-                    Packet::Relay { message: Message::ReplayChunk { .. }, .. } => relayed[1] = true,
+                    Packet::Relay {
+                        message: Message::ReplayChunk { .. },
+                        ..
+                    } => relayed[1] = true,
                     _ => {}
                 }
                 true
@@ -2876,7 +2882,10 @@ fn large_transfers_use_the_broker_while_small_packets_keep_playing_directly() {
     let replay = &guest.history[0];
     assert!(live_frame > replay.last_tick());
     assert_eq!(recorded_frames(replay), host.frames[..replay.len()]);
-    assert_eq!(replay.verify().unwrap().hash, guest.frames[replay.len() - 1].hash);
+    assert_eq!(
+        replay.verify().unwrap().hash,
+        guest.frames[replay.len() - 1].hash
+    );
 }
 
 #[test]
@@ -2969,6 +2978,210 @@ fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restar
     assert_eq!(guest.frames[sent as usize - 1].inputs[1], input(1, sent));
     assert_eq!(host.chats, [(1, "via relay".to_owned())]);
     assert_eq!(guest.chats, host.chats);
+}
+
+#[test]
+fn a_canceled_admission_cannot_claim_a_seat_with_a_delayed_accept_on_lan_or_relay() {
+    for relayed in [false, true] {
+        let mut server = GameHost::bind(local(), "Arena", MatchConfig::default()).unwrap();
+        let addr = server.local_addr().unwrap();
+        let mut broker = Broker::bind(local()).unwrap();
+        let relay = broker.local_addr().unwrap();
+        let mut path = PacketProxy::new(if relayed { relay } else { addr });
+        if relayed {
+            broker.set_relay_only(true);
+            server.register(path.addr(), "cancel").unwrap();
+        }
+        let mut owner = Player::new(NetworkClient::join(addr, "Owner").unwrap());
+        wait(|| {
+            path.forward(|_| true);
+            broker.poll().unwrap();
+            server.poll().unwrap();
+            owner.poll();
+            owner.client.local_slots() == [0]
+        });
+        let guest_addr = path.addr();
+        let join = |name| {
+            Player::new(if relayed {
+                NetworkClient::broker_join(relay, "cancel", name).unwrap()
+            } else {
+                NetworkClient::join(guest_addr, name).unwrap()
+            })
+        };
+        let mut guest = join("Canceled");
+        let mut accept = None;
+        let mut left = false;
+        let mut reorder = |cancel: bool| {
+            if cancel {
+                guest.client.disconnect();
+            }
+            wait(|| {
+                broker.poll().unwrap();
+                path.forward(|packet| {
+                    if let Packet::Direct { message, .. } | Packet::Relay { message, .. } = packet {
+                        match message {
+                            Message::Accept { .. } => {
+                                accept = Some(packet.clone());
+                                return false;
+                            }
+                            Message::Leave => left = true,
+                            _ => {}
+                        }
+                    }
+                    true
+                });
+                server.poll().unwrap();
+                owner.poll();
+                guest.poll();
+                if cancel {
+                    left
+                } else {
+                    accept.is_some()
+                }
+            });
+        };
+        reorder(false);
+        reorder(true);
+        send(&path.socket, addr, &accept.unwrap()).unwrap();
+        server.poll().unwrap();
+        assert!(server.authority().is_none());
+        assert_eq!(server.roster().len(), 1);
+        let mut replacement = join("Replacement");
+        wait(|| {
+            path.forward(|_| true);
+            broker.poll().unwrap();
+            server.poll().unwrap();
+            owner.poll();
+            replacement.poll();
+            owner.tick().min(replacement.tick()) >= 3
+        });
+        assert_eq!(replacement.client.local_slots(), [1]);
+        assert_eq!(owner.client.roster()[1].name, "Replacement");
+        assert_eq!(owner.frames[..3], replacement.frames[..3]);
+    }
+}
+
+#[test]
+fn a_lan_port_change_during_admission_replaces_only_the_pending_challenge() {
+    let mut server = GameHost::bind(local(), "Arena", MatchConfig::default()).unwrap();
+    let addr = server.local_addr().unwrap();
+    let mut path = PacketProxy::new(addr);
+    let mut guest = Player::new(NetworkClient::join(path.addr(), "Guest").unwrap());
+    let old = UdpSocket::bind(local()).unwrap();
+    old.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let mut join = None;
+    wait(|| {
+        path.forward(|packet| {
+            if matches!(
+                packet,
+                Packet::Direct {
+                    message: Message::Join,
+                    ..
+                }
+            ) {
+                join = Some(packet.clone());
+            }
+            false
+        });
+        guest.poll();
+        join.is_some()
+    });
+    let join = join.unwrap();
+    let Packet::Direct { ticket, .. } = join else {
+        unreachable!()
+    };
+    let receive_challenge = || {
+        let mut bytes = [0; DATAGRAM_LIMIT];
+        let (n, _) = old.recv_from(&mut bytes).unwrap();
+        let Some(Packet::Direct {
+            ticket: received,
+            message,
+            ..
+        }) = Packet::decode(&bytes[..n])
+        else {
+            panic!("expected direct reply");
+        };
+        assert_eq!(received, ticket);
+        message
+    };
+    send(&old, addr, &join).unwrap();
+    server.poll().unwrap();
+    let Message::Challenge(stale) = receive_challenge() else {
+        panic!("expected initial challenge");
+    };
+    send(&path.socket, addr, &join).unwrap();
+    let mut replacement = None;
+    wait(|| {
+        server.poll().unwrap();
+        path.forward(|packet| {
+            if let Packet::Direct {
+                message: Message::Challenge(value),
+                ..
+            } = packet
+            {
+                replacement = Some(*value);
+            }
+            true
+        });
+        replacement.is_some()
+    });
+    assert_ne!(replacement.unwrap(), stale);
+    let direct = |message| Packet::Direct {
+        ticket,
+        round: 0,
+        message,
+    };
+    let obsolete = direct(Message::Accept {
+        challenge: stale,
+        instance: None,
+        players: vec![LocalPlayer::new("Old")],
+        expected: None,
+    });
+    send(&old, addr, &obsolete).unwrap();
+    send(&path.socket, addr, &obsolete).unwrap();
+    server.poll().unwrap();
+    assert!(server.roster().is_empty());
+    wait(|| {
+        guest.poll();
+        path.forward(|_| true);
+        server.poll().unwrap();
+        guest.client.local_slots() == [0]
+    });
+    assert_eq!(server.roster()[0].name, "Guest");
+    send(&old, addr, &join).unwrap();
+    server.poll().unwrap();
+    let Message::ResumeChallenge(challenge) = receive_challenge() else {
+        panic!("an active seat must require a resume proof");
+    };
+    send(
+        &old,
+        addr,
+        &direct(Message::Resume {
+            challenge,
+            previous: stale,
+        }),
+    )
+    .unwrap();
+    let mut second = Player::new(NetworkClient::join(addr, "Second").unwrap());
+    let mut shot = None;
+    wait(|| {
+        path.forward(|_| true);
+        server.poll().unwrap();
+        guest.poll();
+        second.poll();
+        if shot.is_none() && guest.tick() > 0 {
+            let tick = guest.tick().max(second.tick()) + 8;
+            guest.client.submit(input(0, tick)).unwrap();
+            shot = Some(tick);
+        }
+        shot.is_some_and(|tick| guest.tick().min(second.tick()) >= tick)
+    });
+    let tick = shot.unwrap();
+    assert_eq!(guest.frames[tick as usize - 1].inputs[0], input(0, tick));
+    assert_eq!(
+        guest.frames[..tick as usize],
+        second.frames[..tick as usize]
+    );
 }
 
 #[test]
