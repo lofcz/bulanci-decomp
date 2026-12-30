@@ -23360,11 +23360,11 @@
           "address": "355"
         },
         {
-          "name": "?Construct@CDSPointArray@@SAXPAUPoint@IDSImage@@H@Z",
+          "name": "?ConstructElements@?$CDSArray@UPoint@IDSImage@@@@SAXPAUPoint@IDSImage@@H@Z",
           "size": "36",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static void __cdecl CDSPointArray::Construct(struct IDSImage::Point *, int)",
+            "demangled_name": "public: static void __cdecl CDSArray<struct IDSImage::Point>::ConstructElements(struct IDSImage::Point *, int)",
             "virtual_address": "4342784"
           },
           "address": "420"
@@ -23390,11 +23390,11 @@
           "address": "1375"
         },
         {
-          "name": "?Resize@CDSPointArray@@QAEXH@Z",
+          "name": "?Resize@?$CDSArray@UPoint@IDSImage@@@@QAEXH@Z",
           "size": "99",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CDSPointArray::Resize(int)",
+            "demangled_name": "public: void __thiscall CDSArray<struct IDSImage::Point>::Resize(int)",
             "virtual_address": "4346048"
           },
           "address": "1903"

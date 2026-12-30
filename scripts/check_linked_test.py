@@ -32,7 +32,7 @@ class LinkedTest(unittest.TestCase):
             return check_linked.compare(self.pe, self.rows, self.raw, self.bindings)
         self.assertEqual(verify(), dict(functions=3, bytes=24))
         mouse = self.bindings["CGunMouse.obj"]
-        mouse["?Resize@CDSPointArray@@QAEXH@Z"] += 4
+        mouse["?Resize@?$CDSArray@UPoint@IDSImage@@@@QAEXH@Z"] += 4
         with self.assertRaisesRegex(ValueError, "differs from the linked image"):
             verify()
         mouse["??1CDSPointArray@@QAE@XZ"] = mouse.pop("??1CGunMouseCoordQueue@@QAE@XZ")

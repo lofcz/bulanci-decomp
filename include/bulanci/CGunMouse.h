@@ -1,18 +1,12 @@
 #pragma once
 
 #include "CDSMouse.h"
+#include "CDSArray.h"
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
 
-struct CDSPointArray {
-protected:
-    CDSImage::Point* points;
-    int capacity;
-
-public:
-    CDSPointArray() : points(NULL), capacity(0) {}
-    static void Construct(CDSImage::Point* first, int size);
-    void Resize(int size);
+struct CDSPointArray : protected CDSArray<IDSImage::Point> {
+    CDSPointArray() {}
     ~CDSPointArray() { Resize(0); }
 
 private:

@@ -1,11 +1,9 @@
 #include "CGunMouse.h"
 #include "GameResource.h"
 #include "CDSClassRegistry.h"
-#include "CDSAllocator.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
 #include "DSRandom.h"
-#include <new>
 
 static uint gunMouseTracks[] = {
     GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC
@@ -56,7 +54,7 @@ bool CGunMouseCoordQueue::Push(const CDSImage::Point& point) {
         int tail = head + count;
         if (tail >= capacity)
             tail -= capacity;
-        points[tail] = point;
+        entries[tail] = point;
         ++count;
         return true;
     }
@@ -66,20 +64,13 @@ bool CGunMouseCoordQueue::Push(const CDSImage::Point& point) {
 bool CGunMouseCoordQueue::Pop(CDSImage::Point& point) {
     if (count) {
         const int index = head++;
-        point = points[index];
+        point = entries[index];
         if (head == capacity)
             head = 0;
         --count;
         return true;
     }
     return false;
-}
-
-void CDSPointArray::Construct(CDSImage::Point* first, int size) {
-    while (size--) {
-        new (first) CDSImage::Point;
-        ++first;
-    }
 }
 
 void CGunMouse::Draw() {
@@ -113,7 +104,7 @@ void CGunMouse::Draw() {
     }
     if (dotReady) {
         const IDSImage::Point& frame = dotAnimation->dimensions;
-        CDSRect area(0, 0, 0, 0);
+        CDSRect area;
         SetDotOrigin(area, frame);
         const CDSRect::Corner& origin = area.TopLeft();
         area.SetCorner(origin.x + savedDot.dimensions.x, origin.y + savedDot.dimensions.y);
@@ -153,7 +144,7 @@ void CGunMouse::Erase() {
 
     if (dotReady) {
         const IDSImage::Point& frame = dotAnimation->dimensions;
-        CDSRect area(0, 0, 0, 0);
+        CDSRect area;
         SetDotOrigin(area, frame);
         const CDSRect::Corner& origin = area.TopLeft();
         area.SetCorner(origin.x + savedDot.dimensions.x, origin.y + savedDot.dimensions.y);
@@ -164,16 +155,8 @@ void CGunMouse::Erase() {
     }
 }
 
-void CDSPointArray::Resize(int size) {
-    if (size > capacity) {
-        points = static_cast<CDSImage::Point*>(dsAllocator.Reallocate(points, size * sizeof(*points)));
-        Construct(points + capacity, size - capacity);
-        capacity = size;
-    } else if (size < capacity) {
-        points = static_cast<CDSImage::Point*>(dsAllocator.Reallocate(points, size * sizeof(*points)));
-        capacity = size;
-    }
-}
+template void CDSArray<IDSImage::Point>::ConstructElements(IDSImage::Point*, int);
+template void CDSArray<IDSImage::Point>::Resize(int);
 
 bool CGunMouseCoordQueue::Reserve(int size) {
     if (count == 0) {
