@@ -368,8 +368,8 @@ CShot::CShot() {}
 
 CShot::CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner, Type kind,
              const CDSCollection* frames) {
-    enum { FlightStepMs = 50, ShotDepth = 15, MaxSpread = 4 };
-    spread = 0;
+    enum { FlightStepMs = 50, ShotDepth = 15, MaxBurstDrift = 4 };
+    burstDrift = 0;
     facing = direction;
     shotType = kind;
     shooter = owner;
@@ -390,11 +390,11 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner, 
         SuspendSlot(FlightTimer);
     }
     if (shotType >= FirstBurstShot)
-        spread = DSRandom::Between(-MaxSpread, MaxSpread);
+        burstDrift = DSRandom::Between(-MaxBurstDrift, MaxBurstDrift);
 }
 
 void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
-    enum { LastBurstMarker = 3, TeleportChance = 40 };
+    enum { RoundsPerBurst = 4, LastBurstMarker = FirstMarker + RoundsPerBurst - 1, TeleportChance = 40 };
     bool teleported = false;
     POINT muzzle;
     if (kind == Mine && marker == FirstMarker) {

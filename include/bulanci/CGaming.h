@@ -3,6 +3,7 @@
 #include "CDSView.h"
 #include "GameEvent.h"
 #include "CWeapon.h"
+#include "CShot.h"
 #include "CDSImage.h"
 #include "IDSUpdated.h"
 #include "IDSStream.h"
@@ -47,13 +48,13 @@ class CGaming : public CDSView, public IDSUpdated {
     friend class CLevelScript;
     enum Timer { BonusTimer, WeaponTimer, VampireTimer };
     enum BonusState { WaitingForBonus, BonusVisible };
-    enum ShotFlags {
+    enum ScriptShotFlags {
         ShotMask = 3, PistolSound = 0x10, ShotgunSound = 0x20, EmptySound = 0x40, SoundMask = 0xf0
     };
     enum {
         NoCloseCommand = 0xffff,
         BasicWeaponCount = 2,
-        ShotFrameCount = (ShotMask + 1) * GameDirection::Count
+        ShotFrameCount = (CShot::FirstBurstShot + 1) * GameDirection::Count
     };
     enum {
         BonusDelayMs = 25000, BonusLifetimeMs = 10000, WeaponDelayMs = 5000,
@@ -63,7 +64,7 @@ class CGaming : public CDSView, public IDSUpdated {
     CGame* game;
     CDSImage::RasterRef bulletFrames[ShotFrameCount];
     CGameView* objects[GameSlot::Count];
-    CDynPtrArray shots;
+    CDynPtrArray scriptShots;
     CDynPtrArray traceAreas;
     CDynPtrArray reservedItems;
     CDynPtrArray teleportPoints;
@@ -92,6 +93,7 @@ class CGaming : public CDSView, public IDSUpdated {
 
     CBulanek* PlayerAt(uchar slot);
     CGameView* FirstEntity() const;
+    void CheckBonusPickup(CBulanek* actor, GameBonus::Kind bonus);
 
 public:
     DS_DECLARE_CLASS(CGaming);

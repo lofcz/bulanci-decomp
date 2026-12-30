@@ -3,8 +3,9 @@
 #include "CGameView.h"
 #include "CDSImage.h"
 #include "IDSUpdated.h"
-#include "CGaming.h"
 #include "GameEvent.h"
+
+class CDSCollection;
 
 class CShot : public CGameView, public IDSUpdated {
 public:
@@ -13,14 +14,14 @@ public:
 private:
     static CDSInterfaceLink updatedLink;
 
-    enum { FlightTimer = 0, TravelStep = 40, SpreadStep = 5, TraceSteps = 4 };
+    enum { FlightTimer = 0, TravelStep = 40, BuckshotSpreadStep = 5, TraceSteps = 4 };
     CDSImage::Raster* sprite;
     uchar facing;
     uchar shooter;
     Type shotType;
     uchar activePellets;
     bool expired;
-    int spread;
+    int burstDrift;
 
 public:
     DS_DECLARE_CLASS(CShot);

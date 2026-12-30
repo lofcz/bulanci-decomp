@@ -17,7 +17,6 @@
 #include "CLevelScript.h"
 #include "GameSound.h"
 #include "GameSample.h"
-#include "CShot.h"
 #include <limits.h>
 #include "DSRandom.h"
 #include <stdlib.h>
@@ -69,7 +68,7 @@ void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, ucha
     uchar kind = flags & ShotMask;
     if (kind) {
         CShot* shot = new CShot(origin, this, direction, slot, static_cast<CShot::Type>(kind - 1), frames);
-        shots.Insert(shot, 0, true);
+        scriptShots.Insert(shot, 0, true);
         AddEntity(shot, GameLayer::ByDepth);
     }
     CWeapon::Sound sound;
@@ -295,6 +294,11 @@ void CGaming::RemoveTraceArea(TraceArea* zone) {
     delete zone;
 }
 
+inline void CGaming::CheckBonusPickup(CBulanek* actor, GameBonus::Kind bonus) {
+    if (actor->OverlapsEntity(bonuses[bonus]))
+        CollectBonus(actor, bonuses[bonus], bonus);
+}
+
 void CGaming::TickPlayerCollisions(CBulanek* actor) {
     InsertEntityByDepth(actor);
     if (actor->IsVisible()) {
@@ -306,14 +310,10 @@ void CGaming::TickPlayerCollisions(CBulanek* actor) {
             }
         }
         if (game->PlayerCount() == 1) {
-            if (actor->OverlapsEntity(bonuses[GameBonus::Invisibility]))
-                CollectBonus(actor, bonuses[GameBonus::Invisibility], GameBonus::Invisibility);
-            if (actor->OverlapsEntity(bonuses[GameBonus::Time]))
-                CollectBonus(actor, bonuses[GameBonus::Time], GameBonus::Time);
-            if (actor->OverlapsEntity(bonuses[GameBonus::Invulnerability]))
-                CollectBonus(actor, bonuses[GameBonus::Invulnerability], GameBonus::Invulnerability);
-            if (actor->OverlapsEntity(bonuses[GameBonus::UnlimitedAmmo]))
-                CollectBonus(actor, bonuses[GameBonus::UnlimitedAmmo], GameBonus::UnlimitedAmmo);
+            CheckBonusPickup(actor, GameBonus::Invisibility);
+            CheckBonusPickup(actor, GameBonus::Time);
+            CheckBonusPickup(actor, GameBonus::Invulnerability);
+            CheckBonusPickup(actor, GameBonus::UnlimitedAmmo);
         }
     }
     RetestTraceAreasForEntity(actor);
@@ -545,10 +545,10 @@ void CGaming::ReleaseBonus(CAnim*& bonus) {
 }
 
 void CGaming::RemoveExpiredShots() {
-    for (int count = shots.size; count;) {
-        CShot* shot = shots.Get<CShot>(--count);
+    for (int count = scriptShots.size; count;) {
+        CShot* shot = scriptShots.Get<CShot>(--count);
         if (shot->IsExpired()) {
-            shots.RemoveRange(count, 1);
+            scriptShots.RemoveRange(count, 1);
             DestroyEntity(shot);
         }
     }
@@ -1152,6 +1152,7 @@ CGaming::CGaming(CGame* owner) {
     pauseAudio.Reset(GameSound::CreateResourcePlayer(
         GameSound::MusicChannel, GameResource::PauseMusic, 0, 0, false));
     GameSound::effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::EffectsBank));
+    C_ASSERT(_countof(bulletFrameKeys) == ShotFrameCount);
     for (int i = 0; i < ShotFrameCount; ++i)
         bulletFrames[i].AssignResource(resources->GetResource(bulletFrameKeys[i], 0));
     musicId = 0;

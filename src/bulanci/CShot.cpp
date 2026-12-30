@@ -1,4 +1,5 @@
 #include "CShot.h"
+#include "CGaming.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "CExplosion.h"
@@ -44,46 +45,46 @@ void CShot::OnTimer(uint) {
         next.left -= TravelStep;
         next.right -= TravelStep;
         if (shotType == Buckshot) {
-            next.top -= SpreadStep;
-            next.bottom += SpreadStep;
-            SetDepthOffset(depthOffset - SpreadStep);
+            next.top -= BuckshotSpreadStep;
+            next.bottom += BuckshotSpreadStep;
+            SetDepthOffset(depthOffset - BuckshotSpreadStep);
         } else {
-            next.top -= spread;
-            next.bottom -= spread;
+            next.top -= burstDrift;
+            next.bottom -= burstDrift;
         }
         break;
     case GameDirection::Right:
         next.left += TravelStep;
         next.right += TravelStep;
         if (shotType == Buckshot) {
-            next.top -= SpreadStep;
-            next.bottom += SpreadStep;
-            SetDepthOffset(depthOffset - SpreadStep);
+            next.top -= BuckshotSpreadStep;
+            next.bottom += BuckshotSpreadStep;
+            SetDepthOffset(depthOffset - BuckshotSpreadStep);
         } else {
-            next.top += spread;
-            next.bottom += spread;
+            next.top += burstDrift;
+            next.bottom += burstDrift;
         }
         break;
     case GameDirection::Up:
         next.top -= TravelStep;
         next.bottom -= TravelStep;
         if (shotType == Buckshot) {
-            next.left -= SpreadStep;
-            next.right += SpreadStep;
+            next.left -= BuckshotSpreadStep;
+            next.right += BuckshotSpreadStep;
         } else {
-            next.left -= spread;
-            next.right -= spread;
+            next.left -= burstDrift;
+            next.right -= burstDrift;
         }
         break;
     case GameDirection::Down:
         next.top += TravelStep;
         next.bottom += TravelStep;
         if (shotType == Buckshot) {
-            next.left -= SpreadStep;
-            next.right += SpreadStep;
+            next.left -= BuckshotSpreadStep;
+            next.right += BuckshotSpreadStep;
         } else {
-            next.left += spread;
-            next.right += spread;
+            next.left += burstDrift;
+            next.right += burstDrift;
         }
         break;
     }
