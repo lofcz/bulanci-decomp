@@ -359,10 +359,19 @@ fn transit(
     let direct = route_length(actor.pos, route.iter().copied());
     let mut best = None;
     let mut shortest = direct;
+    let safe = |pos| frame.mode != Mode::BattleRoyale || frame.objectives.zone.contains(pos);
     for entrance in portals {
         let start = entrance.landing;
         let walk = actor.pos.distance_squared(start).isqrt();
-        if walk >= shortest || within(actor.pos, start, RADIUS) || !terrain.fits(start) {
+        if walk >= shortest
+            || within(actor.pos, start, RADIUS)
+            || !safe(start)
+            || !terrain.fits(start)
+            || entrance
+                .exits
+                .iter()
+                .any(|&index| !safe(portals[usize::from(index)].landing))
+        {
             continue;
         }
         let mut total = 0;
@@ -410,6 +419,7 @@ impl Mind {
         self.let_pass = None;
         self.retreat = None;
         self.target = None;
+        self.noise = None;
         self.last_known = None;
         self.steady_since = None;
         self.lining_up = None;
@@ -438,6 +448,36 @@ impl Mind {
 mod tests {
     use super::*;
     use crate::arena::bots::tests::encounter;
+
+    #[test]
+    fn zone_excludes_risky_portals_even_when_one_exit_is_safe() {
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.map = crate::arena::map_id("retail_eight_bit").unwrap();
+        frame.mode = Mode::BattleRoyale;
+        let map = frame.level();
+        let mut actor = frame.players[0].clone();
+        actor.pos = map.spawns[0][0];
+        let goal = map.spawns[1][0];
+        let direct = map.route(actor.pos, goal);
+        let zone = &mut frame.objectives.zone;
+        zone.center = Point::new(map.width / 2, map.height, 0);
+        zone.radius = map.width;
+        let shortcut = transit(&frame, &actor, goal, &direct, Style::default()).unwrap();
+        let entrance = *shortcut.last().unwrap();
+        let zone = &mut frame.objectives.zone;
+        zone.radius = zone.center.distance_squared(entrance).isqrt() as i32 + 1;
+        assert!(zone.contains(actor.pos) && zone.contains(goal) && zone.contains(entrance));
+        let portals = &map.interactions.portals;
+        let entry = portals.iter().find(|p| p.landing == entrance).unwrap();
+        let safe = entry
+            .exits
+            .iter()
+            .filter(|&&id| zone.contains(portals[usize::from(id)].landing))
+            .count();
+        assert!(safe > 0 && safe < entry.exits.len());
+        assert!(transit(&frame, &actor, goal, &direct, Style::default()).is_none());
+    }
 
     #[test]
     fn portals_shorten_long_routes_and_invalidate_the_entry_path_after_transit() {
