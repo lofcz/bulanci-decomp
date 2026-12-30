@@ -39,6 +39,7 @@ pub struct Game {
     last_replay: Option<Replay>,
     replay_path: Option<PathBuf>,
     output: Option<PathBuf>,
+    saved_rounds: usize,
     score_shown: bool,
     show_stats: bool,
     audio_state: crate::audio::MatchAudio,
@@ -80,6 +81,7 @@ impl Game {
             last_replay,
             replay_path: options.replay.clone(),
             output: options.record.clone(),
+            saved_rounds: 0,
             score_shown: false,
             show_stats: false,
             audio_state: Default::default(),
@@ -99,6 +101,40 @@ impl Game {
             net.disconnect();
         }
         self.chat = Chat::default();
+    }
+}
+
+fn save_round(replay: &Replay, base: &std::path::Path, rounds: &mut usize) -> Result<PathBuf> {
+    use std::fs::File;
+    use std::io::{ErrorKind, Write};
+
+    if *rounds == 0 {
+        replay
+            .save(base)
+            .with_context(|| format!("saving {}", base.display()))?;
+        *rounds = 1;
+        return Ok(base.to_owned());
+    }
+    let bytes = replay.encode()?;
+    loop {
+        *rounds += 1;
+        let mut filename = base
+            .file_stem()
+            .context("missing replay filename")?
+            .to_owned();
+        filename.push(format!("-{rounds}"));
+        if let Some(ext) = base.extension() {
+            filename.push(".");
+            filename.push(ext);
+        }
+        let path = base.with_file_name(filename);
+        let mut file = match File::create_new(&path) {
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            result => result.with_context(|| format!("creating {}", path.display()))?,
+        };
+        file.write_all(&bytes)
+            .with_context(|| format!("writing {}", path.display()))?;
+        return Ok(path);
     }
 }
 
@@ -224,6 +260,8 @@ impl ClientApp {
                     .is_some_and(Session::playback_active)
                 {
                     self.watch_replay()?;
+                } else if let Some(client) = &mut self.game.client {
+                    client.rematch()?;
                 } else if let Some(setup) = self.game.setup.clone() {
                     let join = !self.game.host && setup.network != Network::Local;
                     self.start_game(setup, join)?;
@@ -353,6 +391,7 @@ impl ClientApp {
         self.game.score_shown = false;
         self.game.session = Some(session);
         self.game.audio_state = Default::default();
+        self.game.chat = Chat::default();
         self.phase = AppPhase::Playing;
         self.menus.close();
         self.scheduler.pause(SLOT_AUDIO_FADE);
@@ -393,10 +432,9 @@ impl ClientApp {
         self.game.last_replay = Some(recording);
         self.menus.set_replay_available(true);
         let replay = self.game.last_replay.as_ref().unwrap();
-        if let Some(path) = &self.game.output {
-            replay
-                .save(path)
-                .with_context(|| format!("saving {}", path.display()))?;
+        if let Some(base) = &self.game.output {
+            let path = save_round(replay, base, &mut self.game.saved_rounds)?;
+            eprintln!("Replay saved to {}", path.display());
         }
         #[cfg(target_arch = "wasm32")]
         crate::asset::web_bridge::publish_replay(replay.encode()?);
@@ -536,11 +574,21 @@ impl ClientApp {
                 }
                 NetworkEvent::Disconnected(reason) => {
                     if self.game.session.as_ref().is_some_and(Session::complete) {
+                        self.menus.set_rematch_status(0, 0, false);
+                        if net.rematch_requested() {
+                            self.menus.error(reason);
+                        }
                         self.game.disconnect();
                         break;
                     }
                     bail!("Disconnected: {reason}");
                 }
+            }
+        }
+        if let Some(client) = &self.game.client {
+            if let Some((ready, total)) = client.rematch_status() {
+                self.menus
+                    .set_rematch_status(ready, total, client.rematch_requested());
             }
         }
         Ok(())
