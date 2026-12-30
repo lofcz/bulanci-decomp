@@ -178,7 +178,25 @@ impl Sheet {
 struct Pose {
     feet: Point,
     area: Rect,
+    side: f32,
     column: usize,
+}
+
+pub(super) fn kickback(weapon: Weapon, age: u32) -> f32 {
+    let duration = bulanci_core::arena::combat::fire_interval(weapon).min(HZ / 4);
+    if age >= duration {
+        return 0.;
+    }
+    let impulse = match weapon {
+        Weapon::MachineGun => 2.5,
+        Weapon::Pistol => 3.2,
+        Weapon::Sniper => 5.,
+        Weapon::Shotgun => 5.3,
+        Weapon::Rocket => 6.,
+        _ => return 0.,
+    };
+    let t = age as f32 / duration as f32;
+    impulse * (1. - t).powi(2) * (t * 1.25 * std::f32::consts::PI).cos()
 }
 
 impl Pose {
@@ -190,6 +208,7 @@ impl Pose {
         let unit = camera.zoom * scale;
         Self {
             feet,
+            side: CELL * unit,
             area: Rect::new(
                 x - ANCHOR[0] * unit,
                 y - ANCHOR[1] * unit,
@@ -204,6 +223,27 @@ impl Pose {
         (3..=5).contains(&self.column)
     }
 
+    fn compress(mut self, remaining: u32) -> Self {
+        let force = (remaining as f32 / (HZ / 4) as f32).min(1.).powi(2);
+        let (w, h) = (self.side * force * 0.092, self.side * force * 0.205);
+        self.area.width += w;
+        self.area.height -= h;
+        self.area.x -= w * ANCHOR[0] / CELL;
+        self.area.y += h * ANCHOR[1] / CELL;
+        self
+    }
+
+    fn recoil(mut self, camera: Camera, distance: f32) -> Self {
+        if distance != 0. {
+            let (down, right) = (self.column as f32 * VIEW_STEP).sin_cos();
+            let (pitch, lift) = camera.pitch.sin_cos();
+            let shift = distance * camera.zoom;
+            self.area.x -= right * shift;
+            self.area.y -= (down * pitch + 0.42 * lift) * shift;
+        }
+        self
+    }
+
     fn mirror(mut self) -> Self {
         self.column = (VIEWS + VIEWS / 2 - self.column) % VIEWS;
         self.area.x += self.area.width;
@@ -212,10 +252,11 @@ impl Pose {
     }
 
     fn align(self, from: [f32; 2], to: [f32; 2]) -> Self {
-        let unit = self.area.width / CELL;
         let mut shifted = self;
-        shifted.area.x += (to[0] - from[0]) * unit;
-        shifted.area.y += (to[1] - from[1]) * unit;
+        shifted.area.x += (to[0] * self.area.width - from[0] * self.side) / CELL;
+        shifted.area.y += (to[1] * self.area.height - from[1] * self.side) / CELL;
+        shifted.area.width = self.side;
+        shifted.area.height = self.side;
         shifted
     }
 }
@@ -238,7 +279,7 @@ fn site_boundary(scene: &mut Scene, frame: &Frame, site: Point) {
         let (s, c) = theta.sin_cos();
         let delta = |axis: f32| (axis * SITE_RADIUS as f32).round() as i32;
         let mut p = site + Point::new(delta(c), delta(s), 18);
-        p.z = frame.map().floor(p) + 2;
+        p.z = frame.terrain().floor(p) + 2;
         p
     };
     for i in 0..SEGMENTS {
@@ -372,8 +413,16 @@ impl Cast {
             ACTOR_SCALE,
         );
         let mut floor = actor.pos;
-        floor.z = frame.map().support(floor);
+        floor.z = frame.terrain().support(floor);
         let motion = Motion::select(frame, actor, floor);
+        let impulse = actor
+            .motion
+            .last_shot(actor.weapon)
+            .and_then(|fired| frame.tick.checked_sub(fired))
+            .map_or(0., |age| kickback(actor.weapon, age));
+        let pose = pose
+            .compress(actor.motion.landing_ticks(frame.tick))
+            .recoil(camera, impulse * 0.62);
         let primary = actor.weapon as usize;
         let special = gear_row(actor.weapon);
         let tint = dye(if frame.mode.team_play() {
@@ -400,7 +449,10 @@ impl Cast {
         } else {
             (&self.weapons, primary)
         };
-        let grip = self.sockets.grip(pose, motion as usize);
+        let grip = self
+            .sockets
+            .grip(pose, motion as usize)
+            .recoil(camera, impulse * 0.38);
         let behind = (5..=7).contains(&pose.column);
         if behind {
             sheet.emit(scene, grip, row, Color::WHITE);
@@ -610,6 +662,46 @@ mod tests {
             let base = Pose::new(camera, Point::new(23, 50, 16), 0., ACTOR_SCALE);
             let flag = base.align(ANCHOR, sockets.flag_socket);
             check_socket(screen(base, sockets.flag_socket), screen(flag, ANCHOR));
+        }
+    }
+
+    #[test]
+    fn a_landing_compresses_the_cloth_without_lifting_feet_or_bending_the_barrel() {
+        let sockets = Sockets::load().unwrap();
+        let camera = Camera {
+            zoom: 2.,
+            yaw: 0.31,
+            ..Default::default()
+        };
+        for i in 0..VIEWS {
+            let pose = Pose::new(
+                camera,
+                Point::new(54, 34, 11),
+                camera.yaw + i as f32 * VIEW_STEP,
+                ACTOR_SCALE,
+            );
+            let landing = pose.compress(HZ / 4);
+            check_socket(screen(pose, ANCHOR), screen(landing, ANCHOR));
+            assert!(landing.area.width > pose.area.width && landing.area.height < pose.area.height);
+            let gun = sockets.grip(landing, Motion::Idle as usize);
+            let hand = if landing.faces_left() {
+                sockets.left_hand[0][i]
+            } else {
+                sockets.right_hand[0][i]
+            };
+            check_socket(screen(landing, hand), screen(gun, sockets.right_hand[0][i]));
+            assert_eq!(gun.area.height, pose.area.height);
+            assert_eq!(gun.area.width, pose.area.width);
+            let back = landing.recoil(camera, 4.);
+            let [x, y] = screen(landing, ANCHOR);
+            let [u, v] = screen(back, ANCHOR);
+            let target = camera.project_f32([
+                54. - 4. * (camera.yaw + i as f32 * VIEW_STEP).cos(),
+                34. - 4. * (camera.yaw + i as f32 * VIEW_STEP).sin(),
+                11. + 4. * 0.42,
+            ]);
+            check_socket([u, v], target);
+            assert!((u - x).abs() + (v - y).abs() > 1.);
         }
     }
 }

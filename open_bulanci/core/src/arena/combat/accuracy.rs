@@ -43,7 +43,11 @@ impl super::Motion {
     }
 
     pub fn landing(self, tick: u32) -> bool {
-        tick < self.landing
+        self.landing_ticks(tick) > 0
+    }
+
+    pub fn landing_ticks(self, tick: u32) -> u32 {
+        self.landing.saturating_sub(tick)
     }
 
     pub fn last_shot(self, weapon: Weapon) -> Option<u32> {
@@ -76,7 +80,7 @@ pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
         let rise = (vertical * 10000 / (5 * SUBPIXEL as u32)).isqrt() as i32;
         spread += air * rise.max(25) / 100;
     } else {
-        let landing = actor.motion.landing.saturating_sub(frame.tick);
+        let landing = actor.motion.landing_ticks(frame.tick);
         spread += landing.min(HZ / 4) as i32 * 5;
     }
     if frame.tick < actor.dash_until {
