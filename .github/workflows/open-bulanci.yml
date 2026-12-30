@@ -46,6 +46,8 @@ jobs:
       linux_arm64: ${{ steps.tests.outputs.linux_arm64 }}
       macos_arm64: ${{ steps.tests.outputs.macos_arm64 }}
       windows_x64: ${{ steps.tests.outputs.windows_x64 }}
+      linux_x64_frame: ${{ steps.render.outputs.linux_x64_frame }}
+      linux_arm64_frame: ${{ steps.render.outputs.linux_arm64_frame }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,8 +98,9 @@ jobs:
           trace=$(cat "$BULANCI_CROSSPLAY_TRACE")
           [[ "$trace" =~ ^[0-9a-f]{64}:[0-9a-f]{64}$ ]]
           echo "${{ matrix.trace }}=$trace" >> "$GITHUB_OUTPUT"
-      - name: Exercise the client and offscreen rendering with software Vulkan
-        if: matrix.host == 'x86_64-unknown-linux-gnu'
+      - name: Compare original and packaged game data with software Vulkan
+        id: render
+        if: runner.os == 'Linux'
         env:
           ALSA_CONFIG_PATH: /dev/null
           WGPU_BACKEND: vulkan
@@ -107,10 +110,20 @@ jobs:
           shopt -s failglob
           drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
           export VK_DRIVER_FILES="${drivers[0]}"
-          cargo test --locked -p bulanci_client --lib --test guard_reference -- --ignored --test-threads=1
-          replay="$RUNNER_TEMP/training.obreplay"
-          target/debug/bulanci_client --mute --headless --level 2 --players 1 --seed 7240 --ticks 600 --record "$replay"
-          target/debug/bulanci_client --mute --verify-replay "$replay" | grep '^Verified 600 frames through tick 600 '
+          if [[ "$RUNNER_ARCH" == X64 ]]; then
+            cargo test --locked -p bulanci_client --lib --test guard_reference -- --ignored --test-threads=1
+          fi
+          game="$RUNNER_TEMP/desktop"
+          python3 -B scripts/package.py --data ../orig/bulanci.exe --out-dir "$game" --bin-dir target/debug
+          session=(--mute --headless --level 2 --players 1 --seed 7240 --ticks 600)
+          target/debug/bulanci_client "${session[@]}" --data ../orig/bulanci.exe --capture "$RUNNER_TEMP/original.png" --record "$RUNNER_TEMP/original.obreplay"
+          cd "$game"
+          ./bulanci_client "${session[@]}" --data . --capture "$RUNNER_TEMP/package.png" --record "$RUNNER_TEMP/package.obreplay"
+          ./bulanci_client --mute --verify-replay "$RUNNER_TEMP/original.obreplay" | grep '^Verified 600 frames through tick 600 '
+          cmp "$RUNNER_TEMP/original.png" "$RUNNER_TEMP/package.png"
+          cmp "$RUNNER_TEMP/original.obreplay" "$RUNNER_TEMP/package.obreplay"
+          frame=$(sha256sum "$RUNNER_TEMP/package.png" | cut -d' ' -f1)
+          echo "${{ matrix.trace }}_frame=$frame" >> "$GITHUB_OUTPUT"
       - name: Compare handwritten levels and exercise fresh community scripts
         if: matrix.host == 'x86_64-unknown-linux-gnu'
         run: |
@@ -161,7 +174,7 @@ jobs:
           JS
 
   crossplay:
-    name: Compare native replay traces and browser identity
+    name: Compare native replay traces, Linux frames and browser identity
     needs: [native, browser]
     runs-on: ubuntu-24.04
     steps:
@@ -172,6 +185,8 @@ jobs:
           LINUX_ARM64: ${{ needs.native.outputs.linux_arm64 }}
           MACOS_ARM64: ${{ needs.native.outputs.macos_arm64 }}
           WINDOWS_X64: ${{ needs.native.outputs.windows_x64 }}
+          LINUX_X64_FRAME: ${{ needs.native.outputs.linux_x64_frame }}
+          LINUX_ARM64_FRAME: ${{ needs.native.outputs.linux_arm64_frame }}
           WASM: ${{ needs.browser.outputs.simulation }}
         run: |
           [[ "$LINUX_X64" =~ ^[0-9a-f]{64}:[0-9a-f]{64}$ ]]
@@ -179,5 +194,8 @@ jobs:
             echo "Comparing $host replay and simulation"
             test "${!host}" = "$LINUX_X64"
           done
+          echo "Comparing Linux x64 and Arm64 training frames"
+          [[ "$LINUX_X64_FRAME" =~ ^[0-9a-f]{64}$ ]]
+          test "$LINUX_ARM64_FRAME" = "$LINUX_X64_FRAME"
           echo "Comparing browser simulation"
           test "$WASM" = "${LINUX_X64%%:*}"
