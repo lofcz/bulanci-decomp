@@ -9,7 +9,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
-pub const PROTOCOL_VERSION: u16 = 4;
+pub const PROTOCOL_VERSION: u16 = 5;
 pub const SIMULATION_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/simulation.id"));
 pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
 pub const MAX_PLAYERS: u8 = crate::engine::PLAYER_SLOTS as u8;
@@ -215,7 +215,56 @@ pub enum Command {
 pub struct InputFrame {
     pub tick: u64,
     pub player: u8,
+    #[serde(with = "buttons")]
     pub inputs: FrameInputs,
+}
+
+mod buttons {
+    use crate::FrameInputs;
+    use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
+
+    const UP: u8 = 1 << 0;
+    const DOWN: u8 = 1 << 1;
+    const LEFT: u8 = 1 << 2;
+    const RIGHT: u8 = 1 << 3;
+    const SHOOT: u8 = 1 << 4;
+    const NEXT_WEAPON: u8 = 1 << 5;
+    const ALL: u8 = UP | DOWN | LEFT | RIGHT | SHOOT | NEXT_WEAPON;
+
+    pub fn serialize<S: Serializer>(keys: &FrameInputs, serializer: S) -> Result<S::Ok, S::Error> {
+        if serializer.is_human_readable() {
+            return keys.serialize(serializer);
+        }
+        let held = |pressed, button| if pressed { button } else { 0 };
+        serializer.serialize_u8(
+            held(keys.up, UP)
+                | held(keys.down, DOWN)
+                | held(keys.left, LEFT)
+                | held(keys.right, RIGHT)
+                | held(keys.shoot, SHOOT)
+                | held(keys.next_weapon, NEXT_WEAPON),
+        )
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<FrameInputs, D::Error> {
+        if deserializer.is_human_readable() {
+            return FrameInputs::deserialize(deserializer);
+        }
+        let mask = u8::deserialize(deserializer)?;
+        if mask & !ALL != 0 {
+            return Err(D::Error::custom("invalid input buttons"));
+        }
+        Ok(FrameInputs {
+            up: mask & UP != 0,
+            down: mask & DOWN != 0,
+            left: mask & LEFT != 0,
+            right: mask & RIGHT != 0,
+            shoot: mask & SHOOT != 0,
+            next_weapon: mask & NEXT_WEAPON != 0,
+        })
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

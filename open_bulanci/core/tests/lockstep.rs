@@ -8,6 +8,34 @@ use bulanci_core::lockstep::{
 use bulanci_core::replay::Replay;
 use bulanci_core::{FrameInputs, GameEvent, RoundMode, RoundRules, Weapon, WeaponMode};
 
+#[test]
+fn binary_inputs_round_trip_every_combination_in_one_byte() -> Result<()> {
+    for buttons in 0u8..64 {
+        let frame = InputFrame {
+            tick: 1,
+            player: 3,
+            inputs: FrameInputs {
+                up: buttons & 1 != 0,
+                down: buttons & 2 != 0,
+                left: buttons & 4 != 0,
+                right: buttons & 8 != 0,
+                shoot: buttons & 16 != 0,
+                next_weapon: buttons & 32 != 0,
+            },
+        };
+        let encoded = postcard::to_allocvec(&frame)?;
+        assert_eq!(encoded, [1, 3, buttons]);
+        assert_eq!(postcard::from_bytes::<InputFrame>(&encoded)?, frame);
+        let text = serde_json::to_value(&frame)?;
+        assert_eq!(text["inputs"]["shoot"], frame.inputs.shoot);
+        assert_eq!(serde_json::from_value::<InputFrame>(text)?, frame);
+    }
+    for invalid in 64u8..=u8::MAX {
+        assert!(postcard::from_bytes::<InputFrame>(&[1, 3, invalid]).is_err());
+    }
+    Ok(())
+}
+
 fn roster() -> Vec<RosterEntry> {
     vec![
         RosterEntry {
