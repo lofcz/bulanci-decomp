@@ -410,7 +410,13 @@ impl SceneHost {
         self.advance_clock(now_ms);
         self.run_phase(Phase::PreUpdate)?;
         self.run_timers(now_ms)?;
-        self.run_fixed(now_ms)
+        self.run_fixed(now_ms)?;
+        self.prepare_draw()
+    }
+
+    fn prepare_draw(&self) -> LuaResult<()> {
+        self.apply_bindings();
+        self.run_phase(Phase::Draw)
     }
 
     /// Advance one frame: dispatch input, run Pre/Update phases, fire due
@@ -426,9 +432,7 @@ impl SceneHost {
         self.run_phase(Phase::PostUpdate)?;
         // Bindings settle after all logic has published this frame's values,
         // just before the client reads the draw list.
-        self.apply_bindings();
-        self.run_phase(Phase::Draw)?;
-        Ok(())
+        self.prepare_draw()
     }
 
     /// Copy each bound property from the binding store into its control.
@@ -1710,6 +1714,26 @@ mod tests {
     // (client/src/ruch.rs) is fully expressible as a Luau scene behavior
     // over the primitives, with its state machine living in the closure.
     const FX: &str = include_str!("../../../paks/base_ui/lib/fx.luau");
+
+    #[test]
+    fn background_scenes_refresh_visibility_without_accepting_input() {
+        let host = SceneHost::new().unwrap();
+        host.run_script(
+            br#"
+            local ui = require("@bulanci")
+            _G.updates = 0
+            ui.subscribe("update", function() _G.updates += 1 end)
+            ui.subscribe("draw", function() _G.showSetup = not ui.state.active("in_lobby") end)
+            "#,
+        )
+        .unwrap();
+        host.tick(0, FrameInput::default()).unwrap();
+        assert!(host.lua().globals().get::<bool>("showSetup").unwrap());
+        host.set_state("in_lobby", true);
+        host.tick_background(16).unwrap();
+        assert!(!host.lua().globals().get::<bool>("showSetup").unwrap());
+        assert_eq!(host.lua().globals().get::<u32>("updates").unwrap(), 1);
+    }
 
     #[test]
     fn ruch_effect_flashes_via_luau_behavior() {
