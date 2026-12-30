@@ -72,7 +72,10 @@ impl Guest {
             if let Some(packet) = reply {
                 match self.link.receive(packet)? {
                     Update::Challenge => self.send(&self.link.join()?, now)?,
-                    Update::Accepted => self.command(1, now)?,
+                    Update::Accepted => {
+                        let bootstrap = self.link.retry()?;
+                        self.send(&bootstrap, now)?;
+                    }
                     Update::Frame => self.frames += 1,
                     Update::Ignore | Update::Waiting { .. } => {}
                     Update::Rejected(reason) => panic!("unexpected rejection {reason:?}"),
@@ -244,8 +247,10 @@ fn direct_udp_recovers_via_broker_on_stall_and_reprobes_without_a_new_seat() -> 
     assert_eq!(room.guests[0].frames, 3);
     assert_eq!(room.guests[0].link.seat, Some(0));
     assert_eq!(room.host.connections(), 1);
-    room.guests[0].leave()?;
+    let goodbye = room.guests[0].link.leave()?.unwrap();
+    room.guests[0].send(&goodbye, recovered)?;
     room.until(recovered, |r| r.host.connections() == 0)?;
+    room.guests[0].leave()?;
     assert!(room.host.frame().players[0].bot);
     Ok(())
 }
@@ -519,5 +524,64 @@ fn rebinding_preserves_the_seat_and_an_old_guest_address_cannot_take_it_back() -
     assert_eq!(room.guests[0].link.seat, Some(0));
     assert_eq!(room.guests[0].frames, 2);
     assert_eq!(room.host.connections(), 1);
+    Ok(())
+}
+
+#[test]
+fn reconnect_across_new_room_tickets_preserves_player_and_delayed_observer() -> Result {
+    let now = Instant::now();
+    for force_relay in [true, false] {
+        let mut room = Room::new(force_relay)?;
+        room.add(false, false, now)?;
+        room.add(true, true, now)?;
+        for _ in 0..SNAPSHOT_INTERVAL {
+            room.publish(now)?;
+        }
+        let mut old = std::mem::take(&mut room.guests);
+        let stale = old[0].link.leave()?.unwrap();
+        for guest in &old {
+            guest.leave()?;
+        }
+        room.until(now, |r| r.host.active() == 0 && r.host.observers() == 0)?;
+        assert_eq!(room.host.connections(), 2);
+        assert_eq!(room.host.frame().players[0].name, "guest-0");
+        for _ in 0..SPECTATOR_DELAY {
+            room.host.step(Command::default())?;
+        }
+        let before = room.host.frame().clone();
+        for (index, guest) in old.iter_mut().enumerate() {
+            let viewer = index == 1;
+            let mut fresh = Guest::open(&room.broker, 100 + index as u8, viewer, viewer, now)?;
+            std::mem::swap(&mut fresh.link, &mut guest.link);
+            fresh.link.reconnect([50 + index as u8; 16])?;
+            room.guests.push(fresh);
+        }
+        room.until(now, |r| r.host.active() == 1 && r.host.observers() == 1)?;
+        assert_eq!(room.host.frame(), &before);
+        for _ in 0..(2 * SNAPSHOT_INTERVAL) {
+            room.publish(now)?;
+        }
+        old[0].send(&stale, now)?;
+        room.guests[0].send(&stale, now)?;
+        room.broker.poll()?;
+        room.host.poll()?;
+        assert_eq!(room.host.active(), 1);
+        assert_eq!(room.host.observers(), 1);
+        assert_eq!(room.host.connections(), 2);
+        assert_eq!(room.guests[0].link.seat, Some(0));
+        assert_eq!(room.guests[1].link.seat, None);
+        assert_eq!(
+            room.guests[1].link.client.latest().unwrap().tick,
+            room.host.frame().tick - SPECTATOR_DELAY
+        );
+        assert_eq!(room.guests[1].path.route(now), Some(Route::Relay));
+        let route = if force_relay {
+            Route::Relay
+        } else {
+            Route::Direct
+        };
+        room.until(now, |r| r.guests[0].path.route(now) == Some(route))?;
+        assert_eq!(&room.host.finish()?.unwrap().verify()?, room.host.frame());
+    }
     Ok(())
 }

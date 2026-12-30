@@ -2,18 +2,23 @@ use super::rendezvous::{random_token, Socket};
 use anyhow::{ensure, Result};
 use bulanci_core::arena::{
     net::{Feed, Sound},
-    wire::{Link, Update},
+    wire::{Link, Update, RECONNECT_TIMEOUT},
     Command, Frame, HZ,
 };
 use bulanci_core::transport::{DATAGRAM_LIMIT, SESSION_TIMEOUT};
 use std::time::Duration;
 
 const RETRY: Duration = Duration::from_millis(250);
+const RESUME_AFTER: Duration = Duration::from_secs(2);
+const REOPEN_AFTER: Duration = Duration::from_secs(4);
 const POLL_LIMIT: usize = 256;
 
 pub(super) struct Connection {
     pub(super) link: Link,
     socket: Socket,
+    address: String,
+    room: Option<String>,
+    last_resume: Option<Duration>,
     last_join: Duration,
     last_frame: Duration,
     last_sent: u32,
@@ -32,6 +37,9 @@ impl Connection {
         Ok(Self {
             link,
             socket,
+            address: address.to_owned(),
+            room: room.map(str::to_owned),
+            last_resume: None,
             last_join: Duration::ZERO,
             last_frame: Duration::ZERO,
             last_sent: 0,
@@ -43,35 +51,86 @@ impl Connection {
         })
     }
 
+    pub(super) fn reconnecting(&self) -> bool {
+        self.last_resume.is_some()
+    }
+
+    fn resume(&mut self, now: Duration, reopen: bool) -> Result<()> {
+        self.last_resume = Some(now);
+        self.last_join = now;
+        self.previous = Command::default();
+        self.last_sent = 0;
+        self.next_input = now;
+        let request = self.link.reconnect(random_token()?)?;
+        if reopen {
+            if let Ok(socket) = Socket::new(&self.address, self.room.as_deref()) {
+                self.socket = socket;
+            }
+        }
+        let _ = self.socket.send(&request);
+        Ok(())
+    }
+
+    fn interrupted(&mut self, now: Duration, error: anyhow::Error) -> Result<()> {
+        if self.link.settings.is_none() {
+            return Err(error);
+        }
+        if self
+            .last_resume
+            .is_none_or(|t| now.saturating_sub(t) >= RESUME_AFTER)
+        {
+            self.resume(now, true)?;
+        }
+        Ok(())
+    }
+
     pub fn poll(
         &mut self,
         now: Duration,
         mut observe: impl FnMut(&Frame, &[Sound], Option<u8>, Feed),
     ) -> Result<()> {
-        self.socket.poll()?;
+        let timeout = if self.link.settings.is_some() {
+            RECONNECT_TIMEOUT
+        } else {
+            SESSION_TIMEOUT
+        };
+        ensure!(
+            now.saturating_sub(self.last_frame) < timeout,
+            "arena connection timed out"
+        );
+        if let Err(error) = self.socket.poll() {
+            return self.interrupted(now, error);
+        }
         let mut buf = [0; DATAGRAM_LIMIT + 1];
         for _ in 0..POLL_LIMIT {
-            let Some(size) = self.socket.recv(&mut buf)? else {
-                break;
+            let size = match self.socket.recv(&mut buf) {
+                Ok(Some(n)) => n,
+                Ok(None) => break,
+                Err(error) => return self.interrupted(now, error),
             };
             let before = self.link.client.server_tick();
             match self.link.receive(&buf[..size])? {
                 Update::Ignore => continue,
-                Update::Challenge => {
-                    self.socket.send(&self.link.join()?)?;
+                update @ (Update::Challenge | Update::Accepted) => {
+                    let reply = if update == Update::Challenge {
+                        self.link.join()?
+                    } else {
+                        self.link.retry()?
+                    };
+                    if let Err(error) = self.socket.send(&reply) {
+                        return self.interrupted(now, error);
+                    }
                     self.last_join = now;
-                }
-                Update::Accepted => {
-                    self.socket
-                        .send(&self.link.command(1, Command::default())?)?;
                 }
                 Update::Rejected(reason) => anyhow::bail!("{}", reason.message()),
                 Update::Waiting { players, minimum } => {
+                    self.last_resume = None;
                     self.waiting = Some((players, minimum));
                     self.last_frame = now;
                 }
 
                 Update::Frame => {
+                    self.last_resume = None;
                     self.waiting = None;
                     let client = &self.link.client;
                     self.last_frame = now;
@@ -87,20 +146,20 @@ impl Connection {
                 }
             }
         }
-        let waiting = self.link.client.latest().is_none();
+        if self.link.settings.is_some() && now.saturating_sub(self.last_frame) >= RESUME_AFTER {
+            match self.last_resume {
+                None => return self.resume(now, false),
+                Some(t) if now.saturating_sub(t) >= REOPEN_AFTER => return self.resume(now, true),
+                _ => {}
+            }
+        }
+        let waiting = self.link.client.latest().is_none() || self.reconnecting();
         if waiting && now.saturating_sub(self.last_join) >= RETRY {
-            if self.link.settings.is_some() {
-                self.socket
-                    .send(&self.link.command(1, Command::default())?)?;
-            } else {
-                self.socket.send(&self.link.hello()?)?;
+            if let Err(error) = self.socket.send(&self.link.retry()?) {
+                return self.interrupted(now, error);
             }
             self.last_join = now;
         }
-        ensure!(
-            now.saturating_sub(self.last_frame) < SESSION_TIMEOUT,
-            "arena connection timed out"
-        );
         Ok(())
     }
 
@@ -118,6 +177,9 @@ impl Connection {
     }
 
     pub fn send(&mut self, now: Duration, input: Command) -> Result<bool> {
+        if self.reconnecting() {
+            return Ok(true);
+        }
         if self.link.client.latest().is_none() || now < self.next_input {
             return Ok(false);
         }
@@ -136,7 +198,10 @@ impl Connection {
                 bridge(self.previous, input)
             };
             let data = self.link.command(tick, action)?;
-            self.socket.send(&data)?;
+            if let Err(error) = self.socket.send(&data) {
+                self.interrupted(now, error)?;
+                return Ok(true);
+            }
             self.last_sent = tick;
         }
         self.previous = input;
@@ -289,5 +354,104 @@ fn registered_listen_host_and_guest_finish_the_handshake_with_the_relay_silent()
     assert_eq!(host.active(), 1);
     host.step(Command::default())?;
     assert_eq!(&host.finish()?.unwrap().verify()?, host.frame());
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn reconnecting_clients_restore_their_own_views_after_a_port_change_and_a_blackout() -> Result<()> {
+    use bulanci_core::arena::{
+        host::Host,
+        net::{perspective, SPECTATOR_DELAY},
+        Mode, Settings, VoteCommand,
+    };
+    use std::net::UdpSocket;
+
+    let mut settings = Settings::new(Mode::Tdm);
+    settings.seats = 2;
+    let mut host = Host::bind("127.0.0.1:0".parse()?, settings, Some("Alpha"), true)?;
+    let address = host.local_addr()?.to_string();
+    let mut player = Connection::new(&address, "Bravo", false, None)?;
+    let mut spectator = Connection::new(&address, "Camera", true, None)?;
+    let sink = UdpSocket::bind("127.0.0.1:0")?;
+    let mut history = vec![host.frame().clone()];
+    let mut playing = false;
+    let mut watching = false;
+    let mut restored = None;
+    let mut delayed = None;
+    for tick in 0..10 * HZ {
+        let now = Duration::from_secs_f64(f64::from(tick) / f64::from(HZ));
+        if tick == HZ {
+            assert_eq!(host.active(), 2);
+            assert_eq!(host.observers(), 1);
+            player.socket = Socket::new(&address, None)?;
+            spectator.socket = Socket::new(&sink.local_addr()?.to_string(), None)?;
+        }
+        player.poll(now, |frame, _, seat, feed| {
+            assert_eq!(seat, Some(1));
+            assert_eq!(feed, Feed::Playing(1));
+            let (expected, _) = perspective(&history[frame.tick as usize], 1);
+            assert_eq!(frame.players, expected.players);
+            if playing {
+                restored.get_or_insert(tick);
+            }
+        })?;
+        spectator.poll(now, |frame, _, seat, feed| {
+            assert_eq!(seat, None);
+            assert_eq!(feed, Feed::Delayed);
+            if watching {
+                assert_eq!(frame.tick, tick - SPECTATOR_DELAY);
+                assert_eq!(frame.players, history[frame.tick as usize].players);
+                delayed.get_or_insert(tick);
+            } else {
+                assert!(frame.players.iter().all(|actor| !actor.visible));
+            }
+        })?;
+
+        playing |= player.reconnecting();
+        watching |= spectator.reconnecting();
+        let action = if player.reconnecting() {
+            Command {
+                vote: VoteCommand::Map(0),
+                dash: true,
+                fire: true,
+                jump: true,
+                ..Default::default()
+            }
+        } else {
+            Command {
+                mx: 1,
+                ..Default::default()
+            }
+        };
+        player.send(now, action)?;
+        spectator.send(now, action)?;
+        host.poll()?;
+        history.push(host.step(Command::default())?.clone());
+        assert!(host.frame().objectives.vote.is_none());
+        assert!(host.connections() <= 2);
+    }
+    assert!(matches!(restored,Some(at) if (2*HZ..4*HZ).contains(&at)));
+    assert!(matches!(delayed,Some(at) if (6*HZ..8*HZ).contains(&at)));
+    assert!(!player.reconnecting() && !spectator.reconnecting());
+    assert_eq!(host.active(), 2);
+    assert_eq!(host.observers(), 1);
+    assert_eq!(host.frame().players[1].name, "Bravo");
+    assert_eq!(player.link.seat, Some(1));
+    assert_eq!(spectator.link.seat, None);
+    let elapsed = Duration::from_secs(10);
+    assert_eq!(
+        spectator.view(elapsed).unwrap().tick,
+        spectator.link.client.server_tick() - SPECTATOR_DELAY
+    );
+    assert_eq!(
+        player.view(elapsed).unwrap().tick,
+        player.link.client.server_tick()
+    );
+    assert_eq!(&host.finish()?.unwrap().verify()?, host.frame());
+    drop(player);
+    drop(spectator);
+    host.poll()?;
+    assert_eq!(host.connections(), 0);
     Ok(())
 }
