@@ -847,8 +847,16 @@ ARGUMENT_ROLES = {
     "SetOrderAxis": ("view", "depthOffset"),
     "SetOpacity": ("view", "opacity"),
     "SetActive": ("view", "active"),
+    "SetInsertMode": ("layer",),
+    "EnableFireThrough": ("view", "fireThrough"),
+    "SetImageMask": ("view", "maskResource"),
     "BindToSlot": ("view", "slot"),
+    "InsertView": ("view",),
     "RemoveView": ("view", "release"),
+    "ResortDepth": ("view",),
+    "ShowView": ("view",),
+    "HideView": ("view",),
+    "InsertOpponent": ("color", "hits", "speedPercent", "weapon"),
     "DefineSimpleTraceArea": ("zoneId", "left", "top", "right", "bottom"),
     "DefineTraceArea": ("zoneId", "left", "top", "right", "bottom", "flags"),
     "TeleportPlayer": ("actorSlot",),
@@ -859,6 +867,7 @@ ARGUMENT_ROLES = {
     "SeekAnim": ("animation", "frame"),
     "PlayAnim": ("animation", "looping"),
     "PauseAnim": ("animation",),
+    "IsAnimationPlaying": ("animation",),
     "SetAnimStopFrame": ("animation", "stopFrame"),
     "RegisterTimer": ("timer", "delayMs", "flags"),
     "GetTimerData": ("timer",),
@@ -868,12 +877,22 @@ ARGUMENT_ROLES = {
     "SuspendTimer": ("timer",),
     "ReleaseTimer": ("timer",),
     "StrmCreateMem": ("capacity", "growth"),
+    "StrmDestroy": ("stream",),
     "StrmRead": ("stream", "byteCount"),
-    "StrmWrite": ("stream",),
+    "StrmWrite": ("stream", None, "byteCount"),
     "StrmSeek": ("stream", "offset"),
     "StrmSetSize": ("stream", "size"),
+    "StrmGetPos": ("stream",),
+    "StrmGetSize": ("stream",),
     "StrmSend": ("stream",),
     "SetCommStrm": ("stream",),
+    "CollectionCount": ("collection",),
+    "CollectionResize": ("collection", "size", "release"),
+    "CollectionGet": ("collection", "index"),
+    "CollectionSet": ("collection", "index", "item"),
+    "CollectionRemove": ("collection", "index", "count", "release"),
+    "CollectionInsert": ("collection", "index", "item"),
+    "FreeObject": ("object",),
     "FireShot": ("x", "y", "direction", "shooterSlot", "flags"),
     "FireShotEx": ("x", "y", "direction", "shooterSlot", "flags", "frames"),
 }
@@ -913,39 +932,77 @@ def _helper_role(ops):
             return "placeMines"
         return "placeObstacles" if "CreateObstacle" in names else "insertView"
     for action, role in (
-        ("TeleportPlayerTo", "teleportActor"), ("FireShot", "fireShot"),
+        ("TeleportPlayerTo", "teleportActor"), ("TeleportPlayer", "teleportActor"),
+        ("InsertOpponent", "spawnOpponent"), ("FireShot", "fireShot"),
         ("FireShotEx", "fireShot"), ("SetTimerData", "scheduleEvent"),
         ("SeekAnim", "advanceAnimation"), ("SetAnim", "changeTrack"),
         ("PlayAnim", "playAnimation"), ("SetPosition", "positionView"),
         ("ResumeTimer", "restartTimer"), ("PlaySlotSound", "playSound"),
         ("StrmSend", "sendMessage"), ("RegisterTimer", "scheduleTimer"),
         ("StrmRead", "readMessage"), ("SetCommStrm", "registerStream"),
+        ("DefineTraceArea", "defineZone"), ("DefineSimpleTraceArea", "defineZone"),
+        ("CollectionInsert", "insertItem"), ("CollectionRemove", "removeItems"),
+        ("CollectionSet", "replaceItem"), ("CollectionResize", "resizeCollection"),
+        ("SetTimerDelay", "setTimerDelay"), ("ReleaseTimer", "releaseTimer"),
+        ("SuspendTimer", "suspendTimer"), ("PauseAnim", "pauseAnimation"),
+        ("RemoveView", "removeView"), ("SetActive", "setViewActive"),
+        ("SetOpacity", "setViewOpacity"), ("BindToSlot", "bindView"),
+        ("StrmWrite", "writeMessage"), ("StrmDestroy", "closeStream"),
     ):
         if action in names:
             return role
+    if "ShowView" in names and "HideView" in names:
+        return "updateVisibility"
+    if "ShowView" in names or "HideView" in names:
+        return "showView" if "ShowView" in names else "hideView"
     if "Call" in names:
         return "dispatchEvent" if any(isinstance(node, Sw) for node in ops) else "tryAction"
+    if "CollectionGet" in names:
+        return "getItem"
+    if "CollectionCount" in names:
+        return "countItems"
+    if "IsAnimationPlaying" in names:
+        return "isAnimationPlaying"
     if "GetGlobalVar" in names:
         return "checkState"
 
 
-def _propagate_roles(links):
+@dataclass
+class RoleHints:
+    function: Function
+    inputs: set = field(default_factory=set)
+    uses: set = field(default_factory=set)
+
+
+def _propagate_roles(links, reused):
     changed = True
     while changed:
-        changed = False
+        candidates = {}
         for caller, src, callee, dst in links:
-            if src >= caller.var_count and src in caller.slot_names and dst not in callee.slot_names:
-                callee.slot_names[dst] = caller.slot_names[src]
-                changed = True
+            if src in caller.slot_names and dst not in callee.slot_names:
+                if (id(caller), src) in reused:
+                    continue
+                role = caller.slot_names[src]
+                if role in ("previousFrame", "currentFrame"):
+                    role = "frame"
+                hints = candidates.setdefault((id(callee), dst), RoleHints(callee))
+                hints.inputs.add(role)
             elif dst in callee.slot_names and src not in caller.slot_names:
-                caller.slot_names[src] = callee.slot_names[dst]
+                hints = candidates.setdefault((id(caller), src), RoleHints(caller))
+                hints.uses.add(callee.slot_names[dst])
+        changed = False
+        for (_, index), hints in candidates.items():
+            labels = hints.inputs or hints.uses
+            if len(labels) == 1:
+                hints.function.slot_names[index] = labels.pop()
                 changed = True
 
 
 def _name_frame_changes(fn, nodes):
+    writes = set()
     frames = {_slot(node.args[1]) for node in nodes if isinstance(node, Op) and node.name == "SeekAnim"}
     if not frames:
-        return
+        return writes
     for first, change, second in zip(fn.instrs, fn.instrs[1:], fn.instrs[2:]):
         before, step, after = first.node, change.node, second.node
         if not all(isinstance(node, Op) and node.name == "SetLocalVar" for node in (before, after)):
@@ -962,6 +1019,8 @@ def _name_frame_changes(fn, nodes):
         if step == Op("SetGlobalVar", [counter.args[0], Op("Add", [counter, _integer(1)])]):
             fn.slot_names.setdefault(previous, "previousFrame")
             fn.slot_names.setdefault(current, "currentFrame")
+            writes.update((id(before), id(after)))
+    return writes
 
 
 def recover_names(graphs):
@@ -971,13 +1030,16 @@ def recover_names(graphs):
     links = []
     comparisons = []
     fallbacks = []
+    selections = []
+    reused = set()
     stems = {}
     reads = set()
     for fn in funcs:
         roles = fn.slot_names
         roles.update(enumerate(fn.params, fn.var_count))
         nodes = [node for ins in fn.instrs for node in expressions(ins.node)]
-        _name_frame_changes(fn, nodes)
+        writes = {}
+        frame_writes = _name_frame_changes(fn, nodes)
         if fn.name == f"fn_0x{fn.start:04x}":
             stems[fn.start] = _helper_role(nodes)
         for node in nodes:
@@ -1011,6 +1073,7 @@ def recover_names(graphs):
                         fallbacks.append((fn, _slot(payload), hint))
                 if node.name == "SetLocalVar":
                     index, value = args
+                    writes.setdefault(index.value, []).append(node)
                     if isinstance(value, Anim):
                         roles.setdefault(index.value, "animation")
                     elif isinstance(value, Op) and value.name in ("CreateImage", "SetOrderAxis"):
@@ -1028,15 +1091,33 @@ def recover_names(graphs):
             else:
                 continue
             for arg, label in zip(args, labels):
-                if (label in ("x", "y") and isinstance(arg, Op) and arg.name in ("Add", "Sub")
-                        and _literal(arg.args[1]) is not None):
-                    arg = arg.args[0]
+                if label is None:
+                    continue
+                if label in ("x", "y", "left", "right", "top", "bottom") and isinstance(arg, Op):
+                    if arg.name in ("Add", "Sub") and _literal(arg.args[1]) is not None:
+                        arg = arg.args[0]
+                    elif arg.name == "Add" and _literal(arg.args[0]) is not None:
+                        arg = arg.args[1]
                 index = _slot(arg)
                 if index is not None:
-                    if label in ("x", "y") and roles.get(index) in ("left", "right", "top", "bottom"):
+                    if label in ("view", "object", "collection", "item"):
+                        fallbacks.append((fn, index, label))
+                    elif label in ("x", "y") and roles.get(index) in ("left", "right", "top", "bottom"):
                         roles[index] = label
+                    elif {label, roles.get(index)} == {"left", "right"}:
+                        roles[index] = "x"
+                    elif {label, roles.get(index)} == {"top", "bottom"}:
+                        roles[index] = "y"
                     else:
                         roles.setdefault(index, label)
+        for index, stores in writes.items():
+            if len(stores) < 2 or all(id(store) in frame_writes for store in stores):
+                continue
+            reused.add((id(fn), index))
+            sources = {_slot(store.args[1]) for store in stores}
+            if (index < fn.var_count and len(sources) > 1 and None not in sources
+                    and min(sources) >= fn.var_count and sources.isdisjoint(writes)):
+                selections.append((fn, index, sources))
 
     for caller, src, callee, dst in links:
         if stems.get(callee.start) == "teleportActor" and stems.get(caller.start) == "sendMessage":
@@ -1045,7 +1126,7 @@ def recover_names(graphs):
             stems[callee.start] = "handleHit"
             if not callee.params:
                 callee.slot_names[dst] = "victim"
-    _propagate_roles(links)
+    _propagate_roles(links, reused)
     for fn, a, b in comparisons:
         left, right = _slot(a), _slot(b)
         if left is None:
@@ -1058,9 +1139,15 @@ def recover_names(graphs):
             fn.slot_names.setdefault(left, "message")
         elif left >= fn.var_count and _literal(b) in (0, 1):
             fn.slot_names.setdefault(left, "mode")
-    _propagate_roles(links)
+    _propagate_roles(links, reused)
+    for fn, index, sources in selections:
+        labels = {fn.slot_names.get(src) for src in sources}
+        if None not in labels and len(labels) == 1:
+            role = labels.pop()
+            fn.slot_names.setdefault(index, "selected" + role[0].upper() + role[1:])
     for fn, index, hint in fallbacks:
         fn.slot_names.setdefault(index, hint)
+    _propagate_roles(links, reused)
     for fn in funcs:
         if fn.name == f"fn_0x{fn.start:04x}" and stems.get(fn.start):
             fn.name = _available_name(stems[fn.start], reserved)
@@ -1196,6 +1283,28 @@ def _nonnegative_bound(node):
                 return bound
 
 
+DESCRIPTION_FIELDS = {0: "TITLE", 1: "VERSION", 2: "GUID"}
+
+
+def _describes_level(fn):
+    if not fn.is_export or fn.name != "Describe":
+        return False
+    fields = set()
+    for ins in fn.instrs:
+        for node in expressions(ins.node):
+            if not isinstance(node, Op) or node.name != "SetGlobalVar":
+                continue
+            slot, value = node.args
+            index = _literal(slot)
+            if index not in DESCRIPTION_FIELDS:
+                continue
+            expected = "IntConst" if index == 1 else "StrConst"
+            if not isinstance(value, Op) or value.name != expected:
+                return False
+            fields.add(index)
+    return fields == DESCRIPTION_FIELDS.keys()
+
+
 class Emitter:
     """Per-script emitter; holds the fn-address -> Lua-name map."""
 
@@ -1215,7 +1324,7 @@ class Emitter:
                     stream = node.args[0]
                     if isinstance(stream, Op) and stream.name == "GetGlobalVar":
                         streams.add(_literal(stream.args[0]))
-        self.reserved = set(self.fn_names.values()) | {p for fn in funcs for p in fn.params}
+        self.reserved = {fn.name for fn in funcs} | {p for fn in funcs for p in fn.params}
         self.release_detached = _available_name("releaseDetached", self.reserved)
         self.before_update = _available_name("beforeUpdate", self.reserved)
         self.stream = streams.pop() if len(streams) == 1 and "NETWORK_STREAM" not in self.reserved else None
@@ -1328,8 +1437,13 @@ class Emitter:
                 self.helpers.add("layers")
                 return "engine.set_insert_mode(" + ("BACKGROUND", "DEPTH", "FOREGROUND")[layer] + ")"
         if name in ("GetGlobalVar", "SetGlobalVar"):
+            index = _literal(args[0])
             slot = E(args[0])
-            if self.stream is not None and _literal(args[0]) == self.stream:
+            if (fn.description and index in DESCRIPTION_FIELDS
+                    and self.reserved.isdisjoint(DESCRIPTION_FIELDS.values())):
+                self.helpers.add("description")
+                slot = DESCRIPTION_FIELDS[index]
+            elif self.stream is not None and index == self.stream:
                 slot = "NETWORK_STREAM"
             if name == "GetGlobalVar":
                 return f"engine.get_global({slot})"
@@ -1395,7 +1509,12 @@ class Emitter:
         op = IF_OPS[opname]
         if invert:
             op = _INV_OP[op]
-        return f"{self.expr(a, fn)} {op} {self.expr(b, fn)}"
+        left, right = self.expr(a, fn), self.expr(b, fn)
+        if (fn.description and left == "language" and _literal(b) == 1
+                and op in ("==", "~=") and "CZECH" not in self.reserved):
+            self.helpers.add("czech")
+            right = "CZECH"
+        return f"{left} {op} {right}"
 
 
 # --------------------------------------------------------------------------
@@ -1411,6 +1530,7 @@ class FnEmit:
 
     def __init__(self, cfg: CFG, param_names: list, varargs=False):
         self.var_count = cfg.func.var_count
+        self.description = _describes_level(cfg.func)
         self.param_names = param_names
         self.varargs = varargs
         arguments = 2 if varargs else len(param_names)
@@ -1857,6 +1977,10 @@ def transpile_asm(text: str, kind=None) -> str:
         out += [f"{name} = {fallback}" for name in ignored] + [""]
 
     header = ['local engine = require("@engine")']
+    if "description" in em.helpers:
+        header.append("local TITLE, VERSION, GUID = 0, 1, 2")
+    if "czech" in em.helpers:
+        header.append("local CZECH = 1")
     if "layers" in em.helpers:
         header.append("local BACKGROUND, DEPTH, FOREGROUND = 0, 1, 2")
     if em.stream is not None:

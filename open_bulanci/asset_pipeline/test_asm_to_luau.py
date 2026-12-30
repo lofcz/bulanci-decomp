@@ -33,6 +33,88 @@ def return_int(value):
 
 
 class LuauGeneration(unittest.TestCase):
+    def test_description_fields_are_scoped_to_the_level_descriptor(self):
+        source = """
+fn export#0 @ 0x0:
+    @0x1 SetGlobalVar(1, IntConst(3))
+    @0x2 SetGlobalVar(2, StrConst("FD2F6985-A487-4577-833B-91A797607F74"))
+    @0x3 IfEqual(GetLocalVar(0), IntConst(1), 0x6)
+    @0x4 SetGlobalVar(0, StrConst("Island"))
+    @0x5 Return(IntConst(0))
+    @0x6 SetGlobalVar(0, StrConst("Ostrov"))
+    @0x7 Return(IntConst(0))
+fn export#1 @ 0x10:
+    @0x11 Return(SetGlobalVar(1, GetGlobalVar(2)))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("local TITLE, VERSION, GUID = 0, 1, 2", output)
+        self.assertIn("local CZECH = 1", output)
+        self.assertIn("engine.set_global(VERSION, 3)", output)
+        self.assertIn('if language == CZECH then\n        engine.set_global(TITLE, "Ostrov")', output)
+        self.assertIn("return engine.set_global(1, engine.get_global(2))", output)
+        self.assertNotIn("TITLE", compiler.transpile_asm(source, "help_script"))
+        incomplete = source.replace("SetGlobalVar(1, IntConst(3))", "SetGlobalVar(1, GetLocalVar(0))")
+        self.assertNotIn("TITLE", compiler.transpile_asm(incomplete))
+        reserved = source + "fn @ 0x20  ; TITLE(CZECH)\n    @0x21 Return(GetLocalVar(0))\n"
+        output = compiler.transpile_asm(reserved)
+        self.assertIn("local function TITLE(CZECH)", output)
+        self.assertNotIn("local TITLE", output)
+        self.assertNotIn("local CZECH", output)
+
+    def test_editor_helpers_recover_zone_centers_and_entity_arguments(self):
+        output = compiler.transpile_asm("""
+fn @ 0x10:
+    @0x11 Return(DefineTraceArea(GetLocalVar(0), Sub(GetLocalVar(1), IntConst(8)), Sub(GetLocalVar(2), IntConst(4)), Add(IntConst(8), GetLocalVar(1)), Add(GetLocalVar(2), IntConst(4)), GetLocalVar(3)))
+fn @ 0x20:
+    @0x21 Return(InsertOpponent(GetLocalVar(0), GetLocalVar(1), GetLocalVar(2), GetLocalVar(3)))
+fn @ 0x30:
+    @0x31 Return(CollectionRemove(GetLocalVar(0), GetLocalVar(1), GetLocalVar(2), GetLocalVar(3)))
+fn @ 0x40:
+    @0x41 ShowView(GetLocalVar(0))
+    @0x42 Return(PlayAnim(GetLocalVar(0), GetLocalVar(1)))
+""")
+        self.assertIn("local function defineZone(zoneId, x, y, flags)", output)
+        self.assertIn("signed(x - 8), signed(y - 4), signed(8 + x), signed(y + 4)", output)
+        self.assertIn("local function spawnOpponent(color, hits, speedPercent, weapon)", output)
+        self.assertIn("local function removeItems(collection, index, count, release)", output)
+        self.assertIn("local function playAnimation(animation, looping)", output)
+
+    def test_shared_local_roles_reach_helpers_without_leaking_reused_slots(self):
+        source = """
+fn export#9 @ 0x0:
+  ; varCount=1
+    @0x1 SetLocalVar(0, StrmRead(GetLocalVar(1), IntConst(1)))
+    @0x2 SeekAnim(GetSlot(IntConst(8)), GetLocalVar(0))
+    @0x4 Return(Call(fn@0x10, GetLocalVar(0), IntConst(4)))
+fn @ 0x10:
+    @0x11 IfEqual(GetLocalVar(0), GetLocalVar(1), 0x13)
+    @0x12 Return(IntConst(0))
+    @0x13 Return(PlaySlotSound(IntConst(1), IntConst(8)))
+"""
+        self.assertIn("local function playSound(frame, expectedFrame)", compiler.transpile_asm(source))
+        reused = source.replace("@0x4", "@0x3 SetLocalVar(0, IntConst(2))\n    @0x4")
+        self.assertIn("local function playSound(value, expectedValue)", compiler.transpile_asm(reused))
+        mixed = source.replace("@0x4", "@0x3 Call(fn@0x10, GetLocalVar(1), IntConst(7))\n    @0x4")
+        self.assertIn("local function playSound(value, expectedValue)", compiler.transpile_asm(mixed))
+
+    def test_packet_selection_keeps_the_chosen_slot_and_field_size_distinct(self):
+        source = """
+fn @ 0x0:
+  ; varCount=1
+    @0x1 IfEqual(Rand(IntConst(0), IntConst(1)), IntConst(0), 0x5)
+    @0x2 ShowView(GetSlot(GetLocalVar(1)))
+    @0x3 SetLocalVar(0, GetLocalVar(1))
+    @0x4 Goto(0x7)
+    @0x5 ShowView(GetSlot(GetLocalVar(2)))
+    @0x6 SetLocalVar(0, GetLocalVar(2))
+    @0x7 Return(StrmWrite(GetLocalVar(3), GetLocalVar(0), GetLocalVar(4)))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("local function writeMessage(slot, slot2, stream, byteCount)", output)
+        self.assertIn("return engine.strm_write(stream, selectedSlot, byteCount)", output)
+        mixed = source.replace("ShowView(GetSlot(GetLocalVar(2)))", "ResumeTimer(GetLocalVar(2))")
+        self.assertNotIn("selectedSlot", compiler.transpile_asm(mixed))
+
     def test_helpers_follow_call_dependencies_and_argument_roles(self):
         source = """
 fn export#4 @ 0x0000:
