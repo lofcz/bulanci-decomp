@@ -13,23 +13,18 @@ local TITLE_CARD, MUSIC, SOUNDS = 65624, 65863, 65538
 local FOUNDRY_FLOOR, MOLTEN_STEEL, STEEL_DRUM = 65623, 65780, 65622
 local TRUSS, SUPPORT, CRATES, LAMP = 65621, 65626, 65620, 65625
 local CRANE_TRACK, UNLOAD_MARKER = 65781, 0
+local CRANE_IDLE_MS, CRANE_STEP_MS = 30000, 5000
 local UNLOAD_MS, PIPE_TRAVEL_MS = 10000, 2000
 local OUTLET_MASK, ATTACKER_SHIFT = 0xff, 8
 
-local entrances = {
-    [10] = {direction = UP, outlet = 3},
-    [11] = {direction = UP, outlet = 4},
-    [12] = {direction = DOWN, outlet = 2},
-    [13] = {direction = DOWN, outlet = 0},
-    [14] = {direction = LEFT, outlet = 1},
-}
-
-local outlets = {
-    [0] = {x = 150, y = 29, direction = DOWN},
-    [1] = {x = 592, y = 32, direction = DOWN},
-    [2] = {x = 461, y = 440, direction = UP},
-    [3] = {x = 500, y = 440, direction = UP},
-    [4] = {x = 38, y = 409, direction = RIGHT},
+local TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, LEFT_WALL = 0, 1, 2, 3, 4
+local opposite = {[LEFT] = RIGHT, [RIGHT] = LEFT, [UP] = DOWN, [DOWN] = UP}
+local pipes = {
+    [TOP_LEFT] = {mouth = {136, 17, 168, 27}, x = 150, y = 29, faces = DOWN, outlet = BOTTOM_RIGHT},
+    [TOP_RIGHT] = {mouth = {579, 20, 610, 30}, x = 592, y = 32, faces = DOWN, outlet = LEFT_WALL},
+    [BOTTOM_LEFT] = {mouth = {447, 450, 477, 460}, x = 461, y = 440, faces = UP, outlet = BOTTOM_LEFT},
+    [BOTTOM_RIGHT] = {mouth = {494, 450, 524, 460}, x = 500, y = 440, faces = UP, outlet = TOP_LEFT},
+    [LEFT_WALL] = {mouth = {26, 390, 36, 431}, x = 38, y = 409, faces = RIGHT, outlet = TOP_RIGHT},
 }
 
 local TITLE, VERSION, GUID = 0, 1, 2
@@ -83,11 +78,10 @@ function Initialize()
     block(641, 0, 743, 60)
     block(623, 475, 724, 515)
 
-    block(136, 17, 168, 27, 10)
-    block(579, 20, 610, 30, 11)
-    block(447, 450, 477, 460, 12)
-    block(494, 450, 524, 460, 13)
-    block(26, 390, 36, 431, 14)
+    for id = TOP_LEFT, LEFT_WALL do
+        local mouth = pipes[id].mouth
+        block(mouth[1], mouth[2], mouth[3], mouth[4], FIRST_PIPE + id)
+    end
     block(136, 0, 168, 17)
     block(579, 0, 610, 20)
     block(447, 460, 524, 515)
@@ -124,11 +118,15 @@ local function send(message, shot)
     end
 end
 
-function Start()
+local function scheduleCrane()
     if engine.is_server() ~= 0 then
-        engine.set_timer_delay(CRANE_TIMER, 30000 + engine.rand(0, 6) * 5000)
+        engine.set_timer_delay(CRANE_TIMER, CRANE_IDLE_MS + engine.rand(0, 6) * CRANE_STEP_MS)
         engine.resume_timer(CRANE_TIMER)
     end
+end
+
+function Start()
+    scheduleCrane()
     return 0
 end
 
@@ -143,20 +141,21 @@ end
 
 function ImageNotify(slot, marker)
     if slot == CRANE then
-        if marker ~= UNLOAD_MARKER then
-            return Start()
-        end
-        engine.pause_anim(engine.get_slot(CRANE))
-        if engine.is_server() ~= 0 then
-            engine.set_timer_delay(CRANE_TIMER, UNLOAD_MS)
+        if marker == UNLOAD_MARKER then
+            engine.pause_anim(engine.get_slot(CRANE))
+            if engine.is_server() ~= 0 then
+                engine.set_timer_delay(CRANE_TIMER, UNLOAD_MS)
+            end
+        else
+            scheduleCrane()
         end
     end
     return 0
 end
 
 function Hit(victim, attacker, direction)
-    local pipe = entrances[victim]
-    if pipe and direction == pipe.direction then
+    local pipe = pipes[victim - FIRST_PIPE]
+    if pipe and direction == opposite[pipe.faces] then
         engine.play_slot_sound(IMPACT_SOUND, victim)
         if engine.is_server() ~= 0 then
             local timer = engine.register_timer(NEW_TIMER, PIPE_TRAVEL_MS, TRACK_TIME)
@@ -167,9 +166,9 @@ function Hit(victim, attacker, direction)
 end
 
 local function firePipe(shot)
-    local outlet = outlets[bit32.band(shot, OUTLET_MASK)] or outlets[0]
+    local outlet = pipes[bit32.band(shot, OUTLET_MASK)] or pipes[TOP_LEFT]
     local attacker = bit32.rshift(shot, ATTACKER_SHIFT)
-    engine.fire_shot(outlet.x, outlet.y, outlet.direction, attacker, BULLET)
+    engine.fire_shot(outlet.x, outlet.y, outlet.faces, attacker, BULLET)
     engine.play_slot_sound(SHOT_SOUND, FIRST_PIPE + attacker)
     if engine.is_server() ~= 0 then
         send(FIRE_PIPE, shot)

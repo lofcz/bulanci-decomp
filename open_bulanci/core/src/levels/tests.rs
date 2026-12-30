@@ -343,6 +343,132 @@ fn frame_markers_and_end_notifications_follow_arena_attachment() -> Result<()> {
 }
 
 #[test]
+fn visibility_changes_preserve_animation_clocks_and_marker_ownership() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local function animation(slot)
+                return engine.bind_to_slot(engine.create_anim(0, 0, 1, {65714}), slot)
+            end
+            engine.hide_view(engine.insert_view(animation(10)))
+            engine.insert_view(engine.hide_view(animation(11)))
+            local paused = engine.insert_view(engine.create_anim(0, 0, 1, {65714}))
+            engine.pause_anim(paused)
+            engine.bind_to_slot(engine.hide_view(paused), 12)
+            engine.play_anim(animation(13), 0)
+        end
+        function Reveal()
+            engine.show_view(engine.get_slot(10))
+            engine.show_view(engine.get_slot(12))
+        end
+        function ImageNotify(slot, marker)
+            engine.play_slot_sound(marker, slot)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    state.now_ms = 150;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    for slot in [10, 11, 13] {
+        let view = state.view_at_slot(slot).unwrap();
+        assert!(!view.is_visible());
+        assert_eq!((view.frame, view.playing), (2, true));
+    }
+    assert_eq!(
+        state.effects,
+        [
+            LevelEffect::Sound { index: 0, slot: 10 },
+            LevelEffect::Sound { index: 0, slot: 11 },
+        ]
+    );
+    state.effects.clear();
+    runtime.call(&mut state, &mut sim, "Reveal", &[])?;
+    state.now_ms = 213;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    let revealed = state.view_at_slot(10).unwrap();
+    assert!(revealed.is_visible());
+    assert_eq!(revealed.frame, 3);
+    let paused = state.view_at_slot(12).unwrap();
+    assert!(paused.is_visible());
+    assert_eq!((paused.frame, paused.playing), (0, false));
+    state.now_ms = 710;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    assert_eq!(
+        state.effects,
+        [10, 11].map(|slot| LevelEffect::Sound {
+            index: u16::MAX.into(),
+            slot,
+        })
+    );
+    assert!(state.views.iter().all(|view| !view.playing));
+    state.validate()
+}
+
+#[test]
+fn attaching_a_running_track_notifies_before_resuming_the_same_view() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local view = engine.create_anim(0, 0, 0, {65714})
+            engine.play_anim(engine.bind_to_slot(view, 10), 0)
+        end
+        function Attach()
+            local view = engine.get_slot(10)
+            engine.insert_view(view)
+            assert(engine.is_animation_playing(view) == 1)
+        end
+        function ImageNotify(slot, marker)
+            if marker == 65535 then
+                local view = engine.get_slot(slot)
+                assert(engine.is_animation_playing(view) == 0)
+                engine.bind_to_slot(view, 11)
+            end
+            engine.play_slot_sound(marker, slot)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    state.now_ms = 89;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    runtime.call(&mut state, &mut sim, "Attach", &[])?;
+    assert_eq!(
+        state.effects,
+        [LevelEffect::Sound {
+            index: u16::MAX.into(),
+            slot: 10,
+        }]
+    );
+    state.effects.clear();
+    state.now_ms = 159;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    assert_eq!(state.view_at_slot(11).unwrap().frame, 1);
+    state.now_ms += 1;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    assert_eq!(state.effects, [LevelEffect::Sound { index: 0, slot: 11 }]);
+    state.validate()
+}
+
+#[test]
+fn track_changes_only_preserve_flags_for_the_keep_sentinel() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local view = engine.create_anim(0, 0, 0, {65714, 65732})
+            engine.insert_view(engine.hide_view(view))
+            engine.set_anim(view, 1, -3)
+            assert(engine.is_animation_playing(view) == 1)
+            engine.set_anim(view, 0, -1)
+            assert(engine.is_animation_playing(view) == 1)
+            engine.set_anim(view, 1, -2)
+            assert(engine.is_animation_playing(view) == 0)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    state.validate()
+}
+
+#[test]
 fn seeking_runs_markers_before_later_frame_motion_and_preserves_playback_time() -> Result<()> {
     let script = r#"
         function Initialize()

@@ -80,6 +80,10 @@ impl Program {
                                     };
                                     ("ImageNotify", (i32::from(slot), i32::from(marker)))
                                 }
+                                HostNotification::ResumeAnimation { id, repeat } => {
+                                    host.borrow_mut().resume_animation(id, repeat);
+                                    continue;
+                                }
                                 HostNotification::EnterZone(id, slot) => {
                                     ("EnterZone", (id, i32::from(slot)))
                                 }

@@ -435,7 +435,7 @@ impl LevelRuntime {
         state.stopped = false;
         let now = state.now_ms;
         for view in &mut state.views {
-            view.play_on_show(now);
+            view.play_on_attach(now);
         }
         Ok((runtime, state))
     }
@@ -838,7 +838,7 @@ impl LevelRuntime {
             let mut advances = 0;
             loop {
                 let view = &state.views[index];
-                if !view.playing || !view.is_visible() {
+                if !view.playing {
                     break;
                 }
                 let track = state

@@ -4,6 +4,10 @@ use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
 
 pub(crate) enum HostNotification {
     Image(u32, u16),
+    ResumeAnimation {
+        id: u32,
+        repeat: bool,
+    },
     ContinueSeek {
         id: u32,
         target: usize,
@@ -156,6 +160,25 @@ impl<'a> Host<'a> {
         view.last_frame_ms = now;
     }
 
+    pub(crate) fn resume_animation(&mut self, id: u32, repeat: bool) {
+        if let Some(index) = self.state.view_index(id) {
+            self.play(index, repeat);
+        }
+    }
+
+    fn attach_animation(&mut self, index: usize) {
+        let view = &mut self.state.data.views[index];
+        if view.playing && view.playback_flags & LevelView::PLAY_ON_SHOW != 0 {
+            let id = view.id;
+            let repeat = view.playback_flags & LevelView::REPEAT != 0;
+            self.pause(index);
+            self.notifications
+                .push(HostNotification::ResumeAnimation { id, repeat });
+        } else {
+            view.play_on_attach(self.state.data.now_ms);
+        }
+    }
+
     fn track(&mut self, index: usize, track: usize, flags: i32) -> Result<()> {
         let view = &mut self.state.data.views[index];
         let key = view
@@ -174,11 +197,11 @@ impl<'a> Host<'a> {
         view.track = track;
         view.frame = 0;
         view.next_frame = usize::from(asset.frames.len() > 1);
-        if flags >= 0 {
+        if flags != LevelView::KEEP_FLAGS {
             view.playback_flags = flags as u8;
         }
         if !self.state.data.stopped {
-            view.play_on_show(self.state.data.now_ms);
+            view.play_on_attach(self.state.data.now_ms);
         }
         Ok(())
     }
@@ -276,7 +299,9 @@ impl<'a> Host<'a> {
             });
         }
         view.inserted = false;
-        view.playing = false;
+        if !data.stopped {
+            view.playing = false;
+        }
         view.depth_order = 0;
         self.sync_obstacle(index);
     }
@@ -482,6 +507,7 @@ impl<'a> Host<'a> {
                 }
                 match op {
                     "insert_view" => {
+                        let attach = !view.inserted && !data.stopped;
                         view.layer = data.layer;
                         view.inserted = true;
                         if view.kind != ViewKind::Mine {
@@ -490,8 +516,8 @@ impl<'a> Host<'a> {
                             self.sim.place_mine(view.x, view.y);
                             view.depth_order = self.sim.state.mines.last().unwrap().depth_order;
                         }
-                        if !data.stopped {
-                            view.play_on_show(data.now_ms);
+                        if attach {
+                            self.attach_animation(index);
                         }
                     }
                     "remove_view" => {
@@ -543,17 +569,8 @@ impl<'a> Host<'a> {
                         view.mask = Some(resource);
                     }
                     "set_active" => view.active = int(1)? > 0,
-                    "show_view" => {
-                        let hidden = !view.visible;
-                        view.visible = true;
-                        if hidden && !data.stopped {
-                            view.play_on_show(data.now_ms);
-                        }
-                    }
-                    "hide_view" => {
-                        view.visible = false;
-                        self.pause(index);
-                    }
+                    "show_view" => view.visible = true,
+                    "hide_view" => view.visible = false,
                     "set_anim" => self.track(index, int(1)? as usize, int(2)?)?,
                     "is_animation_playing" => return Ok(Value::Integer(view.playing.into())),
                     "pause_anim" => self.pause(index),

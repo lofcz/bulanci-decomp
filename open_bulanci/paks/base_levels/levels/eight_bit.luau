@@ -15,6 +15,9 @@ local COVER, BLOCKER, TARGET, FALL = 16, 18, 19, 20
 local PEEK_RIGHT, PEEK_DOWN, LOOK_RIGHT, LOOK_DOWN = 0, 1, 2, 3
 local SHOOT_RIGHT, SHOOT_DOWN, DEAD = 4, 5, 10
 local EXPOSE_MARKER, FIRE_MARKER = 0, 1
+local RETRACT_AFTER_LOOK, RETRACT_AFTER_SHOT = 1, 2
+local GUARD_TIMER, GUARD_POLL_MS = 0, 3000
+local GROUND_DEPTH = -120
 local COVER_LIMIT, GUARD_LIMIT = 2, 8
 local HOST, GUARD_MESSAGE, HIT_MESSAGE, TELEPORT_MESSAGE = 1, 1, 2, 3
 local SHOT_SOUND, HURT_SOUND, FALL_SOUND, CRACK_SOUND, BREAK_SOUND = 0, 1, 2, 3, 4
@@ -31,6 +34,27 @@ local portals = {
     {left = 694, top = 377, right = 770, bottom = 440, exits = {0, 1}},
 }
 local LANDING_INSET = 10
+
+local shelter = {
+    left = 191, top = 73, right = 251, bottom = 123,
+    count = INSIDE, flags = INCLUDE_INVISIBLE + INCLUDE_OPPONENTS,
+}
+local guardZones = {
+    shelter,
+    {
+        left = 200, top = 128, right = 243, bottom = 322,
+        count = BELOW, flags = INCLUDE_OPPONENTS, peek = PEEK_DOWN, shoot = SHOOT_DOWN,
+    },
+    {
+        left = 257, top = 80, right = 785, bottom = 116,
+        count = BESIDE, flags = INCLUDE_OPPONENTS, peek = PEEK_RIGHT, shoot = SHOOT_RIGHT,
+    },
+    {
+        left = 200, top = 9, right = 243, bottom = 50,
+        count = ABOVE, flags = INCLUDE_OPPONENTS,
+    },
+}
+local FIRST_GUARD_ZONE = #portals
 
 local breakables = {
     [LEFT_WALL] = {track = 65790, hits = LEFT_WALL_HITS, limit = 9, hitsPerFrame = 3},
@@ -78,15 +102,19 @@ local function block(left, top, right, bottom, slot, hidden)
     engine.insert_view(view)
 end
 
+local function shelterBlock(slot, hidden)
+    block(shelter.left, shelter.top, shelter.right, shelter.bottom, slot, hidden)
+end
+
 local function defineZones()
     local flags = INCLUDE_INVISIBLE + REQUIRE_CONTAINMENT
     for index, zone in ipairs(portals) do
         engine.define_trace_area(index - 1, zone.left, zone.top, zone.right, zone.bottom, flags)
     end
-    engine.define_trace_area(3, 191, 73, 251, 123, INCLUDE_INVISIBLE + INCLUDE_OPPONENTS)
-    engine.define_trace_area(4, 200, 128, 243, 322, INCLUDE_OPPONENTS)
-    engine.define_trace_area(5, 257, 80, 785, 116, INCLUDE_OPPONENTS)
-    engine.define_trace_area(6, 200, 9, 243, 50, INCLUDE_OPPONENTS)
+    for index, zone in ipairs(guardZones) do
+        local id = FIRST_GUARD_ZONE + index - 1
+        engine.define_trace_area(id, zone.left, zone.top, zone.right, zone.bottom, zone.flags)
+    end
 end
 
 function Initialize()
@@ -94,10 +122,9 @@ function Initialize()
     set(UPPER_CRATE_HITS, 0)
     set(LOWER_CRATE_HITS, 0)
     set(COVER_HITS, 0)
-    set(INSIDE, 0)
-    set(BELOW, 0)
-    set(BESIDE, 0)
-    set(ABOVE, 0)
+    for _, zone in ipairs(guardZones) do
+        set(zone.count, 0)
+    end
     set(GUARD_HITS, 0)
     set(TRACK, 0)
     set(NETWORK_STREAM, 0)
@@ -136,9 +163,9 @@ function Initialize()
     block(58, 73, 110, 123, LEFT_WALL + 1)
     block(522, 262, 598, 305, UPPER_CRATE + 1)
     block(533, 390, 609, 429, LOWER_CRATE + 1)
-    block(191, 73, 251, 123, COVER + 1)
-    block(191, 73, 251, 123, BLOCKER, true)
-    block(191, 73, 251, 123, TARGET, true)
+    shelterBlock(COVER + 1)
+    shelterBlock(BLOCKER, true)
+    shelterBlock(TARGET, true)
     if engine.is_server() ~= 0 then
         defineZones()
     end
@@ -148,7 +175,7 @@ end
 
 function Start()
     if engine.is_server() ~= 0 then
-        engine.register_timer(0, 3000, PERIODIC)
+        engine.register_timer(GUARD_TIMER, GUARD_POLL_MS, PERIODIC)
     end
     return 0
 end
@@ -191,7 +218,7 @@ local function guardMarker(marker)
         engine.hide_view(engine.get_slot(BLOCKER))
     elseif shooting and marker == FIRE_MARKER then
         fire(track)
-    elseif marker == (shooting and 2 or 1) then
+    elseif marker == (shooting and RETRACT_AFTER_SHOT or RETRACT_AFTER_LOOK) then
         engine.hide_view(engine.get_slot(TARGET))
         engine.show_view(engine.get_slot(BLOCKER))
     else
@@ -205,13 +232,13 @@ function ImageNotify(slot, marker)
         engine.pause_anim(engine.get_slot(slot))
         if get(prop.hits) == prop.limit then
             engine.remove_view(engine.get_slot(slot + 1), 1)
-            engine.set_order_axis(engine.get_slot(slot), -120)
+            engine.set_order_axis(engine.get_slot(slot), GROUND_DEPTH)
         end
     elseif slot == GUARD then
         guardMarker(marker)
     elseif slot == FALL then
         engine.hide_view(engine.get_slot(BLOCKER))
-        engine.set_order_axis(engine.get_slot(FALL), -120)
+        engine.set_order_axis(engine.get_slot(FALL), GROUND_DEPTH)
     end
     return 0
 end
@@ -340,30 +367,30 @@ local function usePortal(actor, first, second)
     end
 end
 
-local occupants = {[3] = INSIDE, [4] = BELOW, [5] = BESIDE, [6] = ABOVE}
+local function guardZone(zoneId)
+    return guardZones[zoneId - FIRST_GUARD_ZONE + 1]
+end
 
 function EnterZone(zoneId, actorSlot)
     local portal = portals[zoneId + 1]
     if portal then
         usePortal(actorSlot, portal.exits[1], portal.exits[2])
-    else
-        local count = occupants[zoneId]
-        if count then
-            set(count, get(count) + 1)
-            if count == BELOW then
-                reactToActor(PEEK_DOWN, SHOOT_DOWN)
-            elseif count == BESIDE then
-                reactToActor(PEEK_RIGHT, SHOOT_RIGHT)
-            end
+        return 0
+    end
+    local zone = guardZone(zoneId)
+    if zone then
+        set(zone.count, get(zone.count) + 1)
+        if zone.peek ~= nil then
+            reactToActor(zone.peek, zone.shoot)
         end
     end
     return 0
 end
 
 function LeaveZone(zoneId, actorSlot)
-    local count = occupants[zoneId]
-    if count then
-        set(count, get(count) - 1)
+    local zone = guardZone(zoneId)
+    if zone then
+        set(zone.count, get(zone.count) - 1)
     end
     return 0
 end

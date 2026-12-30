@@ -65,6 +65,7 @@ pub struct LevelView {
 }
 
 impl LevelView {
+    pub(super) const KEEP_FLAGS: i32 = -1;
     pub(super) const PLAY_ON_SHOW: u8 = 1;
     pub(super) const REPEAT: u8 = 2;
 
@@ -111,8 +112,8 @@ impl LevelView {
         (linked && self.inserted && self.slot != u8::MAX).then_some(self.slot)
     }
 
-    pub(super) fn play_on_show(&mut self, now_ms: u64) {
-        if self.is_visible() && self.playback_flags & Self::PLAY_ON_SHOW != 0 {
+    pub(super) fn play_on_attach(&mut self, now_ms: u64) {
+        if self.inserted && self.playback_flags & Self::PLAY_ON_SHOW != 0 {
             self.playing = true;
             self.repeat = self.playback_flags & Self::REPEAT != 0;
             self.last_frame_ms = now_ms;
