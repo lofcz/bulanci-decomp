@@ -16,10 +16,10 @@ pub(super) fn select(frame: &Frame, actor: &Actor, style: Style, gap: i32) -> Op
         return Some(Weapon::Shotgun);
     }
     if (180..430).contains(&gap) && !airborne {
-        if threatened && ready(Weapon::Smoke) && special < 45 {
+        if frame.mode != Mode::Competitive && threatened && ready(Weapon::Smoke) && special < 45 {
             return Some(Weapon::Smoke);
         }
-        if special < 16 && ready(Weapon::Flash) {
+        if frame.mode != Mode::Competitive && special < 16 && ready(Weapon::Flash) {
             return Some(Weapon::Flash);
         }
         if special < 36 && ready(Weapon::Explosive) {
@@ -101,7 +101,7 @@ fn estimate(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, style
     ideal + miss
 }
 
-fn ally_at_risk(frame: &Frame, actor: &Actor, aim: Point, weapon: Weapon) -> bool {
+pub(super) fn ally_at_risk(frame: &Frame, actor: &Actor, aim: Point, weapon: Weapon) -> bool {
     if !frame.mode.team_play() {
         return false;
     }

@@ -423,3 +423,85 @@ fn teammates_yield_the_narrow_market_passage_to_each_other() {
         );
     }
 }
+
+#[test]
+fn bots_wait_for_a_clear_throw_and_reject_blocked_trajectories() {
+    fn toss(mut frame: Frame) -> Option<Command> {
+        frame.mode = Mode::Competitive;
+        frame.objectives.bomb.attackers = 1;
+        frame.objectives.bomb.carrier = Some(1);
+        let style = Style {
+            seed: 1,
+            aggression: 85,
+            skill: 90,
+        };
+        let mut mind = Mind {
+            last_known: Some((frame.players[1].pos, 0)),
+            ..Mind::default()
+        };
+        for t in 0..HZ / 2 {
+            frame.tick = t;
+            if let Some(cmd) = mind.throw_grenade(&frame, &frame.players[0], None, style) {
+                if cmd.fire {
+                    assert!(t >= HZ / 6);
+                    return Some(cmd);
+                }
+            }
+        }
+        None
+    }
+    let frame = encounter();
+    let cmd = toss(frame.clone()).expect("unobstructed throw");
+    assert_eq!(cmd.weapon, Some(Weapon::Flash));
+    let eye = aim_at(&frame.players[0]);
+    let lands = super::super::combat::predict_throw(frame.map(), Weapon::Flash, eye, cmd.aim);
+    assert!(within(lands, frame.players[1].pos, 80));
+    let mut unsafe_throw = frame.clone();
+    let mut ally = frame.players[0].clone();
+    ally.id = 2;
+    ally.pos.x = 230;
+    unsafe_throw.players.push(ally);
+    assert!(toss(unsafe_throw).is_none());
+    let mut blocked = frame;
+    blocked.players[0].pos = Point::new(140, 268, 0);
+    blocked.players[1].pos = Point::new(520, 268, 0);
+    assert!(toss(blocked).is_none());
+}
+
+#[test]
+fn teammates_turn_from_visible_flashbangs_and_dodge_imminent_explosives() {
+    let mut frame = encounter();
+    let style = Style {
+        seed: 0,
+        aggression: 42,
+        skill: 83,
+    };
+    frame.ordnance.push(super::super::Projectile {
+        weapon: Weapon::Flash,
+        pos: Point::new(160, 48, 1),
+        expires: HZ / 10,
+        ..Default::default()
+    });
+    let shot = Command {
+        aim: frame.ordnance[0].pos,
+        fire: true,
+        ..Default::default()
+    };
+    let react = |frame: &Frame| {
+        let mut cmd = shot;
+        utility::avoid(frame, &frame.players[0], style, &mut cmd);
+        cmd
+    };
+    let turn = react(&frame);
+    assert!(!turn.fire && turn.aim.x < frame.players[0].pos.x);
+    frame.ordnance[0].weapon = Weapon::Explosive;
+    let run = react(&frame);
+    assert!(run.dash && run.mx < 0);
+    frame.ordnance[0].weapon = Weapon::Flash;
+    frame.ordnance[0].expires = HZ;
+    assert_eq!(react(&frame), shot);
+    frame.ordnance[0].expires = HZ / 10;
+    frame.players[0].pos = Point::new(140, 268, 0);
+    frame.ordnance[0].pos = Point::new(300, 268, 1);
+    assert_eq!(react(&frame), shot);
+}

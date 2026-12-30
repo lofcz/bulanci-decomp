@@ -209,9 +209,66 @@ fn rebound(velocity: Point, hit: Hit) -> Point {
     after
 }
 
+fn resting(map: &super::Map, p: &Projectile) -> bool {
+    p.velocity == Point::default() && map.floor(p.pos) + 1 >= p.pos.z
+}
+
+fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<Hit>) {
+    p.velocity.z -= GRENADE_GRAVITY / 2;
+    let mut delta = integrate(p.velocity, &mut p.remainder);
+    p.velocity.z -= GRENADE_GRAVITY / 2;
+    for _ in 0..MAX_BOUNCES_PER_TICK {
+        if delta == Point::default() {
+            break;
+        }
+        let to = p.pos + delta;
+        let Some(hit) = trace(p.pos, to) else {
+            p.pos = to;
+            break;
+        };
+        p.pos = separate(hit);
+        p.velocity = rebound(p.velocity, hit);
+        p.remainder = Point::default();
+        let remaining = to - hit.pos;
+        let full = dot(delta, delta);
+        delta = scale(
+            p.velocity,
+            dot(remaining, delta).clamp(0, full),
+            full * i64::from(SUBPIXEL),
+        );
+    }
+}
+
+pub(crate) fn predict_throw(map: &super::Map, weapon: Weapon, from: Point, aim: Point) -> Point {
+    let ticks = if weapon == Weapon::Smoke {
+        SMOKE_FUSE
+    } else {
+        GRENADE_FUSE
+    };
+    let mut p = Projectile {
+        pos: from,
+        weapon,
+        velocity: throw_velocity(aim - from, Point::default()),
+        ..Projectile::default()
+    };
+    for _ in 0..ticks {
+        if resting(map, &p) {
+            break;
+        }
+        toss_step(&mut p, |a, b| {
+            map.trace(a, b).map(|surface| Hit {
+                pos: surface.pos,
+                normal: surface.normal,
+                target: Target::Wall,
+            })
+        });
+    }
+    p.pos
+}
+
 impl Combat {
     fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
-        let resting = p.velocity == Point::default() && frame.map().floor(p.pos) + 1 >= p.pos.z;
+        let resting = resting(frame.map(), p);
         if p.expires <= frame.tick
             || (p.weapon == Weapon::Smoke
                 && resting
@@ -223,32 +280,15 @@ impl Combat {
         if resting {
             return true;
         }
-        p.velocity.z -= GRENADE_GRAVITY / 2;
-        let mut delta = integrate(p.velocity, &mut p.remainder);
-        p.velocity.z -= GRENADE_GRAVITY / 2;
-        for _ in 0..MAX_BOUNCES_PER_TICK {
-            if delta == Point::default() {
-                break;
-            }
-            let to = p.pos + delta;
-            let Some(hit) = self.impact(frame, p.owner, p.pos, to, 0) else {
-                p.pos = to;
-                break;
-            };
+
+        let owner = p.owner;
+        toss_step(p, |from, to| {
+            let hit = self.impact(frame, owner, from, to, 0)?;
             if let Target::Light(i) = hit.target {
                 break_light(frame, i);
             }
-            p.pos = separate(hit);
-            p.velocity = rebound(p.velocity, hit);
-            p.remainder = Point::default();
-            let remaining = to - hit.pos;
-            let full = dot(delta, delta);
-            delta = scale(
-                p.velocity,
-                dot(remaining, delta).clamp(0, full),
-                full * i64::from(SUBPIXEL),
-            );
-        }
+            Some(hit)
+        });
         true
     }
 

@@ -501,6 +501,12 @@ fn grenades_bounce_back_from_a_wall_and_cannot_pass_through_a_floor() {
     let mut frame = scene(&[ground(140, 268)]);
     let mut combat = Combat::default();
     let throw = shoot(Weapon::Explosive, Point::new(520, 268, 16));
+    let landing = predict_throw(
+        frame.map(),
+        Weapon::Explosive,
+        aim_at(&frame.players[0]),
+        throw.aim,
+    );
     step(&mut combat, &mut frame, &[throw]);
     let mut turned = false;
     while let Some(grenade) = frame.ordnance.first() {
@@ -511,7 +517,7 @@ fn grenades_bounce_back_from_a_wall_and_cannot_pass_through_a_floor() {
     assert!(turned);
     assert!((1..MAX_HEALTH).contains(&frame.players[0].hp));
     assert!(
-        matches!(frame.events.as_slice(), [Event::Blast {pos,..}, Event::Hit { player:0, victim:0, .. }] if pos.x < 140)
+        matches!(frame.events.as_slice(), [Event::Blast {pos,..}, Event::Hit { player:0, victim:0, .. }] if pos.x < 140 && *pos == landing)
     );
 }
 

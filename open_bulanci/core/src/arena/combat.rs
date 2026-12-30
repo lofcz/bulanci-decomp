@@ -9,6 +9,7 @@ mod spatial;
 mod tests;
 mod trace;
 
+pub(super) use ordnance::predict_throw;
 pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};
 
 pub const SPAWN_AMMO: [u8; 10] = [5, 4, 16, 2, 4, 1, 5, 2, 1, 1];

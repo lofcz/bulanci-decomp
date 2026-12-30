@@ -6,6 +6,7 @@ mod competitive;
 mod perception;
 mod shooting;
 mod tactics;
+mod utility;
 use perception::Contact;
 #[cfg(test)]
 mod tests;
@@ -66,6 +67,8 @@ struct Mind {
     stuck: u8,
     let_pass: Option<(Point, Point, u32)>,
     sweep: competitive::Sweep,
+    lining_up: Option<utility::Throw>,
+    next_throw: u32,
 }
 
 #[derive(Default)]
@@ -277,10 +280,16 @@ impl Mind {
         let style = Style::at(frame, actor);
         let target = self.look(frame, actor, style);
         if should_use(frame, actor) {
+            self.lining_up = None;
             return Command {
                 interact: true,
                 ..Command::default()
             };
+        }
+        if frame.mode == Mode::Competitive {
+            if let Some(toss) = self.throw_grenade(frame, actor, target, style) {
+                return toss;
+            }
         }
         let mut cmd = Command::default();
         let pursue = self
@@ -321,6 +330,9 @@ impl Mind {
             } else if self.retreat.is_none() {
                 cmd.aim = t.pos + EYES;
             }
+        }
+        if frame.mode.team_play() {
+            utility::avoid(frame, actor, style, &mut cmd);
         }
         cmd
     }
