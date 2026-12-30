@@ -9,7 +9,7 @@ use super::{world::Camera, Font};
 use crate::gfx::Canvas;
 use crate::input::Input;
 use ballot::Ballot;
-use bulanci_core::arena::{net, rules::ObjectiveEvent, Event, Frame, VoteCommand, HZ};
+use bulanci_core::arena::{net, rules::ObjectiveEvent, Event, Frame, Mode, Phase, VoteCommand, HZ};
 use radar::Radar;
 use std::collections::VecDeque;
 use widgets::*;
@@ -24,6 +24,11 @@ enum Panel {
     Vote,
 }
 
+const DROP_X: i32 = 576;
+const DROP_Y: i32 = 49;
+const DROP_WIDTH: i32 = 136;
+const DROP_HEIGHT: i32 = 32;
+
 #[derive(Default)]
 pub(super) struct Hud {
     following: Option<(u8, u8)>,
@@ -37,6 +42,7 @@ pub(super) struct Hud {
     hit: Option<(u32, u16, bool)>,
     hurt: Option<u32>,
     capture: bool,
+    drop_requested: bool,
 }
 
 impl Hud {
@@ -62,7 +68,20 @@ impl Hud {
         local
     }
 
+    pub fn dropped(&self) -> bool {
+        self.drop_requested
+    }
+
+    fn drop_button(&self, frame: &Frame, local: u8) -> bool {
+        self.panel == Panel::Play
+            && frame.mode == Mode::Competitive
+            && frame.phase == Phase::Live
+            && frame.objectives.bomb.carrier == Some(local)
+            && frame.player(local).is_some_and(|p| p.alive() && p.visible)
+    }
+
     pub fn dismiss(&mut self) -> bool {
+        self.drop_requested = false;
         let open = self.panel != Panel::Play;
         self.panel = Panel::Play;
         open
@@ -158,6 +177,7 @@ impl Hud {
 
     pub fn update(&mut self, frame: &Frame, local: u8, input: &Input) -> VoteCommand {
         use KeyCode::*;
+        self.drop_requested = false;
         let click = if input.left_pressed && !input.pointer_cancelled {
             let (x, y) = input.pressed_at.unwrap_or(input.mouse);
             Some((x.floor() as i32, y.floor() as i32))
@@ -167,6 +187,15 @@ impl Hud {
         let key = |key| input.just_pressed(key);
         self.capture =
             (self.capture && input.left_down) || (self.panel != Panel::Play && click.is_some());
+        if click.is_some_and(|(x, y)| {
+            (DROP_X..DROP_X + DROP_WIDTH).contains(&x)
+                && (DROP_Y..DROP_Y + DROP_HEIGHT).contains(&y)
+        }) && self.drop_button(frame, local)
+        {
+            self.drop_requested = true;
+            self.capture = true;
+            return VoteCommand::None;
+        }
         let pressed = match click {
             Some((170..=224, 12..=46)) => Some(Panel::Help),
             Some((576..=639, 12..=46)) => Some(Panel::Vote),
@@ -264,6 +293,13 @@ impl Hud {
             Panel::Help => d.player_help(),
             Panel::Vote => self.ballot.draw(&mut d, frame, local, &self.radar),
             Panel::Play => {
+                if self.drop_button(frame, local) {
+                    d.panel(DROP_X, DROP_Y, DROP_WIDTH, DROP_HEIGHT, INK);
+                    d.fill(DROP_X + 6, DROP_Y + 5, 23, 22, GOLD);
+                    let center = DROP_Y + DROP_HEIGHT / 2;
+                    d.center(DROP_X + 17, center, "G", INK);
+                    d.center(DROP_X + 81, center, "Drop bomb", GOLD);
+                }
                 self.radar.draw(&mut d, frame, player, camera);
                 self.feedback(&mut d, frame, player, camera);
                 if let Some(vote) = frame.objectives.vote {

@@ -314,3 +314,60 @@ fn following_a_living_ally_redirects_feedback_without_transferring_the_vote() {
     hud.follow(0, None);
     assert_eq!(hud.pov(&f, 0), 0);
 }
+
+#[test]
+fn carrier_drop_is_a_single_pulse_and_consumes_fire_until_release() {
+    let mut hud = Hud::default();
+    let mut f = match_frame(4);
+    f.objectives.bomb.carrier = Some(0);
+    assert!(hud.drop_button(&f, 0));
+    let mut input = Input::default();
+    input.mouse = (639., 65.);
+    input.button(true);
+    input.mouse = (170., 260.);
+    assert_eq!(hud.update(&f, 0, &input), VoteCommand::None);
+    assert!(hud.dropped() && hud.modal());
+    f.objectives.bomb.carrier = None;
+    input.reset();
+    hud.update(&f, 0, &input);
+    assert!(!hud.dropped() && hud.modal());
+    input.button(false);
+    hud.update(&f, 0, &input);
+    assert!(!hud.dropped() && !hud.modal());
+    f.objectives.bomb.carrier = Some(2);
+    f.players[0].hp = 0;
+    hud.follow(0, Some(2));
+    click(&mut hud, &f, 639., 65.);
+    assert!(!hud.dropped() && !hud.modal());
+}
+
+#[test]
+fn touch_drop_accepts_a_stationary_tap_and_ignores_cancelled_or_covered_buttons() {
+    use crate::{gfx::Rect, input::TouchMode};
+    use winit::event::TouchPhase::*;
+    let mut hud = Hud::default();
+    let mut f = match_frame(4);
+    f.objectives.bomb.carrier = Some(0);
+    let viewport = Rect::viewport(1600, 1200);
+    let mut input = Input::default();
+    input.set_touch_mode(TouchMode::Arena);
+    let tap = (1280., 130.);
+    input.touch(1, Started, tap, viewport);
+    input.touch(1, Cancelled, tap, viewport);
+    hud.update(&f, 0, &input);
+    assert!(!hud.dropped() && !hud.modal());
+    input.reset();
+    input.touch(2, Started, tap, viewport);
+    input.touch(2, Ended, tap, viewport);
+    hud.update(&f, 0, &input);
+    assert!(hud.dropped() && hud.modal());
+    input.reset();
+    hud.update(&f, 0, &input);
+    assert!(!hud.dropped() && !hud.modal());
+    key(&mut hud, &f, Tab);
+    click(&mut hud, &f, 640., 65.);
+    assert!(!hud.dropped());
+    f.phase = Phase::Warmup;
+    click(&mut hud, &f, 640., 65.);
+    assert!(!hud.dropped());
+}
