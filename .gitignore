@@ -112,3 +112,6 @@ vc80.pdb
 /orig/bulanci_insturmented.exe
 /orig/versions/*
 !/orig/versions/bulanci_v1.82.exe
+
+# Private notes
+/docs/security/
