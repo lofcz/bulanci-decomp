@@ -9,6 +9,7 @@ fn training_reproduces_recorded_placements_and_every_change_in_player_bounds() -
     sim.add_player(0, 0, 0, 0);
     sim.start_round(RoundRules::training(), 6592);
     let (mut runtime, mut level) = LevelRuntime::load(65856, 6592, &mut sim)?;
+    assert_eq!(sim.state.rng_state, 0xe0c70452);
     let placements = sim
         .state
         .players

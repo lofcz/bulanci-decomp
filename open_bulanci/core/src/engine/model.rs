@@ -152,6 +152,7 @@ impl RoundRules {
 #[serde(default)]
 pub struct RoundState {
     pub rules: RoundRules,
+    pub cursor_track: u8,
     pub remaining_seconds: u32,
     pub paused: bool,
     pub finished: bool,

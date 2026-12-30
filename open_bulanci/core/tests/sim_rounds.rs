@@ -25,6 +25,27 @@ fn steps(s: &mut EngineSimulation, n: u64) {
 }
 
 #[test]
+fn clock_supports_recorded_frame_intervals_without_losing_fixed_tick_precision() {
+    let mut fixed = game(RoundMode::TimeLimit, 2);
+    let mut recorded = fixed.clone();
+    steps(&mut fixed, 60);
+    for _ in 0..50 {
+        recorded.tick_with_elapsed(&[], 20);
+    }
+    assert_eq!(fixed.elapsed_ms(), 1000);
+    assert_eq!(fixed.elapsed_ms(), recorded.elapsed_ms());
+    assert_eq!(fixed.state.round, recorded.state.round);
+    recorded.set_paused(true);
+    recorded.tick_with_elapsed(&[], 1500);
+    assert_eq!(recorded.elapsed_ms(), 1000);
+    recorded.set_paused(false);
+    recorded.tick_with_elapsed(&[], 999);
+    assert!(!recorded.state.round.finished);
+    recorded.tick_with_elapsed(&[], 1);
+    assert!(recorded.state.round.finished);
+}
+
+#[test]
 fn raw_kills_and_ranking_follow_the_round_mode() {
     for mode in [
         RoundMode::ScoreLimit,
@@ -212,8 +233,12 @@ fn scripted_weapon_and_color_rolls_precede_placement_and_timer_activation() {
         assert_eq!(p.pos, Position::new(99, 194));
         assert_eq!(p.facing_dir, DOWN);
         sim.finish_level_setup();
-        assert_eq!(sim.player(first).unwrap().bot.wander_ms, 2000);
-        assert_eq!(sim.player(second).unwrap().bot.wander_ms, 5000);
+        assert_eq!(sim.state.round.cursor_track, 0);
+        assert_eq!(sim.player(first).unwrap().bot.wander_ms, 5000);
+        assert_eq!(sim.player(second).unwrap().bot.wander_ms, 8000);
+        let after_setup = sim.clone();
+        sim.finish_level_setup();
+        assert_eq!(sim, after_setup);
         sim.begin_level_setup(32, 12);
         assert!(sim.state.players.is_empty());
         assert!(sim.validate().is_err());

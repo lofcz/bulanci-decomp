@@ -50,14 +50,23 @@ pub struct EngineSimulation {
     pub pending_spawn_points: Vec<Position>,
     pub tunables: SimTunables,
     preparing_level: bool,
+    clock_ms: u64,
 }
 
 impl EngineSimulation {
     pub fn tick(&mut self, inputs: &[Option<FrameInputs>]) -> Vec<i32> {
+        let phase = self.state.tick % TICK_RATE;
+        let elapsed = (phase + 1) * 1000 / TICK_RATE - phase * 1000 / TICK_RATE;
+        self.tick_with_elapsed(inputs, elapsed as u32)
+    }
+
+    pub fn tick_with_elapsed(&mut self, inputs: &[Option<FrameInputs>], delta_ms: u32) -> Vec<i32> {
         self.state.events.clear();
         if self.state.round.paused || self.state.round.finished {
             return Vec::new();
         }
+        let before = self.clock_ms;
+        self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;
         self.advance_deaths();
         self.advance_teleports();
@@ -81,7 +90,7 @@ impl EngineSimulation {
         self.advance_mines();
         self.advance_explosions();
         self.advance_bullets();
-        self.check_round();
+        self.check_round(before);
         let mut expired = Vec::new();
         for timer in &mut self.state.timers {
             if timer.remaining_ticks > 0 {

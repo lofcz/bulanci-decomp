@@ -1,4 +1,4 @@
-use super::{EngineSimulation, SimTunables, TICK_RATE};
+use super::{EngineSimulation, SimTunables};
 use crate::{
     GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState, ScriptObstacle,
     Timer, Weapon, WeaponMode, WorldState, RIGHT,
@@ -36,13 +36,14 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.clock_ms = 0;
         self.preparing_level = false;
         self.state = WorldState::default();
         self.pending_spawn_points.clear();
     }
 
     pub fn elapsed_ms(&self) -> u64 {
-        self.state.tick.saturating_mul(1000) / TICK_RATE
+        self.clock_ms
     }
 
     pub fn set_seed(&mut self, seed: u32) {
@@ -212,12 +213,16 @@ impl EngineSimulation {
     }
 
     pub fn finish_level_setup(&mut self) {
+        if !self.preparing_level {
+            return;
+        }
         self.preparing_level = false;
         let rules = self.state.round.rules;
         if rules.weapon_mode == WeaponMode::BasicWeapons && !rules.training {
             self.state.pickups.retain(|p| p.weapon != Weapon::Shotgun);
             self.spawn_pickup(Weapon::Shotgun);
         }
+        self.state.round.cursor_track = self.rand_range(0, 2) as u8;
         for i in 0..self.state.players.len() {
             let p = &self.state.players[i];
             if p.is_alive && p.is_bot() {
@@ -227,6 +232,7 @@ impl EngineSimulation {
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        self.clock_ms = 0;
         self.preparing_level = false;
         let old = std::mem::take(&mut self.state);
         let rules = RoundRules {
@@ -333,7 +339,7 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn check_round(&mut self) {
+    pub(super) fn check_round(&mut self, before_ms: u64) {
         if !self.state.game_started {
             return;
         }
@@ -341,9 +347,13 @@ impl EngineSimulation {
         let players = self.state.players.iter().filter(|p| !p.is_bot());
         match rules.mode {
             RoundMode::TimeLimit => {
-                if self.state.tick.is_multiple_of(TICK_RATE) {
-                    self.state.round.remaining_seconds =
-                        self.state.round.remaining_seconds.saturating_sub(1);
+                let elapsed = self.elapsed_ms() / 1000 - before_ms / 1000;
+                if elapsed > 0 {
+                    self.state.round.remaining_seconds = self
+                        .state
+                        .round
+                        .remaining_seconds
+                        .saturating_sub(elapsed as u32);
                     self.countdown();
                     if self.state.round.remaining_seconds == 0 {
                         self.end_round();
@@ -381,8 +391,10 @@ impl EngineSimulation {
         let valid_rect =
             |r: &MapObstacle| valid_pos(r.origin()) && valid_pos(Position::new(r.x2, r.y2));
         if self.preparing_level
+            || self.clock_ms > u64::MAX / 2
             || world.tick > u64::MAX / 2000
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
+            || world.round.cursor_track >= 3
             || world.players.len() > 15
             || world.bullets.len() > 8192
             || world.mines.len() > 8192
