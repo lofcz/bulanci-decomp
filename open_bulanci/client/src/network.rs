@@ -51,6 +51,7 @@ pub enum NetworkEvent {
     Replay(Replay),
     Chat {
         slot: u8,
+        sender: String,
         text: String,
     },
     Disconnected(String),
@@ -1256,16 +1257,22 @@ impl NetworkClient {
                     self.request_snapshot()?;
                 }
             }
-            Message::ChatLine {
-                slot,
-                sequence,
-                text,
-            } if valid_chat(&text) => {
-                if sequence > self.last_chat {
-                    self.last_chat = sequence;
-                    events.push(NetworkEvent::Chat { slot, text });
+            Message::ChatLine(line)
+                if line.slot < MAX_PLAYERS
+                    && valid_text(&line.sender, MAX_NAME)
+                    && valid_chat(&line.text) =>
+            {
+                if line.sequence > self.last_chat {
+                    self.last_chat = line.sequence;
+                    events.push(NetworkEvent::Chat {
+                        slot: line.slot,
+                        sender: line.sender,
+                        text: line.text,
+                    });
                 }
-                self.send(Message::ChatAck { sequence })?;
+                self.send(Message::ChatAck {
+                    sequence: line.sequence,
+                })?;
             }
             Message::ChatAck { sequence } => {
                 if self

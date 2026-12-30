@@ -86,7 +86,7 @@ impl Player {
                 NetworkEvent::Lobby { players, capacity } => {
                     assert!(players.len() <= capacity as usize);
                 }
-                NetworkEvent::Chat { slot, text } => self.chats.push((slot, text)),
+                NetworkEvent::Chat { slot, text, .. } => self.chats.push((slot, text)),
                 NetworkEvent::Disconnected(reason) => self.closed = Some(reason),
             }
         }
@@ -532,6 +532,58 @@ fn broker_relays_when_direct_transport_is_unavailable() {
 }
 
 #[test]
+fn delayed_lobby_chat_keeps_the_sender_when_seats_are_reassigned() {
+    let config = MatchConfig {
+        capacity: 4,
+        ..Default::default()
+    };
+    let mut host = Player::new(NetworkClient::host(local(), "Host", config).unwrap());
+    let addr = host.client.local_addr().unwrap();
+    let mut first = Player::new(NetworkClient::join(addr, "First").unwrap());
+    wait(|| {
+        host.poll();
+        first.poll();
+        first.client.local_slots() == [1]
+    });
+    let mut observer = NetworkClient::join(addr, "Observer").unwrap();
+    wait(|| {
+        host.poll();
+        first.poll();
+        observer.poll().unwrap();
+        observer.local_slots() == [2]
+    });
+    first.client.send_chat("Ahoj").unwrap();
+    first.client.send_chat("Na shledanou").unwrap();
+    wait(|| {
+        host.poll();
+        first.poll();
+        first.chats.len() == 2
+    });
+    first.client.disconnect();
+    wait(|| {
+        host.poll();
+        host.client.roster().len() == 2
+    });
+    let mut transcript = Vec::new();
+    wait(|| {
+        host.poll();
+        for event in observer.poll().unwrap() {
+            if let NetworkEvent::Chat { sender, text, .. } = event {
+                transcript.push((sender, text));
+            }
+        }
+        observer.local_slots() == [1] && transcript.len() == 2
+    });
+    assert_eq!(
+        transcript,
+        [
+            ("First".to_owned(), "Ahoj".to_owned()),
+            ("First".to_owned(), "Na shledanou".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn lobby_releases_seats_and_rejects_overbooking() {
     let mut host = Player::new(
         NetworkClient::host(
@@ -877,7 +929,7 @@ fn community_game_rejects_mismatches_and_recovers_lost_chunks_frames_and_chat() 
                 } if *count > 1 => 0,
                 Message::Frame(frame) if frame.tick == 2 => 1,
                 Message::Chat { .. } => 2,
-                Message::ChatLine { .. } => 3,
+                Message::ChatLine(_) => 3,
                 Message::ChatAck { .. } => 4,
                 Message::ChunkAck { index: 0, .. } => 5,
                 Message::Inputs(_) => 6,

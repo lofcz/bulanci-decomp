@@ -122,7 +122,7 @@ struct Participant {
     history: Option<Transfer>,
     last_history: Option<Instant>,
     chat_sequence: u32,
-    pending_chat: VecDeque<(u32, u8, String)>,
+    pending_chat: VecDeque<ChatLine>,
     retry_chat: Instant,
     bonus_sequence: u32,
     pause_sequence: u32,
@@ -693,12 +693,17 @@ impl GameHost {
                     {
                         return Ok(());
                     }
-                    self.clients[index].chat_sequence = sequence;
-                    let slot = self.clients[index].slot + local_player;
+                    let client = &mut self.clients[index];
+                    client.chat_sequence = sequence;
                     self.next_chat = self.next_chat.wrapping_add(1);
+                    let line = ChatLine {
+                        sequence: self.next_chat,
+                        slot: client.slot + local_player,
+                        sender: client.players[usize::from(local_player)].name.clone(),
+                        text,
+                    };
                     for peer in &mut self.clients {
-                        peer.pending_chat
-                            .push_back((self.next_chat, slot, text.clone()));
+                        peer.pending_chat.push_back(line.clone());
                     }
                 }
                 self.clients[index].send(&self.socket, now, Message::ChatAck { sequence })?;
@@ -708,7 +713,7 @@ impl GameHost {
                 if client
                     .pending_chat
                     .front()
-                    .is_some_and(|(id, ..)| *id == sequence)
+                    .is_some_and(|line| line.sequence == sequence)
                 {
                     client.pending_chat.pop_front();
                     client.retry_chat = now;
@@ -1055,16 +1060,8 @@ impl GameHost {
                 }
             }
             if now >= client.retry_chat {
-                if let Some(&(sequence, slot, ref text)) = client.pending_chat.front() {
-                    client.send(
-                        &self.socket,
-                        now,
-                        Message::ChatLine {
-                            sequence,
-                            slot,
-                            text: text.clone(),
-                        },
-                    )?;
+                if let Some(line) = client.pending_chat.front() {
+                    client.send(&self.socket, now, Message::ChatLine(line.clone()))?;
                     client.retry_chat = now + RETRY;
                 }
             }

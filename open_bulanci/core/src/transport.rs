@@ -196,6 +196,14 @@ pub enum Packet {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ChatLine {
+    pub sequence: u32,
+    pub slot: u8,
+    pub sender: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Message {
     Probe,
     ProbeAck,
@@ -246,11 +254,7 @@ pub enum Message {
         local_player: u8,
         text: String,
     },
-    ChatLine {
-        slot: u8,
-        sequence: u32,
-        text: String,
-    },
+    ChatLine(ChatLine),
     ChatAck {
         sequence: u32,
     },

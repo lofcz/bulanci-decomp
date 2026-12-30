@@ -567,13 +567,8 @@ impl ClientApp {
                         }
                     }
                 }
-                NetworkEvent::Chat { slot, text } => {
-                    let sender = net
-                        .roster()
-                        .get(usize::from(slot))
-                        .map(|p| p.name.as_str())
-                        .unwrap_or("?");
-                    self.menus.push_chat(sender, text);
+                NetworkEvent::Chat { sender, text, .. } => {
+                    self.menus.push_chat(&sender, text);
                 }
                 NetworkEvent::Disconnected(reason) => {
                     if self.game.session.as_ref().is_some_and(Session::complete) {
