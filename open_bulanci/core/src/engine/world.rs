@@ -50,7 +50,7 @@ impl EngineSimulation {
         self.clock_ms
     }
 
-    pub(super) fn next_depth_order(&mut self) -> i64 {
+    pub(crate) fn next_depth_order(&mut self) -> i64 {
         self.depth_sequence = self.depth_sequence.saturating_add(1);
         self.depth_sequence
     }

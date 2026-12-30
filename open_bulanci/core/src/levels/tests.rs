@@ -36,6 +36,71 @@ fn snapshots_distinguish_source_opacity_from_a_script_override() -> Result<()> {
 }
 
 #[test]
+fn view_order_tracks_insertion_reinsertion_and_movement_through_equal_depth() -> Result<()> {
+    let script = r#"
+        function Initialize(layer)
+            engine.set_insert_mode(layer)
+            local first = engine.create_image(0, 0, 0x10013)
+            local second = engine.create_image(0, 0, 0x10013)
+            engine.set_order_axis(first, 0)
+            engine.set_order_axis(second, 0)
+            engine.bind_to_slot(engine.insert_view(second), 11)
+            engine.bind_to_slot(engine.insert_view(first), 10)
+        end
+        function Reinsert()
+            local view = engine.remove_view(engine.get_slot(11), 0)
+            engine.bind_to_slot(engine.insert_view(view), 11)
+        end
+        function MoveAndReturn(y)
+            local view = engine.get_slot(10)
+            engine.set_position(view, 0, y)
+            engine.set_position(view, 0, 0)
+        end
+    "#;
+    for layer in 0..=2 {
+        let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        runtime.call(&mut state, &mut sim, "Initialize", &[layer])?;
+        assert!(state.views[1].depth_order < state.views[0].depth_order);
+        sim.add_player(0, 0, 40, 40);
+        let player_order = sim.player(0).unwrap().depth_order;
+        runtime.call(&mut state, &mut sim, "Reinsert", &[])?;
+        assert!(state.views[0].depth_order < player_order);
+        assert!(player_order < state.views[1].depth_order);
+        runtime.call(&mut state, &mut sim, "MoveAndReturn", &[1])?;
+        assert_eq!(
+            state.views[0].depth_order > state.views[1].depth_order,
+            layer == 1
+        );
+        runtime.call(&mut state, &mut sim, "MoveAndReturn", &[-1])?;
+        assert!(state.views[0].depth_order < state.views[1].depth_order);
+        let restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+        assert_eq!(restored.views, state.views);
+    }
+    Ok(())
+}
+
+#[test]
+fn animated_view_reaches_an_equal_depth_from_above() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            engine.set_insert_mode(1)
+            local still = engine.create_anim(0, 11, 0, {0x100c4})
+            local walker = engine.create_anim(0, 0, 0, {0x100c4})
+            engine.insert_view(engine.set_order_axis(still, 0))
+            engine.insert_view(engine.set_order_axis(walker, 0))
+            engine.seek_anim(walker, 1)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    runtime.call(&mut state, &mut EngineSimulation::new(), "Initialize", &[])?;
+    let (still, walker) = (&state.views[0], &state.views[1]);
+    assert_eq!(still.depth(), walker.depth());
+    assert!(walker.depth_order < still.depth_order);
+    Ok(())
+}
+
+#[test]
 fn newly_linked_zones_notify_stationary_actors_before_returning() -> Result<()> {
     let script = r#"
         function EnterZone(id, slot)

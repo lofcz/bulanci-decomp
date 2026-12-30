@@ -56,8 +56,7 @@ impl Playfield<'_> {
         texture: &Texture,
         pos: Position,
         rows: std::ops::Range<i32>,
-        layer: u8,
-        depth: i32,
+        (layer, depth, depth_order): (u8, i32, i64),
         opacity: u8,
     ) {
         let x = pos.x;
@@ -74,7 +73,7 @@ impl Playfield<'_> {
         self.pieces.push(Piece {
             layer,
             depth,
-            depth_order: 0,
+            depth_order,
             texture: texture.clone(),
             opacity,
             source: Rect::new((left - x) as f32, (top - y) as f32, width, height),
@@ -83,7 +82,7 @@ impl Playfield<'_> {
     }
 
     fn image(&mut self, texture: &Texture, pos: Position, depth: i32) {
-        self.strip(texture, pos, 0..texture.height() as i32, 1, depth, 255);
+        self.strip(texture, pos, 0..texture.height() as i32, (1, depth, 0), 255);
     }
 
     fn level_view(&mut self, level: Option<&RetailAssets>, view: &LevelView) {
@@ -102,8 +101,7 @@ impl Playfield<'_> {
                 &texture,
                 Position::new(view.x, view.y),
                 0..texture.height() as i32,
-                view.layer,
-                depth,
+                (view.layer, depth, view.depth_order),
                 view.opacity.unwrap_or(u8::MAX),
             );
         }
@@ -111,11 +109,7 @@ impl Playfield<'_> {
 
     fn actors(&mut self, world: &WorldState, locals: &[u8]) {
         for player in &world.players {
-            let first = self.pieces.len();
             self.player(player, locals);
-            for part in &mut self.pieces[first..] {
-                part.depth_order = player.depth_order;
-            }
         }
         for mine in &world.mines {
             let first = self.pieces.len();
@@ -163,7 +157,7 @@ impl Playfield<'_> {
         ) else {
             return;
         };
-        let depth = player.hitbox().y2;
+        let order = (1, player.hitbox().y2, player.depth_order);
         let weapon_id = player.weapon.track(player.facing_dir);
         let Some(weapon) =
             self.assets
@@ -180,16 +174,15 @@ impl Playfield<'_> {
         }
         .clamp(0, height);
         let origin = player.weapon_origin();
-        self.strip(&weapon, origin, 0..split, 1, depth, opacity);
+        self.strip(&weapon, origin, 0..split, order, opacity);
         self.strip(
             &body,
             player.body_origin(),
             0..body.height() as i32,
-            1,
-            depth,
+            order,
             opacity,
         );
-        self.strip(&weapon, origin, split..height, 1, depth, opacity);
+        self.strip(&weapon, origin, split..height, order, opacity);
     }
 
     fn paint(mut self, canvas: &mut Canvas) {
@@ -289,8 +282,11 @@ mod tests {
                 bitmap.extend(value.to_le_bytes());
             }
             bitmap.push(opacity);
+            bitmap.extend(2u32.to_le_bytes());
+            bitmap.push(0);
             bitmap.extend(0u32.to_le_bytes());
-            bitmap.extend([0, pixel]);
+            bitmap.extend(0x00ffffffu32.to_le_bytes());
+            bitmap.push(pixel);
             for field in [90, id, BITMAP] {
                 table.extend(field.to_le_bytes());
             }
@@ -303,17 +299,27 @@ mod tests {
         RetailAssets::from_bytes(&crate::config_blob::compress(&table))
     }
 
+    fn single_pixel_view() -> anyhow::Result<LevelView> {
+        let (_, level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        let mut view = level.views[0].clone();
+        view.width = 1;
+        view.height = 1;
+        view.depth_offset = 0;
+        view.track = 0;
+        view.layer = 0;
+        view.y = 0;
+        view.opacity = None;
+        view.mask = None;
+        Ok(view)
+    }
+
     fn masked_views() -> anyhow::Result<Canvas> {
         const BASE: u32 = 0x10015;
         const LOCAL: u32 = FIRST_LEVEL_RESOURCE;
         let game = indexed_images(&[(BASE, 180, 190)])?;
         let first = indexed_images(&[(LOCAL, 203, 200)])?;
         let second = indexed_images(&[(LOCAL, 120, 255)])?;
-        let (_, level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
-        let mut view = level.views[0].clone();
-        view.track = 0;
-        view.layer = 0;
-        view.y = 0;
+        let mut view = single_pixel_view()?;
         let mut scene = Playfield {
             assets: &game,
             pieces: Vec::new(),
@@ -375,6 +381,49 @@ mod tests {
                 }
             });
             assert_eq!(output.get_pixel(x as u32, 0).0[..3], expected, "pixel {x}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter"]
+    fn overlapping_views_follow_layer_depth_and_insertion_order() -> anyhow::Result<()> {
+        const BLACK: u32 = 0x10013;
+        const WHITE: u32 = 0x10014;
+        let assets = indexed_images(&[(BLACK, 0, 255), (WHITE, 1, 255)])?;
+        let mut scene = Playfield {
+            assets: &assets,
+            pieces: Vec::new(),
+        };
+        let mut view = single_pixel_view()?;
+        let cases = [
+            ((0, 0, 2), (0, 0, 1), Color::BLACK),
+            ((2, 0, 1), (2, 0, 2), Color::WHITE),
+            ((1, 0, 2), (1, 0, 1), Color::BLACK),
+            ((1, 0, -3), (1, 0, 1), Color::WHITE),
+            ((1, 1, 1), (1, 0, 2), Color::BLACK),
+            ((1, 1, 2), (2, 0, 1), Color::WHITE),
+        ];
+        for (x, (black, white, _)) in cases.into_iter().enumerate() {
+            view.x = x as i32;
+            for (resource, (layer, offset, order)) in [(BLACK, black), (WHITE, white)] {
+                view.resources = vec![resource];
+                view.layer = layer;
+                view.depth_offset = offset;
+                view.depth_order = order;
+                scene.level_view(None, &view);
+            }
+        }
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, cases.len() as i32, 1, Color::new(0, 255, 0, 255));
+        scene.paint(&mut canvas);
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        renderer.draw(&canvas)?;
+        let output = renderer.capture()?;
+        for (x, (_, _, color)) in cases.into_iter().enumerate() {
+            let expected = [color.r, color.g, color.b, color.a];
+            assert_eq!(output[(x as u32, 0)].0, expected, "pixel {x}");
         }
         Ok(())
     }

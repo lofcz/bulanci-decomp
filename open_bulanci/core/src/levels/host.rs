@@ -18,6 +18,14 @@ fn invalid(message: &str) -> Error {
     Error::runtime(message)
 }
 
+fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous: i32) {
+    let depth = view.depth();
+    if view.inserted && view.layer == 1 && depth != previous {
+        let order = sim.next_depth_order();
+        view.depth_order = if depth > previous { -order } else { order };
+    }
+}
+
 fn owned_collections(items: &[u32]) -> impl Iterator<Item = i32> + '_ {
     let tail = items.rsplit(|&item| item == 0).next().unwrap_or_default();
     tail.iter().map(|&item| item as i32).filter(|&id| id < 0)
@@ -86,8 +94,10 @@ impl<'a> Host<'a> {
         if view.kind == ViewKind::Animation && asset.frames.is_empty() {
             return Err(invalid("animation has no frames"));
         }
+        let previous = view.depth();
         view.width = asset.width;
         view.height = asset.height;
+        update_depth_order(self.sim, view, previous);
         view.track = track;
         view.frame = 0;
         view.next_frame = usize::from(asset.frames.len() > 1);
@@ -115,8 +125,10 @@ impl<'a> Host<'a> {
         view.frame = view.next_frame;
         view.next_frame = (view.frame + 1) % frames.len();
         view.last_frame_ms = now;
+        let previous = view.depth();
         view.x = view.x.saturating_add(frame.offset.0);
         view.y = view.y.saturating_add(frame.offset.1);
+        update_depth_order(self.sim, view, previous);
         let result = (
             view.slot,
             frame.markers.clone(),
@@ -289,7 +301,9 @@ impl<'a> Host<'a> {
                     "insert_view" => {
                         view.layer = data.layer;
                         view.inserted = true;
-                        if view.kind == ViewKind::Mine {
+                        if view.resource().is_some() {
+                            view.depth_order = self.sim.next_depth_order();
+                        } else if view.kind == ViewKind::Mine {
                             self.sim.place_mine(view.x, view.y);
                         }
                         if !data.stopped {
@@ -298,6 +312,7 @@ impl<'a> Host<'a> {
                     }
                     "remove_view" => {
                         view.inserted = false;
+                        view.depth_order = 0;
                         if view.slot != u8::MAX {
                             data.slots.remove(&view.slot);
                         }
@@ -324,10 +339,16 @@ impl<'a> Host<'a> {
                         view.active = true;
                     }
                     "set_position" => {
+                        let previous = view.depth();
                         view.x = int(1)?;
                         view.y = int(2)?;
+                        update_depth_order(self.sim, view, previous);
                     }
-                    "set_order_axis" => view.depth_offset = int(1)?,
+                    "set_order_axis" => {
+                        let previous = view.depth();
+                        view.depth_offset = int(1)?;
+                        update_depth_order(self.sim, view, previous);
+                    }
                     "resort_depth" => view.layer = 1,
                     "enable_fire_through" => view.fire_through = int(1)? != 0,
                     "set_opacity" => view.opacity = Some(int(1)? as u8),
