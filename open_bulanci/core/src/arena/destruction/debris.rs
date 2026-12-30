@@ -75,6 +75,16 @@ impl Piece {
     }
 }
 
+struct ShardLaunch {
+    id: u32,
+    material: Material,
+    pos: Vector,
+    half: Vector,
+    mass: f32,
+    contact: Vector,
+    impulse: Vector,
+}
+
 struct Shard {
     id: u32,
     body: RigidBodyHandle,
@@ -137,9 +147,14 @@ impl World {
     fn new(frame: &Frame) -> Self {
         let level = frame.level();
         let map = &*level;
-        let mut physics = PhysicsWorld::default();
-        physics.gravity = Vector::new(0., 0., -18.);
-        physics.integration_parameters.dt = 1. / HZ as f32;
+        let mut physics = PhysicsWorld {
+            gravity: Vector::new(0., 0., -18.),
+            integration_parameters: IntegrationParameters {
+                dt: 1. / HZ as f32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
         let floor = block(
             Vector::new(0., 0., -1.),
             meters(Point::new(map.width, map.height, 0)),
@@ -259,7 +274,7 @@ impl World {
         }
     }
 
-    fn shatter(&mut self, frame: &Frame, hit: Impact, id: usize) {
+    fn fracture(&mut self, frame: &Frame, hit: Impact, id: usize, launches: &mut Vec<ShardLaunch>) {
         let map = frame.map();
         let Some(part) = map.parts.get(id) else {
             return;
@@ -269,6 +284,9 @@ impl World {
         }
         if let Some(handle) = self.fixtures[id].take() {
             self.physics.remove_collider(handle);
+        }
+        if launches.len() == MAX_SHARDS {
+            return;
         }
         let bounds = Piece {
             lo: meters(part.min),
@@ -289,7 +307,13 @@ impl World {
         let capacity = usize::from(part.hit_points(map));
         let impact = usize::from(hit.energy).min(capacity);
         let count = 4 + (MAX_SHARDS_PER_BREAK - 4) * impact / capacity;
-        for (i, piece) in bounds.fracture(point, seed, count).into_iter().enumerate() {
+        for (i, piece) in bounds
+            .fracture(point, seed, count)
+            .into_iter()
+            .enumerate()
+            .rev()
+            .take(MAX_SHARDS - launches.len())
+        {
             let id = (id * MAX_SHARDS_PER_BREAK + i) as u32;
             let pos = piece.center();
             let half = (piece.hi - piece.lo) * 0.46;
@@ -304,21 +328,43 @@ impl World {
             let scatter = Vector::new(sample(), sample(), sample());
             let energy = pressure / (1. + point.distance_squared(pos));
             let impulse = (inward * 1.4 + radial + scatter * 0.64 + Vector::Z * 0.85) * energy;
-            if self.shards.len() >= MAX_SHARDS {
-                self.remove_oldest();
-            }
+            let contact = pos + (point - pos + scatter * half * 0.54).clamp(-half, half);
+            launches.push(ShardLaunch {
+                id,
+                pos,
+                half,
+                contact,
+                impulse,
+                material: part.material,
+                mass: mass_per_volume * piece.volume(),
+            });
+        }
+    }
+
+    fn launch(&mut self, tick: u32, launches: Vec<ShardLaunch>) {
+        while self.shards.len() + launches.len() > MAX_SHARDS {
+            self.remove_oldest();
+        }
+        for ShardLaunch {
+            id,
+            material,
+            pos,
+            half,
+            mass,
+            contact,
+            impulse,
+        } in launches.into_iter().rev()
+        {
             let body = RigidBodyBuilder::dynamic()
                 .translation(pos)
                 .angular_damping(0.9)
                 .linear_damping(0.24)
                 .ccd_enabled(true);
             let shape = ColliderBuilder::cuboid(half.x, half.y, half.z);
-            let (handle, _) = self.physics.insert(
-                body,
-                surface(map, part.material, shape).mass(mass_per_volume * piece.volume()),
-            );
+            let (handle, _) = self
+                .physics
+                .insert(body, surface(&self.level, material, shape).mass(mass));
             let body = &mut self.physics.bodies[handle];
-            let contact = pos + (point - pos + scatter * half * 0.54).clamp(-half, half);
             let force = impulse * (body.mass().sqrt() * 0.9);
             let capped = force.clamp_length_max(13. * body.mass());
             body.apply_impulse_at_point(capped, contact, true);
@@ -326,8 +372,8 @@ impl World {
                 id,
                 body: handle,
                 half,
-                material: part.material,
-                born: frame.tick,
+                material,
+                born: tick,
             });
         }
     }
@@ -373,14 +419,18 @@ impl Debris {
             }
         }
 
-        for event in &frame.events {
+        let mut launches = Vec::new();
+        for event in frame.events.iter().rev() {
             if let Event::Impact(hit) = *event {
                 if let Some(id) = hit.part.filter(|_| hit.broken) {
                     self.world
                         .get_or_insert_with(|| Box::new(World::new(frame)))
-                        .shatter(frame, hit, usize::from(id));
+                        .fracture(frame, hit, usize::from(id), &mut launches);
                 }
             }
+        }
+        if let Some(world) = &mut self.world {
+            world.launch(frame.tick, launches);
         }
     }
 

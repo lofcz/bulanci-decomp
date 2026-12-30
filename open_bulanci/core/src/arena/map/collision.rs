@@ -185,6 +185,7 @@ impl Map {
         Terrain::base(self).trace(from, to)
     }
 
+    #[cfg(test)]
     pub(in crate::arena) fn trace_box<const HULL: i32>(
         &self,
         from: Point,
