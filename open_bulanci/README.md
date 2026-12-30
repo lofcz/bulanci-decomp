@@ -4,6 +4,12 @@ Play Bulánci on a shared keyboard, over a LAN or in an online room. The Rust cl
 
 [Build for Android](docs/platforms.md#android) to play with touch controls, join a LAN or use a brokered room. Use Android’s file picker to import `.eap` maps and exchange `.obr` replays with desktop and browser players.
 
+## Play an arena
+
+Press **F4** at the menu, choose **Arény** on a touchscreen or click **Arenas** in the browser. Try a 5v5 bomb round on Castle, capture the flag in the Warehouse, play Team Deathmatch at the Market or survive a 100-player match in the Grove. **Broadcast** opens a camera director, a tactical map and instant replays.
+
+The [arena guide](docs/arenas.md) covers controls, round purchases, voting, servers and replay controls. The [art studio](tools/studio/README.md) builds the rigged sprites and scenery.
+
 ## Play a local match
 
 For a packaged build, keep `bulanci.dat` beside `bulanci_client` and launch the client. Copy any extra `.eap` maps into a `Maps` directory beside the data file. For a source build, run these commands from `open_bulanci` with Rust and the [platform prerequisites](docs/platforms.md) installed.

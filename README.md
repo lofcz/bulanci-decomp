@@ -18,7 +18,9 @@
 
 ## Play the Rust port
 
-[Open Bulánci](open_bulanci/README.md) runs the game on desktop and in the browser. Its wgpu client supports shared keyboards, LAN play, online rooms and match replays. The port uses the original game data and includes [editable Luau scripts for all six built-in levels](open_bulanci/paks/base_levels/levels).
+[Open Bulánci](open_bulanci/README.md) runs on desktop, Android and the web. The Rust port uses the original game data and includes [editable Luau scripts for all six built-in levels](open_bulanci/paks/base_levels/levels). Its wgpu client supports shared keyboards, LAN play, online rooms and match replays.
+
+Open [Arenas](open_bulanci/docs/arenas.md) with **F4** for four new 3D maps, team play, 5v5 rounds, limited lives and 100-player Battle Royale. The observer dashboard can follow the action live or replay a recorded match.
 
 ## Rebuild the game
 

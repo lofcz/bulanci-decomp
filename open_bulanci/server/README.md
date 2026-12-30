@@ -15,6 +15,12 @@ The executable is `target/release/bulanci_server` or `bulanci_server.exe` on Win
 | Broker with a native host | 34569 | 34570 | Hosting player |
 | Broker with a browser host | 34569 | 34570 | Broker process |
 | Native LAN host | 34568 | — | Hosting player |
+| Dedicated arena | 34571 | 34572 | Server process |
+| Native arena host | 34571 | — | Hosting player |
+
+For [arena hosting and cross-play](../docs/arenas.md#host-and-join), use `bulanci_server --arena royale` or `bulanci_server --arena competitive --economy --map castle`. An arena broker uses the same ports and room quota as classic rooms. A dedicated arena can register with it using `--rendezvous ADDRESS:PORT --room CODE`.
+
+The following sections cover the classic game.
 
 ## Dedicated match
 
