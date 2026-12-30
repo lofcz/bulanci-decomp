@@ -111,6 +111,33 @@ fn rejects_broken_archives() {
 }
 
 #[test]
+fn large_level_frames_evict_cold_tiles_and_keep_one_queue_entry_per_texture() -> Result<()> {
+    let mut cache = TextureCache::new(64 * 1024 * 1024);
+    let tile = Texture::from_rgba(64, 64, vec![255; 64 * 64 * 4])?;
+    let key = |id| ImageKey {
+        id,
+        frame: 0,
+        options: SpriteOptions::default(),
+    };
+    for id in 0..4096 {
+        cache.get_or_load(key(id), || Some(tile.clone())).unwrap();
+    }
+    for _ in 0..8192 {
+        cache.get_or_load(key(0), || None).unwrap();
+    }
+    assert_eq!(cache.eviction.len(), cache.entries.len());
+    let background = Texture::from_rgba(800, 515, vec![255; 800 * 515 * 4])?;
+    cache.get_or_load(key(4096), || Some(background)).unwrap();
+    assert!(cache.entries.contains_key(&key(0)));
+    assert!((1..=101).all(|id| !cache.entries.contains_key(&key(id))));
+    assert!(cache.entries.contains_key(&key(102)));
+    assert_eq!(cache.entries.len(), 3996);
+    assert_eq!(cache.eviction.len(), cache.entries.len());
+    assert_eq!(cache.bytes, 3995 * 64 * 64 * 4 + 800 * 515 * 4);
+    Ok(())
+}
+
+#[test]
 fn frame_cache_retains_hot_textures_and_rebuilds_evicted_frames() -> Result<()> {
     let assets = supplied_game()?;
     let track = 0x100c6;

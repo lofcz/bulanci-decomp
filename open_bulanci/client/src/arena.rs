@@ -12,7 +12,8 @@ use bulanci_core::eap::Archive;
 use bulanci_core::levels::{LevelAssets, LevelSource, FIRST_LEVEL_RESOURCE};
 use sprite::{Palette, Sprite};
 use std::cell::{OnceCell, RefCell};
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::path::Path;
 
 pub use cursor::Cursor;
@@ -32,14 +33,14 @@ pub(crate) fn decode_bmp(bytes: &[u8]) -> Result<Texture> {
     Texture::from_rgba(image.width as u32, image.height as u32, rgba)
 }
 
-#[derive(Clone, Copy, Default, Hash, Eq, PartialEq)]
+#[derive(Clone, Copy, Default, Hash, Eq, PartialEq, Ord, PartialOrd)]
 struct SpriteOptions {
     color: Option<u8>,
     mask: Option<u32>,
     override_opacity: bool,
 }
 
-#[derive(Clone, Copy, Hash, Eq, PartialEq)]
+#[derive(Clone, Copy, Hash, Eq, PartialEq, Ord, PartialOrd)]
 struct ImageKey {
     id: u32,
     frame: usize,
@@ -53,6 +54,7 @@ struct CachedTexture {
 
 struct TextureCache {
     entries: HashMap<ImageKey, CachedTexture>,
+    eviction: BinaryHeap<Reverse<(u64, ImageKey)>>,
     byte_limit: usize,
     bytes: usize,
     clock: u64,
@@ -62,6 +64,7 @@ impl TextureCache {
     fn new(byte_limit: usize) -> Self {
         Self {
             entries: HashMap::new(),
+            eviction: BinaryHeap::new(),
             byte_limit,
             bytes: 0,
             clock: 0,
@@ -84,13 +87,16 @@ impl TextureCache {
             return Some(texture);
         }
         while self.bytes + size > self.byte_limit || self.entries.len() >= 4096 {
-            let (&oldest, _) = self
-                .entries
-                .iter()
-                .min_by_key(|(_, entry)| entry.last_used)?;
-            let removed = self.entries.remove(&oldest)?;
+            let Reverse((seen, key)) = self.eviction.pop()?;
+            let last_used = self.entries.get(&key)?.last_used;
+            if seen != last_used {
+                self.eviction.push(Reverse((last_used, key)));
+                continue;
+            }
+            let removed = self.entries.remove(&key)?;
             self.bytes -= removed.texture.0.rgba.len();
         }
+        self.eviction.push(Reverse((self.clock, key)));
         self.entries.insert(
             key,
             CachedTexture {
