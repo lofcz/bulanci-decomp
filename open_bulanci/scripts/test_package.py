@@ -91,11 +91,17 @@ class PackageTests(unittest.TestCase):
             client = f"{contents}/MacOS/bulanci_client"
             assets = f"{contents}/Resources/bulanci.dat"
             metadata = f"{contents}/Info.plist"
+            icon = f"{contents}/Resources/bulanci.icns"
             with zipfile.ZipFile(archive) as bundle:
-                self.assertEqual(set(bundle.namelist()), {client, assets, metadata, "bulanci_server"})
+                self.assertEqual(set(bundle.namelist()), {client, assets, metadata, icon, "bulanci_server"})
                 info = plistlib.loads(bundle.read(metadata))
                 self.assertEqual(info["CFBundleExecutable"], "bulanci_client")
                 self.assertEqual(info["CFBundlePackageType"], "APPL")
+                self.assertEqual(info["CFBundleIconFile"], "bulanci.icns")
+                icons = bundle.read(icon)
+                self.assertEqual(struct.unpack_from(">4sI4sI", icons), (b"icns", len(icons), b"icp5", len(icons) - 8))
+                self.assertEqual(icons[16:], package.ICON.read_bytes())
+                self.assertEqual(struct.unpack_from(">II", icons, 32), (32, 32))
                 self.assertTrue(info["NSLocalNetworkUsageDescription"])
                 self.assertEqual(bundle.read(client), b"bulanci_client")
                 self.assertEqual(bundle.read("bulanci_server"), b"bulanci_server")

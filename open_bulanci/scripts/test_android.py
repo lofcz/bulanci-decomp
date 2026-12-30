@@ -20,6 +20,7 @@ class AndroidPackageTests(unittest.TestCase):
         ns = "{http://schemas.android.com/apk/res/android}"
         self.assertEqual(int(attributes[ns + "minSdkVersion"]), android.MIN_SDK)
         self.assertEqual(int(attributes[ns + "targetSdkVersion"]), android.SDK)
+        self.assertEqual(manifest.find("application").get(ns + "icon"), "@drawable/bulanci")
         activity = manifest.find("application/activity")
         self.assertEqual(activity.find("meta-data").get(ns + "value"), "bulanci_client")
         self.assertEqual(activity.get(ns + "screenOrientation"), "sensorLandscape")
@@ -46,6 +47,7 @@ class AndroidPackageTests(unittest.TestCase):
         path = Path(os.environ["OPEN_BULANCI_APK"])
         with zipfile.ZipFile(path) as apk, path.open("rb") as raw:
             self.assertIsNone(apk.testzip())
+            self.assertEqual(apk.read("res/drawable-mdpi-v4/bulanci.png"), android.package.ICON.read_bytes())
             self.assertEqual(apk.read("assets/bulanci.dat"), android.package.build_data(exe))
             self.assertTrue(apk.read("classes.dex").startswith(b"dex\n"))
             self.assertFalse(any(name.endswith((".exe", ".keystore")) for name in apk.namelist()))

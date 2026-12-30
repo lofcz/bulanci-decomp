@@ -141,6 +141,7 @@ def main():
     for name in ("index.html", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs"):
         shutil.copyfile(WEB / name, output / name)
     shutil.copyfile(PROJECT / "assets/images/bg_start.jpg", output / "bg_start.jpg")
+    shutil.copyfile(PROJECT / "client/resources/bulanci.png", output / "bulanci.png")
     print(f"Browser build ready in {output}")
 
 

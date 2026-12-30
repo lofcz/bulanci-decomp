@@ -12,12 +12,13 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "bulanci_unpack"))
 import bulanci_unpack as unpack
 
+ICON = REPO / "open_bulanci" / "client" / "resources" / "bulanci.png"
 PLAYER_FILE_ID = 65554
 PALETTE_NAME = b"PLAYER.PAL"
 PALETTE_BYTES = 256 * 4
 EGA_PREFIX = struct.pack("<4I", 0, 0xAB, 0xAB00, 0xABAB)
 WEB_FILES = (
-    "index.html", "bg_start.jpg", "bulanci_client.js", "bulanci_client_bg.wasm",
+    "index.html", "bulanci.png", "bg_start.jpg", "bulanci_client.js", "bulanci_client_bg.wasm",
     "wasi.js", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs",
 )
 
@@ -105,6 +106,7 @@ def macos_info():
         "CFBundleDisplayName": "Open Bulánci",
         "CFBundleName": "Open Bulánci",
         "CFBundleExecutable": "bulanci_client",
+        "CFBundleIconFile": "bulanci.icns",
         "CFBundleIdentifier": "org.openbulanci.game",
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundlePackageType": "APPL",
@@ -167,7 +169,10 @@ def main(argv=None):
     if contents:
         info = contents / "Info.plist"
         info.write_bytes(macos_info())
-        outputs.append(info)
+        icon = contents / "Resources" / "bulanci.icns"
+        png = ICON.read_bytes()
+        icon.write_bytes(struct.pack(">4sI4sI", b"icns", 16 + len(png), b"icp5", 8 + len(png)) + png)
+        outputs.extend((info, icon))
         if sys.platform == "darwin":
             subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
             outputs.append(contents / "_CodeSignature" / "CodeResources")

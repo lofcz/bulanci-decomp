@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Open Bulánci"
+        android:icon="@drawable/bulanci"
         android:extractNativeLibs="false"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity

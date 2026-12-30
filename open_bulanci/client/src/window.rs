@@ -206,7 +206,19 @@ impl Desktop {
                 .with_inner_size(PhysicalSize::new(WIDTH, HEIGHT))
                 .with_resizable(true);
             #[cfg(not(target_arch = "wasm32"))]
-            let attr = attr.with_min_inner_size(PhysicalSize::new(WIDTH / 2, HEIGHT / 2));
+            let attr = {
+                let pixels = image::load_from_memory(include_bytes!("../resources/bulanci.png"))?
+                    .into_rgba8();
+                let (width, height) = pixels.dimensions();
+                let icon = winit::window::Icon::from_rgba(pixels.into_raw(), width, height)?;
+                #[cfg(target_os = "windows")]
+                let attr = {
+                    use winit::platform::windows::WindowAttributesExtWindows;
+                    attr.with_taskbar_icon(Some(icon.clone()))
+                };
+                attr.with_window_icon(Some(icon))
+                    .with_min_inner_size(PhysicalSize::new(WIDTH / 2, HEIGHT / 2))
+            };
             #[cfg(target_arch = "wasm32")]
             let attr = {
                 use wasm_bindgen::JsCast;

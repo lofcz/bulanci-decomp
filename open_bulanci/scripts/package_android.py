@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -117,9 +118,16 @@ def build(args, work):
     llvm = toolchain(args.ndk or args.sdk / "ndk" / NDK)
     version = tomllib.loads((ROOT / "client" / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
     apk = work / "package.apk"
+    aapt = executable(tools, "aapt2")
+    resources = work / "res"
+    drawable = resources / "drawable-mdpi"
+    drawable.mkdir(parents=True)
+    shutil.copyfile(package.ICON, drawable / package.ICON.name)
+    compiled = work / "resources.zip"
+    subprocess.run([aapt, "compile", "--no-crunch", "--dir", resources, "-o", compiled], check=True)
     subprocess.run([
-        executable(tools, "aapt2"), "link", "-I", api, "--manifest", ANDROID / "AndroidManifest.xml",
-        "--version-name", version, "-o", apk,
+        aapt, "link", "-I", api, "--manifest", ANDROID / "AndroidManifest.xml",
+        "--version-name", version, "-o", apk, compiled,
     ], check=True)
     data = package.build_data(args.data.read_bytes())
     dex = build_activity(tools, api, work)
