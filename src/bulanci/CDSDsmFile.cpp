@@ -133,6 +133,6 @@ IDSVideoSource::CursorHandle CDSDsmFile::CreateCursor() {
     return reinterpret_cast<CursorHandle>(AcquireHandle(Video));
 }
 
-IDSImage* CDSDsmFile::CreateBoundClone() {
+IDSImage* CDSDsmFile::CreateFrameImage() {
     return new CDSImage(IDSVideoSource::format.dimensions, IDSVideoSource::format.pixelFormat, true);
 }

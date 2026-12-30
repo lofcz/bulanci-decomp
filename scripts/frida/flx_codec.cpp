@@ -157,7 +157,7 @@ namespace {
             source = file;
             IDSStreamable* resource = file;
             resource->Deserialize(stream);
-            image = source->CreateBoundClone();
+            image = source->CreateFrameImage();
             cursor = source->CreateCursor();
             memset(image->pixels.get(), 0x31, image->ComputeBufferSize(false));
             if (original) {

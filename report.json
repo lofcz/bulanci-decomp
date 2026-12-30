@@ -7801,11 +7801,11 @@
           "address": "1584"
         },
         {
-          "name": "?CreateBoundClone@CDSDsmFile@@UAEPAVIDSImage@@XZ",
+          "name": "?CreateFrameImage@CDSDsmFile@@UAEPAVIDSImage@@XZ",
           "size": "122",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual class IDSImage * __thiscall CDSDsmFile::CreateBoundClone(void)",
+            "demangled_name": "public: virtual class IDSImage * __thiscall CDSDsmFile::CreateFrameImage(void)",
             "virtual_address": "4430528"
           },
           "address": "1592"
@@ -8832,11 +8832,11 @@
           "address": "902"
         },
         {
-          "name": "?CreateBoundClone@CDSFlxFile@@UAEPAVIDSImage@@XZ",
+          "name": "?CreateFrameImage@CDSFlxFile@@UAEPAVIDSImage@@XZ",
           "size": "113",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual class IDSImage * __thiscall CDSFlxFile::CreateBoundClone(void)",
+            "demangled_name": "public: virtual class IDSImage * __thiscall CDSFlxFile::CreateFrameImage(void)",
             "virtual_address": "4402144"
           },
           "address": "1016"
@@ -38430,7 +38430,7 @@
           "address": "20487"
         },
         {
-          "name": "__ehhandler$?CreateBoundClone@CDSFlxFile@@UAEPAVIDSImage@@XZ",
+          "name": "__ehhandler$?CreateFrameImage@CDSFlxFile@@UAEPAVIDSImage@@XZ",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -38880,7 +38880,7 @@
           "address": "22754"
         },
         {
-          "name": "__ehhandler$?CreateBoundClone@CDSDsmFile@@UAEPAVIDSImage@@XZ",
+          "name": "__ehhandler$?CreateFrameImage@CDSDsmFile@@UAEPAVIDSImage@@XZ",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {

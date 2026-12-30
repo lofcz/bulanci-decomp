@@ -27,7 +27,7 @@ public:
     virtual void ResetCursor(CursorHandle& cursor, IDSImage* image) = 0;
     virtual void DecodeFrame(CursorHandle& cursor, IDSImage* image) = 0;
     virtual void ReleaseCursor(CursorHandle cursor) = 0;
-    virtual IDSImage* CreateBoundClone() = 0;
+    virtual IDSImage* CreateFrameImage() = 0;
 };
 
 C_ASSERT(sizeof(IDSVideoSource::CursorHandle) == 4);

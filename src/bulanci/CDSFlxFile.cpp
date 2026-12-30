@@ -296,7 +296,7 @@ void CDSFlxFile::CloseStream() {
     }
 }
 
-IDSImage* CDSFlxFile::CreateBoundClone() {
+IDSImage* CDSFlxFile::CreateFrameImage() {
     IDSImage* image = new CDSImage(format.dimensions, format.pixelFormat, true);
     image->colorKey = colorKey;
     return image;

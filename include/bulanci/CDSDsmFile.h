@@ -62,7 +62,7 @@ public:
     Cursor* AcquireHandle(uchar user);
     virtual Handle Open();
     virtual CursorHandle CreateCursor();
-    virtual IDSImage* CreateBoundClone();
+    virtual IDSImage* CreateFrameImage();
 };
 
 C_ASSERT(sizeof(CDSDsmFile) == 0x68);

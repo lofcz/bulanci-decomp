@@ -1784,7 +1784,7 @@
 ;CDSFlxFile::ScalarDeletingDtor;0x432aa0;0x1e;__thiscall;;CDSFlxFile*;CDSFlxFile*;uchar
 ;CDSFlxFile::CDSFlxFile_BindStream;0x432ac0;0x9d;__thiscall;;void;CDSFlxFile*;int*
 ;CDSFlxFile::CDSFlxFile_CloseStream;0x432b60;0x72;__fastcall;;void;CDSFlxFile*
-;CDSFlxFile::CreateBoundClone;0x432be0;0x71;__fastcall;;uchar;CDSFlxFile*
+;CDSFlxFile::CreateFrameImage;0x432be0;0x71;__thiscall;;IDSImage*;CDSFlxFile*
 ;CDSFlxFile::DecodeFrame;0x432c60;0x1f1;__thiscall;;void;CDSFlxFile*;uint*;uchar
 ;CDSMpxPersistFacet::SaveMpxFile;0x432eb0;0x55;__thiscall;;void;CDSMpxPersistFacet*;IDSStream*
 ;CDSMpx::CDSMpx_GetTypeInfo;0x432f10;0x6;__stdcall;;uchar*
@@ -2117,7 +2117,7 @@
 ;_Globals::TM_AdvanceFrame;0x4399b0;0x80;__fastcall;;void;CDSVideoPlayer*
 ;_Globals::TM_SeekToFrame;0x439a30;0x32;__thiscall;;uchar;void*;int
 ;CDSTrackVector::TM_InsertTrackAt;0x439a70;0x4b;__thiscall;;int;CDSTrackVector*;void*;int
-;CDSDsmFile::InitializeChildObject;0x439ac0;0x7a;__fastcall;;uchar;CDSDsmFile*
+;CDSDsmFile::CreateFrameImage;0x439ac0;0x7a;__thiscall;;IDSImage*;CDSDsmFile*
 ;_Globals::BeginCurrentTrackPlayback;0x439b40;0x41;__fastcall;;void;CDSVideoPlayer*
 ;CDSVideoPlayer::CDSVideoPlayer_AdvanceFrameAndPauseIfDone;0x439b90;0x28;__fastcall;;uchar;int
 ;_Globals::TM_ResetTrackListHead;0x439bc0;0xf;__fastcall;;void;CDSVideoPlayer*

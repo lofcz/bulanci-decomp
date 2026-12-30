@@ -38,7 +38,7 @@ public:
     virtual void ResetCursor(CursorHandle& cursor, IDSImage* image);
     static void DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image);
     virtual void ReleaseObject();
-    virtual IDSImage* CreateBoundClone();
+    virtual IDSImage* CreateFrameImage();
     virtual void DecodeFrame(CursorHandle& cursor, IDSImage* image);
 };
 

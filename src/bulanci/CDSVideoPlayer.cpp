@@ -127,7 +127,7 @@ void CDSVideoPlayer::SetCurrentTrack(int track, bool reset) {
     IDSVideoSource* previous = currentTrack >= 0 ? tracks[currentTrack].track : 0;
     IDSVideoSource* selected = tracks[track].track;
     if (!previous || selected->format.NeedsNewFrame(previous->format)) {
-        IDSImage* replacement = selected->CreateBoundClone();
+        IDSImage* replacement = selected->CreateFrameImage();
         if (frame) {
             frame->NotifySubscribersOnTrackSwitch(replacement);
             frame = 0;
