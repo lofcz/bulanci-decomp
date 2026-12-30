@@ -151,6 +151,14 @@ impl Participant {
         let (to, packet) = self.link.packet(now, message);
         send(socket, to, &packet)
     }
+
+    fn close(&self, socket: &UdpSocket, reason: &str) {
+        for (addr, packet) in self.link.departure_packets(Message::Closed(reason.into())) {
+            for _ in 0..3 {
+                let _ = send(socket, addr, &packet);
+            }
+        }
+    }
 }
 
 struct Registration {
@@ -482,14 +490,7 @@ impl GameHost {
 
     fn close_clients(&mut self, reason: &str) {
         for client in self.clients.drain(..) {
-            for (addr, packet) in client
-                .link
-                .departure_packets(Message::Closed(reason.into()))
-            {
-                for _ in 0..3 {
-                    let _ = send(&self.socket, addr, &packet);
-                }
-            }
+            client.close(&self.socket, reason);
         }
         self.authority = None;
         self.replay = None;
@@ -946,7 +947,7 @@ impl GameHost {
                 _ => self.client_message(index, message, now),
             };
         }
-        if round != 0 && !matches!(message, Message::Join) {
+        if round != 0 && !matches!(message, Message::Join | Message::Progress { .. }) {
             return Ok(());
         }
         if !self.pending.contains_key(&ticket)
@@ -992,8 +993,8 @@ impl GameHost {
                     message: Message::ProbeAck(sequence),
                 },
             )?,
-            Message::Join => {
-                let reply = if round == 0 {
+            Message::Join | Message::Progress { .. } => {
+                let reply = if round == 0 && matches!(message, Message::Join) {
                     Message::Challenge(pending.challenge)
                 } else {
                     Message::Closed("Your reservation expired".into())
@@ -1207,7 +1208,10 @@ impl GameHost {
     }
 
     pub fn poll(&mut self) -> io::Result<()> {
-        let now = Instant::now();
+        self.poll_at(Instant::now())
+    }
+
+    fn poll_at(&mut self, now: Instant) -> io::Result<()> {
         self.refresh_registration(now)?;
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
         for _ in 0..256 {
@@ -1246,12 +1250,17 @@ impl GameHost {
             } else {
                 SESSION_TIMEOUT
             };
-            if now.duration_since(client.link.last_seen) >= timeout
-                || client
-                    .transfer
-                    .as_ref()
-                    .is_some_and(|s| now.duration_since(s.progress) >= SESSION_TIMEOUT)
-            {
+            let stalled = client
+                .transfer
+                .as_ref()
+                .is_some_and(|s| now.duration_since(s.progress) >= SESSION_TIMEOUT);
+            if stalled || now.duration_since(client.link.last_seen) >= timeout {
+                let reason = if stalled {
+                    "Game state transfer timed out"
+                } else {
+                    "Connection timed out"
+                };
+                client.close(&self.socket, reason);
                 self.drop_client(index, now)?;
                 continue;
             }
@@ -1412,6 +1421,125 @@ mod tests {
         finish_snapshot(&mut host, 0, completed);
         host.next_tick = Some(completed);
         (host, sockets, predictor)
+    }
+
+    #[test]
+    fn stalled_split_snapshot_releases_both_slots_and_retries_the_close_on_renewal() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let [owner, pair, survivor, replacement, broker] = std::array::from_fn(|_| {
+            let socket = UdpSocket::bind(local).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            socket
+        });
+        let mut host = GameHost::bind(
+            local,
+            "Recovery",
+            MatchConfig {
+                capacity: 4,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let relay = broker.local_addr().unwrap();
+        host.register(relay, "drop").unwrap();
+        let start = Instant::now();
+        let link = |socket: &UdpSocket, broker, at| {
+            Link::new(
+                random_token().unwrap(),
+                Some(socket.local_addr().unwrap()),
+                broker,
+                at,
+            )
+        };
+        let pair_link = link(&pair, Some(relay), start);
+        let ticket = pair_link.ticket;
+        let profiles = |names: &[&str]| names.iter().map(|name| LocalPlayer::new(name)).collect();
+        host.admit(link(&owner, None, start), profiles(&["P1"]), None, start)
+            .unwrap();
+        host.admit(pair_link, profiles(&["P2", "P3"]), None, start)
+            .unwrap();
+        host.admit(link(&survivor, None, start), profiles(&["P4"]), None, start)
+            .unwrap();
+        finish_snapshot(&mut host, 0, start);
+        finish_snapshot(&mut host, 2, start);
+        let canceled = host.clients[1].transfer.as_ref().unwrap().id;
+        let timeout = start + SESSION_TIMEOUT;
+        for participant in &mut host.clients {
+            participant.link.observe(timeout, &Message::Ping(1), false);
+        }
+        host.poll_at(timeout).unwrap();
+        assert!(host.authority().is_none());
+        assert_eq!(host.canceled_through, canceled);
+        assert_eq!(host.clients.len(), 2);
+        assert_eq!(host.clients[1].slot, 1);
+        assert_eq!(host.clients[1].players[0].name, "P4");
+
+        let closed = |socket: &UdpSocket, relayed: bool| {
+            let mut messages = Vec::new();
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            socket.set_nonblocking(true).unwrap();
+            while let Some((n, _)) = receive(socket, &mut bytes).unwrap() {
+                match Packet::decode(&bytes[..n]).unwrap() {
+                    Packet::Direct {
+                        ticket: id,
+                        message: Message::Closed(reason),
+                        ..
+                    } if !relayed && id == ticket => messages.push(reason),
+                    Packet::Relay {
+                        ticket: id,
+                        message: Message::Closed(reason),
+                        ..
+                    } if relayed && id == ticket => messages.push(reason),
+                    _ => {}
+                }
+            }
+            messages
+        };
+        for (socket, relayed) in [(&pair, false), (&broker, true)] {
+            let notices = closed(socket, relayed);
+            assert!(!notices.is_empty());
+            assert!(notices
+                .iter()
+                .all(|text| text.contains("transfer timed out")));
+        }
+        let offer = Packet::Offer {
+            key: host.registration.as_ref().unwrap().key,
+            ticket,
+            peer: None,
+        };
+        host.receive_packet(offer, relay, timeout).unwrap();
+        for round in [0, 1] {
+            host.route(
+                relay,
+                ticket,
+                round,
+                Message::Progress { through: 0 },
+                true,
+                timeout,
+            )
+            .unwrap();
+            assert_eq!(closed(&broker, true), ["Your reservation expired"]);
+        }
+        host.admit(
+            link(&replacement, None, timeout),
+            profiles(&["New A", "New B"]),
+            None,
+            timeout,
+        )
+        .unwrap();
+        assert_eq!(host.clients[2].slot, 2);
+        for index in 0..3 {
+            finish_snapshot(&mut host, index, timeout);
+        }
+        host.advance(timeout).unwrap();
+        host.advance(host.next_tick.unwrap()).unwrap();
+        let first = read_frame(&owner, 0);
+        assert_eq!(first.tick, 1);
+        assert_eq!(first.inputs.len(), 4);
+        assert_eq!(read_frame(&survivor, 0), first);
+        assert_eq!(read_frame(&replacement, 0), first);
     }
 
     #[test]
