@@ -1046,6 +1046,9 @@ impl NetworkClient {
             self.socket = self.socket.reopen(DATAGRAM_LIMIT)?;
             self.reopen_after = now + KEEPALIVE;
         }
+        if let Some(link) = &mut self.link {
+            link.reset_direct_path();
+        }
         self.latency = Latency::default();
         self.begin_recovery(now);
         self.drive(now)
@@ -1680,14 +1683,14 @@ impl NetworkClient {
                 self.next_send = now;
             }
         }
-        if matches!(message, Message::Probe) && !relay {
+        if let (false, Message::Probe(sequence)) = (relay, &message) {
             return send(
                 &self.socket,
                 from,
                 &Packet::Direct {
                     ticket,
                     round,
-                    message: Message::ProbeAck,
+                    message: Message::ProbeAck(*sequence),
                 },
             );
         }

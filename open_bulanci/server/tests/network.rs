@@ -2008,6 +2008,112 @@ fn disabled_and_wrong_gateways_reject_room_creation() {
 }
 
 #[test]
+fn direct_probes_reject_expired_reordered_and_previous_endpoint_replies() {
+    use bulanci_core::transport::{Link, BROKER_PORT, DEFAULT_PORT, KEEPALIVE};
+
+    fn probe(link: &mut Link, time: Instant) -> Message {
+        let (_, packet) = link.probe(time).unwrap();
+        let Packet::Direct {
+            message: Message::Probe(sequence),
+            ..
+        } = packet
+        else {
+            unreachable!()
+        };
+        Message::ProbeAck(sequence)
+    }
+
+    let start = Instant::now();
+    let peer = SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT));
+    let broker = SocketAddr::from((Ipv4Addr::LOCALHOST, BROKER_PORT));
+    let mut link = Link::new(random_token().unwrap(), Some(peer), Some(broker), start);
+    let first = probe(&mut link, start);
+    let fallback = start + Duration::from_secs(2);
+    link.observe(fallback, &first, false);
+    assert_eq!(link.route(fallback), Route::Relay);
+    assert_eq!(link.last_seen, start);
+    let slow = probe(&mut link, fallback);
+    let newer = probe(&mut link, fallback + KEEPALIVE);
+    let reply = fallback + KEEPALIVE * 2;
+    link.observe(reply, &slow, false);
+    assert_eq!(link.route(reply), Route::Direct);
+    link.observe(reply + Duration::from_millis(1), &newer, false);
+    let last_seen = link.last_seen;
+    let pending = probe(&mut link, reply + KEEPALIVE * 2);
+    let outage = reply + KEEPALIVE * 4;
+    link.observe(outage, &pending, false);
+    link.observe(outage, &newer, false);
+    assert_eq!(link.route(outage), Route::Relay);
+    assert_eq!(link.last_seen, last_seen);
+    let old = probe(&mut link, outage);
+    link.update_peer(Some(SocketAddr::from((
+        Ipv4Addr::LOCALHOST,
+        BROKER_PORT + 1,
+    ))));
+    let fresh = probe(&mut link, outage);
+    link.observe(outage, &old, false);
+    link.observe(outage, &fresh, true);
+    assert_eq!(link.packet(outage, Message::Join).0, broker);
+    link.observe(outage, &fresh, false);
+    assert_eq!(link.route(outage), Route::Direct);
+    let older = probe(&mut link, outage + KEEPALIVE);
+    let latest = outage + KEEPALIVE * 2;
+    let newer = probe(&mut link, latest);
+    link.observe(latest, &newer, false);
+    link.observe(latest + Duration::from_millis(1), &older, false);
+    assert_eq!(link.last_seen, latest);
+}
+
+#[test]
+fn a_rebound_guest_relays_until_the_new_direct_path_is_confirmed() {
+    let mut broker = Broker::bind(local()).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut config = MatchConfig {
+        capacity: 3,
+        ..Default::default()
+    };
+    config.rules.limit = 2;
+    let mut host = Player::new(NetworkClient::broker_host(addr, "switch", "Host", config).unwrap());
+    let mut guest = Player::new(
+        NetworkClient::broker_join_local(
+            addr,
+            "switch",
+            &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+        )
+        .unwrap(),
+    );
+    wait(|| {
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        guest.tick() >= 3 && guest.client.route() == Some(Route::Direct)
+    });
+    let relayed = broker.relayed_packets();
+    guest.client.reconnect().unwrap();
+    assert_eq!(guest.client.route(), Some(Route::Relay));
+    let tick = guest.tick() + 12;
+    for seat in [1, 2] {
+        guest.client.submit(input(seat, tick)).unwrap();
+    }
+    wait(|| {
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert!(broker.relayed_packets() > relayed);
+    assert_eq!(guest.client.route(), Some(Route::Direct));
+    assert_eq!(guest.client.local_slots(), [1, 2]);
+    for seat in [1, 2] {
+        assert_eq!(
+            host.frames[tick as usize - 1].inputs[seat as usize],
+            input(seat, tick)
+        );
+    }
+    assert_eq!(host.finish_round(), guest.finish_round());
+}
+
+#[test]
 fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restarting() {
     let mut broker = Broker::bind(local()).unwrap();
     let mut host_gateway = PacketProxy::new(broker.local_addr().unwrap());
@@ -2029,6 +2135,7 @@ fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restar
     let mut stage = 0;
     let mut sent = 0;
     let mut intercepted = 0;
+    let mut old_ack = None;
     wait(|| {
         for gateway in [&mut host_gateway, &mut guest_gateway] {
             gateway.forward(|packet| {
@@ -2046,6 +2153,15 @@ fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restar
                 continue;
             }
             let to = if Some(source) == host_gateway.other {
+                if matches!(
+                    Packet::decode(&bytes[..n]),
+                    Some(Packet::Direct {
+                        message: Message::ProbeAck(_),
+                        ..
+                    })
+                ) {
+                    old_ack = Some(bytes[..n].to_vec());
+                }
                 guest_gateway.other.unwrap()
             } else {
                 assert_eq!(Some(source), guest_gateway.other);
@@ -2064,6 +2180,10 @@ fn active_peers_switch_to_relay_during_a_direct_outage_and_return_without_restar
                 && broker.relayed_packets() > 10
                 && guest.tick() + 1 >= host.tick() =>
             {
+                path.send_to(old_ack.as_ref().unwrap(), guest_gateway.other.unwrap())
+                    .unwrap();
+                guest.poll();
+                assert_eq!(guest.client.route(), Some(Route::Relay));
                 guest.client.send_chat("via relay").unwrap();
                 stage = 2;
             }

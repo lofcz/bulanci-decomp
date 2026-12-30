@@ -4,6 +4,7 @@ use crate::lockstep::{
     SIMULATION_ID,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use std::io;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -208,8 +209,8 @@ pub struct ChatLine {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Message {
-    Probe,
-    ProbeAck,
+    Probe(u32),
+    ProbeAck(u32),
     Join,
     Challenge(Token),
     Accept {
@@ -315,8 +316,8 @@ impl Message {
                 | Self::Detached
                 | Self::ResumeChallenge(_)
                 | Self::Resume { .. }
-                | Self::Probe
-                | Self::ProbeAck
+                | Self::Probe(_)
+                | Self::ProbeAck(_)
         )
     }
 }
@@ -444,9 +445,11 @@ pub struct Link {
     pub peer: Option<SocketAddr>,
     pub broker: Option<SocketAddr>,
     pub last_seen: Instant,
-    opened: Instant,
+    trial_until: Option<Instant>,
     direct_ack: Option<Instant>,
     last_probe: Option<Instant>,
+    probe_sequence: u32,
+    probes: VecDeque<(u32, Instant)>,
 }
 
 impl Link {
@@ -462,9 +465,11 @@ impl Link {
             peer,
             broker,
             last_seen: now,
-            opened: now,
+            trial_until: Some(now + DIRECT_TRIAL),
             direct_ack: None,
             last_probe: None,
+            probe_sequence: 0,
+            probes: VecDeque::new(),
         }
     }
 
@@ -475,7 +480,7 @@ impl Link {
                 .is_some_and(|at| now.saturating_duration_since(at) < DIRECT_TIMEOUT)
         {
             Route::Direct
-        } else if self.peer.is_some() && now.saturating_duration_since(self.opened) < DIRECT_TRIAL {
+        } else if self.peer.is_some() && self.trial_until.is_some_and(|until| now < until) {
             Route::Probing
         } else {
             Route::Relay
@@ -493,16 +498,35 @@ impl Link {
     pub fn update_peer(&mut self, peer: Option<SocketAddr>) {
         if self.peer != peer {
             self.peer = peer;
-            self.last_probe = None;
-            self.direct_ack = None;
+            self.reset_direct_path();
         }
     }
 
+    pub fn reset_direct_path(&mut self) {
+        self.trial_until = None;
+        self.last_probe = None;
+        self.direct_ack = None;
+        self.probes.clear();
+    }
+
     pub fn observe(&mut self, now: Instant, message: &Message, relay: bool) {
-        self.last_seen = now;
-        if !relay && matches!(message, Message::ProbeAck) {
+        if let Message::ProbeAck(sequence) = message {
+            if relay {
+                return;
+            }
+            let Some(index) = self.probes.iter().position(|(id, _)| id == sequence) else {
+                return;
+            };
+            let sent = self.probes[index].1;
+            self.probes.drain(..=index);
+            if now.saturating_duration_since(sent) >= DIRECT_TIMEOUT
+                || (self.route(now) == Route::Relay && self.route(sent) != Route::Relay)
+            {
+                return;
+            }
             self.direct_ack = Some(now);
         }
+        self.last_seen = now;
     }
 
     pub fn probe(&mut self, now: Instant) -> Option<(SocketAddr, Packet)> {
@@ -520,12 +544,16 @@ impl Link {
             return None;
         }
         self.last_probe = Some(now);
+        self.probe_sequence = self.probe_sequence.wrapping_add(1);
+        self.probes
+            .retain(|(_, sent)| now.saturating_duration_since(*sent) < DIRECT_TIMEOUT);
+        self.probes.push_back((self.probe_sequence, now));
         Some((
             peer,
             Packet::Direct {
                 ticket: self.ticket,
                 round: self.round,
-                message: Message::Probe,
+                message: Message::Probe(self.probe_sequence),
             },
         ))
     }

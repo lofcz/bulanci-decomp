@@ -816,14 +816,14 @@ impl GameHost {
             }
             client.detached = matches!(message, Message::Detached);
             client.link.observe(now, &message, relay);
-            if matches!(message, Message::Probe) && !relay {
+            if let (false, Message::Probe(sequence)) = (relay, &message) {
                 return send(
                     &self.socket,
                     from,
                     &Packet::Direct {
                         ticket,
                         round,
-                        message: Message::ProbeAck,
+                        message: Message::ProbeAck(*sequence),
                     },
                 );
             }
@@ -855,13 +855,13 @@ impl GameHost {
         }
         pending.link.observe(now, &message, relay);
         match message {
-            Message::Probe if !relay => send(
+            Message::Probe(sequence) if !relay => send(
                 &self.socket,
                 from,
                 &Packet::Direct {
                     ticket,
                     round,
-                    message: Message::ProbeAck,
+                    message: Message::ProbeAck(sequence),
                 },
             )?,
             Message::Join => {
