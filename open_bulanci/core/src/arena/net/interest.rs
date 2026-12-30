@@ -429,3 +429,91 @@ fn strength(path: super::super::map::Acoustics) -> u8 {
     let band = (path.distance * 4 / path.range) as u8;
     u8::MAX - band * 64
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::{
+        net::{perspective, Peer, Replicator},
+        steps::Surface,
+        Arena, Settings, SOLO,
+    };
+
+    fn crowd() -> Frame {
+        let mut settings = Settings::new(Mode::Lives);
+        settings.seats = MAX_PLAYERS as u8;
+        settings.map = 0;
+        let mut frame = Arena::new(settings).unwrap().frame;
+        frame.tick = 6;
+        for actor in &mut frame.players {
+            actor.spawn(Point::new(80, 260 + 2 * i32::from(actor.id), 0), 0);
+        }
+        frame
+    }
+
+    fn contact(player: u8, surface: Surface) -> Event {
+        Event::Step {
+            player,
+            step: Step {
+                surface,
+                right: player % 2 == 0,
+                light: false,
+            },
+        }
+    }
+
+    #[test]
+    fn hidden_footfalls_do_not_disclose_a_surface_side_identity_or_precise_origin() {
+        let mut frame = crowd();
+        frame.players[0].flash_until = frame.tick + 1;
+        let packets = |f: &Frame| {
+            let mut host = Replicator::default();
+            host.begin_tick(f);
+            host.try_packets(&mut Peer::new(Some(0))).unwrap()
+        };
+        frame.events.push(contact(24, Surface::Stone));
+        let old = packets(&frame);
+        let (screen, sounds) = perspective(&frame, 0);
+        assert!(screen.events.is_empty());
+        assert_eq!(sounds.len(), 1);
+        assert_eq!(sounds[0].kind, SoundKind::Step);
+        assert!(!screen.players[24].visible);
+        frame.events[0] = contact(25, Surface::Metal);
+        assert_eq!(packets(&frame), old);
+        frame.events.push(contact(23, Surface::Wood));
+        assert_eq!(packets(&frame), old);
+        frame.players[25].pos.y += steps::RANGE;
+        frame.events.truncate(1);
+        let (screen, sounds) = perspective(&frame, 0);
+        assert!(screen.events.is_empty() && sounds.is_empty());
+    }
+
+    #[test]
+    fn dense_running_is_bounded_per_listener_and_unfiltered_for_broadcasts() {
+        let mut frame = crowd();
+        frame.events = frame
+            .players
+            .iter()
+            .rev()
+            .map(|p| contact(p.id, Surface::Wood))
+            .collect();
+        let (screen, sounds) = perspective(&frame, 0);
+        assert!(sounds.is_empty());
+        assert_eq!(screen.events.len(), NEAREST_STEPS);
+        for player in 0..NEAREST_STEPS as u8 {
+            assert!(screen.events.contains(&contact(player, Surface::Wood)));
+        }
+        frame.players[0].flash_until = frame.tick + 1;
+        let (screen, sounds) = perspective(&frame, 0);
+        assert_eq!(screen.events, [contact(0, Surface::Wood)]);
+        assert_eq!(sounds.len(), 2);
+        assert!(sounds.iter().all(|s| s.kind == SoundKind::Step));
+        assert_eq!(frame.players[0].team, SOLO);
+        let sample = Sample::new(frame);
+        let mut events = Vec::new();
+        let mut cues = Vec::new();
+        sample.scope(None, None).events(&mut events, &mut cues);
+        assert!(cues.is_empty());
+        assert_eq!(events.len(), MAX_PLAYERS);
+    }
+}
