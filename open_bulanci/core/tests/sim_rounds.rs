@@ -56,6 +56,23 @@ fn raw_kills_and_ranking_follow_the_round_mode() {
 }
 
 #[test]
+fn death_limit_ranks_same_tick_eliminations_without_changing_lives() {
+    let mut sim = game(RoundMode::DeathLimit, 1);
+    sim.add_player(2, 2, 400, 200);
+    for id in [1, 0, 2] {
+        assert!(sim.hit(id, 0, UP));
+    }
+    sim.tick(&[]);
+    let results = sim
+        .standings()
+        .iter()
+        .map(|p| (p.id, p.score, sim.state.round.ranking_score(p)))
+        .collect::<Vec<_>>();
+    assert_eq!(results, [(2, 0, -2), (0, 0, -3), (1, 0, -4)]);
+    assert_eq!(sim.state.round.winner, Some(2));
+}
+
+#[test]
 fn dead_actor_blocks_briefly_and_respawns_when_the_animation_ends() {
     let mut sim = game(RoundMode::TimeLimit, 90);
     assert!(sim.hit(1, 0, DOWN));

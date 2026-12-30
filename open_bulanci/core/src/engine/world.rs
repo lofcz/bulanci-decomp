@@ -4,6 +4,21 @@ use crate::{
     Timer, Weapon, WeaponMode, WorldState, RIGHT,
 };
 
+impl RoundState {
+    pub fn ranking_score(&self, player: &Player) -> i32 {
+        if self.rules.mode == RoundMode::DeathLimit && player.score == 0 {
+            if let Some(order) = self
+                .elimination_order
+                .iter()
+                .position(|&id| id == player.id)
+            {
+                return order as i32 - 4;
+            }
+        }
+        player.score
+    }
+}
+
 impl EngineSimulation {
     pub fn new() -> Self {
         Self::default()
@@ -250,6 +265,17 @@ impl EngineSimulation {
         self.update_scores();
     }
 
+    pub fn standings(&self) -> Vec<&Player> {
+        let mut players = self
+            .state
+            .players
+            .iter()
+            .filter(|p| !p.is_bot())
+            .collect::<Vec<_>>();
+        players.sort_by_key(|p| std::cmp::Reverse(self.state.round.ranking_score(p)));
+        players
+    }
+
     pub fn end_round(&mut self) {
         if self.state.round.finished {
             return;
@@ -257,15 +283,13 @@ impl EngineSimulation {
         self.update_scores();
         self.state.round.finished = true;
         self.state.game_started = false;
-        let mut ranked = self
-            .state
-            .players
-            .iter()
-            .filter(|p| !p.is_bot())
-            .collect::<Vec<_>>();
-        ranked.sort_by_key(|p| std::cmp::Reverse(p.score));
-        let winner = match ranked.as_slice() {
-            [first, second, ..] if first.score == second.score => None,
+        let winner = match self.standings().as_slice() {
+            [first, second, ..]
+                if self.state.round.ranking_score(first)
+                    == self.state.round.ranking_score(second) =>
+            {
+                None
+            }
             [first, ..] => Some(first.id),
             _ => None,
         };

@@ -8,7 +8,7 @@ fn training_matches_the_recorded_seeded_spawn_sequence() -> Result<()> {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 0, 0);
     sim.start_round(RoundRules::training(), 6592);
-    let (_runtime, _) = LevelRuntime::load(65856, 6592, &mut sim)?;
+    let (mut runtime, mut level) = LevelRuntime::load(65856, 6592, &mut sim)?;
     let placements = sim
         .state
         .players
@@ -24,6 +24,25 @@ fn training_matches_the_recorded_seeded_spawn_sequence() -> Result<()> {
             (127, 3, Position::new(114, 461), RIGHT),
         ]
     );
+    let expected = [
+        [737, 22, 801, 84],
+        [744, 22, 805, 84],
+        [747, 22, 807, 84],
+        [747, 23, 807, 85],
+        [747, 20, 810, 82],
+        [747, 22, 811, 84],
+    ];
+    for (frame, bounds) in expected.iter().enumerate() {
+        for _ in 0..if frame == 0 { 1 } else { 3 } {
+            let expired = sim.tick(&[Some(FrameInputs {
+                right: frame < 5,
+                ..Default::default()
+            })]);
+            runtime.tick(&mut level, &mut sim, &expired)?;
+        }
+        let r = sim.player(0).unwrap().bounds();
+        assert_eq!([r.x1, r.y1, r.x2, r.y2], *bounds, "step {frame}");
+    }
     Ok(())
 }
 
