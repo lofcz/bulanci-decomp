@@ -96,7 +96,6 @@ impl EngineSimulation {
         };
         let weapon = self.player(attacker).map(|p| p.weapon);
         let now = self.elapsed_ms();
-        let teleporting = self.state.teleports.iter().any(|t| t.player_id == victim);
         let p = &mut self.state.players[index];
         if !p.is_alive || p.invulnerable {
             return false;
@@ -106,29 +105,17 @@ impl EngineSimulation {
             return false;
         }
         let vampire = p.is_vampire();
-        let death_order = self.next_depth_order();
-        let ghost_order = vampire.then(|| self.next_depth_order());
-        let p = &mut self.state.players[index];
         let flags = if vampire { flags | BLAST } else { flags };
         let (facing, track) = death_track(p.facing_dir, flags & 3, flags & BLAST != 0, vampire);
-        if !teleporting {
-            p.stop_walking();
-        }
-        let turn = !teleporting && p.facing_dir != facing;
-        if turn || (!p.is_bot() && p.weapon != Weapon::Pistol) {
-            p.firing_since_ms = None;
-            p.weapon_frame = 0;
-        }
-        if turn {
-            p.facing_dir = facing;
-        }
         p.hits_remaining = p.max_hits;
         p.deaths = p.deaths.saturating_add(1);
         p.is_alive = false;
         p.fade_started_ms = None;
         p.opacity = 100;
-        p.ammo[1..].fill(0);
-        let release_shotgun = std::mem::take(&mut p.holds_shotgun);
+        let teleporting = !self.face(index, facing, false);
+        let death_order = self.next_depth_order();
+        let ghost_order = vampire.then(|| self.next_depth_order());
+        let p = &mut self.state.players[index];
         let death = Death::new(p, track, now, self.tunables, death_order);
         let rules = self.state.round.rules;
         if !p.is_bot() && rules.mode == RoundMode::DeathLimit && p.deaths as u32 >= rules.limit {
@@ -146,9 +133,12 @@ impl EngineSimulation {
         if teleporting {
             p.stop_walking();
         }
-        if !p.is_bot() {
-            p.weapon = Weapon::Pistol;
+        if !p.is_bot() && p.weapon != Weapon::Pistol {
+            self.replace_weapon(index, Weapon::Pistol);
         }
+        let p = &mut self.state.players[index];
+        p.ammo[1..].fill(0);
+        let release_shotgun = std::mem::take(&mut p.holds_shotgun);
         self.remove_aim_target(victim);
         self.state.teleports.retain(|t| t.player_id != victim);
         self.state.events.push(GameEvent::Death {

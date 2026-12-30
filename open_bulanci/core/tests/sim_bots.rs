@@ -274,6 +274,99 @@ fn a_busy_training_bot_skips_its_periodic_teleport_attempt() {
 }
 
 #[test]
+fn death_turn_ends_a_training_shot_before_respawn_rolls() {
+    let mut firing = EngineSimulation::new();
+    firing.add_player(125, 1, 200, 200);
+    firing.set_seed(1);
+    let mut idle = firing.clone();
+    assert!(idle.rand_range(0, 99) < 40);
+    firing.fire_bullet(125);
+    for sim in [&mut idle, &mut firing] {
+        assert!(sim.hit(125, NO_OWNER, DOWN));
+        let bot = sim.player(125).unwrap();
+        assert_eq!(bot.facing_dir, UP);
+        assert!(bot.firing_since_ms.is_none());
+        assert!(sim.state.teleports.is_empty());
+    }
+    assert_eq!(firing.state.rng_state, idle.state.rng_state);
+    for sim in [&mut idle, &mut firing] {
+        let end = sim.player(125).unwrap().respawn_ms.unwrap();
+        sim.tick_with_elapsed(&[], end as u32);
+        sim.tick(&[]);
+        assert!(sim.player(125).unwrap().is_alive);
+    }
+    let actual = firing.player(125).unwrap();
+    let expected = idle.player(125).unwrap();
+    assert_eq!(actual.pos, expected.pos);
+    assert_eq!(actual.weapon, expected.weapon);
+    assert_eq!(actual.facing_dir, expected.facing_dir);
+    assert_eq!(actual.bot.teleport_ms, expected.bot.teleport_ms);
+    assert_eq!(firing.state.rng_state, idle.state.rng_state);
+}
+
+#[test]
+fn an_unchanged_or_teleporting_death_pose_keeps_the_weapon_clock() {
+    for teleporting in [false, true] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(125, 1, 200, 200);
+        if teleporting {
+            assert!(sim.teleport(125, 550, 100, false));
+        }
+        sim.set_seed(1);
+        sim.fire_bullet(125);
+        assert!(sim.hit(125, NO_OWNER, if teleporting { UP } else { LEFT }));
+        assert_eq!(sim.player(125).unwrap().facing_dir, RIGHT);
+        let pistol = Weapon::Pistol;
+        let end = pistol.frame_ms() * u64::from(pistol.last_frame());
+        sim.tick_with_elapsed(&[], (end - 1) as u32);
+        assert!(sim.player(125).unwrap().firing_since_ms.is_some());
+        assert_eq!(sim.state.rng_state, 1);
+        sim.tick_with_elapsed(&[], 1);
+        assert!(sim.player(125).unwrap().firing_since_ms.is_none());
+        assert_ne!(sim.state.rng_state, 1);
+        assert!(sim.state.teleports.is_empty());
+    }
+}
+
+#[test]
+fn a_roamers_interrupted_shot_rolls_a_wander_without_moving_the_corpse() {
+    for id in [32, 36] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(id, 1, 200, 200);
+        sim.set_seed(1);
+        let mut expected = sim.clone();
+        expected.rand_range(0, 12);
+        expected.rand_range(0, 3);
+        sim.fire_bullet(id);
+        assert!(sim.hit(id, NO_OWNER, UP));
+        let actor = sim.player(id).unwrap();
+        assert!(!actor.is_alive);
+        assert!(!actor.walking);
+        assert_eq!(actor.facing_dir, UP);
+        assert_eq!(sim.state.rng_state, expected.state.rng_state);
+        let corpse = sim.state.deaths[0].pos;
+        sim.tick_with_elapsed(&[], 100);
+        assert_eq!(sim.state.deaths[0].pos, corpse);
+        assert_eq!(sim.state.rng_state, expected.state.rng_state);
+    }
+}
+
+#[test]
+fn a_death_turn_cancels_the_pending_reaction_but_keeps_the_occupied_zone() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(125, 1, 600, 100);
+    sim.set_seed(6592);
+    sim.tick_with_elapsed(&[], 20);
+    assert_eq!(sim.player(125).unwrap().bot.fire_ms, Some(1020));
+    assert!(sim.hit(125, NO_OWNER, UP));
+    let bot = &sim.player(125).unwrap().bot;
+    assert_eq!(bot.active_zone, Some(LEFT));
+    assert_eq!(bot.fire_ms, None);
+    assert_eq!(bot.target_dir, None);
+}
+
+#[test]
 fn a_training_bot_cannot_carry_an_expired_shot_through_a_same_lane_respawn() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);
