@@ -5,7 +5,7 @@ mod source;
 
 use crate::engine::EngineSimulation;
 use crate::luau_vm::Program;
-use crate::{GameEvent, MapObstacle};
+use crate::{FrameInputs, GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
 pub(crate) use host::Host;
 pub use model::*;
@@ -387,37 +387,78 @@ impl LevelRuntime {
         Ok(())
     }
 
+    fn begin_tick(&self, state: &mut LevelState, simulation: &EngineSimulation) -> Result<bool> {
+        ensure!(
+            state.source == self.source,
+            "level state belongs to another program"
+        );
+        state.effects.clear();
+        Ok(!state.stopped && !simulation.state.round.paused)
+    }
+
+    fn dispatch_hit(
+        &self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+        event: GameEvent,
+    ) -> Result<bool> {
+        match event {
+            GameEvent::Hit {
+                victim,
+                attacker,
+                flags,
+            } => {
+                self.hit(state, simulation, victim, attacker, flags)?;
+                Ok(state.view_at_slot(victim).is_some())
+            }
+            GameEvent::HitSuccess { attacker, victim } => {
+                self.hit_success(state, simulation, attacker, victim)?;
+                Ok(true)
+            }
+            _ => Ok(true),
+        }
+    }
+
+    pub fn step(
+        &mut self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+        inputs: &[Option<FrameInputs>],
+        delta_ms: u32,
+    ) -> Result<()> {
+        if !self.begin_tick(state, simulation)? {
+            simulation.tick_with_elapsed(inputs, delta_ms);
+            return Ok(());
+        }
+        simulation.tick_with_hits(inputs, delta_ms, |sim, event| {
+            state.now_ms = sim.elapsed_ms();
+            self.dispatch_hit(state, sim, event)
+        })?;
+        state.now_ms = simulation.elapsed_ms();
+        self.update_scene(state, simulation)
+    }
+
     pub fn tick(
         &mut self,
         state: &mut LevelState,
         simulation: &mut EngineSimulation,
         _expired: &[i32],
     ) -> Result<()> {
-        ensure!(
-            state.source == self.source,
-            "level state belongs to another program"
-        );
-        state.effects.clear();
-        if state.stopped || simulation.state.round.paused {
+        if !self.begin_tick(state, simulation)? {
             return Ok(());
         }
         state.now_ms = simulation.elapsed_ms();
-        let event_count = simulation.state.events.len();
-        for index in 0..event_count {
-            match simulation.state.events[index] {
-                GameEvent::Hit {
-                    victim,
-                    attacker,
-                    flags,
-                } => {
-                    self.hit(state, simulation, victim, attacker, flags)?;
-                }
-                GameEvent::HitSuccess { attacker, victim } => {
-                    self.hit_success(state, simulation, attacker, victim)?;
-                }
-                _ => {}
-            }
+        for index in 0..simulation.state.events.len() {
+            self.dispatch_hit(state, simulation, simulation.state.events[index])?;
         }
+        self.update_scene(state, simulation)
+    }
+
+    fn update_scene(
+        &self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+    ) -> Result<()> {
         self.update_zones(state, simulation)?;
         self.advance_animations(state, simulation)?;
         self.advance_timers(state, simulation)?;

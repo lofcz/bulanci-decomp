@@ -4,7 +4,7 @@ use bulanci_core::levels::{
     GlobalVarValue, LevelAsset, LevelAssets, LevelEffect, LevelRole, LevelRuntime, LevelSource,
     LevelState, ViewKind, STOCK_LEVELS,
 };
-use bulanci_core::{FrameInputs, Position, RoundRules};
+use bulanci_core::{FrameInputs, GameEvent, Position, RoundRules, RIGHT};
 
 fn start(key: u32, role: LevelRole) -> Result<(LevelRuntime, LevelState, EngineSimulation)> {
     let mut sim = EngineSimulation::new();
@@ -22,8 +22,7 @@ fn advance(
     ticks: usize,
 ) -> Result<()> {
     for _ in 0..ticks {
-        let expired = sim.tick(&[]);
-        runtime.tick(state, sim, &expired)?;
+        runtime.step(state, sim, &[], sim.next_tick_ms())?;
     }
     Ok(())
 }
@@ -113,8 +112,7 @@ fn training_rabbit_and_bird_follow_the_recorded_track_sequence() -> Result<()> {
                 shoot: (31..46).contains(&poll) || (62..77).contains(&poll),
                 ..FrameInputs::default()
             };
-            let expired = sim.tick_with_elapsed(&[Some(input)], 16);
-            runtime.tick(&mut level, &mut sim, &expired)?;
+            runtime.step(&mut level, &mut sim, &[Some(input)], 16)?;
         }
         let view = level.view_at_slot(slot).unwrap();
         assert_eq!((view.track, view.frame), (track, frame), "at {time} ms");
@@ -281,6 +279,48 @@ fn guard_shot_carries_its_directional_sprite_into_the_simulation() -> Result<()>
             (resource, w, h)
         );
     }
+    Ok(())
+}
+
+#[test]
+fn a_falling_guard_blocks_the_second_shot_in_the_same_tick() -> Result<()> {
+    let (mut runtime, mut state, mut sim) = start(65859, LevelRole::Host)?;
+    for _ in 0..2 {
+        runtime.hit(&mut state, &mut sim, 17, 0, RIGHT)?;
+        advance(&mut runtime, &mut state, &mut sim, 21)?;
+    }
+    runtime.receive(&mut state, &mut sim, &[1, 4])?;
+    for _ in 0..40 {
+        advance(&mut runtime, &mut state, &mut sim, 1)?;
+        if state.view_at_slot(19).unwrap().is_visible() {
+            break;
+        }
+    }
+    assert!(state.view_at_slot(19).unwrap().is_visible());
+    for _ in 0..7 {
+        runtime.hit(&mut state, &mut sim, 19, 0, RIGHT)?;
+    }
+    for _ in 0..2 {
+        sim.spawn_shot(175, 95, RIGHT, 0, 1);
+    }
+    runtime.step(&mut state, &mut sim, &[], 50)?;
+    let victims = sim
+        .state
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            GameEvent::Hit { victim, .. } => Some(*victim),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(victims, [19, 18]);
+    assert_eq!(state.globals[&13], GlobalVarValue::Integer(8));
+    assert!(!state.view_at_slot(19).unwrap().is_visible());
+    assert!(state.view_at_slot(20).unwrap().playing);
+    advance(&mut runtime, &mut state, &mut sim, 120)?;
+    assert!(!state.view_at_slot(18).unwrap().is_visible());
+    assert!(!state.view_at_slot(20).unwrap().playing);
+    assert_eq!(state.view_at_slot(20).unwrap().depth_offset, -120);
     Ok(())
 }
 

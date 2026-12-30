@@ -44,8 +44,8 @@ fn authored_portals_transport_vampires_and_scripted_opponents() -> Result<()> {
             assert_eq!(effect.player_id, slot);
             assert_eq!(effect.destination, destination);
             for _ in 0..13 {
-                let expired = sim.tick(&[]);
-                runtime.tick(&mut level, &mut sim, &expired)?;
+                let delta_ms = sim.next_tick_ms();
+                runtime.step(&mut level, &mut sim, &[], delta_ms)?;
             }
             let hitbox = sim.player(slot).unwrap().hitbox();
             assert_eq!(Position::new(hitbox.x1, hitbox.y1), destination);
@@ -117,8 +117,7 @@ fn exercise(bytes: &[u8], script: &Description, trace: &Trace) -> Result<()> {
                 engine.teleport(0, zone.bounds.x1, zone.bounds.y1, true);
             }
             for _ in 0..60 {
-                let expired = engine.tick(&[]);
-                vm.tick(state, engine, &expired)?;
+                vm.step(state, engine, &[], engine.next_tick_ms())?;
             }
         }
         ensure!(sim == replay && level == restored, "restored game diverged");

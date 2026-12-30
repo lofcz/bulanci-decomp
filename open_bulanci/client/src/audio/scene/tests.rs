@@ -175,8 +175,7 @@ fn delayed_voice_uses_the_same_clock_as_the_level_animation() {
         [Cue::Music(level.music), sample(Sample::Death, pan)]
     );
     for frame in 1..=7 {
-        let expired = sim.tick_with_elapsed(&[], 16);
-        runtime.tick(&mut level, &mut sim, &expired).unwrap();
+        runtime.step(&mut level, &mut sim, &[], 16).unwrap();
         let cues = scene.schedule(&sim.state, Some(&level), None, |_| 100);
         if frame <= 6 {
             assert!(cues.is_empty(), "at {} ms", level.now_ms);
