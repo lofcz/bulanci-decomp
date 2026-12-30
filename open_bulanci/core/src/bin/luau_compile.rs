@@ -39,7 +39,7 @@ fn main() -> ExitCode {
         }
     };
 
-    let bytecode = match mlua::Compiler::new()
+    let bytecode = match mlua::chunk::Compiler::new()
         .set_optimization_level(2)
         .set_debug_level(debug_level)
         .compile(&src)
