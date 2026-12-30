@@ -151,7 +151,7 @@ impl Output {
             let _ = play(&self.context, &buffer, &self.effects, false, 0);
         }
     }
-    pub fn play_score(&self, pcm: Pcm<'_>, delay_ms: u64) {
+    pub fn play_pcm_track(&self, pcm: Pcm<'_>, delay_ms: u64) {
         self.stop_music();
         if let Ok(buffer) = self.pcm(pcm, 0) {
             self.track.borrow_mut().source =

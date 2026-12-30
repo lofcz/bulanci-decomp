@@ -84,7 +84,7 @@ impl Output {
         sink.append(SamplesBuffer::new(2, pcm.rate, pcm.stereo(pan)));
         self.sounds.borrow_mut().push(sink);
     }
-    pub fn play_score(&self, pcm: Pcm<'_>, delay_ms: u64) {
+    pub fn play_pcm_track(&self, pcm: Pcm<'_>, delay_ms: u64) {
         self.stop_music();
         let Ok(sink) = Sink::try_new(&self.handle) else {
             return;

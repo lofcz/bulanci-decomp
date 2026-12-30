@@ -13,6 +13,17 @@ use samples::Pcm;
 pub use scene::MatchAudio;
 use std::cell::{Cell, RefCell};
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static MASTER_VOLUME: Cell<u8> = const { Cell::new(100) };
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn ob_set_master_volume(percent: u32) {
+    MASTER_VOLUME.with(|volume| volume.set(percent.min(100) as u8));
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AudioFade {
     target_percent: i32,
@@ -53,9 +64,31 @@ fn channel_gain(level: u8, other: u8, volume_percent: i32) -> f32 {
     master * attenuation((10000 + balance) * volume_percent.clamp(0, 100) / 100 - 10000)
 }
 
+#[derive(Debug, PartialEq)]
+struct Gains {
+    music: f32,
+    effects: f32,
+    movie: f32,
+}
+
+fn gains(master: u8, music: u8, effects: u8, background: i32, movie: bool) -> Gains {
+    let scale = f32::from(master) / 100.0;
+    Gains {
+        music: if movie && background <= 70 {
+            0.0
+        } else {
+            scale * channel_gain(music, effects, background)
+        },
+        effects: scale * channel_gain(effects, music, 100),
+        movie: scale * channel_gain(music, effects, 100),
+    }
+}
+
 pub struct AudioManager {
     pause: RefCell<Option<Output>>,
+    movie: RefCell<Option<Output>>,
     output: Output,
+    master: Cell<u8>,
     music: Cell<u8>,
     effects: Cell<u8>,
     fade: Cell<Option<AudioFade>>,
@@ -67,7 +100,9 @@ impl AudioManager {
     pub fn new() -> Option<Self> {
         Some(Self {
             pause: RefCell::new(None),
+            movie: RefCell::new(None),
             output: Output::new()?,
+            master: Cell::new(100),
             music: Cell::new(50),
             effects: Cell::new(50),
             fade: Cell::new(None),
@@ -77,6 +112,12 @@ impl AudioManager {
     }
 
     pub fn update(&self) {
+        #[cfg(target_arch = "wasm32")]
+        MASTER_VOLUME.with(|volume| {
+            if self.master.replace(volume.get()) != volume.get() {
+                self.apply_volumes();
+            }
+        });
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.output.update();
@@ -93,6 +134,9 @@ impl AudioManager {
                 .as_ref()
                 .unwrap_or(&self.output)
                 .set_focused(focused);
+            if let Some(output) = self.movie.borrow().as_ref() {
+                output.set_focused(focused);
+            }
         }
     }
 
@@ -103,11 +147,43 @@ impl AudioManager {
     }
 
     fn apply_volumes(&self) {
-        let music = channel_gain(self.music.get(), self.effects.get(), self.volume.get());
-        let effects = channel_gain(self.effects.get(), self.music.get(), 100);
-        self.output.set_volumes(music, effects);
+        let movie = self.movie.borrow();
+        let volume = gains(
+            self.master.get(),
+            self.music.get(),
+            self.effects.get(),
+            self.volume.get(),
+            movie.is_some(),
+        );
+        self.output.set_volumes(volume.music, volume.effects);
         if let Some(output) = self.pause.borrow().as_ref() {
-            output.set_volumes(music, effects);
+            output.set_volumes(volume.music, volume.effects);
+        }
+        if let Some(output) = movie.as_ref() {
+            output.set_volumes(volume.movie, volume.effects);
+        }
+    }
+
+    pub fn play_movie(&self, samples: &[u8], rate: u32, channels: u16) {
+        self.stop_movie();
+        let Some(pcm) = Pcm::new(samples, channels, 16, rate) else {
+            return;
+        };
+        let Some(output) = self.output.auxiliary() else {
+            return;
+        };
+        output.set_focused(self.focused.get());
+        self.movie.replace(Some(output));
+        self.apply_volumes();
+        if let Some(output) = self.movie.borrow().as_ref() {
+            output.play_pcm_track(pcm, 0);
+        }
+    }
+
+    pub fn stop_movie(&self) {
+        if let Some(output) = self.movie.take() {
+            output.stop_music();
+            self.apply_volumes();
         }
     }
 
@@ -141,6 +217,7 @@ impl AudioManager {
 
     pub fn stop_music(&self) {
         self.fade.set(None);
+        self.stop_movie();
         self.output.stop_music();
         self.resume_match();
     }
@@ -205,6 +282,25 @@ mod tests {
         assert!((channel_gain(30, 70, 100) - 0.316_227_76).abs() < 0.000_001);
         assert_eq!(channel_gain(70, 30, 100), 1.0);
         assert_eq!(channel_gain(0, 50, 100), 0.0);
+    }
+
+    #[test]
+    fn movie_uses_the_music_channel_without_the_menu_fade() {
+        let fading = gains(50, 50, 50, 90, true);
+        assert_eq!((fading.movie, fading.effects), (0.5, 0.5));
+        assert!((fading.music - 0.158_113_88).abs() < 0.000_001);
+        assert_eq!(gains(50, 50, 50, 70, true).music, 0.0);
+        assert!(gains(50, 50, 50, 70, false).music > 0.0);
+        assert_eq!(gains(100, 0, 100, 100, true).movie, 0.0);
+        assert_eq!(gains(100, 100, 0, 100, true).movie, 1.0);
+        assert_eq!(
+            gains(0, 50, 50, 100, true),
+            Gains {
+                music: 0.0,
+                movie: 0.0,
+                effects: 0.0
+            }
+        );
     }
 
     #[test]

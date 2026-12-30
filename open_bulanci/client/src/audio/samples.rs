@@ -18,7 +18,7 @@ fn int(bytes: &[u8], off: usize) -> Option<usize> {
 }
 
 impl<'a> Pcm<'a> {
-    fn new(samples: &'a [u8], channels: u16, bits: u16, rate: u32) -> Option<Self> {
+    pub fn new(samples: &'a [u8], channels: u16, bits: u16, rate: u32) -> Option<Self> {
         if !matches!(channels, 1 | 2)
             || bits != 16
             || !(8000..=192000).contains(&rate)
@@ -130,6 +130,21 @@ mod tests {
         );
         assert!(Pcm::sample(&table, &source, 2).is_none());
         assert!(Pcm::sample(&table, &source[..35], 1).is_none());
+    }
+
+    #[test]
+    fn movie_pcm_preserves_both_stereo_channels_and_the_sample_clock() {
+        let frames: Vec<_> = [0, 64, 0, 192]
+            .into_iter()
+            .cycle()
+            .take(44100 * 4)
+            .collect();
+        let clip = Pcm::new(&frames, 2, 16, 44100).unwrap();
+        assert_eq!(clip.duration_ms(), 1000);
+        assert_eq!(clip.stereo(0)[..4], [0.5, -0.5, 0.5, -0.5]);
+        assert!(Pcm::new(&frames[1..], 2, 16, 44100).is_none());
+        assert!(Pcm::new(&frames, 0, 16, 44100).is_none());
+        assert!(Pcm::new(&frames, 1, 16, 0).is_none());
     }
 
     #[test]

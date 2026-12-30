@@ -151,7 +151,7 @@ impl MatchAudio {
                 }
                 Cue::Score(delay) => {
                     if let Some(pcm) = Pcm::bank(assets, DEFAULT_BANK, Sample::Score as usize) {
-                        audio.output.play_score(pcm, delay);
+                        audio.output.play_pcm_track(pcm, delay);
                     }
                 }
                 Cue::Sample { bank, index, pan } => {
