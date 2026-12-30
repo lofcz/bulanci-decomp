@@ -1,7 +1,7 @@
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::{
-    BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, ShotSprite,
-    Weapon, WeaponMode, DOWN, LEFT, NO_OWNER, RIGHT, UP,
+    BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundMode, RoundRules, ShotKind,
+    ShotSprite, Weapon, WeaponMode, DOWN, LEFT, NO_OWNER, RIGHT, UP,
 };
 
 fn arena() -> EngineSimulation {
@@ -248,6 +248,74 @@ fn each_buckshot_volley_keeps_one_draw_order_as_the_pellets_spread() {
         }
         sim.tick_with_elapsed(&[], 50);
     }
+}
+
+#[test]
+fn delayed_flight_resolves_the_third_step_before_scoring_the_round() {
+    for (owner, mode) in [(0, RoundMode::ScoreLimit), (1, RoundMode::TimeLimit)] {
+        let mut sim = arena();
+        sim.add_player(1, 0, 285, 100);
+        sim.start_round(
+            RoundRules {
+                mode,
+                limit: 1,
+                ..Default::default()
+            },
+            7240,
+        );
+        sim.spawn_shot(150, 100, RIGHT, owner, 1);
+        let mut delayed = sim.clone();
+        sim.tick_with_elapsed(&[], 149);
+        assert!(sim.player(1).unwrap().is_alive);
+        assert_eq!(sim.state.bullets[0].step, 2);
+        assert_eq!(sim.state.bullets[0].next_step_ms, 150);
+        sim.tick_with_elapsed(&[], 1);
+        delayed.tick_with_elapsed(&[], 150);
+        assert_eq!(delayed.state.events, sim.state.events);
+        assert_eq!(delayed.state.players, sim.state.players);
+        assert!(delayed.state.bullets.is_empty());
+        assert_eq!(delayed.state.deaths[0].started_ms, 150);
+        assert_eq!(delayed.player(1).unwrap().deaths, 1);
+        assert_eq!(delayed.player(owner).unwrap().kills, 1);
+        if owner == 0 {
+            assert_eq!(delayed.state.round.winner, Some(0));
+        } else {
+            assert_eq!(delayed.player(1).unwrap().score, 0);
+            assert!(!delayed.state.round.finished);
+        }
+    }
+}
+
+#[test]
+fn delayed_buckshot_resolves_all_pellets_before_the_next_flight_step() {
+    let mut sim = arena();
+    sim.set_script_obstacle(1, 20, Some(Position::new(220, 90).rect(1, 1)), false);
+    sim.set_script_obstacle(2, 21, Some(Position::new(175, 109).rect(1, 1)), false);
+    sim.spawn_shot(150, 100, RIGHT, 0, 2);
+    let mut contacts = Vec::new();
+    sim.tick_with_hits(&[], 150, |sim, event| {
+        if let GameEvent::Hit { victim, .. } = event {
+            contacts.push(victim);
+            if victim == 21 {
+                sim.set_script_obstacle(1, 20, None, false);
+                sim.spawn_shot(50, 300, RIGHT, NO_OWNER, 1);
+            }
+        }
+        Ok::<_, ()>(true)
+    })
+    .unwrap();
+    assert_eq!(contacts, [21]);
+    let shots = &sim.state.bullets;
+    assert_eq!(shots.len(), 5);
+    for (pellet, shot) in shots[..4].iter().enumerate() {
+        assert_eq!(shot.pellet as usize, pellet);
+        assert_eq!(shot.step, 3);
+        assert_eq!(shot.pos.x, 270);
+        assert_eq!(shot.depth_order, shots[0].depth_order);
+    }
+    assert_eq!(shots[4].step, 0);
+    assert_eq!(shots[4].pos, Position::new(50, 300));
+    assert!(shots.iter().all(|shot| shot.next_step_ms == 200));
 }
 
 #[test]

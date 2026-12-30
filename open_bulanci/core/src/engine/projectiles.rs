@@ -5,6 +5,7 @@ use crate::{
 };
 
 impl Bullet {
+    const FLIGHT_STEP_MS: u64 = 50;
     const PELLET_COUNT: u8 = 5;
     const SPREAD_STEP: i32 = 5;
 
@@ -42,7 +43,7 @@ impl Bullet {
             }
         }
         self.step += 1;
-        self.next_step_ms += 50;
+        self.next_step_ms += Self::FLIGHT_STEP_MS;
     }
 }
 
@@ -156,7 +157,7 @@ impl EngineSimulation {
             facing_dir: dir,
             kind,
             sprite,
-            next_step_ms: self.elapsed_ms() + 50,
+            next_step_ms: self.elapsed_ms() + Bullet::FLIGHT_STEP_MS,
             ..Bullet::default()
         };
         let blocked = self.impact(shot, shot.bounds());
@@ -205,47 +206,81 @@ impl EngineSimulation {
         true
     }
 
+    fn trace_shot<E>(
+        &mut self,
+        shot: Bullet,
+        before: MapObstacle,
+        hits: &mut HitDispatch<'_, E>,
+    ) -> Result<bool, E> {
+        let delta_x = shot.pos.x - before.x1;
+        let delta_y = shot.pos.y - before.y1;
+        let (w, h) = (before.x2 - before.x1, before.y2 - before.y1);
+        for step in 1..=4 {
+            let intermediate = before
+                .origin()
+                .offset(delta_x * step / 4, delta_y * step / 4);
+            if self.impact(shot, before.union(intermediate.rect(w, h))) {
+                hits.dispatch(self)?;
+                return Ok(false);
+            }
+        }
+        let arena = Position::default().rect(self.tunables.arena_w - 1, self.tunables.arena_h);
+        Ok(arena.contains(shot.bounds()))
+    }
+
     pub(super) fn advance_bullets<E>(&mut self, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let now = self.elapsed_ms();
-        let arena = Position::default().rect(self.tunables.arena_w - 1, self.tunables.arena_h);
-        let mut volley_order = None;
-        for i in 0..self.state.bullets.len() {
-            let mut shot = self.state.bullets[i];
-            if !shot.is_active || shot.next_step_ms > now {
+        let count = self.state.bullets.len();
+        let mut next = 0;
+        while next < count {
+            let start = next;
+            let first = self.state.bullets[start];
+            next += 1;
+            if !first.is_active || first.next_step_ms > now {
                 continue;
             }
-            let before = shot.bounds();
-            shot.advance();
-            shot.depth_order = if shot.kind == ShotKind::Buckshot {
-                match volley_order {
-                    Some((previous, order)) if previous == shot.depth_order => order,
-                    _ => {
-                        let order = self.next_depth_order();
-                        let order = if shot.facing_dir == UP { order } else { -order };
-                        volley_order = Some((shot.depth_order, order));
-                        order
-                    }
+            if first.kind == ShotKind::Buckshot {
+                while next < count
+                    && self.state.bullets[next].kind == ShotKind::Buckshot
+                    && self.state.bullets[next].depth_order == first.depth_order
+                {
+                    next += 1;
                 }
+            }
+            let due = 1 + (now - first.next_step_ms) / Bullet::FLIGHT_STEP_MS;
+            let max_travel = if first.facing_dir < UP {
+                self.tunables.arena_w
             } else {
-                self.moved_depth_order(shot.depth_order, before.y1, shot.pos.y)
+                self.tunables.arena_h
             };
-            let delta_x = shot.pos.x - before.x1;
-            let delta_y = shot.pos.y - before.y1;
-            let (w, h) = (before.x2 - before.x1, before.y2 - before.y1);
-            for step in 1..=4 {
-                let intermediate = before
-                    .origin()
-                    .offset(delta_x * step / 4, delta_y * step / 4);
-                if self.impact(shot, before.union(intermediate.rect(w, h))) {
-                    hits.dispatch(self)?;
-                    shot.is_active = false;
+            for _ in 0..due.min(max_travel as u64 + 1) {
+                let mut active = false;
+                let volley_order = (first.kind == ShotKind::Buckshot).then(|| {
+                    let order = self.next_depth_order();
+                    if first.facing_dir == UP {
+                        order
+                    } else {
+                        -order
+                    }
+                });
+                for i in start..next {
+                    let mut shot = self.state.bullets[i];
+                    if !shot.is_active {
+                        continue;
+                    }
+                    let before = shot.bounds();
+                    shot.advance();
+                    shot.depth_order = volley_order.unwrap_or_else(|| {
+                        self.moved_depth_order(shot.depth_order, before.y1, shot.pos.y)
+                    });
+                    shot.is_active = self.trace_shot(shot, before, hits)?;
+                    active |= shot.is_active;
+                    self.state.bullets[i] = shot;
+                }
+                if !active {
                     break;
                 }
             }
-            if !arena.contains(shot.bounds()) {
-                shot.is_active = false;
-            }
-            self.state.bullets[i] = shot;
         }
         self.state.bullets.retain(|b| b.is_active);
         Ok(())
