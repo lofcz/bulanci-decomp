@@ -380,6 +380,37 @@ impl Session {
         }
         Ok(())
     }
+    fn bonus_keys(&mut self, input: &Input, mut network: Option<&mut NetworkClient>) -> Result<()> {
+        if self.playback_active() || self.countdown().is_some() || self.world().round.paused {
+            return Ok(());
+        }
+        let Some(&source) = self.controls.slots.first() else {
+            return Ok(());
+        };
+        for pressed in &input.pressed {
+            let key = match pressed {
+                KeyCode::F5 => 0,
+                KeyCode::F6 => 1,
+                KeyCode::F7 => 2,
+                KeyCode::F8 => 3,
+                _ => continue,
+            };
+            match &mut self.timeline {
+                Timeline::Local(host) if host.phase() == Phase::Playing => {
+                    host.schedule(host.tick() + 1, Command::BonusKey { source, key })?;
+                }
+                Timeline::Connected(peer) if peer.phase() == Phase::Playing => {
+                    network
+                        .as_deref_mut()
+                        .context("network peer without connection")?
+                        .send_bonus_key(key)?;
+                }
+                _ => break,
+            }
+        }
+        Ok(())
+    }
+
     pub fn update(
         &mut self,
         delta: Duration,
@@ -393,6 +424,9 @@ impl Session {
         }
         if let Some(input) = input {
             self.playback_keys(input)?;
+            if !menu_open && !self.awaiting_snapshot {
+                self.bonus_keys(input, network.as_deref_mut())?;
+            }
         }
         self.controls.latch(input);
         if (menu_open && network.is_none()) || self.replay_paused || self.awaiting_snapshot {
@@ -468,6 +502,30 @@ mod tests {
             room: String::new(),
             level: settings.level,
         }
+    }
+
+    #[test]
+    fn bonus_keyboard_edges_replay_at_the_same_tick_and_skip_countdown() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut keys = Input::default();
+        for key in [KeyCode::F5, KeyCode::F8, KeyCode::F8, KeyCode::F6] {
+            keys.key(key, true);
+            keys.key(key, true);
+            keys.key(key, false);
+        }
+        for countdown in [true, false] {
+            let config = config(&setup, &source, 57, countdown)?;
+            let mut session = Session::local(&setup, config, source.clone())?;
+            session.update(Duration::from_millis(17), Some(&keys), None, false, |_| {})?;
+            for _ in 0..3 {
+                session.update(Duration::from_millis(200), None, None, false, |_| {})?;
+            }
+            assert_eq!(session.world().players[0].invisible, !countdown);
+            let replay = session.recording.as_ref().unwrap();
+            assert_eq!(replay.verify()?.hash, session.confirmed().1);
+        }
+        Ok(())
     }
 
     #[test]
