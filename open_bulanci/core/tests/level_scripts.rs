@@ -386,6 +386,27 @@ fn authored_levels_match_original_callback_traces_182() {
 
 #[test]
 #[ignore = "requires the supplied 1.80 game executable"]
+fn built_in_animation_tracks_match_the_game_archive() -> anyhow::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+    let (archive, _) = Archive::parse(&fs::read(path)?)?;
+    let tracks = archive.level_assets()?;
+    for (id, asset) in LevelSource::stock(STOCK_LEVELS[0])?.assets() {
+        let expected = &tracks[id];
+        assert_eq!(
+            (asset.width, asset.height),
+            (expected.width, expected.height),
+            "resource {id}"
+        );
+        assert_eq!(asset.frames.len(), expected.frames.len(), "resource {id}");
+        for (frame, (actual, original)) in asset.frames.iter().zip(&expected.frames).enumerate() {
+            assert_eq!(actual, original, "resource {id}, frame {frame}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the supplied 1.80 game executable"]
 fn authored_levels_match_original_simulations() -> anyhow::Result<()> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
     let (archive, _) = Archive::parse(&fs::read(path)?)?;

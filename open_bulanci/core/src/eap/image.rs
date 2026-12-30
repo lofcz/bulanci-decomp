@@ -56,6 +56,28 @@ impl<'a> Flx<'a> {
         })
     }
 
+    fn read_cues(&mut self, duration_ms: u32) -> Result<LevelFrame> {
+        const MOVE: u8 = 10;
+        const FRAME_MARKER: u8 = 12;
+        let mut frame = LevelFrame {
+            duration_ms,
+            ..LevelFrame::default()
+        };
+        self.next(|opcode, mut data| {
+            match opcode {
+                MOVE => {
+                    let (dx, dy) = point(&mut data)?;
+                    frame.offset.0 += dx;
+                    frame.offset.1 += dy;
+                }
+                FRAME_MARKER => frame.markers.push(data.word()?),
+                _ => {}
+            }
+            Ok(())
+        })?;
+        Ok(frame)
+    }
+
     pub fn next(&mut self, mut visit: impl FnMut(u8, Reader<'_>) -> Result<()>) -> Result<()> {
         let (chunks, mut frame) = self.reader.chunk()?;
         for _ in 0..chunks {
@@ -121,20 +143,11 @@ pub(super) fn metadata(class: u32, raw: &[u8]) -> Result<Option<LevelAsset>> {
             let frame_time =
                 move |i: usize| (i as u64 * track.duration as u64 / track.count as u64) as u32;
             for i in 0..track.count {
-                let mut frame = LevelFrame {
-                    duration_ms: frame_time(i + 1) - frame_time(i),
-                    markers: Vec::new(),
-                    offset: (0, 0),
-                };
-                track.next(|opcode, mut data| {
-                    match opcode {
-                        10 => frame.offset = point(&mut data)?,
-                        12 => frame.markers.push(data.word()?),
-                        _ => {}
-                    }
-                    Ok(())
-                })?;
-                frames.push(frame);
+                frames.push(track.read_cues(frame_time(i + 1) - frame_time(i))?);
+            }
+            if !track.reader.0.is_empty() {
+                let loop_frame = track.read_cues(frames[0].duration_ms)?;
+                frames[0] = loop_frame;
             }
             (track.width, track.height)
         }
