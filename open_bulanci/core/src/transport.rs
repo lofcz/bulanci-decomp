@@ -38,6 +38,7 @@ pub const KEEPALIVE: Duration = Duration::from_millis(500);
 pub const RETRY: Duration = Duration::from_millis(120);
 pub const LEASE_REFRESH: Duration = Duration::from_secs(2);
 pub const MAX_INPUTS: usize = 12;
+pub const INPUT_BACKUP_TICKS: u64 = (MAX_INPUTS / crate::lockstep::MAX_PLAYERS as usize) as u64;
 pub const AUTO_COLOR: u8 = u8::MAX;
 pub const MAX_CHAT: usize = 120;
 pub const CHAT_QUEUE: usize = 32;

@@ -443,6 +443,60 @@ fn matching_snapshots_retire_only_acknowledged_predicted_scores() -> Result<()> 
 }
 
 #[test]
+fn network_control_gaps_preserve_shared_buttons_only_within_the_backup_window() -> Result<()> {
+    use bulanci_core::transport::INPUT_BACKUP_TICKS;
+    for (networked, gap, continuous) in [
+        (true, 1, true),
+        (true, INPUT_BACKUP_TICKS, true),
+        (true, INPUT_BACKUP_TICKS + 1, false),
+        (false, 1, false),
+    ] {
+        let mut host = room(MatchConfig {
+            networked,
+            ..Default::default()
+        })?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let resume = 3 + gap;
+        for player in 0..2 {
+            for tick in [resume, 2] {
+                host.submit(InputFrame {
+                    player,
+                    tick,
+                    inputs: FrameInputs {
+                        down: true,
+                        left: tick == 2,
+                        shoot: tick == resume,
+                        ..Default::default()
+                    },
+                })?;
+            }
+        }
+        host.submit(InputFrame {
+            player: 1,
+            tick: 3,
+            inputs: FrameInputs::default(),
+        })?;
+        host.advance()?;
+        for _ in 0..gap {
+            let frame = host.advance()?;
+            assert_eq!(
+                frame.inputs[0].inputs,
+                FrameInputs {
+                    down: continuous,
+                    ..Default::default()
+                }
+            );
+            assert_eq!(frame.inputs[1].inputs, FrameInputs::default());
+        }
+        let frame = host.advance()?;
+        assert_eq!(frame.tick, resume);
+        assert!(frame.inputs.iter().all(|input| input.inputs.shoot));
+    }
+    Ok(())
+}
+
+#[test]
 fn resync_drains_buffered_frames_before_rebuilding_the_prediction_once() -> Result<()> {
     for corrupt in [false, true] {
         let mut host = room(MatchConfig {
@@ -495,6 +549,72 @@ fn resync_drains_buffered_frames_before_rebuilding_the_prediction_once() -> Resu
         assert_eq!(peer.rollbacks(), 1);
         replay.record_confirmed(&peer)?;
         assert_eq!(replay.verify()?, corrected);
+    }
+    Ok(())
+}
+
+#[test]
+fn network_holds_do_not_cross_pauses_departures_or_countdowns() -> Result<()> {
+    let replacement = RosterEntry {
+        id: 0,
+        name: "Nový".into(),
+        team: 6,
+    };
+    for (countdown, commands) in [
+        (true, vec![]),
+        (
+            false,
+            vec![(4, Command::PauseSlots(1)), (5, Command::PauseSlots(0))],
+        ),
+        (
+            false,
+            vec![
+                (4, Command::Leave(replacement.id)),
+                (5, Command::Join(replacement.clone())),
+            ],
+        ),
+    ] {
+        let mut host = room(MatchConfig {
+            networked: true,
+            countdown,
+            ..Default::default()
+        })?;
+        host.schedule(1, Command::Start)?;
+        let rejoining = commands
+            .iter()
+            .any(|(_, cmd)| matches!(cmd, Command::Join(_)));
+        for (tick, command) in commands {
+            host.schedule(tick, command)?;
+        }
+        for tick in [2, 5] {
+            host.submit(InputFrame {
+                player: 0,
+                tick,
+                inputs: FrameInputs {
+                    right: true,
+                    ..Default::default()
+                },
+            })?;
+        }
+        host.advance()?;
+        host.advance()?;
+        assert_eq!(host.advance()?.inputs[0].inputs, FrameInputs::default());
+        let intervening = host.advance()?;
+        if rejoining {
+            assert_eq!(intervening.inputs.len(), 1);
+            assert_eq!(intervening.inputs[0].player, 1);
+            assert!(host.simulation().player(replacement.id).is_none());
+        }
+        let resumed = host.advance()?;
+        assert_eq!(resumed.inputs[0].player, 0);
+        assert!(resumed.inputs[0].inputs.right);
+        if rejoining {
+            assert_eq!(host.roster()[0], replacement);
+            assert_eq!(
+                host.simulation().player(replacement.id).unwrap().color,
+                replacement.team
+            );
+        }
     }
     Ok(())
 }

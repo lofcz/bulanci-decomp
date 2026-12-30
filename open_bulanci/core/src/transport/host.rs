@@ -1972,4 +1972,126 @@ mod tests {
             assert_eq!(attempts, if index % 7 == 0 { 2 } else { 1 });
         }
     }
+
+    #[test]
+    fn split_controls_survive_a_lost_burst_without_repeating_a_weapon_switch() -> anyhow::Result<()>
+    {
+        use crate::{FrameInputs, RoundRules, Weapon, WeaponMode};
+
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let mut host = GameHost::bind(
+            local,
+            "Split",
+            MatchConfig {
+                capacity: 3,
+                seed: 2689,
+                rules: RoundRules {
+                    weapon_mode: WeaponMode::BasicWeapons,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )?;
+        let start = Instant::now();
+        let split = UdpSocket::bind(local)?;
+        let remote = UdpSocket::bind(local)?;
+        for (socket, names) in [
+            (&split, &["First", "Second"][..]),
+            (&remote, &["Third"][..]),
+        ] {
+            socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+            let link = Link::new(random_token()?, Some(socket.local_addr()?), None, start);
+            host.admit(
+                link,
+                names.iter().map(|name| LocalPlayer::new(name)).collect(),
+                None,
+                start,
+            )?;
+        }
+        for index in 0..2 {
+            finish_snapshot(&mut host, index, start);
+        }
+        host.poll_at(start)?;
+        host.poll_at(host.next_tick.unwrap())?;
+        let first = read_frame(&split, 0);
+        assert_eq!(read_frame(&remote, 0), first);
+        let initial = host.authority().unwrap().snapshot();
+        let mut reference = Authority::from_snapshot(initial.clone())?;
+        let mut predicted = Predictor::new(initial)?;
+        let resume = 4 + INPUT_BACKUP_TICKS;
+        let end = resume + 1;
+        let mut delivered = Vec::new();
+        for tick in 2..=end {
+            for player in 0..2 {
+                let held = (3..=resume).contains(&tick);
+                let input = InputFrame {
+                    player,
+                    tick,
+                    inputs: FrameInputs {
+                        left: player == 0 && tick == 2,
+                        next_weapon: player == 0 && held,
+                        down: player == 1 && held,
+                        shoot: player == 1 && tick == 3,
+                        ..Default::default()
+                    },
+                };
+                predicted.predict(input.clone())?;
+                reference.submit(input.clone())?;
+                if !(4..resume).contains(&tick) {
+                    delivered.push(input);
+                }
+            }
+        }
+        predicted.advance_to(end)?;
+        let ticket = host.clients[0].link.ticket;
+        let destination = host.local_addr()?;
+        let send_inputs = |inputs| {
+            send(
+                &split,
+                destination,
+                &Packet::Direct {
+                    ticket,
+                    round: 0,
+                    message: Message::Inputs(inputs),
+                },
+            )
+        };
+        delivered.reverse();
+        send_inputs(delivered.clone())?;
+        send_inputs(delivered)?;
+        let mut late = false;
+        for step in 2..=end + TICK_RATE {
+            host.poll_at(start + host.config.tick_duration() * step as u32)?;
+            let tick = host.authority().unwrap().tick();
+            if tick >= 4 && !late {
+                late = true;
+                send_inputs(vec![InputFrame {
+                    player: 0,
+                    tick: 4,
+                    inputs: FrameInputs::default(),
+                }])?;
+            }
+            if tick >= end {
+                break;
+            }
+        }
+        assert!(late);
+        assert!(host.authority().unwrap().tick() >= end);
+        for tick in 2..=end {
+            let frame = read_frame(&split, 0);
+            assert_eq!(frame, read_frame(&remote, 0));
+            assert_eq!(frame, reference.advance()?, "tick {tick}");
+            predicted.receive(frame)?;
+        }
+        let holder = reference.simulation().player(0).unwrap();
+        assert!(holder.holds_shotgun);
+        assert_eq!(holder.weapon, Weapon::Pistol);
+        assert_eq!(predicted.rollbacks(), 0);
+        assert_eq!(predicted.confirmed_hash(), reference.hash());
+        assert_eq!(
+            host.replay.as_ref().unwrap().verify()?,
+            host.authority().unwrap().snapshot()
+        );
+        Ok(())
+    }
 }

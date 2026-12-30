@@ -221,6 +221,19 @@ pub struct InputFrame {
     pub inputs: FrameInputs,
 }
 
+impl FrameInputs {
+    pub fn held_with(self, next: Self) -> Self {
+        Self {
+            up: self.up && next.up,
+            down: self.down && next.down,
+            left: self.left && next.left,
+            right: self.right && next.right,
+            shoot: self.shoot && next.shoot,
+            next_weapon: self.next_weapon && next.next_weapon,
+        }
+    }
+}
+
 pub(crate) mod buttons {
     use crate::FrameInputs;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -1197,10 +1210,56 @@ impl Authority {
             .submit(self.tick(), self.config().capacity, input)
     }
 
+    fn inputs_for_tick(&self, tick: u64) -> InputSlots {
+        let mut inputs = self.inputs.at(tick);
+        if !self.config().networked || self.phase() != Phase::Playing || self.countdown().is_some()
+        {
+            return inputs;
+        }
+        let Some(previous) = self.history.back() else {
+            return inputs;
+        };
+        let through = tick.saturating_add(crate::transport::INPUT_BACKUP_TICKS);
+        for last in &previous.inputs {
+            let slot = last.player as usize;
+            if inputs[slot].is_some() || last.inputs == FrameInputs::default() {
+                continue;
+            }
+            let Some(actor) = self.simulation().player(last.player) else {
+                continue;
+            };
+            if !actor.is_alive || actor.previous_input != last.inputs {
+                continue;
+            }
+            let Some((resume, next)) = self
+                .inputs
+                .0
+                .range(tick..=through)
+                .find_map(|(&at, slots)| slots[slot].map(|buttons| (at, buttons)))
+            else {
+                continue;
+            };
+            let interrupted = self.commands.range(tick..=resume).any(|(_, commands)| {
+                commands.iter().any(|command| match command {
+                    Command::Leave(id) => *id == last.player,
+                    Command::Join(seat) => seat.id == last.player,
+                    Command::BonusKey { .. } => false,
+                    Command::Start | Command::Pause(_) | Command::PauseSlots(_) | Command::End => {
+                        true
+                    }
+                })
+            });
+            if !interrupted {
+                inputs[slot] = Some(last.inputs.held_with(next));
+            }
+        }
+        inputs
+    }
+
     pub fn advance(&mut self) -> Result<AuthoritativeFrame> {
         let tick = self.tick().checked_add(1).context("match tick overflow")?;
         let commands = self.commands.get(&tick).cloned().unwrap_or_default();
-        let inputs = self.inputs.at(tick);
+        let inputs = self.inputs_for_tick(tick);
         let before = self.snapshot();
         let frame = match self.game.advance(commands, inputs) {
             Ok(frame) => frame,
