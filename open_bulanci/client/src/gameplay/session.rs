@@ -36,6 +36,7 @@ struct Controls {
     slots: Vec<u8>,
     keys: Vec<[KeyCode; 6]>,
     taps: Vec<[bool; 6]>,
+    pending_touch: [bool; 6],
 }
 
 impl Controls {
@@ -49,15 +50,30 @@ impl Controls {
             slots,
             keys,
             taps: vec![[false; 6]; players.len()],
+            pending_touch: [false; 6],
         })
     }
     fn latch(&mut self, input: Option<&Input>) {
+        if input.is_none_or(|input| input.focus_lost) {
+            self.taps.fill([false; 6]);
+            self.pending_touch.fill(false);
+        }
+        let Some(input) = input else {
+            return;
+        };
         for (seat, (keys, taps)) in self.keys.iter().zip(&mut self.taps).enumerate() {
-            for (button, (&key, tap)) in keys.iter().zip(taps).enumerate() {
-                if let Some(input) = input {
-                    *tap |= input.just_pressed(key) || (seat == 0 && input.touch_pressed(button));
-                } else {
-                    *tap = false;
+            let pressed = keys.map(|key| input.just_pressed(key));
+            if pressed[..4].contains(&true) || (seat == 0 && (0..4).any(|i| input.touch_pressed(i)))
+            {
+                taps[..4].fill(false);
+                if seat == 0 {
+                    self.pending_touch[..4].fill(false);
+                }
+            }
+            for (i, (tap, edge)) in taps.iter_mut().zip(pressed).enumerate() {
+                *tap |= edge;
+                if seat == 0 {
+                    *tap |= input.latch_touch(i, &mut self.pending_touch[i]);
                 }
             }
         }
@@ -67,6 +83,7 @@ impl Controls {
         tick: u64,
         input: Option<&'a Input>,
     ) -> impl Iterator<Item = InputFrame> + 'a {
+        self.pending_touch.fill(false);
         self.slots
             .iter()
             .zip(&self.keys)
@@ -702,6 +719,151 @@ mod tests {
             assert_eq!(playback.confirmed(), first);
             assert!(!playback.replay_paused);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn shared_touch_turn_and_weapon_actions_survive_a_split_frame() -> Result<()> {
+        use crate::gfx::Rect;
+        use crate::input::TouchMode;
+        use winit::event::TouchPhase::*;
+
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut game = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: true });
+        let viewport = Rect::viewport(800, 600);
+        input.touch(1, Started, (105., 340.), viewport);
+        input.touch(2, Started, (703., 393.), viewport);
+        input.touch(2, Ended, (703., 393.), viewport);
+        input.key(KeyCode::Numpad4, true);
+        game.update(Duration::from_millis(8), Some(&input), None, false, |_| {})?;
+        input.reset();
+        input.touch(1, Moved, (155., 392.), viewport);
+        input.touch(3, Started, (592., 436.), viewport);
+        input.touch(3, Ended, (592., 436.), viewport);
+        input.key(KeyCode::Numpad0, true);
+        game.update(Duration::from_millis(9), Some(&input), None, false, |_| {})?;
+        let frame = game.recording.as_ref().unwrap().frames.last().unwrap();
+        assert_eq!(
+            frame.inputs[0].inputs,
+            FrameInputs {
+                right: true,
+                shoot: true,
+                next_weapon: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(
+            frame.inputs[1].inputs,
+            FrameInputs {
+                left: true,
+                shoot: true,
+                ..Default::default()
+            }
+        );
+        input.reset();
+        input.key(KeyCode::Numpad0, false);
+        game.update(Duration::from_millis(17), Some(&input), None, false, |_| {})?;
+        let player = &game.world().players[0];
+        assert_eq!(player.facing_dir, bulanci_core::RIGHT);
+        assert!(player.walking && !player.previous_input.next_weapon);
+        assert!(!player.previous_input.shoot);
+        let replay = game.recording.as_ref().unwrap();
+        assert_eq!(replay.verify()?.hash, game.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn two_clients_can_reuse_keys_without_sharing_actions() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut host = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let initial = host.recording.as_ref().unwrap().verify()?;
+        let settings = crate::menus::Settings::default();
+        let Timeline::Local(authority) = &mut host.timeline else {
+            unreachable!()
+        };
+        for (slot, key) in [(0, KeyCode::Space), (1, KeyCode::KeyC)] {
+            let mut peer = Session::online(initial.clone(), &[slot], settings.players(1))?;
+            let mut input = Input::default();
+            input.key(KeyCode::ArrowRight, true);
+            input.key(key, true);
+            peer.controls.latch(Some(&input));
+            for frame in peer.controls.frames(initial.tick + 1, Some(&input)) {
+                authority.submit(frame)?;
+            }
+        }
+        let frame = authority.advance()?;
+        for action in &frame.inputs {
+            assert!(action.inputs.right);
+            assert_eq!(action.inputs.shoot, action.player == 0);
+            assert_eq!(action.inputs.next_weapon, action.player == 1);
+        }
+        let replay = host.recording.as_mut().unwrap();
+        replay.record(frame)?;
+        assert_eq!(replay.verify()?.hash, host.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn cancelled_finger_between_ticks_only_drops_its_own_action() -> Result<()> {
+        use crate::gfx::Rect;
+        use crate::input::TouchMode;
+        use winit::event::TouchPhase::*;
+
+        let setup = two_players();
+        let viewport = Rect::viewport(800, 600);
+        for keyboard_shot in [false, true] {
+            let mut controls = Controls::new(vec![2, 3], &setup.players)?;
+            let mut input = Input::default();
+            input.set_touch_mode(TouchMode::Play { shared: true });
+            input.touch(1, Started, (703., 393.), viewport);
+            input.touch(2, Started, (592., 436.), viewport);
+            input.key(KeyCode::Numpad0, true);
+            if keyboard_shot {
+                input.key(setup.players[0].keys[4], true);
+                input.key(setup.players[0].keys[4], false);
+            }
+            controls.latch(Some(&input));
+            input.reset();
+            input.touch(1, Cancelled, (703., 393.), viewport);
+            input.touch(2, Ended, (592., 436.), viewport);
+            controls.latch(Some(&input));
+            let frames: Vec<_> = controls.frames(1, Some(&input)).collect();
+            assert_eq!(frames[0].inputs.shoot, keyboard_shot);
+            assert!(frames[0].inputs.next_weapon);
+            assert!(frames[1].inputs.shoot && !frames[1].inputs.next_weapon);
+            input.reset();
+            controls.latch(Some(&input));
+            let next = controls.frames(2, Some(&input)).next().unwrap();
+            assert_eq!(next.inputs, FrameInputs::default());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn blur_and_refocus_before_the_next_tick_discard_pending_shots() -> Result<()> {
+        use crate::gfx::Rect;
+        use winit::event::WindowEvent;
+
+        let setup = two_players();
+        let mut controls = Controls::new(vec![1, 3], &setup.players)?;
+        let mut input = Input::default();
+        input.key(KeyCode::KeyA, true);
+        input.key(KeyCode::Numpad1, true);
+        controls.latch(Some(&input));
+        input.reset();
+        input.handle(&WindowEvent::Focused(false), Rect::default());
+        input.handle(&WindowEvent::Focused(true), Rect::default());
+        input.key(KeyCode::Numpad0, true);
+        controls.latch(Some(&input));
+        let frames: Vec<_> = controls.frames(1, Some(&input)).collect();
+        assert_eq!(frames[0].player, 1);
+        assert_eq!(frames[0].inputs, FrameInputs::default());
+        assert_eq!(frames[1].player, 3);
+        assert!(frames[1].inputs.shoot && !frames[1].inputs.next_weapon);
         Ok(())
     }
 

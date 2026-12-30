@@ -33,6 +33,7 @@ pub struct Input {
     pub(crate) pressed_at: Option<(f32, f32)>,
     pub(crate) pointer_moved: bool,
     pub(crate) pointer_cancelled: bool,
+    pub(crate) focus_lost: bool,
     pub left_down: bool,
     pub left_pressed: bool,
     pub left_released: bool,
@@ -100,14 +101,17 @@ impl Input {
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.,
                 };
             }
-            WindowEvent::Focused(false) => {
-                self.reset();
-                self.touch.cancel();
-                self.held.clear();
-                self.cancel_pointer();
-            }
+            WindowEvent::Focused(false) => self.cancel_all(),
             _ => {}
         }
+    }
+
+    pub(crate) fn cancel_all(&mut self) {
+        self.reset();
+        self.focus_lost = true;
+        self.touch.cancel();
+        self.held.clear();
+        self.cancel_pointer();
     }
 
     pub fn remap(&mut self, viewport: Rect) {
@@ -151,6 +155,7 @@ impl Input {
         self.touch.reset();
         self.pointer_moved = false;
         self.pointer_cancelled = false;
+        self.focus_lost = false;
         self.pressed_at = None;
         self.left_pressed = false;
         self.left_released = false;
@@ -223,6 +228,29 @@ mod tests {
         assert!(input.pressed.is_empty());
         input.reset();
         assert!(input.text.is_empty());
+    }
+
+    #[test]
+    fn suspension_discards_held_controls_without_waiting_for_a_blur_event() {
+        use winit::event::TouchPhase::*;
+
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: true });
+        input.touch(1, Started, (105., 340.), viewport);
+        input.touch(2, Started, (703., 393.), viewport);
+        input.key(KeyCode::Numpad0, true);
+        input.reset();
+        input.touch(3, Started, (748., 48.), viewport);
+        input.cancel_all();
+        input.touch(1, Moved, (155., 392.), viewport);
+        input.touch(2, Ended, (703., 393.), viewport);
+        assert!(input.focus_lost);
+        assert!(!input.down(KeyCode::Numpad0) && !input.just_pressed(KeyCode::Escape));
+        assert!(!(0..6).any(|i| input.touch_button(i) || input.touch_pressed(i)));
+        input.reset();
+        input.touch(1, Started, (155., 392.), viewport);
+        assert!(!input.focus_lost && input.touch_button(1));
     }
 
     #[test]

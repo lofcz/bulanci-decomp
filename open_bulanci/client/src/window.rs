@@ -74,7 +74,9 @@ impl Player {
                     finished: tick == end,
                 }
             }
-            Some(game) if game.countdown().is_none() => TouchMode::Play,
+            Some(game) if game.countdown().is_none() => TouchMode::Play {
+                shared: game.locals().len() > 1,
+            },
             _ => TouchMode::Pointer,
         };
         self.input.set_touch_mode(touch);
@@ -291,6 +293,7 @@ impl ApplicationHandler for Desktop {
         }
     }
     fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.player.input.cancel_all();
         self.renderer = None;
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {

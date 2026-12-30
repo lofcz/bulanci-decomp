@@ -8,7 +8,9 @@ use winit::keyboard::KeyCode;
 pub(crate) enum TouchMode {
     #[default]
     Pointer,
-    Play,
+    Play {
+        shared: bool,
+    },
     Replay {
         paused: bool,
         finished: bool,
@@ -44,6 +46,7 @@ impl Button {
 }
 
 const STICK: Button = Button::new(105, 392, 74);
+const DEAD_ZONE: f32 = 13.;
 const TRIGGER: Button = Button::new(703, 393, 53);
 const CYCLE: Button = Button::new(592, 436, 34);
 const MENU: Button = Button::new(748, 48, 30);
@@ -71,6 +74,7 @@ pub(super) struct TouchPad {
     held: [bool; 6],
     pressed_by: [Option<u64>; 6],
     completed: [bool; 6],
+    cancelled: [bool; 6],
     shortcuts: Vec<(Option<u64>, KeyCode)>,
 }
 
@@ -79,26 +83,33 @@ impl TouchPad {
         self.shortcuts.iter().any(|&(_, pressed)| pressed == key)
     }
 
-    fn refresh(&mut self, id: u64) {
+    fn refresh(&mut self, id: u64, cancelled: bool) {
         let mut held = [false; 6];
         for contact in self.contacts.values() {
             match *contact {
                 Contact::Move(point) => {
                     let (dx, dy) = STICK.distance(point);
-                    let threshold =
-                        13_f32.max(dx.abs().max(dy.abs()) * (std::f32::consts::SQRT_2 - 1.));
-                    held[0] |= dx < -threshold;
-                    held[1] |= dx > threshold;
-                    held[2] |= dy < -threshold;
-                    held[3] |= dy > threshold;
+                    if dx.abs() > dy.abs() {
+                        held[0] = dx < -DEAD_ZONE;
+                        held[1] = dx > DEAD_ZONE;
+                    } else {
+                        held[2] = dy < -DEAD_ZONE;
+                        held[3] = dy > DEAD_ZONE;
+                    }
                 }
                 Contact::Fire => held[4] = true,
                 Contact::Cycle => held[5] = true,
             }
         }
+        if held[..4] != self.held[..4] && held[..4].contains(&true) {
+            self.pressed_by[..4].fill(None);
+            self.completed[..4].fill(false);
+        }
         for (i, &down) in held.iter().enumerate() {
             if down && !self.held[i] {
                 self.pressed_by[i] = Some(id);
+            } else if cancelled && !down && self.held[i] {
+                self.cancelled[i] = true;
             }
         }
         self.held = held;
@@ -132,9 +143,13 @@ impl TouchPad {
         self.shortcuts.clear();
         self.pressed_by.fill(None);
         self.completed.fill(false);
+        self.cancelled.fill(false);
     }
 
     pub(super) fn physical_input(&mut self) {
+        if matches!(self.mode, TouchMode::Play { shared: true }) {
+            return;
+        }
         if self.contacts.is_empty() && self.primary.is_none() {
             self.visible = false;
         }
@@ -154,7 +169,12 @@ impl TouchPad {
             if PLAY.hit(point) {
                 return Some(KeyCode::Space);
             }
-        } else if STICK.hit(point) {
+        } else if STICK.hit(point)
+            && !self
+                .contacts
+                .values()
+                .any(|c| matches!(c, Contact::Move(_)))
+        {
             self.contacts.insert(id, Contact::Move(point));
         } else if TRIGGER.hit(point) {
             self.contacts.insert(id, Contact::Fire);
@@ -185,7 +205,16 @@ impl Input {
         self.touch.completed[index] || self.touch.pressed_by[index].is_some()
     }
 
-    pub(super) fn touch(
+    pub(crate) fn latch_touch(&self, index: usize, pending: &mut bool) -> bool {
+        if self.touch.cancelled[index] {
+            *pending = false;
+        }
+        *pending |= self.touch.pressed_by[index].is_some();
+        let released = !self.touch_button(index) && std::mem::take(pending);
+        self.touch.completed[index] || released
+    }
+
+    pub(crate) fn touch(
         &mut self,
         id: u64,
         phase: TouchPhase,
@@ -234,7 +263,7 @@ impl Input {
             }
             Ended | Cancelled => self.touch.finish(id, phase == Ended),
         }
-        self.touch.refresh(id);
+        self.touch.refresh(id, phase == Cancelled);
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -329,12 +358,12 @@ mod tests {
     fn drag_and_quick_shot_use_independent_fingers() {
         let viewport = Rect::viewport(1600, 1200);
         let mut input = Input::default();
-        input.set_touch_mode(TouchMode::Play);
+        input.set_touch_mode(TouchMode::Play { shared: false });
         input.touch(5, Started, (210., 784.), viewport);
         input.touch(5, Moved, (300., 710.), viewport);
         input.touch(8, Started, (1406., 786.), viewport);
         input.touch(8, Ended, (1406., 786.), viewport);
-        assert!(input.touch_button(1) && input.touch_button(2));
+        assert!(input.touch_button(1) && !input.touch_button(2));
         assert!(input.touch_pressed(4));
         assert!(!input.touch_button(4));
         input.reset();
@@ -345,10 +374,45 @@ mod tests {
     }
 
     #[test]
+    fn stick_has_one_owner_and_reports_the_latest_cardinal_direction() {
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: false });
+        input.touch(1, Started, (105., 340.), viewport);
+        input.touch(2, Started, (155., 392.), viewport);
+        assert_eq!(input.touch.held[..4], [false, false, true, false]);
+        input.touch(1, Moved, (140., 350.), viewport);
+        input.touch(1, Moved, (148., 358.), viewport);
+        assert_eq!(input.touch.held[..4], [false, true, false, false]);
+        assert!(input.touch_pressed(1) && !input.touch_pressed(2));
+        input.touch(1, Ended, (148., 358.), viewport);
+        input.touch(2, Moved, (105., 445.), viewport);
+        assert!(!input.touch.held[..4].contains(&true));
+        input.touch(3, Started, (104., 448.), viewport);
+        assert!(input.touch_pressed(3) && !input.touch_pressed(1));
+    }
+
+    #[test]
+    fn a_keyboard_teammate_does_not_hide_the_idle_touch_controls() {
+        for shared in [true, false] {
+            let viewport = Rect::viewport(800, 600);
+            let mut input = Input::default();
+            input.set_touch_mode(TouchMode::Play { shared });
+            input.touch(1, Started, (703., 393.), viewport);
+            input.touch(1, Ended, (703., 393.), viewport);
+            input.reset();
+            input.key(KeyCode::Numpad0, true);
+            let mut canvas = Canvas::new();
+            input.draw_touch(&mut canvas);
+            assert_eq!(!canvas.quads.is_empty(), shared);
+        }
+    }
+
+    #[test]
     fn cancelling_the_stick_preserves_a_quick_shot_on_another_finger() {
         let viewport = Rect::viewport(800, 600);
         let mut input = Input::default();
-        input.set_touch_mode(TouchMode::Play);
+        input.set_touch_mode(TouchMode::Play { shared: false });
         input.touch(1, Started, (155., 392.), viewport);
         input.touch(2, Started, (703., 393.), viewport);
         input.touch(2, Ended, (703., 393.), viewport);
@@ -398,7 +462,7 @@ mod tests {
         input.touch(10, Ended, (580., 340.), viewport);
         assert!(input.left_down && input.left_pressed);
         assert_eq!(input.mouse, (200., 317.));
-        input.set_touch_mode(TouchMode::Play);
+        input.set_touch_mode(TouchMode::Play { shared: false });
         assert!(!input.left_down);
         input.touch(7, Moved, (850., 436.), viewport);
         assert!(!input.touch_button(5));
@@ -410,7 +474,7 @@ mod tests {
     fn cancelled_shortcuts_do_not_pause_or_seek_on_a_delayed_frame() {
         let viewport = Rect::viewport(800, 600);
         let mut input = Input::default();
-        input.set_touch_mode(TouchMode::Play);
+        input.set_touch_mode(TouchMode::Play { shared: false });
         input.touch(1, Started, (748., 48.), viewport);
         input.touch(1, Cancelled, (748., 48.), viewport);
         assert!(!input.just_pressed(KeyCode::Escape));
