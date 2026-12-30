@@ -440,6 +440,9 @@ fn scripted_arenas_restore_dynamic_state_during_rollback_and_replay() -> Result<
         for tick in 3..=72 {
             if tick <= 7 {
                 restarted.submit(controls(tick, 0))?;
+            } else {
+                peer.predict(controls(tick, 1))?;
+                peer.advance()?;
             }
             let frame = host.advance()?;
             assert_eq!(
@@ -449,7 +452,11 @@ fn scripted_arenas_restore_dynamic_state_during_rollback_and_replay() -> Result<
             );
             peer.receive(frame)?;
             assert_eq!(peer.confirmed_snapshot(), &host.snapshot());
+            if tick > 7 {
+                assert_eq!(peer.snapshot(), host.snapshot());
+            }
         }
+        assert!(peer.rollbacks() > 1);
         replay.record_authoritative(&host)?;
         assert_eq!(replay.verify()?, host.snapshot());
     }

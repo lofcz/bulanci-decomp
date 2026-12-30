@@ -595,24 +595,7 @@ impl Timeline {
         commands: Vec<Command>,
         inputs: InputSlots,
     ) -> Result<AuthoritativeFrame> {
-        let mut active = [None; MAX_PLAYERS as usize];
-        let mut present = [false; MAX_PLAYERS as usize];
-        for entry in &self.snapshot.roster {
-            present[entry.id as usize] = true;
-        }
-        for command in &commands {
-            match command {
-                Command::Join(entry) => present[entry.id as usize] = true,
-                Command::Leave(id) => present[*id as usize] = false,
-                _ => {}
-            }
-        }
-        for (index, connected) in present.into_iter().enumerate() {
-            if connected {
-                active[index] = Some(inputs[index].unwrap_or_default());
-            }
-        }
-        self.step(&commands, &active)?;
+        self.step(&commands, &inputs)?;
         let state = &self.snapshot;
         let inputs = state
             .roster
@@ -620,7 +603,7 @@ impl Timeline {
             .map(|entry| InputFrame {
                 tick: state.tick,
                 player: entry.id,
-                inputs: active[entry.id as usize].unwrap_or_default(),
+                inputs: inputs[entry.id as usize].unwrap_or_default(),
             })
             .collect();
         Ok(AuthoritativeFrame {
@@ -1035,9 +1018,9 @@ impl Predictor {
             }
         }
         let prediction = self.prediction.as_mut().context("missing prediction")?;
-        match prediction.advance(Vec::new(), inputs) {
-            Ok(frame) => {
-                self.checkpoints.insert(tick, frame.hash);
+        match prediction.step(&[], &inputs) {
+            Ok(()) => {
+                self.checkpoints.insert(tick, prediction.snapshot.hash);
                 Ok(())
             }
             Err(error) => {
@@ -1048,9 +1031,21 @@ impl Predictor {
         }
     }
 
-    fn rewind(&mut self, target: u64) -> Result<()> {
-        self.prediction = None;
+    fn reset_prediction(&mut self) {
         self.checkpoints.clear();
+        if let Some(prediction) = self.prediction.as_mut() {
+            let confirmed = &self.confirmed.snapshot;
+            match (&prediction.snapshot.level, &confirmed.level) {
+                (Some(previous), Some(current)) if previous.source == current.source => {
+                    prediction.snapshot.clone_from(confirmed);
+                }
+                _ => self.prediction = None,
+            }
+        }
+    }
+
+    fn rewind(&mut self, target: u64) -> Result<()> {
+        self.reset_prediction();
         self.rollbacks += 1;
         while self.tick() < target && self.phase() != Phase::Ended {
             self.advance()?;
@@ -1109,8 +1104,7 @@ impl Predictor {
         if diverged {
             self.rewind(target)?;
         } else if self.confirmed_tick() > target {
-            self.prediction = None;
-            self.checkpoints.clear();
+            self.reset_prediction();
         }
         Ok(())
     }
