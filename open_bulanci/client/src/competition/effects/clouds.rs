@@ -1,6 +1,6 @@
 use super::{offset, tint, unit, Brush, View};
 use bulanci_core::arena::{
-    combat::{SMOKE_RADIUS, SMOKE_TICKS},
+    combat::{smoke_radius, SMOKE_RADIUS, SMOKE_TICKS},
     Frame, Point, Smoke, HZ,
 };
 
@@ -11,10 +11,9 @@ impl View<'_> {
             return;
         }
         let age = SMOKE_TICKS.saturating_sub(left);
-        let rise = unit(age, HZ / 2);
-        let spread = 0.36 + 0.64 * (1. - (1. - rise).powi(3));
+        let radius = smoke_radius(cloud, frame.tick) as f32;
+        let spread = radius / SMOKE_RADIUS as f32;
         let opacity = unit(left, HZ);
-        let radius = SMOKE_RADIUS as f32 * spread;
         let origin = cloud.pos;
         let map = frame.map();
         let lift = map

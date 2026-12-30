@@ -16,6 +16,9 @@ pub const DASH_COOLDOWN: u32 = 2 * HZ;
 pub const DASH_TICKS: u32 = HZ / 10;
 pub const SMOKE_TICKS: u32 = 12 * HZ;
 pub const SMOKE_RADIUS: i32 = 116;
+const SMOKE_BLOOM: u32 = HZ / 2;
+const SMOKE_INITIAL_RADIUS: i32 = 42;
+const SMOKE_SIGHT_LIMIT: i32 = SMOKE_RADIUS * SUBPIXEL * 7 / 10;
 pub const FLASH_TICKS: u32 = 3 * HZ;
 pub const FLASH_RADIUS: i32 = 450;
 pub const MAX_REWIND: u8 = (HZ / 5) as u8;
@@ -69,24 +72,41 @@ pub fn obscured(frame: &Frame, from: Point, to: Point) -> bool {
     through_smoke(frame.map(), &frame.smokes, frame.tick, from, to)
 }
 
+pub fn smoke_radius(cloud: &Smoke, tick: u32) -> i32 {
+    let remaining = cloud.expires.saturating_sub(tick);
+    if remaining == 0 {
+        return 0;
+    }
+    let age = SMOKE_TICKS.saturating_sub(remaining);
+    let opening = SMOKE_BLOOM.saturating_sub(age);
+    SMOKE_RADIUS
+        - (SMOKE_RADIUS - SMOKE_INITIAL_RADIUS) * opening.pow(3) as i32 / SMOKE_BLOOM.pow(3) as i32
+}
+
 fn through_smoke(map: &Map, clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
     let direction = to - from;
     let length2 = dot(direction, direction);
-    let radius2 = i64::from(SMOKE_RADIUS).pow(2);
+    let mut covered = 0;
     clouds.iter().any(|cloud| {
-        if cloud.expires <= tick {
+        let radius = smoke_radius(cloud, tick);
+        if radius == 0 {
             return false;
         }
-        let offset = cloud.pos - from;
-        let along = dot(offset, direction);
-        if along <= 0 {
-            return dot(offset, offset) < radius2 && map.clear(cloud.pos, from);
-        }
-        if along >= length2 {
-            return to.distance_squared(cloud.pos) < radius2 && map.clear(cloud.pos, to);
-        }
+        let radius2 = i64::from(radius).pow(2);
+        let center = cloud.pos + Point::new(0, 0, HEIGHT / 2);
+        let offset = center - from;
         let clearance = dot(offset, offset) - radius2;
-        if i128::from(clearance) * i128::from(length2) >= i128::from(along).pow(2) {
+        if clearance < 0 && map.clear(cloud.pos, from)
+            || to.distance_squared(center) < radius2 && map.clear(cloud.pos, to)
+        {
+            return true;
+        }
+        let along = dot(offset, direction);
+        if along <= 0 || along >= length2 {
+            return false;
+        }
+        let depth = i128::from(along).pow(2) - i128::from(clearance) * i128::from(length2);
+        if depth <= 0 {
             return false;
         }
         let closest = |a: i32, b: i32| {
@@ -98,7 +118,12 @@ fn through_smoke(map: &Map, clouds: &[Smoke], tick: u32, from: Point, to: Point)
             closest(from.y, to.y),
             closest(from.z, to.z),
         );
-        map.clear(cloud.pos, point)
+        if !map.clear(cloud.pos, point) {
+            return false;
+        }
+        let chord2 = 4 * depth * i128::from(SUBPIXEL).pow(2) / i128::from(length2);
+        covered += (chord2 as i64).isqrt() as i32;
+        covered > SMOKE_SIGHT_LIMIT
     })
 }
 

@@ -461,6 +461,7 @@ fn smoke_below_a_bridge_cannot_hide_people_running_across_the_deck() {
     let right = aim_at(&frame.players[1]);
     let eye = Point::new(0, 0, 96);
     detonate(&mut frame, Weapon::Smoke, Point::new(1024, 768, 1));
+    frame.tick = HZ / 2;
     assert!(visible(&frame, left, right));
     assert!(visible(&frame, right, left));
     assert!(obscured(&frame, left - eye, right - eye));
@@ -468,6 +469,31 @@ fn smoke_below_a_bridge_cannot_hide_people_running_across_the_deck() {
     predicted.record(&frame, None);
     predicted.record_view(&frame);
     assert!(predicted.saw(frame.map(), 0, frame.players[1].pos));
+}
+
+#[test]
+fn smoke_blooms_across_a_sightline_and_combines_thin_edges() {
+    let mut frame = scene(&[]);
+    let from = Point::new(850, 714, 112);
+    let to = Point::new(1180, 714, 112);
+    let mut cloud = Smoke {
+        pos: Point::new(950, 780, 97),
+        expires: SMOKE_TICKS,
+    };
+    frame.smokes.push(cloud);
+    assert!(visible(&frame, from, to));
+    frame.tick = HZ / 2;
+    assert!(obscured(&frame, from, to));
+    cloud.pos.y = 826;
+    frame.smokes[0] = cloud;
+    assert!(visible(&frame, from, to));
+    let inside = Point::new(cloud.pos.x, from.y, from.z);
+    assert!(obscured(&frame, from, inside));
+    assert!(obscured(&frame, inside, from));
+    cloud.pos.x = 1080;
+    frame.smokes.push(cloud);
+    assert!(obscured(&frame, from, to));
+    assert!(obscured(&frame, to, from));
 }
 
 #[test]
