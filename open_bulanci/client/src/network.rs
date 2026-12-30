@@ -141,7 +141,7 @@ pub struct LanBrowser;
 pub struct LanBrowser {
     socket: UdpSocket,
     destinations: Vec<SocketAddr>,
-    query: Token,
+    query: Option<Token>,
     next_query: Instant,
     games: BTreeMap<Token, (Instant, LanGame)>,
 }
@@ -233,7 +233,7 @@ impl LanBrowser {
         Ok(Self {
             socket,
             destinations,
-            query: random_token()?,
+            query: None,
             next_query: Instant::now(),
             games: BTreeMap::new(),
         })
@@ -242,20 +242,6 @@ impl LanBrowser {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn poll(&mut self) -> io::Result<Vec<LanGame>> {
         let now = Instant::now();
-        if now >= self.next_query {
-            self.next_query = now + Duration::from_secs(1);
-            let query = Packet::Discover { query: self.query };
-            for &addr in &self.destinations {
-                match send(&self.socket, addr, &query) {
-                    Err(e)
-                        if matches!(
-                            e.kind(),
-                            io::ErrorKind::PermissionDenied | io::ErrorKind::AddrNotAvailable
-                        ) && !addr.ip().is_loopback() => {}
-                    result => result?,
-                }
-            }
-        }
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
         for _ in 0..64 {
             let Some((n, addr)) = receive(&self.socket, &mut bytes)? else {
@@ -269,9 +255,9 @@ impl LanBrowser {
                 config,
             }) = Packet::decode(&bytes[..n])
             {
-                if query == self.query
+                if Some(query) == self.query
                     && valid_text(&name, MAX_NAME)
-                    && roster.len() < config.capacity as usize
+                    && roster.len() <= config.capacity as usize
                     && roster
                         .iter()
                         .all(|p| valid_text(&p.name, MAX_NAME) && p.color < 8)
@@ -279,6 +265,10 @@ impl LanBrowser {
                     && config.networked
                     && config.validate().is_ok()
                 {
+                    if roster.len() == config.capacity as usize {
+                        self.games.remove(&instance);
+                        continue;
+                    }
                     let game = LanGame {
                         addr,
                         name,
@@ -289,6 +279,21 @@ impl LanBrowser {
                         roster,
                     };
                     self.games.insert(instance, (now, game));
+                }
+            }
+        }
+        if now >= self.next_query {
+            let query = random_token()?;
+            self.query = Some(query);
+            self.next_query = now + Duration::from_secs(1);
+            for &addr in &self.destinations {
+                match send(&self.socket, addr, &Packet::Discover { query }) {
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::PermissionDenied | io::ErrorKind::AddrNotAvailable
+                        ) && !addr.ip().is_loopback() => {}
+                    result => result?,
                 }
             }
         }
@@ -1564,7 +1569,9 @@ impl NetworkClient {
                                 link.update_peer(peer);
                             }
                         } else {
-                            broker.upload = None;
+                            if broker.upload.take().is_some() {
+                                broker.refresh = now;
+                            }
                             self.link = Some(Link::new(ticket, peer, Some(from), now));
                             self.next_send = now;
                         }

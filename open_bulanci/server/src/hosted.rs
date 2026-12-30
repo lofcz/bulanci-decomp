@@ -13,6 +13,7 @@ const MAX_HOSTED_ROOMS: usize = 16;
 
 pub(super) struct Hosted {
     owner: Member,
+    chunks: u16,
     game: GameHost,
 }
 
@@ -30,6 +31,7 @@ impl Hosted {
 
 pub(super) struct Upload {
     owner: Member,
+    pending_addr: Option<SocketAddr>,
     room: String,
     chunks: u16,
     next: u16,
@@ -90,30 +92,41 @@ impl Broker {
             return self.deny(from, key, "Invalid hosted room or level size");
         }
         if let Some(current) = self.rooms.get(&room) {
-            if current
+            if let Some(host) = current
                 .hosted
                 .as_ref()
-                .is_some_and(|host| host.owner.key == key && host.owner.addr == from)
+                .filter(|host| host.owner.key == key && host.chunks == chunks)
             {
-                return self.handle(
-                    Packet::Find {
-                        room,
-                        key,
-                        relay_only: true,
-                    },
-                    from,
-                    now,
-                );
+                if let Some((&ticket, _)) = current
+                    .guests
+                    .iter()
+                    .find(|(_, guest)| guest.key == key && guest.addr == host.owner.addr)
+                {
+                    return send(
+                        &self.socket,
+                        from,
+                        &Packet::Offer {
+                            key,
+                            ticket,
+                            peer: None,
+                        },
+                    );
+                }
             }
             return self.deny(from, key, "Room name already in use");
         }
         if self.hosted_limit == 0 {
             return self.deny(from, key, "Managed rooms disabled on this broker");
         }
-        if let Some((&transfer, upload)) =
-            self.uploads.iter().find(|(_, upload)| upload.room == room)
+        if let Some((&transfer, upload)) = self
+            .uploads
+            .iter_mut()
+            .find(|(_, upload)| upload.room == room)
         {
-            if upload.owned_by(from, key) && chunks == upload.chunks {
+            if upload.owner.key == key && chunks == upload.chunks {
+                if upload.owner.addr != from {
+                    upload.pending_addr = Some(from);
+                }
                 return send(&self.socket, from, &upload.request(transfer));
             }
             return self.deny(from, key, "Room name already in use");
@@ -131,6 +144,7 @@ impl Broker {
                 last_seen: now,
                 detached: false,
             },
+            pending_addr: None,
             room,
             chunks,
             next: 0,
@@ -152,13 +166,17 @@ impl Broker {
         let Some(upload) = self.uploads.get_mut(&transfer) else {
             return Ok(());
         };
-        if upload.owner.addr != from
+        if (upload.owner.addr != from && upload.pending_addr != Some(from))
             || index != upload.next
             || data.is_empty()
             || data.len() > CHUNK_BYTES
             || (index + 1 < upload.chunks && data.len() != CHUNK_BYTES)
         {
             return Ok(());
+        }
+        if upload.owner.addr != from {
+            upload.owner.addr = from;
+            upload.pending_addr = None;
         }
         upload.bytes.extend(data);
         upload.next += 1;
@@ -170,7 +188,11 @@ impl Broker {
             return Ok(());
         }
         let Upload {
-            owner, room, bytes, ..
+            owner,
+            room,
+            bytes,
+            chunks,
+            ..
         } = self.uploads.remove(&transfer).unwrap();
         let key = owner.key;
         if self.rooms.contains_key(&room) || self.rooms.len() >= MAX_ROOMS {
@@ -194,7 +216,11 @@ impl Broker {
             Room {
                 host,
                 guests: HashMap::new(),
-                hosted: Some(Box::new(Hosted { owner, game })),
+                hosted: Some(Box::new(Hosted {
+                    owner,
+                    chunks,
+                    game,
+                })),
             },
         );
         self.handle(

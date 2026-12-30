@@ -97,7 +97,6 @@ impl Peer {
 
     fn forward(&mut self, mut packet: Packet) -> io::Result<()> {
         match &mut packet {
-            Packet::Create { key, .. } => self.lease = Some(*key),
             Packet::Find {
                 key, relay_only, ..
             }

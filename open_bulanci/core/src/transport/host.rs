@@ -907,14 +907,19 @@ impl GameHost {
                 )?;
             }
             Packet::Discover { query } if self.authority.is_none() && self.public_lobby() => {
+                let roster = self.roster();
+                let name = roster
+                    .first()
+                    .filter(|_| self.lobby.is_some())
+                    .map_or(&self.name, |owner| &owner.name);
                 send(
                     &self.socket,
                     from,
                     &Packet::Advertise {
                         query,
                         instance: self.instance,
-                        name: self.name.clone(),
-                        roster: self.roster(),
+                        name: name.clone(),
+                        roster,
                         config: self.config.clone(),
                     },
                 )?;

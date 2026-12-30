@@ -11,6 +11,178 @@ fn renamed(name: &str, color: u8) -> LocalPlayer {
 }
 
 #[test]
+fn lan_discovery_tracks_host_renames_full_rooms_and_reopened_seats() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Ada", MatchConfig::default()).unwrap());
+    host.client.open_lobby().unwrap();
+    let addr = host.client.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(addr);
+    let mut browser = LanBrowser::with_destinations(vec![proxy.addr()]).unwrap();
+    let scan = |host: &mut Player, proxy: &mut PacketProxy, browser: &mut LanBrowser| {
+        let mut reply = None;
+        let mut games = Vec::new();
+        wait(|| {
+            host.poll();
+            proxy.forward(|packet| {
+                if matches!(packet, Packet::Advertise { .. }) {
+                    reply = Some(packet.clone());
+                }
+                true
+            });
+            games = browser.poll().unwrap();
+            reply.is_some()
+        });
+        (games, reply.unwrap())
+    };
+    let (games, original) = scan(&mut host, &mut proxy, &mut browser);
+    assert_eq!(games[0].name, "Ada");
+    host.client
+        .edit_room(vec![renamed("Žofie", 2)], None)
+        .unwrap();
+    wait(|| {
+        host.poll();
+        !host.client.room_pending()
+    });
+    let mut guest = Player::new(NetworkClient::join(addr, "Ben").unwrap());
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.client.local_slots() == [1]
+    });
+    let (games, full) = scan(&mut host, &mut proxy, &mut browser);
+    assert!(games.is_empty());
+    send(&proxy.socket, proxy.other.unwrap(), &original).unwrap();
+    assert!(browser.poll().unwrap().is_empty());
+    guest.client.disconnect();
+    wait(|| {
+        host.poll();
+        host.client.roster().len() == 1
+    });
+    let (games, _) = scan(&mut host, &mut proxy, &mut browser);
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].name, "Žofie");
+    assert_eq!(games[0].roster, [renamed("Žofie", 2)]);
+    send(&proxy.socket, proxy.other.unwrap(), &full).unwrap();
+    send(&proxy.socket, proxy.other.unwrap(), &original).unwrap();
+    assert_eq!(browser.poll().unwrap()[0].name, "Žofie");
+}
+
+#[test]
+fn hosted_lobby_resumes_a_partial_upload_and_reuses_a_lost_offer_after_rebinding() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_hosted_limit(1).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut first = PacketProxy::new(addr);
+    let mut route = PacketProxy::new(first.addr());
+    let source = community_level("Courtyard");
+    let mut config = MatchConfig::for_source(&source).unwrap();
+    config.rules.limit = 1;
+    let mut host = Player::new(
+        NetworkClient::hosted_lobby(
+            route.addr(),
+            "room",
+            &[LocalPlayer::new("Ada")],
+            config,
+            source.clone(),
+        )
+        .unwrap(),
+    );
+    host.client.set_installed_maps([source.map_key()]).unwrap();
+    let mut create = None;
+    let mut partial = false;
+    wait(|| {
+        route.forward(|_| true);
+        first.forward(|packet| {
+            match packet {
+                Packet::Create { chunks, .. } => {
+                    assert!(*chunks > 1);
+                    create = Some(packet.clone());
+                }
+                Packet::Upload { index, .. } => {
+                    partial = true;
+                    return *index == 0;
+                }
+                _ => {}
+            }
+            true
+        });
+        broker.poll().unwrap();
+        host.poll();
+        partial
+    });
+    assert_eq!(broker.hosted_count(), 0);
+    let mut second = PacketProxy::new(addr);
+    route.service = second.addr();
+    host.client.reconnect().unwrap();
+    let mut resumed_at = None;
+    let mut lost_ticket = None;
+    wait(|| {
+        route.forward(|_| true);
+        second.forward(|packet| {
+            match packet {
+                Packet::UploadRequest { first, .. } => {
+                    resumed_at.get_or_insert(*first);
+                }
+                Packet::Offer { ticket, .. } => {
+                    lost_ticket = Some(*ticket);
+                    return false;
+                }
+                _ => {}
+            }
+            true
+        });
+        broker.poll().unwrap();
+        host.poll();
+        assert_eq!(host.closed, None);
+        lost_ticket.is_some()
+    });
+    assert_eq!(resumed_at, Some(1));
+    assert_eq!(broker.hosted_count(), 1);
+    let mut third = PacketProxy::new(addr);
+    route.service = third.addr();
+    host.client.reconnect().unwrap();
+    let mut pump = |host: &mut Player| {
+        route.forward(|_| true);
+        third.forward(|packet| {
+            if let Packet::Offer { ticket, .. } = packet {
+                assert_eq!(Some(*ticket), lost_ticket);
+            }
+            true
+        });
+        broker.poll().unwrap();
+        assert_eq!(broker.hosted_count(), 1);
+        host.poll();
+        assert_eq!(host.closed, None);
+    };
+    wait(|| {
+        pump(&mut host);
+        host.client.local_slots() == [0]
+    });
+    let create = create.unwrap();
+    let Packet::Create { key, .. } = &create else {
+        unreachable!()
+    };
+    send(&second.socket, addr, &create).unwrap();
+    send(&second.socket, addr, &Packet::Unregister { key: *key }).unwrap();
+    let mut guest = Player::new(NetworkClient::broker_join(addr, "room", "Ben").unwrap());
+    guest.client.set_installed_maps([source.map_key()]).unwrap();
+    wait(|| {
+        pump(&mut host);
+        guest.poll();
+        host.client.room_status().is_some_and(|s| s.can_start)
+            && host.client.shared_maps() == Some(&[source.map_key()][..])
+    });
+    assert_eq!(guest.client.local_slots(), [1]);
+    host.client.start_room(source).unwrap();
+    wait(|| {
+        pump(&mut host);
+        guest.poll();
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert_eq!(host.finish_round(), guest.finish_round());
+}
+
+#[test]
 fn interactive_lan_keeps_the_host_in_control_across_catalog_and_edit_loss() {
     let config = MatchConfig {
         capacity: 3,
