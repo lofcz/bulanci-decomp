@@ -3,7 +3,7 @@ use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::{LevelRole, LevelSource};
 use bulanci_core::lockstep::{
     Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry, Snapshot,
-    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION, RECOVERY_TICKS,
+    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION, PROTOCOL_VERSION, RECOVERY_TICKS, SIMULATION_ID,
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::{FrameInputs, GameEvent, RoundMode, RoundRules};
@@ -244,6 +244,46 @@ fn slots_belong_to_current_players_and_departure_cancels_pending_input() -> Resu
 }
 
 #[test]
+fn mismatched_engines_are_identified_before_parsing_game_state() -> Result<()> {
+    let initial = room(MatchConfig::default())?.snapshot();
+    assert_eq!(initial.config.simulation_id, SIMULATION_ID);
+    let mismatch = |error: anyhow::Error| {
+        assert!(
+            error
+                .to_string()
+                .contains("incompatible simulation/engine version"),
+            "{error}"
+        );
+    };
+    let mut changed = initial.clone();
+    changed.config.simulation_id[0] ^= 1;
+    changed.hash = changed.state_hash()?;
+    assert_ne!(initial.hash, changed.hash);
+    assert!(!initial.config.compatible(&changed.config));
+    mismatch(changed.config.validate().unwrap_err());
+    mismatch(
+        Predictor::new(initial.clone())?
+            .sync(changed.clone())
+            .unwrap_err(),
+    );
+    mismatch(Replay::new(changed).verify().unwrap_err());
+    let mut snapshot = initial.encode()?;
+    let mut recording = Replay::new(initial).encode()?;
+    for bytes in [&mut snapshot, &mut recording] {
+        assert_eq!(&bytes[4..6], &PROTOCOL_VERSION.to_le_bytes());
+        assert_eq!(&bytes[6..6 + SIMULATION_ID.len()], &SIMULATION_ID);
+        bytes[6] ^= 1;
+        bytes[6 + SIMULATION_ID.len()..].fill(0);
+    }
+    mismatch(Snapshot::decode(&snapshot).unwrap_err());
+    mismatch(Replay::decode(&recording).unwrap_err());
+    recording[4..6].copy_from_slice(&1u16.to_le_bytes());
+    recording.drain(6..6 + SIMULATION_ID.len());
+    mismatch(Replay::decode(&recording).unwrap_err());
+    Ok(())
+}
+
+#[test]
 fn invalid_frames_and_mismatched_versions_are_rejected_without_state_loss() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let initial = host.snapshot();
@@ -260,7 +300,8 @@ fn invalid_frames_and_mismatched_versions_are_rejected_without_state_loss() -> R
     invalid[4] ^= 1;
     assert!(Snapshot::decode(&invalid).is_err());
     invalid[4] ^= 1;
-    invalid[6..10].copy_from_slice(&u32::MAX.to_le_bytes());
+    let length = 6 + SIMULATION_ID.len();
+    invalid[length..length + 4].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(Snapshot::decode(&invalid).is_err());
     assert!(host.submit(controls(MAX_INPUT_LEAD + 1, 0)).is_err());
     assert!(host.schedule(MAX_INPUT_LEAD + 1, Command::Start).is_err());
@@ -389,8 +430,11 @@ fn training_game_replay_roundtrips_seeks_and_detects_tampering() -> Result<()> {
     assert!(player.finished());
     assert!(player.seek(TICK_RATE + 1).is_err());
     let mut damaged = replay.encode()?;
-    damaged[10] ^= 1;
-    assert!(Replay::decode(&damaged).is_err());
+    damaged[10 + SIMULATION_ID.len()] ^= 1;
+    assert!(Replay::decode(&damaged)
+        .unwrap_err()
+        .to_string()
+        .contains("corrupt payload"));
     replay.frames[10].hash[0] ^= 1;
     assert!(replay.verify().is_err());
     let mut player = replay.player()?;

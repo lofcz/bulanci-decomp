@@ -7,7 +7,8 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
-pub const PROTOCOL_VERSION: u16 = 1;
+pub const PROTOCOL_VERSION: u16 = 2;
+pub const SIMULATION_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/simulation.id"));
 pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
 pub const MAX_PLAYERS: u8 = 4;
 pub const HISTORY_TICKS: usize = 4 * TICK_RATE as usize;
@@ -20,9 +21,28 @@ const COUNTDOWN_TICKS: u16 = (5 * TICK_RATE) as u16;
 const SNAPSHOT_MAGIC: &[u8; 4] = b"OBSN";
 pub type StateHash = [u8; 32];
 
+fn check_protocol(protocol: u16) -> Result<()> {
+    ensure!(
+        protocol == PROTOCOL_VERSION,
+        "incompatible simulation/engine version (protocol {protocol}, expected {PROTOCOL_VERSION}). Use the matching Open Bulánci build."
+    );
+    Ok(())
+}
+
+pub fn check_simulation_id(id: &[u8; 32]) -> Result<()> {
+    let revision = |bytes: &[u8; 32]| u64::from_be_bytes(bytes[..8].try_into().unwrap());
+    ensure!(
+        id == &SIMULATION_ID,
+        "incompatible simulation/engine version (required {:016x}, installed {:016x}). Use the matching Open Bulánci build.",
+        revision(id), revision(&SIMULATION_ID)
+    );
+    Ok(())
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MatchConfig {
     pub protocol: u16,
+    pub simulation_id: [u8; 32],
     pub capacity: u8,
     pub tick_ms: u64,
     pub input_delay: u8,
@@ -39,6 +59,7 @@ impl Default for MatchConfig {
     fn default() -> Self {
         Self {
             protocol: PROTOCOL_VERSION,
+            simulation_id: SIMULATION_ID,
             capacity: 2,
             tick_ms: TICK_MS,
             input_delay: 3,
@@ -96,6 +117,8 @@ impl MatchConfig {
     pub fn compatible(&self, other: &Self) -> bool {
         self.protocol == PROTOCOL_VERSION
             && self.protocol == other.protocol
+            && self.simulation_id == SIMULATION_ID
+            && self.simulation_id == other.simulation_id
             && self.tick_ms == other.tick_ms
             && self.map_key == other.map_key
             && self.community == other.community
@@ -103,10 +126,8 @@ impl MatchConfig {
     }
 
     pub fn validate(&self) -> Result<()> {
-        ensure!(
-            self.protocol == PROTOCOL_VERSION,
-            "incompatible lockstep protocol"
-        );
+        check_protocol(self.protocol)?;
+        check_simulation_id(&self.simulation_id)?;
         ensure!(
             (1..=MAX_PLAYERS).contains(&self.capacity),
             "invalid room capacity"
@@ -391,6 +412,7 @@ pub(crate) fn encode<T: Serialize>(magic: &[u8; 4], item: &T, limit: usize) -> R
     let mut bytes = Vec::new();
     bytes.extend_from_slice(magic);
     bytes.extend_from_slice(&PROTOCOL_VERSION.to_le_bytes());
+    bytes.extend_from_slice(&SIMULATION_ID);
     bytes.extend_from_slice(&(raw.len() as u32).to_le_bytes());
     bytes.extend_from_slice(&Blake2s256::digest(&raw));
     bytes.extend_from_slice(&zstd::bulk::compress(&raw, 1)?);
@@ -402,20 +424,24 @@ pub(crate) fn decode<T: DeserializeOwned>(
     bytes: &[u8],
     limit: usize,
 ) -> Result<T> {
-    const HEADER: usize = 42;
+    const SIZE: usize = 6 + SIMULATION_ID.len();
+    const CHECKSUM: usize = SIZE + size_of::<u32>();
+    const HEADER: usize = CHECKSUM + size_of::<StateHash>();
+    ensure!(
+        bytes.len() >= 6 && &bytes[..4] == magic,
+        "invalid file format"
+    );
+    check_protocol(u16::from_le_bytes(bytes[4..6].try_into()?))?;
     ensure!(
         bytes.len() > HEADER && bytes.len() <= limit + limit / 128 + 1024,
         "invalid compressed length"
     );
-    ensure!(
-        &bytes[..4] == magic && bytes[4..6] == PROTOCOL_VERSION.to_le_bytes(),
-        "invalid format or protocol"
-    );
-    let size = u32::from_le_bytes(bytes[6..10].try_into()?) as usize;
+    check_simulation_id(bytes[6..SIZE].try_into()?)?;
+    let size = u32::from_le_bytes(bytes[SIZE..CHECKSUM].try_into()?) as usize;
     ensure!(size <= limit, "decoded length exceeds size limit");
     let raw = zstd::bulk::decompress(&bytes[HEADER..], size)?;
     ensure!(
-        raw.len() == size && Blake2s256::digest(&raw)[..] == bytes[10..HEADER],
+        raw.len() == size && Blake2s256::digest(&raw)[..] == bytes[CHECKSUM..HEADER],
         "corrupt payload"
     );
     let (value, tail) = postcard::take_from_bytes(&raw)?;
@@ -1110,6 +1136,8 @@ impl Predictor {
     }
 
     pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
+        check_protocol(snapshot.config.protocol)?;
+        check_simulation_id(&snapshot.config.simulation_id)?;
         ensure!(
             snapshot.config == *self.config(),
             "snapshot from different match"
