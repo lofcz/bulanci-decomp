@@ -4,45 +4,17 @@ mod director;
 mod tests;
 mod timeline;
 
+use super::hud::widgets::{cues, Cue};
 use super::world::Camera;
 use super::Font;
 use crate::gfx::Canvas;
-use bulanci_core::arena::{rules::ObjectiveEvent, Event, Frame};
+use bulanci_core::arena::Frame;
+#[cfg(test)]
+use bulanci_core::arena::{rules::ObjectiveEvent, Event};
 use director::{Director, View};
 use std::time::Duration;
 use timeline::Timeline;
 use winit::keyboard::KeyCode;
-
-#[derive(Clone, Copy)]
-struct Cue {
-    tick: u64,
-    subject: u8,
-    other: Option<u8>,
-    event: Event,
-}
-
-fn cues(frame: &Frame) -> impl Iterator<Item = Cue> + '_ {
-    use ObjectiveEvent::*;
-    frame.events.iter().filter_map(|&event| {
-        let (subject, other) = match event {
-            Event::Kill { killer, victim, .. } => (killer, Some(victim)),
-            Event::Objective(
-                FlagTaken { player }
-                | Captured { player }
-                | BombTaken { player }
-                | Planted { player, .. }
-                | Defused { player },
-            ) => (player, None),
-            _ => return None,
-        };
-        Some(Cue {
-            tick: frame.tick.into(),
-            subject,
-            other,
-            event,
-        })
-    })
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Drag {

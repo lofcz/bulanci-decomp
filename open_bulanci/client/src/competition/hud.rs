@@ -1,0 +1,244 @@
+mod ballot;
+mod radar;
+mod status;
+#[cfg(test)]
+mod tests;
+pub(super) mod widgets;
+
+use super::{world::Camera, Font};
+use crate::gfx::Canvas;
+use crate::input::Input;
+use ballot::Ballot;
+use bulanci_core::arena::{rules::ObjectiveEvent, Event, Frame, VoteCommand, HZ};
+use radar::Radar;
+use std::collections::VecDeque;
+use widgets::*;
+use winit::keyboard::KeyCode;
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Panel {
+    #[default]
+    Play,
+    Scores,
+    Help,
+    Vote,
+}
+
+#[derive(Default)]
+pub(super) struct Hud {
+    panel: Panel,
+    page: usize,
+    ballot: Ballot,
+    radar: Radar,
+    seen: Option<(u64, u8, u32)>,
+    feed: VecDeque<Cue>,
+    notice: Option<(u32, String)>,
+    hit: Option<(u32, u16, bool)>,
+    hurt: Option<u32>,
+    capture: bool,
+}
+
+impl Hud {
+    pub fn modal(&self) -> bool {
+        self.panel != Panel::Play || self.capture
+    }
+
+    pub fn observe(&mut self, frame: &Frame, local: u8) {
+        let now = frame.tick;
+        if let Some((seed, map, tick)) = self.seen {
+            if seed != frame.seed || map != frame.map || now < tick {
+                *self = Self::default();
+            } else if now == tick {
+                return;
+            }
+        }
+        self.seen = Some((frame.seed, frame.map, now));
+        self.radar.prepare(frame.map());
+        self.feed.extend(cues(frame));
+        while self.feed.len() > 3
+            || self
+                .feed
+                .front()
+                .is_some_and(|cue| u64::from(now) >= cue.tick + u64::from(5 * HZ))
+        {
+            self.feed.pop_front();
+        }
+        if frame.objectives.vote.is_some() && self.panel == Panel::Vote {
+            self.panel = Panel::Play;
+        }
+        for &event in &frame.events {
+            match event {
+                Event::Hit {
+                    player,
+                    victim,
+                    damage,
+                } => {
+                    if player == local && victim != local {
+                        let (_, amount, killed) = self
+                            .hit
+                            .filter(|(tick, _, _)| *tick == now)
+                            .unwrap_or_default();
+                        self.hit = Some((now, amount.saturating_add(damage.into()), killed));
+                    }
+                    if victim == local {
+                        self.hurt = Some(now);
+                    }
+                }
+                Event::Kill { killer, victim, .. } if killer == local && victim != local => {
+                    let amount = self
+                        .hit
+                        .filter(|(tick, _, _)| *tick == now)
+                        .map_or(0, |(_, n, _)| n);
+                    self.hit = Some((now, amount, true));
+                }
+                Event::Objective(objective) => {
+                    let label = match objective {
+                        ObjectiveEvent::VotePassed(issue) => {
+                            format!("Vote passed    {}", ballot::label(frame, issue))
+                        }
+                        ObjectiveEvent::VoteFailed(issue) => {
+                            format!("Vote failed    {}", ballot::label(frame, issue))
+                        }
+                        ObjectiveEvent::SupplyTaken { player, weapon } if player == local => {
+                            format!("Picked up    {}", weapon.name())
+                        }
+                        ObjectiveEvent::FlagReturned { team } => {
+                            format!("{} flag returned", if team == 0 { "Blue" } else { "Red" })
+                        }
+                        ObjectiveEvent::ZoneClosed { .. } => "The zone has closed".to_string(),
+                        _ => continue,
+                    };
+                    self.notice = Some((now, label));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn toggle(&mut self, panel: Panel) {
+        self.panel = if self.panel == panel {
+            Panel::Play
+        } else {
+            panel
+        };
+        self.page = 0;
+    }
+
+    pub fn update(&mut self, frame: &Frame, local: u8, input: &Input) -> VoteCommand {
+        use KeyCode::*;
+        let click = if input.left_pressed && !input.pointer_cancelled {
+            let (x, y) = input.pressed_at.unwrap_or(input.mouse);
+            Some((x.floor() as i32, y.floor() as i32))
+        } else {
+            None
+        };
+        let key = |key| input.just_pressed(key);
+        self.capture =
+            (self.capture && input.left_down) || (self.panel != Panel::Play && click.is_some());
+        let pressed = match click {
+            Some((170..=224, 12..=46)) => Some(Panel::Help),
+            Some((576..=639, 12..=46)) => Some(Panel::Vote),
+            Some((645..=713, 12..=46)) => Some(Panel::Scores),
+            _ => None,
+        };
+        let open = if key(Tab) {
+            Some(Panel::Scores)
+        } else if key(KeyH) || key(F1) {
+            Some(Panel::Help)
+        } else if key(KeyB) {
+            Some(Panel::Vote)
+        } else {
+            pressed
+        };
+        if let Some(panel) = open {
+            self.capture |= pressed.is_some();
+            if panel == Panel::Vote && frame.objectives.vote.is_some() {
+                self.panel = Panel::Play;
+            } else {
+                self.toggle(panel);
+                if self.panel == Panel::Vote {
+                    self.ballot.open(frame, local);
+                }
+            }
+            return VoteCommand::None;
+        }
+        if let Some(vote) = frame.objectives.vote {
+            if self.panel == Panel::Vote {
+                self.panel = Panel::Play;
+            }
+            let choice = if self.panel == Panel::Play {
+                ballot::choice(click)
+            } else {
+                None
+            };
+            if vote.eligible(local) && !vote.voted(local) && frame.tick < vote.expires_at {
+                self.capture |= choice.is_some();
+                if key(KeyY) || choice == Some(true) {
+                    return VoteCommand::Yes;
+                }
+                if key(KeyN) || choice == Some(false) {
+                    return VoteCommand::No;
+                }
+            }
+        }
+        match self.panel {
+            Panel::Vote => {
+                if let Some(cmd) = self.ballot.update(frame, local, input, click) {
+                    self.panel = Panel::Play;
+                    return cmd;
+                }
+            }
+            Panel::Scores => {
+                let prev = key(PageUp)
+                    || input.wheel > 0.
+                    || matches!(click, Some((144..=255, 475..=516)));
+                let next = key(PageDown)
+                    || input.wheel < 0.
+                    || matches!(click, Some((545..=656, 475..=516)));
+                let count = pages(frame);
+                if prev || next {
+                    self.page = (self.page + if prev { count - 1 } else { 1 }) % count;
+                } else if click.is_some() || key(Backspace) {
+                    self.panel = Panel::Play;
+                }
+            }
+            Panel::Help if click.is_some() || key(Backspace) => self.panel = Panel::Play,
+            _ => {}
+        }
+        VoteCommand::None
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, font: &Font, frame: &Frame, local: u8, camera: Camera) {
+        let Some(player) = frame.player(local) else {
+            return;
+        };
+        let mut d = Deck { canvas, font };
+        d.header(frame, self.panel == Panel::Play);
+        for (x, w, panel, label) in [
+            (170, 54, Panel::Help, "Help"),
+            (576, 63, Panel::Vote, "Vote"),
+            (645, 68, Panel::Scores, "Scores"),
+        ] {
+            d.panel(x, 12, w, 34, INK);
+            d.center(
+                x + w / 2,
+                29,
+                label,
+                if self.panel == panel { GOLD } else { WHITE },
+            );
+        }
+        match self.panel {
+            Panel::Scores => d.scores(frame, self.page, Some(local), "Tab or tap to close"),
+            Panel::Help => d.player_help(),
+            Panel::Vote => self.ballot.draw(&mut d, frame, local),
+            Panel::Play => {
+                self.radar.draw(&mut d, frame, player, camera);
+                self.feedback(&mut d, frame, player, camera);
+                if let Some(vote) = frame.objectives.vote {
+                    ballot::prompt(&mut d, frame, local, vote);
+                }
+            }
+        }
+        d.vitals(frame, player, camera);
+    }
+}
