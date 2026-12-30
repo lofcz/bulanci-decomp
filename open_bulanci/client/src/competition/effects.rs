@@ -140,6 +140,18 @@ impl View<'_> {
     fn glow(&mut self, pos: Point, reach: f32, color: [u8; 3], strength: f32) {
         self.dab(Brush::Haze, pos, reach, reach, tint(color, strength));
     }
+
+    fn plume(&mut self, origin: Point, brush: Brush, pos: Point, w: f32, h: f32, color: Color) {
+        let area = self.area(pos, w, h, PIVOT);
+        self.scene.plume(
+            &self.art.atlas,
+            Some(brush.rect()),
+            area,
+            color,
+            pos,
+            origin,
+        );
+    }
 }
 
 impl Effects {

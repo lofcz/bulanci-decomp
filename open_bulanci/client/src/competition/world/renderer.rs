@@ -1,7 +1,7 @@
 use super::geometry::{Batch, Chunk, Geometry, Instance, Vertex};
 use super::lighting::{self, Uniforms};
 use super::textures::{self, descriptor, Key, Sheets};
-use super::{dot, vector, Scene, Vec3, HEIGHT, WIDTH};
+use super::{delta, dot, vector, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH};
 use crate::gfx::{Color, Rect};
 use anyhow::Result;
 use bulanci_core::arena::map::Map;
@@ -509,16 +509,31 @@ impl Renderer {
                 continue;
             };
             let area = |r: Rect| [r.x, r.y, r.width, r.height];
+            let (feet, kind, slope) = if let Some(index) = item.volume {
+                let source = vector(scene.volumes[index as usize]);
+                let offset = dot(delta(vector(item.feet), source), front);
+                (
+                    source,
+                    lighting::FIRST_VOLUME + index,
+                    [offset, VOLUME_RANGE],
+                )
+            } else {
+                (
+                    vector(item.feet),
+                    u32::from(item.relief.is_some()),
+                    floor_gradient(map, item.feet),
+                )
+            };
             self.layers.push((
                 0,
                 key,
                 Billboard {
                     area: area(screen),
                     source: area(source),
-                    feet: vector(item.feet),
+                    feet,
                     tint: item.tint,
-                    kind: u32::from(item.relief.is_some()),
-                    slope: floor_gradient(map, item.feet),
+                    kind,
+                    slope,
                 },
             ));
         }
@@ -623,7 +638,9 @@ impl Renderer {
         let level = self.level.as_mut().unwrap();
         let previous = level.uniforms;
         let flashes = level.uniforms.update(scene, map);
-        level.lamps.update(queue, map, &level.uniforms, flashes);
+        level
+            .lamps
+            .update(queue, map, &level.uniforms, flashes, &scene.volumes);
         let region = level.uniforms.changed_lights(&previous);
         let retain = region.is_some();
         let store = retain && !level.retained;

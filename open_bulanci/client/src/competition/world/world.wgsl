@@ -135,6 +135,8 @@ struct Sprite {
     @location(4) @interpolate(flat) kind:u32,
     @location(5) @interpolate(flat) flip:vec2f,
     @location(6) @interpolate(flat) mip:f32,
+    @location(7) @interpolate(flat) source:vec4f,
+    @location(8) sunlight:f32,
 }
 
 @vertex
@@ -145,6 +147,7 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
     let c = vec2f(f32(n&1u),f32(n>>1u));
     let disc = c*2.-1.;
     var p = feet;
+    var scatter = 0.;
     if kind==2u || kind==5u {
         let reach = disc*area.xy;
         let right = scene.right.xy;
@@ -169,13 +172,20 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         let screen = area.xy + area.zw*c;
         let shift = (screen-project(feet))/scene.center.w;
         p = feet + scene.right.xyz*shift.x + scene.down.xyz*shift.y;
-        let floor_normal=vec3f(-slope,1.);
-        let height=dot(p-feet,floor_normal);
-        let advance=(1.15-height)/max(dot(scene.eye.xyz,floor_normal),0.07);
-        p += scene.eye.xyz * max(0.65,advance);
+        if kind>=6u {
+            p += scene.eye.xyz*slope.x;
+            let shift_to_center = (area.zw*(0.5-c))/scene.center.w;
+            let middle = p+scene.right.xyz*shift_to_center.x+scene.down.xyz*shift_to_center.y;
+            scatter = mix(sunshine(middle),sunshine(mix(middle,p,0.75)),0.64);
+        } else {
+            let floor_normal=vec3f(-slope,1.);
+            let height=dot(p-feet,floor_normal);
+            let advance=(1.15-height)/max(dot(scene.eye.xyz,floor_normal),0.07);
+            p += scene.eye.xyz * max(0.65,advance);
+        }
     }
     let mip=max(0.,log2(max(1.,source.z/max(0.001,abs(area.z))))-0.58);
-    return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw),mip);
+    return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw),mip,vec4f(feet,slope.y),scatter);
 }
 
 struct Figure {
@@ -217,6 +227,15 @@ fn figure(v:Sprite) -> Figure {
     var n = scene.eye.xyz;
     var p = v.pos;
     var gloss = 0.1;
+    if v.kind>=6u {
+        p+=scene.eye.xyz*max(0.,(v.source.z+0.65-p.z)/max(0.07,scene.eye.z));
+        let ray=p-v.source.xyz;
+        let open=visible(v.kind,ray,length(ray),v.source.w);
+        diffuse.a*=smoothstep(0.35,0.82,open);
+        if diffuse.a<=0. {
+            discard;
+        }
+    }
     if v.kind==1u {
         let relief_texel = textureSampleLevel(normal_sheet,portrait,uv,v.mip);
         let relief_normal = relief_texel.rgb*2./max(0.001,relief_texel.a)-1.;
@@ -229,7 +248,11 @@ fn figure(v:Sprite) -> Figure {
                       +scene.eye.xyz*relief_normal.z);
         p += scene.eye.xyz*channels.r*12.;
     }
-    let lit=illuminate(p,n,v.pixel.xy,diffuse.rgb,gloss);
+    var sunlight_amount=v.sunlight;
+    if v.kind<6u {
+        sunlight_amount=sunshine(p+n*1.25);
+    }
+    let lit=illuminate(p,n,v.pixel.xy,diffuse.rgb,gloss,sunlight_amount);
     let color=mix(diffuse.rgb,lit,select(0.55,0.87,v.kind==1u));
     return Figure(vec4f(color,diffuse.a),depth(p));
 }
@@ -243,9 +266,9 @@ fn specular(n:vec3f,l:vec3f) -> f32 {
     return p8*p8*p8;
 }
 
-fn illuminate(p:vec3f, n:vec3f, pixel:vec2f, pigment:vec3f, gloss:f32) -> vec3f {
+fn illuminate(p:vec3f, n:vec3f, pixel:vec2f, pigment:vec3f, gloss:f32, exposure:f32) -> vec3f {
     let side = max(0.,dot(n,scene.sun.xyz));
-    let sun = scene.daylight.rgb*sunshine(p+n*1.25);
+    let sun = scene.daylight.rgb*exposure;
     let ambient = scene.ambient.rgb * (0.78+0.22*n.z);
     var diffuse = ambient + sun*side;
     var shine = sun * specular(n,scene.sun.xyz);
@@ -409,7 +432,7 @@ fn ground(v:Surface) -> @location(0) vec4f {
     let material = cloth(v,dpdx(v.uv),dpdy(v.uv));
     let n=normalize(material.detail*vec3f(0.82,-0.82,1.));
     let gloss=select(0.065,0.32,v.kind==2u || v.kind==3u || v.kind==7u);
-    let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss);
+    let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss,sunshine(v.pos+n*1.25));
     return shaded(v.pos,rgb);
 }
 
@@ -481,7 +504,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
         base=vec3f(0.18,0.145,0.12);
         gloss=0.05;
     }
-    let rgb = illuminate(v.pos,n,v.pixel.xy,base,gloss);
+    let rgb = illuminate(v.pos,n,v.pixel.xy,base,gloss,sunshine(v.pos+n*1.25));
     if shore>0. {
         return vec4f(mix(rgb,scene.sky.rgb*0.57,smoothstep(18.,595.,shore)*0.82),1.);
     }

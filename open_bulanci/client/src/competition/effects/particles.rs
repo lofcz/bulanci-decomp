@@ -233,8 +233,16 @@ impl View<'_> {
             let scale = 0.55 + 0.45 * fade;
             self.scene
                 .light(origin, [250, 251, 255], 290., 5.2 * fade * fade);
-            self.glow(origin, 194. * scale, [228, 243, 255], fade);
-            self.dab(
+            self.plume(
+                origin,
+                Brush::Haze,
+                origin,
+                194. * scale,
+                194. * scale,
+                tint([228, 243, 255], fade),
+            );
+            self.plume(
+                origin,
                 Brush::Glint,
                 origin,
                 158. * scale,
@@ -266,7 +274,8 @@ impl View<'_> {
                 3.8 * fade * fade,
             );
             let span = scale * (45. + 105. * (1. - fade * fade));
-            self.dab(
+            self.plume(
+                floor,
                 Brush::Ring,
                 floor,
                 span,
@@ -276,7 +285,8 @@ impl View<'_> {
         }
         if age < 2 * HZ {
             let width = 78. * scale;
-            self.dab(
+            self.plume(
+                floor,
                 Brush::Cinder,
                 floor,
                 width,
@@ -296,7 +306,8 @@ impl View<'_> {
             let height = rise * 57. * scale * (0.75 + 0.25 * (angle * 2.1).cos());
             let smoke = offset(origin, c * reach, s * reach, height);
             let size = scale * (32. + rise * 42.);
-            self.dab(
+            self.plume(
+                origin,
                 Brush::smoke(i),
                 smoke,
                 size,
@@ -322,26 +333,42 @@ impl View<'_> {
                 } else {
                     0.52
                 };
-                self.dab(Brush::smoke(i), center, size, size, tint(ink, fade * plume));
+                self.plume(
+                    origin,
+                    Brush::smoke(i),
+                    center,
+                    size,
+                    size,
+                    tint(ink, fade * plume),
+                );
             }
         }
         if let Some(texture) = self.art.flames.get(age as usize) {
             let size = texture.width() as f32 * scale;
             let h = texture.height() as f32 * scale;
             let anchor = origin + Point::new(0, 0, 24);
-            self.scene.billboard(
+            self.scene.plume(
                 texture,
                 None,
                 self.area(anchor, size, h, PIVOT),
                 Color::WHITE,
                 anchor,
+                origin,
             );
         }
         if fade > 0. {
             let hot = origin + Point::new(0, 0, 18);
             self.sparks(hot, seed, age, 20, AMBER);
-            self.glow(hot, 108. * scale, WHITE_HOT, fade);
-            self.dab(
+            self.plume(
+                origin,
+                Brush::Haze,
+                hot,
+                108. * scale,
+                108. * scale,
+                tint(WHITE_HOT, fade),
+            );
+            self.plume(
+                origin,
                 Brush::Glint,
                 hot,
                 42. * scale,

@@ -21,7 +21,8 @@ impl View<'_> {
             .map_or(96., |h| (h.pos.z - origin.z).max(0) as f32);
         let core = offset(origin, 0., 0., (lift * 0.39).min(36.) * spread);
         let size = radius * 2.15;
-        self.dab(
+        self.plume(
+            origin,
             Brush::Billow,
             core,
             size,
@@ -61,7 +62,8 @@ impl View<'_> {
                 [192, 197, 198]
             };
             let width = radius * (1.15 + 0.17 * breath);
-            self.dab(
+            self.plume(
+                origin,
                 Brush::smoke(i),
                 center,
                 width,

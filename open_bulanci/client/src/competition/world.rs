@@ -15,6 +15,8 @@ mod textures;
 pub(crate) use renderer::Renderer;
 
 type Vec3 = [f32; 3];
+const VOLUMES: usize = 3 * bulanci_core::arena::MAX_PLAYERS;
+const VOLUME_RANGE: f32 = 255.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Scenery {
@@ -112,6 +114,7 @@ struct Sprite {
     screen: Rect,
     tint: Color,
     feet: Point,
+    volume: Option<u32>,
 }
 
 struct Flash {
@@ -131,6 +134,7 @@ pub struct Scene {
     shadows: Vec<(Point, f32)>,
     streaks: Vec<(Point, Point, f32, Color)>,
     flashes: Vec<Flash>,
+    volumes: Vec<Point>,
 }
 
 impl Scene {
@@ -150,6 +154,7 @@ impl Scene {
             shadows: Vec::new(),
             streaks: Vec::new(),
             flashes: Vec::new(),
+            volumes: Vec::new(),
         }
     }
 
@@ -166,6 +171,33 @@ impl Scene {
         feet: Point,
     ) {
         self.push_sprite(texture, None, source, screen, tint, feet);
+    }
+
+    pub(super) fn plume(
+        &mut self,
+        texture: &Texture,
+        source: Option<Rect>,
+        screen: Rect,
+        tint: Color,
+        center: Point,
+        origin: Point,
+    ) {
+        let next = self.volumes.len();
+        let slot = self
+            .volumes
+            .iter()
+            .rposition(|&p| p == origin)
+            .unwrap_or(next);
+        if slot >= VOLUMES {
+            self.billboard(texture, source, screen, tint, center);
+            return;
+        }
+        if let Some(sprite) = self.push_sprite(texture, None, source, screen, tint, center) {
+            sprite.volume = Some(slot as u32);
+            if slot == next {
+                self.volumes.push(origin);
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -197,7 +229,7 @@ impl Scene {
         screen: Rect,
         tint: Color,
         feet: Point,
-    ) {
+    ) -> Option<&mut Sprite> {
         if tint.a == 0
             || screen.width == 0.
             || screen.height == 0.
@@ -206,7 +238,7 @@ impl Scene {
             || screen.x + screen.width.min(0.) >= WIDTH as f32
             || screen.y + screen.height.min(0.) >= HEIGHT as f32
         {
-            return;
+            return None;
         }
         let source = source
             .unwrap_or_else(|| Rect::new(0., 0., texture.width() as f32, texture.height() as f32));
@@ -217,7 +249,9 @@ impl Scene {
             screen,
             tint,
             feet,
+            volume: None,
         });
+        self.sprites.last_mut()
     }
 
     pub fn streak(&mut self, from: Point, to: Point, width: f32, tint: Color) {

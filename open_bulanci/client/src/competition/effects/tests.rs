@@ -152,6 +152,61 @@ fn smoke_hides_actors_at_depth_and_flash_only_whitens_the_players_view() -> Resu
     Ok(())
 }
 
+fn changed_behind_cover(clear: &RgbaImage, burst: &RgbaImage) -> usize {
+    (260..334)
+        .flat_map(|y| (360..440).map(move |x| (x, y)))
+        .filter(|&(x, y)| clear.get_pixel(x, y) != burst.get_pixel(x, y))
+        .count()
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn smoke_stays_on_its_side_of_cover_when_the_observer_turns() -> Result<()> {
+    let actor = Point::new(376, 98, 0);
+    let pos = Point::new(376, 170, 1);
+    let mut preview = Preview::new(actor, 2.)?;
+    for (yaw, pitch) in [(0_f32, 90_f32), (90., 43.), (-90., 56.)] {
+        let mut frame = match_at(&[actor]);
+        frame.tick = 2 * HZ;
+        preview.camera.yaw = yaw.to_radians();
+        preview.camera.pitch = pitch.to_radians();
+        let clear = preview.draw(&frame, None, &format!("wall-{yaw}-clear"))?;
+        frame.smokes.push(Smoke {
+            pos,
+            expires: combat::SMOKE_TICKS,
+        });
+        let smoked = preview.draw(&frame, None, &format!("wall-{yaw}-smoke"))?;
+        assert!(difference(&clear, &smoked) > 5000);
+        let leaked = changed_behind_cover(&clear, &smoked);
+        assert_eq!(leaked, 0, "smoke visible through a wall at {yaw}°");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn detonation_halos_and_ground_effects_stop_at_the_wall() -> Result<()> {
+    let actor = Point::new(376, 98, 0);
+    let pos = Point::new(376, 164, 1);
+    let mut preview = Preview::new(actor, 2.)?;
+    preview.camera.pitch = std::f32::consts::FRAC_PI_2;
+    for (weapon, age) in [(Weapon::Flash, 1), (Weapon::Explosive, 6)] {
+        let mut frame = match_at(&[actor]);
+        preview.fx.reset();
+        frame.tick = 2 * HZ;
+        let clear = preview.draw(&frame, None, "")?;
+        frame.tick += 1;
+        frame.events.push(Event::Blast { weapon, pos });
+        preview.fx.observe(&frame);
+        frame.tick += age;
+        let burst = preview.draw(&frame, None, &format!("wall-{weapon:?}"))?;
+        assert!(difference(&clear, &burst) > 1500);
+        let leaked = changed_behind_cover(&clear, &burst);
+        assert_eq!(leaked, 0, "{weapon:?} visible through a wall");
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn sniper_replays_the_same_tracer_and_feathers_after_the_scene_has_moved_on() -> Result<()> {

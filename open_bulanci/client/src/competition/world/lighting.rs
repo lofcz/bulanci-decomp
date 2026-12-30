@@ -12,6 +12,7 @@ pub(super) use occlusion::Occlusion;
 
 const LAMPS: usize = 64;
 const FLASHES: usize = 32;
+pub(super) const FIRST_VOLUME: u32 = (LAMPS + FLASHES) as u32;
 const COLUMNS: usize = 10;
 const ROWS: usize = 8;
 const LIGHTS_PER_TILE: usize = 8;

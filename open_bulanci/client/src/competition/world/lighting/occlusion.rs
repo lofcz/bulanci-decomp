@@ -1,4 +1,4 @@
-use super::super::textures;
+use super::super::{textures, VOLUMES, VOLUME_RANGE};
 use super::{delta, dot, unit, vector, Map, Point, Uniforms, Vec3, Vector, FLASHES, LAMPS};
 use wgpu as gpu;
 
@@ -6,7 +6,8 @@ const LAMP: usize = 48;
 const BURST: usize = 24;
 const WIDTH: usize = 8 * LAMP;
 const COLUMNS: usize = WIDTH / BURST;
-const HEIGHT: usize = WIDTH + FLASHES.div_ceil(COLUMNS) * BURST;
+const SOURCES: usize = FLASHES + VOLUMES;
+const HEIGHT: usize = WIDTH + SOURCES.div_ceil(COLUMNS) * BURST;
 
 fn rays(side: usize) -> Vec<Vec3> {
     let coordinate = |n: usize| (2. * n as f32 + 1.) / side as f32 - 1.;
@@ -44,7 +45,7 @@ fn blockers(map: &Map, source: Point, radius: f32, directions: &[Vec3], out: &mu
 pub(in super::super) struct Occlusion {
     pub view: gpu::TextureView,
     directions: Vec<Vec3>,
-    origins: [Vector; FLASHES],
+    origins: [Vector; SOURCES],
 }
 
 impl Occlusion {
@@ -70,13 +71,27 @@ impl Occlusion {
         Self {
             view: textures::image(device, queue, &desc, &atlas),
             directions: rays(BURST),
-            origins: [[0.; 4]; FLASHES],
+            origins: [[0.; 4]; SOURCES],
         }
     }
 
-    pub fn update(&mut self, queue: &gpu::Queue, map: &Map, frame: &Uniforms, count: usize) {
-        for (i, light) in frame.lights[LAMPS..LAMPS + count].iter().enumerate() {
-            let origin = light.origin;
+    pub fn update(
+        &mut self,
+        queue: &gpu::Queue,
+        map: &Map,
+        frame: &Uniforms,
+        count: usize,
+        volumes: &[Point],
+    ) {
+        let flashes = frame.lights[LAMPS..LAMPS + count]
+            .iter()
+            .map(|l| l.origin)
+            .enumerate();
+        let clouds = volumes.iter().enumerate().map(|(i, &point)| {
+            let [x, y, z] = vector(point);
+            (FLASHES + i, [x, y, z, VOLUME_RANGE])
+        });
+        for (i, origin) in flashes.chain(clouds) {
             if self.origins[i] == origin {
                 continue;
             }
