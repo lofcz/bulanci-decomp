@@ -9,7 +9,7 @@ use crate::arena::destruction::{self, Terrain};
 
 pub(in crate::arena) const BULLET_SPEED: i32 = crate::engine::BULLET_SPEED * SUBPIXEL / 3;
 const BUCKSHOT_SPREAD: i32 = 5 * SUBPIXEL / 3;
-const PELLETS: u8 = 5;
+pub(in crate::arena) const PELLETS: u8 = 5;
 const ROCKET_SPEED: i32 = 10 * SUBPIXEL;
 pub(in crate::arena) const BULLET_LIFETIME: u32 = HZ * 2;
 const MINE_LIFETIME: u32 = HZ * 90;
@@ -47,12 +47,17 @@ fn throw_velocity(target: Point, momentum: Point) -> Point {
     velocity + scale(carry, 5, 4)
 }
 
-fn launch_velocity(actor: &Actor, aim: Point, pellet: u8) -> Point {
-    let spread = match actor.weapon {
+pub(in crate::arena) fn launch_velocity(
+    weapon: Weapon,
+    momentum: Point,
+    aim: Point,
+    pellet: u8,
+) -> Point {
+    let spread = match weapon {
         Weapon::Mine => return Point::default(),
         Weapon::Rocket => return normalized(aim, ROCKET_SPEED),
         Weapon::Flash | Weapon::Smoke | Weapon::Explosive => {
-            return throw_velocity(aim, actor.velocity)
+            return throw_velocity(aim, momentum)
         }
         Weapon::Shotgun => {
             let outer = i32::from(PELLETS) - 1;
@@ -122,7 +127,7 @@ impl Combat {
             1
         };
         for pellet in 0..count {
-            let velocity = launch_velocity(actor, to - from, pellet);
+            let velocity = launch_velocity(weapon, actor.velocity, to - from, pellet);
             let id = (frame.tick << 10) | (u32::from(player) << 3) | u32::from(pellet);
             frame.ordnance.push(Projectile {
                 penetration: 0,
