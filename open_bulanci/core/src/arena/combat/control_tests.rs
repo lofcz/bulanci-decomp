@@ -1,6 +1,67 @@
 use super::*;
 
 #[test]
+fn dropping_into_a_portal_preserves_aim_and_blocks_an_immediate_exit_collision() {
+    let mut frame = Frame {
+        map: crate::arena::map_id("retail_eight_bit").unwrap(),
+        phase: Phase::Live,
+        tick: 1,
+        ..Frame::default()
+    };
+    let level = frame.level();
+    let portals = &level.interactions.portals;
+    let entrance = &portals[0];
+    let mut player = Actor {
+        connected: true,
+        ..Actor::default()
+    };
+    let mut start = entrance.landing;
+    start.z = entrance.max.z + 1;
+    player.spawn(start, 0);
+    player.velocity.z = -4 * SUBPIXEL;
+    let facing = player.aim - aim_at(&player);
+    let fire = Command {
+        fire: true,
+        ..Command::default()
+    };
+    frame.players.push(player.clone());
+    let mut predicted = player.clone();
+    Combat::predict(&frame, &mut predicted, fire);
+    assert!(entrance
+        .exits
+        .iter()
+        .any(|&i| portals[usize::from(i)].landing == predicted.pos));
+    let mut other = player;
+    other.id = 1;
+    other.spawn(predicted.pos + ground(0, 2 * RADIUS + 1), 0);
+    assert!(frame.terrain().fits(other.pos));
+    frame.players.push(other);
+
+    let dash = Command {
+        my: -1,
+        dash: true,
+        ..Command::default()
+    };
+    Combat::default().step(&mut frame, &[fire, dash]);
+    let landed = &frame.players[0];
+    assert_eq!(landed, &predicted);
+    assert_eq!(landed.velocity, Point::default());
+    assert_eq!(landed.aim - aim_at(landed), facing);
+    assert!(!landed.motion.airborne());
+    assert!(landed.motion.landing <= frame.tick);
+    assert!(frame.players[1].pos.y - landed.pos.y >= 2 * RADIUS);
+    assert!(!frame
+        .events
+        .iter()
+        .any(|e| matches!(e, Event::Step { player: 0, .. })));
+    assert!(frame
+        .events
+        .iter()
+        .any(|e| matches!(e, Event::Shot { player: 0, from, to, .. }
+        if *from == aim_at(landed) && *to - *from == facing)));
+}
+
+#[test]
 fn a_timed_running_jump_can_land_on_a_teammate_and_launch_from_their_head() {
     let mut frame = scene(&[ground(80, 48), ground(176, 48)]);
     for actor in &mut frame.players {

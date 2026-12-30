@@ -1,6 +1,6 @@
 use super::{
     dot, indices, integrate, normalized, scale, Actor, Command, Frame, Point, Weapon,
-    DASH_COOLDOWN, DASH_TICKS, HEIGHT, RADIUS, SUBPIXEL,
+    DASH_COOLDOWN, DASH_TICKS, GRAVITY, HEIGHT, RADIUS, SUBPIXEL,
 };
 
 pub(super) const DASH_SPEED: i32 = 16;
@@ -13,7 +13,6 @@ const AIR_ACCELERATION: i32 = SUBPIXEL / 5;
 const AIR_STRAFE_SPEED: i32 = 5 * SUBPIXEL / 4;
 const MAX_KNOCKBACK: i32 = 10 * SUBPIXEL;
 const MAX_LIFT: i32 = 6 * SUBPIXEL;
-const GRAVITY: i32 = SUBPIXEL / 2;
 const JUMP_SPEED: i32 = 5 * SUBPIXEL;
 const RUN_JUMP_SPEED: i32 = JUMP_SPEED + 3 * SUBPIXEL / 4;
 const JUMP_RECOVERY: u32 = super::HZ / 2;
@@ -243,7 +242,8 @@ pub(super) fn advance(
     if grounded {
         actor.velocity.z = 0;
         if jump {
-            let rested = motion.last_jump == 0 || frame.tick - motion.last_jump >= JUMP_RECOVERY;
+            let rested = motion.last_jump == 0
+                || frame.tick.saturating_sub(motion.last_jump) >= JUMP_RECOVERY;
             let running = !cmd.walk
                 && dot(horizontal, horizontal) >= i64::from(RUN_SPEED * SUBPIXEL - 2).pow(2);
             actor.velocity.z = if !rested {

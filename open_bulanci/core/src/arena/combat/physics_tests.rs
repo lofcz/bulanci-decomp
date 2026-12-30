@@ -158,7 +158,7 @@ fn oblique_dash_cannot_cross_the_inside_of_a_corner_between_two_clear_endpoints(
 
 #[test]
 fn every_castle_ramp_is_traversable_in_both_directions_at_run_and_dash_speeds() {
-    let map = castle(&[]).map();
+    let map = &*castle(&[]).level();
     for solid in &map.solids {
         let (x, y) = match solid.ramp {
             Ramp::East => (1, 0),
@@ -275,7 +275,7 @@ fn a_grazing_grenade_bounces_once_off_a_player_across_a_partition_edge() {
 
 #[test]
 fn moving_hull_catches_deck_undersides_and_ramp_lips_in_both_directions() {
-    let map = castle(&[]).map();
+    let map = &*castle(&[]).level();
     let up = Point::new(0, 0, 1);
     for z in [0, 64, 128] {
         let start = Point::new(1456, 1200, z + HEIGHT);

@@ -91,11 +91,15 @@ impl<T: Copy + Default + BitOrAssign> Partition<T> {
 }
 
 impl Partition<u128> {
+    pub fn add(&mut self, actor: &Actor) {
+        self.insert(1 << actor.id, actor.pos, RADIUS, HEIGHT);
+    }
+
     pub fn fill(&mut self, actors: &[Actor]) {
         self.buckets.fill(0);
         self.top = 0;
         for actor in actors.iter().filter(|a| a.alive()) {
-            self.insert(1 << actor.id, actor.pos, RADIUS, HEIGHT);
+            self.add(actor);
         }
     }
 

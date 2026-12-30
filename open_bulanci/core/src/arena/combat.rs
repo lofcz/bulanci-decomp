@@ -16,8 +16,8 @@ mod tests;
 mod trace;
 
 pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
-pub(super) use ordnance::{predict_throw, BULLET_LIFETIME, BULLET_SPEED};
 pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};
+pub(super) use ordnance::{predict_throw, BULLET_LIFETIME, BULLET_SPEED};
 
 pub const SPAWN_AMMO: [u8; 10] = [5, 4, 16, 2, 4, 1, 5, 2, 1, 1];
 pub const DASH_COOLDOWN: u32 = 2 * HZ;
@@ -32,6 +32,7 @@ pub const FLASH_RADIUS: i32 = 450;
 pub const MAX_REWIND: u8 = (HZ / 5) as u8;
 pub const SNIPER_RANGE: i32 = 2048;
 pub const SUBPIXEL: i32 = 256;
+pub(super) const GRAVITY: i32 = SUBPIXEL / 2;
 pub const HEIGHT: i32 = 32;
 pub const RADIUS: i32 = 13;
 pub const LIGHT_RADIUS: i32 = 8;
@@ -181,7 +182,13 @@ fn equip(actor: &mut Actor, selected: Option<Weapon>) {
     }
 }
 
-fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> (bool, Vec<Impact>) {
+struct Movement {
+    dashed: bool,
+    impacts: Vec<Impact>,
+    teleported: bool,
+}
+
+fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Movement {
     if actor.reload_ready > 0 && frame.tick >= actor.reload_ready {
         actor.ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
         actor.reload_ready = 0;
@@ -194,9 +201,22 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> (boo
         }
     }
     actor.motion.scoped = !busy && cmd.scoped && actor.weapon == Weapon::Sniper;
+    let start = actor.pos;
     let (dashed, incoming) = motion::advance(frame, actor, cmd, nearby, busy);
     let impacts = destruction::dash(frame, actor, incoming, motion::DASH_SPEED * SUBPIXEL);
-    (dashed, impacts)
+    let entrance = actor.pos;
+    let teleported = super::interactions::teleport(frame, actor, start);
+    if teleported {
+        actor.aim = actor.aim + (actor.pos - entrance);
+        actor.motion.airborne = actor.pos.z > frame.terrain().support(actor.pos);
+        actor.motion.landing = 0;
+        actor.motion.jump_buffer = 0;
+    }
+    Movement {
+        dashed,
+        impacts,
+        teleported,
+    }
 }
 
 fn trigger(frame: &Frame, actor: &mut Actor, cmd: Command) -> bool {
@@ -289,14 +309,17 @@ impl Combat {
             let nearby = self
                 .bodies
                 .nearby(player.pos, 2 * motion::DASH_SPEED + HEIGHT);
-            let (dashed, impacts) = prepare(frame, &mut player, command(i), nearby);
-            if dashed {
+            let movement = prepare(frame, &mut player, command(i), nearby);
+            if movement.dashed {
                 frame.events.push(Event::Dash { player: player.id });
             }
-            for hit in impacts {
+            for hit in movement.impacts {
                 destruction::record_impact(frame, hit);
             }
-            if let Some(step) = self.strides[i].advance(
+            if movement.teleported {
+                self.strides[i] = Stride::default();
+                self.bodies.add(&player);
+            } else if let Some(step) = self.strides[i].advance(
                 frame.terrain(),
                 frame.tick,
                 start,
@@ -325,6 +348,7 @@ impl Combat {
                 accuracy::fired(frame.tick, &mut frame.players[i]);
             }
         }
+        super::interactions::tick(frame);
         self.advance_ordnance(frame);
         self.history.back_mut().unwrap().record_view(frame);
     }
