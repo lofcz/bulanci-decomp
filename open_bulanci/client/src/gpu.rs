@@ -3,6 +3,7 @@ use crate::android::Window;
 use crate::gfx::{Canvas, Coverage, Image, Quad, Rect, Texture, HEIGHT, WIDTH};
 use anyhow::{bail, Context, Result};
 use std::collections::{hash_map::Entry, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 use wgpu::{self as gpu, util::DeviceExt};
 #[cfg(not(target_os = "android"))]
@@ -331,10 +332,10 @@ impl CachedCanvas {
 }
 
 struct Display {
-    instance: gpu::Instance,
     window: Arc<Window>,
     surface: gpu::Surface<'static>,
     config: gpu::SurfaceConfiguration,
+    max_side: u32,
     pipeline: gpu::RenderPipeline,
     binding: gpu::BindGroup,
     reconfigure: bool,
@@ -342,6 +343,7 @@ struct Display {
 
 pub struct Renderer {
     device: gpu::Device,
+    lost: Arc<AtomicBool>,
     queue: gpu::Queue,
     sprites: gpu::RenderPipeline,
     sheets: HashMap<usize, SpriteSheet>,
@@ -461,18 +463,40 @@ fn vertex_buffer(device: &gpu::Device, capacity: u64) -> gpu::Buffer {
     })
 }
 
+fn surface_extent(width: u32, height: u32, max_side: u32) -> Option<(u32, u32)> {
+    if width == 0 || height == 0 || max_side == 0 {
+        return None;
+    }
+    let longest = width.max(height);
+    if longest <= max_side {
+        return Some((width, height));
+    }
+    let scale = |side| {
+        let pixels = u64::from(side) * u64::from(max_side) + u64::from(longest / 2);
+        (pixels / u64::from(longest)).max(1) as u32
+    };
+    Some((scale(width), scale(height)))
+}
+
 impl Display {
-    fn acquire(&mut self, device: &gpu::Device) -> Result<Option<gpu::SurfaceTexture>> {
+    fn acquire(
+        &mut self,
+        device: &gpu::Device,
+        lost: &AtomicBool,
+    ) -> Result<Option<gpu::SurfaceTexture>> {
         let size = self.window.inner_size();
-        if size.width == 0 || size.height == 0 {
+        let Some((width, height)) = surface_extent(size.width, size.height, self.max_side) else {
+            self.reconfigure = true;
             return Ok(None);
-        }
-        if self.reconfigure || (size.width, size.height) != (self.config.width, self.config.height)
-        {
-            self.config.width = size.width;
-            self.config.height = size.height;
+        };
+        if self.reconfigure || (width, height) != (self.config.width, self.config.height) {
+            self.config.width = width;
+            self.config.height = height;
             self.surface.configure(device, &self.config);
             self.reconfigure = false;
+            if lost.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
         }
         use gpu::CurrentSurfaceTexture::*;
         match self.surface.get_current_texture() {
@@ -487,16 +511,20 @@ impl Display {
             }
             Timeout | Occluded => Ok(None),
             Lost => {
-                self.surface = self.instance.create_surface(self.window.clone())?;
-                self.reconfigure = true;
+                lost.store(true, Ordering::Relaxed);
                 Ok(None)
             }
+            Validation if lost.load(Ordering::Relaxed) => Ok(None),
             Validation => bail!("invalid surface acquisition"),
         }
     }
 }
 
 impl Renderer {
+    pub(crate) fn is_lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
+    }
+
     pub async fn new(window: Option<Arc<Window>>) -> Result<Self> {
         Self::with_color_depth(window, ColorDepth::default()).await
     }
@@ -536,6 +564,9 @@ impl Renderer {
             })
             .await
             .context("requesting the graphics device")?;
+        let lost = Arc::new(AtomicBool::new(false));
+        let signal = lost.clone();
+        device.set_device_lost_callback(move |_, _| signal.store(true, Ordering::Relaxed));
         let module = device.create_shader_module(gpu::ShaderModuleDescriptor {
             label: Some("Bulánci sprites"),
             source: gpu::ShaderSource::Wgsl(include_str!("sprites.wgsl").into()),
@@ -571,10 +602,10 @@ impl Renderer {
             let pipeline = pipeline(&device, &module, Some(config.format), depth);
             let binding = bind(&device, &pipeline, &target, 0);
             Some(Display {
-                instance,
                 window,
                 surface,
                 config,
+                max_side: device.limits().max_texture_dimension_2d,
                 pipeline,
                 binding,
                 reconfigure: true,
@@ -585,6 +616,7 @@ impl Renderer {
         let instance_buffer = vertex_buffer(&device, INITIAL_INSTANCE_BYTES);
         Ok(Self {
             device,
+            lost,
             queue,
             sprites,
             sheets: HashMap::new(),
@@ -670,11 +702,17 @@ impl Renderer {
     }
 
     pub fn draw(&mut self, canvas: &Canvas) -> Result<()> {
+        if self.is_lost() {
+            if self.display.is_some() {
+                return Ok(());
+            }
+            bail!("graphics device lost");
+        }
         let frame = if let Some(display) = self.display.as_mut() {
             if display.reconfigure {
                 self.previous = None;
             }
-            let Some(frame) = display.acquire(&self.device)? else {
+            let Some(frame) = display.acquire(&self.device, &self.lost)? else {
                 return Ok(());
             };
             Some(frame)
@@ -717,6 +755,9 @@ impl Renderer {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&self) -> Result<image::RgbaImage> {
+        if self.is_lost() {
+            bail!("graphics device lost");
+        }
         let row = (WIDTH * 4).next_multiple_of(gpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let readback = self.device.create_buffer(&gpu::BufferDescriptor {
             label: Some("Screenshot"),
@@ -785,6 +826,41 @@ mod scenarios;
 mod tests {
     use super::*;
     use crate::gfx::Color;
+
+    #[test]
+    fn presentation_extent_handles_minimize_and_high_density_displays() {
+        assert_eq!(surface_extent(0, 900, 4096), None);
+        assert_eq!(surface_extent(1600, 0, 4096), None);
+        assert_eq!(surface_extent(1600, 900, 4096), Some((1600, 900)));
+        assert_eq!(surface_extent(12000, 9000, 8192), Some((8192, 6144)));
+        assert_eq!(surface_extent(9000, 12000, 8192), Some((6144, 8192)));
+        assert_eq!(surface_extent(1, u32::MAX, 4096), Some((1, 4096)));
+    }
+
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
+    fn destroyed_device_requires_a_fresh_renderer_for_the_same_canvas() -> Result<()> {
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(30, 40, 100, 100, Color::WHITE);
+        canvas.draw_rectangle(60, 75, 120, 40, Color::new(80, 120, 160, 137));
+        let make_renderer =
+            || futures_lite::future::block_on(Renderer::with_color_depth(None, ColorDepth::Rgb565));
+        let mut original = make_renderer()?;
+        original.draw(&canvas)?;
+        let expected = original.capture()?;
+        assert_eq!(expected[(30, 40)].0, [248, 252, 248, 255]);
+        original.device.destroy();
+        original.device.poll(gpu::PollType::Poll)?;
+        assert!(original.is_lost());
+        assert!(original.draw(&canvas).is_err());
+        assert!(original.capture().is_err());
+        drop(original);
+        let mut restored = make_renderer()?;
+        assert!(!restored.is_lost());
+        restored.draw(&canvas)?;
+        assert!(restored.capture()? == expected);
+        Ok(())
+    }
 
     #[test]
     fn cached_canvas_requires_identical_geometry_tints_sources_and_batch_ranges() -> Result<()> {

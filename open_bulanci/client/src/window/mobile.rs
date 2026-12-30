@@ -21,6 +21,20 @@ struct Game {
 }
 
 impl Game {
+    fn init_window(&mut self, app: &AndroidApp) -> Result<()> {
+        self.screen = None;
+        let window = Arc::new(Window(app.native_window().context("missing game window")?));
+        let renderer = futures_lite::future::block_on(Renderer::with_color_depth(
+            Some(window.clone()),
+            self.player.options.color_depth,
+        ))?;
+        self.screen = Some((window, renderer));
+        if self.player.frames == 0 {
+            self.player.start = Instant::now();
+        }
+        Ok(())
+    }
+
     fn viewport(&self) -> Option<Rect> {
         let size = self.screen.as_ref()?.0.inner_size();
         (size.width > 0 && size.height > 0).then(|| Rect::viewport(size.width, size.height))
@@ -47,18 +61,7 @@ impl Game {
 
     fn event(&mut self, app: &AndroidApp, event: MainEvent<'_>) -> Result<bool> {
         match event {
-            MainEvent::InitWindow { .. } => {
-                let window = Arc::new(Window(app.native_window().context("missing game window")?));
-                let depth = self.player.options.color_depth;
-                let renderer = futures_lite::future::block_on(Renderer::with_color_depth(
-                    Some(window.clone()),
-                    depth,
-                ))?;
-                self.screen = Some((window, renderer));
-                if self.player.frames == 0 {
-                    self.player.start = Instant::now();
-                }
-            }
+            MainEvent::InitWindow { .. } => self.init_window(app)?,
             MainEvent::TerminateWindow { .. } => {
                 self.screen = None;
                 self.player.input.cancel_all();
@@ -99,6 +102,13 @@ impl Game {
     }
 
     fn draw(&mut self, app: &AndroidApp) -> Result<bool> {
+        if self
+            .screen
+            .as_ref()
+            .is_some_and(|(_, renderer)| renderer.is_lost())
+        {
+            self.init_window(app)?;
+        }
         let Some((_, renderer)) = &mut self.screen else {
             return Ok(false);
         };

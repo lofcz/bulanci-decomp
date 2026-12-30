@@ -255,6 +255,11 @@ new ResizeObserver(() => {
 }).observe(controls)
 const typing = el('typing')
 const canvas = el('canvas')
+canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault()
+    runtime?.ob_webgl_context_changed(false)
+})
+canvas.addEventListener('webglcontextrestored', () => runtime?.ob_webgl_context_changed(true))
 canvas.addEventListener('pointerdown', event => {
     if (event.isTrusted && event.button === 0 && event.pointerType === 'mouse' && canvas.setPointerCapture) {
         canvas.setPointerCapture(event.pointerId)

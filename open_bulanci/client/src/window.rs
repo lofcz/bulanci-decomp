@@ -28,6 +28,13 @@ use {
 #[cfg(target_arch = "wasm32")]
 thread_local! {
     static BROWSER_FULLSCREEN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static WEBGL_CONTEXT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn ob_webgl_context_changed(restored: bool) {
+    WEBGL_CONTEXT.set(Some(restored));
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -182,21 +189,77 @@ pub fn headless(options: Options) -> Result<()> {
     result
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
+#[derive(Default)]
+struct PendingRenderer {
+    result: Option<std::rc::Rc<std::cell::RefCell<Option<Result<Renderer>>>>>,
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+impl PendingRenderer {
+    fn begin(&mut self) -> impl FnOnce(Result<Renderer>) -> bool + 'static {
+        let slot = self.result.insert(Default::default());
+        let weak = std::rc::Rc::downgrade(slot);
+        move |result| {
+            let Some(slot) = weak.upgrade() else {
+                return false;
+            };
+            slot.replace(Some(result));
+            true
+        }
+    }
+
+    fn take(&mut self) -> Option<Result<Renderer>> {
+        let ready = self.result.as_ref()?.take()?;
+        self.result = None;
+        Some(ready)
+    }
+
+    fn cancel(&mut self) {
+        self.result = None;
+    }
+}
+
+#[test]
+fn suspending_drops_pending_graphics_results_even_after_resume() {
+    let mut pending = PendingRenderer::default();
+    let previous = pending.begin();
+    pending.cancel();
+    let current = pending.begin();
+    assert!(!previous(Err(anyhow::anyhow!("previous surface"))));
+    assert!(pending.take().is_none());
+    assert!(current(Err(anyhow::anyhow!("current surface"))));
+    let error = pending.take().unwrap().err().unwrap();
+    assert_eq!(error.to_string(), "current surface");
+    assert!(pending.take().is_none());
+    let completed = pending.begin();
+    assert!(completed(Err(anyhow::anyhow!("suspended surface"))));
+    pending.cancel();
+    assert!(pending.take().is_none());
+}
+
 #[cfg(not(target_os = "android"))]
 struct Desktop {
     player: Player,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
+    suspended: bool,
     error: Option<anyhow::Error>,
     #[cfg(not(target_arch = "wasm32"))]
     fullscreen: bool,
     text_mode: Option<&'static str>,
     #[cfg(target_arch = "wasm32")]
-    pending: std::rc::Rc<std::cell::RefCell<Option<Result<Renderer>>>>,
+    pending: PendingRenderer,
 }
 
 #[cfg(not(target_os = "android"))]
 impl Desktop {
+    fn release_renderer(&mut self) {
+        self.renderer = None;
+        #[cfg(target_arch = "wasm32")]
+        self.pending.cancel();
+    }
+
     fn start(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
         let window = if let Some(window) = &self.window {
             window.clone()
@@ -246,15 +309,21 @@ impl Desktop {
         }
         #[cfg(target_arch = "wasm32")]
         {
+            if WEBGL_CONTEXT.get() == Some(false) {
+                window.request_redraw();
+                return Ok(());
+            }
+            WEBGL_CONTEXT.set(None);
             if self.player.frames == 0 && self.player.app.menus.settings.fullscreen {
                 display_event("ob-restore-fullscreen");
             }
-            let pending = self.pending.clone();
+            let publish = self.pending.begin();
             let web_window = window.clone();
             wasm_bindgen_futures::spawn_local(async move {
                 let result = Renderer::with_color_depth(Some(web_window.clone()), depth).await;
-                pending.replace(Some(result));
-                web_window.request_redraw();
+                if publish(result) {
+                    web_window.request_redraw();
+                }
             });
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -278,12 +347,18 @@ impl Desktop {
 
     fn handle(
         &mut self,
-        _event_loop: &ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         window: &Window,
         event: WindowEvent,
     ) -> Result<bool> {
         if matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed) {
             return Ok(true);
+        }
+        if self.suspended {
+            if matches!(event, WindowEvent::Focused(_) | WindowEvent::Occluded(_)) {
+                self.player.input.handle(&event, Rect::default());
+            }
+            return Ok(false);
         }
         #[cfg(target_arch = "wasm32")]
         if self.player.input.take_browser_blur() && !self.player.app.direct {
@@ -306,15 +381,27 @@ impl Desktop {
             }
             WindowEvent::RedrawRequested => {
                 #[cfg(target_arch = "wasm32")]
+                if let Some(restored) = WEBGL_CONTEXT.get() {
+                    self.release_renderer();
+                    if restored {
+                        self.start(event_loop)?;
+                    }
+                }
+                #[cfg(target_arch = "wasm32")]
                 if let Some(ready) = self.pending.take() {
                     self.renderer = Some(ready?);
                     if self.player.frames == 0 {
                         self.player.start = Instant::now();
                     }
                 }
-                let Some(renderer) = self.renderer.as_mut() else {
+                if self.renderer.as_ref().is_some_and(Renderer::is_lost) {
+                    self.release_renderer();
+                    self.start(event_loop)?;
+                }
+                if self.renderer.is_none() && self.player.frames == 0 {
+                    window.request_redraw();
                     return Ok(false);
-                };
+                }
                 #[cfg(target_arch = "wasm32")]
                 if let Some(active) = BROWSER_FULLSCREEN.take() {
                     if self.player.app.menus.settings.fullscreen != active {
@@ -332,7 +419,7 @@ impl Desktop {
                     display_event("ob-fullscreen");
                 }
                 let cursor_visible = self.player.system_cursor();
-                if self.player.frame(Some(renderer))? {
+                if self.player.frame(self.renderer.as_mut())? {
                     return Ok(true);
                 }
                 if self.player.system_cursor() != cursor_visible {
@@ -383,12 +470,21 @@ impl Desktop {
 #[cfg(not(target_os = "android"))]
 impl ApplicationHandler for Desktop {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.suspended {
+            return;
+        }
+        self.suspended = false;
         self.player.app.focused = self.player.input.focused();
         if let Err(e) = self.start(event_loop) {
             self.exit(event_loop, Some(e));
         }
     }
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
+        if self.suspended {
+            return;
+        }
+        self.suspended = true;
+        self.release_renderer();
         self.player.input.cancel_all();
         self.player.app.focused = false;
         if !self.player.app.direct {
@@ -396,7 +492,6 @@ impl ApplicationHandler for Desktop {
                 self.exit(event_loop, Some(e));
             }
         }
-        self.renderer = None;
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         if let Some(window) = self.window.clone().filter(|w| w.id() == id) {
@@ -421,6 +516,7 @@ pub fn run(options: Options) -> Result<()> {
         player: Player::new(options)?,
         window: None,
         renderer: None,
+        suspended: true,
         error: None,
         #[cfg(not(target_arch = "wasm32"))]
         fullscreen: false,
