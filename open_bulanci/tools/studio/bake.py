@@ -10,6 +10,7 @@ import numpy as np
 
 from equipment import collection
 from materials import bake as bake_materials
+import objectives
 from rig import animate, animate_player, bind
 from shape import sculta
 from sprites import CELL, ELEVATION, FOOT, UNIT, VIEWS, actor_frame, atlas, camera, load, project
@@ -35,6 +36,7 @@ def compile_meshes(tool, inputs, destination, work):
     actor = bind(static, Turnaround(inputs))
     animate_player(actor)
     actor.save(destination / "pillow.glb")
+    objectives.compile_props(tool, destination, work)
     for name, item in collection().items():
         mesh = bind(item.compile(tool, work, name))
         clips = {
@@ -69,6 +71,7 @@ def draw_assets(directory):
     atlas(directory / "gear", [held[name] for name in SPECIAL])
     atlas(directory / "weapons", [held[name] for name in CLASSIC])
     atlas(directory / "actors", poses)
+    objectives.draw_props(directory)
     sockets = []
     for pose in poses[:len(MOTION)]:
         hand = pose.anchors["RightHand"] + SOCKET
@@ -77,7 +80,8 @@ def draw_assets(directory):
         "cell": CELL, "feet": FOOT.tolist(), "elevation": ELEVATION,
         "views": ["east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east"],
         "actors": [*MOTION, *SPECIAL], "gear": SPECIAL, "weapons": CLASSIC, "payload": PAYLOAD,
-        "actor_scale": UNIT, "payload_scale": FLIGHT_SCALE, "right_hand": sockets
+        "actor_scale": UNIT, "payload_scale": FLIGHT_SCALE, "right_hand": sockets,
+        "objectives": objectives.ROWS
     }
     (directory / "atlas.json").write_text(json.dumps(manifest, separators=(",", ":")) + "\n")
 

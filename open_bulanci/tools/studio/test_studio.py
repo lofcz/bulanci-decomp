@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 import unittest
 
 import numpy as np
@@ -7,6 +6,7 @@ from PIL import Image
 
 from bake import ART, SOCKET
 from geometry import read
+from objectives import ROWS
 from raster import render
 from rig import world
 from sprites import CELL, PASSES, actor_frame, bake, camera, load, project
@@ -39,7 +39,7 @@ class Studio(unittest.TestCase):
 
     def test_all_angles_are_in_bounds(self):
         layout = json.loads((ART / "atlas.json").read_text())
-        for name in ("actors", "gear", "weapons", "payload"):
+        for name in ("actors", "gear", "weapons", "payload", "objectives"):
             layers = [np.asarray(Image.open(ART / f"{name}{suffix}.png")) for suffix in PASSES]
             height = CELL * len(layout[name])
             width = CELL * len(layout["views"])
@@ -54,6 +54,27 @@ class Studio(unittest.TestCase):
             normals = layers[1][active, :3] / 127.5 - 1
             np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1, atol=0.007)
             np.testing.assert_array_equal(layers[2][:, :, 1:3], layers[3][:, :, :2])
+
+    def test_flag_stays_fastened_when_waving(self):
+        model = load(ART / "models/flag.glb")
+        idle = actor_frame(model)
+        cloth = idle.materials[:, 3] > 0.5
+        x = idle.vertices[:, 0]
+        hoist = cloth & np.isclose(x, x[cloth].min())
+        fly = cloth & np.isclose(x, x[cloth].max())
+        for frame in (1, 2):
+            wave = actor_frame(model, "Wave", frame)
+            np.testing.assert_allclose(wave.vertices[hoist, 1], idle.vertices[hoist, 1])
+            self.assertLess(np.linalg.norm(wave.vertices[hoist][:, [0, 2]], axis=1).max(), 0.047)
+            self.assertGreater(np.linalg.norm(wave.vertices[fly] - idle.vertices[fly], axis=1).min(), 0.05)
+
+    def test_planted_timer_flashes_from_all_angles(self):
+        sheet = np.asarray(Image.open(ART / "objectives.png"))
+        cells = sheet.reshape(len(ROWS), CELL, -1, CELL, 4)
+        r, g, b = np.moveaxis(cells[..., :3], -1, 0)
+        red = ((r > 230) & (g < 65) & (b < 65)).sum(axis=(1, 3))
+        for state in ("planted_dim", "dropped"):
+            self.assertTrue((red[ROWS.index("planted")] > red[ROWS.index(state)] + 100).all())
 
     def test_walk_socket_and_render_match(self):
         layout = json.loads((ART / "atlas.json").read_text())

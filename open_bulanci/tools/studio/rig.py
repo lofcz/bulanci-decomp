@@ -96,6 +96,12 @@ def influences(positions, bones, joint, body):
         weights[:, 2] = (1 - fade(y, 0.06, 0.22)) * fade(abs(x), 0.02, 0.26)
         weights[:, 3] = 0.35 * fade(z, 0.04, 0.2) * fade(abs(x), 0.13, 0.26) * (1 - fade(abs(y - 0.24), 0.04, 0.13))
         weights[:, 0] = 1 - weights[:, 1:].sum(axis=1)
+    if "Fly" in bones and joint in (bones["Hoist"], bones["Field"], bones["Fly"]):
+        x = positions[:, 0]
+        joints[:, :3] = [bones["Hoist"], bones["Field"], bones["Fly"]]
+        weights[:, 0] = 1 - fade(x, 0.05, 0.36)
+        weights[:, 2] = fade(x, 0.36, 0.68)
+        weights[:, 1] = 1 - weights[:, 0] - weights[:, 2]
     joints[weights == 0] = 0
     return joints, weights
 
