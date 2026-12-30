@@ -1,3 +1,4 @@
+import re
 import struct
 import tempfile
 import unittest
@@ -55,6 +56,20 @@ class PackageTests(unittest.TestCase):
             package.player_palette(package.EGA_PREFIX)
         with self.assertRaises(ValueError):
             package.palette_file(struct.pack("<I", 4) + b"FILE", bytes(1024))
+
+    def test_browser_package_includes_the_page_imports_and_map_worker(self):
+        web = package.REPO / "open_bulanci" / "web"
+        modules = set()
+        pending = ["index.html"]
+        while pending:
+            current = pending.pop()
+            if current in modules:
+                continue
+            modules.add(current)
+            if current != "bulanci_client.js":
+                source = (web / current).read_text(encoding="utf-8")
+                pending.extend(re.findall(r"""['"]\./([^'"]+\.m?js)['"]""", source))
+        self.assertEqual(modules - set(package.WEB_FILES), set())
 
     def test_native_and_browser_packages_include_only_runtime_files(self):
         with tempfile.TemporaryDirectory() as temp:

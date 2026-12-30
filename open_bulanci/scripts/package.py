@@ -14,7 +14,10 @@ PLAYER_FILE_ID = 65554
 PALETTE_NAME = b"PLAYER.PAL"
 PALETTE_BYTES = 256 * 4
 EGA_PREFIX = struct.pack("<4I", 0, 0xAB, 0xAB00, 0xABAB)
-WEB_FILES = ("index.html", "bg_start.jpg", "bulanci_client.js", "bulanci_client_bg.wasm", "wasi.js")
+WEB_FILES = (
+    "index.html", "bg_start.jpg", "bulanci_client.js", "bulanci_client_bg.wasm",
+    "wasi.js", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs",
+)
 
 
 def player_palette(image):
