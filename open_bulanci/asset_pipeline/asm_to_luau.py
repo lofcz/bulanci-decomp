@@ -116,8 +116,9 @@ def tokenize(s: str) -> list:
 
 
 class _P:
-    def __init__(self, toks):
+    def __init__(self, toks, private_exports):
         self.toks = toks
+        self.private_exports = private_exports
         self.i = 0
 
     def peek(self) -> Optional[Tok]:
@@ -136,7 +137,10 @@ class _P:
 
 
 def _num(t: Tok) -> int:
-    return int(t.text, 16) if t.text.lower().startswith(("0x", "-0x")) else int(t.text)
+    value = int(t.text, 16) if t.text.lower().startswith(("0x", "-0x")) else int(t.text)
+    if not -(1 << 31) <= value < 1 << 32:
+        raise ValueError(f"script operand outside a 32-bit word: {t.text}")
+    return value - (1 << 32) if value >= 1 << 31 else value
 
 
 def strip_inline_comment(cmd: str) -> str:
@@ -170,9 +174,9 @@ def strip_inline_comment(cmd: str) -> str:
     return cmd.rstrip()
 
 
-def parse_command(s: str) -> Expr:
+def parse_command(s: str, private_exports=None) -> Expr:
     """Parse one disassembly command string into an Expr."""
-    p = _P(tokenize(s))
+    p = _P(tokenize(s), private_exports or {})
     node = parse_expr(p)
     if p.peek() is not None:
         raise ValueError(f"trailing tokens after {node}: {p.peek()} (in {s!r})")
@@ -194,7 +198,10 @@ def parse_expr(p: _P) -> Expr:
         return FnRef(int(t.text[len("fn@"):], 16))
     if t.kind == "EXPORT":
         p.next()
-        return Op("Export", [Num(int(t.text.split("#")[1]))])
+        index = int(t.text.split("#")[1])
+        if index in p.private_exports:
+            return FnRef(p.private_exports[index])
+        return Op("Export", [Num(index)])
     if t.kind == "IDENT":
         name = t.text
         p.next()
@@ -336,6 +343,11 @@ def parse_asm(text: str, kind=None) -> list:
         if h is not None:
             headers.append((*h, li))
 
+    private_exports = {
+        idx: addr for addr, idx, *_ in headers
+        if kind == "level_script" and idx is not None and idx not in exports
+    }
+    definitions = {addr for addr, idx, *_ in headers if idx not in private_exports}
     entry_addrs = sorted({h[0] for h in headers})
     INF = 1 << 30
 
@@ -347,6 +359,10 @@ def parse_asm(text: str, kind=None) -> list:
 
     funcs = []
     for hi, (addr, idx, name, params, doc, line0) in enumerate(headers):
+        if idx in private_exports:
+            if addr in definitions:
+                continue
+            definitions.add(addr)
         bound = next_start(addr)
         line_end = headers[hi + 1][5] if hi + 1 < len(headers) else len(lines)
         var_count = 0
@@ -364,20 +380,19 @@ def parse_asm(text: str, kind=None) -> list:
                 continue  # over-walked tail belonging to the next function
             cmd = strip_inline_comment(mi.group("cmd").strip())
             try:
-                node = parse_command(cmd)
+                node = parse_command(cmd, private_exports)
                 instrs.append(Instr(ioff, cmd, node))
             except (ValueError, IndexError, TypeError) as exc:
                 instrs.append(Instr(ioff, cmd, None, str(exc)))
         instrs.sort(key=lambda x: x.off)
 
-        is_export = idx is not None
-        if is_export:
-            if idx in exports:
-                signature = _SIG_RE.fullmatch(exports[idx][0])
-                disp = signature["name"]
-                params = [arg.strip() for arg in signature["params"].split(",") if arg.strip()]
-            else:
-                disp = f"export_{idx}"
+        is_export = idx is not None and idx not in private_exports
+        if idx in exports:
+            signature = _SIG_RE.fullmatch(exports[idx][0])
+            disp = signature["name"]
+            params = [arg.strip() for arg in signature["params"].split(",") if arg.strip()]
+        elif is_export:
+            disp = f"export_{idx}"
         elif name:
             disp = name
         else:

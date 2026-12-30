@@ -187,8 +187,39 @@ fn export#6 @ 0x0000:
 
     def test_animation_tracks_are_unsigned_resource_ids(self):
         body = struct.pack("<BBBBiBiBBII", 0, 17, 45, 0, 2, 0, 3, 1, 2, 65555, 0x80000001)
-        output = compiler.transpile_resource(resource(body, 0))
+        raw = resource(body, 0)
+        output = compiler.transpile_resource(raw)
         self.assertIn("return engine.create_anim(2, 3, 1, {65555, 2147483649})", output)
+        listing = compiler.disassemble_resource(raw).replace("-2147483647", "0x80000001")
+        self.assertEqual(compiler.transpile_asm(listing, "level_script"), output)
+
+    def test_extra_level_exports_are_private_call_targets_with_shared_addresses(self):
+        body = bytes([0, 17, 14, 9, 0, 0, 0, 1, 15, 0, 17, 65, 3, 0, 0, 1, 0, 0, 0])
+        output = compiler.transpile_resource(resource(body, *([0] * 11), 9, 9, 0))
+        self.assertNotIn("export_", output)
+        self.assertEqual(output.count("local function playSound(sound)"), 1)
+        self.assertLess(output.index("local function playSound"), output.index("function Describe"))
+        self.assertIn("return engine.play_slot_sound(sound, 1)", output)
+        self.assertIn("return playSound(argCount)", output)
+        self.assertIn("function Start(...)", output)
+
+    def test_private_export_dependencies_keep_public_aliases_and_argument_roles(self):
+        output = compiler.transpile_asm("""
+fn export#0 @ 0x0:
+    @0x1 Return(Call(export#11, IntConst(2)))
+fn export#1 @ 0x8:
+    @0x9 Return(Call(export#13, IntConst(3)))
+fn export#11 @ 0x10:
+    @0x11 Return(Call(export#12, GetLocalVar(0)))
+fn export#12 @ 0x20:
+    @0x21 Return(PlaySlotSound(GetLocalVar(0), IntConst(1)))
+fn export#13 @ 0x0:
+    @0x1 Return(Call(export#11, IntConst(2)))
+""")
+        self.assertNotIn("export_", output)
+        self.assertLess(output.index("local function playSound"), output.index("local function tryAction"))
+        self.assertIn("local function tryAction(sound)\n    return playSound(sound)", output)
+        self.assertIn("function Initialize()\n    return Describe(3)", output)
 
     def test_dynamic_release_reads_the_detached_slot(self):
         body = bytes([0, 17, 86, 62, 3, 0])
@@ -256,6 +287,29 @@ fn export#0 @ 0x0:
         self.assertIn("signed(-2147483648 - 1)", output)
         self.assertIn("signed(-(-2147483648))", output)
         self.assertIn("return multiply(2147483647, 2147483647)", output)
+
+    def test_unsigned_word_spellings_match_binary_division_and_case_keys(self):
+        body = struct.pack("<BBBBiBi", 0, 17, 7, 0, -9, 0, 2)
+        raw = resource(body, 0)
+        expected = compiler.transpile_resource(raw)
+        self.assertIn("return divide(-9, 2)", expected)
+        for word in ("0xfffffff7", "4294967287"):
+            listing = compiler.disassemble_resource(raw).replace("IntConst(-9)", f"IntConst({word})")
+            self.assertEqual(compiler.transpile_asm(listing, "level_script"), expected)
+        output = compiler.transpile_asm("""
+fn export#0 @ 0x0:
+    @0x1 Switch(GetLocalVar(0); 0xffffffff=>0x3, -1=>0x4)
+    @0x2 Return(Select(GetLocalVar(0); 0x80000000=>0x1, -2147483648=>0xfffffffd))
+    @0x3 Return(IntConst(0xfffffffe))
+    @0x4 Return(IntConst(99))
+""")
+        self.assertIn("if language == -1 then", output)
+        self.assertIn("return -2", output)
+        self.assertNotIn("return 99", output)
+        self.assertIn("({[-2147483648] = -3})[language] or -1", output)
+        for word in ("0x100000000", "-2147483649"):
+            with self.assertRaises(ValueError):
+                compiler.parse_command(f"IntConst({word})")
 
     def test_switch_uses_first_match_select_uses_last_value(self):
         output = compiler.transpile_asm("""
