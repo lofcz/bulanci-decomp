@@ -25,6 +25,7 @@ const INTERPOLATION: u8 = (2 * SNAPSHOT_INTERVAL) as u8;
 const HISTORY: u32 = 2 * HZ;
 const EVENT_HISTORY: u32 = HZ / 2;
 const MAX_LEAD: u8 = HZ as u8;
+pub(crate) const INPUT_BACKUPS: usize = 2;
 const _: () = assert!(HISTORY <= u8::MAX as u32);
 
 pub fn perspective(frame: &Frame, seat: u8) -> (Frame, Vec<Sound>) {
@@ -207,7 +208,7 @@ impl Replicator {
                         _ => feed,
                     };
                     frame
-                        .scope(event_view.target(), peer.seat)
+                        .event_scope(event_view.target(), peer.seat)
                         .events(&mut snapshot.events, &mut snapshot.sounds);
                 }
             }
@@ -237,7 +238,7 @@ impl Replicator {
             .map(|(s, base)| (s.frame.players.as_slice(), base));
         let recipient = if observer { None } else { peer.seat };
         let data = snapshot.encode(&current.frame.players, recipient, view.mask, old)?;
-        let payload = Payload::new(data)?;
+        let payload = Payload::new(data, shared)?;
         let packets = payload.packets(stamp);
         let state = Arc::new(snapshot.state);
         peer.remember(stamp, view.mask, state.clone());

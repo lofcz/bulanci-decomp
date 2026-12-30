@@ -77,6 +77,10 @@ fn teammates_keep_inventory_while_an_opponent_only_sees_the_held_weapon() -> Res
         assert_eq!(packet, hidden.try_packets(&mut Peer::new(Some(0)))?);
         scene.tick += 1;
         scene.players[1].weapon = Weapon::Sniper;
+        scene.players[1].assists = 3;
+        scene.players[1].mvps = 2;
+        scene.players[1].damage = 621;
+        scene.players[1].round_mvp = true;
         for id in [0, 2] {
             scene.players[id].cash += 100;
             scene.players[id].ammo[0] -= 1;
@@ -426,7 +430,7 @@ fn parity_recovers_any_one_missing_slice_with_duplicates_and_reordering() -> Res
         })
         .collect();
     let stamp = Peer::new(None).stamp(219).0;
-    let blocks = packet::Payload::new(payload.clone())?.packets(stamp);
+    let blocks = packet::Payload::new(payload.clone(), false)?.packets(stamp);
     assert!(blocks.len() >= 9);
     for lost in 0..blocks.len() {
         let mut rx = packet::Receiver::default();

@@ -1,0 +1,125 @@
+use super::HZ;
+use bulanci_core::transport::DATAGRAM_LIMIT;
+use std::time::Duration;
+
+#[derive(Default)]
+pub struct Samples(Vec<u32>);
+
+impl Samples {
+    pub fn push(&mut self, value: u32) {
+        self.0.push(value);
+    }
+
+    pub fn time(&mut self, duration: Duration) {
+        self.push(duration.as_micros() as u32);
+    }
+
+    pub fn report(&mut self, name: &str) {
+        if self.0.is_empty() {
+            return;
+        }
+        self.0.sort_unstable();
+        let n = self.0.len();
+        let q = |p: usize| self.0[(n * p).div_ceil(100) - 1];
+        println!(
+            "{name:28} n {n:7} p50 {:6} p95 {:6} p99 {:6} max {:6}",
+            q(50),
+            q(95),
+            q(99),
+            q(100)
+        );
+    }
+}
+
+#[derive(Default)]
+pub struct Traffic {
+    sizes: Samples,
+    pub dropped: u32,
+    pub reordered: u32,
+    pub bytes: u64,
+}
+
+impl Traffic {
+    pub fn add(&mut self, len: usize) {
+        assert!(len <= DATAGRAM_LIMIT);
+        self.sizes.push(len as u32);
+        self.bytes += len as u64;
+    }
+
+    fn report(&mut self, name: &str, seconds: f64, client_seconds: f64) {
+        self.sizes.report(&format!("{name} packet bytes"));
+        let packets = self.sizes.0.len() as u64;
+        let ip = self.bytes + packets * 28;
+        println!("{name} {} bytes, {} lost, {} reordered, {:.2} KiB/s per client, {:.2} Mbit/s incl. IPv4 + UDP", self.bytes,self.dropped,self.reordered,self.bytes as f64 / client_seconds / 1024.,ip as f64 * 8. / seconds / 1e6);
+    }
+}
+
+#[derive(Default)]
+pub struct Report {
+    pub up: Traffic,
+    pub down: Traffic,
+    pub client_ticks: u64,
+    pub frames: u64,
+    pub skipped: u64,
+    pub clients: Samples,
+    pub published: Samples,
+    pub poll: Samples,
+    pub host: Samples,
+    pub hotspot: Samples,
+    pub live_frames: u64,
+    pub live_bytes: u64,
+    pub delayed_frames: u64,
+    pub delayed_bytes: u64,
+    pub visible: Samples,
+    pub sounds: u64,
+    pub hits: u64,
+    pub shots: u64,
+    pub late: Samples,
+    pub age: Samples,
+    pub rtt: Samples,
+    pub gaps: Samples,
+    pub recovery: Samples,
+    pub fire: Samples,
+    pub feedback: Samples,
+    pub error: Samples,
+    pub full: u32,
+    pub actor_checks: u64,
+    pub spoke: u128,
+}
+
+impl Report {
+    pub fn print(&mut self, ticks: u32) {
+        let seconds = f64::from(ticks) / f64::from(HZ);
+        let online = self.client_ticks as f64 / f64::from(HZ);
+        let over = self.host.0.iter().filter(|&&t| t > 1_000_000 / HZ).count();
+        let bandwidth = |bytes: u64, count: u64| bytes as f64 * 20. / count.max(1) as f64 / 1024.;
+        println!("{} ticks with all seats and observer, {} controls, {} shots and {} hits, {over} host ticks over budget",self.full,self.spoke.count_ones(),self.shots,self.hits);
+        println!(
+            "{} snapshots, {} skipped, {} cues, {} replicated actors checked",
+            self.frames, self.skipped, self.sounds, self.actor_checks
+        );
+        println!(
+            "{} live frames ({:.2} KiB/s), {} delayed ({:.2} KiB/s)",
+            self.live_frames,
+            bandwidth(self.live_bytes, self.live_frames),
+            self.delayed_frames,
+            bandwidth(self.delayed_bytes, self.delayed_frames)
+        );
+        self.up.report("Up", seconds, online);
+        self.down.report("Down", seconds, online);
+        self.poll.report("Receive + ack (us)");
+        self.host.report("Host full tick (us)");
+        self.published.report("Host publish tick (us)");
+        self.hotspot.report("Publish, 80+ alive (us)");
+        self.clients.report("Tick incl. all clients (us)");
+        self.visible.report("Visible rivals");
+        self.rtt.report("Client RTT (ticks)");
+        self.late.report("Late join (us)");
+        self.age.report("Delivered frame age (us)");
+        self.gaps.report("Frame interval (us)");
+        self.recovery.report("Post-outage recovery (us)");
+        self.fire.report("Input to shot (us)");
+        self.feedback.report("Hit to shooter HUD (us)");
+        self.error.report("Prediction error (px)");
+    }
+}

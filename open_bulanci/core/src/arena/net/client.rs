@@ -76,6 +76,10 @@ impl Client {
         self.frames.back().map_or(0, |f| f.stamp.tick)
     }
 
+    pub(crate) fn needs_ack(&self,last_ack:u32)->bool{
+        self.missing.is_some()||self.server_tick()!=last_ack
+    }
+
     pub fn input_lead(&self) -> u32 {
         self.frames
             .back()

@@ -103,13 +103,13 @@ pub(super) struct Payload {
 }
 
 impl Payload {
-    pub fn new(mut bytes: Vec<u8>) -> Result<Self> {
+    pub fn new(mut bytes: Vec<u8>, shared: bool) -> Result<Self> {
         ensure!(
             (1..=MAX_DECODED).contains(&bytes.len()),
             "invalid snapshot size"
         );
         let mut codec = PLAIN;
-        if bytes.len() > PAYLOAD {
+        if bytes.len() > PAYLOAD || shared && bytes.len() > PAYLOAD / 4 {
             let compressed = zstd::bulk::compress(&bytes, 1)?;
             if compressed.len() < bytes.len() {
                 codec = COMPRESSED;

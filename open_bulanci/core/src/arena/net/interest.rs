@@ -214,38 +214,46 @@ impl Sample {
         mask
     }
 
-    pub fn scope(&self, seat: Option<u8>, recipient: Option<u8>) -> Scope<'_> {
+    pub fn event_scope(&self, seat: Option<u8>, recipient: Option<u8>) -> Scope<'_> {
         let viewer = seat.and_then(|id| self.frame.player(id));
         let can_see = viewer.is_some_and(|p| p.alive() && p.flash_until <= self.frame.tick);
-        let mut scope = Scope {
+        let cached = viewer.and_then(|p| self.visibility[usize::from(p.id)].get());
+        let mask = cached.copied().unwrap_or_else(|| {
+            viewer.map_or(u128::MAX, |p| {
+                self.teams
+                    .get(usize::from(p.team))
+                    .copied()
+                    .unwrap_or_default()
+                    | bit(p.id)
+            })
+        });
+        Scope {
             frame: &self.frame,
             viewer,
             recipient,
-            mask: if seat.is_none() { u128::MAX } else { 0 },
+            mask,
             can_see,
-        };
-        if let Some(player) = viewer {
+            check_contacts: can_see && cached.is_none(),
+        }
+    }
+
+    pub fn scope(&self, seat: Option<u8>, recipient: Option<u8>) -> Scope<'_> {
+        let mut scope = self.event_scope(seat, recipient);
+        if let Some(player) = scope.viewer.filter(|_| scope.check_contacts) {
             scope.mask = *self.visibility[usize::from(player.id)].get_or_init(|| {
-                let mut mask = self
-                    .teams
-                    .get(usize::from(player.team))
-                    .copied()
-                    .unwrap_or_default()
-                    | bit(player.id);
-                if can_see {
-                    let mut candidates =
-                        self.nearby(player.pos, combat::view_range(player.weapon)) & !mask;
-                    while candidates != 0 {
-                        let target = &self.frame.players[candidates.trailing_zeros() as usize];
-                        if target.connected && target.visible && scope.sees(combat::aim_at(target))
-                        {
-                            mask |= bit(target.id);
-                        }
-                        candidates &= candidates - 1;
+                let mut mask = scope.mask;
+                let mut candidates =
+                    self.nearby(player.pos, combat::view_range(player.weapon)) & !mask;
+                while candidates != 0 {
+                    let id = candidates.trailing_zeros() as u8;
+                    if scope.has(id) {
+                        mask |= bit(id);
                     }
+                    candidates &= candidates - 1;
                 }
                 mask
             });
+            scope.check_contacts = false;
         }
         scope
     }
@@ -257,11 +265,17 @@ pub(super) struct Scope<'a> {
     recipient: Option<u8>,
     pub mask: u128,
     can_see: bool,
+    check_contacts: bool,
 }
 
 impl Scope<'_> {
     fn has(&self, id: u8) -> bool {
         self.mask & bit(id) != 0
+            || self.check_contacts
+                && self
+                    .frame
+                    .player(id)
+                    .is_some_and(|p| p.connected && p.visible && self.sees(combat::aim_at(p)))
     }
 
     fn owns(&self, id: u8) -> bool {
@@ -579,6 +593,44 @@ mod tests {
                 right: player % 2 == 0,
                 light: false,
             },
+        }
+    }
+
+    #[test]
+    fn footfalls_and_hits_between_snapshots_only_check_their_participants() {
+        let mut frame = crowd();
+        frame.players[3].flash_until = frame.tick + crate::arena::HZ;
+        frame.players[23].pos = Point::new(1024, 700, 0);
+        frame.players[24].pos = Point::new(1450, 900, 0);
+        frame.events = vec![
+            contact(1, Surface::Stone),
+            contact(24, Surface::Stone),
+            Event::Dash { player: 23 },
+            Event::Hit {
+                player: 0,
+                victim: 1,
+                damage: 12,
+            },
+            Event::Hit {
+                player: 0,
+                victim: 24,
+                damage: 12,
+            },
+        ];
+        let sample = Sample::new(frame);
+        let collect = |scope: Scope<'_>| {
+            let mut events = Vec::new();
+            let mut sounds = Vec::new();
+            scope.events(&mut events, &mut sounds);
+            (events, sounds)
+        };
+        for seat in [0, 1, 3, 23, 24] {
+            let id = Some(seat);
+            let before = collect(sample.event_scope(id, id));
+            assert!(sample.visibility[usize::from(seat)].get().is_none());
+            let full = collect(sample.scope(id, id));
+            assert_eq!(before, full);
+            assert_eq!(collect(sample.event_scope(id, id)), full);
         }
     }
 

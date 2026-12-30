@@ -1,11 +1,10 @@
 use super::super::{combat::MAX_REWIND, Command, Frame, VoteCommand};
-use super::{Feed, Stamp, HISTORY, INTERPOLATION, MAX_LEAD};
+use super::{Feed, Stamp, HISTORY, INPUT_BACKUPS as BACKUPS, INTERPOLATION, MAX_LEAD};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-const BACKUPS: usize = 2;
 const COMMAND: u8 = 0x43;
 const MAX_INPUT_BYTES: usize = 192;
 const SMOOTHING: f32 = 8.0;
@@ -14,7 +13,7 @@ pub(super) const MIN_LEAD: u8 = BACKUPS as u8 + 1;
 #[derive(Clone, Copy, Serialize, Deserialize)]
 struct Input {
     tick: u32,
-    cmd: Command,
+    cmd: Option<Command>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -41,12 +40,12 @@ pub(super) fn transmit(
     pending: &VecDeque<(u32, Command)>,
 ) -> Vec<u8> {
     let mut recent = pending.iter().rev().filter(|(t, _)| *t < tick);
-    let backup = std::array::from_fn(|_| recent.next().map(|&(tick, cmd)| Input { tick, cmd }));
+    let backup = std::array::from_fn(|_| recent.next().map(|&(tick, old)| Input { tick, cmd:(old!=cmd).then_some(old) }));
     let packet = Move {
         kind: COMMAND,
         ack,
         follow,
-        head: Input { tick, cmd },
+        head: Input { tick, cmd:(cmd!=Command::default()).then_some(cmd) },
         backup,
     };
     postcard::to_allocvec(&packet).expect("fixed command format")
@@ -217,9 +216,10 @@ impl Peer {
         );
         ensure!(packet.follow.is_none_or(|id| self.seat.is_some() && usize::from(id) < super::super::MAX_PLAYERS), "invalid follow target");
         let newest = packet.head.tick;
+        let head=packet.head.cmd.unwrap_or_default();
         let boot = !matches!(packet.ack, Ack::Received(_))
             && newest == 1
-            && packet.head.cmd == Command::default();
+            && head == Command::default();
         ensure!(
             newest != 0 && newest <= now_tick.saturating_add(MAX_LEAD.into()),
             "command ahead of queue"
@@ -232,19 +232,20 @@ impl Peer {
             !matches!(packet.ack, Ack::Received(t) | Ack::Missing(t) if t > now_tick),
             "future acknowledgment"
         );
-        let moves = std::iter::once(packet.head).chain(packet.backup.into_iter().flatten());
+        let moves = std::iter::once(packet.head).chain(packet.backup.into_iter().flatten())
+            .map(|input|(input.tick,input.cmd.unwrap_or(head)));
         let mut previous = None;
-        for input in moves.clone() {
+        for (tick,cmd) in moves.clone() {
             ensure!(
-                input.tick > 0 && previous.is_none_or(|t| input.tick < t),
+                tick > 0 && previous.is_none_or(|t| tick < t),
                 "unordered commands"
             );
-            ensure!(input.cmd.valid(), "invalid command");
+            ensure!(cmd.valid(), "invalid command");
             ensure!(
-                self.seat.is_some() || input.cmd == Command::default(),
+                self.seat.is_some() || cmd == Command::default(),
                 "observer command"
             );
-            previous = Some(input.tick);
+            previous = Some(tick);
         }
         let anchor = match packet.ack {
             Ack::Received(tick) => {
@@ -272,19 +273,18 @@ impl Peer {
             if newest > self.follow.0 {
                 self.follow = (newest, packet.follow);
             }
-            for input in moves {
-                if input.tick > now_tick {
+            for (tick,action) in moves {
+                if tick > now_tick {
                     let mut cmd = if matches!(self.feed, Feed::Playing(_)) {
-                        input.cmd
+                        action
                     } else {
-                        vote_only(input.cmd)
+                        vote_only(action)
                     };
                     cmd.rewind = if cmd.fire {
                         anchor.map_or_else(
                             || self.timing.rewind(),
                             |sent| {
-                                let lead = input
-                                    .tick
+                                let lead = tick
                                     .saturating_sub(sent.tick)
                                     .min(u32::from(sent.lead));
                                 (lead as u8).saturating_add(INTERPOLATION).min(MAX_REWIND)
@@ -293,7 +293,7 @@ impl Peer {
                     } else {
                         0
                     };
-                    self.queued.entry(input.tick).or_insert(cmd);
+                    self.queued.entry(tick).or_insert(cmd);
                 }
             }
         }
