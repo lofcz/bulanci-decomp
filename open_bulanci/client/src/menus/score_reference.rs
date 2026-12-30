@@ -532,11 +532,22 @@ fn seeking_across_a_kill_restores_the_live_hud_including_rolling_digits() -> Res
     let panel = |client: &mut Client, name| -> Result<_> {
         Ok(client.capture(name)?.view(0, 495, 800, 105).to_image())
     };
-    let seek = |client: &mut Client, key| -> Result<()> {
+    let confirmed = |client: &Client| client.app.game.session.as_ref().unwrap().confirmed();
+    let seek = |client: &mut Client,
+                key,
+                expected: (u64, bulanci_core::lockstep::StateHash)|
+     -> Result<()> {
         client.input.key(key, true);
         client.frame(0)?;
         client.input.key(key, false);
-        client.frame(0)
+        client.frame(0)?;
+        while confirmed(client).0 != expected.0 {
+            let previous = confirmed(client).0;
+            client.frame(0)?;
+            assert!(confirmed(client).0 > previous && confirmed(client).0 <= expected.0);
+        }
+        assert_eq!(confirmed(client), expected);
+        Ok(())
     };
     client.frame(14)?;
     for _ in 0..3 {
@@ -545,6 +556,7 @@ fn seeking_across_a_kill_restores_the_live_hud_including_rolling_digits() -> Res
     let world = client.app.game.session.as_ref().unwrap().world();
     let score = |slot| world.players.iter().find(|p| p.id == slot).unwrap().score;
     assert_eq!((score(0), score(1)), (1, -1));
+    let rolling_state = confirmed(&client);
     let rolling = panel(&mut client, "score-live-1750")?;
     client.frame(250)?;
     let moving = panel(&mut client, "score-live-2000")?;
@@ -553,24 +565,26 @@ fn seeking_across_a_kill_restores_the_live_hud_including_rolling_digits() -> Res
     for _ in 0..12 {
         client.frame(250)?;
     }
+    let settled_state = confirmed(&client);
     let settled = panel(&mut client, "score-live-5000")?;
     client.advance_until(|app| app.menus.showing_scores())?;
     client.app.perform(crate::menus::MenuAction::Replay)?;
+    let start_state = confirmed(&client);
     let start = panel(&mut client, "score-replay-start")?;
-    seek(&mut client, KeyCode::ArrowRight)?;
+    seek(&mut client, KeyCode::ArrowRight, settled_state)?;
     assert!(settled == panel(&mut client, "score-replay-5000")?);
     for _ in 0..7 {
         client.frame(250)?;
     }
-    seek(&mut client, KeyCode::ArrowLeft)?;
+    seek(&mut client, KeyCode::ArrowLeft, rolling_state)?;
     assert!(rolling == panel(&mut client, "score-replay-1750")?);
     client.frame(250)?;
     assert!(moving == panel(&mut client, "score-replay-2000")?);
-    seek(&mut client, KeyCode::Home)?;
+    seek(&mut client, KeyCode::Home, start_state)?;
     assert!(start == panel(&mut client, "score-replay-home")?);
-    seek(&mut client, KeyCode::ArrowRight)?;
+    seek(&mut client, KeyCode::ArrowRight, settled_state)?;
     assert!(settled == panel(&mut client, "score-replay-revisited")?);
-    seek(&mut client, KeyCode::Home)?;
+    seek(&mut client, KeyCode::Home, start_state)?;
     for _ in 0..7 {
         client.frame(250)?;
     }
