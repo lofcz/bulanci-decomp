@@ -54,16 +54,22 @@ The packager uses the Android debug key for local installation. Use `--unsigned`
 
 Tap a text field to edit it with the Android keyboard. Use the left stick to move, the crosshair to shoot and the arrows to switch weapons. Android Back opens pause during play.
 
+Tap **ARÉNY** on the main menu for arena games. Hold the left stick near its center to walk quietly. Drag the right stick to aim and fire. Tap the weapon strip to pick a weapon, then use the crosshair button beside the left stick to toggle the sniper scope. In team games, tap the pin to mark your position or drag it to point out a location while firing.
+
 Choose **Mapa...** in the local setup screen to import a community `.eap` map. The game checks the file and selects the imported map. To play online, import the same map on each device before joining.
 
 Choose **Uložit** on the score screen to save a copy of the recording. **Záznam** in setup lets you play or save the most recent match, or open another `.obr` file with **Otevřít**. Drag the playback bar to seek, tap the center button to pause, or use the arrows to skip five seconds.
 
-The game also scans its own `Maps` directory at startup and saves the most recent menu match as `last-match.obr`. After the first launch, you can transfer files with ADB.
+In the arena lobby, tap **Replay last match** to watch your last local match or **Open** to choose a recording. Both file pickers accept classic and arena `.obr` files. You can also open a recording from Android Files or share it with Open Bulánci. If a match is active, the recording waits until you return to the menu. Use a game build with the same simulation as the recording.
+
+The game scans its own `Maps` directory at startup and saves the most recent classic and arena matches separately. After playing each mode, you can transfer the files with ADB.
 
 ```sh
 adb push my-level.eap /sdcard/Android/data/org.openbulanci.game/files/Maps/
 adb pull /sdcard/Android/data/org.openbulanci.game/files/last-match.obr
 bulanci_client --verify-replay last-match.obr
+adb pull /sdcard/Android/data/org.openbulanci.game/files/last-arena.obr
+bulanci_client --verify-replay last-arena.obr
 ```
 
 ## Cross-play checks
