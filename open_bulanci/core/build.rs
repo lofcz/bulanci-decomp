@@ -181,7 +181,10 @@ fn navigation(output: &Path, entries: &mut pack::Entries) {
             fs::write(&cache, result).unwrap();
             fs::write(key, stamp).unwrap();
         }
-        entries.insert(format!("navigation/{name}.nav"), fs::read(cache).unwrap());
+        entries.insert(
+            format!("navigation/{name}.nav"),
+            fs::read(cache).unwrap().into(),
+        );
     }
     fs::write(output.join("map_count"), maps.len().to_string()).unwrap();
 }

@@ -1,4 +1,5 @@
 use anyhow::{ensure, Context, Result};
+use bytes::Bytes;
 use format::{Entries, HEADER, MAGIC, MAX_BYTES, MAX_FILES};
 use std::sync::OnceLock;
 
@@ -14,7 +15,7 @@ static BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arenas.pack"))
 static ACTIVE: OnceLock<Library> = OnceLock::new();
 
 pub fn read(path: &str) -> Option<&'static [u8]> {
-    active().assets.get(path).map(Vec::as_slice)
+    active().assets.get(path).map(AsRef::as_ref)
 }
 
 pub fn files(prefix: &str) -> Vec<&'static str> {
@@ -27,7 +28,9 @@ pub fn files(prefix: &str) -> Vec<&'static str> {
 }
 
 fn active() -> &'static Library {
-    ACTIVE.get_or_init(|| Library::open(BUILTIN, false).expect("invalid embedded arenas"))
+    ACTIVE.get_or_init(|| {
+        Library::open(Bytes::from_static(BUILTIN), false).expect("invalid embedded arenas")
+    })
 }
 
 struct Library {
@@ -47,13 +50,13 @@ fn number(bytes: &[u8], cursor: &mut usize) -> Result<usize> {
 }
 
 impl Library {
-    fn open(bytes: &[u8], verify: bool) -> Result<Self> {
+    fn open(bytes: Bytes, verify: bool) -> Result<Self> {
         ensure!(
             bytes.len() <= MAX_BYTES && bytes.starts_with(MAGIC),
             "expected a BLKP v2 file"
         );
         let mut cur = MAGIC.len();
-        let size = number(bytes, &mut cur)?;
+        let size = number(&bytes, &mut cur)?;
         ensure!(size <= 8 << 20, "asset directory is too large");
         let header: serde_json::Value = serde_json::from_slice(
             bytes
@@ -67,7 +70,7 @@ impl Library {
         );
         let id: [u8; 32] = serde_json::from_value(header["digest"].clone())?;
         let names = header["files"].as_array().context("missing file list")?;
-        let n = number(bytes, &mut cur)?;
+        let n = number(&bytes, &mut cur)?;
         ensure!(
             (1..=MAX_FILES).contains(&n) && n == names.len(),
             "bad asset count"
@@ -82,12 +85,12 @@ impl Library {
                 hash == format::key(name).to_le_bytes(),
                 "wrong asset key for {name}"
             );
-            let length = number(bytes, &mut cur)?;
+            let length = number(&bytes, &mut cur)?;
             ensure!(length <= bytes.len() - cur, "incomplete asset {name}");
-            let data = &bytes[cur..cur + length];
+            let data = bytes.slice(cur..cur + length);
             cur += length;
             ensure!(
-                assets.insert(name.to_owned(), data.to_vec()).is_none(),
+                assets.insert(name.to_owned(), data).is_none(),
                 "duplicate asset {name}"
             );
         }

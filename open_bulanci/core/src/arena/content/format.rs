@@ -8,7 +8,7 @@ pub(super) const MAGIC: &[u8] = b"BLKP\x02\0\0\0";
 pub(super) const MAX_FILES: usize = 16384;
 pub(super) const HEADER: &str = "open_bulanci.arenas";
 
-pub type Entries = BTreeMap<String, Vec<u8>>;
+pub type Entries = BTreeMap<String, bytes::Bytes>;
 
 pub(super) fn key(name: &str) -> u64 {
     u64::from_be_bytes(Blake2b::<U8>::digest(name.as_bytes()).into())
@@ -92,7 +92,7 @@ pub fn collect(root: &Path, prefix: &str, entries: &mut Entries) -> Result<()> {
                     .into_bytes();
             }
             ensure!(
-                entries.insert(key.clone(), data).is_none(),
+                entries.insert(key.clone(), data.into()).is_none(),
                 "duplicate asset {key}"
             );
         }

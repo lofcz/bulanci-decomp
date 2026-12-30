@@ -36,7 +36,7 @@ fn open(path: &Path) -> Result<Library> {
         fs::metadata(path)?.len() <= MAX_BYTES as u64,
         "pack too large"
     );
-    Library::open(&fs::read(path)?, true).with_context(|| format!("open {}", path.display()))
+    Library::open(fs::read(path)?.into(), true).with_context(|| format!("open {}", path.display()))
 }
 
 pub fn mount(path: &Path) -> Result<()> {
@@ -106,8 +106,8 @@ pub(super) fn replace(assets: &mut Entries, source: &Value) -> Result<()> {
         }
     }
     let table = bake::compile(source).with_context(|| format!("compile {slug}"))?;
-    assets.insert(entry.source(), bytes);
-    assets.insert(entry.routes(), table);
+    assets.insert(entry.source(), bytes.into());
+    assets.insert(entry.routes(), table.into());
     Ok(())
 }
 

@@ -57,7 +57,16 @@ fn custom_packs_validate_new_meshes_routes_and_network_identity() -> Result<()> 
     let mesh = assets["studio/props/crate.obms"].clone();
     assets.insert("meshes/workshop/packing-case.obms".into(), mesh);
     let mut bytes = format::encode(&assets)?;
-    let new = Library::open(&bytes, true)?;
+    let packed = Bytes::copy_from_slice(&bytes);
+    let extent = packed.as_ptr_range();
+    let new = Library::open(packed, true)?;
+    for item in new.assets.values().filter(|v| !v.is_empty()) {
+        assert!(extent.contains(&item.as_ptr()));
+    }
+    let overlay = new.assets.clone();
+    for (name, data) in &overlay {
+        assert_eq!(data.as_ptr(), new.assets[name].as_ptr());
+    }
     let added = new.maps.last().unwrap().level(&new.assets)?;
     assert_eq!(added.id, Map::count());
     assert_eq!(added.slug, "workshop");
@@ -69,6 +78,6 @@ fn custom_packs_validate_new_meshes_routes_and_network_identity() -> Result<()> 
     assert_ne!(new.wire, wire_id());
     assert_ne!(new.simulation, simulation_id());
     *bytes.last_mut().unwrap() ^= 1;
-    assert!(Library::open(&bytes, true).is_err());
+    assert!(Library::open(bytes.into(), true).is_err());
     Ok(())
 }
