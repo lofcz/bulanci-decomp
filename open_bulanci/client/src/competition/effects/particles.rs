@@ -20,7 +20,7 @@ impl View<'_> {
                 let heading = bearing(self.camera, direction);
                 self.scene.billboard(
                     &self.art.ghost,
-                    Some(atlas(3, heading)),
+                    Some(atlas(0, heading)),
                     self.area(pos, ACTOR_SIDE, ACTOR_SIDE, FEET),
                     tint([178, 228, 255], 0.42 * strength),
                     pos,

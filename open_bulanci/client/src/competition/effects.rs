@@ -17,6 +17,7 @@ const CELL: f32 = 128.;
 const PIVOT: f32 = 0.5;
 const FEET: f32 = 0.75;
 const ACTOR_SIDE: f32 = 78.;
+const DASH_POSE: usize = 3;
 const EXPLOSION_TRACK: u32 = 0x100b2;
 const FRAY_TRACK: u32 = 0x100cc;
 const DEBRIS_START_FRAME: usize = 3;
@@ -47,6 +48,17 @@ fn atlas(row: usize, view: usize) -> Rect {
     Rect::new(view as f32 * CELL, row as f32 * CELL, CELL, CELL)
 }
 
+fn dash_strip() -> Result<Texture> {
+    let actors = Texture::decode(include_bytes!("../../../assets/studio/actors.png"))?;
+    let row = actors.width() as usize * CELL as usize * 4;
+    let pixels = actors
+        .0
+        .rgba
+        .get(DASH_POSE * row..(DASH_POSE + 1) * row)
+        .ok_or_else(|| anyhow::anyhow!("missing dash pose in actor sheet"))?;
+    Texture::from_rgba(actors.width(), CELL as u32, pixels.to_vec())
+}
+
 fn bearing(camera: Camera, dir: Point) -> usize {
     let angle = (dir.y as f32).atan2(dir.x as f32) - camera.yaw;
     (angle / std::f32::consts::FRAC_PI_4).round().rem_euclid(8.) as usize
@@ -67,7 +79,7 @@ impl Effects {
     pub fn new() -> Result<Self> {
         Ok(Self {
             atlas: brushes::brushes()?,
-            ghost: Texture::decode(include_bytes!("../../../assets/studio/actors.png"))?,
+            ghost: dash_strip()?,
             payload: Texture::decode(include_bytes!("../../../assets/studio/payload.png"))?,
             normals: Texture::decode(include_bytes!("../../../assets/studio/payload_normals.png"))?,
             relief: Texture::decode(include_bytes!("../../../assets/studio/payload_depth.png"))?,
