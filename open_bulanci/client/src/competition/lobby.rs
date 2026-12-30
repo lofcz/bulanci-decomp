@@ -13,6 +13,7 @@ use bulanci_core::arena::{
     NAME_LIMIT,
 };
 use bulanci_core::transport::{valid_room, BROKER_PORT};
+use std::cell::OnceCell;
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -82,7 +83,7 @@ pub(super) struct Lobby {
     held: Duration,
     editing: Option<Editing>,
     clock: Duration,
-    logo: Option<Texture>,
+    logo: OnceCell<Option<Texture>>,
 }
 
 impl Default for Lobby {
@@ -115,7 +116,7 @@ impl Default for Lobby {
             held: Duration::ZERO,
             editing: None,
             clock: Duration::ZERO,
-            logo: draw::wordmark(),
+            logo: OnceCell::new(),
         }
     }
 }

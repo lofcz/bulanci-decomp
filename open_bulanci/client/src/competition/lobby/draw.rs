@@ -16,10 +16,10 @@ const REST: Color = Color::new(36, 47, 60, 238);
 const MUTED: Color = Color::new(129, 147, 164, 255);
 const SOFT: Color = Color::new(58, 72, 86, 255);
 
-pub(super) fn wordmark() -> Option<Texture> {
+fn wordmark() -> Option<Texture> {
     let splash =
         Texture::decode(include_bytes!("../../../../assets/images/intro_splash.jpg")).ok()?;
-    let mut logo = Vec::new();
+    let mut logo = Vec::with_capacity(234 * 37 * 4);
     for y in 179..216 {
         for x in 186..420 {
             let at = (y * splash.width() as usize + x) * 4;
@@ -220,7 +220,7 @@ impl Lobby {
             d.fill(0, 248 + i * 8, 800, 8, dark(21 + i * 7));
         }
         d.fill(0, 504, 800, 96, Color::new(7, 12, 19, 244));
-        if let Some(logo) = &self.logo {
+        if let Some(logo) = self.logo.get_or_init(wordmark) {
             d.canvas
                 .sprite(logo, None, Rect::new(22., 27., 234., 37.), WHITE);
         } else {
