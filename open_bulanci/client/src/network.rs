@@ -90,6 +90,7 @@ struct Latency {
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
 const MAX_FRAME_GAP: u64 = 24;
+const RECENT_INPUTS: usize = MAX_INPUTS / 2;
 const INPUT_RETRIES: u64 = (MAX_INPUTS / MAX_PLAYERS as usize) as u64;
 const PING_INTERVAL: Duration = Duration::from_millis(250);
 
@@ -990,6 +991,7 @@ impl NetworkClient {
             return Err(invalid("invalid local input slot or scheduling deadline"));
         }
         let slot = player as usize;
+        let queued = self.inputs.len();
         if let Some(previous) = &self.last_controls[slot] {
             let first = previous
                 .tick
@@ -1014,19 +1016,26 @@ impl NetworkClient {
                         inputs: held,
                     };
                     if held != FrameInputs::default() {
-                        self.submit(bridge.clone())?;
+                        self.queue_input(bridge.clone())?;
                     }
                     peer.predict(bridge).map_err(invalid)?;
                 }
             }
         }
-        self.submit(frame.clone())?;
+        self.queue_input(frame.clone())?;
+        self.flush_new_inputs(queued)?;
         peer.predict(frame.clone()).map_err(invalid)?;
         self.last_controls[slot] = Some(frame);
         Ok(())
     }
 
     pub fn submit(&mut self, input: InputFrame) -> io::Result<()> {
+        let queued = self.inputs.len();
+        self.queue_input(input)?;
+        self.flush_new_inputs(queued)
+    }
+
+    fn queue_input(&mut self, input: InputFrame) -> io::Result<()> {
         if !self.playing || !self.slots.contains(&input.player) {
             return Err(invalid("input slot is not owned by this connection"));
         }
@@ -1058,6 +1067,20 @@ impl NetworkClient {
         }
         self.last_input_tick = self.last_input_tick.max(input.tick);
         self.inputs.push(input);
+        Ok(())
+    }
+
+    fn flush_new_inputs(&mut self, queued: usize) -> io::Result<()> {
+        let added = &self.inputs[queued..];
+        if added.is_empty() {
+            return Ok(());
+        }
+        if added.len() > 1 {
+            let older = &added[..added.len().saturating_sub(RECENT_INPUTS)];
+            for batch in added.chunks(MAX_INPUTS).chain(older.chunks(MAX_INPUTS)) {
+                self.send(Message::Inputs(batch.to_vec()))?;
+            }
+        }
         self.send_inputs(Instant::now())
     }
 
@@ -1066,7 +1089,7 @@ impl NetworkClient {
         if self.inputs.len() <= MAX_INPUTS {
             return self.send(Message::Inputs(self.inputs.clone()));
         }
-        let recent_start = self.inputs.len() - MAX_INPUTS / 2;
+        let recent_start = self.inputs.len() - RECENT_INPUTS;
         let (pending, recent) = self.inputs.split_at_mut(recent_start);
         let retries = MAX_INPUTS - recent.len();
         let mut batch = Vec::with_capacity(MAX_INPUTS);
@@ -1137,6 +1160,9 @@ impl NetworkClient {
         if !self.playing {
             return Err(invalid("match has not started"));
         }
+        if matches!(self.round_end, RoundEnd::Confirmed) {
+            return Ok(());
+        }
         self.pause_sequence = self.pause_sequence.wrapping_add(1);
         self.pending_pause = Some((paused, Instant::now() + RETRY));
         self.send(Message::Pause {
@@ -1174,7 +1200,9 @@ impl NetworkClient {
         if !self.playing || key >= 4 {
             return Err(invalid("invalid bonus key or no active match"));
         }
-        if self.pending_keys.len() == EngineSimulation::BONUS_KEY_CAPACITY {
+        if matches!(self.round_end, RoundEnd::Confirmed)
+            || self.pending_keys.len() == EngineSimulation::BONUS_KEY_CAPACITY
+        {
             return Ok(());
         }
         self.pending_keys.push(key);
@@ -2074,38 +2102,127 @@ fn a_rebound_client_keeps_its_input_lead_until_the_new_route_is_measured() {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+fn three_player_guest() -> (bulanci_core::lockstep::Authority, NetworkClient, UdpSocket) {
+    use bulanci_core::lockstep::{Authority, RosterEntry};
+
+    let config = MatchConfig {
+        capacity: 4,
+        networked: true,
+        ..Default::default()
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            name: format!("P{id}"),
+            team: id,
+        })
+        .collect();
+    let host = Authority::new(config.clone(), config.simulation().unwrap(), roster).unwrap();
+    let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    socket.set_nonblocking(true).unwrap();
+    let mut guest = NetworkClient::join_local(
+        socket.local_addr().unwrap(),
+        &["P1", "P2", "P3"].map(LocalPlayer::new),
+    )
+    .unwrap();
+    guest.playing = true;
+    guest.set_slots(1, config.capacity).unwrap();
+    guest.config = Some(config);
+    (host, guest, socket)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn sudden_delay_growth_batches_split_controls_and_recovers_lost_packets() {
+    let (mut host, mut guest, socket) = three_player_guest();
+    host.schedule(1, Command::Start).unwrap();
+    host.advance().unwrap();
+    let mut peer = Predictor::new(host.snapshot()).unwrap();
+    guest.through = host.tick();
+    guest.high_water = host.tick();
+    let delay = host.config().input_delay;
+    let controls = |player, tick, tap| InputFrame {
+        player,
+        tick,
+        inputs: FrameInputs {
+            right: true,
+            next_weapon: tap && player == 3,
+            ..Default::default()
+        },
+    };
+    let first = guest.next_input_tick(peer.tick(), delay).unwrap();
+    let mut bytes = [0; DATAGRAM_LIMIT + 1];
+    let mut last = first;
+    let mut lost_bridge = [false; MAX_PLAYERS as usize];
+    let mut lost_tap = false;
+    let mut burst = 0;
+    for jump in [false, true] {
+        if jump {
+            guest.latency.samples.push_back(1600);
+            last = guest.next_input_tick(peer.tick(), delay).unwrap();
+            assert_eq!(last - host.tick(), MAX_INPUT_LEAD - MAX_FRAME_GAP);
+        }
+        for player in 1..host.config().capacity {
+            guest
+                .submit_predicted(&mut peer, controls(player, last, jump))
+                .unwrap();
+        }
+        while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
+            let Some(Packet::Direct {
+                message: Message::Inputs(inputs),
+                ..
+            }) = Packet::decode(&bytes[..n])
+            else {
+                continue;
+            };
+            assert!((1..=MAX_INPUTS).contains(&inputs.len()));
+            if jump {
+                burst += 1;
+                let player = inputs[0].player as usize;
+                if inputs[0].tick == first + 1 && !lost_bridge[player] {
+                    lost_bridge[player] = true;
+                    continue;
+                }
+                if inputs.len() == 1 && inputs[0].inputs.next_weapon {
+                    lost_tap = true;
+                    continue;
+                }
+            }
+            for input in inputs {
+                host.submit(input).unwrap();
+            }
+        }
+    }
+    assert!(lost_tap && lost_bridge[1..].iter().all(|lost| *lost));
+    let batches = (last - first).div_ceil(MAX_INPUTS as u64);
+    assert!(burst <= 3 * (2 * batches + 1) + 1);
+    while host.tick() < last {
+        peer.advance().unwrap();
+        let frame = host.advance().unwrap();
+        if frame.tick >= first {
+            for player in 1..host.config().capacity {
+                assert_eq!(
+                    frame.inputs[player as usize],
+                    controls(player, frame.tick, frame.tick == last)
+                );
+            }
+        }
+        assert_eq!(peer.hash(), frame.hash);
+        peer.receive(frame).unwrap();
+    }
+    assert_eq!(peer.rollbacks(), 0);
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn split_taps_are_predicted_immediately_and_reach_the_authority_after_burst_loss() {
-    use bulanci_core::lockstep::{Authority, RosterEntry};
     use bulanci_core::GameEvent;
 
     for (rtt, last, jitter) in [(350, 350, 0), (600, 600, 0), (600, 350, 200)] {
-        let config = MatchConfig {
-            capacity: 4,
-            networked: true,
-            ..Default::default()
-        };
-        let roster = (0..config.capacity)
-            .map(|id| RosterEntry {
-                id,
-                name: format!("P{id}"),
-                team: id,
-            })
-            .collect();
-        let mut host =
-            Authority::new(config.clone(), config.simulation().unwrap(), roster).unwrap();
+        let (mut host, mut guest, socket) = three_player_guest();
+        let config = host.config().clone();
         let mut replay = Replay::new(host.snapshot());
         let mut peer = Predictor::new(host.snapshot()).unwrap();
-        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        socket.set_nonblocking(true).unwrap();
-        let mut guest = NetworkClient::join_local(
-            socket.local_addr().unwrap(),
-            &["P1", "P2", "P3"].map(LocalPlayer::new),
-        )
-        .unwrap();
-        guest.config = Some(config.clone());
-        guest.playing = true;
-        guest.set_slots(1, config.capacity).unwrap();
         guest.latency.samples.extend([rtt, last]);
         guest.latency.jitter_ms = jitter;
         host.schedule(1, Command::Start).unwrap();

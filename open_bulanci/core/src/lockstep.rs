@@ -1533,10 +1533,10 @@ impl Predictor {
         self.buffered.retain(|&t, _| t > tick);
         self.inputs.0.retain(|&t, _| t > tick);
         for owner in &previous.snapshot.roster {
-            if !self.confirmed.snapshot.roster.contains(owner)
-                || after(&self.history, through)
-                    .any(|frame| frame.commands.contains(&Command::Leave(owner.id)))
-            {
+            let rejoined = after(&self.history, through)
+                .flat_map(|frame| &frame.commands)
+                .any(|command| matches!(command, Command::Join(player) if player.id == owner.id));
+            if rejoined || !self.confirmed.snapshot.roster.contains(owner) {
                 self.release_player(owner.id);
             }
         }

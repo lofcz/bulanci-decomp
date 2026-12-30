@@ -887,7 +887,7 @@ mod tests {
 
         #[test]
         fn confirmed_score_limit_closes_the_input_queue_without_an_end_command() -> Result<()> {
-            let (mut host, mut game, mut client, _socket) = score_match()?;
+            let (mut host, mut game, mut client, socket) = score_match()?;
             let pending = InputFrame {
                 tick: TICK_RATE + 1,
                 ..shot()
@@ -900,7 +900,12 @@ mod tests {
                 game.receive(frame, &mut client)?;
             }
             assert!(game.complete());
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            while receive(&socket, &mut bytes)?.is_some() {}
             client.submit(pending)?;
+            client.set_paused(true)?;
+            client.send_bonus_key(0)?;
+            assert!(receive(&socket, &mut bytes)?.is_none());
             let delay = host.config().input_delay;
             assert_eq!(client.next_input_tick(host.tick(), delay), None);
             assert_eq!(client.stats().unwrap().input_delay, delay);

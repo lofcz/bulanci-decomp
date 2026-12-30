@@ -441,7 +441,7 @@ fn slots_belong_to_current_players_and_departure_cancels_pending_input() -> Resu
 
 #[test]
 fn resync_and_frame_delivery_retire_inputs_owned_by_a_previous_occupant() -> Result<()> {
-    for same_profile in [true, false] {
+    for history_from in [Some(0), Some(3), None] {
         let mut host = room(MatchConfig::default())?;
         host.schedule(1, Command::Start)?;
         host.advance()?;
@@ -457,17 +457,16 @@ fn resync_and_frame_delivery_retire_inputs_owned_by_a_previous_occupant() -> Res
         host.submit(controls(7, 0))?;
         host.submit(controls(7, 1))?;
         let mut replacement = host.roster()[1].clone();
-        if !same_profile {
+        if history_from.is_none() {
             replacement.name = "Replacement".into();
         }
         host.schedule(2, Command::Leave(1))?;
         host.schedule(3, Command::Join(replacement))?;
         live.receive(host.advance()?)?;
         live.receive(host.advance()?)?;
-        recovered.sync(if same_profile {
-            host.sync_snapshot()
-        } else {
-            host.snapshot()
+        recovered.sync(match history_from {
+            Some(tick) => host.sync_snapshot_since(tick),
+            None => host.snapshot(),
         })?;
         for peer in [&mut live, &mut recovered] {
             assert_eq!(peer.local_player(), None);
