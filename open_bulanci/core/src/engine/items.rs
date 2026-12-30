@@ -91,7 +91,14 @@ impl EngineSimulation {
         let Some(i) = self.player_index(id) else {
             return;
         };
+        if self.apply_pickup(i, weapon) {
+            self.collect_items(i);
+        }
+    }
+
+    fn apply_pickup(&mut self, i: usize, weapon: Weapon) -> bool {
         let p = &mut self.state.players[i];
+        let id = p.id;
         let k = weapon as usize;
         if weapon == Weapon::Mine {
             p.ammo[k] = (p.ammo[k] + 1).min(weapon.capacity());
@@ -103,10 +110,11 @@ impl EngineSimulation {
         {
             p.holds_shotgun = true;
         }
-        self.equip(i, weapon);
+        let bounds_changed = self.equip(i, weapon);
         self.state
             .events
             .push(GameEvent::Pickup { player: id, weapon });
+        bounds_changed
     }
 
     fn pickup_slot(&self, weapon: Weapon) -> Option<u8> {
@@ -266,13 +274,17 @@ impl EngineSimulation {
             return;
         }
         let id = self.state.players[i].id;
-        for index in (0..self.state.pickups.len()).rev() {
+        let mut index = self.state.pickups.len();
+        while index > 0 {
+            index -= 1;
             if self.state.players[i]
                 .bounds()
                 .overlaps(self.state.pickups[index].bounds())
             {
                 let item = self.state.pickups.remove(index);
-                self.give_weapon(id, item.weapon);
+                if self.apply_pickup(i, item.weapon) {
+                    index = self.state.pickups.len();
+                }
             }
         }
         for index in (0..self.state.bonuses.len()).rev() {

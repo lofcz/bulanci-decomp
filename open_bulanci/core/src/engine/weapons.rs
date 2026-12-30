@@ -15,11 +15,12 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn equip(&mut self, i: usize, weapon: Weapon) {
+    pub(super) fn equip(&mut self, i: usize, weapon: Weapon) -> bool {
         let p = &mut self.state.players[i];
         if p.is_roaming() {
-            return;
+            return false;
         }
+        let before = p.bounds();
         self.timers.replace_weapon(p.id);
         p.weapon = weapon;
         p.weapon_frame = 0;
@@ -31,6 +32,13 @@ impl EngineSimulation {
             player: p.id,
             weapon,
         });
+        p.bounds() != before
+    }
+
+    fn select_weapon(&mut self, i: usize, weapon: Weapon) {
+        if self.equip(i, weapon) {
+            self.collect_items(i);
+        }
     }
 
     pub fn cycle_weapon(&mut self, id: u8) {
@@ -45,7 +53,7 @@ impl EngineSimulation {
         for offset in 1..count {
             let k = (p.weapon as usize + offset) % count;
             if k == 0 || p.ammo[k] > 0 {
-                self.equip(i, Weapon::ALL[k]);
+                self.select_weapon(i, Weapon::ALL[k]);
                 break;
             }
         }
@@ -61,7 +69,7 @@ impl EngineSimulation {
             .find(|&k| p.ammo[k] > 0)
             .unwrap_or(0);
         if p.weapon != Weapon::ALL[next] {
-            self.equip(i, Weapon::ALL[next]);
+            self.select_weapon(i, Weapon::ALL[next]);
         }
     }
 

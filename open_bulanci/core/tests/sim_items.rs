@@ -163,6 +163,50 @@ fn pickup_checks_follow_actor_bounds_changes_and_descending_slot_order() {
 }
 
 #[test]
+fn cycling_to_a_longer_weapon_collects_the_pickup_at_its_tip() {
+    let mut sim = two_players();
+    sim.give_weapon(0, Weapon::Shotgun);
+    sim.cycle_weapon(0);
+    assert_eq!(sim.player(0).unwrap().bounds().x2, 187);
+    assert!(sim.place_pickup(Weapon::MachineGun, Position::new(190, 100)));
+    sim.tick(&[Some(FrameInputs {
+        next_weapon: true,
+        ..Default::default()
+    })]);
+    let actor = sim.player(0).unwrap();
+    assert_eq!(actor.pos, Position::new(150, 100));
+    assert_eq!(actor.weapon, Weapon::MachineGun);
+    assert!(sim.state.pickups.is_empty());
+    sim.tick(&[Some(FrameInputs {
+        shoot: true,
+        ..Default::default()
+    })]);
+    assert_eq!(sim.player(0).unwrap().ammo[Weapon::MachineGun as usize], 3);
+    assert_eq!(sim.player(0).unwrap().ammo[Weapon::Shotgun as usize], 4);
+}
+
+#[test]
+fn a_pickup_that_extends_the_barrel_rechecks_higher_slots_before_firing() {
+    let mut sim = two_players();
+    assert!(sim.place_pickup(Weapon::Shotgun, Position::new(187, 100)));
+    assert!(sim.place_pickup(Weapon::MachineGun, Position::new(198, 100)));
+    for frame in 0..4 {
+        sim.tick(&[Some(FrameInputs {
+            right: true,
+            shoot: frame == 3,
+            ..Default::default()
+        })]);
+    }
+    let actor = sim.player(0).unwrap();
+    assert_eq!(actor.pos, Position::new(157, 100));
+    assert_eq!(actor.weapon, Weapon::MachineGun);
+    assert!(sim.state.pickups.is_empty());
+    assert_eq!(actor.ammo[Weapon::MachineGun as usize], 3);
+    assert_eq!(actor.ammo[Weapon::Shotgun as usize], 4);
+    assert!(sim.state.bullets.is_empty());
+}
+
+#[test]
 fn movement_acquires_a_new_weapon_before_the_same_poll_fire_command() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);
