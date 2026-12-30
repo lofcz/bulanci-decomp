@@ -160,6 +160,103 @@ mod tests {
     }
 
     #[test]
+    fn late_dodge_at_the_corner_only_changes_unconfirmed_split_shots() -> anyhow::Result<()> {
+        use crate::{lockstep::Predictor, Position};
+
+        const DODGE: u64 = 11;
+        const IMPACT: u64 = 27;
+        let cover = Position::new(500, 80).rect(60, 85);
+        for accepted in [true, false] {
+            let (mut host, _clients) = arena();
+            let mut initial = host.authority().unwrap().snapshot();
+            initial.simulation.player_mut(1).unwrap().pos = Position::new(200, 126);
+            initial.simulation.player_mut(2).unwrap().pos = Position::new(600, 161);
+            initial.simulation.state.obstacles.push(cover);
+            initial.hash = initial.state_hash()?;
+            host.authority = Some(Authority::from_snapshot(initial.clone())?);
+            host.replay = Some(Replay::new(initial.clone()));
+            let mut punctual = Authority::from_snapshot(initial.clone())?;
+            let mut peer = Predictor::new(initial)?;
+            let now = host.next_tick.unwrap();
+            let mut dodge = input(DODGE, 2, false);
+            dodge.inputs.up = true;
+            for tick in 3..=IMPACT {
+                let split = vec![input(tick, 0, tick == 3), input(tick, 1, tick == 3)];
+                for shot in &split {
+                    peer.predict(shot.clone())?;
+                    punctual.submit(shot.clone())?;
+                }
+                host.client_message(0, Message::Inputs(split), now)?;
+                let mut target = input(tick, 2, false);
+                target.inputs.up = tick >= DODGE;
+                if tick != DODGE || accepted {
+                    punctual.submit(target.clone())?;
+                }
+                if tick != DODGE {
+                    host.client_message(1, Message::Inputs(vec![target]), now)?;
+                }
+                host.client_message(2, Message::Inputs(vec![input(tick, 3, false)]), now)?;
+            }
+            peer.advance_to(IMPACT)?;
+            assert_eq!(peer.world().round.winner, Some(0));
+            assert_eq!(peer.predicted_scores().count(), 1);
+            while punctual.tick() < IMPACT {
+                let due = host.next_tick.unwrap();
+                host.advance(due)?;
+                if punctual.tick() == DODGE - 1 {
+                    let waiting = host.authority().unwrap();
+                    assert_eq!(waiting.tick(), DODGE - 1);
+                    assert_eq!(waiting.world().bullets.len(), 2);
+                    assert_eq!(waiting.world().bullets[0].step, 2);
+                    let expires = due
+                        + host.config.tick_duration_after(DODGE)
+                        + host.config.tick_duration_after(DODGE + 1);
+                    let at = expires + Duration::from_nanos(u64::from(!accepted));
+                    host.client_message(1, Message::Inputs(vec![dodge.clone()]), at)?;
+                    host.advance(at)?;
+                }
+                let actual = host.authority().unwrap();
+                assert!(actual.tick() > punctual.tick());
+                while punctual.tick() < actual.tick() {
+                    let frame = punctual.advance()?;
+                    assert_eq!(actual.frame(frame.tick), Some(&frame));
+                    peer.receive(frame)?;
+                }
+                assert_eq!(actual.world().bullets, punctual.world().bullets);
+                if actual.tick() == IMPACT - 1 {
+                    let bullets = &actual.world().bullets;
+                    assert_eq!(bullets.len(), 1);
+                    assert_eq!((bullets[0].owner_id, bullets[0].step), (0, 7));
+                    assert_eq!(bullets[0].pos, Position::new(530, cover.y2));
+                    let target = actual.simulation().player(2).unwrap().hitbox();
+                    assert_eq!(target.y2 - cover.y2, if accepted { -3 } else { 1 });
+                    assert_eq!(peer.predicted_scores().count(), usize::from(!accepted));
+                }
+            }
+            let sealed = punctual.hash();
+            host.client_message(1, Message::Inputs(vec![dodge]), host.next_tick.unwrap())?;
+            let actual = host.authority().unwrap();
+            assert_eq!(actual.hash(), sealed);
+            assert_eq!(peer.hash(), sealed);
+            assert!(peer.rollbacks() > 0);
+            assert_eq!(peer.simulation().player(2).unwrap().is_alive, accepted);
+            assert_eq!(peer.world().bullets.len(), usize::from(accepted));
+            assert_eq!(peer.world().deaths.len(), usize::from(!accepted));
+            for id in [0, 1] {
+                assert_eq!(peer.simulation().player(id).unwrap().ammo[0], 4);
+            }
+            let replay = host.replay.as_ref().unwrap();
+            assert_eq!(replay.verify()?.hash, sealed);
+            let mut playback = replay.player()?;
+            for tick in [IMPACT, DODGE - 1, IMPACT - 1, IMPACT] {
+                playback.seek(tick)?;
+                assert_eq!(playback.snapshot().hash, punctual.frame(tick).unwrap().hash);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn sustained_loss_and_jitter_do_not_stall_other_rooms_or_shift_deadlines() {
         let (mut delayed, _clients) = arena();
         let (mut healthy, _peers) = arena();
