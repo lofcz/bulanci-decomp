@@ -64,6 +64,7 @@ struct Mind {
     next_route: u32,
     checkpoint: Point,
     stuck: u8,
+    let_pass: Option<(Point, Point, u32)>,
     sweep: competitive::Sweep,
 }
 
@@ -205,6 +206,13 @@ impl Mind {
                 0
             };
             self.checkpoint = actor.pos;
+        }
+        if let Some(spot) = self.make_room(frame, actor, goal) {
+            let away = spot - actor.pos;
+            let turn = |d: i32| if d.abs() > 2 { d.signum() as i8 } else { 0 };
+            cmd.mx = turn(away.x);
+            cmd.my = turn(away.y);
+            return;
         }
         let need_path = self.destination.is_none_or(|last| !at(last, goal, 32))
             || self.path.is_empty()

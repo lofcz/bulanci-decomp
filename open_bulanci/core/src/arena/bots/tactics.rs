@@ -229,3 +229,91 @@ impl Mind {
         goal
     }
 }
+
+impl Mind {
+    pub(super) fn make_room(&mut self, frame: &Frame, actor: &Actor, goal: Point) -> Option<Point> {
+        if !frame.mode.team_play() {
+            return None;
+        }
+        if let Some((edge, spot, until)) = self.let_pass {
+            if frame.tick < until {
+                if !at(actor.pos, edge, 3) {
+                    return Some(edge);
+                }
+                self.let_pass = Some((spot, spot, until));
+                return Some(spot);
+            }
+            self.let_pass = None;
+            self.path.clear();
+            self.next_route = frame.tick;
+            self.stuck = 0;
+        }
+        if self.stuck == 0 || !staggered(frame, actor, LOOK_INTERVAL) {
+            return None;
+        }
+        let carrying = |p: &Actor| {
+            frame.objectives.bomb.carrier == Some(p.id)
+                || frame
+                    .objectives
+                    .flags
+                    .iter()
+                    .any(|f| f.carrier == Some(p.id))
+        };
+        let priority = |p: &Actor| (p.bot, !carrying(p), p.id);
+        let toward = self.path.front().copied().unwrap_or(goal) - actor.pos;
+        let blocker = frame.players.iter().find(|p| {
+            if !actor.allied(p) || !p.alive() || !at(p.pos, actor.pos, 3 * RADIUS) {
+                return false;
+            }
+            let delta = p.pos - actor.pos;
+            delta.x * toward.x + delta.y * toward.y > 0
+        })?;
+        if priority(blocker) >= priority(actor)
+            && !frame.players.iter().any(|p| {
+                actor.allied(p)
+                    && p.alive()
+                    && priority(p) < priority(actor)
+                    && at(p.pos, blocker.pos, 3 * RADIUS)
+            })
+        {
+            return None;
+        }
+        let away = actor.pos - blocker.pos;
+        let (x, y) = if away.x.abs() > away.y.abs() {
+            (away.x.signum(), 0)
+        } else {
+            (0, away.y.signum())
+        };
+        let map = frame.map();
+        let stride = 3 * RADIUS;
+        let turn = if x * away.y - y * away.x < 0 { -1 } else { 1 };
+        let mut edge = actor.pos;
+        for _ in 0..5 {
+            for turn in [turn, -turn] {
+                let spot = map.walk(edge, -y * turn * stride, x * turn * stride);
+                if within(spot, edge, 2 * RADIUS + WAYPOINT)
+                    || (spot.z - actor.pos.z).abs() > HEIGHT
+                {
+                    continue;
+                }
+                if frame
+                    .players
+                    .iter()
+                    .any(|p| actor.allied(p) && p.alive() && at(spot, p.pos, 2 * RADIUS))
+                {
+                    continue;
+                }
+                self.let_pass = Some((edge, spot, frame.tick + HZ * 3 / 2));
+                self.path.clear();
+                self.next_route = frame.tick;
+                return Some(edge);
+            }
+            let next = map.walk(edge, x * stride, y * stride);
+            if edge == next {
+                break;
+            }
+            edge = next;
+        }
+        None
+    }
+}

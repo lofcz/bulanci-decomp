@@ -389,3 +389,37 @@ fn a_second_defender_covers_the_defuser_and_takes_over_when_interrupted() {
     frame.objectives.bomb.user = None;
     assert!(backup.decide(&frame, &frame.players[3]).interact);
 }
+
+#[test]
+fn teammates_yield_the_narrow_market_passage_to_each_other() {
+    use super::super::combat::Combat;
+    let mut frame = encounter();
+    frame.map = 2;
+    frame.mode = Mode::Competitive;
+    frame.players[0].pos = Point::new(1421, 1025, 0);
+    frame.players[1].pos = Point::new(1426, 1051, 0);
+    frame.players[1].team = 0;
+    frame.players[1].bot = true;
+    let goals = [Point::new(1424, 1140, 0), Point::new(1424, 900, 0)];
+    let mut movers = [Mind::default(), Mind::default()];
+    let mut combat = Combat::default();
+    for _ in 0..4 * HZ {
+        let mut commands = [Command::default(); 2];
+        for i in 0..2 {
+            let actor = &frame.players[i];
+            if !at(actor.pos, goals[i], WAYPOINT) {
+                movers[i].navigate(&frame, actor, goals[i], &mut commands[i]);
+            }
+        }
+        frame.tick += 1;
+        combat.step(&mut frame, &commands);
+    }
+    for (actor, goal) in frame.players.iter().zip(goals) {
+        assert!(
+            at(actor.pos, goal, RADIUS),
+            "{} stuck near {:?}",
+            actor.id,
+            actor.pos
+        );
+    }
+}
