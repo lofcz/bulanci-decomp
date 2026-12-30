@@ -169,15 +169,13 @@ fn splash_and_main_menu_controls() -> Result<()> {
     client.frame(1)?;
     assert_eq!(client.app.phase, AppPhase::Menu);
     let initial = client.capture("first-menu")?;
-    client.frame(142)?;
-    let opening = client.capture("opening-menu")?;
-    assert!(initial.view(35, 37, 64, 65).to_image() != opening.view(35, 37, 64, 65).to_image());
-    assert!(initial.view(35, 205, 64, 65).to_image() == opening.view(35, 205, 64, 65).to_image());
     for frame in 0..12 {
         client.input.mouse = ((25 * frame) as f32, (13 * frame) as f32);
         client.frame(16)?;
     }
     let menu = client.capture("menu-12")?;
+    assert!(initial.view(35, 37, 64, 65).to_image() != menu.view(35, 37, 64, 65).to_image());
+    assert!(initial.view(35, 205, 64, 65).to_image() == menu.view(35, 205, 64, 65).to_image());
     client.input.mouse = (358., 205.);
     client.frame(16)?;
     let hover = client.capture("radio-hover")?;
@@ -196,11 +194,35 @@ fn splash_and_main_menu_controls() -> Result<()> {
     client.input.button(true);
     client.frame(16)?;
     let down = client.capture("button-pressed")?;
+    if let Some(dir) = std::env::var_os("BULANCI_MENU_REFERENCE_DIR") {
+        let sequence = [&menu, &hover, &pressed, &drag, &released, &button, &down];
+        for (frame, image) in (12..).zip(sequence) {
+            let reference = std::fs::read(Path::new(&dir).join(format!("menu-{frame:02}.raw")))?;
+            assert_eq!(
+                reference.len(),
+                image.width() as usize * image.height() as usize * 2
+            );
+            for ((x, y, pixel), bytes) in image.enumerate_pixels().zip(reference.chunks_exact(2)) {
+                let [r, g, b, _] = pixel.0.map(u16::from);
+                let rgb565 = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
+                assert_eq!(
+                    rgb565,
+                    u16::from_le_bytes([bytes[0], bytes[1]]),
+                    "frame {frame}, ({x}, {y})"
+                );
+            }
+        }
+    }
     client.input.mouse = (723., 336.);
     client.input.button(false);
     client.frame(16)?;
     assert!(!client.app.menus.active());
-    client.click(348, 129)?;
+    client.input.mouse = (348., 129.);
+    client.frame(16)?;
+    client.input.button(true);
+    client.frame(16)?;
+    client.input.button(false);
+    client.frame(16)?;
     let join = client.capture("choose-connection")?;
     let checkbox = |frame: &RgbaImage| frame.view(280, 190, 15, 15).to_image();
     assert!(checkbox(&hover) != checkbox(&pressed));
