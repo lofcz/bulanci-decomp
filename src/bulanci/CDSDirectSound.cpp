@@ -38,11 +38,7 @@ void CDSDirectSound::Run() {
             return;
 
         CDSLockGuard guard(&CDSAudioPlayer::refillLock);
-        for (int i = CDSAudioPlayer::streamingPlayers.size; i;) {
-            CDSAudioPlayer* player = CDSAudioPlayer::streamingPlayers.Get<CDSAudioPlayer>(--i);
-            if (player->refillPending)
-                player->FillDirectSoundBuffer();
-        }
+        CDSAudioPlayer::RefillPendingStreams();
     }
 }
 
@@ -50,11 +46,9 @@ void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
     if (event->category != CDSEventRecord::Notify || event->message != CDSEventRecord::SoundEnded)
         return;
     CDSAudioPlayer* player = CDSEventRecord::Sender<CDSAudioPlayer>(event->first);
-    if (player->notifyReceiver) {
-        IDSEventHandler* listener = player->receiver;
-        if (listener && listener != this)
-            listener->SendEvent(CDSEventRecord::Notify, CDSEventRecord::SoundEnded, event->first, 0);
-    }
+    IDSEventHandler* listener = player->CompletionReceiver();
+    if (listener && listener != this)
+        listener->SendEvent(CDSEventRecord::Notify, CDSEventRecord::SoundEnded, event->first, 0);
     player->UnregisterPlayback();
     player->ReleaseObject();
     ConsumeEvent(event);

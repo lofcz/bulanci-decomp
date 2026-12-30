@@ -53,9 +53,17 @@ private:
     }
     void UnregisterPlayback() { RemoveFrom(activePlayers); }
     void PostCompletion();
+    IDSEventHandler* CompletionReceiver() const { return notifyReceiver ? receiver : 0; }
     bool OnPlaybackTick();
     bool UpdatePlaybackPosition();
     void FillDirectSoundBuffer();
+    static void RefillPendingStreams() {
+        for (int i = streamingPlayers.size; i;) {
+            CDSAudioPlayer* player = streamingPlayers.Get<CDSAudioPlayer>(--i);
+            if (player->refillPending)
+                player->FillDirectSoundBuffer();
+        }
+    }
     void ApplyEffectiveVolume(bool force);
 
     enum { BufferDurationMs = 4000, ChunksPerBuffer = 8, FullVolume = 100 };
