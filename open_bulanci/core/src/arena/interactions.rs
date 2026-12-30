@@ -4,6 +4,9 @@ use super::{Actor, Event, Frame, Point, Projectile, Weapon, HZ, MAX_PLAYERS};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
@@ -133,7 +136,10 @@ pub fn pipe(frame: &mut Frame, owner: u8, from: Point, hit: Point) -> bool {
 }
 
 pub(super) fn tick(frame: &mut Frame) {
-    let pipes = &frame.map().interactions.pipes;
+    if frame.interactions.shots.is_empty() {
+        return;
+    }
+    let pipes = &frame.level().interactions.pipes;
     let mut slot = MAX_PLAYERS as u32 * 8;
     frame.interactions.shots.retain(|shot| {
         if shot.due > frame.tick || slot >= 1 << 10 {
