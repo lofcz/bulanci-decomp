@@ -5,6 +5,7 @@ use super::{
 
 pub(super) const DASH_SPEED: i32 = 16;
 pub(super) const RUN_SPEED: i32 = 4;
+const WALK_SPEED: i32 = RUN_SPEED / 2;
 const SNIPER_SPEED: i32 = 3;
 const STOP_ACCELERATION: i32 = SUBPIXEL;
 const GROUND_ACCELERATION: i32 = 2 * SUBPIXEL;
@@ -14,14 +15,16 @@ const TERMINAL_SPEED: i32 = 14 * SUBPIXEL;
 const CONTACT: i32 = 2 * RADIUS;
 const STEP: i32 = RADIUS / 2;
 
-fn walk_velocity(actor: &Actor, wish: Point, grounded: bool) -> Point {
+fn walk_velocity(actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Point {
     let mut velocity = Point::new(actor.velocity.x, actor.velocity.y, 0);
     let speed = dot(velocity, velocity).isqrt() as i32;
     if grounded && speed > 0 {
         let reduced = (speed - STOP_ACCELERATION).max(0);
         velocity = scale(velocity, reduced.into(), speed.into());
     }
-    let top = if actor.weapon == Weapon::Sniper {
+    let top = if walk {
+        WALK_SPEED
+    } else if actor.weapon == Weapon::Sniper {
         SNIPER_SPEED
     } else {
         RUN_SPEED
@@ -140,7 +143,7 @@ pub(super) fn advance(
             actor.velocity.x = 0;
             actor.velocity.y = 0;
         }
-        walk_velocity(actor, wish, grounded)
+        walk_velocity(actor, wish, grounded, cmd.walk)
     };
     actor.velocity.x = horizontal.x;
     actor.velocity.y = horizontal.y;

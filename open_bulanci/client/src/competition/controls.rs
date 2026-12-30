@@ -27,6 +27,7 @@ pub(super) struct Controls {
     life: Option<(u8, u8, u32)>,
     command: Command,
     pointing: bool,
+    touch_pad: bool,
 }
 
 fn select(actor: &Actor, cmd: &Command) -> Weapon {
@@ -93,6 +94,7 @@ impl Controls {
             life: None,
             command: Command::default(),
             pointing: false,
+            touch_pad: false,
         }
     }
 
@@ -144,7 +146,12 @@ impl Controls {
         let top = camera.unproject([0., 0.], 0.);
         let bottom = camera.unproject([w, h], 0.);
         let eye = camera.project(origin);
-        let safe_area = [(map.width, w, 184.), (map.height, h, 134.)];
+        let sides = if self.touch_pad {
+            238. + (RADIUS as f32 + 7.) * camera.zoom
+        } else {
+            184.
+        };
+        let safe_area = [(map.width, w, sides.min(w / 2.)), (map.height, h, 134.)];
         for (i, (limit, axis, pad)) in safe_area.into_iter().enumerate() {
             let span = bottom[i] - top[i];
             let edge = (limit as f32 - span).max(0.);
@@ -175,7 +182,9 @@ impl Controls {
             self.scoped = false;
             return;
         }
-        let touch = input.arena_touch().unwrap_or_default();
+        let touch = input.arena_touch();
+        self.touch_pad = touch.is_some();
+        let touch = touch.unwrap_or_default();
         let pressed = |key| input.just_pressed(key);
         let held = |key| input.down(key) || pressed(key);
         let walk = |a, b| i8::from(held(a) || held(b));
@@ -191,7 +200,8 @@ impl Controls {
         if my != 0 {
             cmd.my = my;
         }
-        cmd.dash |= pressed(Space) || pressed(ShiftLeft) || pressed(ShiftRight) || touch.dash;
+        cmd.dash |= pressed(Space) || touch.dash;
+        cmd.walk |= held(ShiftLeft) || held(ShiftRight) || touch.walk;
         cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft) || touch.fire;
         cmd.interact |= held(KeyE) || touch.interact;
         cmd.drop_bomb |= pressed(KeyG) && frame.objectives.bomb.carrier == Some(actor.id);

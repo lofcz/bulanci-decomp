@@ -230,3 +230,34 @@ fn the_dedicated_wait_screen_survives_the_session_timeout_then_joins_the_live_ga
     assert_eq!(play.feed.local, Some(0));
     Ok(())
 }
+
+#[test]
+fn quiet_walk_survives_multiple_ticks_before_the_next_render_and_replays() -> Result<()> {
+    use bulanci_core::arena::Event;
+    let mut play = session(None)?;
+    let position = |p: &Play| p.source.frame().unwrap().players[0].pos.x;
+    let start = position(&play);
+    let mut quiet = key(KeyD);
+    quiet.pressed.push(ShiftLeft);
+    advance(&mut play, &quiet, 200)?;
+    assert_eq!(position(&play) - start, 24);
+    let after = position(&play);
+    advance(&mut play, &key(KeyD), 200)?;
+    assert!(position(&play) - after > 24);
+    let tape = play.finish()?.unwrap();
+    let mut recording = IndexedPlayback::new(tape)?;
+    let mut steps = Vec::new();
+    while recording.frame().tick < recording.duration() {
+        let f = recording.advance()?;
+        if f.events
+            .iter()
+            .any(|e| matches!(e, Event::Step { player: 0, .. }))
+        {
+            steps.push(f.tick);
+        }
+    }
+    assert!(steps.iter().all(|&tick| tick > 12));
+    assert!(!steps.is_empty());
+    assert_eq!(recording.frame(), play.source.frame().unwrap());
+    Ok(())
+}

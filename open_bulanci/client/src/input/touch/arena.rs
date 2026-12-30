@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 mod tests;
 
 const STICK_RADIUS: i32 = 74;
+const WALK_RADIUS: f32 = STICK_RADIUS as f32 * 0.55;
 const MOVE: Button = Button::new(89, 401, STICK_RADIUS);
 const AIM: Button = Button::new(711, 398, STICK_RADIUS);
 const PAUSE: Button = Button::new(748, 48, 28);
@@ -88,6 +89,8 @@ impl Control {
                     };
                     touch.mx = axis(x, y);
                     touch.my = axis(y, x);
+                    let (dx, dy) = self.button().distance(point);
+                    touch.walk = dx.hypot(dy) <= WALK_RADIUS;
                 }
             }
             Aim => {

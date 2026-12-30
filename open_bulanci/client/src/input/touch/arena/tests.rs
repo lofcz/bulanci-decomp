@@ -278,3 +278,31 @@ fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> an
     }
     Ok(())
 }
+
+#[test]
+fn the_inside_of_the_stick_walks_quietly_before_the_outer_ring_runs() {
+    let area = Rect::viewport(800, 600);
+    let mut pad = arena();
+    pad.touch_pointer(1, Started, true, center(MOVE), area);
+    pad.touch_pointer(
+        1,
+        Moved,
+        true,
+        (MOVE.x as f32 + DEAD_ZONE + 6., MOVE.y as f32),
+        area,
+    );
+    let walk = pad.arena_touch().unwrap();
+    assert!(walk.walk && !walk.dash);
+    assert_eq!((walk.mx, walk.my), (1, 0));
+    pad.reset();
+    pad.touch_pointer(
+        1,
+        Moved,
+        true,
+        ((MOVE.x + STICK_RADIUS) as f32, MOVE.y as f32),
+        area,
+    );
+    let run = pad.arena_touch().unwrap();
+    assert!(!run.walk && !run.dash);
+    assert_eq!((run.mx, run.my), (1, 0));
+}

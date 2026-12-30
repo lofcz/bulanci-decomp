@@ -724,6 +724,7 @@ impl Play {
                 command = Command {
                     mx: command.mx,
                     my: command.my,
+                    walk: command.walk,
                     aim: command.aim,
                     fire: command.fire,
                     interact: command.interact,

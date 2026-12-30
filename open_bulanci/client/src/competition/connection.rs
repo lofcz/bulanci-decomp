@@ -159,6 +159,7 @@ fn bridge(previous: Command, next: Command) -> Command {
             0
         },
         fire: previous.fire && next.fire,
+        walk: previous.walk || next.walk,
         interact: previous.interact && next.interact,
         aim: previous.aim,
         ..Command::default()

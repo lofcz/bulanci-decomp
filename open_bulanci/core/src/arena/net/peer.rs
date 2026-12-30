@@ -75,6 +75,7 @@ pub(super) fn hold(previous: Command, next: Option<&Command>) -> Command {
             cmd.my = 0;
         }
         cmd.fire &= next.fire;
+        cmd.walk |= next.walk;
         cmd.interact &= next.interact;
     }
     cmd

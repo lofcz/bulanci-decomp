@@ -328,7 +328,7 @@ impl Deck<'_> {
             ("Mouse   /   left click", "Aim and fire"),
             ("Right click   /   wheel", "Toggle scope or zoom"),
             ("Sniper scope", "Aim at the screen edge to pan"),
-            ("Shift   or   Space", "Dash"),
+            ("Shift   /   Space", "Quiet walk   /   Dash"),
             ("Hold E", "Plant or defuse while still"),
             ("G   or tap Drop bomb", "Drop the bomb for a teammate"),
             ("Q   or   C", "Cycle weapons"),

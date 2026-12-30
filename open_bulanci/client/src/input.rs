@@ -63,6 +63,7 @@ pub struct Input {
 pub(crate) struct ArenaTouch {
     pub mx: i8,
     pub my: i8,
+    pub walk: bool,
     pub aim: Option<(f32, f32)>,
     pub fire: bool,
     pub cycle: bool,
