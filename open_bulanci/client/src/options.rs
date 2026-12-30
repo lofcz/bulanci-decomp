@@ -72,6 +72,7 @@ pub struct BrowserFiles {
     pub executable: Vec<u8>,
     pub maps: Vec<(web_sys::File, LevelDescriptor)>,
     pub replay: Vec<u8>,
+    pub previous_match: Option<Vec<u8>>,
 }
 
 impl Options {

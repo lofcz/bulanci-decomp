@@ -94,6 +94,7 @@ footer button:hover { background:#ffdf8a; }
 </section>
 <script type="module">
 import { indexMaps } from './map_catalog.mjs'
+import { readLastMatch, saveLastMatch } from './replay_store.mjs'
 const el = id => document.getElementById(id)
 const parameters = new URLSearchParams(location.search)
 const preview = parameters.get('scene')
@@ -174,7 +175,7 @@ function argumentsForGame() {
         if (room) result.push('--broker', server, '--room', room)
         else result.push(server)
     }
-    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit']) {
+    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit', 'weapons']) {
         const value = parameters.get(name)
         if (value) result.push('--' + name, value)
     }
@@ -191,12 +192,15 @@ async function play(event) {
     el('status').textContent = 'Loading game…'
     try {
         const args = argumentsForGame()
-        const [game, replay] = await Promise.all([gameData(), read(el('replay').files[0]), runtimeReady])
+        const file = el('replay').files[0]
+        const [game, replay, previous] = await Promise.all([
+            gameData(), read(file), file || preview ? undefined : readLastMatch(), runtimeReady
+        ])
         if (!runtime) return
         const maps = await mapCatalog()
         el('game').hidden = false
         el('loader').hidden = true
-        runtime.start_game(game, maps, replay, args)
+        runtime.start_game(game, maps, replay, args, previous)
         if (preview) runtime.ob_goto_scene(preview)
         if (runtime.ob_set_master_volume && !el('mute').checked) {
             el('volume').hidden = el('sound').hidden = false
@@ -264,7 +268,16 @@ function sound(amount) {
 el('volume').oninput = event => sound(Number(event.target.value))
 el('sound').onclick = () => sound(Number(el('volume').value) ? 0 : volume)
 el('controls').addEventListener('click', () => el('canvas').focus())
-window.addEventListener('ob-replay', () => { el('save').hidden = false })
+window.addEventListener('ob-replay', async () => {
+    const save = el('save')
+    save.hidden = false
+    try {
+        await saveLastMatch(runtime.last_replay())
+        save.title = 'Download the recording saved in this browser'
+    } catch {
+        save.title = 'Browser storage is unavailable. Download this recording before leaving.'
+    }
+})
 el('save').onclick = () => {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([runtime.last_replay()], {type:'application/octet-stream'}))

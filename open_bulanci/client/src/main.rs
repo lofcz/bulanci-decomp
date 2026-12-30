@@ -98,6 +98,7 @@ pub fn start_game(
     maps: MapCatalog,
     replay: Vec<u8>,
     arguments: js_sys::Array,
+    previous_match: Option<Vec<u8>>,
 ) -> Result<(), wasm_bindgen::JsValue> {
     let args = arguments.iter().filter_map(|s| s.as_string());
     let mut options = Options::parse(args).map_err(|e| format!("{e:#}"))?;
@@ -109,5 +110,6 @@ pub fn start_game(
     options.files.executable = executable;
     options.files.maps = maps.0;
     options.files.replay = replay;
+    options.files.previous_match = previous_match;
     window::run(options).map_err(|e| format!("{e:#}").into())
 }

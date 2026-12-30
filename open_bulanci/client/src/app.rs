@@ -78,8 +78,10 @@ impl ClientApp {
         if let Some(full) = options.fullscreen {
             settings.fullscreen = full;
         }
-        if let Some(bytes) = preferences.get_bytes(crate::gameplay::LAST_REPLAY) {
-            game.restore_last(&bytes);
+        if !game.replay_available() {
+            if let Some(bytes) = preferences.get_bytes(crate::gameplay::LAST_REPLAY) {
+                game.restore_last(&bytes);
+            }
         }
         let launch = options.launch(&settings, &levels, game.maps.custom)?;
         let mut menus = Menus::new(settings, levels);

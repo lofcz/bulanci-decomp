@@ -65,7 +65,11 @@ impl Game {
                 Some(RetailAssets::from_bytes(&options.files.executable)?)
             };
             let replay = if options.files.replay.is_empty() {
-                None
+                options
+                    .files
+                    .previous_match
+                    .as_deref()
+                    .and_then(|bytes| Replay::decode(bytes).ok())
             } else {
                 Some(Replay::decode(&options.files.replay)?)
             };
@@ -512,6 +516,7 @@ impl ClientApp {
             let path = save_round(&bytes, base, &mut self.game.saved_rounds)?;
             eprintln!("Replay saved to {}", path.display());
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if !self.direct {
             self.preferences.set_bytes(LAST_REPLAY, &bytes);
         }
