@@ -1,92 +1,76 @@
-# Net opcode gameplay impact (master table)
+# From multiplayer packets to gameplay
 
-Cross-linked to Ghidra handlers in `bulanci.exe` and wire layouts in [`net_protocol.md`](net_protocol.md).
-Dispatcher: **`CGame_ProcessNetMessage`** @ `0x00415290` (plate `NET_DISPATCH` + `AUTHORITY` summary).
+[Packet layouts](net_protocol.md) describe the two retail builds. The addresses
+below identify the 1.80 senders in [CGame.cpp](../../src/bulanci/CGame.cpp).
+All commands enter through `CGame::ProcessNetworkMessage` at `0x415290`.
+Most in-round commands call [CGaming](../../src/bulanci/CGaming.cpp) only while
+the session is playing.
 
-**Gates (vanilla):**
+## Room and round setup
 
-| Gate | Meaning |
-|------|---------|
-| `CGame+0x30 == 6` | In-match; required for `0x0A`–`0x15`, `0x18`–`0x19` recv |
-| `CGame+0x36 == 0` | Host/admin |
-| `CBulanek_IsHumanPlayer` @ `0x00416720` | Local human may send slot-owned match msgs |
-| `CGame+0x209` | Demo recording; journal writes **`0x0C`–`0x19`** only |
-| `0x16` / `0x17` recv | **Not** gated on `+0x30`; re-enter send with `isReplay=1` |
+| Hex | Sender | Effect at the receiver |
+| --- | --- | --- |
+| `00` | `0x414dd0 OpenNetworkSession` | The host checks free slots and intersects the level lists. |
+| `01` | `0x415290 ProcessNetworkMessage` | Accept or reject the join, assign contiguous slots to peers and install the shared level list and seed. |
+| `02` | `0x4139b0 NotifyPlayerName` | Update the player name and refresh the lobby text. |
+| `03` | `0x412c70 NotifyPlayerColor` | Change the appropriate lobby color control. |
+| `04` | `0x412cd0 NotifyGameType` | Update the selected game type and its limit. |
+| `05` | `0x414340 NotifySelectedLevel` | Select the shared level by GUID. |
+| `06` | `0x413b90 SendChat` | Add text from the indicated slot to the chat. |
+| `07` | `0x412da0 NotifyCountdown` | Advance the countdown shown before play. |
+| `08` | `0x413ce0 StartGame` | Set one peer's ready state. Close the waiting dialog when all peers agree. |
+| `09` | `0x413ce0 StartGame` | Host status 1 enables the client's Start button and wakes the prompt timer. |
+| `64` | `0x412d40 NotifyWeaponMode` | Set basic or full weapon availability. |
 
----
+## Movement, hits and pickups
 
-## Lobby / setup (`0x00`–`0x09`, `0x64`)
+| Hex | Sender | Receiver or effect |
+| --- | --- | --- |
+| `0a` | `0x4124a0 SetLocalPauseState` | Update the peer's paused flag and broadcast the pause change. |
+| `0b` | `0x413180 EndRound` | Post completion or cancellation to the modal view. |
+| `0c` | `0x412a40 SendWeaponSelection` | `0x41f210 EquipPlayerWeapon` |
+| `0d` | `0x412b10 SendPlayerState` | `0x4209f0 ReceivePlayerState` |
+| `0e` | `0x412b60 SendPlayerFire` | `0x420a70 OnRemotePrimaryAction` |
+| `0f` | `0x412b90 SendPlayerHit` | `0x417e80 ResolvePlayerHit` |
+| `10` | `0x412bf0 SendRespawn` | `0x420510 OnRemoteRespawn` |
+| `11` | `0x412c40 SendReload` | `0x4180c0 OnRemoteReload` |
+| `12` | `0x412a00 SendCountdown` | Set the remaining seconds and refresh the arena clock. |
+| `13` | `0x412950 SendShotgunSpawn` | `0x41d2c0 PlaceShotgunPickup` |
+| `14` | `0x412990 SendShotgunPickup` | `0x41f030 OnRemoteShotgunPickup` |
+| `15` | `0x412df0 SendCustomScriptPayload` | `0x4185a0 ReceiveCustomScriptPayload` passes the registered stream to the level. |
+| `16` | `0x414550 StartBonus` | Start the bonus with the remote flag set. |
+| `17` | `0x4138b0 EndBonus` | End the bonus with the remote flag set. |
+| `18` | `0x412ac0 SendPickupSpawn` | `0x41d280 PlaceWorldPickup` |
+| `19` | `0x412a80 SendPickup` | `0x41f010 OnRemotePickup` |
 
-| Op | Send @ | Recv @ | GAMEPLAY_IMPACT | Must-match bytes |
-|----|--------|--------|-----------------|------------------|
-| **0x00** | `0x00414dd0` inline | `0x00415390` case | Host roster ingest; join accepted/rejected; host replies **0x01**. State: host slots from `N×PlayerRec[36]`. | `[0x00, dpInit, field_0x37, u32 count@+3, pad×35, count×36 name bytes]` |
-| **0x01** | case 0 reply @ `0x00415290` | `0x00415741` case | Client lobby populate; `+0x30`: 1→2; `hostSlot[4]`, `dpid[4]`, `randSeed@+0x1B`. | Fixed header `0x23` + `M×36` |
-| **0x02** | `0x004139b0` | `0x00415980` case | Rename in UI (event **0xDD** send / **0xE1** path). `+0xDE+slot*0x23`. | `[0x02, slot, UTF-16LE name+NUL]` |
-| **0x03** | `0x00412c70` | `0x00415960` case | Avatar portrait. `+0xDC+slot*0x23`. | 3 bytes |
-| **0x04** | `0x00412cd0` | `0x00415940` case | Gamemode / score limit. `+0x19C`, `+0x19E+idx*4`. | 6 bytes LE u32 @+2 |
-| **0x05** | `0x00414340` | `0x00415A20` case | Level title `+0xCC`. | **38** bytes fixed |
-| **0x06** | `0x00413b90` | `0x00415A50` case | Chat line **0xE1**. | `[0x06, slot, UTF-16LE text+NUL]` |
-| **0x07** | `0x00412da0` | `0x00415AA0` case | Loading countdown **0xE2**; digit 4 → **0x8002**. `+0x1E8`. | 2 bytes |
-| **0x08** | `0x00413ce0` inline | `0x00415B80` case | Level-loaded per slot (`+0x16F+slot*0xD`). StartGame: `(localSlot, 2)`. | 3 bytes |
-| **0x09** | `0x00413ce0` inline | `0x00415BC0` case | Slot-change banner **0xE3**. StartGame: `(1, 0)`. | 6 bytes LE u32 @+2 |
-| **0x64** | `0x00412d40` | `0x00415DE0` case | Admin / weapon-spawner `+0x19D` → `CGaming+0x368`. | 2 bytes |
+For a move, the receiver applies the transmitted position before pressing the
+direction. For a stop, it releases the direction before applying the position.
+For a turn in place, it selects the facing track first. This order matters
+because [CBulanek](../../src/bulanci/CBulanek.cpp) snaps the perpendicular
+coordinate on stop.
 
----
+A primary action uses the actor's current weapon. A later hit supplies the
+victim, attacker, flags and impact position. `ResolvePlayerHit` corrects the
+remote victim's position, delivers the hit and checks whether to credit the
+attacker. The remote path suppresses retransmission. Respawning and reloading
+are independent messages.
 
-## Match (`0x0A`–`0x19`)
+The shotgun has a dedicated pickup path. Other pickups have an item slot in
+the arena. The spawn packet places the weapon kind before that slot, while the
+collection packet places the item slot first. The receiver calls
+`OnRemotePickup(player, kind, itemSlot)`.
 
-| Op | Send @ | Recv @ | GAMEPLAY_IMPACT | Must-match bytes |
-|----|--------|--------|-----------------|------------------|
-| **0x0A** | `0x004124a0` (`NetSendKick` / pause) | `0x00415C20` case | Pause/status per slot **0xE9**; `+0x174+slot*0xD`. Not lobby kick. | 3 bytes |
-| **0x0B** | `0x00413180` | `0x00415C80` case | Round-end **0x80CC** / **0x80CD**. | `[0x0B, isWin]` |
-| **0x0C** | `0x00412a40` | `0x0041f210` | **Weapon/ammo sync** (not HP). Widget + ammo bar. | `[0x0C, slot, weaponKind]` — **3 B** |
-| **0x0D** | `0x00412b10` | `0x004209f0` | Remote pos + anim. | 7 bytes; s16 x/y |
-| **0x0E** | `0x00412b60` | `0x00420a70` | Primary action from `player+0x64`. | 2 bytes (slot) |
-| **0x0F** | `0x00412b90` | `0x00417e80` | Shot spawn deterministic. | 8 bytes |
-| **0x10** | `0x00412bf0` | `0x00420510` | Hit → respawn at impact + facing. | `[0x10, hit_slot, face, s16 x, s16 y]` — **7 B** |
-| **0x11** | `0x00412c40` | `0x004180c0` | Death / reload timer. | 2 bytes |
-| **0x12** | `0x00412a00` | `0x00415D00` case | Round timer HUD; `+0x20E`. Host send. | `[0x12, s16 secs]` |
-| **0x13** | `0x00412950` | `0x0041d2c0` | Special pickup @ world slot **100**. Host spawn. | 5 bytes (x,y) |
-| **0x14** | `0x00412990` | `0x0041f030` | Pick kind-1 special; destroy slot 100. | `[0x14, picker_slot]` |
-| **0x15** | `0x00412df0` | `0x004185a0` | Script **OnNetCustom** #9. | `[0x15, u16 L, payload[L]]` |
-| **0x16** | `0x00414550` | `0x00415151` case | Team score **0xEE**; recv **ungated**, `isReplay=1`. | 3 bytes |
-| **0x17** | `0x004138b0` | `0x00415156` case | Opposing **0xEF**; recv **ungated**, `isReplay=1`. | 3 bytes |
-| **0x18** | `0x00412ac0` | `0x0041d280` | World pickup spawn slots **101–107**. Host. | `[0x18, kind, world_slot, s16 x, s16 y]` |
-| **0x19** | `0x00412a80` | `0x0041f010` | Pick world obj (kind≠1); destroy icon. Wire: **world_slot, kind, player_slot**. | `[0x19, world_slot@+1, kind@+2, player_slot@+3]` — **4 B** |
+## Offline verification
 
----
+[network_replay.py](../../scripts/frida/network_replay.py) drives the retail
+game and the separately linked executable with a local transport substitute.
+It checks both rejection cases exercised by the replay, an accepted join,
+the visible lobby and chat, movement, weapon actions, item placement and
+collection, pause, hit and respawn. The pause case uses the game's network
+timer and compares the stream cursor and record contents after each delivery.
 
-## EOL corrections (2026-05-30 pass)
-
-Prior draft used wrong field names for:
-
-| Op | Wrong | Correct |
-|----|-------|---------|
-| **0x0C** | attacker / victim | **slot**, **weaponKind** |
-| **0x10** | shooter / victim | **hit_slot**, **face**, x, y |
-| **0x19** | player, kind, world_slot order | **world_slot@+1**, **kind@+2**, **player_slot@+3** |
-
----
-
-## Renames (this pass)
-
-| Address | Name |
-|---------|------|
-| `0x00414640` | `CMenu_NetSendLobbySyncAll` (was `CMenu_NetSendKickAll`) |
-| `0x004124a0` | Kept `CGame_NetSendKick_t0a`; plate documents pause alias |
-
----
-
-## Subagent sources
-
-| ID | Contribution |
-|----|----------------|
-| `76e02c13` | Synthesis + GAMEPLAY_IMPACT table |
-| `f07ca6f5` | Recv matrix; 0x0C/0x10 fixes |
-| `8b10fb85` | Opcodes 0x00–0x0F |
-| `8f1cb484` | Opcodes 0x10–0x19 |
-| `2828e8cc` | Lobby recv PRE addresses |
-| `6ba1c833` | Moderation UX; rename checklist |
-| `36f15d08` | Authority matrix → NET_DISPATCH plate |
-| `33badbe5` | Prior MCP changelog |
-| `mcp_apply_log.md` | Tool apply history |
+[pause_dialog.py](../../scripts/frida/pause_dialog.py) exercises Escape and
+the Continue button. Each run checks the exact timer owners and indices,
+video players and active sound players collected for that pause. It compares
+the rendered caption and buttons and verifies that the controls disappear
+when play resumes.
