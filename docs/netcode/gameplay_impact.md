@@ -69,6 +69,14 @@ the visible lobby and chat, movement, weapon actions, item placement and
 collection, pause, hit and respawn. The pause case uses the game's network
 timer and compares the stream cursor and record contents after each delivery.
 
+The `--steel-works` case uses the supplied Noční směna script. An upward hit
+on obstacle 10 by player 1 starts a two-second timer. The level fires from
+(500, 440) and sends `15 03 00 01 03 01`. The probe feeds those bytes back
+to the same arena with the client role selected for the receive callback.
+The host and received shots each render at 12 positions, 40 pixels apart,
+before leaving the screen. The test compares the projectile against the
+background at every position and checks that the pixels clear.
+
 [pause_dialog.py](../../scripts/frida/pause_dialog.py) exercises Escape and
 the Continue button. Each run checks the exact timer owners and indices,
 video players and active sound players collected for that pause. It compares

@@ -31,8 +31,10 @@ function trainingSession() {
         }});
     }
     Interceptor.replace(at("transmit"), new NativeCallback((owner, target, data, size, flags) => {
-        if (!owner.equals(peer) || target || flags !== 1 || data.readU8() !== 1)
+        if (!owner.equals(peer) || target || flags !== 1)
             throw Error("unexpected outgoing peer packet");
+        if (level && data.readU8() === 21) return level.transmit(data, size);
+        if (data.readU8() !== 1) throw Error("expected roster");
         response = bytes(data, size);
     }, "void", ["pointer", "uint", "pointer", "uint", "uint"], "thiscall"));
 
@@ -92,6 +94,7 @@ function trainingSession() {
     const BufferTooSmall = 0x8877001e;
     const queue = () => game.add(0x1b0);
     const providerField = () => game.add(0x1dc);
+    const level = config.steelWorks ? steelWorks(() => game, providerField, peer, packet, bytes) : null;
     const initializeQueue = new NativeFunction(at("initQueue"), "void",
         ["pointer", "int", "int"], "thiscall");
     const tickNetwork = new NativeFunction(at("gameTimer"), "void", ["pointer", "uint"],
@@ -148,6 +151,7 @@ function trainingSession() {
         }
     }
     rpc.exports = {join: joinSession, packet: peerPacket};
+    if (level) rpc.exports.action = level.action;
 
     for (const stage of ["start", "lobby", "world"]) {
         Interceptor.attach(at(stage), {onEnter() {
@@ -203,7 +207,9 @@ function trainingSession() {
             stats.stage = "chat";
         }
         if (elapsed === 85) {
-            packet([5, ...levels[0], 0]);
+            const selected = level ? levels.find(id => String.fromCharCode(...id) === level.guid) : levels[0];
+            if (!selected) throw Error("missing level GUID");
+            packet([5, ...selected, 0]);
             // Exercise the state guards before the arena exists.
             for (let command = 10; command <= 25; ++command)
                 packet([command, 1, 0, 0, 0, 0, 0, 0]);
@@ -262,7 +268,8 @@ function trainingSession() {
             setup(body - lobby);
             click(window, body - lobby - 108, 304, 529);
         } else if (firstPoll) {
-            play(body - firstPoll);
+            if (level) level.advance(body - firstPoll);
+            else play(body - firstPoll);
         }
         if (frames === config.frames && !closed) {
             closed = true;

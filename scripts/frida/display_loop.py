@@ -152,6 +152,10 @@ def run_process(work):
             if event["type"] != "send":
                 raise RuntimeError(event.get("stack", event))
             state = event["payload"]
+            if options.get("steelWorks") and state.get("event") == "levelAction":
+                script.exports_sync.action(state["name"])
+                script.post({"type": "acted"})
+                continue
             if options.get("network") and state.get("event") == "loading":
                 script.exports_sync.join()
                 script.post({"type": "joined"})
@@ -227,7 +231,10 @@ def compare(reference, candidate, options):
     count = options["frames"]
     if len(frames) != count or len({f["sha256"] for f in frames}) < 2:
         raise ValueError("incomplete or static frame replay")
-    if options.get("network"):
+    if options.get("steelWorks"):
+        from network_replay import verify_steel_works
+        verify_steel_works(a, reference)
+    elif options.get("network"):
         from network_replay import verify_packets
         verify_packets(a, reference)
     elif options.get("previews"):

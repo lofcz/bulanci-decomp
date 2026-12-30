@@ -2,6 +2,8 @@
 
 Run python scripts/frida/network_replay.py after scripts/build_game.py.
 The host runs locally. No socket, DirectPlay session or external peer is needed.
+Add --steel-works to follow an obstacle hit through the script's two-second
+timer, outbound message, receive callback and both visible projectile paths.
 """
 
 import argparse
@@ -20,6 +22,11 @@ SITES = {
     "remoteRespawn": 0x420510,
     "beginBuffer": 0x412520, "finishBuffer": 0x415F80, "gameTimer": 0x416030,
     "initQueue": 0x430D60, "receive": 0x43AB70,
+}
+
+SCRIPT_SITES = {
+    "hitScript": 0x418290, "isNet": 0x416D90, "commStream": 0x414250, "sendScript": 0x412DF0,
+    "receiveScript": 0x4185A0, "scriptBullet": 0x41F230, "shot": 0x41EDF0,
 }
 
 
@@ -101,12 +108,61 @@ def verify_packets(rows, directory):
     print(f"Compared {len(events)} offline packets, lobby settings, chat, pause and respawn.")
 
 
+def verify_steel_works(rows, directory):
+    events = [row for row in rows if row.get("event", "").startswith("script")]
+    if [row["event"] for row in events] != [
+            "scriptStream", "scriptHit", "scriptShot", "scriptSend", "scriptReceive", "scriptShot"]:
+        raise ValueError(f"unexpected level stream events {events}")
+    _, hit, host, sent, received, peer = events
+    if hit["hit"] != [10, 1, 2] or sent["tick"] - hit["tick"] != 2000:
+        raise ValueError("the obstacle did not fire after its two-second timer")
+    if bytes(sent["data"]) != struct.pack("<BHBBB", 21, 3, 1, 3, 1):
+        raise ValueError("unexpected Steel works shot message")
+    for shot, message, receiving in ((host, sent, False), (peer, received, True)):
+        if (shot["receiving"], shot["tick"]) != (receiving, message["tick"]):
+            raise ValueError("level shot did not coincide with delivery")
+        if shot["origin"] != [500, 440] or shot["action"] != [2, 1, 1]:
+            raise ValueError("wrong origin, direction, owner or projectile type")
+
+    frames = {row["frame"]: row for row in rows if row.get("gameplay", {}).get("player")}
+    shots = [row for row in rows if row.get("event") == "shotDraw"]
+    path = [(500, y) for y in range(440, -1, -40)]
+    if [row["receiving"] for row in shots] != [False] * len(path) + [True] * len(path):
+        raise ValueError("incomplete host or peer shot path")
+
+    def pixels(frame, rect):
+        left, top, right, bottom = rect
+        image = (directory / display.frame_name(frames[frame])).read_bytes()
+        return b"".join(image[1600*y + 2*left:1600*y + 2*right] for y in range(top, bottom))
+
+    changed = 0
+    for (x, y), first, second in zip(path, shots, shots[len(path):]):
+        rect = first["rect"]
+        if rect != second["rect"] or rect[:2] != [x, y]:
+            raise ValueError(f"incorrect projectile position at {x}, {y}")
+        before = pixels(min(frames), rect)
+        bullet = pixels(first["frame"], rect)
+        if bullet == before or bullet != pixels(second["frame"], rect):
+            raise ValueError(f"missing or different projectile at {x}, {y}")
+        if before != pixels(second["frame"] - 1, rect) or before != pixels(max(frames), rect):
+            raise ValueError(f"projectile did not clear at {x}, {y}")
+        changed += sum(a != b for a, b in zip(memoryview(before).cast("H"), memoryview(bullet).cast("H")))
+    print(f"Steel works matched {len(path)} positions and {changed} visible projectile pixels per shot.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--steel-works", action="store_true", help="replay a scripted shot in Noční směna")
     args = display.parse_build_args(parser, "network")
     native = args.native.read_bytes()
-    sites = display.addresses(native, args.native.with_suffix(".map"), True, SITES)
+    needed = SITES | SCRIPT_SITES if args.steel_works else SITES
+    sites = display.addresses(native, args.native.with_suffix(".map"), True, needed)
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
+    if args.steel_works:
+        display.run_pair(native, sites, runtime, args.output / "steel-works", {
+            "training": True, "network": True, "steelWorks": True, "interval": 16, "frames": 112,
+        }, probe=Path(__file__).with_name("display_steel_works.js"))
+        return
     display.run_pair(native, sites, runtime, args.output, {
         "training": True, "network": True, "interval": 16, "frames": 208,
     })
