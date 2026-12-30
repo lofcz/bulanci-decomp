@@ -5,6 +5,7 @@ pub mod arena;
 pub mod asset;
 pub mod atlas;
 pub mod audio;
+pub mod competition;
 pub mod config_blob;
 pub mod cursor_atlas;
 pub mod font;

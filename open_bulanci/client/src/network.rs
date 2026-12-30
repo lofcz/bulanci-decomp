@@ -3818,7 +3818,7 @@ fn recovery_advances_on_full_frame_windows_and_retries_only_stalled_gaps() {
 }
 
 #[cfg(target_arch = "wasm32")]
-mod browser;
+pub(crate) mod browser;
 
 #[cfg(any(test, target_arch = "wasm32"))]
 #[path = "network/browser_flow.rs"]

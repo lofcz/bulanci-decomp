@@ -87,7 +87,7 @@ impl Game {
             } else {
                 Some(RetailAssets::from_shared(&options.files.executable)?)
             };
-            let replay = if options.files.replay.is_empty() {
+            let replay = if options.arena.is_some() || options.files.replay.is_empty() {
                 options
                     .files
                     .previous_match
@@ -202,7 +202,11 @@ impl Game {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_round(bytes: &[u8], base: &std::path::Path, rounds: &mut usize) -> Result<PathBuf> {
+pub(crate) fn save_round(
+    bytes: &[u8],
+    base: &std::path::Path,
+    rounds: &mut usize,
+) -> Result<PathBuf> {
     use std::fs::File;
     use std::io::{ErrorKind, Write};
 
@@ -240,7 +244,7 @@ fn save_round(bytes: &[u8], base: &std::path::Path, rounds: &mut usize) -> Resul
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
+pub(crate) fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
     let address = address.trim();
     if let Some(socket) = network::socket_literal(address, port) {
         return Ok(socket);
@@ -724,6 +728,9 @@ impl ClientApp {
         Ok(())
     }
     pub fn finish(&mut self) -> Result<()> {
+        if let Some(arena) = &mut self.competition {
+            arena.finish(&*self.preferences)?;
+        }
         if let Some(s) = self.game.session.as_ref() {
             let (tick, hash) = s.confirmed();
             let hash = hash

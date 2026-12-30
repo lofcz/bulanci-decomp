@@ -149,6 +149,9 @@ fn background_network_wakes_ignore_extra_events_and_do_not_replay_missed_polls()
 }
 
 pub(crate) fn touch_mode(app: &ClientApp) -> TouchMode {
+    if let Some(arena) = &app.competition {
+        return arena.touch_mode();
+    }
     let Some(game) = app
         .game
         .session
@@ -276,6 +279,9 @@ impl Player {
 
     #[cfg(not(target_os = "android"))]
     fn system_cursor(&self) -> bool {
+        if let Some(arena) = &self.app.competition {
+            return arena.touch_mode() == TouchMode::Pointer;
+        }
         self.app.menus.showing_scores()
             || (!self.app.menus.active()
                 && self
@@ -288,7 +294,11 @@ impl Player {
 
     fn background(&mut self, hidden: bool) -> Result<(bool, Option<Instant>)> {
         let interval = if hidden {
-            self.app.game.network_interval()
+            self.app
+                .competition
+                .as_ref()
+                .and_then(|arena| arena.network_interval())
+                .or_else(|| self.app.game.network_interval())
         } else {
             None
         };
@@ -331,6 +341,8 @@ impl Player {
         let draw = render_this_frame(&self.options, self.frames, done);
         if let Some(renderer) = renderer.filter(|_| draw) {
             self.app.draw(&mut self.canvas);
+            self.app
+                .draw_arena_shortcut(&mut self.canvas, self.input.mouse);
             self.input.draw_touch(&mut self.canvas);
             renderer.draw(&self.canvas)?;
         }
@@ -622,7 +634,10 @@ impl Desktop {
                 if self.player.system_cursor() != cursor_visible {
                     window.set_cursor_visible(!cursor_visible);
                 }
-                let mode = self.player.app.menus.text_input_mode();
+                let mode = match &self.player.app.competition {
+                    Some(arena) => arena.text_input_mode(),
+                    None => self.player.app.menus.text_input_mode(),
+                };
                 if self.text_mode.is_some() && mode.is_none() && !self.player.app.menus.active() {
                     self.player.input.release_keys();
                 }

@@ -1,10 +1,10 @@
 use crate::menus::{MatchSetup, MenuAction, Mode, Network, Settings};
 use crate::network::{BROKER_PORT, DEFAULT_PORT};
 use anyhow::{bail, ensure, Context, Result};
-use bulanci_core::engine::MAX_LOCAL_PLAYERS;
 use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use bulanci_core::lockstep::MAX_PLAYERS;
 use bulanci_core::WeaponMode;
+use bulanci_core::{arena, engine::MAX_LOCAL_PLAYERS};
 use std::path::PathBuf;
 
 pub const HELP: &str = "Open Bulánci
@@ -12,6 +12,13 @@ pub const HELP: &str = "Open Bulánci
   --data FILE|DIR             bulanci.dat, original bulanci.exe or their directory
   --maps DIR                  include community EAPs in level selection
   --level 1..6|ID|TITLE|EAP   start a match on this level
+  --arena MODE                tdm, ctf, competitive, lives or royale
+  --arenas                    open the arena lobby (F4 from the menu)
+  --map mill|grove|fair       choose a 3D arena
+  --observer                  join the delayed spectator feed or watch bots
+  --camera MODE               auto, follow, overview, free or macro
+  --zoom SCALE                player view scale
+  --total 2..100              arena seats, empty slots use bots
   --players 1..3              local players, one for training
   --mode kills|time|lives     victory condition
   --weapons basic|all         pistol and shotgun or all weapons in multiplayer
@@ -38,6 +45,11 @@ pub const HELP: &str = "Open Bulánci
 
 #[derive(Default, Debug)]
 pub struct Options {
+    pub(crate) arena: Option<arena::Mode>,
+    pub(crate) arenas: bool,
+    pub(crate) observer: bool,
+    pub(crate) camera: Option<u8>,
+    pub(crate) zoom: Option<f32>,
     #[cfg(target_os = "android")]
     pub(crate) archive: std::sync::Arc<Vec<u8>>,
     #[cfg(target_arch = "wasm32")]
@@ -53,9 +65,9 @@ pub struct Options {
     pub seed: Option<u32>,
     pub host: Option<String>,
     pub join: Option<String>,
-    broker: Option<String>,
-    room: Option<String>,
-    name: Option<String>,
+    pub(crate) broker: Option<String>,
+    pub(crate) room: Option<String>,
+    pub(crate) name: Option<String>,
     pub record: Option<PathBuf>,
     pub replay: Option<PathBuf>,
     pub verify: Option<PathBuf>,
@@ -81,6 +93,12 @@ pub struct BrowserFiles {
 }
 
 impl Options {
+    #[cfg(target_arch = "wasm32")]
+    pub fn use_arena_replay(&mut self) {
+        self.arena = Some(arena::Mode::default());
+        self.observer = true;
+    }
+
     #[cfg(test)]
     pub(crate) fn reference(args: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut options = Self::parse(args)?;
@@ -101,6 +119,21 @@ impl Options {
             match flag.as_str() {
                 "-h" | "--help" => opts.help = true,
                 "--data" => opts.data = Some(value()?.into()),
+                "--arena" => opts.arena = Some(value()?.parse()?),
+                "--arenas" => opts.arenas = true,
+                "--observer" | "--spectate" => opts.observer = true,
+                "--camera" => {
+                    opts.camera = Some(match value()?.as_str() {
+                        "auto" => 1,
+                        "follow" => 2,
+                        "overview" => 3,
+                        "free" => 4,
+                        "macro" => 5,
+                        _ => bail!("choose auto, follow, overview, free or macro"),
+                    });
+                    opts.observer = true;
+                }
+                "--zoom" => opts.zoom = Some(value()?.parse()?),
                 "--maps" => opts.maps = Some(value()?.into()),
                 "--level" | "--map" => opts.level = Some(value()?),
                 "--players" => opts.players = Some(value()?.parse()?),
@@ -123,9 +156,7 @@ impl Options {
                     })
                 }
                 "--seed" => opts.seed = Some(value()?.parse()?),
-                "--host" => {
-                    opts.host = Some(value().unwrap_or_else(|_| format!("0.0.0.0:{DEFAULT_PORT}")))
-                }
+                "--host" => opts.host = Some(value().unwrap_or_default()),
                 "--join" => opts.join = Some(value().unwrap_or_default()),
                 "--broker" => opts.broker = Some(value()?),
                 "--room" => opts.room = Some(value()?),
@@ -149,15 +180,54 @@ impl Options {
             opts.host.is_none() || opts.join.is_none(),
             "choose host or join"
         );
-        ensure!(
-            opts.players
-                .is_none_or(|n| (1..=MAX_LOCAL_PLAYERS).contains(&n)),
-            "one to three players can share a keyboard"
-        );
-        ensure!(
-            opts.total.is_none_or(|n| (2..=MAX_PLAYERS).contains(&n)),
-            "room size must be 2..4"
-        );
+        #[cfg(not(target_arch = "wasm32"))]
+        if opts.replay.as_deref().is_some_and(Self::is_arena_file) {
+            opts.observer = true;
+        }
+        let arena_play =
+            opts.arena.is_some() || opts.arenas || opts.observer || opts.zoom.is_some();
+        if opts.host.as_deref() == Some("") {
+            let port = if arena_play && opts.broker.is_some() {
+                0
+            } else if arena_play {
+                arena::DEFAULT_PORT
+            } else {
+                DEFAULT_PORT
+            };
+            opts.host = Some(format!("0.0.0.0:{port}"));
+        }
+        if arena_play {
+            if opts.arena.is_none() && !opts.arenas {
+                opts.arena = Some(arena::Mode::default());
+            }
+            ensure!(
+                opts.players.is_none() || opts.total.is_none(),
+                "choose --players or --total for arena seats"
+            );
+            ensure!(
+                opts.weapons.is_none() && opts.mode.is_none(),
+                "use --arena to select the mode and loadout"
+            );
+            ensure!(
+                opts.join.is_none() || opts.record.is_none(),
+                "arena recordings are saved by the host or server"
+            );
+            ensure!(
+                opts.zoom.is_none_or(|z| (0.6..=3.0).contains(&z)),
+                "zoom must be 0.6 to 3"
+            );
+            opts.arena_settings()?;
+        } else {
+            ensure!(
+                opts.players
+                    .is_none_or(|n| (1..=MAX_LOCAL_PLAYERS).contains(&n)),
+                "one to three players can share a keyboard"
+            );
+            ensure!(
+                opts.total.is_none_or(|n| (2..=MAX_PLAYERS).contains(&n)),
+                "room size must be 2..4"
+            );
+        }
         ensure!(
             opts.limit.is_none_or(|n| (1..=9999).contains(&n)),
             "round limit must be 1..9999"
@@ -227,6 +297,16 @@ impl Options {
             return Ok(true);
         }
         if let Some(path) = &self.verify {
+            if Self::is_arena_file(path) {
+                let tape = arena::tape::Tape::load(path)?;
+                let state = tape.verify()?;
+                let hash = arena::tape::digest(&state)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>();
+                println!("Verified {} arena frames   {hash}", state.tick);
+                return Ok(true);
+            }
             let replay = bulanci_core::replay::Replay::load(path)?;
             let snapshot = replay.verify()?;
             let hash = snapshot
@@ -242,6 +322,37 @@ impl Options {
             return Ok(true);
         }
         Ok(false)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn is_arena_file(path: &std::path::Path) -> bool {
+        use std::io::Read;
+        let mut bytes = [0u8; 4];
+        std::fs::File::open(path)
+            .and_then(|mut file| file.read_exact(&mut bytes))
+            .is_ok()
+            && &bytes == arena::tape::MAGIC
+    }
+
+    pub(crate) fn arena_settings(&self) -> Result<arena::Settings> {
+        let mut settings = arena::Settings::new(self.arena.unwrap_or_default());
+        if let Some(total) = self.total {
+            settings.seats = total;
+        }
+        if let Some(total) = self.players {
+            settings.seats = total.try_into()?;
+        }
+        if let Some(label) = &self.level {
+            settings.map = arena::map_id(label)?;
+        }
+        if let Some(seed) = self.seed {
+            settings.seed = seed.into();
+        }
+        if let Some(limit) = self.limit {
+            settings.limit = limit.try_into()?;
+        }
+        settings.validate()?;
+        Ok(settings)
     }
 
     pub fn network(&self) -> bool {
@@ -279,6 +390,9 @@ impl Options {
         levels: &[LevelDescriptor],
         custom: Option<u32>,
     ) -> Result<Option<MenuAction>> {
+        if self.arena.is_some() || self.arenas {
+            return Ok(None);
+        }
         #[cfg(target_arch = "wasm32")]
         if !self.files.replay.is_empty() {
             return Ok(Some(MenuAction::Replay));

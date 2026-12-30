@@ -1,0 +1,284 @@
+mod connection;
+mod controls;
+mod effects;
+mod hud;
+mod launcher;
+mod lobby;
+mod observer;
+mod play;
+mod rendezvous;
+mod studio;
+pub(crate) mod world;
+
+use crate::app::ClientApp;
+use crate::font::{BitmapFont, BitmapFontProvider};
+use crate::gfx::{Canvas, Color};
+use crate::input::{Input, TouchMode};
+use crate::options::Options;
+use crate::settings::SettingsStore;
+use anyhow::{Context, Result};
+use bulanci_core::arena::{tape::Tape, HZ};
+use lobby::{Action, Lobby};
+use play::{Media, Play, Source};
+use std::time::Duration;
+use studio::Cast;
+
+const SAVED_GAME: &str = "LastArena";
+
+pub(crate) struct Competition {
+    lobby: Lobby,
+    current: Option<Play>,
+    last: Option<Tape>,
+    cast: Cast,
+    direct: bool,
+    headless: bool,
+    limit: Option<u64>,
+    #[cfg(not(target_arch = "wasm32"))]
+    output: Option<std::path::PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    saved: usize,
+}
+
+impl Competition {
+    fn new(options: &Options, media: Media<'_>, storage: &dyn SettingsStore) -> Result<Self> {
+        let direct = options.arena.is_some();
+        let cast = Cast::load()?;
+        let current = if direct {
+            let name = options.name.clone().unwrap_or_else(|| "Bulík".to_owned());
+            #[cfg(not(target_arch = "wasm32"))]
+            let tape = options.replay.as_deref().map(Tape::load).transpose()?;
+            #[cfg(target_arch = "wasm32")]
+            let tape = (!options.files.replay.is_empty())
+                .then(|| Tape::decode(&options.files.replay))
+                .transpose()?;
+            let src = if let Some(tape) = tape {
+                Source::replay(tape)?
+            } else {
+                Source::play(
+                    options.arena_settings()?,
+                    &name,
+                    options.observer,
+                    options.host.as_deref(),
+                    options.join.as_deref(),
+                    options.broker.as_deref().zip(options.room.as_deref()),
+                )?
+            };
+            Some(Play::new(src, name, media, options.zoom, options.camera)?)
+        } else {
+            None
+        };
+        let last = if !direct {
+            storage
+                .get_bytes(SAVED_GAME)
+                .and_then(|b| Tape::decode(&b).ok())
+        } else {
+            None
+        };
+        let mut lobby = Lobby::default();
+        lobby.last_replay = last.is_some();
+        Ok(Self {
+            current,
+            cast,
+            last,
+            lobby,
+            direct,
+            limit: options.ticks,
+            headless: options.headless,
+            #[cfg(not(target_arch = "wasm32"))]
+            output: options.record.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
+            saved: 0,
+        })
+    }
+
+    pub(crate) fn draw(&self, canvas: &mut Canvas, fonts: &BitmapFontProvider) {
+        let font = Font(&fonts.large);
+        if let Some(game) = &self.current {
+            game.draw(canvas, &font, &self.cast);
+        } else {
+            self.lobby.draw(canvas, &font);
+        }
+    }
+
+    pub(crate) fn touch_mode(&self) -> TouchMode {
+        self.current
+            .as_ref()
+            .map_or(TouchMode::Pointer, Play::touch_mode)
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn text_edit(&self) -> Option<(&'static str, String)> {
+        if self.current.is_some() {
+            None
+        } else {
+            self.lobby.text_edit()
+        }
+    }
+
+    pub(crate) fn text_input_mode(&self) -> Option<&'static str> {
+        if self.current.is_some() {
+            None
+        } else {
+            self.lobby.text_input_mode()
+        }
+    }
+
+    pub(crate) fn network_interval(&self) -> Option<Duration> {
+        self.current
+            .as_ref()
+            .filter(|p| p.online())
+            .map(|_| Duration::from_secs_f64(1. / f64::from(HZ)))
+    }
+
+    pub(crate) fn finish(&mut self, storage: &dyn SettingsStore) -> Result<()> {
+        let Some(mut play) = self.current.take() else {
+            return Ok(());
+        };
+        let Some(tape) = play.finish()? else {
+            return Ok(());
+        };
+        if tape.ticks == 0 {
+            return Ok(());
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.direct && self.output.is_none() {
+            return Ok(());
+        }
+        let bytes = tape.encode()?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.output {
+            let path = crate::gameplay::save_round(&bytes, path, &mut self.saved)?;
+            eprintln!("Arena recording saved to {}", path.display());
+        }
+        if !self.direct {
+            storage.set_bytes(SAVED_GAME, &bytes);
+            self.last = Some(tape);
+            self.lobby.last_replay = true;
+        }
+        #[cfg(target_arch = "wasm32")]
+        crate::asset::web_bridge::publish_replay(bytes, false);
+        Ok(())
+    }
+
+    fn start(&self, action: Action, media: Media<'_>) -> Result<Play> {
+        let (source, name) = match action {
+            Action::Back => unreachable!(),
+            Action::Start {
+                settings,
+                name,
+                watch,
+                host,
+                join,
+            } => (
+                Source::play(
+                    settings,
+                    &name,
+                    watch,
+                    host.as_deref(),
+                    join.as_deref(),
+                    None,
+                )?,
+                name,
+            ),
+            Action::Replay => (
+                Source::replay(self.last.clone().context("No replay yet")?)?,
+                String::new(),
+            ),
+        };
+        Play::new(source, name, media, None, None)
+    }
+
+    fn update(
+        &mut self,
+        media: Media<'_>,
+        storage: &dyn SettingsStore,
+        input: &Input,
+        dt: Duration,
+    ) -> Result<bool> {
+        if let Some(game) = &mut self.current {
+            match game.update(media, input, dt, self.limit) {
+                Ok(false) => {
+                    return Ok((self.limit.is_some() || self.headless) && game.at_limit(self.limit))
+                }
+                Ok(true) if self.direct => return Ok(true),
+                Err(e) if self.direct => return Err(e),
+                Err(e) => self.lobby.error = Some(e.to_string()),
+                Ok(true) => {}
+            }
+            self.finish(storage)?;
+        } else if let Some(action) = self.lobby.update(input, dt) {
+            if matches!(action, Action::Back) {
+                return Ok(true);
+            }
+            match self.start(action, media) {
+                Ok(game) => {
+                    self.current = Some(game);
+                    self.lobby.error = None;
+                }
+                Err(e) => self.lobby.error = Some(e.to_string()),
+            }
+        }
+        Ok(false)
+    }
+}
+
+impl ClientApp {
+    pub(crate) fn enter_competition(&mut self, options: &Options) -> Result<()> {
+        let media = Media {
+            audio: self.audio.as_ref(),
+            assets: self.game.retail.as_ref(),
+        };
+        let competition = Competition::new(options, media, &*self.preferences)?;
+        if let Some(audio) = media.audio {
+            audio.stop_music();
+        }
+        self.competition = Some(Box::new(competition));
+        Ok(())
+    }
+
+    pub(crate) fn arena_input(&mut self, input: &Input, dt: Duration, now_ms: u64) -> Result<bool> {
+        if let Some(arena) = &mut self.competition {
+            let media = Media {
+                audio: self.audio.as_ref(),
+                assets: self.game.retail.as_ref(),
+            };
+            if arena.update(media, &*self.preferences, input, dt)? {
+                if arena.direct || arena.current.is_some() {
+                    self.exit_at_ms = Some(now_ms);
+                } else {
+                    self.competition = None;
+                    if !self.menu_started {
+                        self.enter_menu_from_intro(now_ms);
+                    } else {
+                        self.night = None;
+                        self.on_day_night_tick();
+                    }
+                }
+            }
+            return Ok(true);
+        }
+        if self.arena_requested(input) {
+            self.enter_competition(&Options::default())?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+}
+
+struct Font<'a>(&'a BitmapFont);
+
+impl Font<'_> {
+    fn text(&self, canvas: &mut Canvas, x: i32, y: i32, label: &str, color: Color) {
+        self.0
+            .draw_cell_top(canvas, label, x as f32, y as f32, color, 0);
+    }
+    fn height(&self) -> i32 {
+        self.0.line_height as i32
+    }
+    fn width(&self, label: &str) -> i32 {
+        self.0.measure(label, 0) as i32
+    }
+    fn center(&self, canvas: &mut Canvas, x: i32, y: i32, label: &str, color: Color) {
+        self.text(canvas, x - self.width(label) / 2, y, label, color);
+    }
+}

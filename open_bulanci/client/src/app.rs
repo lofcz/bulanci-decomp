@@ -23,6 +23,7 @@ use crate::state::{AppPhase, SLOT_AUDIO_FADE, SLOT_DAY_NIGHT};
 use crate::surface::{Surface, SurfaceLayer, SurfaceStack};
 
 pub struct ClientApp {
+    pub(crate) competition: Option<Box<crate::competition::Competition>>,
     pub menus: Menus,
     pub game: Game,
     pub preferences: Box<dyn SettingsStore>,
@@ -152,6 +153,7 @@ impl ClientApp {
         .context("menu button (on) atlas failed to parse")?;
 
         let mut app = ClientApp {
+            competition: None,
             phase: AppPhase::Intro,
             exit_at_ms: None,
             clock,
@@ -190,7 +192,9 @@ impl ClientApp {
         let menu = crate::scene_runtime::load_menu(&app).context("could not load the main menu")?;
         app.surfaces = SurfaceStack::from_base(Surface::scene(menu, SurfaceLayer::Base));
         app.set_volumes();
-        if let Some(action) = launch {
+        if options.arena.is_some() || options.arenas {
+            app.enter_competition(options)?;
+        } else if let Some(action) = launch {
             app.menu_started = true;
             register_menu_slots(&mut app.scheduler, 0);
             app.phase = AppPhase::Menu;
@@ -358,6 +362,9 @@ impl ClientApp {
         if let Some(ref audio) = self.audio {
             audio.set_focused(focused);
             audio.update();
+        }
+        if self.arena_input(input, delta, now_ms)? {
+            return Ok(());
         }
 
         let dirty = self.assets.drain_dirty();

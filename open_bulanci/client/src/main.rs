@@ -99,6 +99,9 @@ pub fn start_game(
     let random = js_sys::Math::random() * (u64::MAX as f64);
     fastrand::seed(random as u64);
     options.files.executable = std::sync::Arc::new(executable);
+    if replay.starts_with(bulanci_core::arena::tape::MAGIC) {
+        options.use_arena_replay();
+    }
     options.files.maps = maps.0;
     options.files.replay = replay;
     options.files.previous_match = previous_match;

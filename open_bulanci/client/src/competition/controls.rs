@@ -1,0 +1,241 @@
+use super::world::Camera;
+use crate::gfx::{HEIGHT as SCREEN_HEIGHT, WIDTH};
+use crate::input::Input;
+use bulanci_core::arena::{
+    combat::{aim_at, HEIGHT, RADIUS, SNIPER_RANGE},
+    Actor, Command, Frame, Point, VoteCommand, Weapon,
+};
+use std::time::Duration;
+use winit::keyboard::KeyCode::{self, *};
+
+const WEAPON_KEYS: [KeyCode; 10] = [
+    Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0,
+];
+const BASE_ZOOM: f32 = 1.35;
+const ZOOM_LIMITS: [f32; 2] = [0.6, 3.0];
+
+pub(super) struct Controls {
+    pub camera: Camera,
+    pub reticle: [f32; 2],
+    pub scoped: bool,
+    zoom: f32,
+    life: Option<(u8, u8, u32)>,
+    command: Command,
+    pointing: bool,
+}
+
+fn select(actor: &Actor, cmd: &Command) -> Weapon {
+    cmd.weapon.unwrap_or(actor.weapon)
+}
+
+fn next_weapon(actor: &Actor, cmd: &Command) -> Weapon {
+    let current = select(actor, cmd) as usize;
+    let all = Weapon::ALL;
+    (1..=all.len())
+        .map(|i| all[(current + i) % all.len()])
+        .find(|&w| actor.ammo[w as usize] > 0 || w == Weapon::Pistol)
+        .unwrap_or_default()
+}
+
+fn plane(camera: Camera, mouse: [f32; 2], z: i32) -> Point {
+    let [x, y] = camera.unproject(mouse, z as f32);
+    let at = |n: f32| n.round().clamp(-16384., 16384.) as i32;
+    Point::new(at(x), at(y), z)
+}
+
+fn aim(frame: &Frame, actor: &Actor, camera: Camera, cursor: [f32; 2], weapon: Weapon) -> Point {
+    let mut height = aim_at(actor).z;
+    let mut best = f32::MAX;
+    let mut sample = |p: Point, r: f32| {
+        let [x, y] = camera.project(p);
+        let d = (cursor[0] - x).powi(2) + (cursor[1] - y).powi(2);
+        if d <= (camera.zoom * r).powi(2) && d < best {
+            best = d;
+            height = p.z;
+        }
+    };
+    for other in &frame.players {
+        if actor.id != other.id && other.visible && other.alive() {
+            sample(aim_at(other), (HEIGHT / 2 + RADIUS / 3) as f32);
+        }
+    }
+    for (i, lamp) in frame.map().lights.iter().enumerate() {
+        if frame.broken_lights & (1 << i) == 0 {
+            sample(lamp.pos, 10.);
+        }
+    }
+
+    if best == f32::MAX && matches!(weapon, Weapon::Explosive | Weapon::Flash | Weapon::Smoke) {
+        let start = plane(camera, cursor, actor.pos.z + 192);
+        let end = plane(camera, cursor, 0);
+        return frame.map().trace(start, end).map_or(end, |hit| hit.pos);
+    }
+    plane(camera, cursor, height)
+}
+
+impl Controls {
+    pub fn new(zoom: Option<f32>) -> Self {
+        let zoom = zoom.unwrap_or(BASE_ZOOM);
+        Self {
+            camera: Camera {
+                zoom,
+                ..Camera::default()
+            },
+            reticle: [400., 300.],
+            scoped: false,
+            zoom,
+            life: None,
+            command: Command::default(),
+            pointing: false,
+        }
+    }
+
+    pub fn focus(&mut self, frame: &Frame, actor: &Actor, dt: Duration) {
+        let life = Some((frame.map, actor.id, actor.spawned));
+        let changed = life != self.life;
+        self.life = life;
+        if changed {
+            self.scoped = false;
+            self.command = Command::default();
+        }
+        let origin = aim_at(actor);
+        let mut center = [origin.x as f32, origin.y as f32, origin.z as f32];
+        let blend = if changed {
+            1.
+        } else {
+            1. - (-dt.as_secs_f32() * 14.).exp()
+        };
+        let mut zoom = self.zoom;
+        if self.scoped {
+            let sniper = select(actor, &self.command) == Weapon::Sniper;
+            zoom = (zoom * if sniper { 2.35 } else { 1.45 }).min(4.5);
+            let dir = self.command.aim - origin;
+            let (x, y) = (dir.x as f32, dir.y as f32);
+            let dist = x.hypot(y).max(1.);
+            let offset = if sniper { 128. } else { 72. };
+            center[0] += x / dist * offset;
+            center[1] += y / dist * offset;
+        }
+        self.camera.zoom += (zoom - self.camera.zoom) * blend;
+        for (value, target) in self.camera.center.iter_mut().zip(center) {
+            *value += (target - *value) * blend;
+        }
+        self.keep_in_view(frame, origin);
+    }
+
+    fn keep_in_view(&mut self, frame: &Frame, origin: Point) {
+        let camera = &mut self.camera;
+        let map = frame.map();
+        let w = WIDTH as f32;
+        let h = SCREEN_HEIGHT as f32;
+        let top = camera.unproject([0., 0.], 0.);
+        let bottom = camera.unproject([w, h], 0.);
+        let eye = camera.project(origin);
+        let safe_area = [(map.width, w, 184.), (map.height, h, 134.)];
+        for (i, (limit, axis, pad)) in safe_area.into_iter().enumerate() {
+            let span = bottom[i] - top[i];
+            let edge = (limit as f32 - span).max(0.);
+            let fit = top[i].clamp(0., edge) - top[i];
+            let scale = span / axis;
+            camera.center[i] += fit.clamp((eye[i] + pad - axis) * scale, (eye[i] - pad) * scale);
+        }
+    }
+
+    pub fn sample(
+        &mut self,
+        frame: &Frame,
+        actor: &Actor,
+        input: &Input,
+        blocked: bool,
+        vote: VoteCommand,
+    ) {
+        if vote != VoteCommand::None {
+            self.command.vote = vote;
+        }
+        if blocked || !input.focused() || !actor.alive() {
+            self.command = Command {
+                vote: self.command.vote,
+                ..Command::default()
+            };
+            self.scoped = false;
+            return;
+        }
+        let touch = input.arena_touch().unwrap_or_default();
+        let pressed = |key| input.just_pressed(key);
+        let held = |key| input.down(key) || pressed(key);
+        let walk = |a, b| i8::from(held(a) || held(b));
+        let horizontal = walk(KeyD, ArrowRight) - walk(KeyA, ArrowLeft);
+        let vertical = walk(KeyS, ArrowDown) - walk(KeyW, ArrowUp);
+        let axis = |key: i8, stick: i8| if stick == 0 { key } else { stick };
+        let cmd = &mut self.command;
+        let mx = axis(horizontal, touch.mx);
+        let my = axis(vertical, touch.my);
+        if mx != 0 {
+            cmd.mx = mx;
+        }
+        if my != 0 {
+            cmd.my = my;
+        }
+        cmd.dash |= pressed(Space) || pressed(ShiftLeft) || pressed(ShiftRight) || touch.dash;
+        cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft) || touch.fire;
+        cmd.interact |= held(KeyE) || touch.interact;
+        if input.right_pressed_at.is_some() || touch.scope {
+            self.scoped = !self.scoped;
+        }
+        if input.wheel != 0. && input.wheel.is_finite() {
+            self.zoom =
+                (self.zoom * 1.14_f32.powf(input.wheel)).clamp(ZOOM_LIMITS[0], ZOOM_LIMITS[1]);
+        }
+        if pressed(KeyQ) || pressed(KeyC) || touch.cycle {
+            cmd.weapon = Some(next_weapon(actor, cmd));
+        }
+        for (key, weapon) in WEAPON_KEYS.into_iter().zip(Weapon::ALL) {
+            if pressed(key) && (weapon == Weapon::Pistol || actor.ammo[weapon as usize] > 0) {
+                cmd.weapon = Some(weapon);
+            }
+        }
+        self.pointing |=
+            input.pointer_moved || input.left_pressed || input.right_pressed_at.is_some();
+        let eye = aim_at(actor);
+        let weapon = select(actor, cmd);
+        if let Some((x, y)) = touch.aim {
+            self.pointing = false;
+            let range = if weapon == Weapon::Sniper {
+                SNIPER_RANGE as f32
+            } else {
+                260.
+            };
+            cmd.aim = eye + Point::new((x * range) as i32, (y * range) as i32, 0);
+            self.reticle = self
+                .camera
+                .project(eye + Point::new((x * 104.) as i32, (y * 104.) as i32, 0));
+        } else if self.pointing && input.inside {
+            let at = input.pressed_at.unwrap_or(input.mouse);
+            self.reticle = [at.0, at.1];
+            cmd.aim = aim(frame, actor, self.camera, self.reticle, weapon);
+        } else {
+            cmd.aim = if mx != 0 || my != 0 {
+                eye + Point::new(i32::from(mx) * 180, i32::from(my) * 180, 0)
+            } else {
+                actor.aim
+            };
+            self.reticle = self.camera.project(cmd.aim);
+        }
+    }
+
+    pub fn pending(&self) -> Command {
+        self.command
+    }
+
+    pub fn consume(&mut self) {
+        self.command = Command {
+            aim: self.command.aim,
+            ..Command::default()
+        };
+    }
+
+    pub fn clear(&mut self) {
+        self.command = Command::default();
+        self.scoped = false;
+    }
+}

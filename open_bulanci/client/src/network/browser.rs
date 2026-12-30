@@ -81,7 +81,14 @@ impl BrowserSocket {
         Ok((Ipv4Addr::UNSPECIFIED, 0).into())
     }
 
-    pub fn state(&self) -> SocketState {
+    pub(crate) fn send_raw(&self, bytes: &[u8]) -> io::Result<()> {
+        if self.writable() {
+            self.socket.send_with_u8_array(bytes).map_err(js_error)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn state(&self) -> SocketState {
         if !self.queue.borrow().is_empty() {
             return SocketState::Pending;
         }

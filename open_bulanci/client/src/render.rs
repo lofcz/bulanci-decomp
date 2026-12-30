@@ -48,6 +48,10 @@ impl ClientApp {
 
     pub fn draw(&self, canvas: &mut Canvas) {
         canvas.clear();
+        if let Some(arena) = &self.competition {
+            arena.draw(canvas, &self.fonts);
+            return;
+        }
         let mut foreground = Vec::new();
         match self.phase {
             AppPhase::Playing => self.draw_gameplay(canvas),
