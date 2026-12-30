@@ -23,11 +23,12 @@ fn rejects_broken_archives() {
 fn jpeg_uses_the_games_fast_integer_transform() -> Result<()> {
     let map = RetailAssets::load(&asset_directory()?.join("myLevel.eap"))?;
     let raw = map.resource(100001).context("missing level preface")?;
-    let image = jpeg::decode(raw)?;
-    assert_eq!(image.dimensions(), (800, 600));
-    assert_eq!(image[(0, 0)].0, [119, 147, 186]);
-    assert_eq!(image[(799, 599)].0, [55, 76, 33]);
-    assert!(jpeg::decode(&raw[..raw.len() / 2]).is_err());
+    let image = decode_jpeg(raw)?;
+    assert_eq!((image.width(), image.height()), (800, 600));
+    let rgba = &image.0.rgba;
+    assert_eq!(rgba[..4], [119, 147, 186, 255]);
+    assert_eq!(rgba[rgba.len() - 4..], [55, 76, 33, 255]);
+    assert!(decode_jpeg(&raw[..raw.len() / 2]).is_err());
     Ok(())
 }
 

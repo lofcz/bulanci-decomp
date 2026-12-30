@@ -17,6 +17,12 @@ use std::path::Path;
 pub use playfield::{draw, draw_loading};
 pub use sprite::player_color;
 
+pub(crate) fn decode_jpeg(bytes: &[u8]) -> Result<Texture> {
+    let rgb = jpeg::decode(bytes)?;
+    let rgba = image::DynamicImage::ImageRgb8(rgb).into_rgba8();
+    Texture::from_rgba(rgba.width(), rgba.height(), rgba.into_raw())
+}
+
 #[derive(Clone, Copy, Hash, Eq, PartialEq)]
 struct ImageKey {
     id: u32,

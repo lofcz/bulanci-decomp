@@ -443,13 +443,11 @@ pub(super) fn decode(bytes: &[u8]) -> Result<image::RgbImage> {
             }
             0xdd => interval = word(&mut segment)?,
             0xda => {
+                let frame = frame.as_mut().context("missing JPEG frame")?;
                 if segment.0.last().is_some_and(|&n| n != 0) {
                     return Ok(image::load_from_memory(bytes)?.into_rgb8());
                 }
-                frame
-                    .as_mut()
-                    .context("missing JPEG frame")?
-                    .scan(&mut input, segment, &tables, interval)?;
+                frame.scan(&mut input, segment, &tables, interval)?;
             }
             0xe0..=0xef | 0xfe => {}
             _ => bail!("unsupported JPEG marker {code:#x}"),
