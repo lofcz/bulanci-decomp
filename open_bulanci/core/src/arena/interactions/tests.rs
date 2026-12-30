@@ -138,3 +138,109 @@ fn pipe_contacts_reemit_a_real_bullet_after_two_seconds_at_the_paired_outlet() {
             .any(|e| matches!(e, Event::Shot{from, ..} if *from==output.exit)));
     }
 }
+
+fn sentry_target(frame: &mut Frame, lane: &Lane) {
+    add_player(
+        frame,
+        Point::new(
+            lane.muzzle.x + lane.facing.x * 159,
+            lane.muzzle.y + lane.facing.y * 159,
+            0,
+        ),
+    );
+}
+
+#[test]
+fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
+    for slug in ["retail_bedtime_story", "retail_eight_bit"] {
+        let start = scene(slug);
+        let map = start.level();
+        let layout = &map.interactions;
+        let [sentry] = layout.sentries.as_slice() else {
+            panic!("no sentry")
+        };
+        for (i, lane) in sentry.lanes.iter().enumerate() {
+            let mut frame = start.clone();
+            let mut combat = Combat::default();
+            let input = &[Command::default()];
+            sentry_target(&mut frame, lane);
+            frame.tick = sentry.interval;
+            if let Some(shield) = sentry.shield {
+                combat.step(&mut frame, input);
+                assert!(frame.interactions.watches.is_empty());
+                assert!(frame.destruction.harm(&map, shield, u16::MAX));
+                frame.tick += sentry.interval;
+            }
+            let start_tick = frame.tick;
+            assert!(layout
+                .animations
+                .iter()
+                .filter(|a| a.trigger.is_some())
+                .all(|a| a
+                    .sample(frame.tick, &frame.interactions, &frame.destruction)
+                    .is_none()));
+            combat.step(&mut frame, input);
+            let watch = Watch {
+                index: 0,
+                lane: i as u16,
+                start: start_tick,
+            };
+            assert_eq!(
+                frame.interactions.watches,
+                vec![watch.clone()],
+                "{slug}: {i}"
+            );
+            assert!(frame.interactions.valid(&map, 1, frame.tick));
+            let checkpoint = postcard::to_allocvec(&frame).unwrap();
+            frame = postcard::from_bytes(&checkpoint).unwrap();
+            let animation = layout
+                .animations
+                .iter()
+                .find(|a| a.trigger == Some([0, i as u16]))
+                .unwrap();
+            assert!(animation
+                .sample(frame.tick, &frame.interactions, &frame.destruction)
+                .is_some());
+            let mut eliminated = frame.clone();
+            assert!(eliminated.destruction.harm(&map, sentry.body, u16::MAX));
+            assert!(animation
+                .sample(
+                    eliminated.tick,
+                    &eliminated.interactions,
+                    &eliminated.destruction
+                )
+                .is_none());
+            eliminated.tick += sentry.windup;
+            combat.step(&mut eliminated, input);
+            assert!(eliminated.interactions.watches.is_empty());
+            assert!(eliminated.ordnance.is_empty());
+            let mut invalid = frame.interactions.clone();
+            invalid.watches.push(watch);
+            assert!(!invalid.valid(&map, 1, frame.tick));
+            let hit_points = frame.players[0].hp;
+            while frame.tick < start_tick + sentry.duration {
+                frame.tick += 1;
+                frame.events.clear();
+                combat.step(&mut frame, input);
+                let due = frame.tick == start_tick + sentry.windup;
+                assert_eq!(frame.events.iter().any(|e| matches!(e, Event::Shot { player, weapon, from, .. }
+                    if usize::from(*player) == MAX_PLAYERS && *weapon == sentry.weapon && *from == lane.muzzle)), due);
+                if due {
+                    assert_eq!(
+                        frame.ordnance.len(),
+                        if sentry.weapon == Weapon::Shotgun {
+                            PELLETS as usize
+                        } else {
+                            1
+                        }
+                    );
+                }
+            }
+            assert!(frame.players[0].hp < hit_points, "{slug} lane {i} missed");
+            assert!(frame.interactions.watches.is_empty());
+            assert!(animation
+                .sample(frame.tick, &frame.interactions, &frame.destruction)
+                .is_none());
+        }
+    }
+}

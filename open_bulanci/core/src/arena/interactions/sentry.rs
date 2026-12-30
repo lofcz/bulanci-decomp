@@ -1,0 +1,123 @@
+use super::{inside, launch, Frame, Map, Point, Weapon, HZ, MAX_PLAYERS};
+use anyhow::{ensure, Result};
+use serde::{Deserialize, Serialize};
+
+const WORLD: u8 = MAX_PLAYERS as u8;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sentry {
+    pub body: u16,
+    #[serde(default)]
+    pub shield: Option<u16>,
+    pub weapon: Weapon,
+    pub interval: u32,
+    pub windup: u32,
+    pub duration: u32,
+    pub lanes: Vec<Lane>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lane {
+    pub min: Point,
+    pub max: Point,
+    pub muzzle: Point,
+    pub facing: Point,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Watch {
+    pub index: u16,
+    pub lane: u16,
+    pub start: u32,
+}
+
+impl Sentry {
+    pub(super) fn validate(&self, map: &Map) -> Result<()> {
+        ensure!(
+            usize::from(self.body) < map.parts.len()
+                && self
+                    .shield
+                    .is_none_or(|s| s != self.body && usize::from(s) < map.parts.len())
+                && (1..=16).contains(&self.lanes.len())
+                && self.windup > 0
+                && self.windup < self.duration
+                && self.duration <= self.interval
+                && self.interval <= HZ * 60
+                && matches!(self.weapon, Weapon::Pistol | Weapon::Shotgun),
+            "invalid sentry settings"
+        );
+        let corner = Point::new(map.width, map.height, 4096);
+        for lane in &self.lanes {
+            let Point { x, y, z } = lane.facing;
+            ensure!(
+                inside(lane.min, Point::default(), lane.max)
+                    && inside(lane.max, Point::default(), corner)
+                    && inside(lane.muzzle, Point::default(), corner)
+                    && matches!((x, y, z), (0, 1 | -1, 0) | (1 | -1, 0, 0)),
+                "invalid sentry lane"
+            );
+        }
+        Ok(())
+    }
+
+    fn active(&self, frame: &Frame) -> bool {
+        !frame.destruction.broken(self.body.into())
+            && self
+                .shield
+                .is_none_or(|id| frame.destruction.broken(id.into()))
+    }
+
+    fn populated(&self, frame: &Frame, lane: &Lane) -> bool {
+        frame.players.iter().any(|actor| {
+            actor.alive()
+                && inside(actor.pos, lane.min, lane.max)
+                && frame
+                    .terrain()
+                    .clear(lane.muzzle, super::super::combat::aim_at(actor))
+        })
+    }
+}
+
+pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {
+    let sentries = &map.interactions.sentries;
+    let now = frame.tick;
+    let mut watches = std::mem::take(&mut frame.interactions.watches);
+    watches.retain(|watch| {
+        let Some(sentry) = sentries.get(usize::from(watch.index)) else {
+            return false;
+        };
+        let Some(lane) = sentry.lanes.get(usize::from(watch.lane)) else {
+            return false;
+        };
+        let age = now.saturating_sub(watch.start);
+        if !sentry.active(frame) || age >= sentry.duration {
+            return false;
+        }
+        if age == sentry.windup && sentry.populated(frame, lane) {
+            launch(frame, slot, WORLD, lane.muzzle, lane.facing, sentry.weapon);
+        }
+        true
+    });
+    for (i, sentry) in sentries.iter().enumerate() {
+        if !now.is_multiple_of(sentry.interval)
+            || !sentry.active(frame)
+            || watches.iter().any(|w| usize::from(w.index) == i)
+        {
+            continue;
+        }
+        let offset =
+            (frame.seed.wrapping_add(u64::from(now / sentry.interval))) % sentry.lanes.len() as u64;
+        for j in 0..sentry.lanes.len() {
+            let lane = (offset as usize + j) % sentry.lanes.len();
+            if sentry.populated(frame, &sentry.lanes[lane]) {
+                watches.push(Watch {
+                    index: i as u16,
+                    lane: lane as u16,
+                    start: now,
+                });
+                break;
+            }
+        }
+    }
+    frame.interactions.watches = watches;
+}

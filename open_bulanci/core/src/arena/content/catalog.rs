@@ -119,6 +119,7 @@ pub(super) fn validate_assets(assets: &Entries, maps: &[Entry]) -> Result<()> {
         for file in [&map.atlas, &map.ground_texture]
             .into_iter()
             .filter(|f| !f.is_empty())
+            .chain(map.interactions.animations.iter().map(|a| &a.texture))
         {
             let data = assets
                 .get(file)
@@ -134,6 +135,22 @@ pub(super) fn validate_assets(assets: &Entries, maps: &[Entry]) -> Result<()> {
                 );
             }
         }
+        for clip in &map.interactions.animations {
+            let data = &assets[&clip.texture];
+            let width = u32::from_be_bytes(data[16..20].try_into()?);
+            let height = u32::from_be_bytes(data[20..24].try_into()?);
+            ensure!(
+                width * height <= 16_777_216
+                    && clip
+                        .frames
+                        .iter()
+                        .all(|f| u32::from(f.left) + u32::from(clip.width) <= width
+                            && u32::from(f.top) + u32::from(clip.height) <= height),
+                "{} has an invalid animation atlas {}",
+                map.slug,
+                clip.texture
+            );
+        }
         ensure!(
             map.cutouts.is_empty() || !map.atlas.is_empty(),
             "{} has sprites but no atlas",
@@ -144,7 +161,7 @@ pub(super) fn validate_assets(assets: &Entries, maps: &[Entry]) -> Result<()> {
         assets
             .iter()
             .filter(|(name, _)| name.starts_with("bots/") && name.ends_with(".luau"))
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice())),
+            .map(|(name, bytes)| (name.as_str(), bytes.as_ref())),
     )?;
     Ok(())
 }

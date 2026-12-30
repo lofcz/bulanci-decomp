@@ -1,8 +1,13 @@
-use super::combat::{BULLET_LIFETIME, BULLET_SPEED, HEIGHT, RADIUS};
+use super::combat::{launch_velocity, BULLET_LIFETIME, HEIGHT, PELLETS, RADIUS};
 use super::map::Map;
 use super::{Actor, Event, Frame, Point, Projectile, Weapon, HZ, MAX_PLAYERS};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
+
+mod animation;
+mod sentry;
+pub use animation::{Animation, Cel};
+pub use sentry::{Lane, Sentry, Watch};
 
 #[cfg(test)]
 mod tests;
@@ -15,6 +20,8 @@ pub struct Layout {
     pub pulses: Vec<Pulse>,
     pub currents: Vec<Current>,
     pub music: Option<u32>,
+    pub animations: Vec<Animation>,
+    pub sentries: Vec<Sentry>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +59,34 @@ pub struct Pipe {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub shots: Vec<Delivery>,
+    pub watches: Vec<Watch>,
+}
+
+impl State {
+    pub(super) fn valid(&self, map: &Map, roster: usize, tick: u32) -> bool {
+        let layout = &map.interactions;
+        if self.shots.iter().any(|shot| {
+            usize::from(shot.outlet) >= layout.pipes.len()
+                || (usize::from(shot.owner) >= roster && usize::from(shot.owner) != MAX_PLAYERS)
+        }) {
+            return false;
+        }
+        let mut active = 0u32;
+        for watch in &self.watches {
+            let Some(sentry) = layout.sentries.get(usize::from(watch.index)) else {
+                return false;
+            };
+            let bit = 1u32 << watch.index;
+            if active & bit != 0
+                || watch.start > tick
+                || usize::from(watch.lane) >= sentry.lanes.len()
+            {
+                return false;
+            }
+            active |= bit;
+        }
+        true
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +114,16 @@ impl Layout {
             self.pulses.len() <= map.lights.len() && self.currents.len() <= 32,
             "too many animated effects"
         );
+        ensure!(
+            self.animations.len() <= 256 && self.sentries.len() <= 32,
+            "too many interactive landmarks"
+        );
+        for animation in &self.animations {
+            animation.validate(map, self)?;
+        }
+        for sentry in &self.sentries {
+            sentry.validate(map)?;
+        }
         for pulse in &self.pulses {
             ensure!(
                 usize::from(pulse.light) < map.lights.len()
@@ -174,37 +219,67 @@ pub fn pipe(frame: &mut Frame, owner: u8, from: Point, hit: Point) -> bool {
     true
 }
 
-pub(super) fn tick(frame: &mut Frame) {
-    if frame.interactions.shots.is_empty() {
-        return;
-    }
-    let pipes = &frame.level().interactions.pipes;
-    let mut slot = MAX_PLAYERS as u32 * 8;
-    frame.interactions.shots.retain(|shot| {
-        if shot.due > frame.tick || slot >= 1 << 10 {
-            return true;
-        }
-        let Some(pipe) = pipes.get(usize::from(shot.outlet)) else {
-            return false;
-        };
-        let Point { x, y, .. } = pipe.facing;
-        let velocity = Point::new(x * BULLET_SPEED, y * BULLET_SPEED, 0);
+const PROJECTILE_SLOTS: u32 = 1 << 10;
+const PLAYER_SLOTS: u32 = MAX_PLAYERS as u32 * 8;
+
+fn launch(
+    frame: &mut Frame,
+    slot: &mut u32,
+    owner: u8,
+    from: Point,
+    facing: Point,
+    weapon: Weapon,
+) {
+    let count = if weapon == Weapon::Shotgun {
+        PELLETS
+    } else {
+        1
+    };
+    let aim = Point::new(facing.x * 1024, facing.y * 1024, 0);
+    for pellet in 0..count {
         frame.ordnance.push(Projectile {
-            id: (frame.tick << 10) | slot,
-            owner: shot.owner,
-            weapon: Weapon::Pistol,
-            pos: pipe.exit,
-            velocity,
+            id: (frame.tick << 10) | *slot,
+            owner,
+            weapon,
+            pos: from,
+            velocity: launch_velocity(weapon, Point::default(), aim, pellet),
             expires: frame.tick + BULLET_LIFETIME,
             ..Projectile::default()
         });
-        frame.events.push(Event::Shot {
-            player: shot.owner,
-            weapon: Weapon::Pistol,
-            from: pipe.exit,
-            to: pipe.exit + pipe.facing,
-        });
-        slot += 1;
+        *slot += 1;
+    }
+    frame.events.push(Event::Shot {
+        player: owner,
+        weapon,
+        from,
+        to: from + aim,
+    });
+}
+
+pub(super) fn tick(frame: &mut Frame) {
+    if frame.interactions.shots.is_empty() && frame.map().interactions.sentries.is_empty() {
+        return;
+    }
+    let map = frame.level();
+    let mut slot = PLAYER_SLOTS;
+    sentry::tick(frame, &map, &mut slot);
+    let mut shots = std::mem::take(&mut frame.interactions.shots);
+    shots.retain(|shot| {
+        if shot.due > frame.tick || slot >= PROJECTILE_SLOTS {
+            return true;
+        }
+        let Some(pipe) = map.interactions.pipes.get(usize::from(shot.outlet)) else {
+            return false;
+        };
+        launch(
+            frame,
+            &mut slot,
+            shot.owner,
+            pipe.exit,
+            pipe.facing,
+            Weapon::Pistol,
+        );
         false
     });
+    frame.interactions.shots = shots;
 }

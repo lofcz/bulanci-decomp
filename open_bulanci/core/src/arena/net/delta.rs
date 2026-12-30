@@ -475,11 +475,8 @@ impl Snapshot {
         let n = usize::from(reader.take::<u8>()?);
         ensure!(snap.state.map < Map::count(), "invalid map number");
         ensure!(
-            snap.state.interactions.shots.iter().all(|delivery| {
-                usize::from(delivery.outlet) < snap.state.map().interactions.pipes.len()
-                    && usize::from(delivery.owner) < n
-            }),
-            "invalid pipe delivery"
+            snap.state.interactions.valid(snap.state.map(), n, tick),
+            "invalid map interaction"
         );
         ensure!(
             snap.state.destruction.valid(snap.state.map()),
