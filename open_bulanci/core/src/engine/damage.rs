@@ -82,6 +82,7 @@ impl EngineSimulation {
         let Some(index) = self.player_index(victim) else {
             return false;
         };
+        let weapon = self.player(attacker).map(|p| p.weapon);
         let now = self.elapsed_ms();
         let p = &mut self.state.players[index];
         if !p.is_alive || p.invulnerable {
@@ -127,6 +128,7 @@ impl EngineSimulation {
             victim,
             attacker,
             flags,
+            weapon,
         });
         if attacker != NO_OWNER {
             if let Some(owner) = self.player_mut(attacker) {

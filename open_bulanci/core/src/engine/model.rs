@@ -97,6 +97,14 @@ pub enum BonusKind {
     Time,
 }
 
+impl BonusKind {
+    pub const TIMED: [Self; 3] = [
+        Self::Invisibility,
+        Self::Invulnerability,
+        Self::UnlimitedAmmo,
+    ];
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum RoundMode {
     ScoreLimit,
@@ -228,17 +236,65 @@ pub struct BotState {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum GameEvent {
-    Fired { player: u8, weapon: Weapon },
-    Empty { player: u8 },
-    Reloaded { player: u8 },
-    WeaponChanged { player: u8, weapon: Weapon },
-    Pickup { player: u8, weapon: Weapon },
-    Bonus { player: u8, kind: BonusKind },
-    Explosion { pos: Position },
-    Teleport { player: u8 },
-    Hit { victim: u8, attacker: u8, flags: u8 },
-    HitSuccess { attacker: u8, victim: u8 },
-    Death { victim: u8, attacker: u8, flags: u8 },
-    Respawn { player: u8 },
-    RoundComplete { winner: Option<u8> },
+    Fired {
+        player: u8,
+        weapon: Weapon,
+    },
+    Empty {
+        player: u8,
+    },
+    Reloaded {
+        player: u8,
+    },
+    WeaponChanged {
+        player: u8,
+        weapon: Weapon,
+    },
+    Pickup {
+        player: u8,
+        weapon: Weapon,
+    },
+    Bonus {
+        player: u8,
+        kind: BonusKind,
+    },
+    Explosion {
+        pos: Position,
+    },
+    Teleport {
+        player: u8,
+    },
+    Hit {
+        victim: u8,
+        attacker: u8,
+        flags: u8,
+    },
+    HitSuccess {
+        attacker: u8,
+        victim: u8,
+    },
+    Death {
+        victim: u8,
+        attacker: u8,
+        flags: u8,
+        weapon: Option<Weapon>,
+    },
+    Respawn {
+        player: u8,
+    },
+    RoundComplete {
+        winner: Option<u8>,
+    },
+    WeaponMarker {
+        player: u8,
+        weapon: Weapon,
+        marker: u8,
+    },
+    BonusEnded {
+        player: u8,
+        kind: BonusKind,
+    },
+    Countdown {
+        seconds: u32,
+    },
 }

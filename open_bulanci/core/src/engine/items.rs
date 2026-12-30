@@ -136,11 +136,16 @@ impl EngineSimulation {
             for (i, until) in p.bonus_until_ms.iter_mut().enumerate() {
                 if *until != 0 && *until <= now {
                     *until = 0;
-                    match i {
-                        0 => p.invisible = false,
-                        1 => p.invulnerable = false,
-                        _ => p.unlimited_ammo = false,
+                    let kind = BonusKind::TIMED[i];
+                    match kind {
+                        BonusKind::Invisibility => p.invisible = false,
+                        BonusKind::Invulnerability => p.invulnerable = false,
+                        BonusKind::UnlimitedAmmo => p.unlimited_ammo = false,
+                        BonusKind::Time => unreachable!(),
                     }
+                    self.state
+                        .events
+                        .push(GameEvent::BonusEnded { player: p.id, kind });
                 }
             }
         }

@@ -277,6 +277,13 @@ impl Player {
         self.id >= 4
     }
 
+    pub fn quip_index(&self) -> u8 {
+        match self.id & 3 {
+            0 if self.is_bot() => 3,
+            index => index,
+        }
+    }
+
     pub fn body_track(&self) -> u32 {
         0x100c4 + 2 * ((self.facing_dir as u32 + 1) & 3) + self.is_vampire() as u32
     }

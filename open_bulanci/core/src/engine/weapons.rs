@@ -181,13 +181,15 @@ impl EngineSimulation {
             return;
         }
         p.weapon_frame = frame;
-        match (weapon, frame) {
+        let marker = match (weapon, frame) {
             (Weapon::MachineGun, 1 | 3 | 5 | 7) => {
-                self.launch(self.muzzle(i, &MACHINE_GUN), dir, id, ShotKind::Burst)
+                self.launch(self.muzzle(i, &MACHINE_GUN), dir, id, ShotKind::Burst);
+                frame / 2
             }
             (Weapon::RocketLauncher, 2) => {
                 self.use_ammo(i);
                 self.launch(self.muzzle(i, &ROCKET), dir, id, ShotKind::Rocket);
+                0
             }
             (Weapon::Mine, 2) => {
                 self.plant_mine(self.muzzle(i, &MINE), id);
@@ -195,8 +197,14 @@ impl EngineSimulation {
                 if id >= 4 {
                     self.teleport(id, -1, -1, false);
                 }
+                0
             }
-            _ => {}
-        }
+            _ => return,
+        };
+        self.state.events.push(GameEvent::WeaponMarker {
+            player: id,
+            weapon,
+            marker,
+        });
     }
 }

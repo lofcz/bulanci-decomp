@@ -277,6 +277,16 @@ impl EngineSimulation {
             self.spawn_pickup(Weapon::Shotgun);
         }
         self.update_scores();
+        if rules.mode == RoundMode::TimeLimit {
+            self.countdown();
+        }
+    }
+
+    fn countdown(&mut self) {
+        let seconds = self.state.round.remaining_seconds;
+        if (1..=5).contains(&seconds) {
+            self.state.events.push(GameEvent::Countdown { seconds });
+        }
     }
 
     pub fn standings(&self) -> Vec<&Player> {
@@ -334,6 +344,7 @@ impl EngineSimulation {
                 if self.state.tick.is_multiple_of(TICK_RATE) {
                     self.state.round.remaining_seconds =
                         self.state.round.remaining_seconds.saturating_sub(1);
+                    self.countdown();
                     if self.state.round.remaining_seconds == 0 {
                         self.end_round();
                     }
