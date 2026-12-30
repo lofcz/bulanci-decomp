@@ -1,4 +1,6 @@
 mod archive;
+mod hud;
+mod playfield;
 mod sprite;
 #[cfg(test)]
 mod tests;
@@ -12,6 +14,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 
+pub use playfield::{draw, draw_loading};
 pub use sprite::player_color;
 
 #[derive(Clone, Copy, Hash, Eq, PartialEq)]
@@ -27,6 +30,7 @@ pub struct RetailAssets {
     palette: Palette,
     sprites: HashMap<u32, OnceCell<Option<Sprite>>>,
     textures: RefCell<HashMap<ImageKey, Texture>>,
+    timer_font: OnceCell<Option<Texture>>,
 }
 
 impl RetailAssets {
@@ -54,6 +58,7 @@ impl RetailAssets {
             palette,
             sprites,
             textures: RefCell::new(HashMap::new()),
+            timer_font: OnceCell::new(),
         })
     }
 
