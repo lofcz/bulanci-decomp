@@ -114,3 +114,81 @@ fn recording_frame_steps_and_seek_do_not_consume_time_while_stopped() -> Result<
     assert_eq!(play.source.frame().unwrap().tick, 12);
     Ok(())
 }
+
+#[test]
+fn dead_players_can_only_switch_between_living_allies() -> Result<()> {
+    use bulanci_core::arena::Arena;
+    let mut frame = Arena::new(Settings::new(Mode::Competitive))?.frame;
+    frame.phase = Phase::Live;
+    let mut feed = Feed::new(SILENT, None, None)?;
+    let owner = 0;
+    frame.players[owner].hp = 0;
+    let mut allies = frame
+        .players
+        .iter()
+        .filter(|actor| actor.alive() && actor.allied(&frame.players[owner]))
+        .map(|p| p.id);
+    let first = allies.next().unwrap();
+    let next = allies.next().unwrap();
+    let update = |feed: &mut Feed, frame: &mut Frame| {
+        frame.tick += 1;
+        feed.from_game(SILENT, frame, Some(0));
+        feed.focus(SILENT, Duration::ZERO);
+    };
+    update(&mut feed, &mut frame);
+    assert_eq!(feed.route, Perspective::Following(first));
+    assert!(!feed.sample(&key(KeyE)));
+    assert_eq!(feed.controls.pending(), Command::default());
+    update(&mut feed, &mut frame);
+    assert_eq!(feed.view().unwrap().2, Some(next));
+    assert!(!feed.sample(&tap(250., 475.)));
+    update(&mut feed, &mut frame);
+    assert_eq!(feed.route, Perspective::Following(first));
+    frame.players[first as usize].hp = 0;
+    update(&mut feed, &mut frame);
+    assert_eq!(feed.route, Perspective::Following(next));
+    frame.players[owner].hp = 100;
+    update(&mut feed, &mut frame);
+    assert!(feed.alive);
+    assert_eq!(feed.view().unwrap().2, Some(0));
+    assert_eq!(feed.preferred, None);
+    Ok(())
+}
+
+#[test]
+fn the_elimination_camera_waits_three_seconds_and_discards_the_old_view() -> Result<()> {
+    use bulanci_core::arena::Arena;
+    let mut frame = Arena::new(Settings::new(Mode::BattleRoyale))?.frame;
+    let mut feed = Feed::new(SILENT, None, None)?;
+    let owner = 0;
+    frame.phase = Phase::Live;
+    frame.players[owner].hp = 0;
+    frame.players[owner].lives = 0;
+    frame.tick = 500;
+    for _ in 0..net::SPECTATOR_DELAY {
+        feed.from_game(SILENT, &frame, Some(0));
+        assert_eq!(feed.route, Perspective::Playing(0));
+        assert!(feed
+            .screen
+            .as_ref()
+            .unwrap()
+            .players
+            .iter()
+            .skip(1)
+            .all(|p| !p.visible));
+        frame.tick += 1;
+    }
+    feed.from_game(SILENT, &frame, Some(0));
+    assert!(feed.observing());
+    assert_eq!(feed.route, Perspective::Delayed);
+    assert_eq!(feed.view().unwrap().0.tick, 500);
+    assert!(feed.view().unwrap().0.players[1].visible);
+    assert_eq!(feed.director.frame().unwrap().tick, 500);
+    frame.round += 1;
+    frame.players[owner].hp = 100;
+    frame.tick += 1;
+    feed.from_game(SILENT, &frame, Some(0));
+    assert_eq!(feed.route, Perspective::Playing(0));
+    assert_eq!(feed.director.frame().unwrap().tick, frame.tick);
+    Ok(())
+}

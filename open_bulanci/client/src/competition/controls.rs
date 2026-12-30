@@ -223,6 +223,16 @@ impl Controls {
         }
     }
 
+    pub fn watch(&mut self, vote: VoteCommand) {
+        let previous = self.command.vote;
+        self.clear();
+        self.command.vote = if vote != VoteCommand::None {
+            vote
+        } else {
+            previous
+        };
+    }
+
     pub fn pending(&self) -> Command {
         self.command
     }

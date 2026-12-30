@@ -102,6 +102,10 @@ impl Effects {
         self.fray = clip(FRAY_TRACK, DEBRIS_START_FRAME);
     }
 
+    pub fn reset(&mut self) {
+        self.history = History::default();
+    }
+
     pub fn observe(&mut self, frame: &Frame) {
         self.history.observe(frame);
     }

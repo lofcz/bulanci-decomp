@@ -1,6 +1,7 @@
 mod pause;
 #[cfg(test)]
 mod tests;
+mod watch;
 
 use super::connection::Connection;
 use super::controls::Controls;
@@ -19,7 +20,7 @@ use anyhow::Result;
 use bulanci_core::arena::host::Host;
 use bulanci_core::arena::{
     combat::aim_at,
-    net::{self, Sound},
+    net::{self, Feed as Perspective, LocalView, Sound},
     tape::{self, IndexedPlayback, Tape},
     Command, Frame, Match, Phase, Pilot, Point, Settings, HZ,
 };
@@ -65,6 +66,8 @@ impl Source {
                     let broker =
                         crate::gameplay::resolve(server, bulanci_core::transport::BROKER_PORT)?;
                     host.register(broker, room)?;
+                } else {
+                    host.advertise(name, 0)?;
                 }
                 eprintln!("Arena host listening on {}", host.local_addr()?);
                 return Ok(Self::Host(Box::new(host)));
@@ -122,6 +125,9 @@ pub(super) struct Media<'a> {
 }
 
 struct Feed {
+    route: Perspective,
+    preferred: Option<u8>,
+    offline: LocalView,
     director: Observer,
     effects: Effects,
     hud: Hud,
@@ -141,6 +147,9 @@ impl Feed {
             effects.attach(assets);
         }
         Ok(Self {
+            route: Perspective::Delayed,
+            preferred: None,
+            offline: LocalView::default(),
             director: Observer::default(),
             effects,
             hud: Hud::default(),
@@ -164,7 +173,7 @@ impl Feed {
         if self.review_tick.take().is_some() {
             audio.stop_arena();
         }
-        let (ear, yaw) = if let Some(actor) = self.local.and_then(|id| frame.player(id)) {
+        let (ear, yaw) = if let Some(actor) = self.route.target().and_then(|id| frame.player(id)) {
             (aim_at(actor), self.controls.camera.yaw)
         } else {
             let camera = self.director.camera();
@@ -174,8 +183,22 @@ impl Feed {
         audio.arena_frame(assets, frame, extra, ear, yaw);
     }
 
-    fn observe(&mut self, media: Media<'_>, frame: &Frame, extra: &[Sound], seat: Option<u8>) {
-        if self.local != seat {
+    fn observe(
+        &mut self,
+        media: Media<'_>,
+        frame: &Frame,
+        extra: &[Sound],
+        seat: Option<u8>,
+        route: Perspective,
+    ) {
+        if self.local != seat || self.route != route {
+            if let Some(audio) = media.audio {
+                audio.stop_arena();
+            }
+            self.review_tick = None;
+            self.effects.reset();
+            self.preferred = route.target().filter(|&id| Some(id) != seat);
+            self.route = route;
             self.director = Observer::default();
             self.alive = false;
             self.death_cam = false;
@@ -184,8 +207,12 @@ impl Feed {
             self.local = seat;
         }
         self.director.push_with_sound(frame, extra);
+        if self.route == Perspective::Delayed && seat.is_some() {
+            self.director.set_delay(net::SPECTATOR_DELAY / HZ);
+        }
         self.effects.observe(frame);
         if let Some(actor) = seat.and_then(|id| frame.player(id)) {
+            self.hud.follow(actor.id, self.route.target());
             self.hud.observe(frame, actor.id);
             if actor.alive() && self.death_cam {
                 self.director.key(KeyL, true);
@@ -205,17 +232,18 @@ impl Feed {
 
     fn from_game(&mut self, media: Media<'_>, frame: &Frame, seat: Option<u8>) {
         if let Some(id) = seat {
-            let (personal, sounds) = net::perspective(frame, id);
-            self.observe(media, &personal, &sounds, seat);
+            let (route, personal, sounds) = self.offline.sample(frame, id, self.preferred);
+            self.observe(media, &personal, &sounds, seat, route);
             self.screen = Some(personal);
         } else {
-            self.observe(media, frame, &[], None);
+            self.offline = LocalView::default();
+            self.observe(media, frame, &[], None, Perspective::Delayed);
             self.screen = None;
         }
     }
 
     fn observing(&self) -> bool {
-        self.local.is_none() || self.death_cam
+        self.route == Perspective::Delayed || self.death_cam
     }
 
     fn focus(&mut self, media: Media<'_>, dt: Duration) {
@@ -224,7 +252,7 @@ impl Feed {
             self.director.update(dt);
             self.listen_review(media, before);
         } else if let Some(frame) = &self.screen {
-            if let Some(player) = self.local.and_then(|id| frame.player(id)) {
+            if let Some(player) = self.route.target().and_then(|id| frame.player(id)) {
                 self.controls.focus(frame, player, dt);
             }
         }
@@ -264,7 +292,15 @@ impl Feed {
     fn sample(&mut self, input: &Input) -> bool {
         let back = input.just_pressed(Escape);
         if self.observing() {
-            self.controls.clear();
+            if let (Some(frame), Some(local)) = (&self.screen, self.local) {
+                let vote = watch::vote(frame, local, input);
+                self.controls.watch(vote);
+                if vote != bulanci_core::arena::VoteCommand::None {
+                    return false;
+                }
+            } else {
+                self.controls.clear();
+            }
             let director = &mut self.director;
             if back && director.dismiss() {
                 return false;
@@ -312,6 +348,13 @@ impl Feed {
             }
             if let Some(player) = frame.player(id) {
                 let vote = self.hud.update(frame, id, input);
+                if let Perspective::Following(target) = self.route {
+                    if !self.hud.modal() {
+                        if let Some(next) = watch::select(frame, id, target, input) {
+                            self.preferred = Some(next);
+                        }
+                    }
+                }
                 self.controls
                     .sample(frame, player, input, self.hud.modal(), vote);
             }
@@ -323,14 +366,18 @@ impl Feed {
 
     fn view(&self) -> Option<(&Frame, Camera, Option<u8>)> {
         if self.observing() {
-            let frame = if self.local.is_none() && !self.director.reviewing() {
+            let frame = if self.route == Perspective::Delayed && !self.director.reviewing() {
                 self.screen.as_ref().or_else(|| self.director.frame())
             } else {
                 self.director.frame()
             };
             Some((frame?, self.director.camera(), None))
         } else {
-            Some((self.screen.as_ref()?, self.controls.camera, self.local))
+            Some((
+                self.screen.as_ref()?,
+                self.controls.camera,
+                self.route.target(),
+            ))
         }
     }
 
@@ -341,17 +388,28 @@ impl Feed {
             return;
         };
         let mut scene = Scene::new(camera, frame);
+        if let Some(actor) = seat.and_then(|id| frame.player(id)) {
+            scene.focus(actor.pos);
+        }
         cast.scene(&mut scene, camera, frame, seat);
         self.effects.scene(&mut scene, frame, camera);
         canvas.world = Some(scene);
         self.effects.overlay(canvas, frame, camera, seat);
-        if let Some(id) = seat {
+        if let Some(id) = self.local.filter(|_| seat.is_some()) {
             if self.alive && !self.hud.modal() {
                 crosshair(canvas, &self.controls);
             }
             self.hud.draw(canvas, font, frame, id, camera);
+            if let Perspective::Following(target) = self.route {
+                if !self.hud.modal() && frame.phase == Phase::Live {
+                    watch::ribbon(canvas, font, frame, target);
+                }
+            }
         } else {
             self.director.draw(canvas, font);
+            if let (Some(screen), Some(local)) = (&self.screen, self.local) {
+                watch::prompt(canvas, font, screen, local);
+            }
         }
     }
 }
@@ -454,6 +512,14 @@ impl Play {
     fn ended(&self) -> bool {
         match &self.source {
             Source::Replay(archive) => archive.frame().tick == archive.duration(),
+            Source::Local(_)
+                if self.feed.local.is_some() && self.feed.route == Perspective::Delayed =>
+            {
+                self.feed
+                    .screen
+                    .as_ref()
+                    .is_some_and(|f| f.phase == Phase::Finished)
+            }
             #[cfg(not(target_arch = "wasm32"))]
             Source::Host(host) => self.finished.is_some_and(|end| {
                 host.frame().tick >= end + net::SPECTATOR_DELAY + net::SNAPSHOT_INTERVAL
@@ -505,6 +571,8 @@ impl Play {
             if frame.tick + PREVIEW >= target {
                 self.feed.director.push_with_sound(frame, &[]);
                 self.feed.effects.observe(frame);
+            } else {
+                self.feed.director.index_recording(frame);
             }
             if frame.tick.is_multiple_of(8) && started.elapsed() >= SLICE {
                 break;
@@ -596,8 +664,11 @@ impl Play {
         if !self.ended() {
             match &mut self.source {
                 Source::Remote(link) => {
-                    link.poll(self.elapsed, |frame, sounds, id| {
-                        self.feed.observe(media, frame, sounds, id)
+                    link.poll(self.elapsed, |frame, sounds, id, view| {
+                        self.feed.observe(media, frame, sounds, id, view);
+                        if view == Perspective::Delayed {
+                            self.feed.director.set_delay(net::SPECTATOR_DELAY / HZ);
+                        }
                     })?;
                     self.feed.screen = link.view(self.elapsed);
                 }
@@ -622,6 +693,7 @@ impl Play {
         let mut command = self.feed.controls.pending();
         let ended = self.ended();
         if let Source::Remote(link) = &mut self.source {
+            link.link.client.follow(self.feed.preferred);
             if !ended && link.send(self.elapsed, command)? {
                 self.feed.controls.consume();
                 self.feed.screen = link.view(self.elapsed);
@@ -776,10 +848,10 @@ fn selected_camera_waits_until_the_spectator_delay_reveals_players() -> Result<(
     for player in &mut standby.players {
         player.visible = false;
     }
-    feed.observe(media, &standby, &[], None);
+    feed.observe(media, &standby, &[], None, Perspective::Delayed);
     assert_eq!(feed.camera, Some(2));
     live.tick += net::SPECTATOR_DELAY;
-    feed.observe(media, &live, &[], None);
+    feed.observe(media, &live, &[], None, Perspective::Delayed);
     assert_eq!(feed.camera, None);
     Ok(())
 }
@@ -807,7 +879,7 @@ fn observer_audio_replays_only_recorded_cues_and_discards_seeked_frames() -> Res
             bearing: 0,
             strength: 255,
         });
-        feed.observe(media, frame, sound.as_slice(), None);
+        feed.observe(media, frame, sound.as_slice(), None, Perspective::Delayed);
     };
     let mut original = Vec::new();
     for tick in 1..=4 * HZ {
