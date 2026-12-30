@@ -3,6 +3,7 @@ use super::{Actor, Command, Event, Frame, Mode, Phase, Point, Weapon, HZ, SOLO};
 use serde::{Deserialize, Serialize};
 
 mod bomb;
+pub mod economy;
 mod flags;
 mod radio;
 mod royale;
@@ -105,6 +106,7 @@ pub enum ObjectiveEvent {
 
 #[derive(Clone, Debug, Default)]
 pub struct Rules {
+    accounts: economy::Ledger,
     radio_held: u128,
 }
 
@@ -149,6 +151,7 @@ impl Rules {
             frame.limit = default_limit(frame.mode);
         }
         for player in &mut frame.players {
+            player.cash = 0;
             player.kills = 0;
             player.deaths = 0;
             player.score = 0;
@@ -168,7 +171,7 @@ impl Rules {
             Mode::BattleRoyale => royale::prepare(frame),
             _ => {}
         }
-        begin_round(frame);
+        begin_round(frame, &mut self.accounts);
     }
 
     pub fn before(&mut self, frame: &mut Frame, commands: &[Command]) {
@@ -180,7 +183,7 @@ impl Rules {
                     self.init(frame);
                 } else {
                     frame.round += 1;
-                    begin_round(frame);
+                    begin_round(frame, &mut self.accounts);
                 }
             }
             Phase::Warmup if frame.tick >= frame.phase_end => {
@@ -192,6 +195,9 @@ impl Rules {
         }
         vote::tick(frame, commands);
         radio::tick(frame, commands, &mut self.radio_held);
+        if economy::enabled(frame) {
+            self.accounts.shop(frame, commands);
+        }
         if frame.phase == Phase::Live {
             match frame.mode {
                 Mode::Competitive => bomb::use_action(frame, commands),
@@ -212,6 +218,9 @@ impl Rules {
             Mode::Tdm | Mode::Lives => {}
         }
         score_kills(frame);
+        if economy::enabled(frame) {
+            self.accounts.settle(frame);
+        }
         match frame.mode {
             Mode::Competitive => {}
             Mode::Ctf | Mode::Tdm => score_limit(frame),
@@ -220,7 +229,7 @@ impl Rules {
     }
 }
 
-fn begin_round(frame: &mut Frame) {
+fn begin_round(frame: &mut Frame, accounts: &mut economy::Ledger) {
     frame.objectives.radio.clear();
     frame.ordnance.clear();
     frame.smokes.clear();
@@ -228,12 +237,21 @@ fn begin_round(frame: &mut Frame) {
     frame.objectives.winner = None;
     frame.objectives.reason = None;
     if frame.mode == Mode::Competitive {
+        let attackers = u8::from(frame.round >= frame.limit && frame.limit > 1);
+        let freeze = if economy::enabled(frame) {
+            if frame.round == 1 || attackers != frame.objectives.bomb.attackers {
+                accounts.new_half(frame);
+            }
+            economy::BUY_TICKS
+        } else {
+            FREEZE_TIME
+        };
         frame.objectives.bomb = Bomb {
-            attackers: u8::from(frame.round >= frame.limit && frame.limit > 1),
+            attackers,
             ..Bomb::default()
         };
         frame.phase = Phase::Warmup;
-        frame.phase_end = frame.tick + FREEZE_TIME;
+        frame.phase_end = frame.tick + freeze;
     } else {
         frame.phase = Phase::Live;
         frame.phase_end = match frame.mode {

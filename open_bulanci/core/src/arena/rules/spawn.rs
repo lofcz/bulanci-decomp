@@ -3,6 +3,7 @@ use super::*;
 
 pub(super) fn start(frame: &mut Frame) {
     let map = frame.map();
+    let economy = economy::enabled(frame);
     let mut drops = if frame.mode.team_play() {
         Vec::new()
     } else {
@@ -13,9 +14,9 @@ pub(super) fn start(frame: &mut Frame) {
         drops.swap(end, rng.below(end + 1));
     }
     for p in &mut frame.players {
-        p.hp = 0;
         p.respawn_at = 0;
         if !p.connected || p.kicked {
+            p.hp = 0;
             continue;
         }
         let side = p.team ^ frame.objectives.bomb.attackers;
@@ -28,7 +29,11 @@ pub(super) fn start(frame: &mut Frame) {
                 .copied()
                 .unwrap_or(map.drops[slot])
         };
-        p.spawn(pos, frame.tick);
+        if economy {
+            economy::spawn(p, pos, frame.tick);
+        } else {
+            p.spawn(pos, frame.tick);
+        }
         if frame.mode == Mode::Competitive {
             p.lives = 1;
         }
