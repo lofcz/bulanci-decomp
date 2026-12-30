@@ -32,6 +32,8 @@ fn retail_animation_timing_and_palette() -> Result<()> {
     assert_eq!(assets.frame_at(0x100c6, 47), 1);
     assert_eq!(assets.frame_at(0x100c6, 377), 7);
     assert_eq!(assets.frame_at(0x100c6, 378), 0);
+    assert_eq!(assets.frame_once(0x100c6, 378), 7);
+    assert_eq!(assets.frame_once(0x100c6, u32::MAX), 7);
     let sprite = assets.sprite(0x100c6).unwrap();
     assert_eq!(sprite.frames[0].anchor, Some((28, 49)));
     let green = sprite.rgba(0, Some(0), None)?;
@@ -60,9 +62,10 @@ fn supplied_levels_decode_independently() -> Result<()> {
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("eap"))
         {
-            let assets = RetailAssets::load(&path)?;
+            let bytes = std::fs::read(&path)?;
+            let assets = RetailAssets::from_bytes(&bytes)?;
             check_images(&assets).with_context(|| format!("checking {}", path.display()))?;
-            assert!(assets.ids().any(|id| assets.class(id) == Some(2026)));
+            assert_eq!(assets.level_source()?, LevelSource::from_eap(&bytes)?);
         }
     }
     Ok(())

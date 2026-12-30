@@ -218,7 +218,14 @@ pub fn draw(
         }
     }
     for shot in world.bullets.iter().filter(|b| b.is_active) {
-        scene.object(shot.kind.track(shot.facing_dir), 0, shot.pos, 15);
+        if let Some(sprite) = shot.sprite {
+            let pack = owner(assets, level_pack, sprite.resource);
+            if let Some(texture) = pack.texture(sprite.resource, 0) {
+                scene.image(&texture, shot.pos, shot.pos.y + sprite.height + 15);
+            }
+        } else {
+            scene.object(shot.kind.track(shot.facing_dir), 0, shot.pos, 15);
+        }
     }
     for blast in &world.explosions {
         scene.object(blast.track, blast.frame as usize, blast.pos, 0);

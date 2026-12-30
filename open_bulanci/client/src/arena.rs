@@ -1,4 +1,3 @@
-mod archive;
 mod hud;
 mod playfield;
 mod sprite;
@@ -7,8 +6,8 @@ mod tests;
 
 use crate::gfx::Texture;
 use anyhow::{Context, Result};
-use archive::Archive;
-use bulanci_core::levels::LevelAssets;
+use bulanci_core::eap::Archive;
+use bulanci_core::levels::{LevelAssets, LevelSource};
 use sprite::{Palette, Sprite};
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
@@ -67,7 +66,7 @@ impl RetailAssets {
     }
 
     pub fn class(&self, id: u32) -> Option<u32> {
-        self.archive.get(id).map(|(class, _)| class)
+        self.archive.class(id)
     }
 
     pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
@@ -75,16 +74,11 @@ impl RetailAssets {
     }
 
     pub fn level_assets(&self) -> Result<LevelAssets> {
-        let mut assets = LevelAssets::new();
-        for id in self.ids() {
-            let (class, raw) = self.archive.get(id).unwrap();
-            if let Some(asset) = sprite::metadata(class, raw)
-                .with_context(|| format!("reading level asset {id:#x}"))?
-            {
-                assets.insert(id, asset);
-            }
-        }
-        Ok(assets)
+        self.archive.level_assets()
+    }
+
+    pub fn level_source(&self) -> Result<LevelSource> {
+        self.archive.level_source()
     }
 
     fn sprite(&self, id: u32) -> Option<&Sprite> {
@@ -104,11 +98,22 @@ impl RetailAssets {
     }
 
     pub fn frame_at(&self, id: u32, elapsed_ms: u32) -> usize {
+        self.animation_frame(id, elapsed_ms, true)
+    }
+
+    pub fn frame_once(&self, id: u32, elapsed_ms: u32) -> usize {
+        self.animation_frame(id, elapsed_ms, false)
+    }
+
+    fn animation_frame(&self, id: u32, elapsed_ms: u32, repeating: bool) -> usize {
         let Some(track) = self.sprite(id) else {
             return 0;
         };
         if track.duration == 0 {
             return 0;
+        }
+        if !repeating && elapsed_ms >= track.duration {
+            return track.frames.len() - 1;
         }
         let elapsed = (elapsed_ms % track.duration) as u64;
         (((elapsed + 1) * track.frames.len() as u64 - 1) / track.duration as u64) as usize

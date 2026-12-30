@@ -1,12 +1,9 @@
-use super::archive::Reader;
 use anyhow::{bail, ensure, Context, Result};
-use bulanci_core::levels::{LevelAsset, LevelFrame};
+use bulanci_core::eap::{
+    image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG},
+    Reader,
+};
 
-pub(super) const FLX: u32 = 52;
-pub(super) const BITMAP: u32 = 28;
-pub(super) const FONT: u32 = 54;
-pub(super) const JPEG: u32 = 21;
-pub(super) const BMP: u32 = 22;
 pub(super) type Palette = [[u8; 3]; 256];
 
 pub fn player_color(id: u8) -> [u8; 3] {
@@ -60,16 +57,6 @@ fn tinted(base: &Palette, tint: u8) -> Palette {
         palette[pivot + step] = color.map(|c| c - (step * c as usize / 24) as u8);
     }
     palette
-}
-
-fn dimensions(reader: &mut Reader<'_>) -> Result<(usize, usize)> {
-    let width = reader.dword()? as usize;
-    let height = reader.dword()? as usize;
-    ensure!(
-        (1..=8192).contains(&width) && (1..=8192).contains(&height) && width * height <= 16_777_216,
-        "invalid sprite dimensions {width}x{height}"
-    );
-    Ok((width, height))
 }
 
 #[derive(Clone)]
@@ -226,50 +213,6 @@ fn decode_bitmap(raw: &[u8], base: &Palette) -> Result<Sprite> {
     ))
 }
 
-struct Flx<'a> {
-    width: usize,
-    height: usize,
-    count: usize,
-    duration: u32,
-    key: u32,
-    reader: Reader<'a>,
-}
-
-impl<'a> Flx<'a> {
-    fn open(raw: &'a [u8]) -> Result<Self> {
-        let mut header = Reader(raw);
-        let size = header.dword()? as usize;
-        ensure!((36..=raw.len()).contains(&size), "invalid FLX length");
-        header.take(8)?;
-        let key = header.dword()?;
-        let (width, height) = dimensions(&mut header)?;
-        ensure!(header.dword()? == 3, "unsupported FLX pixel format");
-        let duration = header.dword()?;
-        let count = header.dword()? as usize;
-        ensure!(
-            count > 0 && count <= 65536 && width * height <= 64 * 1024 * 1024 / count,
-            "invalid FLX frame count"
-        );
-        Ok(Self {
-            width,
-            height,
-            count,
-            duration,
-            key,
-            reader: Reader(&raw[36..size]),
-        })
-    }
-
-    fn next(&mut self, mut visit: impl FnMut(u8, Reader<'_>) -> Result<()>) -> Result<()> {
-        let (chunks, mut frame) = self.reader.chunk()?;
-        for _ in 0..chunks {
-            let (opcode, data) = frame.chunk()?;
-            visit(opcode, data)?;
-        }
-        Ok(())
-    }
-}
-
 fn runs(mut r: Reader<'_>, plane: &mut [u8], delta: bool) -> Result<()> {
     let mut cursor = 0;
     while !r.0.is_empty() {
@@ -317,10 +260,6 @@ fn palette_ranges(mut data: Reader<'_>, palette: &mut Palette) -> Result<()> {
     Ok(())
 }
 
-fn point(r: &mut Reader<'_>) -> Result<(i32, i32)> {
-    Ok((r.word()? as i16 as i32, r.word()? as i16 as i32))
-}
-
 fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
     let mut track = Flx::open(raw)?;
     let area = track.width * track.height;
@@ -360,45 +299,4 @@ fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
         duration: track.duration,
         color_key: track.key,
     })
-}
-
-pub(super) fn metadata(class: u32, raw: &[u8]) -> Result<Option<LevelAsset>> {
-    let mut frames = Vec::new();
-    let (width, height) = match class {
-        FLX => {
-            let mut track = Flx::open(raw)?;
-            let frame_time =
-                move |i: usize| (i as u64 * track.duration as u64 / track.count as u64) as u32;
-            for i in 0..track.count {
-                let mut frame = LevelFrame {
-                    duration_ms: frame_time(i + 1) - frame_time(i),
-                    markers: Vec::new(),
-                    offset: (0, 0),
-                };
-                track.next(|opcode, mut data| {
-                    match opcode {
-                        10 => frame.offset = point(&mut data)?,
-                        12 => frame.markers.push(data.word()?),
-                        _ => {}
-                    }
-                    Ok(())
-                })?;
-                frames.push(frame);
-            }
-            (track.width, track.height)
-        }
-        BITMAP | FONT => dimensions(&mut Reader(raw))?,
-        BMP | JPEG => {
-            let (w, h) = image::io::Reader::new(std::io::Cursor::new(raw))
-                .with_guessed_format()?
-                .into_dimensions()?;
-            (w as usize, h as usize)
-        }
-        _ => return Ok(None),
-    };
-    Ok(Some(LevelAsset {
-        width: width as i32,
-        height: height as i32,
-        frames,
-    }))
 }

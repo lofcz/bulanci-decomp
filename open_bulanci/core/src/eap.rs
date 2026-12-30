@@ -1,0 +1,293 @@
+use crate::levels::{LevelAssets, LevelSource};
+use anyhow::{ensure, Context, Result};
+use blake2::{Blake2s256, Digest};
+use flate2::read::ZlibDecoder;
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::ops::Range;
+use std::sync::OnceLock;
+
+pub mod image;
+
+const CHUNK_SIZE: usize = 32768;
+const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
+
+#[derive(Clone, Copy)]
+pub struct Reader<'a>(pub &'a [u8]);
+
+impl<'a> Reader<'a> {
+    pub fn take(&mut self, n: usize) -> Result<&'a [u8]> {
+        ensure!(n <= self.0.len(), "truncated resource");
+        let (data, rest) = self.0.split_at(n);
+        self.0 = rest;
+        Ok(data)
+    }
+
+    pub fn byte(&mut self) -> Result<u8> {
+        Ok(self.take(1)?[0])
+    }
+
+    pub fn word(&mut self) -> Result<u16> {
+        Ok(u16::from_le_bytes(self.take(2)?.try_into().unwrap()))
+    }
+
+    pub fn dword(&mut self) -> Result<u32> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+    }
+
+    fn offset(&mut self) -> Result<usize> {
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()).try_into()?)
+    }
+
+    pub fn chunk(&mut self) -> Result<(u8, Reader<'a>)> {
+        let size = self.dword()? as usize;
+        ensure!(size >= 5, "invalid FLX chunk length");
+        Ok((self.byte()?, Reader(self.take(size - 5)?)))
+    }
+}
+
+fn overlay_offset(bytes: &[u8]) -> Result<usize> {
+    if bytes.starts_with(b"GZIP") {
+        return Ok(0);
+    }
+    ensure!(
+        bytes.starts_with(b"MZ"),
+        "expected a game executable or an EAP"
+    );
+    let mut image = Reader(bytes);
+    image.take(0x3c)?;
+    let pe = image.dword()? as usize;
+    let mut headers = Reader(bytes.get(pe..).context("invalid PE offset")?);
+    ensure!(headers.take(4)? == b"PE\0\0", "invalid PE signature");
+    headers.take(2)?;
+    let sections = headers.word()?;
+    headers.take(12)?;
+    let optional = headers.word()?;
+    headers.take(optional as usize + 2)?;
+    let mut end = 0;
+    for _ in 0..sections {
+        let mut section = Reader(headers.take(40)?);
+        section.take(16)?;
+        let size = section.dword()? as usize;
+        let start = section.dword()? as usize;
+        end = end.max(start.checked_add(size).context("invalid PE section")?);
+    }
+    ensure!(end <= bytes.len(), "missing game overlay");
+    Ok(end)
+}
+
+fn inflate(chunk: &[u8], expected: usize, output: &mut Vec<u8>) -> Result<()> {
+    let count = ZlibDecoder::new(chunk)
+        .take(expected as u64 + 1)
+        .read_to_end(output)?;
+    ensure!(count == expected, "invalid compressed block length");
+    Ok(())
+}
+
+struct Blocks {
+    bytes: Vec<u8>,
+    positions: Vec<usize>,
+    size: usize,
+}
+
+impl Blocks {
+    fn open(bytes: &[u8]) -> Result<Self> {
+        let mut header = Reader(bytes);
+        ensure!(header.take(4)? == b"GZIP", "missing GZIP directory");
+        let directory = header.offset()?;
+        let mut index = Reader(bytes.get(directory..).context("invalid block directory")?);
+        let total = index.offset()?;
+        ensure!((8..=MAX_ARCHIVE).contains(&total), "invalid EAP size");
+        let chunks = total.div_ceil(CHUNK_SIZE);
+        let index_size = index.dword()? as usize;
+        let mut table = Vec::new();
+        inflate(index.take(index_size)?, (chunks + 1) * 8, &mut table)?;
+        let mut entries = Reader(&table);
+        let mut positions = Vec::with_capacity(chunks + 1);
+        for _ in 0..=chunks {
+            positions.push(entries.offset()?);
+        }
+        ensure!(
+            positions[0] == 12
+                && positions[chunks] == directory
+                && positions.windows(2).all(|p| p[0] < p[1]),
+            "invalid EAP block directory"
+        );
+        Ok(Self {
+            bytes: bytes.to_vec(),
+            positions,
+            size: total,
+        })
+    }
+
+    fn read(&self, range: Range<usize>) -> Result<Vec<u8>> {
+        ensure!(
+            range.start <= range.end && range.end <= self.size,
+            "invalid EAP range"
+        );
+        let mut output = Vec::with_capacity(range.len());
+        let mut scratch = Vec::new();
+        for index in range.start / CHUNK_SIZE..range.end.div_ceil(CHUNK_SIZE) {
+            let at = index * CHUNK_SIZE;
+            let block = &self.bytes[self.positions[index]..self.positions[index + 1]];
+            let size = CHUNK_SIZE.min(self.size - at);
+            let start = range.start.saturating_sub(at);
+            let end = size.min(range.end - at);
+            if block.len() == size {
+                output.extend_from_slice(&block[start..end]);
+            } else if start == 0 && end == size {
+                inflate(block, size, &mut output)?;
+            } else {
+                scratch.clear();
+                inflate(block, size, &mut scratch)?;
+                output.extend_from_slice(&scratch[start..end]);
+            }
+        }
+        Ok(output)
+    }
+}
+
+struct Entry {
+    class: u32,
+    range: Range<usize>,
+    bytes: OnceLock<Option<Vec<u8>>>,
+}
+
+pub struct Archive {
+    blocks: Blocks,
+    entries: BTreeMap<u32, Entry>,
+}
+
+impl Archive {
+    pub fn parse(image: &[u8]) -> Result<(Self, &[u8])> {
+        let offset = overlay_offset(image)?;
+        let blocks = Blocks::open(&image[offset..])?;
+        let header = blocks.read(0..8)?;
+        let count = Reader(&header).dword()? as usize;
+        ensure!(
+            count <= 65536 && count <= (blocks.size - 8) / 24,
+            "invalid EAP entry count"
+        );
+        let data_start = 8 + count * 24;
+        let table = blocks.read(8..data_start)?;
+        let mut reader = Reader(&table);
+        let mut entries = BTreeMap::new();
+        let mut total_size = 0;
+        for _ in 0..count {
+            ensure!(reader.dword()? == 90, "missing stream resource header");
+            let id = reader.dword()?;
+            let class = reader.dword()?;
+            let position = reader.offset()?;
+            let size = reader.dword()? as usize;
+            ensure!(
+                position <= blocks.size - data_start,
+                "invalid offset for resource {id:#x}"
+            );
+            let start = data_start + position;
+            ensure!(
+                size <= MAX_ARCHIVE && size + 4 <= blocks.size - start,
+                "invalid size for resource {id:#x}"
+            );
+            total_size += size + 4;
+            ensure!(total_size <= MAX_ARCHIVE, "excessive EAP resource sizes");
+            entries.insert(
+                id,
+                Entry {
+                    class,
+                    range: start..start + size + 4,
+                    bytes: OnceLock::new(),
+                },
+            );
+        }
+        Ok((Self { blocks, entries }, &image[..offset]))
+    }
+
+    pub fn get(&self, id: u32) -> Option<(u32, &[u8])> {
+        let entry = self.entries.get(&id)?;
+        let bytes = entry
+            .bytes
+            .get_or_init(|| {
+                let data = self.blocks.read(entry.range.clone()).ok()?;
+                (data[..4] == entry.class.to_le_bytes()).then_some(data)
+            })
+            .as_ref()?;
+        Some((entry.class, &bytes[4..]))
+    }
+
+    pub fn class(&self, id: u32) -> Option<u32> {
+        self.entries.get(&id).map(|entry| entry.class)
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.entries.keys().copied()
+    }
+
+    pub fn level_assets(&self) -> Result<LevelAssets> {
+        let mut assets = LevelAssets::new();
+        for (&id, entry) in &self.entries {
+            if !image::is_image(entry.class) {
+                continue;
+            }
+            let (class, raw) = self
+                .get(id)
+                .with_context(|| format!("reading level image {id:#x}"))?;
+            if let Some(asset) = image::metadata(class, raw)
+                .with_context(|| format!("reading level asset {id:#x}"))?
+            {
+                assets.insert(id, asset);
+            }
+        }
+        Ok(assets)
+    }
+
+    pub fn level_source(&self) -> Result<LevelSource> {
+        let id = self
+            .ids()
+            .find(|&id| self.class(id) == Some(2026))
+            .context("missing EAP level script")?;
+        let (_, script) = self.get(id).context("invalid EAP level script")?;
+        LevelSource::community(map_key(&self.blocks.bytes), script, self.level_assets()?)
+    }
+}
+
+pub fn map_key(bytes: &[u8]) -> u32 {
+    let digest = Blake2s256::digest(bytes);
+    u32::from_le_bytes(digest[..4].try_into().unwrap()) | 0x80000000
+}
+
+impl LevelSource {
+    pub fn from_eap(bytes: &[u8]) -> Result<Self> {
+        let (archive, _) = Archive::parse(bytes)?;
+        archive.level_source()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn corrupt_audio_does_not_prevent_hosting_a_level() -> Result<()> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/myLevel.eap");
+        let mut bytes = std::fs::read(path)?;
+        let (original, _) = Archive::parse(&bytes)?;
+        let source = original.level_source()?;
+        assert_eq!(source.map_key(), 0xd9d1ee1b);
+        let (&id, audio) = original
+            .entries
+            .iter()
+            .find(|(_, e)| e.class == 48)
+            .unwrap();
+        assert!(audio.bytes.get().is_none());
+        let block = audio.range.start.div_ceil(CHUNK_SIZE);
+        assert!((block + 1) * CHUNK_SIZE <= audio.range.end);
+        bytes[original.blocks.positions[block + 1] - 1] ^= 1;
+        let (damaged, _) = Archive::parse(&bytes)?;
+        assert!(damaged.get(id).is_none());
+        assert_eq!(damaged.level_assets()?, original.level_assets()?);
+        let other = LevelSource::from_eap(&bytes)?;
+        assert_ne!(other.map_key(), source.map_key());
+        assert_eq!(other.map_key(), map_key(&bytes));
+        Ok(())
+    }
+}
