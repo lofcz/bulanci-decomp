@@ -281,12 +281,12 @@ impl<'a> Host<'a> {
                 0
             }
             "set_insert_mode" => {
-                let layer = int(0)?;
-                if !(0..=2).contains(&layer) {
+                let layer = int(0)? as u8;
+                if layer > 2 {
                     return Err(invalid("invalid layer"));
                 }
-                self.state.layer = layer as u8;
-                layer
+                self.state.layer = layer;
+                i32::from(layer)
             }
             "create_image" | "create_anim" | "create_mine" | "create_obstacle" => {
                 let index = self.state.views.len();

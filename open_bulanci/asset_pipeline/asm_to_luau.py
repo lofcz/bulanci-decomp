@@ -1401,6 +1401,26 @@ def _common_return(bodies):
     return result if all(body and body[-1] == result for body in bodies) else None
 
 
+def _branch_tests(cfg, pred, off):
+    term = cfg.blocks[off].term
+    hit, miss = term[4:]
+    for shared, pending in ((hit, miss), (miss, hit)):
+        tests = [(term[1:4], shared == miss)]
+        previous = off
+        while pending != shared and pending != cfg.entry and pred[pending] == {previous}:
+            block = cfg.blocks[pending]
+            if block.stmts or block.term[0] != "if":
+                break
+            yes, no = block.term[4:]
+            if yes == no or shared not in (yes, no):
+                break
+            tests.append((block.term[1:4], no == shared))
+            previous, pending = pending, yes if no == shared else no
+        if len(tests) > 1:
+            return tests, shared, pending
+    return [(term[1:4], False)], hit, miss
+
+
 def _needs_dispatch(blocks, succ, dom, loops):
     for loop in loops.values():
         exits = {s for n in loop for s in succ[n] if s not in loop and not _is_return_block(blocks[s])}
@@ -1472,6 +1492,7 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
     if _needs_dispatch(blocks, succ, dom, loops):
         return _dispatch_loop(cfg, em, fnem, stmts)
 
+    pred = _preds(succ)
     pidom = _post_idoms(succ)
     loop_headers = set(loops)
     loop_joins = {}
@@ -1513,14 +1534,27 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                 off = t[1]
                 continue
             if kind == "if":
-                _, opname, a, b, tgt, nxt = t
-                then_off, else_off = tgt, nxt
+                if loopctx is None:
+                    tests, then_off, else_off = _branch_tests(cfg, pred, off)
+                else:
+                    tests, then_off, else_off = [(t[1:4], False)], t[4], t[5]
+
+                def guard(invert=False):
+                    terms = [em.cond(*test, fnem, invert=negate != invert) for test, negate in tests]
+                    operator = "and" if invert else "or"
+                    line = "if " + f" {operator} ".join(terms) + " then"
+                    if len(line) <= 100 or len(terms) == 1:
+                        return [line]
+                    lines = ["if " + terms[0]] + [f"    {operator} {term}" for term in terms[1:]]
+                    lines[-1] += " then"
+                    return lines
+
                 joinp = continuation(off, loopctx)
                 then_lines, then_fell = emit_region(then_off, joinp, loopctx)
                 else_lines, else_fell = emit_region(else_off, joinp, loopctx)
                 result = _common_return([then_lines, else_lines])
                 if result and len(then_lines) > 1 and len(else_lines) > 1:
-                    lines.append(f"if {em.cond(opname, a, b, fnem)} then")
+                    lines += guard()
                     lines += _indent(then_lines[:-1])
                     lines.append("else")
                     lines += _indent(else_lines[:-1])
@@ -1529,27 +1563,31 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                 # Guard idiom: a branch that always exits (return/break/continue)
                 # need not nest the other; continue inline.
                 if not then_fell and joinp is None and else_lines:
-                    lines.append(f"if {em.cond(opname, a, b, fnem)} then")
+                    lines += guard()
                     lines += _indent(then_lines)
                     lines.append("end")
+                    if stop is None:
+                        return lines + else_lines, else_fell
                     off = else_off
                     continue
                 if not else_fell and joinp is None and then_lines:
-                    lines.append(f"if {em.cond(opname, a, b, fnem, invert=True)} then")
+                    lines += guard(invert=True)
                     lines += _indent(else_lines)
                     lines.append("end")
+                    if stop is None:
+                        return lines + then_lines, then_fell
                     off = then_off
                     continue
                 if not else_lines:
-                    lines.append(f"if {em.cond(opname, a, b, fnem)} then")
+                    lines += guard()
                     lines += _indent(then_lines)
                     lines.append("end")
                 elif not then_lines:
-                    lines.append(f"if {em.cond(opname, a, b, fnem, invert=True)} then")
+                    lines += guard(invert=True)
                     lines += _indent(else_lines)
                     lines.append("end")
                 else:
-                    lines.append(f"if {em.cond(opname, a, b, fnem)} then")
+                    lines += guard()
                     lines += _indent(then_lines)
                     lines.append("else")
                     lines += _indent(else_lines)

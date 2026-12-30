@@ -62,6 +62,41 @@ fn @ 0x0020  ; rewind(frame)
         self.assertIn("function rewind(frame)", output)
         self.assertIn("return advance(frame)", output)
 
+    def test_short_circuit_paths_share_the_action_and_keep_effect_order(self):
+        source = """
+fn export#9 @ 0x0:
+    @0x1 IfEqual(IsServer(), IntConst(0), 0x4)
+    @0x2 IfEqual(StrmRead(GetLocalVar(0), IntConst(1)), IntConst(0), 0x5)
+    @0x4 ResumeTimer(IntConst(1))
+    @0x5 Return(IntConst(0))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("if engine.is_server() == 0 or engine.strm_read(stream, 1) ~= 0 then", output)
+        self.assertEqual(output.count("engine.resume_timer("), 1)
+        self.assertEqual(output.count("engine.strm_read("), 1)
+        source = source.replace("0x4)", "0x5)")
+        output = compiler.transpile_asm(source)
+        self.assertIn("if engine.is_server() ~= 0 and engine.strm_read(stream, 1) ~= 0 then", output)
+        self.assertEqual(output.count("engine.strm_read("), 1)
+
+    def test_short_circuit_conditions_stop_at_intervening_statements(self):
+        output = compiler.transpile_asm("""
+fn export#6 @ 0x0:
+    @0x1 IfNotEqual(Rand(IntConst(0), IntConst(2)), IntConst(0), 0x7)
+    @0x2 IfLess(GetGlobalVar(6), IntConst(2), 0x7)
+    @0x3 IfEqual(IsServer(), IntConst(0), 0x7)
+    @0x4 SuspendTimer(GetLocalVar(0))
+    @0x5 IfEqual(IsNet(), IntConst(0), 0x7)
+    @0x6 ResumeTimer(GetLocalVar(0))
+    @0x7 Return(IntConst(0))
+""")
+        self.assertIn(
+            "if engine.rand(0, 2) == 0 and engine.get_global(6) >= 2 and engine.is_server() ~= 0 then",
+            output,
+        )
+        self.assertEqual(output.count("engine.rand("), 1)
+        self.assertLess(output.index("engine.suspend_timer"), output.index("engine.is_net()"))
+
     def test_grouped_cases_read_the_selector_once_and_share_only_constant_returns(self):
         source = """
 fn export#9 @ 0x0000:

@@ -68,6 +68,11 @@ function engine.get_slot(slot)
     return slots[slot % 256] or 0
 end
 
+function engine.set_insert_mode(layer)
+    record("set_insert_mode", layer)
+    return layer % 256
+end
+
 function engine.insert_view(view)
     record("insert_view", view)
     inserted[view] = true
@@ -185,7 +190,7 @@ bind("create_image create_obstacle strm_create_mem new_collection get_resource c
 bind("load_preface set_music insert_bulanci insert_vampires insert_opponent " ..
      "define_simple_trace_area strm_destroy play_slot_sound fire_shot fire_shot_ex",
      function() return 0 end)
-bind("set_insert_mode set_order_axis set_obstacle_bounds enable_fire_through " ..
+bind("set_order_axis set_obstacle_bounds enable_fire_through " ..
      "hide_view show_view set_position set_anim pause_anim play_anim set_anim_stop_frame " ..
      "set_timer_delay suspend_timer resume_timer set_comm_strm collection_insert",
      function(value) return value end)

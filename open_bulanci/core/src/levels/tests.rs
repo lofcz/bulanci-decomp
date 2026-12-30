@@ -367,6 +367,30 @@ fn snapshots_distinguish_source_opacity_from_a_script_override() -> Result<()> {
 }
 
 #[test]
+fn insert_mode_returns_and_places_views_in_the_low_byte_layer() -> Result<()> {
+    let script = r#"
+        function Place(layer)
+            local selected = engine.set_insert_mode(layer)
+            engine.insert_view(engine.create_obstacle(10, 20, 15, 25))
+            return selected
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    for (input, expected) in [(0x100, 0), (0x201, 1), (-254, 2)] {
+        let selected = runtime.call(&mut state, &mut sim, "Place", &[input])?;
+        assert_eq!(selected, expected);
+        assert_eq!(state.views.last().unwrap().layer, expected as u8);
+    }
+    assert!(runtime
+        .call(&mut state, &mut sim, "Place", &[0x103])
+        .is_err());
+    assert_eq!(state.layer, 2);
+    assert_eq!(state.views.len(), 3);
+    state.validate()
+}
+
+#[test]
 fn shared_shot_and_blast_targets_use_opposite_ends_of_the_scene_order() -> Result<()> {
     let script = r#"
         function Cover(layer, depth, transparent)
