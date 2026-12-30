@@ -80,11 +80,9 @@ CButton::~CButton() {}
 CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId, bool isDefault, int sound,
                  const uint* imageResources) {
     IDSStorage* catalog = dsApp->resources;
-    const uint* ids = imageResources;
-    if (!ids)
-        ids = defaultImageKeys;
+    const uint* imageKeys = imageResources ? imageResources : defaultImageKeys;
     for (int i = 0; i < ImageCount; ++i)
-        images[i].AssignResource(catalog->GetResource(ids[i], 0));
+        images[i].AssignResource(catalog->GetResource(imageKeys[i], NULL));
     font.Reset(catalog->GetResourceAs<CDSFont>(GameResource::ButtonFont));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;

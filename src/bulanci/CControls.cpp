@@ -91,12 +91,11 @@ void CWindow::Render() {
 }
 
 void CButton::Render() {
-    int color = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
-    if (color != ControlColor::FocusTint) {
-        images[NormalImage]->opacity = uchar(color);
-        images[HoverImage]->opacity = uchar(color);
-        images[PressedImage]->opacity = uchar(color);
-        style.color = color;
+    const uint tint = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
+    if (tint != ControlColor::FocusTint) {
+        for (int i = 0; i < ImageCount; ++i)
+            images[i]->opacity = static_cast<uchar>(tint);
+        style.color = tint;
     }
 
     ImageState state = NormalImage;
@@ -114,10 +113,9 @@ void CButton::Render() {
     }
     font->LayOutAndRender(CStaticText::DisplayText(label), &area, surface, style);
 
-    if (color != ControlColor::FocusTint) {
-        images[NormalImage]->opacity = ControlColor::Opaque;
-        images[HoverImage]->opacity = ControlColor::Opaque;
-        images[PressedImage]->opacity = ControlColor::Opaque;
+    if (tint != ControlColor::FocusTint) {
+        for (int i = 0; i < ImageCount; ++i)
+            images[i]->opacity = ControlColor::Opaque;
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
