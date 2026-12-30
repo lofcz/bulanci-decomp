@@ -705,7 +705,27 @@ struct Rendezvous {
     refresh: Instant,
     sequence: u64,
     relay_only: bool,
+    stalled: Option<(u32, u64)>,
+    relay_until: Option<Instant>,
     upload: Option<Vec<u8>>,
+}
+
+impl Rendezvous {
+    fn prefer_relay(&self, now: Instant) -> bool {
+        self.relay_only || self.relay_until.is_some_and(|until| now < until)
+    }
+
+    fn retry_frames(&mut self, now: Instant, link: &Link, through: u64) {
+        if self.prefer_relay(now) || link.route(now) != Route::Direct {
+            return;
+        }
+        let progress = (link.round, through);
+        if self.stalled.replace(progress) == Some(progress) {
+            self.stalled = None;
+            self.relay_until = Some(now + LEASE_REFRESH);
+            self.refresh = now;
+        }
+    }
 }
 
 struct Incoming {
@@ -1096,6 +1116,8 @@ impl NetworkClient {
             refresh: now,
             sequence: 0,
             relay_only: true,
+            stalled: None,
+            relay_until: None,
             upload: Some(upload),
         });
         client.drive(now)?;
@@ -1122,6 +1144,8 @@ impl NetworkClient {
                 refresh: now,
                 sequence: 0,
                 relay_only,
+                stalled: None,
+                relay_until: None,
                 upload: None,
             });
         } else {
@@ -1682,6 +1706,7 @@ impl NetworkClient {
         self.next_send = now;
         self.latency.pending.clear();
         if let Some(broker) = &mut self.rendezvous {
+            broker.stalled = None;
             broker.refresh = now;
         }
     }
@@ -1730,6 +1755,16 @@ impl NetworkClient {
         let frames = &self.frames;
         self.frame_retries
             .retain(|tick, _| *tick > through && !frames.contains_key(tick));
+        if self.frame_retries.len() >= MAX_FRAME_GAP as usize
+            && self
+                .frame_retries
+                .get(&(through + 1))
+                .is_some_and(|&due| now >= due)
+        {
+            if let (Some(broker), Some(link)) = (&mut self.rendezvous, &self.link) {
+                broker.retry_frames(now, link, through);
+            }
+        }
         let transit = self.latency.worst_rtt_ms() + self.latency.jitter_ms;
         let retry = now + RETRY.max(Duration::from_millis(u64::from(transit)));
         if self.high_water - through > HISTORY_TICKS as u64 {
@@ -1776,8 +1811,11 @@ impl NetworkClient {
         }
         if let Some(broker) = &mut self.rendezvous {
             if now >= broker.refresh {
+                let relay_only = broker.prefer_relay(now);
+                let switching =
+                    relay_only && self.link.as_ref().is_some_and(|link| link.peer.is_some());
                 broker.refresh = now
-                    + if self.link.is_some() && !self.recovering {
+                    + if self.link.is_some() && !self.recovering && !switching {
                         LEASE_REFRESH
                     } else {
                         RETRY
@@ -1794,7 +1832,7 @@ impl NetworkClient {
                             room: broker.room.clone(),
                             key: broker.key,
                             ticket: link.ticket,
-                            relay_only: broker.relay_only,
+                            relay_only,
                             sequence: broker.sequence,
                         }
                     }
@@ -2302,9 +2340,15 @@ impl NetworkClient {
                         return Ok(());
                     }
                     Packet::Offer { key, ticket, peer } if key == broker.key => {
+                        if peer.is_some() && self.link.is_some() && broker.prefer_relay(now) {
+                            return Ok(());
+                        }
+                        let peer = peer.filter(|_| !broker.relay_only);
                         if let Some(link) = &mut self.link {
                             if link.ticket == ticket && link.peer != peer {
                                 link.update_peer(peer);
+                                self.frame_retries.clear();
+                                broker.stalled = None;
                                 broker.refresh = now;
                                 self.next_send = now;
                                 self.retry_inputs = now;
@@ -3453,6 +3497,70 @@ fn expired_reservations_end_relay_recovery_without_dropping_direct_peers() {
     assert!(
         matches!(events.as_slice(), [NetworkEvent::Disconnected(reason)] if reason == "Your reservation expired")
     );
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn frame_retries_respect_round_trip_progress_and_explicit_relay_policy() -> io::Result<()> {
+    let broker = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let addr = broker.local_addr()?;
+    let direct = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let peer = direct.local_addr()?;
+    let mut guest = NetworkClient::broker_join(addr, "room", "Guest")?;
+    let ticket = random_token()?;
+    let start = Instant::now();
+    let mut link = Link::new(ticket, Some(peer), Some(addr), start);
+    let (
+        _,
+        Packet::Direct {
+            message: Message::Probe(id),
+            ..
+        },
+    ) = link.probe(start).unwrap()
+    else {
+        unreachable!()
+    };
+    link.observe(start, &Message::ProbeAck(id), false);
+    guest.link = Some(link);
+    guest.playing = true;
+    guest.high_water = MAX_FRAME_GAP;
+    guest.latency.samples.push_back(400);
+    let rtt = Duration::from_millis(400);
+    let report = |guest: &mut NetworkClient, now| -> io::Result<bool> {
+        guest.report_progress(now)?;
+        guest.report_progress(now)?;
+        Ok(guest.rendezvous.as_ref().unwrap().prefer_relay(now))
+    };
+    assert!(!report(&mut guest, start)?);
+    assert!(!report(&mut guest, start + RETRY)?);
+    assert!(!report(&mut guest, start + rtt)?);
+    guest.through += 1;
+    guest.high_water += 1;
+    assert!(!report(&mut guest, start + rtt + RETRY)?);
+    assert!(!report(&mut guest, start + rtt * 2)?);
+    let switched = start + rtt * 3;
+    assert!(report(&mut guest, switched)?);
+    let offer = |client: &mut NetworkClient, at, peer| {
+        let key = client.rendezvous.as_ref().unwrap().key;
+        client.receive_packet(
+            Packet::Offer { key, ticket, peer },
+            addr,
+            at,
+            &mut Vec::new(),
+        )
+    };
+    offer(&mut guest, switched, Some(peer))?;
+    assert_eq!(guest.link.as_ref().unwrap().peer, Some(peer));
+    offer(&mut guest, switched, None)?;
+    offer(&mut guest, switched + RETRY, Some(peer))?;
+    assert_eq!(guest.route(), Some(Route::Relay));
+    offer(&mut guest, switched + LEASE_REFRESH, Some(peer))?;
+    assert_eq!(guest.link.as_ref().unwrap().peer, Some(peer));
+    let mut forced = NetworkClient::rendezvous(addr, "room", &[LocalPlayer::new("Relay")], true)?;
+    offer(&mut forced, start, Some(peer))?;
+    offer(&mut forced, switched + LEASE_REFRESH, Some(peer))?;
+    assert_eq!(forced.route(), Some(Route::Relay));
+    Ok(())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
