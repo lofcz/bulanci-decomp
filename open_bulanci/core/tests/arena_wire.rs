@@ -213,7 +213,28 @@ impl Traffic {
             assert_eq!(sample.map, now.map);
             for (known, actor) in sample.players.iter().zip(&now.players) {
                 if known.visible {
-                    assert_eq!(known, actor);
+                    if actor.id == id {
+                        assert_eq!(known, actor);
+                        continue;
+                    }
+                    let direction = known.aim - bulanci_core::arena::combat::aim_at(actor);
+                    let target = actor.aim - actor.pos;
+                    assert_eq!(direction.z, 0);
+                    if (target.x, target.y) == (0, 0) {
+                        assert_eq!(direction, Point::default());
+                    } else {
+                        let distance = direction.distance_squared(Point::default()).isqrt();
+                        assert!((127..=128).contains(&distance));
+                        assert!(target.x * direction.x + target.y * direction.y > 0);
+                        let cross = target.x * direction.y - target.y * direction.x;
+                        assert!(
+                            i64::from(cross).pow(2)
+                                <= i64::from(target.x).pow(2) + i64::from(target.y).pow(2)
+                        );
+                    }
+                    let mut visible = actor.clone();
+                    visible.aim = known.aim;
+                    assert_eq!(known, &visible);
                 } else {
                     assert_eq!(known.pos, Point::default());
                     assert_eq!(known.aim, Point::default());

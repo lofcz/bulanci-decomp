@@ -112,7 +112,10 @@ fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_fiel
     let mut client = Client::new(Some(0));
     host.begin_tick(&frame);
     let full_size = exchange(&host, &mut peer, &mut client)?;
-    assert_eq!(client.latest().unwrap().players[1], frame.players[1]);
+    assert_eq!(
+        client.latest().unwrap().players[1],
+        interest::remote_actor(&frame.players[1])
+    );
     frame.tick += 1;
     frame.players[1].pos.y += 6;
     frame.players[1].hp -= 1;
@@ -126,7 +129,10 @@ fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_fiel
     frame.players[1].score = -20;
     host.begin_tick(&frame);
     let delta_size = exchange(&host, &mut peer, &mut client)?;
-    assert_eq!(client.latest().unwrap().players[1], frame.players[1]);
+    assert_eq!(
+        client.latest().unwrap().players[1],
+        interest::remote_actor(&frame.players[1])
+    );
     assert!(full_size > delta_size);
     frame.tick += 1;
     frame.smokes.push(Smoke {
@@ -142,7 +148,10 @@ fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_fiel
     frame.players[1].ammo[4] = 8;
     host.begin_tick(&frame);
     exchange(&host, &mut peer, &mut client)?;
-    assert_eq!(client.latest().unwrap().players[1], frame.players[1]);
+    assert_eq!(
+        client.latest().unwrap().players[1],
+        interest::remote_actor(&frame.players[1])
+    );
     Ok(())
 }
 
@@ -500,7 +509,10 @@ fn run_royale(ticks: u32) -> Result<()> {
         assert_eq!(seen.scores, game.frame.scores);
         for actor in &seen.players {
             if actor.visible {
-                assert_eq!(actor, &game.frame.players[usize::from(actor.id)]);
+                if usize::from(actor.id) != id {
+                    let actual = &game.frame.players[usize::from(actor.id)];
+                    assert_eq!(actor, &interest::remote_actor(actual));
+                }
             } else {
                 assert_eq!(actor.pos, Point::default());
                 assert_eq!(actor.aim, Point::default());
@@ -783,5 +795,54 @@ fn a_new_match_at_the_same_tick_cannot_reuse_the_old_seed_or_queued_input() -> R
     assert_eq!(fresh.latest().unwrap().seed, scene.seed);
     assert_eq!(fresh.latest().unwrap().players[0], scene.players[0]);
     assert!(!peer.command(scene.tick + 2).fire);
+    Ok(())
+}
+#[test]
+fn remote_facing_does_not_disclose_a_target_range_even_on_delta_or_new_contact() -> Result<()> {
+    let mut scene = mill();
+    scene.players[1].spawn(Point::new(1024, 600, 0), 0);
+    scene.players[0].aim = Point::new(42, 904, 10);
+    for id in [1, 2] {
+        let actor = &mut scene.players[id];
+        actor.aim = actor.pos + Point::new(800, 600, 100);
+    }
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    let first = client.latest().unwrap().clone();
+    assert_eq!(first, perspective(&scene, 0).0);
+    assert_eq!(first.players[0].aim, scene.players[0].aim);
+    for actor in &first.players[1..=2] {
+        assert!(actor.visible);
+        assert_eq!(actor.aim - combat::aim_at(actor), Point::new(102, 77, 0));
+    }
+    let mut far = scene.clone();
+    for actor in &mut far.players[1..=2] {
+        actor.aim = actor.pos + Point::new(1600, 1200, -200);
+    }
+    let mut distant = Replicator::default();
+    distant.begin_tick(&far);
+    assert_eq!(
+        publisher.try_packets(&mut Peer::new(Some(0)))?,
+        distant.try_packets(&mut Peer::new(Some(0)))?
+    );
+    far.tick += SNAPSHOT_INTERVAL;
+    publisher.begin_tick(&far);
+    exchange(&publisher, &mut peer, &mut client)?;
+    let second = client.latest().unwrap();
+    assert_eq!(first.players[1..=2], second.players[1..=2]);
+    far.tick += SNAPSHOT_INTERVAL;
+    far.players[2].pos.y += 10;
+    far.players[2].aim = far.players[2].pos + Point::new(-900, 0, 8);
+    publisher.begin_tick(&far);
+    exchange(&publisher, &mut peer, &mut client)?;
+    let second = client.latest().unwrap();
+    assert_eq!(second, &perspective(&far, 0).0);
+    assert_eq!(
+        second.players[2].aim,
+        combat::aim_at(&far.players[2]) + Point::new(-128, 0, 0)
+    );
     Ok(())
 }

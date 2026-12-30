@@ -55,6 +55,27 @@ fn bearing(delta: Point) -> u8 {
     (octants.round() as i32).rem_euclid(8) as u8
 }
 
+pub(super) fn facing(actor: &Actor) -> Point {
+    const DISTANCE: f64 = 128.;
+    let eye = combat::aim_at(actor);
+    let offset = actor.aim - eye;
+    let x = f64::from(offset.x);
+    let y = f64::from(offset.y);
+    let length = (x * x + y * y).sqrt();
+    if length == 0. {
+        return eye;
+    }
+    let project = |value: f64| (DISTANCE * value / length).round() as i32;
+    eye + Point::new(project(x), project(y), 0)
+}
+
+pub(super) fn remote_actor(actor: &Actor) -> Actor {
+    Actor {
+        aim: facing(actor),
+        ..actor.clone()
+    }
+}
+
 pub(super) fn bit(id: u8) -> u128 {
     1u128.checked_shl(id.into()).unwrap_or_default()
 }

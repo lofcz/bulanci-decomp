@@ -34,8 +34,10 @@ pub fn perspective(frame: &Frame, seat: u8) -> (Frame, Vec<Sound>) {
         .map(|p| {
             if scope.mask & interest::bit(p.id) == 0 {
                 delta::redact(p)
-            } else {
+            } else if p.id == seat {
                 p.clone()
+            } else {
+                interest::remote_actor(p)
             }
         })
         .collect();
@@ -172,7 +174,7 @@ impl Replicator {
         let old = baseline
             .zip(sent)
             .map(|(s, base)| (s.frame.players.as_slice(), base));
-        let data = snapshot.encode(&current.frame.players, view.mask, old)?;
+        let data = snapshot.encode(&current.frame.players, peer.seat, view.mask, old)?;
         let packets = packet::split(stamp, &data)?;
         peer.remember(stamp, view.mask, snapshot.state);
         Ok(packets)

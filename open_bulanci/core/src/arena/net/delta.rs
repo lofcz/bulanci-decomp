@@ -1,5 +1,9 @@
 use super::super::{map::MAP_COUNT, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT};
-use super::{interest::bit, peer::Baseline, Sound};
+use super::{
+    interest::{bit, facing, remote_actor},
+    peer::Baseline,
+    Sound,
+};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
@@ -91,6 +95,7 @@ impl Writer {
         baseline: Option<&Actor>,
         mask: u128,
         prev: u128,
+        remote: bool,
     ) -> Result<()> {
         let id = player.id;
         let known = bit(id) & prev != 0;
@@ -101,15 +106,22 @@ impl Writer {
             }
             return Ok(());
         }
+        let replace = |writer: &mut Self| {
+            if remote {
+                writer.push(&(id, REPLACE, remote_actor(player)))
+            } else {
+                writer.push(&(id, REPLACE, player))
+            }
+        };
         let Some(old) = baseline.filter(|_| known) else {
-            return self.push(&(id, REPLACE, player));
+            return replace(self);
         };
         if player == old {
             return Ok(());
         }
         let identity = |p: &Actor| (p.team, p.bot, p.connected, p.visible, p.kicked);
         if player.name != old.name || identity(player) != identity(old) {
-            return self.push(&(id, REPLACE, player));
+            return replace(self);
         }
         let weapon = |p: &Actor| (p.weapon, p.ammo);
         let timers = |p: &Actor| {
@@ -133,19 +145,24 @@ impl Writer {
             )
         };
         let changed = |flag, differs| if differs { flag } else { 0 };
+        let aim = |p: &Actor| if remote { facing(p) } else { p.aim };
+        let displacement = aim(player) - aim(old);
         let flags = changed(POS, player.pos != old.pos)
-            | changed(AIM, player.aim != old.aim)
+            | changed(AIM, displacement != Point::default())
             | changed(VELOCITY, player.velocity != old.velocity)
             | changed(REMAINDER, player.remainder != old.remainder)
             | changed(WEAPON, weapon(player) != weapon(old))
             | changed(TIMERS, timers(player) != timers(old))
             | changed(STATS, stats(player) != stats(old));
+        if flags == 0 {
+            return Ok(());
+        }
         self.0.extend([id, flags]);
         if flags & POS != 0 {
             self.push(&(player.pos - old.pos))?;
         }
         if flags & AIM != 0 {
-            self.push(&(player.aim - old.aim))?;
+            self.push(&displacement)?;
         }
         if flags & VELOCITY != 0 {
             self.push(&player.velocity)?;
@@ -239,6 +256,7 @@ impl Snapshot {
     pub fn encode(
         &self,
         players: &[Actor],
+        seat: Option<u8>,
         mask: u128,
         base: Option<(&[Actor], &Baseline)>,
     ) -> Result<Vec<u8>> {
@@ -293,7 +311,8 @@ impl Snapshot {
         writer.0.push(players.len() as u8);
         for (index, player) in players.iter().enumerate() {
             ensure!(usize::from(player.id) == index, "non-contiguous slot");
-            writer.change(player, old.get(index), mask, old_mask)?;
+            let remote = seat.is_some_and(|viewer| viewer != player.id);
+            writer.change(player, old.get(index), mask, old_mask, remote)?;
         }
         Ok(writer.0)
     }
