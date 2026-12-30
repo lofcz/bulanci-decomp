@@ -273,7 +273,7 @@ impl LevelRuntime {
     fn open(source: &LevelSource) -> Result<Self> {
         let program = Program::new().map_err(script_error)?;
         program
-            .load(&source.script()?, &format!("level-{}", source.map_key()))
+            .load(source.script()?, &format!("level-{}", source.map_key()))
             .map_err(script_error)?;
         Ok(Self {
             program,

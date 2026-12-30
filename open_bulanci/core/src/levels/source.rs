@@ -2,7 +2,6 @@ use super::{community, LevelAsset, LevelAssets, LevelFrame};
 use anyhow::{bail, ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 use std::sync::{Arc, OnceLock};
@@ -69,13 +68,25 @@ fn stock_assets() -> &'static LevelAssets {
     })
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 struct CommunityLevel {
     bytecode: Vec<u8>,
     assets: LevelAssets,
     #[serde(default)]
     other_resources: BTreeSet<u32>,
+    #[serde(skip)]
+    translation: OnceLock<String>,
 }
+
+impl PartialEq for CommunityLevel {
+    fn eq(&self, other: &Self) -> bool {
+        self.bytecode == other.bytecode
+            && self.assets == other.assets
+            && self.other_resources == other.other_resources
+    }
+}
+
+impl Eq for CommunityLevel {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LevelSource {
@@ -152,6 +163,7 @@ impl LevelSource {
                 bytecode: bytes.to_vec(),
                 assets,
                 other_resources,
+                translation: OnceLock::new(),
             })),
         };
         source.validate()?;
@@ -179,11 +191,18 @@ impl LevelSource {
     }
 
     pub fn validate(&self) -> Result<()> {
+        self.script().map(|_| ())
+    }
+
+    pub(super) fn script(&self) -> Result<&str> {
         if let Some(level) = self.community.as_deref() {
             ensure!(
                 self.key != 0 && !STOCK_LEVELS.contains(&self.key),
                 "invalid external level key"
             );
+            if let Some(script) = level.translation.get() {
+                return Ok(script);
+            }
             ensure!(
                 level.assets.len() + level.other_resources.len() <= 65536,
                 "too many resources"
@@ -197,17 +216,10 @@ impl LevelSource {
                     bail!("invalid level asset");
                 }
             }
-            community::translate(&level.bytecode)?;
+            let script = community::translate(&level.bytecode)?;
+            Ok(level.translation.get_or_init(|| script))
         } else {
-            stock_script(self.key)?;
-        }
-        Ok(())
-    }
-
-    pub(super) fn script(&self) -> Result<Cow<'static, str>> {
-        match self.community.as_deref() {
-            Some(level) => community::translate(&level.bytecode).map(Cow::Owned),
-            None => Ok(Cow::Borrowed(stock_script(self.key)?)),
+            stock_script(self.key)
         }
     }
 
@@ -239,6 +251,54 @@ impl LevelSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_translation_keeps_community_snapshot_bytes_and_identity() -> Result<()> {
+        let key = FIRST_LEVEL_RESOURCE + 6;
+        let mut bytecode = Vec::new();
+        for field in [7u32, 11, 3] {
+            bytecode.extend(field.to_le_bytes());
+        }
+        bytecode.extend([0, 17, 0, 7, 0, 0, 0]);
+        bytecode.extend([0; 11 * 4]);
+        let assets = LevelAssets::from([(
+            FIRST_LEVEL_RESOURCE,
+            LevelAsset {
+                width: 15,
+                height: 12,
+                ..Default::default()
+            },
+        )]);
+        let resources = BTreeSet::from([FIRST_LEVEL_RESOURCE + 1]);
+        let identity = (&bytecode, &assets, &resources);
+        let wire = postcard::to_allocvec(&(key, Some(identity)))?;
+        let mut expected = Blake2s256::new();
+        expected.update(key.to_le_bytes());
+        expected.update(postcard::to_allocvec(&identity)?);
+        hash_text(&mut expected, STOCK_METADATA);
+        let hash: [u8; 32] = expected.finalize().into();
+        let source =
+            LevelSource::community_with_resources(key, &bytecode, assets, resources.into_iter())?;
+        let restored: LevelSource = postcard::from_bytes(&wire)?;
+        assert!(restored
+            .community
+            .as_ref()
+            .unwrap()
+            .translation
+            .get()
+            .is_none());
+        assert_eq!(source, restored);
+        assert_eq!(source.content_hash()?, hash);
+        assert_eq!(restored.content_hash()?, hash);
+        let prediction = restored.clone();
+        restored.validate()?;
+        assert!(std::ptr::eq(restored.script()?, prediction.script()?));
+        assert_eq!(prediction.script()?, source.script()?);
+        assert_eq!(prediction, source);
+        assert_eq!(postcard::to_allocvec(&prediction)?, wire);
+        assert_eq!(prediction.content_hash()?, hash);
+        Ok(())
+    }
 
     #[test]
     fn stock_text_digest_is_independent_of_checkout_line_endings() {
