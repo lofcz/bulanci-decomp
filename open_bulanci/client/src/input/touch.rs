@@ -318,6 +318,10 @@ impl Input {
         self.touch.refresh(id, phase == Cancelled);
     }
 
+    pub(crate) fn touch_active(&self) -> bool {
+        self.touch.visible
+    }
+
     #[cfg(any(target_arch = "wasm32", target_os = "android"))]
     pub(crate) fn tapped_field(&self) -> bool {
         self.left_released

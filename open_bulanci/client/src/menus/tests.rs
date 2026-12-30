@@ -974,6 +974,40 @@ fn duplicate_names_return_focus_to_the_first_matching_player() {
 }
 
 #[test]
+#[cfg(not(target_os = "android"))]
+fn local_lobby_keeps_the_two_original_actions_until_touch_or_replay_is_available() {
+    use winit::event::TouchPhase;
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    let actions = |m: &Menus| {
+        m.controls(m.page().unwrap())
+            .into_iter()
+            .filter(|c| c.y == 516)
+            .map(|c| c.target)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(actions(&menu), [Target::Start, Target::Back]);
+    press(&mut menu, KeyCode::F1);
+    assert_eq!(menu.page(), Some(Page::Help));
+    press(&mut menu, KeyCode::Escape);
+    menu.set_replay_available(true);
+    assert_eq!(
+        actions(&menu),
+        [Target::Start, Target::Back, Target::Help, Target::Replay]
+    );
+    menu.set_replay_available(false);
+    let mut input = Input::default();
+    for phase in [TouchPhase::Started, TouchPhase::Ended] {
+        input.touch(1, phase, (501., 529.), crate::gfx::Rect::viewport(800, 600));
+        menu.update(&input);
+        input.reset();
+    }
+    assert_eq!(menu.page(), Some(Page::Help));
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!(actions(&menu), [Target::Start, Target::Back, Target::Help]);
+}
+
+#[test]
 fn closing_help_resumes_the_player_name_at_its_caret() {
     use KeyCode::*;
     let mut menu = menus();

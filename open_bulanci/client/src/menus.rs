@@ -130,6 +130,7 @@ pub struct Menus {
     game_top: i32,
     scroll_hold: Option<scroll::Hold>,
     replay: bool,
+    touchscreen: bool,
     focus: Option<Target>,
     press: Option<Target>,
     cursor: (i32, i32),
@@ -207,6 +208,7 @@ impl Menus {
             scroll_hold: None,
             game_top: 0,
             replay: false,
+            touchscreen: cfg!(target_os = "android"),
             focus: None,
             press: None,
             cursor: (-1, -1),
@@ -1290,6 +1292,7 @@ impl Menus {
     }
 
     pub fn update_at(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
+        self.touchscreen |= input.touch_active();
         self.cue = None;
         #[cfg(any(test, target_arch = "wasm32"))]
         while let Some(mut edit) = crate::input::keyboard::next_edit() {

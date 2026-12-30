@@ -461,7 +461,9 @@ impl Menus {
         };
         controls.push(C::button(Target::Start, 270, 516, start));
         controls.push(C::button(Target::Back, 370, 516, "Zrušit"));
-        controls.push(C::button(Target::Help, 470, 516, "Nápověda"));
+        if self.touchscreen || self.replay || lobby.network != Network::Local {
+            controls.push(C::button(Target::Help, 470, 516, "Nápověda"));
+        }
         if self.replay || cfg!(target_os = "android") {
             controls.push(C::button(Target::Replay, 570, 516, "Záznam"));
         }
