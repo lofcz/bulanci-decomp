@@ -17,10 +17,21 @@ fn keyboard_code(physical: PhysicalKey, logical: &Key) -> Option<KeyCode> {
     }
 }
 
+pub(crate) fn bonus_key(key: KeyCode) -> Option<u8> {
+    match key {
+        KeyCode::F5 => Some(0),
+        KeyCode::F6 => Some(1),
+        KeyCode::F7 => Some(2),
+        KeyCode::F8 => Some(3),
+        _ => None,
+    }
+}
+
 #[derive(Default, Debug)]
 pub struct Input {
     pub mouse: (f32, f32),
     pub(crate) pointer_moved: bool,
+    pub(crate) pointer_cancelled: bool,
     pub left_down: bool,
     pub left_pressed: bool,
     pub left_released: bool,
@@ -92,8 +103,7 @@ impl Input {
                 self.reset();
                 self.touch.cancel();
                 self.held.clear();
-                self.button(false);
-                self.inside = false;
+                self.cancel_pointer();
             }
             _ => {}
         }
@@ -103,6 +113,16 @@ impl Input {
         if let Some((x, y)) = self.pointer {
             self.mouse = viewport.logical(x, y);
         }
+    }
+
+    fn cancel_pointer(&mut self) {
+        self.pointer = None;
+        self.mouse = (-1., -1.);
+        self.inside = false;
+        self.pointer_cancelled = true;
+        self.left_down = false;
+        self.left_pressed = false;
+        self.left_released = false;
     }
 
     pub fn button(&mut self, down: bool) {
@@ -125,6 +145,7 @@ impl Input {
     pub fn reset(&mut self) {
         self.touch.reset();
         self.pointer_moved = false;
+        self.pointer_cancelled = false;
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();
@@ -211,9 +232,15 @@ mod tests {
         input.reset();
         assert!(!input.just_pressed(KeyCode::Space));
         input.key(KeyCode::ArrowLeft, true);
+        input.pointer = Some((220., 170.));
         input.button(true);
         input.handle(&WindowEvent::Focused(false), Rect::default());
         assert!(!input.down(KeyCode::ArrowLeft));
-        assert!(input.left_released);
+        assert!(input.pointer_cancelled);
+        assert!(!input.left_down && !input.left_pressed && !input.left_released);
+        input.remap(Rect::viewport(1600, 1200));
+        assert_eq!(input.mouse, (-1., -1.));
+        input.reset();
+        assert!(!input.pointer_cancelled);
     }
 }

@@ -404,14 +404,18 @@ impl Session {
         let Some(&source) = self.controls.slots.first() else {
             return Ok(());
         };
-        for pressed in &input.pressed {
-            let key = match pressed {
-                KeyCode::F5 => 0,
-                KeyCode::F6 => 1,
-                KeyCode::F7 => 2,
-                KeyCode::F8 => 3,
-                _ => continue,
+        for &pressed in &input.pressed {
+            let Some(key) = crate::input::bonus_key(pressed) else {
+                continue;
             };
+            if self
+                .controls
+                .keys
+                .iter()
+                .any(|keys| keys.contains(&pressed))
+            {
+                continue;
+            }
             match &mut self.timeline {
                 Timeline::Local(host) if host.phase() == Phase::Playing => {
                     host.schedule(host.tick() + 1, Command::BonusKey { source, key })?;
@@ -544,6 +548,24 @@ mod tests {
         client.receive_history(full.clone())?;
         assert_eq!(client.take_recording(), Some(full));
         assert!(client.take_recording().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn existing_split_bindings_do_not_also_record_bonus_commands() -> Result<()> {
+        let mut setup = two_players();
+        setup.players[1].keys[4] = KeyCode::F5;
+        let source = LevelSource::stock(setup.level)?;
+        let mut session = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let mut input = Input::default();
+        input.key(KeyCode::F5, true);
+        input.key(KeyCode::F6, true);
+        session.update(Duration::from_millis(17), Some(&input), None, false, |_| {})?;
+        let replay = session.recording.as_ref().unwrap();
+        let frame = replay.frames.last().unwrap();
+        assert_eq!(frame.commands, [Command::BonusKey { source: 0, key: 1 }]);
+        assert!(frame.inputs.iter().any(|f| f.player == 1 && f.inputs.shoot));
+        assert_eq!(replay.verify()?.hash, session.confirmed().1);
         Ok(())
     }
 

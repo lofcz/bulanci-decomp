@@ -717,8 +717,10 @@ impl Menus {
     }
 
     fn change_key(&mut self, player: usize, action: usize, key: KeyCode) {
-        if matches!(key, KeyCode::Pause | KeyCode::F3 | KeyCode::F11) {
-            self.message = "Klávesy Pause, F3 a F11 jsou vyhrazené.".into();
+        if matches!(key, KeyCode::Pause | KeyCode::F3 | KeyCode::F11)
+            || crate::input::bonus_key(key).is_some()
+        {
+            self.message = format!("Klávesa {key:?} je vyhrazená.");
             return;
         }
         let count = self.lobby().unwrap().local;
@@ -1025,6 +1027,11 @@ impl Menus {
     pub fn update_at(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
         use KeyCode::*;
         let page = self.page()?;
+        if input.pointer_cancelled {
+            self.press = None;
+            self.scroll_hold = None;
+            self.hovered = None;
+        }
         let cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
         let moved = input.pointer_moved || self.cursor != cursor;
         self.cursor = cursor;

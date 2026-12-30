@@ -378,6 +378,11 @@ impl ClientApp {
             self.preview_goto(&name, now);
         }
 
+        if input.pointer_cancelled {
+            for scene in self.surfaces.iter().filter_map(Surface::as_scene) {
+                scene.host().cancel_pointer();
+            }
+        }
         self.mouse_logical = input.mouse;
         if !input.left_down || input.left_pressed {
             self.wait_for_release = false;

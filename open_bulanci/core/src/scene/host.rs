@@ -521,6 +521,12 @@ impl SceneHost {
         Ok(())
     }
 
+    pub fn cancel_pointer(&self) {
+        let mut inner = self.inner.borrow_mut();
+        inner.press_node = None;
+        inner.ptr_down = false;
+    }
+
     fn dispatch_input(&self, input: FrameInput) -> LuaResult<()> {
         // Resolve hover + transitions without holding the borrow across
         // any Lua call.
@@ -1368,6 +1374,26 @@ mod tests {
         host.tick(16, FrameInput::default()).unwrap();
         let frames: i64 = host.lua().globals().get("frames").unwrap();
         assert_eq!(frames, 2);
+    }
+
+    #[test]
+    fn cancelling_a_press_cannot_fire_a_click_after_focus_returns() {
+        let host = SceneHost::new().unwrap();
+        host.load_module(SCENE.as_bytes()).unwrap();
+        let pointer = |pressed| FrameInput {
+            x: 110.,
+            y: 100.,
+            pressed,
+            ..Default::default()
+        };
+        host.tick(0, pointer(true)).unwrap();
+        host.cancel_pointer();
+        host.tick(16, pointer(false)).unwrap();
+        assert!(host.take_goto().is_none());
+        assert!(host.drain_audio().is_empty());
+        host.tick(32, pointer(true)).unwrap();
+        host.tick(48, pointer(false)).unwrap();
+        assert_eq!(host.take_goto().as_deref(), Some("game"));
     }
 
     #[test]

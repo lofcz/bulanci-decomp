@@ -907,6 +907,52 @@ fn history_tab_stops_are_distinct_even_with_shared_destinations() {
 }
 
 #[test]
+fn focus_loss_cancels_the_pressed_button_before_a_new_click() {
+    use crate::gfx::Rect;
+    use winit::event::WindowEvent;
+
+    let mut menu = menus();
+    menu.pause();
+    let mut input = Input::default();
+    input.mouse = (490., 317.);
+    input.button(true);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.press, Some(Target::Leave));
+    input.reset();
+    input.handle(&WindowEvent::Focused(false), Rect::default());
+    input.handle(&WindowEvent::Focused(true), Rect::default());
+    input.mouse = (490., 317.);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.page(), Some(Page::Pause));
+    assert_eq!(menu.press, None);
+    assert!(matches!(
+        click(&mut menu, 490, 317),
+        Some(MenuAction::LeaveMatch)
+    ));
+}
+
+#[test]
+fn bonus_keys_stay_reserved_when_rebinding_player_two() {
+    use KeyCode::*;
+
+    let mut menu = menus();
+    assert!(menu.open("setup/create/2/2/lan"));
+    click(&mut menu, 420, 230);
+    click(&mut menu, 420, 310);
+    let previous = menu.settings.players(2)[1].keys;
+    for key in [F5, F6, F7, F8] {
+        press(&mut menu, key);
+        assert_eq!(menu.capture, Some(4));
+        assert!(menu.message.contains(&format!("{key:?}")));
+        assert_eq!(menu.settings.players(2)[1].keys, previous);
+    }
+    press(&mut menu, KeyZ);
+    assert_eq!(menu.settings.players(2)[1].keys[4], KeyZ);
+    press(&mut menu, F5);
+    assert_eq!(menu.settings.players(2)[1].keys, previous);
+}
+
+#[test]
 fn display_shortcuts_wait_for_key_capture_to_finish() {
     use KeyCode::*;
 

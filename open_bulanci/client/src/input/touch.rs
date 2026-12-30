@@ -69,11 +69,12 @@ pub(super) struct TouchPad {
     primary: Option<u64>,
     contacts: BTreeMap<u64, Contact>,
     held: [bool; 6],
-    taps: [bool; 6],
+    pressed_by: [Option<u64>; 6],
+    completed: [bool; 6],
 }
 
 impl TouchPad {
-    fn refresh(&mut self) {
+    fn refresh(&mut self, id: u64) {
         let mut held = [false; 6];
         for contact in self.contacts.values() {
             match *contact {
@@ -91,20 +92,33 @@ impl TouchPad {
             }
         }
         for (i, &down) in held.iter().enumerate() {
-            self.taps[i] |= down && !self.held[i];
+            if down && !self.held[i] {
+                self.pressed_by[i] = Some(id);
+            }
         }
         self.held = held;
+    }
+
+    fn finish(&mut self, id: u64, completed: bool) {
+        self.contacts.remove(&id);
+        for (i, owner) in self.pressed_by.iter_mut().enumerate() {
+            if *owner == Some(id) {
+                self.completed[i] |= completed;
+                *owner = None;
+            }
+        }
     }
 
     pub(super) fn cancel(&mut self) {
         self.primary = None;
         self.contacts.clear();
         self.held.fill(false);
-        self.taps.fill(false);
+        self.reset();
     }
 
     pub(super) fn reset(&mut self) {
-        self.taps.fill(false);
+        self.pressed_by.fill(None);
+        self.completed.fill(false);
     }
 
     pub(super) fn physical_input(&mut self) {
@@ -144,7 +158,7 @@ impl Input {
             return;
         }
         if self.touch.primary.is_some() {
-            self.button(false);
+            self.cancel_pointer();
         }
         self.touch.cancel();
         self.touch.mode = mode;
@@ -155,7 +169,7 @@ impl Input {
     }
 
     pub(crate) fn touch_pressed(&self, index: usize) -> bool {
-        self.touch.taps[index]
+        self.touch.completed[index] || self.touch.pressed_by[index].is_some()
     }
 
     pub(super) fn touch(
@@ -186,10 +200,10 @@ impl Input {
             if matches!(phase, Ended | Cancelled) {
                 self.touch.primary = None;
                 if phase == Cancelled {
-                    self.left_pressed = false;
-                    self.mouse = (-1., -1.);
+                    self.cancel_pointer();
+                } else {
+                    self.button(false);
                 }
-                self.button(false);
             }
             return;
         }
@@ -205,14 +219,9 @@ impl Input {
                     *pos = point;
                 }
             }
-            Ended | Cancelled => {
-                self.touch.contacts.remove(&id);
-            }
+            Ended | Cancelled => self.touch.finish(id, phase == Ended),
         }
-        self.touch.refresh();
-        if phase == Cancelled {
-            self.touch.reset();
-        }
+        self.touch.refresh(id);
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -320,6 +329,37 @@ mod tests {
         assert!(input.touch_button(1));
         input.touch(5, Cancelled, (300., 710.), viewport);
         assert!(!input.touch_button(1));
+    }
+
+    #[test]
+    fn cancelling_the_stick_preserves_a_quick_shot_on_another_finger() {
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play);
+        input.touch(1, Started, (155., 392.), viewport);
+        input.touch(2, Started, (703., 393.), viewport);
+        input.touch(2, Ended, (703., 393.), viewport);
+        input.touch(1, Cancelled, (155., 392.), viewport);
+        assert!(!input.touch_pressed(1) && !input.touch_button(1));
+        assert!(input.touch_pressed(4) && !input.touch_button(4));
+        input.reset();
+        assert!(!input.touch_pressed(4));
+        input.touch(2, Started, (703., 393.), viewport);
+        input.touch(2, Cancelled, (703., 393.), viewport);
+        assert!(!input.touch_pressed(4) && !input.touch_button(4));
+    }
+
+    #[test]
+    fn cancelled_touch_cannot_return_as_a_click_after_resize() {
+        let mut input = Input::default();
+        let viewport = Rect::viewport(800, 600);
+        input.touch(5, Started, (300., 529.), viewport);
+        input.reset();
+        input.touch(5, Cancelled, (300., 529.), viewport);
+        input.remap(Rect::viewport(1600, 1200));
+        assert!(input.pointer_cancelled);
+        assert_eq!(input.mouse, (-1., -1.));
+        assert!(!input.left_down && !input.left_released);
     }
 
     #[test]
