@@ -122,11 +122,32 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
         renderer: futures_lite::future::block_on(Renderer::new(None))?,
         input: Input::default(),
     };
+    client.input.mouse = (150., 300.);
+    client.frame(0)?;
+    for _ in 0..58 {
+        client.frame(5)?;
+    }
+    let has_trail = |image: &RgbaImage| {
+        (285..320).any(|y| {
+            (130..175).any(|x| {
+                let [r, g, _, _] = image[(x, y)].0;
+                r.saturating_sub(g) > 60
+            })
+        })
+    };
     client.input.mouse = (721., 519.);
-    client.frame(20)?;
-    client.frame(580)?;
+    client.frame(5)?;
+    assert!(!has_trail(&client.capture("cursor-start")?));
+    client.frame(5)?;
+    assert!(has_trail(&client.capture("cursor-follow")?));
+    client.frame(600)?;
+    assert!(has_trail(&client.capture("cursor-slow-frame")?));
+    for _ in 0..30 {
+        client.frame(10)?;
+    }
     client.app.night = Some(false);
     let main = client.capture("main")?;
+    assert!(!has_trail(&main));
     client.app.night = Some(true);
     let night = client.capture("night")?;
     assert!(night[(690, 50)][0] > main[(690, 50)][0]);

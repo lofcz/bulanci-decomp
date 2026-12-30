@@ -6,15 +6,12 @@
 --   * b.atlas(path)         — idle-twitch track frame count + per-frame motion,
 --   * sprite / quad nodes    — the dot, the 4 crosshair arms, the reticle.
 --
--- Everything else (the 30-sample / 5 ms follow ring giving ~150 ms lag, the
--- 85 ms idle-twitch stepping that drifts the dot along a closed motion path,
--- and the MSVCRT `(rand*48)>>19` 3-way track reroll) lives here in Luau.
-
 local b = require("@bulanci")
 
 local M = {}
 
-local CAP = 30          -- coord ring capacity (== ~150 ms lag at 5 ms/push)
+local CAP = 30
+local SAMPLE_PERIOD_MS = 10
 local RETICLE_W = 75
 local RETICLE_H = 75
 local RETICLE_C = 37    -- RETICLE_W / 2
@@ -68,6 +65,7 @@ function M.mount(opts)
 
   -- ---- coordinate ring (FIFO, fixed cap, silent drop when full) ----
   local ring = {}
+  local last_sample
   local head, tail, count = 1, 1, 0
   local function ring_push(x, y)
     if count < CAP then
@@ -116,21 +114,6 @@ function M.mount(opts)
     mouse_x, mouse_y = mx, my
   end)
 
-  -- 5 ms queue beat: push the live mouse, and once the ring is full pop the
-  -- oldest sample into the dot target — the source of the ~150 ms follow lag.
-  -- `on_fixed` hands us all the 5 ms steps that matured this frame in ONE
-  -- call, so the hot loop stays Luau-side but costs a single FFI crossing.
-  b.on_fixed(5, function(steps)
-    for _ = 1, steps do
-      ring_push(mouse_x, mouse_y)
-      if count == CAP then
-        local v = ring_pop()
-        target_x, target_y = v[1], v[2]
-        dot_ready = true
-      end
-    end
-  end)
-
   -- 85 ms idle-twitch beat: apply the active track frame's (dx,dy) to the
   -- dot drift, advance the strip frame, reroll the track at end-of-loop.
   b.on_fixed(85, function(steps)
@@ -162,6 +145,18 @@ function M.mount(opts)
     local ret_top = my - RETICLE_C
     local ret_right = ret_left + RETICLE_W
     local ret_bottom = ret_top + RETICLE_H
+
+    local now = b.now()
+    last_sample = last_sample or now
+    if now >= last_sample + SAMPLE_PERIOD_MS then
+      last_sample = last_sample + SAMPLE_PERIOD_MS
+      ring_push(mx, my)
+      if count == CAP then
+        local v = ring_pop()
+        target_x, target_y = v[1], v[2]
+        dot_ready = true
+      end
+    end
 
     -- Dot (active idle-twitch frame) at target + drift offset - origin.
     if dot_ready then
