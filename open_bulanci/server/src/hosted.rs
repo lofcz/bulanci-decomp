@@ -9,7 +9,7 @@ use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Instant;
 
 pub const DEFAULT_HOSTED_ROOMS: usize = 4;
-const MAX_HOSTED_ROOMS: usize = 16;
+pub(super) const MAX_HOSTED_ROOMS: usize = 16;
 
 pub(super) struct Hosted {
     owner: Member,
@@ -218,12 +218,15 @@ impl Broker {
             return self.deny(from, key, "Room no longer available");
         }
         let endpoint = self.local_endpoint()?;
-        let (game, host_key) = match HostedGame::decode(&bytes)
+        let (mut game, host_key) = match HostedGame::decode(&bytes)
             .and_then(|spec| GameHost::hosted(endpoint, &room, spec))
         {
             Ok(pair) => pair,
             Err(_) => return self.deny(from, key, "Cannot host this map or match configuration"),
         };
+        if let Some(recordings) = &self.recordings {
+            recordings.attach(&mut game);
+        }
         let host = Member {
             addr: game.local_addr()?,
             key: host_key,

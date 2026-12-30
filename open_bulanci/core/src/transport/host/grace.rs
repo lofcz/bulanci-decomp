@@ -174,7 +174,7 @@ mod tests {
             initial.simulation.state.obstacles.push(cover);
             initial.hash = initial.state_hash()?;
             host.authority = Some(Authority::from_snapshot(initial.clone())?);
-            host.replay = Some(Replay::new(initial.clone()));
+            host.replay = Some(Arc::new(Replay::new(initial.clone())));
             let mut punctual = Authority::from_snapshot(initial.clone())?;
             let mut peer = Predictor::new(initial)?;
             let now = host.next_tick.unwrap();

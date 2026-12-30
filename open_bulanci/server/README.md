@@ -71,7 +71,7 @@ bulanci_client --join --broker 203.0.113.10:34569 --room blue --players 1
 
 Room codes are case-sensitive and use 1 to 32 ASCII letters, digits, hyphens or underscores. To advertise a dedicated server under a code, add `--rendezvous 203.0.113.10:34569 --room blue` to its command. Leave the dedicated server's own UDP port reachable for direct joins.
 
-The broker exchanges observed UDP endpoints. Native peers probe each other from the same sockets used for registration. They try a direct path for 500 ms and switch to relay if it fails. Probes continue during relay. A direct path with no probe acknowledgement for 1.5 seconds falls back to relay. Use `--relay-only` on the broker to force this route for all peer rooms. Native players still need UDP connectivity to the broker. The broker speaks the game's own protocol and provides no ICE, STUN or TURN service.
+The broker exchanges observed UDP endpoints. Native peers probe each other from the same sockets used for registration. They try a direct path for 500 ms and switch to relay if it fails. Probes continue during relay. A direct path with no probe acknowledgement for 1.5 seconds falls back to relay. When probes still arrive but a full window of gameplay frames stalls through repeated retries, the client briefly requests relay delivery before testing direct play again. Use `--relay-only` on the broker to force this route for all peer rooms. Native players still need UDP connectivity to the broker. The broker speaks the game's own protocol and provides no ICE, STUN or TURN service.
 
 ## Browser connections
 
@@ -100,6 +100,21 @@ Switching apps or tabs during a menu-started match opens the pause dialog. The c
 The client requests the ticks missing from its buffer. For five seconds after a gap report, the host also includes the previous two ticks in live packets to that connection when they fit. Recovery packets carry up to 16 ticks and stay within 1,200 bytes. A longer interruption can trigger a fresh checkpoint. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues.
 
 To keep a recording, run `bulanci_client --join 192.168.1.20:34568 --record match.obr`. After the match, run `bulanci_client --verify-replay match.obr` to check every tick.
+
+## Server recordings
+
+Pass `--record-dir DIR` to save a recording on the machine that runs the match.
+
+```sh
+bulanci_server --players 4 --record-dir replays
+bulanci_server --broker --record-dir replays
+```
+
+A dedicated server records its own matches. A broker records rooms it hosts for browser players. For a native peer room, use `--record` on a client, even when the broker relays packets.
+
+The server writes the confirmed inputs, commands and hashes on a background thread. Each rematch gets a new match number. Four-hour parts share that number and have consecutive part numbers. A completed file appears in the directory with the extension `.obr`. If a room closes early, the last part ends at the final confirmed tick. A lobby that never started produces no file.
+
+Use `bulanci_client --verify-replay FILE.obr` to check a recording or `bulanci_client --replay FILE.obr` to watch it. Keep the matching client build and any community map used by the game. Stop the server after the save message appears to keep the last recording.
 
 ## Connection checks
 

@@ -239,6 +239,8 @@ struct Registration {
     last_seen: Instant,
 }
 
+type ReplaySink = Box<dyn FnMut(Arc<Replay>) + Send + Sync>;
+
 pub struct GameHost {
     socket: UdpSocket,
     instance: Token,
@@ -253,7 +255,8 @@ pub struct GameHost {
     clients: Vec<Participant>,
     close_reason: Option<&'static str>,
     authority: Option<Authority>,
-    replay: Option<Replay>,
+    replay: Option<Arc<Replay>>,
+    replay_sink: Option<ReplaySink>,
     replay_round: u32,
     end_requested: bool,
     input_grace: InputGrace,
@@ -352,6 +355,7 @@ impl GameHost {
             close_reason: None,
             authority: None,
             replay: None,
+            replay_sink: None,
             replay_round: 0,
             end_requested: false,
             input_grace: InputGrace::default(),
@@ -369,6 +373,35 @@ impl GameHost {
 
     pub fn authority(&self) -> Option<&Authority> {
         self.authority.as_ref()
+    }
+
+    pub fn on_recording(&mut self, save: impl FnMut(Arc<Replay>) + Send + Sync + 'static) {
+        self.replay_sink = Some(Box::new(save));
+    }
+
+    fn part_complete(game: &Authority) -> bool {
+        game.phase() == Phase::Ended || game.tick().is_multiple_of(REPLAY_PART_TICKS)
+    }
+
+    fn publish_recording(&mut self) {
+        if let (Some(save), Some(replay)) = (&mut self.replay_sink, &self.replay) {
+            if !replay.is_empty() {
+                save(Arc::clone(replay));
+            }
+        }
+    }
+
+    fn release_match(&mut self) {
+        if self
+            .authority
+            .take()
+            .is_some_and(|game| !Self::part_complete(&game))
+        {
+            self.publish_recording();
+        }
+        self.replay = None;
+        self.end_requested = false;
+        self.next_tick = None;
     }
 
     pub fn roster(&self) -> Vec<LocalPlayer> {
@@ -578,7 +611,7 @@ impl GameHost {
             authority.schedule(1, Command::Start).map_err(invalid)?;
             let initial = authority.snapshot();
             let bytes: Arc<[u8]> = initial.encode().map_err(invalid)?.into();
-            self.replay = Some(Replay::new(initial));
+            self.replay = Some(Arc::new(Replay::new(initial)));
             let id = self.next_id();
             for client in &mut self.clients {
                 if client.ready {
@@ -612,10 +645,7 @@ impl GameHost {
         for client in self.clients.drain(..) {
             client.close(&self.socket, reason);
         }
-        self.authority = None;
-        self.replay = None;
-        self.end_requested = false;
-        self.next_tick = None;
+        self.release_match();
     }
 
     fn cancel_rematch(&mut self) {
@@ -675,10 +705,7 @@ impl GameHost {
             return Ok(());
         }
         if self.clients.is_empty() {
-            self.authority = None;
-            self.replay = None;
-            self.end_requested = false;
-            self.next_tick = None;
+            self.release_match();
             return Ok(());
         }
         if self.next_tick.is_none() {
@@ -1371,13 +1398,13 @@ impl GameHost {
                 }
             }
             if authority.tick() != 0 && authority.tick().is_multiple_of(REPLAY_PART_TICKS) {
-                self.replay = Some(Replay::new(authority.snapshot()));
+                self.replay = Some(Arc::new(Replay::new(authority.snapshot())));
             }
             let frame = authority.advance().map_err(invalid)?;
             if self
                 .replay
                 .as_mut()
-                .is_some_and(|replay| replay.record(frame.clone()).is_err())
+                .is_some_and(|replay| Arc::make_mut(replay).record(frame.clone()).is_err())
             {
                 self.replay = None;
             }
@@ -1388,6 +1415,10 @@ impl GameHost {
             } else {
                 scheduled
             });
+            if Self::part_complete(authority) {
+                self.publish_recording();
+            }
+            let authority = self.authority.as_ref().unwrap();
             for client in &self.clients {
                 if !client.catching_up
                     || frame.tick.saturating_sub(client.through) <= HISTORY_TICKS as u64
@@ -1640,6 +1671,40 @@ mod tests {
         }
     }
 
+    #[test]
+    fn archived_parts_join_at_the_checkpoint_and_cleanup_never_repeats_a_part() -> anyhow::Result<()>
+    {
+        for interrupted in [false, true] {
+            let (mut host, _sockets, _) = late_snapshot(0);
+            let mut initial = host.authority().unwrap().snapshot();
+            initial.tick = REPLAY_PART_TICKS - 1;
+            initial.hash = initial.state_hash()?;
+            host.authority = Some(Authority::from_snapshot(initial.clone())?);
+            host.replay = Some(Arc::new(Replay::new(initial)));
+            let (parts, saved) = std::sync::mpsc::channel();
+            host.on_recording(move |part| parts.send(part).unwrap());
+            host.advance(host.next_tick.unwrap())?;
+            let first = saved.try_recv()?;
+            assert_eq!(first.last_tick(), REPLAY_PART_TICKS);
+            assert!(Arc::ptr_eq(&first, host.replay.as_ref().unwrap()));
+            let checkpoint = first.verify()?;
+            host.end_requested = !interrupted;
+            host.advance(host.next_tick.unwrap())?;
+            if interrupted {
+                assert!(saved.try_recv().is_err());
+            }
+            let last = host.authority().unwrap().snapshot();
+            host.shutdown();
+            host.shutdown();
+            let second = saved.try_recv()?;
+            assert_eq!(second.initial, checkpoint);
+            assert_eq!(second.verify()?, last);
+            assert_eq!(last.phase == Phase::Ended, !interrupted);
+            assert!(saved.try_recv().is_err());
+        }
+        Ok(())
+    }
+
     fn late_snapshot(delay: usize) -> (GameHost, [UdpSocket; 2], Predictor) {
         let start = Instant::now();
         let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
@@ -1675,7 +1740,9 @@ mod tests {
         let predictor = Predictor::new(snapshot).unwrap();
         for _ in 0..delay {
             let frame = host.authority.as_mut().unwrap().advance().unwrap();
-            host.replay.as_mut().unwrap().record(frame).unwrap();
+            Arc::make_mut(host.replay.as_mut().unwrap())
+                .record(frame)
+                .unwrap();
         }
         let completed = requested + Duration::from_secs(delay as u64 / TICK_RATE);
         finish_snapshot(&mut host, 0, completed);
@@ -1940,9 +2007,9 @@ mod tests {
             } else {
                 assert!(host.recorded_window(round, through, 1).is_some());
                 let index = through as usize;
-                host.replay.as_mut().unwrap().frames[index].tick += 1;
+                Arc::make_mut(host.replay.as_mut().unwrap()).frames[index].tick += 1;
                 assert!(host.recorded_window(round, through, 1).is_none());
-                host.replay.as_mut().unwrap().frames[index].tick -= 1;
+                Arc::make_mut(host.replay.as_mut().unwrap()).frames[index].tick -= 1;
             }
             while predictor.confirmed_tick() < current {
                 let through = predictor.confirmed_tick();

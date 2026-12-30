@@ -1059,6 +1059,33 @@ fn community_game_rejects_mismatches_and_recovers_lost_chunks_frames_and_chat() 
     assert_eq!(owner.client.roster().len(), 2);
 }
 
+struct RecordingDir(std::path::PathBuf);
+
+impl RecordingDir {
+    fn new() -> Self {
+        let id = u128::from_le_bytes(random_token().unwrap());
+        let dir = std::env::temp_dir().join(format!("bulanci-recordings-{id:x}"));
+        std::fs::create_dir(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn files(&self) -> Vec<std::path::PathBuf> {
+        let mut files: Vec<_> = std::fs::read_dir(&self.0)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|file| file.extension().is_some_and(|ext| ext == "obr"))
+            .collect();
+        files.sort();
+        files
+    }
+}
+
+impl Drop for RecordingDir {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
 struct ServerProcess {
     child: std::process::Child,
     addr: SocketAddr,
@@ -1102,8 +1129,11 @@ impl Drop for ServerProcess {
 
 #[test]
 fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
+    let recordings = RecordingDir::new();
     let broker = ServerProcess::start(&["--broker", "--relay-only"]);
     let server = ServerProcess::start(&[
+        "--record-dir",
+        recordings.0.to_str().unwrap(),
         "--players",
         "2",
         "--map",
@@ -1173,6 +1203,10 @@ fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
     tape.record_confirmed(target.predictor.as_ref().unwrap())
         .unwrap();
     assert_eq!(target.history, [tape.clone()]);
+    wait(|| !recordings.files().is_empty());
+    let files = recordings.files();
+    assert_eq!(files.len(), 1);
+    assert_eq!(std::fs::read(&files[0]).unwrap(), tape.encode().unwrap());
     let result = Replay::decode(&tape.encode().unwrap())
         .unwrap()
         .verify()
@@ -1810,6 +1844,10 @@ fn rematch_keeps_seats_and_isolates_inputs_frames_and_replays() {
     config.rules.mode = bulanci_core::RoundMode::ScoreLimit;
     config.rules.limit = 1;
     let mut game = GameHost::bind(local(), "Duels", config).unwrap();
+    let recordings = RecordingDir::new();
+    bulanci_server::Recordings::open(&recordings.0)
+        .unwrap()
+        .attach(&mut game);
     let addr = game.local_addr().unwrap();
     let mut proxy = PacketProxy::new(addr);
     let mut shooter = Player::new(NetworkClient::join(proxy.addr(), "Shooter").unwrap());
@@ -1950,6 +1988,10 @@ fn rematch_keeps_seats_and_isolates_inputs_frames_and_replays() {
         target.client.rematch_status() == Some((1, 2))
     });
     assert_eq!(shooter.history, [tape, tape2]);
+    wait(|| recordings.files().len() >= 2);
+    for (file, tape) in recordings.files().iter().zip(&shooter.history) {
+        assert_eq!(std::fs::read(file).unwrap(), tape.encode().unwrap());
+    }
     target.client.disconnect();
     wait(|| {
         game.poll().unwrap();
@@ -1959,6 +2001,7 @@ fn rematch_keeps_seats_and_isolates_inputs_frames_and_replays() {
     });
     assert!(shooter.closed.unwrap().contains("Rematch canceled"));
     assert!(!game.has_players());
+    assert_eq!(recordings.files().len(), 2);
     let mut newcomer = Player::new(NetworkClient::join(addr, "Newcomer").unwrap());
     wait(|| {
         game.poll().unwrap();
@@ -2458,7 +2501,9 @@ impl BrowserTunnel {
 
 #[test]
 fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
+    let recordings = RecordingDir::new();
     let mut broker = Broker::bind(local()).unwrap();
+    broker.record_hosted_matches(bulanci_server::Recordings::open(&recordings.0).unwrap());
     broker.set_hosted_limit(1).unwrap();
     let addr = broker.local_addr().unwrap();
     let mut gateway = WebSocketGateway::bind(local(), addr).unwrap();
@@ -2599,6 +2644,7 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
     assert_eq!(guest.initial, owner.initial);
     assert_eq!(guest.client.route(), Some(Route::Relay));
     assert_eq!(broker.hosted_count(), 1);
+    let before_close = guest.frames[..5].to_vec();
     drop(tunnel);
     wait(|| {
         gateway.poll().unwrap();
@@ -2607,6 +2653,14 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
         guest.closed.is_some() && broker.room_count() == 0 && broker.hosted_count() == 0
     });
     assert!(guest.closed.unwrap().contains("Host left"));
+    drop(broker);
+    let files = recordings.files();
+    assert_eq!(files.len(), 2);
+    assert_eq!(std::fs::read(&files[0]).unwrap(), first.encode().unwrap());
+    let interrupted = Replay::load(&files[1]).unwrap();
+    assert_eq!(interrupted.initial, first.initial);
+    assert_eq!(recorded_frames(&interrupted)[..5], before_close);
+    assert_eq!(interrupted.verify().unwrap().tick, interrupted.last_tick());
 }
 
 #[test]

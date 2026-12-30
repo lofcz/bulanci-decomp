@@ -8,10 +8,12 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::Instant;
 
 mod hosted;
+mod recordings;
 mod websocket;
 
 pub use bulanci_core::transport::GameHost;
 pub use hosted::DEFAULT_HOSTED_ROOMS;
+pub use recordings::Recordings;
 pub use websocket::WebSocketGateway;
 
 const MAX_ROOMS: usize = 256;
@@ -46,6 +48,7 @@ pub struct Broker {
     relay_only: bool,
     relayed: u64,
     hosted_limit: usize,
+    recordings: Option<Recordings>,
     uploads: HashMap<Token, hosted::Upload>,
     cancellations: HashMap<Cancellation, Instant>,
 }
@@ -61,9 +64,14 @@ impl Broker {
             relay_only: false,
             relayed: 0,
             hosted_limit: DEFAULT_HOSTED_ROOMS,
+            recordings: None,
             uploads: HashMap::new(),
             cancellations: HashMap::new(),
         })
+    }
+
+    pub fn record_hosted_matches(&mut self, recordings: Recordings) {
+        self.recordings = Some(recordings);
     }
 
     pub fn set_relay_only(&mut self, enabled: bool) {

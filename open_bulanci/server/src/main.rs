@@ -2,7 +2,7 @@ use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::MatchConfig;
 use bulanci_core::transport::{invalid, BROKER_PORT, DEFAULT_PORT};
 use bulanci_core::{RoundMode, WeaponMode};
-use bulanci_server::{Broker, GameHost, WebSocketGateway, DEFAULT_HOSTED_ROOMS};
+use bulanci_server::{Broker, GameHost, Recordings, WebSocketGateway, DEFAULT_HOSTED_ROOMS};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::thread;
@@ -17,6 +17,7 @@ fn main() -> io::Result<()> {
     let mut ws: Option<SocketAddr> = None;
     let mut enable_ws = true;
     let mut players = 2;
+    let mut record_dir = None;
     let mut name = "Bulánci".to_string();
     let mut map_key = None;
     let mut level = None;
@@ -41,6 +42,7 @@ fn main() -> io::Result<()> {
             "--ws" => ws = Some(value()?.parse().map_err(invalid)?),
             "--no-ws" => enable_ws = false,
             "--name" => name = value()?,
+            "--record-dir" => record_dir = Some(value()?),
             "--players" => players = value()?.parse().map_err(invalid)?,
             "--map" => map_key = Some(value()?.parse().map_err(invalid)?),
             "--level" => level = Some(value()?),
@@ -66,7 +68,7 @@ fn main() -> io::Result<()> {
             "--rendezvous" => registration = Some(value()?.parse().map_err(invalid)?),
             "--room" => room = value()?,
             "--help" | "-h" => {
-                println!("bulanci_server [--bind IP:PORT] [--ws IP:PORT | --no-ws]
+                println!("bulanci_server [--bind IP:PORT] [--ws IP:PORT | --no-ws] [--record-dir DIR]
   Dedicated match  [--name NAME] [--players 2..4] [--map KEY | --level FILE.eap]
                    [--seed N] [--mode score|time|deaths] [--limit N]
                    [--weapons basic|all] [--no-countdown] [--input-delay TICKS]
@@ -93,6 +95,9 @@ fn main() -> io::Result<()> {
     let (listen, mut poll): (SocketAddr, Box<dyn FnMut() -> io::Result<()>>) = if broker {
         let mut service = Broker::bind(addr)?;
         service.set_relay_only(relay_only);
+        if let Some(directory) = record_dir {
+            service.record_hosted_matches(Recordings::open(directory)?);
+        }
         if let Some(limit) = hosted_rooms {
             service.set_hosted_limit(limit)?;
         }
@@ -119,6 +124,9 @@ fn main() -> io::Result<()> {
             config.rules.limit = value;
         }
         let mut game = GameHost::with_source(addr, &name, config, source)?;
+        if let Some(directory) = record_dir {
+            Recordings::open(directory)?.attach(&mut game);
+        }
         if let Some(broker) = registration {
             game.register(broker, &room)?;
         }
