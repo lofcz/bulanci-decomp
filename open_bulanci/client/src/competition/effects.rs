@@ -7,6 +7,7 @@ mod residue;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
+use super::studio::sheet_texture;
 use super::world::{Camera, Scene};
 use crate::arena::RetailAssets;
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT, WIDTH};
@@ -20,6 +21,7 @@ const PIVOT: f32 = 0.5;
 const FEET: f32 = 0.75;
 const ACTOR_SIDE: f32 = 78.;
 const DASH_POSE: usize = 3;
+const PAYLOAD_ROWS: u32 = 5;
 const EXPLOSION_TRACK: u32 = 0x100b2;
 const FRAY_TRACK: u32 = 0x100cc;
 const DEBRIS_START_FRAME: usize = 3;
@@ -51,7 +53,7 @@ fn atlas(row: usize, view: usize) -> Rect {
 }
 
 fn dash_strip() -> Result<Texture> {
-    let actors = Texture::decode(include_bytes!("../../../assets/studio/actors.png"))?;
+    let actors = sheet_texture("studio/actors.png", 8)?;
     let row = actors.width() as usize * CELL as usize * 4;
     let pixels = actors
         .0
@@ -82,9 +84,9 @@ impl Effects {
         Ok(Self {
             atlas: brushes::brushes()?,
             ghost: dash_strip()?,
-            payload: Texture::decode(include_bytes!("../../../assets/studio/payload.png"))?,
-            normals: Texture::decode(include_bytes!("../../../assets/studio/payload_normals.png"))?,
-            relief: Texture::decode(include_bytes!("../../../assets/studio/payload_depth.png"))?,
+            payload: sheet_texture("studio/payload.png", PAYLOAD_ROWS)?,
+            normals: sheet_texture("studio/payload_normals.png", PAYLOAD_ROWS)?,
+            relief: sheet_texture("studio/payload_depth.png", PAYLOAD_ROWS)?,
             flames: Vec::new(),
             fray: Vec::new(),
             history: History::default(),

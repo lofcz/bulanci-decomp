@@ -1,6 +1,7 @@
 use super::Sprite;
 use crate::gfx::{Image, Rect, Texture};
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
+use bulanci_core::arena::content;
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 use wgpu::{self as gpu, util::DeviceExt};
@@ -46,13 +47,16 @@ pub(super) fn image(
         .create_view(&Default::default())
 }
 
-fn tiles(device: &gpu::Device, queue: &gpu::Queue, data: &[u8]) -> Result<gpu::TextureView> {
-    let source = image::load_from_memory_with_format(data, image::ImageFormat::Png)?.into_rgba8();
+fn tiles(device: &gpu::Device, queue: &gpu::Queue, path: &str) -> Result<gpu::TextureView> {
+    let data = content::read(path).with_context(|| format!("missing material atlas {path}"))?;
+    let source = image::load_from_memory_with_format(data, image::ImageFormat::Png)
+        .with_context(|| format!("invalid material atlas {path}"))?
+        .into_rgba8();
     let w = COLUMNS * TILE_SIDE;
     let h = MATERIALS / COLUMNS * TILE_SIDE;
     ensure!(
         source.dimensions() == (w as u32, h as u32),
-        "arena surface atlas has unexpected dimensions"
+        "arena surface atlas {path} has unexpected dimensions"
     );
     let mut pixels = Vec::with_capacity(w * h * 6);
     for tile in 0..MATERIALS {
@@ -92,16 +96,8 @@ pub(super) fn materials(
     queue: &gpu::Queue,
     pipelines: [&gpu::RenderPipeline; 2],
 ) -> Result<[gpu::BindGroup; 2]> {
-    let albedo = tiles(
-        device,
-        queue,
-        include_bytes!("../../../../assets/studio/materials.png"),
-    )?;
-    let normals = tiles(
-        device,
-        queue,
-        include_bytes!("../../../../assets/studio/materials_normals.png"),
-    )?;
+    let albedo = tiles(device, queue, "studio/materials.png")?;
+    let normals = tiles(device, queue, "studio/materials_normals.png")?;
     let sampler = sampler(device);
     Ok(pipelines.map(|pipeline| {
         device.create_bind_group(&gpu::BindGroupDescriptor {
