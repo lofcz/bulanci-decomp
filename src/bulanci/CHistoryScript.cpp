@@ -26,45 +26,37 @@ CHistoryScript::CHistoryScript() : pageView(NULL) {
 
 int CHistoryScript::CreateLabel(CDSScript* script) {
     CDSScript& stream = *script;
-    int x = stream.ReadSubExpr();
-    int y = stream.ReadSubExpr();
-    const wchar_t* text = stream.ReadPointer<const wchar_t>();
-    uint charSpacing = stream.ReadSubExpr();
-    CStaticText* widget = new CStaticText(CDSImage::Point(x, y), text, charSpacing, stream.ReadI32());
-    return ScriptValue(widget);
+    POINT origin = stream.ReadPosition();
+    int charSpacing;
+    const wchar_t* text = CHelpHistoryScript::ReadText(stream, charSpacing);
+    return ScriptValue(new CStaticText(CDSImage::Point(origin.x, origin.y), text,
+                                       charSpacing, stream.ReadResourceId()));
 }
 
 int CHistoryScript::CreateTextBox(CDSScript* script) {
     CDSScript& stream = *script;
     ViewRect area;
-    area.topLeft.x = stream.ReadSubExpr();
-    area.topLeft.y = stream.ReadSubExpr();
-    area.bottomRight.x = stream.ReadSubExpr();
-    area.bottomRight.y = stream.ReadSubExpr();
-    const wchar_t* text = stream.ReadPointer<const wchar_t>();
-    int charSpacing = stream.ReadSubExpr();
-    uint fontId = stream.ReadI32();
-    CStaticText* widget = new CStaticText(area, text, charSpacing, stream.ReadSubExpr(), fontId);
-    return ScriptValue(widget);
+    stream.ReadBounds(*area.AsRect());
+    int charSpacing;
+    const wchar_t* text = CHelpHistoryScript::ReadText(stream, charSpacing);
+    uint fontId = stream.ReadResourceId();
+    return ScriptValue(new CStaticText(area, text, charSpacing, stream.ReadSubExpr(), fontId));
 }
 
 int CHistoryScript::CreateBitmapView(CDSScript* script) {
     CDSScript& stream = *script;
-    CDSImage::Point origin;
-    origin.x = stream.ReadSubExpr();
-    origin.y = stream.ReadSubExpr();
+    POINT origin = stream.ReadPosition();
     CDSImage::RasterRef image(dsApp->resources->GetResource(stream.ReadI32(), 0));
     return ScriptValue(new CDSBitmap(origin.x, origin.y, image));
 }
 
 int CHistoryScript::CreateMovieView(CDSScript* script) {
     CDSScript& stream = *script;
-    int x = stream.ReadSubExpr();
-    int y = stream.ReadSubExpr();
-    uint fallbackImageId = stream.ReadI32();
+    POINT position = stream.ReadPosition();
+    uint fallbackImageId = stream.ReadResourceId();
     uint posterId = stream.ReadSubExpr();
     uint movieId = stream.ReadSubExpr();
-    return ScriptValue(new CMovieView(x, y, fallbackImageId, posterId, movieId));
+    return ScriptValue(new CMovieView(position.x, position.y, fallbackImageId, posterId, movieId));
 }
 
 int CHistoryScript::AddChild(CDSScript* script) {

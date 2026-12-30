@@ -50,20 +50,6 @@ DS_IMPLEMENT_INTERFACE(CLevelScript, IDSReferenced, referencedLink);
 DS_IMPLEMENT_INTERFACE(CLevelScript, IDSResource, resourceLink);
 DS_IMPLEMENT_INTERFACE(CLevelScript, IDSUpdated, updatedLink);
 
-static inline POINT ReadPosition(CDSScript* script) {
-    POINT position;
-    position.x = script->ReadSubExpr();
-    position.y = script->ReadSubExpr();
-    return position;
-}
-
-static inline void ReadBounds(CDSScript* script, RECT& bounds) {
-    bounds.left = script->ReadSubExpr();
-    bounds.top = script->ReadSubExpr();
-    bounds.right = script->ReadSubExpr();
-    bounds.bottom = script->ReadSubExpr();
-}
-
 CDSObject* CLevelScript::GetOwner() {
     return this;
 }
@@ -246,7 +232,7 @@ int CLevelScript::OpBindToSlot(CDSScript* script) {
 int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
     RECT bounds;
-    ReadBounds(script, bounds);
+    script->ReadBounds(bounds);
     view->SetCollisionBounds(bounds);
     return ScriptValue(view);
 }
@@ -254,7 +240,7 @@ int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
 int CLevelScript::OpCreateObstacle(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
     RECT rect;
-    ReadBounds(level, rect);
+    level->ReadBounds(rect);
     return ScriptValue(new CObstacle(rect));
 }
 
@@ -267,7 +253,7 @@ int CLevelScript::OpResortDepth(CDSScript* script) {
 
 int CLevelScript::OpSetPosition(CDSScript* script) {
     CDSView* view = script->ReadPointer<CDSView>();
-    POINT position = ReadPosition(script);
+    POINT position = script->ReadPosition();
     if (view)
         view->SetPosition(position.x, position.y);
     return ScriptValue(view);
@@ -410,7 +396,7 @@ int CLevelScript::OpDefineTraceArea(CDSScript* script) {
 
 int CLevelScript::OpCreateImage(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    POINT position = ReadPosition(level);
+    POINT position = level->ReadPosition();
     CBulanci* app = CBulanci::GetApp();
     CDSObject* resource = app->GetGame()->GetResource(level->ReadResourceId());
     CDSImage::RasterRef image(resource);
@@ -442,7 +428,7 @@ int CLevelScript::OpSetImageMask(CDSScript* script) {
 
 int CLevelScript::OpCreateMine(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    POINT position = ReadPosition(level);
+    POINT position = level->ReadPosition();
     return ScriptValue(new CMina(level->gaming, position.x, position.y));
 }
 
@@ -461,7 +447,7 @@ int CLevelScript::OpTeleportPlayer(CDSScript* script) {
 
 int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     uchar slot = script->ReadByteExpr();
-    POINT position = ReadPosition(script);
+    POINT position = script->ReadPosition();
     bool force = script->ReadBoolExpr();
     CBulanek* player = AsLevel(script)->FindPlayer(slot);
     return player ? player->TeleportTo(position.x, position.y, force) : 0;
@@ -493,13 +479,13 @@ void CLevelScript::Bind(CGaming* gaming, CGame* game) {
 
 uint CLevelScript::ReadZone(CDSRect* area, CDSScript* script) {
     uint id = script->ReadSubExpr();
-    ReadBounds(script, *area);
+    script->ReadBounds(*area);
     return id;
 }
 
 int CLevelScript::OpCreateAnim(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    POINT position = ReadPosition(level);
+    POINT position = level->ReadPosition();
     uchar flags = level->ReadU8();
     CAnim* anim = new CAnim(position.x, position.y, NULL, 0);
     uchar count = level->ReadU8();

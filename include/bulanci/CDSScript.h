@@ -62,6 +62,20 @@ public:
     bool ReadBoolExpr() { return ReadSubExpr() != 0; }
     uint ReadResourceId() { return static_cast<uint>(ReadI32()); }
 
+    POINT ReadPosition() {
+        POINT position;
+        position.x = ReadSubExpr();
+        position.y = ReadSubExpr();
+        return position;
+    }
+
+    void ReadBounds(RECT& bounds) {
+        bounds.left = ReadSubExpr();
+        bounds.top = ReadSubExpr();
+        bounds.right = ReadSubExpr();
+        bounds.bottom = ReadSubExpr();
+    }
+
     template<class T>
     T* ReadPointer() {
         return reinterpret_cast<T*>(ReadSubExpr());
