@@ -84,6 +84,7 @@ impl EngineSimulation {
         };
         let weapon = self.player(attacker).map(|p| p.weapon);
         let now = self.elapsed_ms();
+        let teleporting = self.state.teleports.iter().any(|t| t.player_id == victim);
         let p = &mut self.state.players[index];
         if !p.is_alive || p.invulnerable {
             return false;
@@ -95,12 +96,17 @@ impl EngineSimulation {
         let vampire = p.is_vampire();
         let flags = if vampire { flags | BLAST } else { flags };
         let (facing, track) = death_track(p.facing_dir, flags & 3, flags & BLAST != 0, vampire);
-        p.stop_walking();
-        if p.facing_dir != facing || (!p.is_bot() && p.weapon != Weapon::Pistol) {
+        if !teleporting {
+            p.stop_walking();
+        }
+        let turn = !teleporting && p.facing_dir != facing;
+        if turn || (!p.is_bot() && p.weapon != Weapon::Pistol) {
             p.firing_since_ms = None;
             p.weapon_frame = 0;
         }
-        p.facing_dir = facing;
+        if turn {
+            p.facing_dir = facing;
+        }
         p.hits_remaining = p.max_hits;
         p.deaths = p.deaths.saturating_add(1);
         p.is_alive = false;
@@ -121,6 +127,9 @@ impl EngineSimulation {
             self.state
                 .deaths
                 .push(Death::new(p, 0x100da, now, self.tunables));
+        }
+        if teleporting {
+            p.stop_walking();
         }
         if !p.is_bot() {
             p.weapon = Weapon::Pistol;

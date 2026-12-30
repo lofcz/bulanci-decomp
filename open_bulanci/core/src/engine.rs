@@ -157,18 +157,20 @@ impl EngineSimulation {
         self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;
         self.advance_deaths();
-        callback(self, LevelEvent::Animate)?;
         let mut hits = HitDispatch {
             next_event: 0,
             callback: &mut callback,
         };
+        for index in 0..self.state.players.len() {
+            self.advance_weapon(index);
+            hits.dispatch(self)?;
+        }
+        (hits.callback)(self, LevelEvent::Animate)?;
         hits.dispatch(self)?;
         self.advance_teleports();
         self.update_items();
         self.advance_bullets(&mut hits)?;
         for index in 0..self.state.players.len() {
-            self.advance_weapon(index);
-            hits.dispatch(self)?;
             self.advance_walk(index);
             let player = &self.state.players[index];
             if player.is_bot() {

@@ -16,11 +16,15 @@ struct Training {
 
 impl Training {
     fn new() -> Result<Self> {
+        Self::load(65856, 7380)
+    }
+
+    fn load(map: u32, intro_ms: u32) -> Result<Self> {
         let mut sim = EngineSimulation::new();
         sim.add_player(0, 0, 124, 235);
         sim.start_round(RoundRules::training(), 7240);
-        let (runtime, level) = LevelRuntime::load(65856, 7240, &mut sim)?;
-        sim.advance_level_intro(7380);
+        let (runtime, level) = LevelRuntime::load(map, 7240, &mut sim)?;
+        sim.advance_level_intro(intro_ms);
         Ok(Self {
             sim,
             runtime,
@@ -46,12 +50,16 @@ impl Training {
 }
 
 #[test]
-fn training_resolves_in_flight_hits_before_movement_and_retests_aim_on_respawn() -> Result<()> {
+fn bedtime_story_orders_impacts_respawns_and_simultaneous_animation_markers() -> Result<()> {
     let mut game = Training::new()?;
-    for tick in 1..=1645 {
+    for tick in 1..=7451 {
         game.poll(tick - 1, TRAINING_INPUT)?;
         let sim = &game.sim;
         let events = &sim.state.events;
+        let bird = || {
+            let view = game.level.view_at_slot(4).unwrap();
+            (view.track, view.frame)
+        };
         match tick {
             987 => assert_eq!(sim.player(127).unwrap().bot.teleport_ms, 24720),
             1236 => assert!(events.contains(&GameEvent::Teleport { player: 127 })),
@@ -69,9 +77,50 @@ fn training_resolves_in_flight_hits_before_movement_and_retests_aim_on_respawn()
             }
             1634 => assert!(events.contains(&GameEvent::Teleport { player: 126 })),
             1645 => assert!(events.contains(&GameEvent::Teleport { player: 125 })),
+            2916 => {
+                let mouse = game.level.timers[0].as_ref().unwrap();
+                assert_eq!(mouse.delay_ms, 7000);
+                assert_eq!(bird(), (0, 0));
+            }
+            4021 => {
+                assert_eq!(bird(), (0, 0));
+                assert!(events.contains(&GameEvent::Teleport { player: 127 }));
+            }
+            6340 => {
+                assert!(events.contains(&GameEvent::Teleport { player: 126 }));
+                assert_eq!(bird(), (3, 0));
+            }
+            6351 => assert_eq!(sim.player(126).unwrap().pos, Position::new(97, 63)),
             _ => {}
         }
     }
+    assert_eq!(game.sim.state.rng_state, 0x44c45453);
+    assert_eq!(game.sim.player(0).unwrap().pos, Position::new(51, 287));
+    Ok(())
+}
+
+#[test]
+fn steel_works_retains_the_teleport_pose_when_a_blast_hits() -> Result<()> {
+    let mut game = Training::load(65857, 11300)?;
+    let actions = [UP, UP, UP, UP, UP, UP, RIGHT, RIGHT, UP, FIRE, FIRE, FIRE];
+    for tick in 1..=7451 {
+        game.poll(tick - 1, &actions)?;
+        if tick == 5648 {
+            let bot = game.sim.player(127).unwrap();
+            assert!(!bot.is_alive);
+            assert_eq!(bot.facing_dir, UP);
+            let blast = game
+                .sim
+                .state
+                .deaths
+                .iter()
+                .find(|death| death.player_id == bot.id)
+                .unwrap();
+            assert_eq!(blast.pos, Position::new(367, -35));
+        }
+    }
+    assert_eq!(game.sim.state.rng_state, 0x4612ef88);
+    assert_eq!(game.sim.player(0).unwrap().pos, Position::new(553, 6));
     Ok(())
 }
 
