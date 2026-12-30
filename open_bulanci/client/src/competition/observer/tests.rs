@@ -452,3 +452,26 @@ fn review_uses_pinned_audio_and_visual_snapshot_even_when_live_is_corrected() {
     assert!(latest.1.is_empty());
     assert!(!latest.0.players[0].visible);
 }
+
+#[test]
+fn recording_requests_absolute_seeks_outside_short_replay_history() {
+    let mut o = Observer::default();
+    let mut frame = match_frame(2);
+    frame.tick = 1740;
+    o.set_recording(6000);
+    o.push(&frame);
+    o.click(372, 566);
+    assert_eq!(o.take_seek(), Some(3000));
+    o.drag(800, 566);
+    assert_eq!(o.take_seek(), Some(6000));
+    o.release();
+    o.key(ArrowLeft, true);
+    assert_eq!(o.take_seek(), Some(1740 - 3 * HZ));
+    o.click(754, 566);
+    assert_eq!(o.take_seek(), Some(0));
+    frame.tick = 0;
+    o.push(&frame);
+    o.key(End, true);
+    assert_eq!(o.take_seek(), Some(6000));
+    assert_eq!(o.take_seek(), None);
+}

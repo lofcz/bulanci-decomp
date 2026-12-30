@@ -23,7 +23,12 @@ impl Observer {
     }
 
     pub(super) fn scrub(&mut self, x: i32) {
-        self.timeline.scrub(f64::from(x - LEFT) / f64::from(TRACK));
+        let fraction = ((f64::from(x) - f64::from(LEFT)) / f64::from(TRACK)).clamp(0., 1.);
+        if let Some(total) = self.recording {
+            self.seek = Some((fraction * f64::from(total)).round() as u32);
+        } else {
+            self.timeline.scrub(fraction);
+        }
     }
 
     pub(super) fn controls(&mut self, x: i32, y: i32) -> bool {
@@ -58,6 +63,9 @@ impl Observer {
                 574..=608 => return self.key(BracketLeft, true),
                 609..=638 => return self.key(BracketRight, true),
                 639..=715 => return self.key(KeyR, true),
+                716..=788 if self.recording.is_some() && !self.reviewing() => {
+                    return self.key(Home, true)
+                }
                 716..=788 => return self.key(KeyL, true),
                 _ => (),
             }
@@ -109,7 +117,7 @@ impl Observer {
                 self.director.subject(frame).map(|p| p.id),
                 "Click a live player to follow",
             ),
-            Panel::Help => d.help(),
+            Panel::Help => d.help(self.recording.is_some()),
             Panel::None => {
                 if self.director.view() == View::Overview {
                     d.markers(self, frame);
@@ -127,6 +135,8 @@ impl Deck<'_> {
             ("PAUSED", GOLD)
         } else if playing {
             ("REPLAY", GOLD)
+        } else if o.recording.is_some() {
+            ("TAPE", BLUE)
         } else {
             ("LIVE", AQUA)
         };
@@ -181,16 +191,29 @@ impl Deck<'_> {
             self.triangle(x, BAR, dir);
             self.fill(x + dir * 6, BAR - 6, 2, 13, PALE);
         }
-        self.center(143, BAR, &stamp(f.tick / HZ), WHITE);
-        let (first, last) = log.bounds();
-        let place = |tick: u64| {
-            LEFT + (tick.saturating_sub(first) * TRACK as u64 / (last - first).max(1)) as i32
+        let (first, last) = if let Some(total) = o.recording {
+            self.center(143, BAR - 9, &stamp(f.tick / HZ), WHITE);
+            self.center(143, BAR + 10, &stamp(total / HZ), BLUE);
+            (0, u64::from(total))
+        } else {
+            self.center(143, BAR, &stamp(f.tick / HZ), WHITE);
+            log.bounds()
         };
-        let head = place(f.tick.into());
-        let accent = if rate.is_some() { GOLD } else { AQUA };
+        let place = |tick: u64| {
+            LEFT + (tick.min(last).saturating_sub(first) * TRACK as u64 / (last - first).max(1))
+                as i32
+        };
+        let head = place(o.seek.unwrap_or(f.tick).into());
+        let accent = if rate.is_some() {
+            GOLD
+        } else if o.recording.is_some() {
+            BLUE
+        } else {
+            AQUA
+        };
         self.fill(LEFT, BAR - 2, TRACK, 4, LINE);
         self.fill(LEFT, BAR - 2, head - LEFT, 4, accent);
-        let span = 5 * u64::from(HZ);
+        let span = (5 * u64::from(HZ)).max((last - first).div_ceil(20));
         for mark in first.div_ceil(span)..=last / span {
             self.fill(place(mark * span), BAR - 5, 1, 10, PALE);
         }
@@ -210,7 +233,17 @@ impl Deck<'_> {
             "Replay",
             if rate.is_some() { GOLD } else { WHITE },
         );
-        self.center(751, BAR, "Live", if rate.is_none() { AQUA } else { WHITE });
+        let restart = match (o.recording, rate) {
+            (Some(_), None) => "Rewind",
+            (Some(_), Some(_)) => "Tape",
+            _ => "Live",
+        };
+        self.center(
+            751,
+            BAR,
+            restart,
+            if rate.is_none() { accent } else { WHITE },
+        );
         for x in [638, 715] {
             self.fill(x, 555, 1, 22, LINE);
         }
@@ -289,7 +322,7 @@ impl Deck<'_> {
         }
     }
 
-    fn help(&mut self) {
+    fn help(&mut self, tape: bool) {
         self.panel(158, 82, 484, 432, INK);
         self.text(182, 108, "Observer controls", GOLD);
         self.fill(182, 126, 436, 1, LINE);
@@ -305,7 +338,11 @@ impl Deck<'_> {
             ("Space   or drag", "Pause, play or scrub"),
             (", / .   or arrows", "Step a frame or skip 3 seconds"),
             ("[ / ]", "Change playback speed"),
-            ("L   or End", "Resume live coverage"),
+            if tape {
+                ("Home   End   L", "Start, end or resume the tape")
+            } else {
+                ("L   or End", "Resume live coverage")
+            },
             ("Tab   PgUp / PgDn", "Scores and pages"),
             ("V   H", "Clean feed, toggle this guide"),
         ]
