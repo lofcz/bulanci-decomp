@@ -2108,6 +2108,29 @@ fn display_shortcuts_wait_for_key_capture_to_finish() {
 }
 
 #[test]
+fn batched_alt_enter_never_confirms_the_focused_pause_button() {
+    use KeyCode::*;
+
+    for alt in [AltLeft, AltRight] {
+        let mut menu = menus();
+        menu.pause();
+        press(&mut menu, Tab);
+        press(&mut menu, ArrowRight);
+        assert_eq!(menu.focus, Some(Target::Leave));
+        let mut input = Input::default();
+        input.key(alt, true);
+        input.key(Enter, true);
+        input.key(Enter, false);
+        input.key(alt, false);
+        assert!(menu.handle_display_shortcut(&mut input));
+        assert!(!menu.handle_display_shortcut(&mut input));
+        assert!(menu.update(&input).is_none());
+        assert_eq!(menu.page(), Some(Page::Pause));
+        assert_eq!(menu.focus, Some(Target::Leave));
+    }
+}
+
+#[test]
 fn pause_buttons_do_not_consume_fire_or_control_chords() {
     use KeyCode::*;
 

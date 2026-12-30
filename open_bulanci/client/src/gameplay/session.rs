@@ -2944,6 +2944,40 @@ mod tests {
     }
 
     #[test]
+    fn fullscreen_chord_does_not_fire_a_rebound_key_or_consume_the_other_seat() -> Result<()> {
+        use crate::menus::{Menus, Settings};
+        use winit::keyboard::KeyCode::*;
+
+        let mut menu = Menus::new(Settings::default(), Vec::new());
+        let mut setup = two_players();
+        setup.players[0].keys[4] = Enter;
+        let mut controls = Controls::new(vec![2, 3], &setup.players)?;
+        let mut input = Input::default();
+        input.key(AltLeft, true);
+        input.key(Enter, true);
+        input.key(Numpad0, true);
+        input.key(Numpad0, false);
+        assert!(menu.handle_display_shortcut(&mut input));
+        controls.latch(Some(&input));
+        let first = controls.frames(1).collect::<Vec<_>>();
+        assert!(!first[0].inputs.shoot && first[1].inputs.shoot);
+        input.reset();
+        input.key(AltLeft, false);
+        controls.latch(Some(&input));
+        assert!(controls.frames(2).all(|frame| !frame.inputs.shoot));
+        input.reset();
+        input.key(Enter, false);
+        input.key(Enter, true);
+        input.key(Enter, false);
+        input.key(AltRight, true);
+        assert!(!menu.handle_display_shortcut(&mut input));
+        controls.latch(Some(&input));
+        let last = controls.frames(3).collect::<Vec<_>>();
+        assert!(last[0].inputs.shoot && !last[1].inputs.shoot);
+        Ok(())
+    }
+
+    #[test]
     fn short_taps_only_affect_the_next_tick() {
         let player = crate::menus::Settings::default().profiles[0].clone();
         let mut c = Controls::new(vec![1], &[player]).unwrap();

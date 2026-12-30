@@ -51,6 +51,8 @@ pub struct Input {
     pub(crate) edit_keys: Vec<KeyCode>,
     pub inside: bool,
     held: BTreeSet<KeyCode>,
+    alt_enter_held: bool,
+    display_shortcuts: Vec<usize>,
     unfocused: bool,
     pub(crate) occluded: bool,
     pointer: Option<(f32, f32)>,
@@ -192,6 +194,7 @@ impl Input {
 
     pub(crate) fn release_keys(&mut self) {
         self.held.clear();
+        self.alt_enter_held = false;
     }
 
     pub fn remap(&mut self, viewport: Rect) {
@@ -251,16 +254,40 @@ impl Input {
     }
 
     pub fn key(&mut self, key: KeyCode, down: bool) {
+        use KeyCode::*;
+        if key == Enter && self.alt_enter_held {
+            self.alt_enter_held = down;
+            return;
+        }
         if down {
             self.touch.physical_input();
             if !self.held.insert(key) {
                 return;
             }
+            let alt_enter = key == Enter && (self.down(AltLeft) || self.down(AltRight));
+            if alt_enter || key == F11 {
+                self.display_shortcuts.push(self.pressed.len());
+            }
             self.press_key(key);
+            if alt_enter {
+                self.held.remove(&key);
+                self.alt_enter_held = true;
+                return;
+            }
         } else if !self.held.remove(&key) {
             return;
         }
         self.record_button(commands::Source::Key(key), down, false);
+    }
+
+    pub(crate) fn take_display_shortcut(&mut self) -> bool {
+        if self.display_shortcuts.is_empty() {
+            return false;
+        }
+        for index in self.display_shortcuts.drain(..).rev() {
+            self.pressed.remove(index);
+        }
+        true
     }
 
     pub fn reset(&mut self) {
@@ -274,6 +301,7 @@ impl Input {
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();
+        self.display_shortcuts.clear();
         self.edit_keys.clear();
         self.text.clear();
         self.wheel = 0.;

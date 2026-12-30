@@ -242,12 +242,9 @@ impl Menus {
     }
 
     pub(crate) fn handle_display_shortcut(&mut self, input: &mut Input) -> bool {
-        use KeyCode::*;
-        let alt_enter = input.just_pressed(Enter) && (input.down(AltLeft) || input.down(AltRight));
-        if self.capture.is_some() || !(input.just_pressed(F11) || alt_enter) {
+        if self.capture.is_some() || !input.take_display_shortcut() {
             return false;
         }
-        input.pressed.retain(|key| !matches!(key, Enter | F11));
         if !cfg!(target_arch = "wasm32") {
             self.settings.fullscreen = !self.settings.fullscreen;
         }
