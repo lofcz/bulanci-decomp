@@ -399,6 +399,20 @@ impl Broker {
                     return Ok(());
                 };
                 let to = if from == guest.addr {
+                    if matches!(
+                        packet,
+                        Packet::Relay {
+                            message: Message::Leave,
+                            ..
+                        }
+                    ) && room
+                        .hosted
+                        .as_ref()
+                        .is_some_and(|host| host.owned_by(from, guest.key))
+                    {
+                        let key = guest.key;
+                        return self.handle(Packet::Unregister { key }, from, now);
+                    }
                     guest.detached = matches!(
                         packet,
                         Packet::Relay {

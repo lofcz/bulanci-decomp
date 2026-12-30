@@ -2610,6 +2610,101 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
 }
 
 #[test]
+fn a_rebound_managed_owner_can_close_a_split_rematch_when_unregister_is_lost() {
+    let mut broker = Broker::bind(local()).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut former = PacketProxy::new(addr);
+    let mut gateway = PacketProxy::new(former.addr());
+    let source = LevelSource::stock(bulanci_core::levels::STOCK_LEVELS[0]).unwrap();
+    let mut config = MatchConfig::for_source(&source).unwrap();
+    config.capacity = 4;
+    let mut owner = Player::new(
+        NetworkClient::hosted_room(
+            gateway.addr(),
+            "returning",
+            &["One", "Two"].map(LocalPlayer::new),
+            config,
+            source,
+        )
+        .unwrap(),
+    );
+    let mut ticket = None;
+    wait(|| {
+        gateway.forward(|_| true);
+        former.forward(|packet| {
+            if let Packet::Offer { ticket: id, .. } = packet {
+                ticket = Some(*id);
+            }
+            true
+        });
+        broker.poll().unwrap();
+        owner.poll();
+        owner.client.local_slots() == [0, 1]
+    });
+    let mut guest = Player::new(
+        NetworkClient::broker_join_local(
+            addr,
+            "returning",
+            &["Three", "Four"].map(LocalPlayer::new),
+        )
+        .unwrap(),
+    );
+    wait(|| {
+        gateway.forward(|_| true);
+        former.forward(|_| true);
+        broker.poll().unwrap();
+        owner.poll();
+        guest.poll();
+        if owner.tick().min(guest.tick()) >= 2 {
+            owner.client.end_round().unwrap();
+        }
+        owner.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert_eq!(owner.finish_round(), guest.finish_round());
+    let former_owner = |message| Packet::Relay {
+        ticket: ticket.unwrap(),
+        round: 0,
+        message,
+    };
+    send(&former.socket, addr, &former_owner(Message::Detached)).unwrap();
+    broker.poll().unwrap();
+    assert_eq!(broker.hosted_count(), 1);
+    gateway.forward(|_| true);
+    gateway.service = addr;
+    owner.client.reconnect().unwrap();
+    owner.client.rematch().unwrap();
+    guest.client.rematch().unwrap();
+    wait(|| {
+        gateway.forward(|_| true);
+        broker.poll().unwrap();
+        owner.poll();
+        guest.poll();
+        owner.tick().min(guest.tick()) >= 3
+    });
+    assert_eq!(owner.client.local_slots(), [0, 1]);
+    assert_eq!(guest.client.local_slots(), [2, 3]);
+    assert_eq!(owner.frames[..3], guest.frames[..3]);
+    send(&former.socket, addr, &former_owner(Message::Leave)).unwrap();
+    broker.poll().unwrap();
+    assert_eq!(broker.hosted_count(), 1);
+    owner.client.disconnect();
+    let mut lost = false;
+    wait(|| {
+        gateway.forward(|packet| {
+            if matches!(packet, Packet::Unregister { .. }) {
+                lost = true;
+                return false;
+            }
+            true
+        });
+        broker.poll().unwrap();
+        guest.poll();
+        lost && guest.closed.is_some() && broker.room_count() == 0
+    });
+    assert_eq!(guest.closed.as_deref(), Some("Host left the room"));
+}
+
+#[test]
 fn disabled_and_wrong_gateways_reject_room_creation() {
     let mut broker = Broker::bind(local()).unwrap();
     broker.set_hosted_limit(0).unwrap();
