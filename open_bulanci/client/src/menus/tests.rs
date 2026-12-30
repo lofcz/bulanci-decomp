@@ -464,7 +464,7 @@ fn tied_scores_follow_the_podium_and_record_table_order() {
     assert_eq!(menu.scores[0].name, "Uzlík");
     tied.pop();
     menu.score(tied);
-    let board = &menu.settings.records[&menu.settings.level];
+    let board = &menu.settings.records[&menu.score_level];
     assert_eq!(board[4].name, "Bulík");
     assert_eq!(board[5].name, "Terčík");
     let mut last = scores(1);
@@ -473,7 +473,7 @@ fn tied_scores_follow_the_podium_and_record_table_order() {
     last[0].deaths = 9;
     menu.score(last);
     assert!(menu.new_record);
-    assert!(menu.settings.records[&menu.settings.level]
+    assert!(menu.settings.records[&menu.score_level]
         .iter()
         .any(|row| row.name == "Kulička"));
 }
@@ -517,7 +517,12 @@ fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
     menu.score(scores(1));
     let payload = serde_json::to_vec(&menu.settings).unwrap();
     let settings: Settings = serde_json::from_slice(&payload).unwrap();
-    let board = &settings.records[&settings.level];
+    let descriptor = menu
+        .levels
+        .iter()
+        .find(|level| level.key == settings.level)
+        .unwrap();
+    let board = &settings.records[&descriptor.guid];
     assert_eq!(board.len(), 6);
     assert_eq!(board[2].name, "Bulík");
     assert!(menu.new_record);
@@ -525,7 +530,7 @@ fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
     last[0].deaths = 99;
     menu.score(last);
     assert!(!menu.new_record);
-    assert_eq!(menu.settings.records[&settings.level][2].deaths, 4);
+    assert_eq!(menu.settings.records[&menu.score_level][2].deaths, 4);
     menu.set_replay_available(true);
     menu.score(scores(3));
     assert_eq!(menu.scores[0].name, "Mazlík");
@@ -537,6 +542,32 @@ fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
         press(&mut menu, KeyCode::Escape),
         Some(MenuAction::LeaveMatch)
     ));
+}
+
+#[test]
+fn training_records_survive_a_map_update_but_do_not_follow_its_title() {
+    let mut menu = menus();
+    let mut update = menu.levels[0].clone();
+    menu.settings.level = update.key;
+    menu.score(scores(1));
+    let guid = update.guid.clone();
+    update.key = 100001;
+    update.version += 1;
+    menu.settings.level = update.key;
+    let mut updated = Menus::new(menu.settings, vec![update.clone()]);
+    updated.score(scores(1));
+    assert_eq!(updated.settings.records.len(), 1);
+    assert_eq!(
+        updated.settings.records[&guid]
+            .iter()
+            .filter(|row| row.name == "Bulík")
+            .count(),
+        2
+    );
+    update.guid = menu.levels[1].guid.clone();
+    let mut unrelated = Menus::new(updated.settings, vec![update]);
+    unrelated.score(scores(1));
+    assert_eq!(unrelated.settings.records.len(), 2);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

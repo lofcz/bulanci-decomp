@@ -56,6 +56,7 @@ pub struct Menus {
     history: Vec<Vec<history::Item>>,
     movie: Option<movie::Playback>,
     scores: Vec<ScoreRow>,
+    score_level: String,
     new_record: bool,
     actor_tracks: [usize; 4],
     animation_start: std::cell::Cell<Option<u64>>,
@@ -108,6 +109,7 @@ impl Menus {
             history: Vec::new(),
             movie: None,
             scores: Vec::new(),
+            score_level: String::new(),
             new_record: false,
             actor_tracks: [0; 4],
             animation_start: std::cell::Cell::new(None),
@@ -207,7 +209,16 @@ impl Menus {
         ScoreRow::rank(&mut rows, |row| row.score);
         rows.truncate(4);
         self.new_record = match &rows[..] {
-            [player] => self.settings.record(player),
+            [player] => {
+                self.score_level = self
+                    .levels
+                    .iter()
+                    .find(|level| level.key == self.settings.level)
+                    .filter(|level| !level.guid.is_empty())
+                    .map(|level| level.guid.clone())
+                    .unwrap_or_else(|| self.settings.level.to_string());
+                self.settings.record(&self.score_level, player)
+            }
             _ => false,
         };
         self.scores = rows;

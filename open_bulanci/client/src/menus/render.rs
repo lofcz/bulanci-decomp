@@ -640,7 +640,7 @@ impl Menus {
             );
         }
         if let [player] = &self.scores[..] {
-            let Some(board) = self.settings.records.get(&self.settings.level) else {
+            let Some(board) = self.settings.records.get(&self.score_level) else {
                 return;
             };
             if !p.resource(0x10095, 330, 190, 128) {

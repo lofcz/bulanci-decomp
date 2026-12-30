@@ -49,7 +49,7 @@ pub struct Settings {
     pub lan_address: String,
     pub broker: String,
     pub room: String,
-    pub records: std::collections::BTreeMap<u32, Vec<ScoreRow>>,
+    pub records: std::collections::BTreeMap<String, Vec<ScoreRow>>,
 }
 
 impl Default for Settings {
@@ -103,21 +103,17 @@ impl Settings {
         self.limits[self.mode as usize]
     }
 
-    pub(super) fn record(&mut self, player: &ScoreRow) -> bool {
-        let board = self.records.entry(self.level).or_insert_with(|| {
-            ["Žezlík", "Kapslík", "Čmelík", "Uhlík", "Terčík", "Cvalík"]
-                .into_iter()
-                .zip([30, 25, 20, 15, 10, 5])
-                .map(|(name, kills)| ScoreRow {
-                    name: name.into(),
-                    color: 0,
-                    kills,
-                    deaths: 10,
-                    score: kills - 10,
-                    tallies: Vec::new(),
-                })
-                .collect()
-        });
+    pub(super) fn record(&mut self, level_guid: &str, player: &ScoreRow) -> bool {
+        let board = self
+            .records
+            .entry(level_guid.to_owned())
+            .or_insert_with(|| {
+                ["Žezlík", "Kapslík", "Čmelík", "Uhlík", "Terčík", "Cvalík"]
+                    .into_iter()
+                    .zip([30, 25, 20, 15, 10, 5])
+                    .map(|(name, kills)| ScoreRow::record(name.into(), kills, 10))
+                    .collect()
+            });
         let retained = board.len() < 6
             || board
                 .iter()
@@ -168,7 +164,18 @@ pub struct ScoreRow {
 }
 
 impl ScoreRow {
-    pub(super) fn rank(rows: &mut [Self], score: fn(&Self) -> i32) {
+    pub(crate) fn record(name: String, kills: i32, deaths: i32) -> Self {
+        Self {
+            name,
+            color: 0,
+            kills,
+            deaths,
+            score: kills.saturating_sub(deaths),
+            tallies: Vec::new(),
+        }
+    }
+
+    pub(crate) fn rank(rows: &mut [Self], score: fn(&Self) -> i32) {
         for last in (1..rows.len()).rev() {
             let lowest = (0..=last).min_by_key(|&i| score(&rows[i])).unwrap();
             rows.swap(lowest, last);
@@ -207,7 +214,7 @@ impl ScoreRow {
             .collect()
     }
 
-    pub(super) fn difference(&self) -> i32 {
+    pub(crate) fn difference(&self) -> i32 {
         self.kills.saturating_sub(self.deaths)
     }
 }
