@@ -43,13 +43,13 @@ class Retail(Arena):
         self.sheet = json.loads((MAPS / self.slug / "atlas.json").read_text())
         self.interactions["music"] = music
 
-    def animation(self, name, x, y, z, *, part=None, trigger=None, delay_ms=0, hold=None,
+    def animation(self, name, x, y, z, *, part=None, trigger=None, pauses_ms=(), hold=None,
                   on_break=False, stages=()):
         source = json.loads((MAPS / self.slug / "clips.json").read_text())[name]
         w, h = source["width"], source["height"]
         frames = []
         for i, (end, left, top, dx, dy) in enumerate(source["frames"]):
-            if hold and i + 1 >= hold[0]:
+            if hold and i >= hold[0]:
                 end += hold[1]
             frames.append([end, left, top, [round(dx * SCALE_X), round(dy * SCALE_Y), 0]])
         anchor = list(map(round, vertex(x + w * 0.5, y + h, z)))
@@ -59,8 +59,8 @@ class Retail(Arena):
             clip["part"] = part
         if trigger is not None:
             clip["trigger"] = trigger
-        if delay_ms:
-            clip["delay_ms"] = delay_ms
+        if pauses_ms:
+            clip["pauses_ms"] = pauses_ms
         if on_break:
             clip.update(on_break=True, hold_last=True)
         if stages:
@@ -292,9 +292,12 @@ def steel_works():
     ladle = mill.footprint("Steel", 87, (641, 0, 743, 60))
     mill.sprite("ladle", 635, 0, 87, solids=ladle, profile=lambda u, v: 87 * dome(u, v), cast_shadow=False)
     stacks = mill.footprint("Steel", 63, (447, 450, 524, 515), (136, 0, 168, 27),
-                            (579, 0, 610, 30), (0, 390, 36, 431), (0, 0, 27, 23))
+                            (579, 0, 610, 30), (0, 390, 36, 431), (0, 0, 27, 23),
+                            (0, 496, 447, 515), (524, 507, 623, 515), (724, 507, 799, 515))
     mill.sprite("pipes", 422, 447, 33, solids=stacks, cast_shadow=False,
-                profile=lambda u, v: 61 * dome((u * 2) % 1, 0.5), grid=(12, 3))
+                profile=lambda u, v: 61 * max(dome(u, v, 0.31, 0.50, 0.19, 0.40),
+                                               dome(u, v, 0.68, 0.50, 0.19, 0.40)),
+                grid=(16, 8))
     mill.interactions["pipes"] = [
         dict(min=[320, 61, 0], max=[384, 67, 41], exit=[336, 79, 16], facing=[0, 1, 0], outlet=3, delay=120),
         dict(min=[1312, 93, 0], max=[1376, 99, 41], exit=[1326, 106, 16], facing=[0, 1, 0], outlet=4, delay=120),
@@ -303,7 +306,8 @@ def steel_works():
         dict(min=[93, 1056, 0], max=[99, 1184, 41], exit=[106, 1118, 16], facing=[1, 0, 0], outlet=1, delay=120),
     ]
     mill.sprite("truss", 0, 0, 57, 198, canopy=True)
-    mill.animation("crane", 538, -347, 220, delay_ms=30000, hold=(60, 2000))
+    mill.animation("crane", 538, -347, 220, hold=(60, 10000),
+                   pauses_ms=[30000, 50000, 35000, 55000, 40000, 60000, 45000])
     mill.sprite("lamp", 713, 0, 174, 114)
     mill.sprite("support", 736, 323, 226)
     boxes = mill.breakable("Timber", "foundry boxes", 63, (623, 475, 724, 515), 123)

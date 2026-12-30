@@ -204,7 +204,7 @@ impl Scene {
         scene.zone = royale.then_some((zone, frame.tick));
         scene.broken_lights = frame.broken_lights;
         scene.tick = frame.tick;
-        scene.landmarks(&frame.interactions, &frame.destruction);
+        scene.landmarks(frame.seed, &frame.interactions, &frame.destruction);
         if frame
             .map()
             .cutouts
@@ -222,6 +222,7 @@ impl Scene {
         scene
     }
 
+    #[cfg(test)]
     pub fn preview(camera: Camera, map: Arc<Map>, revision: u64) -> Self {
         Self::preview_at(camera, map, revision, 0)
     }
@@ -236,7 +237,7 @@ impl Scene {
         };
         let mut scene = Self::empty(camera, scenery);
         scene.tick = tick;
-        scene.landmarks(&Default::default(), &Default::default());
+        scene.landmarks(0, &Default::default(), &Default::default());
         scene
     }
 

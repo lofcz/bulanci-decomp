@@ -140,6 +140,32 @@ fn pipe_contacts_reemit_a_real_bullet_after_two_seconds_at_the_paired_outlet() {
 }
 
 #[test]
+fn foundry_crane_observes_the_seeded_delivery_delay_and_unload_pause_on_seek() {
+    let source = scene("retail_steel_works");
+    let crane = &source.map().interactions.animations[0];
+    assert_eq!(crane.frames.len(), 120);
+    assert_eq!(crane.duration(), 18_591);
+    let at = |seed, tick| crane.sample(tick, seed, &source.interactions, &source.destruction);
+    let mut observed = Vec::new();
+    for seed in 0..7 {
+        let start = (30..=60)
+            .step_by(5)
+            .find(|s| at(seed, s * HZ).is_some())
+            .unwrap()
+            * HZ;
+        observed.push(start / HZ);
+        assert!(at(seed, start - 1).is_none());
+        assert_eq!(at(seed, start), crane.frames.first());
+        assert_eq!(at(seed, start + HZ * 14), crane.frames.get(60));
+        assert_eq!(at(seed, start + HZ * 5), crane.frames.get(60));
+        assert_ne!(at(seed, start + HZ * 15), crane.frames.get(60));
+        assert!(at(seed, start + HZ * 19).is_none());
+    }
+    observed.sort_unstable();
+    assert_eq!(observed, [30, 35, 40, 45, 50, 55, 60]);
+}
+
+#[test]
 fn bullets_cannot_hit_a_withdrawn_sentry_or_pass_a_closed_guard_shield() {
     for slug in ["retail_eight_bit", "retail_bedtime_story"] {
         let start = scene(slug);
@@ -174,8 +200,14 @@ fn bullets_cannot_hit_a_withdrawn_sentry_or_pass_a_closed_guard_shield() {
                 .iter()
                 .find(|a| a.part == Some(shield))
                 .unwrap();
-            let image =
-                |frame: &Frame| screen.sample(frame.tick, &frame.interactions, &frame.destruction);
+            let image = |frame: &Frame| {
+                screen.sample(
+                    frame.tick,
+                    frame.seed,
+                    &frame.interactions,
+                    &frame.destruction,
+                )
+            };
             assert_eq!(image(&frame), screen.frames.first());
             shoot(&mut frame);
             assert!(frame.destruction.damage(shield.into()) > 0);
@@ -186,7 +218,12 @@ fn bullets_cannot_hit_a_withdrawn_sentry_or_pass_a_closed_guard_shield() {
             let reaction = &frame.interactions.reactions[0];
             assert_eq!(reaction.part, shield);
             assert_eq!(
-                screen.sample(reaction.start, &frame.interactions, &frame.destruction),
+                screen.sample(
+                    reaction.start,
+                    frame.seed,
+                    &frame.interactions,
+                    &frame.destruction
+                ),
                 screen.frames.get(2)
             );
             assert_eq!(image(&frame), screen.frames.last());
@@ -259,7 +296,12 @@ fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
                 .iter()
                 .filter(|a| a.trigger.is_some())
                 .all(|a| a
-                    .sample(frame.tick, &frame.interactions, &frame.destruction)
+                    .sample(
+                        frame.tick,
+                        frame.seed,
+                        &frame.interactions,
+                        &frame.destruction
+                    )
                     .is_none()));
             combat.step(&mut frame, input);
             let watch = Watch {
@@ -281,13 +323,19 @@ fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
                 .find(|a| a.trigger == Some([0, i as u16]))
                 .unwrap();
             assert!(animation
-                .sample(frame.tick, &frame.interactions, &frame.destruction)
+                .sample(
+                    frame.tick,
+                    frame.seed,
+                    &frame.interactions,
+                    &frame.destruction
+                )
                 .is_some());
             let mut eliminated = frame.clone();
             assert!(eliminated.destruction.harm(&map, sentry.body, u16::MAX));
             assert!(animation
                 .sample(
                     eliminated.tick,
+                    eliminated.seed,
                     &eliminated.interactions,
                     &eliminated.destruction
                 )
@@ -326,7 +374,12 @@ fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
             assert!(frame.players[0].hp < hit_points, "{slug} lane {i} missed");
             assert!(frame.interactions.watches.is_empty());
             assert!(animation
-                .sample(frame.tick, &frame.interactions, &frame.destruction)
+                .sample(
+                    frame.tick,
+                    frame.seed,
+                    &frame.interactions,
+                    &frame.destruction
+                )
                 .is_none());
         }
     }

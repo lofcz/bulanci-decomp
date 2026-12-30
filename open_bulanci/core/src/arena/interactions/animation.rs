@@ -12,7 +12,7 @@ pub struct Animation {
     pub height: u16,
     pub frames: Vec<Cel>,
     #[serde(default)]
-    pub delay_ms: u32,
+    pub pauses_ms: Vec<u32>,
     #[serde(default)]
     pub part: Option<u16>,
     #[serde(default)]
@@ -76,7 +76,33 @@ impl Animation {
         self.frames.last().map_or(0, |f| f.end_ms)
     }
 
-    pub fn sample(&self, tick: u32, state: &State, damage: &destruction::State) -> Option<&Cel> {
+    fn cycle(&self, elapsed: u64, seed: u64) -> Option<u64> {
+        let duration = u64::from(self.duration());
+        if self.pauses_ms.is_empty() {
+            return elapsed.checked_rem(duration);
+        }
+        let count = self.pauses_ms.len() as u64;
+        let span = duration * count + self.pauses_ms.iter().map(|&n| u64::from(n)).sum::<u64>();
+        let mut local = elapsed.checked_rem(span)?;
+        let first = seed.wrapping_add(elapsed / span) % count;
+        let (before, after) = self.pauses_ms.split_at(first as usize);
+        for &pause in after.iter().chain(before) {
+            local = local.checked_sub(u64::from(pause))?;
+            if local < duration {
+                return Some(local);
+            }
+            local -= duration;
+        }
+        None
+    }
+
+    pub fn sample(
+        &self,
+        tick: u32,
+        seed: u64,
+        state: &State,
+        damage: &destruction::State,
+    ) -> Option<&Cel> {
         let broken = self.part.is_some_and(|p| damage.broken(usize::from(p)));
         if !broken && !self.stages.is_empty() {
             let amount = damage.damage(usize::from(self.part?));
@@ -118,8 +144,7 @@ impl Animation {
         } else if self.trigger.is_some() || self.on_break {
             elapsed
         } else {
-            let period = duration + u64::from(self.delay_ms);
-            (elapsed.checked_rem(period)?).checked_sub(u64::from(self.delay_ms))?
+            self.cycle(elapsed, seed)?
         };
         self.frames.get(
             self.frames
@@ -141,8 +166,9 @@ impl Animation {
                 && self.duration() <= 600_000
                 && (!self.hold_last || self.on_break)
                 && (!self.on_break || self.part.is_some())
-                && (self.delay_ms == 0 || !self.on_break && self.trigger.is_none())
-                && self.delay_ms <= 600_000,
+                && (self.pauses_ms.is_empty() || !self.on_break && self.trigger.is_none())
+                && self.pauses_ms.len() <= 64
+                && self.pauses_ms.iter().all(|&ms| ms <= 600_000),
             "invalid animation {}",
             self.texture
         );

@@ -1,6 +1,10 @@
 use super::super::{vector, Camera, Scene};
 use crate::{gfx::Canvas, gpu::Renderer};
-use bulanci_core::arena::{interactions::Watch, map::Map, Frame, Phase, HZ};
+use bulanci_core::arena::{
+    interactions::{on_break, Watch},
+    map::Map,
+    Frame, Phase, HZ,
+};
 use serde_json::json;
 
 #[test]
@@ -25,17 +29,24 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
             let mut frame = Frame {
                 map: id,
                 phase: Phase::Live,
-                tick: (clip.delay_ms + clip.duration() / 4) * HZ / 1000,
+                tick: (clip.pauses_ms.first().copied().unwrap_or_default() + clip.duration() / 6)
+                    * HZ
+                    / 1000,
                 ..Frame::default()
             };
+            let mut broken = Vec::new();
+            if let Some(shield) = map
+                .interactions
+                .sentries
+                .iter()
+                .find(|s| Some(s.body) == clip.part)
+                .and_then(|s| s.shield)
+            {
+                broken.push(shield);
+                on_break(&mut frame, shield);
+            }
             if let Some([index, lane]) = clip.trigger {
                 let sentry = &map.interactions.sentries[usize::from(index)];
-                if let Some(shield) = sentry.shield {
-                    let hp = map.parts[usize::from(shield)].hit_points(map);
-                    frame.destruction = serde_json::from_value(
-                        json!({"parts":[{"index":shield,"amount":hp,"broken":true}]}),
-                    )?;
-                }
                 frame.interactions.watches.push(Watch {
                     index,
                     lane,
@@ -43,8 +54,34 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
                 });
                 frame.tick = sentry.interval + sentry.windup;
             }
+            if clip.on_break {
+                let part = clip.part.unwrap();
+                broken.push(part);
+                on_break(&mut frame, part);
+                let start = clip
+                    .stages
+                    .len()
+                    .checked_sub(1)
+                    .map_or(0, |i| clip.frames[i].end_ms);
+                frame.tick += (clip.duration() - start) * HZ / 4000;
+            }
+            broken.sort_unstable();
+            let parts: Vec<_> = broken
+                .into_iter()
+                .map(|id| {
+                    let hp = map.parts[usize::from(id)].hit_points(map);
+                    json!({"index":id,"amount":hp,"broken":true})
+                })
+                .collect();
+            frame.destruction = serde_json::from_value(json!({"parts":parts}))?;
+            assert!(frame.destruction.valid(map));
             let cel = clip
-                .sample(frame.tick, &frame.interactions, &frame.destruction)
+                .sample(
+                    frame.tick,
+                    frame.seed,
+                    &frame.interactions,
+                    &frame.destruction,
+                )
                 .unwrap();
             let feet = clip.anchor + cel.offset;
             let [x, y, z] = vector(feet);

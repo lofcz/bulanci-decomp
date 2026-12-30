@@ -37,10 +37,10 @@ thread_local! {
 }
 
 impl Scene {
-    pub(super) fn landmarks(&mut self, state: &State, damage: &destruction::State) {
+    pub(super) fn landmarks(&mut self, seed: u64, state: &State, damage: &destruction::State) {
         for i in 0..self.scenery.level().interactions.animations.len() {
             let clip = &self.scenery.level().interactions.animations[i];
-            let Some(frame) = clip.sample(self.tick, state, damage) else {
+            let Some(frame) = clip.sample(self.tick, seed, state, damage) else {
                 continue;
             };
             let feet = clip.anchor + frame.offset;
