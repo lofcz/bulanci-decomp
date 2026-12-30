@@ -135,10 +135,24 @@ impl EngineSimulation {
     }
 
     pub fn spawn_player(&mut self, id: u8, team: u8) -> bool {
+        self.spawn_player_with(id, team, |_| {})
+    }
+
+    pub(super) fn spawn_player_with(
+        &mut self,
+        id: u8,
+        team: u8,
+        configure: impl FnOnce(&mut Player),
+    ) -> bool {
         if self.player(id).is_some() {
             return false;
         }
         self.add_player(id, team, 0, 0);
+        let Some(player) = self.player_mut(id) else {
+            return false;
+        };
+        player.facing_dir = LEFT;
+        configure(player);
         if self.place_player(id) {
             true
         } else {
@@ -176,8 +190,17 @@ impl EngineSimulation {
             self.state.players[index].pos = previous;
             return false;
         }
+        let linked_opponent = !self.preparing_level && self.state.players[index].is_roaming();
+        if linked_opponent {
+            self.collect_items(index);
+            self.refresh_movement_zones(index);
+        }
         let facing = self.rand_range(0, 3) as u8;
-        self.state.players[index].facing_dir = facing;
+        if linked_opponent {
+            self.face(index, facing, false);
+        } else {
+            self.state.players[index].facing_dir = facing;
+        }
         true
     }
 

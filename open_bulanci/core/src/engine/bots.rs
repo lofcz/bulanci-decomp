@@ -48,15 +48,13 @@ impl EngineSimulation {
         } else {
             rolled_color
         };
-        if !self.spawn_player(id, color) {
-            return None;
-        }
-        let p = self.player_mut(id)?;
-        p.speed_percent = speed_percent.clamp(40, 200);
-        p.max_hits = hits.max(1);
-        p.hits_remaining = p.max_hits;
-        p.weapon = weapon;
-        Some(id)
+        self.spawn_player_with(id, color, |p| {
+            p.speed_percent = speed_percent.clamp(40, 200);
+            p.max_hits = hits.max(1);
+            p.hits_remaining = p.max_hits;
+            p.weapon = weapon;
+        })
+        .then_some(id)
     }
 
     pub fn add_vampires(&mut self) {
@@ -326,7 +324,59 @@ impl EngineSimulation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::BonusKind;
+    use crate::{BonusKind, Position};
+
+    #[test]
+    fn a_live_opponent_checks_aim_before_rolling_its_facing() {
+        for (seed, x, y, facing, first_shot) in
+            [(27711, 594, 431, LEFT, 250), (6592, 727, 205, RIGHT, 2250)]
+        {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(0, 0, x - 127, y);
+            sim.add_player(1, 1, 100, 100);
+            sim.set_seed(seed);
+            let id = sim.add_opponent(2, 1, 80, Weapon::Pistol as i32).unwrap();
+            let guard = sim.player(id).unwrap();
+            assert_eq!(guard.pos, Position::new(x, y));
+            assert_eq!(guard.bot.active_zone, Some(LEFT));
+            assert_eq!(guard.facing_dir, facing);
+            assert_eq!(guard.bot.fire_ms, (facing == LEFT).then_some(250));
+            for _ in 1..first_shot / 10 {
+                sim.tick_with_elapsed(&[], 10);
+            }
+            assert_eq!(sim.state.next_bullet_id, 0);
+            sim.tick_with_elapsed(&[], 10);
+            assert_eq!(sim.state.bullets.len(), 1);
+            assert_eq!(sim.state.bullets[0].owner_id, id);
+            assert_eq!(sim.state.bullets[0].facing_dir, LEFT);
+            for _ in 0..10 {
+                sim.tick_with_elapsed(&[], 10);
+            }
+            assert!(!sim.player(0).unwrap().is_alive);
+            assert_eq!(sim.player(id).unwrap().kills_by_victim, [1, 0, 0, 0]);
+        }
+    }
+
+    #[test]
+    fn a_training_guard_uses_its_starting_weapon_for_the_first_pickup_check() {
+        for (weapon, collected) in [(Weapon::Pistol, false), (Weapon::Shotgun, true)] {
+            let mut sim = EngineSimulation::new();
+            sim.state.round.rules = crate::RoundRules::training();
+            sim.add_player(0, 0, 100, 100);
+            for id in 125..=127 {
+                sim.add_player(id, 1, 200 + i32::from(id - 125) * 100, 300);
+            }
+            assert!(sim.place_pickup(Weapon::Mine, Position::new(652, 205)));
+            sim.set_seed(6592);
+            let id = sim.add_opponent(2, 1, 100, weapon as i32).unwrap();
+            let guard = sim.player(id).unwrap();
+            assert_eq!(guard.pos, Position::new(727, 205));
+            assert_eq!(guard.facing_dir, RIGHT);
+            assert_eq!(guard.weapon, weapon);
+            assert_eq!(guard.ammo[Weapon::Mine as usize], u8::from(collected));
+            assert_eq!(sim.state.pickups.is_empty(), collected);
+        }
+    }
 
     #[test]
     fn invisibility_immediately_frees_a_guard_to_target_another_arrival() {
