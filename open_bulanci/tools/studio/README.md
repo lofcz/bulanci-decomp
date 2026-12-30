@@ -51,3 +51,5 @@ Live inference can vary. Check the four silhouettes, face registration and grip 
 | Regions | Cloth tint, metal, remaining material | Coverage |
 
 An OBMS mesh starts with the four bytes `OBMS`, then two little-endian u32 counts for vertices and indices. Each vertex packs position, normal and UV as eight f32 values, four color bytes and a u32 material index. A zero color alpha selects the instance tint. Indices are little-endian u32 values. World coordinates use X right, Y down the map and Z up.
+
+The material atlas contains fifteen 256 px tiles in three rows. The first ten match the engine materials. The final row contains three mushroom caps, stem fibers and mossy flagstones. The prop format reserves surface 10 for solid paint, so surfaces 11 through 15 refer to that last row. Cap UVs follow the dome and stem UVs wrap around the stalk. Paving uses world coordinates across changes in slope.

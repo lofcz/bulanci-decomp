@@ -14,13 +14,22 @@ class Materials(unittest.TestCase):
             materials.bake(Path(folder))
             rgb = np.asarray(Image.open(Path(folder) / "materials.png"))
             normal = np.asarray(Image.open(Path(folder) / "materials_normals.png"))
-        self.assertEqual(rgb.shape, (512, 1280, 3))
+        self.assertEqual(rgb.shape, (768, 1280, 3))
         self.assertEqual(normal.shape, rgb.shape)
-        cells = rgb.reshape(2, 256, 5, 256, 3)
+        cells = rgb.reshape(3, 256, 5, 256, 3)
         self.assertTrue((cells.std(axis=(1, 3)) > 1).all())
         vectors = normal / 127.5 - 1
         self.assertTrue((vectors[..., 2] > 0).all())
         np.testing.assert_allclose(np.linalg.norm(vectors, axis=2), 1, atol=0.007)
+
+    def test_spots_have_relief_and_distinct_layouts(self):
+        masks = []
+        for rgb, height in list(materials.surfaces())[10:13]:
+            spots = rgb[..., 1] > 170
+            self.assertGreater(height[spots].mean(), height[~spots].mean() + 0.6)
+            for other in masks:
+                self.assertLess((other & spots).sum(), spots.sum() * 0.4)
+            masks.append(spots)
 
     def test_slope_convention(self):
         height = materials.X + materials.Y

@@ -13,7 +13,11 @@ TIMBER = 1
 CANVAS = 4
 STONE = 6
 PAINT = 10
-ENAMEL = 11
+SCARLET = 11
+CRIMSON = 12
+VERMILION = 13
+STEM = 14
+CAPS = (SCARLET, CRIMSON, VERMILION)
 OAK = (255, 242, 211)
 WALNUT = (158, 133, 119)
 BLACK = (60, 42, 34)
@@ -76,6 +80,10 @@ class Prop:
                 visible &= cross[:, 2] > area * 0.8
             elif keep == "stalk":
                 visible &= abs(cross[:, 2]) < area * 0.5
+            elif keep == "dome":
+                visible &= xyz[faces, 2].max(axis=1) > xyz[:, 2].min()
+            elif keep == "tube":
+                visible &= np.ptp(xyz[faces, 2], axis=1) > 1e-6
             faces = faces[visible]
             invert = np.sum(cross[visible] * normal[faces].mean(axis=1), axis=1) < 0
             faces[invert] = faces[invert, ::-1]
@@ -83,14 +91,26 @@ class Prop:
             data = np.zeros(len(xyz), dtype=VERTEX)
             data["pos"] = xyz
             data["normal"] = normal
-            if surface == ENAMEL:
-                data["uv"] = xyz[:, :2]
+            if surface in CAPS:
+                xy = xyz[:, :2]
+                radius = np.linalg.norm(xy, axis=1)
+                angle = np.arctan2(radius, (xyz[:, 2] - 0.172) * 0.66)
+                data["uv"] = 0.5 + xy * (np.minimum(angle * 0.279, 0.487) / np.maximum(radius, 1e-6))[:, None]
+                shade = 0.94 + np.clip(normal[:, 2], 0, 1) * 0.06
+            elif surface == STEM:
+                data["uv"][:, 0] = np.arctan2(xyz[:, 1], xyz[:, 0]) / tau + 0.5
+                data["uv"][:, 1] = 1 - xyz[:, 2]
+                shade = np.interp(xyz[:, 2], [0, 0.06, 0.22, 0.57, 0.85, 1], [0.52, 0.8, 1, 0.96, 0.72, 0.34])
             elif surface != PAINT:
                 data["uv"] = uv
             data["color"][:, :3] = np.round(shade[:, None] * rgb)
             data["color"][:, 3] = 0 if tint else 255
             data["surface"] = surface
-            compact, remap = np.unique(data[faces.ravel()], return_inverse=True)
+            corners = data[faces]
+            if surface == STEM:
+                u = corners["uv"][:, :, 0]
+                u[(np.ptp(u, axis=1) > 0.5)[:, None] & (u < 0.5)] += 1
+            compact, remap = np.unique(corners.ravel(), return_inverse=True)
             indices.append(count + remap.reshape(-1, 3))
             vertices.append(compact)
             count += len(compact)
@@ -122,20 +142,48 @@ def pine():
     return tree
 
 
-def mushroom():
+def mushroom(skin=SCARLET):
     fungus = Prop()
-    fungus.add(lathe([(0.225, 0), (0.235, 0.034), (0.24, 0.086), (0.198, 0.206),
-                      (0.149, 0.39), (0.159, 0.526), (0.218, 0.59)], 10),
-               (251, 220, 181), smooth=72)
-    frill = ring(20, lambda a, i: ((0.242 - i % 2 * 0.023) * cos(a), (0.242 - i % 2 * 0.023) * sin(a)))
-    collar = ring(20, lambda a, i: (0.15 * cos(a), 0.15 * sin(a)))
-    fungus.add(f"loft({[(0.369, frill), (0.451, collar)]},segs=20)", CREAM, smooth=47)
-    fungus.add(lathe([(0.14, 0.494), (0.296, 0.528), (0.45, 0.58), (0.488, 0.61)], 16),
-               (251, 222, 169), bone="Root/Cap")
-    fungus.add(lathe([(0.45, 0.583), (0.504, 0.599), (0.523, 0.644), (0.511, 0.712),
-                      (0.46, 0.802), (0.369, 0.89), (0.23, 0.964), (0.1, 0.995), (0.029, 1)], 18),
-               (255, 34, 19), ENAMEL, bone="Root/Cap", smooth=80)
+    segments = 24
+    phase = (skin - SCARLET) * tau / 3
+    shoulder = {SCARLET: 0.491, CRIMSON: 0.439, VERMILION: 0.458}[skin]
+    profile = [(0.01, 0.324), (0.052, 0.406), (0.122, 0.477), (0.204, 0.511), (0.301, 0.518),
+               (0.494, shoulder), (0.655, shoulder - 0.054), (0.793, shoulder - 0.133),
+               (0.893, 0.252), (0.964, 0.151), (0.993, 0.071), (1, 0.023)]
+    sections = []
+    for z, radius in profile:
+        def silhouette(a, _):
+            width = radius * (1 + 0.036 * cos(3 * a + phase) + 0.015 * sin(5 * a + 3 * z))
+            return width * cos(a) + 0.045 * sin(phase) * z, width * sin(a) + 0.048 * cos(phase) * z
+
+        sections.append((z, ring(segments, silhouette)))
+    fungus.add(lathe([(0.101, 0), (0.183, 0.018), (0.342, 0.013), (0.442, 0.094)], segments),
+               (251, 222, 169), smooth=65)
+    fungus.add(f"loft({sections},segs={segments})", WHITE, skin, bone="Root/Cap", smooth=79, keep="dome")
     return fungus
+
+
+def mushroom_stem():
+    stem = Prop()
+    stem.add(lathe([(0.513, 0), (0.49, 0.048), (0.485, 0.113), (0.508, 0.17), (0.518, 0.236),
+                    (0.489, 0.335), (0.387, 0.523), (0.362, 0.672), (0.386, 0.792),
+                    (0.444, 0.866), (0.465, 0.966), (0.394, 1)], 20),
+             WHITE, STEM, smooth=78, keep="tube")
+    collar = ring(32, lambda a, i: ((0.555 - i % 2 * 0.071) * cos(a), (0.555 - i % 2 * 0.071) * sin(a)))
+    folds = ring(32, lambda a, i: ((0.513 - i % 2 * 0.058) * cos(a), (0.513 - i % 2 * 0.058) * sin(a)))
+    neck = ring(32, lambda a, _: (0.312 * cos(a), 0.312 * sin(a)))
+    stem.add(f"loft({[(0.617, collar), (0.685, folds), (0.757, neck)]},segs=32)",
+             (255, 242, 207), STEM, smooth=38, keep="tube")
+    leaves = ((72, 174, 36), (118, 212, 47), (36, 159, 49), (167, 193, 26))
+    for i in range(31):
+        a = i * 2.4
+        length = 0.326 + 0.128 * sin(5 * a)
+        leaf = [(-0.15, 0), (0.047, -0.108), (round(length, 4), 0.043), (0.083, 0.096)]
+        stem.add(f"extrude2d({leaf},0,0.008)", leaves[i % len(leaves)],
+                 at=(0.51 * cos(a), 0.51 * sin(a), 0.053 + 0.023 * cos(4 * a)),
+                 spin=(13 * cos(a), -19 + 10 * sin(2 * a), 137.5 * i + 21),
+                 bone="Root/Leaves", keep="top")
+    return stem
 
 
 def pillow():
@@ -341,6 +389,8 @@ def timber():
 
 
 PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "banner": banner,
+         "mushroom_bell": lambda: mushroom(CRIMSON), "mushroom_button": lambda: mushroom(VERMILION),
+         "mushroom_stem": mushroom_stem,
          "crate": crate, "mill": mill, "stall": stall, "flowers": flowers,
          "stone": stone, "brick": brick, "timber": timber}
 

@@ -1,4 +1,6 @@
-use super::{offset, vector, Bounds, Builder, Chunk, Geometry, Vec3, Vertex, CELL};
+use super::{
+    offset, outskirts::Variation, vector, Bounds, Builder, Chunk, Geometry, Vec3, Vertex, CELL,
+};
 use bulanci_core::arena::map::{Prop, PropKind};
 use bytemuck::{Pod, Zeroable};
 use std::mem::size_of;
@@ -77,6 +79,9 @@ macro_rules! models {
 models!(
     PINE => "pine",
     MUSHROOM => "mushroom",
+    BELL_CAP => "mushroom_bell",
+    BUTTON_CAP => "mushroom_button",
+    STEM => "mushroom_stem",
     PILLOW => "pillow",
     SPOOL => "spool",
     BANNER => "banner",
@@ -188,10 +193,31 @@ const THREAD: [[u8; 3]; 5] = [
 ];
 
 impl Builder {
+    fn mushroom(&mut self, prop: &Prop, mut variation: Variation) {
+        let [x, y, z] = vector(prop.pos);
+        let size = prop.size as f32;
+        let yaw = variation.range(0., std::f32::consts::TAU);
+        let caps = [&MUSHROOM, &BELL_CAP, &BUTTON_CAP];
+        let cap = caps[variation.range(0., caps.len() as f32) as usize];
+        let width = size * variation.range(0.86, 1.03);
+        let depth = width * variation.range(0.94, 1.05);
+        let height = size * variation.range(0.51, 0.68);
+        let rim = z + size - height;
+        let diameter = variation.range(34., 39.);
+        STEM.place(
+            self,
+            [x, y, 0.],
+            [diameter, diameter, rim + height * 0.17],
+            yaw,
+            [255; 3],
+        );
+        cap.place(self, [x, y, rim], [width, depth, height], yaw, [255; 3]);
+    }
+
     pub(super) fn prop(&mut self, prop: &Prop) {
         let seed = (prop.pos.x * 47 + prop.pos.y * 59 + prop.size * 3).unsigned_abs() as usize;
         let model = match prop.kind {
-            PropKind::Mushroom => &MUSHROOM,
+            PropKind::Mushroom => return self.mushroom(prop, Variation(seed as u32)),
             PropKind::Pine => &PINE,
             PropKind::Pillow => &PILLOW,
             PropKind::Spool => &SPOOL,
@@ -210,14 +236,72 @@ impl Builder {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{dot, PAINT};
+    use super::super::{dot, PAVING};
     use super::*;
+    use bulanci_core::arena::map::Map;
+
+    #[test]
+    fn mushroom_caps_share_a_grounded_stem_without_a_gap() {
+        let mut mesh = Builder::default();
+        let props = Map::get(1)
+            .props
+            .iter()
+            .filter(|p| p.kind == PropKind::Mushroom);
+        for prop in props {
+            mesh.prop(prop);
+            let stem = mesh.groups[STEM.name].placements.last().unwrap();
+            let (model, cap) = mesh
+                .groups
+                .values()
+                .filter(|group| group.model.name != STEM.name)
+                .map(|group| (group.model, group.placements.last().unwrap()))
+                .find(|(_, cap)| cap.origin[..2] == stem.origin[..2])
+                .unwrap();
+            assert_eq!(stem.origin[2], 0.);
+            assert!(stem.transform(STEM.bounds.hi)[2] > cap.origin[2]);
+            assert!(
+                (cap.transform(model.bounds.hi)[2] - (prop.pos.z + prop.size) as f32).abs() < 0.001
+            );
+        }
+        assert_eq!(mesh.groups.len(), 4);
+    }
+
+    #[test]
+    fn bridge_paving_aligns_with_the_world_grid_on_ramps_and_decks() {
+        use super::super::{Material, Ramp};
+        let mut covered = [false; 2];
+        for s in &Map::get(1).solids {
+            if s.material != Material::Stone || (s.min.z == 0 && s.ramp == Ramp::Flat) {
+                continue;
+            }
+            let mut mesh = Builder::default();
+            mesh.solid(s, Material::Grass);
+            let surface: Vec<_> = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.surface == PAVING)
+                .collect();
+            assert_eq!(surface.len(), 4);
+            for v in surface {
+                assert_eq!(v.uv, [v.pos[0] / 160., v.pos[1] / 160.]);
+                assert_eq!(v.pos[2], s.top(v.pos[0] as i32, v.pos[1] as i32) as f32);
+            }
+            covered[usize::from(s.ramp == Ramp::Flat)] = true;
+            let mut market = Builder::default();
+            market.solid(s, Material::Sand);
+            assert!(market.vertices.iter().all(|v| v.surface != PAVING));
+        }
+        assert_eq!(covered, [true; 2]);
+    }
 
     #[test]
     fn studio_meshes_preserve_dye_masks_and_share_vertices_between_placements() {
         for model in [
             &PINE,
             &MUSHROOM,
+            &BELL_CAP,
+            &BUTTON_CAP,
+            &STEM,
             &PILLOW,
             &SPOOL,
             &BANNER,
@@ -251,7 +335,7 @@ mod tests {
             for v in &geometry.vertices {
                 assert!(v.pos.into_iter().chain(v.uv).all(f32::is_finite));
                 assert!((dot(v.normal, v.normal) - 1.).abs() < 1e-3);
-                assert!(v.surface <= PAINT + 1);
+                assert!(v.surface < PAVING);
                 assert!(matches!(v.tint[3], 0 | 255));
             }
             for cell in &geometry.models[0].chunks {

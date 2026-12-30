@@ -295,14 +295,12 @@ fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
     return Surface(clip(pos),pos,normal,uv,vec4f(paint,1.),kind);
 }
 
-fn speckles(uv:vec2f)->f32 {
-    let cell = uv*5.25;
-    let center = floor(cell);
-    let shift = vec2f(grain(center),grain(center.yx+0.7))*0.54;
-    let d = fract(cell)-shift-0.23;
-    let r = 0.118+0.105*grain(center+0.47);
-    return 1.-smoothstep(r-0.038,r+0.038,length(d));
-}
+const mushroom_cap = 11u;
+const mushroom_stem = 14u;
+const flagstones = 15u;
+const canal = 16u;
+const woodland = 17u;
+const lantern = 18u;
 
 fn danger(p:vec2f, lit:vec3f) -> vec3f {
     if scene.zone.z<0. {
@@ -346,7 +344,7 @@ fn surroundings(v:Surface, distance:f32)->vec3f {
     let swirl=noise(p/128.);
     let shadows=mix(sunshine(v.pos),1.,smoothstep(160.,245.,distance));
     var color=v.tint.rgb;
-    if v.kind==12u {
+    if v.kind==canal {
         let axis=p*vec2f(0.019,0.12)+swirl*2.;
         let ripple=noise(axis)+noise(axis*vec2f(2.4,1.55))*0.47;
         color*=0.69+0.29*swirl+0.24*ripple;
@@ -367,9 +365,11 @@ fn surroundings(v:Surface, distance:f32)->vec3f {
 fn surface(v:Surface) -> @location(0) vec4f {
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
+    let px = dpdx(v.pos);
+    let py = dpdy(v.pos);
     let outside=max(-v.pos.xy,v.pos.xy-scene.bounds.zw);
     let shore=max(outside.x,outside.y);
-    if v.kind==12u || v.kind==13u {
+    if v.kind==canal || v.kind==woodland {
         return vec4f(surroundings(v,shore),1.);
     }
     let sight = v.pos-scene.focus.xyz;
@@ -385,8 +385,8 @@ fn surface(v:Surface) -> @location(0) vec4f {
     var n = normalize(v.normal);
     var base = v.tint.rgb;
     var gloss = 0.065;
-    if v.kind<10u {
-        let tile = i32(v.kind);
+    if v.kind<10u || v.kind==flagstones {
+        let tile = select(i32(v.kind),i32(flagstones)-1,v.kind==flagstones);
         let soil = v.kind==5u || v.kind==8u;
         var uv = v.uv;
         let patchwork = noise(v.pos.xy/287.);
@@ -413,6 +413,10 @@ fn surface(v:Surface) -> @location(0) vec4f {
             if v.kind==2u {
                 let stain = smoothstep(0.45,0.8,noise(v.pos.xy/83.));
                 base *= mix(vec3f(1.,1.,1.),vec3f(0.79,0.73,0.66),stain)*(0.91+0.12*wear);
+            } else if v.kind==flagstones && v.pos.z<14. {
+                let fringe = noise(v.pos.xy/22.)*8.+noise(v.pos.yx/5.)*6.;
+                let grass = textureSampleGrad(materials,fabric,v.pos.xy/194.,5,px.xy/194.,py.xy/194.).rgb;
+                base=mix(grass,base,smoothstep(fringe-6.,fringe,v.pos.z));
             }
         }
         let axis = select(up,vec3f(0.,-sign(n.z),0.),abs(n.z)>0.75);
@@ -422,11 +426,17 @@ fn surface(v:Surface) -> @location(0) vec4f {
         if v.kind==2u || v.kind==3u || v.kind==7u {
             gloss=0.32;
         }
-    } else if v.kind==11u {
-        base = mix(base,vec3f(1.,0.965,0.89),speckles(v.uv)*smoothstep(0.12,0.56,n.z));
-        gloss=0.78;
-    } else if v.kind>=16u {
-        let light = scene.lights[v.kind-16u];
+    } else if v.kind>=mushroom_cap && v.kind<=mushroom_stem {
+        let tile = i32(v.kind-1u);
+        base *= textureSampleGrad(materials,fabric,v.uv,tile,dx,dy).rgb;
+        let detail = textureSampleGrad(relief,fabric,v.uv,tile,dx,dy).rgb*2.-1.;
+        let u = px*dy.y-py*dx.y;
+        let vdir = py*dx.x-px*dy.x;
+        let basis = sign(dx.x*dy.y-dx.y*dy.x)*inverseSqrt(max(1e-14,max(dot(u,u),dot(vdir,vdir))));
+        n = normalize(n*detail.z+(u*detail.x-vdir*detail.y)*basis);
+        gloss=select(0.66,0.09,v.kind==mushroom_stem);
+    } else if v.kind>=lantern {
+        let light = scene.lights[v.kind-lantern];
         if light.color.w>0. {
             return vec4f(mix(light.color.rgb,vec3f(1.),0.55),1.);
         }

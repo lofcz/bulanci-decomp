@@ -8,7 +8,7 @@ use wgpu::{self as gpu, util::DeviceExt};
 mod atlas;
 
 const TILE_SIDE: usize = 256;
-const MATERIALS: usize = 10;
+const MATERIALS: usize = 15;
 const COLUMNS: usize = 5;
 
 pub(super) fn descriptor(

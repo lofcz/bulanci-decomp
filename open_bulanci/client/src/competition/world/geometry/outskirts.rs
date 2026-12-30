@@ -5,8 +5,8 @@ use bulanci_core::arena::{
 };
 use std::f32::consts::TAU;
 
-const CANAL: u32 = 12;
-const WOODLAND: u32 = 13;
+const CANAL: u32 = 16;
+const WOODLAND: u32 = 17;
 const HORIZON: f32 = 16384.;
 struct Bank {
     start: [f32; 2],
@@ -38,10 +38,10 @@ impl Bank {
     }
 }
 
-struct Variation(u32);
+pub(super) struct Variation(pub(super) u32);
 
 impl Variation {
-    fn range(&mut self, min: f32, max: f32) -> f32 {
+    pub(super) fn range(&mut self, min: f32, max: f32) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 17;
         self.0 ^= self.0 << 5;

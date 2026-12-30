@@ -44,14 +44,11 @@ impl Builder {
         else {
             return false;
         };
-        let mushroom = prop.kind == PropKind::Mushroom;
-        let sap = if mushroom {
-            Paint::solid([236, 202, 165])
-        } else {
-            Paint::tile(Material::Timber)
-        };
+        if prop.kind == PropKind::Mushroom {
+            return true;
+        }
         let width = (solid.max.x - solid.min.x) as f32 * 0.52;
-        let cap = prop.size as f32 * if mushroom { 0.227 } else { 0.084 };
+        let cap = prop.size as f32 * 0.084;
         let h = prop.pos.z as f32;
         self.turn(
             [x as f32, y as f32, 0.],
@@ -64,7 +61,7 @@ impl Builder {
                 [h * 0.82, (cap + width) * 0.46, 0.67],
                 [h, cap, 0.47],
             ],
-            sap,
+            Paint::tile(Material::Timber),
         );
         true
     }

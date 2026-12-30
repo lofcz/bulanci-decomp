@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from bake import ART
-from scenery import ENAMEL, PROPS, VERTEX
+from scenery import CAPS, PROPS, STEM, VERTEX
 
 
 def unpack(name):
@@ -32,12 +32,22 @@ class Scenery(unittest.TestCase):
                 direction = np.sum(cross * n[triangles].mean(axis=1), axis=1)
                 self.assertTrue((direction > 0).all())
                 surface = vertices["surface"]
-                self.assertLessEqual(surface.max(), ENAMEL)
+                self.assertLessEqual(surface.max(), STEM)
                 self.assertFalse(np.ptp(surface[triangles], axis=1).any())
                 uv = vertices["uv"]
-                regular = uv[surface != ENAMEL]
+                regular = uv[surface != STEM]
                 self.assertTrue(((regular >= 0) & (regular <= 1)).all())
-                np.testing.assert_array_equal(uv[surface == ENAMEL], p[surface == ENAMEL, :2])
+
+    def test_mushroom_uvs_follow_curvature(self):
+        names = ("mushroom", "mushroom_bell", "mushroom_button", "mushroom_stem")
+        for name, material in zip(names, (*CAPS, STEM)):
+            vertices, faces = unpack(name)
+            surface = vertices["surface"]
+            detail = faces[surface[faces[:, 0]] == material]
+            self.assertGreater(len(detail), 100)
+            extent = np.ptp(vertices["uv"][detail], axis=1)
+            self.assertLess(extent.max(), 0.25)
+            self.assertLess(len(faces), 800)
 
     def test_grounded_proportions(self):
         for name in ("pine", "mushroom", "spool", "banner", "pillow", "crate"):

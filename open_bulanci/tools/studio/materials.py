@@ -5,6 +5,8 @@ from PIL import Image
 
 
 SIDE = 256
+ROWS = 3
+COLUMNS = 5
 Y, X = np.indices((SIDE, SIDE)) + 0.5
 TAU = np.pi * 2
 
@@ -87,12 +89,87 @@ def cloth(rng, felt):
 
 
 def grass(rng):
-    fine = cloud(rng, 2.2, 4)
+    fine = cloud(rng, 1.6, 3.8)
     rough = cloud(rng, 13)
     shade = cloud(rng, 54)
-    gain = rough * 0.16 + shade * 0.17 + fine * 0.13
-    green = color([18, 111, 12], 1 + gain)
-    return blend(green, [143, 171, 31], (fine + rough * 0.7 - 1.6) * 0.35), fine * 0.15 + rough * 0.36
+    gain = rough * 0.11 + shade * 0.12 + fine * 0.19
+    green = color([20, 107, 12], 1 + gain)
+    grassland = blend(green, [124, 166, 29], (fine + rough * 0.6 - 1.75) * 0.33)
+    return grassland, fine * 0.22 + rough * 0.32
+
+
+def mushroom_cap(rng, red, spots):
+    ripple = cloud(rng, 9)
+    bloom = cloud(rng, 55)
+    wax = cloud(rng, 2.8)
+    radius = np.hypot(X - SIDE / 2, Y - SIDE / 2) / (SIDE / 2)
+    stain = np.clip(bloom * 0.42 + 0.26, 0, 1)
+    edge_shade = np.clip((radius - 0.56) * 2.4, 0, 1)
+    ground = blend(np.array(red), [255, 68, 13], stain * 0.65)
+    ground = blend(ground, [97, 8, 8], edge_shade ** 2)
+    ground *= color([1, 1, 1], 1 + ripple * 0.018 + wax * 0.009)
+    height = ripple * 0.095 + wax * 0.034
+    centers = []
+    for _ in range(500):
+        x, y = rng.uniform(0, SIDE, 2)
+        if np.hypot(x - SIDE / 2, y - SIDE / 2) > 0.409 * SIDE:
+            continue
+        r = rng.uniform(3.2, 7.4)
+        if any(np.hypot(x - a, y - b) < (r + c) * 1.29 for a, b, c in centers):
+            continue
+        centers.append((x, y, r))
+        skew = rng.uniform(-0.25, 0.25)
+        s = np.s_[max(0, int(y - 21)):int(y + 21), max(0, int(x - 21)):int(x + 21)]
+        dx = X[s] - x
+        dy = (Y[s] - y) * rng.uniform(0.9, 1.2) + dx * skew
+        d = np.hypot(dx, dy) + ripple[s] * 0.36 + wax[s] * 0.14
+        rim = np.clip((r - d) * 0.52 + 0.5, 0, 1)
+        mound = np.clip(1 - (d / (r + 1.7)) ** 2, 0, 1)
+        lip = np.exp(-((d - r) / 2.6) ** 2)
+        cream = color([255, 245, 215], 0.87 + mound * 0.18)
+        ground[s] = blend(ground[s], [117, 7, 5], lip * 0.46)
+        ground[s] = blend(ground[s], cream, rim)
+        height[s] += mound * r * 0.36 - 0.37 * lip
+        if len(centers) == spots:
+            break
+    return ground, height
+
+
+def mushroom_stem(rng):
+    warp = cloud(rng, 48, 96)
+    grain = cloud(rng, 4.7, 64)
+    grooves = np.cos(TAU * X / 16 + 2.6 * warp + grain * 0.82)
+    flakes = np.clip(cloud(rng, 5, 15) - 0.84, 0, 1)
+    fibers = grain + grooves * 0.75
+    cream = color([239, 218, 183], 0.995 + fibers * 0.044 + cloud(rng, 1.6, 3.2) * 0.02)
+    cream = blend(cream, [179, 126, 87], flakes * 0.78)
+    return cream, 0.36 * fibers + 0.8 * flakes
+
+
+def flagstones(rng):
+    x = X + cloud(rng, 26) * 1.9 + cloud(rng, 6) * 0.57
+    y = Y + cloud(rng, 26) * 1.9 + cloud(rng, 6) * 0.57
+    tile = 64
+    a = np.floor(x / tile).astype(int)
+    b = np.floor(y / tile).astype(int)
+    pattern = (a + 3 * b) % 4
+    width = np.where(pattern % 2, 64, 32)
+    height = np.where(pattern == 3, 32, 64)
+    fx = width / 2 - edge(x, width)
+    fy = height / 2 - edge(y, height)
+    gap = np.minimum(np.minimum(fx, fy), (fx + fy - 3.2) * 0.71)
+    fine = cloud(rng, 2.5)
+    coarse = cloud(rng, 43)
+    pocks = np.clip(0.4 * fine + 0.3 * coarse - 0.35, 0, 1)
+    t = np.clip((gap - 0.12) / 3.1, 0, 1)
+    tone = rng.normal(1, 0.065, (4, 4))[b % 4, a % 4]
+    tone += np.where(x % tile < width, 0.04, -0.02)
+    tone += np.where(y % tile < height, 0.03, -0.02)
+    stone = color([142, 135, 120], tone + fine * 0.026 + 0.036 * coarse)
+    mortar = blend(np.array([104, 92, 81]), [80, 107, 41], (coarse - 0.52) * 1.67)
+    patina = np.clip(coarse * 0.62 + fine * 0.29 - 0.84, 0, 1)
+    worn = blend(stone, [105, 129, 55], patina * (1 - 0.66 * t))
+    return blend(mortar, worn, t * 1.52), t * 1.68 + 0.09 * fine - pocks * 0.36
 
 
 def sand(rng):
@@ -118,6 +195,11 @@ def surfaces():
     yield glass()
     yield sand(rng)
     yield cloth(rng, True)
+    yield mushroom_cap(rng, [235, 16, 8], 46)
+    yield mushroom_cap(rng, [210, 14, 11], 37)
+    yield mushroom_cap(rng, [249, 47, 7], 54)
+    yield mushroom_stem(rng)
+    yield flagstones(rng)
 
 
 def normal_map(height):
@@ -129,10 +211,10 @@ def normal_map(height):
 
 def bake(path):
     path.mkdir(parents=True, exist_ok=True)
-    albedo = np.empty((2 * SIDE, 5 * SIDE, 3), dtype=np.uint8)
+    albedo = np.empty((ROWS * SIDE, COLUMNS * SIDE, 3), dtype=np.uint8)
     normal = np.empty_like(albedo)
     for index, (rgb, height) in enumerate(surfaces()):
-        y, x = divmod(index, 5)
+        y, x = divmod(index, COLUMNS)
         rect = np.s_[y * SIDE:(y + 1) * SIDE, x * SIDE:(x + 1) * SIDE]
         albedo[rect] = np.clip(np.round(rgb), 0, 255)
         normal[rect] = np.round(normal_map(height))

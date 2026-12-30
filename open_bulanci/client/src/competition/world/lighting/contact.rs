@@ -29,8 +29,7 @@ impl Contacts {
         for prop in scenery.props() {
             let footprint = match prop.kind {
                 PropKind::Pillow => prop.size * 3 / 10,
-                PropKind::Mushroom => prop.size / 5,
-                PropKind::Pine => prop.size / 10,
+                PropKind::Mushroom | PropKind::Pine => continue,
                 PropKind::Spool => prop.size / 4,
                 PropKind::Banner => 3,
             };
@@ -91,4 +90,28 @@ pub(in super::super) fn bake(
         wgpu::TextureUsages::TEXTURE_BINDING,
     );
     image(device, queue, &desc, bytemuck::cast_slice(&contacts.pixels))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rooted_trunks_receive_ground_contact_without_a_floating_shadow_band() {
+        let scene = Scenery {
+            map: 1,
+            banners: true,
+        };
+        let contacts = Contacts::new(scene);
+        for tree in scene
+            .props()
+            .filter(|p| matches!(p.kind, PropKind::Pine | PropKind::Mushroom))
+        {
+            let x = tree.pos.x / contacts.spacing;
+            let y = tree.pos.y / contacts.spacing;
+            let sample = contacts.pixels[y as usize * contacts.size[0] + x as usize];
+            assert!(sample[0] > 0);
+            assert_ne!(i32::from(sample[2]), tree.pos.z);
+        }
+    }
 }
