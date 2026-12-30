@@ -772,19 +772,19 @@ _BASE_OPCODES = {
     10:  ("Max",            ["sub", "sub"]),
     11:  ("SetGlobalVar",   ["u8", "sub"]),
     12:  ("SetLocalVar",    ["u8", "sub"]),
-    13:  ("Goto",           ["i32"]),
+    13:  ("Goto",           ["target"]),
     14:  ("Call",           "_call"),
     15:  ("ArgCount",       []),
     16:  ("GetArg",         ["sub"]),
     17:  ("Return",         ["sub"]),
-    18:  ("IfEqual",        ["sub", "sub", "i32"]),
-    19:  ("IfLess",         ["sub", "sub", "i32"]),
-    20:  ("IfGreater",      ["sub", "sub", "i32"]),
-    21:  ("IfLessEqual",    ["sub", "sub", "i32"]),
-    22:  ("IfGreaterEqual", ["sub", "sub", "i32"]),
-    23:  ("IfNotEqual",     ["sub", "sub", "i32"]),
+    18:  ("IfEqual",        ["sub", "sub", "target"]),
+    19:  ("IfLess",         ["sub", "sub", "target"]),
+    20:  ("IfGreater",      ["sub", "sub", "target"]),
+    21:  ("IfLessEqual",    ["sub", "sub", "target"]),
+    22:  ("IfGreaterEqual", ["sub", "sub", "target"]),
+    23:  ("IfNotEqual",     ["sub", "sub", "target"]),
     24:  ("Switch",         "_switch"),
-    25:  ("Select",         "_switch"),
+    25:  ("Select",         "_select"),
     26:  ("StrDup",         ["sub"]),
     27:  ("StrConst",       "_strconst"),
     28:  ("StrFree",        ["sub"]),
@@ -944,19 +944,13 @@ def _disassemble_script(
     for i, addr in enumerate(exports_int):
         fn_index.setdefault(addr, i)
 
-    # Helper-function discovery: every Call(fn@target, ...) we see during
-    # disassembly is appended to `call_targets`. After the export pass we
-    # walk every still-unseen target so the listing covers the "inline
-    # helper" tail that the old code dropped on the floor (and which
-    # often contains CreateAnim / CreateImage opcodes loading sprite IDs
-    # that nothing else in the binary references literally).
     call_targets: set[int] = set()
 
     def export_label(off: int) -> str:
         i = fn_index.get(off)
         return f"export#{i}" if i is not None else f"fn@{off:#x}"
 
-    def read_command(off: int) -> Tuple[int, str]:
+    def read_command(off: int, branches: set[int]) -> Tuple[int, str]:
         if off >= len(code):
             raise ValueError(f"command at {off:#x}: past end of code")
         op = code[off]
@@ -974,22 +968,14 @@ def _disassemble_script(
             end += 1
             arg_strs = []
             for _ in range(param_count):
-                end, s = read_command(end)
+                end, s = read_command(end, branches)
                 arg_strs.append(s)
-            # Track non-export call targets so we disassemble them as
-            # separate functions after the main pass. Only consider
-            # offsets inside the code blob; negative/huge targets are
-            # almost always sign-extended `i32` literals interpreted as
-            # call addresses (a corrupted byte stream).
-            if (
-                target not in fn_index
-                and 0 <= target < len(code)
-            ):
+            if target not in fn_index and 0 <= target < len(code):
                 call_targets.add(target)
             return end, f"{name}({export_label(target)}, {', '.join(arg_strs)})"
 
-        if spec == "_switch":
-            end, expr = read_command(end)
+        if spec in ("_switch", "_select"):
+            end, expr = read_command(end, branches)
             count = code[end]
             end += 1
             cases = []
@@ -998,12 +984,14 @@ def _disassemble_script(
                 end += 4
                 lbl = struct.unpack_from("<i", code, end)[0]
                 end += 4
+                if spec == "_switch":
+                    branches.add(lbl)
                 cases.append(f"{val}=>{lbl:#x}")
             return end, f"{name}({expr}; {', '.join(cases)})"
 
         if spec == "_create_anim":
-            end, x = read_command(end)
-            end, y = read_command(end)
+            end, x = read_command(end, branches)
+            end, y = read_command(end, branches)
             flags, count = struct.unpack_from("<BB", code, end)
             end += 2
             tracks = struct.unpack_from(f"<{count}i", code, end)
@@ -1012,12 +1000,12 @@ def _disassemble_script(
             return end, f"{name}({x}, {y}, flags={flags}, tracks=[{ids}])"
 
         if spec == "_text_colors":
-            end, widget = read_command(end)
+            end, widget = read_command(end, branches)
             count = code[end]
             end += 1
             colors = []
             for _ in range(count):
-                end, color = read_command(end)
+                end, color = read_command(end, branches)
                 colors.append(color)
             return end, f"{name}({widget}, count={count}, [{', '.join(colors)}])"
 
@@ -1035,77 +1023,48 @@ def _disassemble_script(
 
         arg_strs = []
         for token in spec:  # type: ignore[union-attr]
-            if token == "i32":
+            if token in ("i32", "target"):
                 v = struct.unpack_from("<i", code, end)[0]
                 end += 4
+                if token == "target":
+                    branches.add(v)
                 arg_strs.append(str(v))
             elif token == "u8":
                 arg_strs.append(str(code[end]))
                 end += 1
             elif token == "sub":
-                end, s = read_command(end)
+                end, s = read_command(end, branches)
                 arg_strs.append(s)
             else:
                 raise ValueError(f"unknown token {token!r}")
         return end, f"{name}({', '.join(arg_strs)})"
 
-    def disasm_function(start: int, end_hint: int) -> None:
-        if start >= len(code):
-            lines.append(f"  ; (empty: past end)")
-            return
-        var_count = code[start]
-        lines.append(f"  ; varCount={var_count}")
-        off = start + 1
-        guard = 0
-        # Tracks whether we've seen control flow inside this function and
-        # whether we just emitted a top-level Return. A function whose only
-        # terminator is its first Return is straight-line prologue+exit; the
-        # bytes that follow are an unreachable encoder tail (or an inline
-        # helper that no export points at), and trying to parse them just
-        # produces garbage. A function with branches/Goto/Switch typically
-        # has multiple branch tails ending in Return, so we keep walking.
-        # When we DO walk past a Return, the first UNKNOWN opcode we hit
-        # also means we've fallen off the back of the real code -- stop
-        # rather than continue printing bogus mnemonics.
-        seen_branch = False
-        while off < len(code) and off < end_hint:
-            guard += 1
-            if guard > 8192:
-                lines.append(f"  ; ABORT: too many commands; bailing")
-                break
-            opc = code[off]
-            if opc not in opcodes:
-                # An unknown top-level opcode means we've fallen off the
-                # back of the real script: encoder padding, an inline
-                # helper that isn't pointed at by the export table, or
-                # data baked into the code segment. Truncate cleanly.
-                lines.append(
-                    f"    ; ({end_hint - off} byte(s) of unreachable tail/inline helper "
-                    f"starting with op={opc})"
-                )
-                break
+    def disasm_function(start: int, end_hint: int) -> List[str]:
+        if not 0 <= start < len(code):
+            return ["  ; (empty: past end)"]
+        body = [f"  ; varCount={code[start]}"]
+        pending = {start + 1}
+        commands = {}
+        limit = min(end_hint, len(code))
+        while pending:
+            off = pending.pop()
+            if off in commands or not start < off < limit:
+                continue
             try:
-                new_off, s = read_command(off)
-            except Exception as exc:  # noqa: BLE001
-                lines.append(f"    @{off:#06x}  ; PARSE ERROR: {exc}")
-                break
-            lines.append(f"    @{off:#06x}  {s}")
-            off = new_off
-            if not seen_branch and opc == 17:  # Return
-                if off < end_hint:
-                    lines.append(
-                        f"    ; ({end_hint - off} byte(s) of unreachable tail/inline helper)"
-                    )
-                break
-            # Mnemonics 13 (Goto), 18..23 (If*), 24 (Switch), 25 (Select)
-            # introduce additional reachable basic blocks beyond the next
-            # Return. After the first such opcode we walk to `end_hint`.
-            if opc == 13 or 18 <= opc <= 25:
-                seen_branch = True
+                end, commands[off] = read_command(off, pending)
+            except (IndexError, ValueError, RecursionError, struct.error) as exc:
+                commands[off] = f"; PARSE ERROR: {exc}"
+                continue
+            operation = opcodes.get(code[off])
+            if operation and operation[0] not in ("Goto", "Return"):
+                pending.add(end)
+        for off in sorted(commands):
+            body.append(f"    @{off:#06x}  {commands[off]}")
+        return body
 
     if not exports_int:
-        lines.append("; (no exports; full code dump)")
-        disasm_function(0, len(code))
+        lines.append("; (no exports, starting at offset 0)")
+        lines.extend(disasm_function(0, len(code)))
     else:
         roles = _LEVEL_SCRIPT_EXPORTS if kind == "level_script" else _PAGE_SCRIPT_EXPORTS
         for i, fs in enumerate(exports_int):
@@ -1116,53 +1075,19 @@ def _disassemble_script(
                 lines.append(f"fn export#{i} @ {fs:#06x}  ; {signature}  -- {description}")
             else:
                 lines.append(f"fn export#{i} @ {fs:#06x}:")
-            disasm_function(fs, fe)
+            lines.extend(disasm_function(fs, fe))
 
-        # Helper-function pass: every script in the master pack has
-        # inline-helper functions called via Call(fn@addr, args) that
-        # the export walker skips (they sit in the "unreachable tail"
-        # past each export's first Return). These helpers regularly
-        # contain CreateAnim / CreateImage opcodes whose i32 frame IDs
-        # are the ONLY literal reference to certain master-pack assets
-        # (e.g. all of band 8 in "Na dobrou noc" = res 65856 lives in
-        # such a helper). Walk every discovered call target and
-        # disassemble it as `fn@OFFSET`.
-        #
-        # End-of-helper detection: we use the next sorted helper / export
-        # address as the upper bound so we don't accidentally consume the
-        # following helper's bytes as one giant function.
-        worked: set[int] = set()
-        # Worklist that grows as we discover nested calls inside helpers.
-        pending = sorted(call_targets - set(exports_int))
-        while pending:
-            target = pending.pop(0)
-            if target in worked or target in fn_index:
-                continue
-            worked.add(target)
-            # Compute end_hint: next known boundary (export or already-
-            # disassembled helper or end-of-code), taking only addresses
-            # strictly greater than this one.
-            boundaries = sorted({
-                *exports_int,
-                *worked,
-                *call_targets,
-                len(code),
-            } - {target})
-            end_hint = len(code)
-            for b in boundaries:
-                if b > target:
-                    end_hint = b
-                    break
-            lines.append("")
-            lines.append(f"fn @ {target:#06x}  ; helper (call-target)")
-            before = len(call_targets)
-            disasm_function(target, end_hint)
-            # If disassembling this helper revealed more call targets,
-            # add them to the worklist.
-            new_targets = call_targets - worked - set(exports_int) - set(pending)
-            if new_targets:
-                pending.extend(sorted(new_targets))
-                pending.sort()
+    helpers = {}
+    while call_targets:
+        target = call_targets.pop()
+        if target in helpers or (target == 0 and not exports_int):
+            continue
+        end = next((off for off in sorted_addrs if off > target), len(code))
+        helpers[target] = disasm_function(target, end)
+    for target in sorted(helpers):
+        lines.append("")
+        lines.append(f"fn @ {target:#06x}  ; helper (call-target)")
+        lines.extend(helpers[target])
 
     return "\n".join(lines) + "\n"
 
