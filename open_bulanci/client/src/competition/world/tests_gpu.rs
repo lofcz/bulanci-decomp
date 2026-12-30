@@ -442,3 +442,75 @@ fn uphill_sprite_and_contact_shadow_clear_the_same_inclined_surface() -> anyhow:
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn scars_follow_terrain_depth_and_rotating_debris_leaves_no_retained_pixels() -> anyhow::Result<()>
+{
+    use bulanci_core::arena::map::Material;
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let foot = Point::new(415, 394, 0);
+    let mut camera = Camera {
+        center: vector(foot),
+        zoom: 2.,
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    let decal = Decal {
+        pos: foot,
+        normal: Point::new(0, 0, 1),
+        radius: 20.,
+        rotation: 0.72,
+        finish: Finish::Blood,
+        tint: Color::new(190, 17, 28, 239),
+    };
+    let shard = Fragment {
+        pos: [415., 394., 14.],
+        rotation: [0., 0., 0., 1.],
+        half: [9., 3., 5.],
+        material: Material::Timber,
+        life: 1.,
+    };
+    let mut painted = |camera, mark: Option<Decal>, piece: Option<Fragment>| {
+        let mut scene = Scene::new(camera, &frame);
+        if let Some(mark) = mark {
+            scene.decal(mark);
+        }
+        if let Some(piece) = piece {
+            scene.fragment(piece);
+        }
+        draw(scene, &mut canvas, &mut renderer)
+    };
+    let clear = painted(camera, None, None)?;
+    let stained = painted(camera, Some(decal), None)?;
+    let pixels = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        a.pixels().zip(b.pixels()).filter(|(l, r)| l != r).count()
+    };
+    assert!(pixels(&clear, &stained) > 400);
+    assert_eq!(pixels(&clear, &painted(camera, None, None)?), 0);
+    let first = painted(camera, Some(decal), Some(shard))?;
+    let turn = std::f32::consts::FRAC_1_SQRT_2;
+    let spun = Fragment {
+        rotation: [0., 0., turn, turn],
+        ..shard
+    };
+    let second = painted(camera, Some(decal), Some(spun))?;
+    assert!(pixels(&first, &second) > 300);
+    assert_eq!(pixels(&stained, &painted(camera, Some(decal), None)?), 0);
+    camera.center = [1024., 768., 96.];
+    let deck = painted(camera, None, None)?;
+    let below = Decal {
+        pos: Point::new(1024, 768, 0),
+        finish: Finish::Scorch,
+        ..decal
+    };
+    let hidden = Fragment {
+        pos: [1024., 768., 14.],
+        ..shard
+    };
+    let under = painted(camera, Some(below), Some(hidden))?;
+    assert_eq!(pixels(&deck, &under), 0);
+    Ok(())
+}

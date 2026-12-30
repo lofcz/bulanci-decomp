@@ -1,6 +1,6 @@
 use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
 use bulanci_core::arena::{
-    destruction::{State, Terrain},
+    destruction::{Fragment, State, Terrain},
     map::Map,
     rules::Zone,
     scenery::MeshInstance,
@@ -11,11 +11,13 @@ use std::sync::Arc;
 
 mod geometry;
 mod lighting;
+mod marks;
 mod renderer;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests_gpu;
 mod textures;
 
+pub(super) use marks::{Decal, Finish};
 pub(crate) use renderer::Renderer;
 
 type Vec3 = [f32; 3];
@@ -168,6 +170,8 @@ pub struct Scene {
     broken_lights: u64,
     zone: Option<(Zone, u32)>,
     sprites: Vec<Sprite>,
+    decals: Vec<Decal>,
+    fragments: Vec<Fragment>,
     shadows: Vec<(Point, f32)>,
     streaks: Vec<(Point, Point, f32, Color)>,
     flashes: Vec<Flash>,
@@ -209,6 +213,8 @@ impl Scene {
             broken_lights: 0,
             zone: None,
             sprites: Vec::new(),
+            decals: Vec::new(),
+            fragments: Vec::new(),
             shadows: Vec::new(),
             streaks: Vec::new(),
             flashes: Vec::new(),

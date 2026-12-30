@@ -1,10 +1,10 @@
 use super::geometry::{Batch, Chunk, Geometry, Instance, Vertex};
 use super::lighting::{self, Uniforms};
 use super::textures::{self, descriptor, paint::Artwork, Key, Sheets};
-use super::{delta, dot, vector, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH};
+use super::{delta, dot, vector, Decal, Finish, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH};
 use crate::gfx::{Color, Rect};
 use anyhow::Result;
-use bulanci_core::arena::destruction::Terrain;
+use bulanci_core::arena::destruction::{Fragment, Terrain};
 use bulanci_core::arena::Point;
 use bytemuck::{Pod, Zeroable};
 use std::ops::Range;
@@ -43,6 +43,47 @@ impl Billboard {
     }
 }
 
+impl Billboard {
+    fn decal(mark: &Decal) -> Self {
+        let normal = super::unit(vector(mark.normal));
+        let (s, c) = mark.rotation.sin_cos();
+        let ratio = match mark.finish {
+            Finish::Splinter => 0.46,
+            Finish::Rip => 0.54,
+            Finish::Blood => 0.77,
+            _ => 1.,
+        };
+        let depth = (mark.radius * 0.42).clamp(2.4, 6.);
+        Self {
+            area: [mark.radius, mark.radius * ratio, c, s],
+            source: [normal[0], normal[1], normal[2], depth],
+            feet: vector(mark.pos),
+            tint: mark.tint,
+            kind: mark.finish as u32,
+            slope: [0.; 2],
+        }
+    }
+
+    fn debris(fragment: &Fragment) -> Self {
+        let [x, y, z] = fragment.half;
+        let (kind, [r, g, b]) = Finish::for_material(fragment.material);
+        Self {
+            area: fragment.rotation,
+            source: [x, y, z, fragment.life],
+            feet: fragment.pos,
+            tint: Color::new(r, g, b, ((fragment.life * 6.).min(1.) * 255.) as u8),
+            kind: kind as u32,
+            slope: [0.; 2],
+        }
+    }
+}
+
+struct Layers {
+    marks: Range<u32>,
+    debris: Range<u32>,
+    strokes: u32,
+}
+
 fn floor_gradient(map: Terrain<'_>, foot: Point) -> [f32; 2] {
     let top = foot + Point::new(0, 0, 5);
     let gradient = |offset: Point| {
@@ -63,13 +104,24 @@ struct Pipelines {
     shadow: gpu::RenderPipeline,
     sky: gpu::RenderPipeline,
     sprites: gpu::RenderPipeline,
+    marks: gpu::RenderPipeline,
+    debris: gpu::RenderPipeline,
 }
 
 impl Pipelines {
     fn new(device: &gpu::Device) -> Self {
         let shader = device.create_shader_module(gpu::ShaderModuleDescriptor {
             label: Some("Arena lighting"),
-            source: gpu::ShaderSource::Wgsl(include_str!("world.wgsl").into()),
+            source: gpu::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("world.wgsl"),
+                    "\n",
+                    include_str!("marks.wgsl"),
+                    "\n",
+                    include_str!("shards.wgsl")
+                )
+                .into(),
+            ),
         });
         let max = gpu::BlendComponent {
             src_factor: gpu::BlendFactor::One,
@@ -92,13 +144,13 @@ impl Pipelines {
                     compilation_options: Default::default(),
                 },
                 primitive: gpu::PrimitiveState {
-                    topology: if vertex == "billboard" {
+                    topology: if matches!(vertex, "billboard" | "stamp") {
                         gpu::PrimitiveTopology::TriangleStrip
                     } else {
                         gpu::PrimitiveTopology::TriangleList
                     },
                     front_face: gpu::FrontFace::Cw,
-                    cull_mode: (vertex == "mesh").then_some(gpu::Face::Back),
+                    cull_mode: matches!(vertex, "mesh" | "shard").then_some(gpu::Face::Back),
                     ..Default::default()
                 },
                 depth_stencil: depth,
@@ -155,6 +207,22 @@ impl Pipelines {
                 None,
             ),
             sky: build("backdrop", "sky", &[], COLOR, None, depth(false)),
+            marks: build(
+                "stamp",
+                "stain",
+                &[Some(Billboard::format())],
+                COLOR,
+                Some(gpu::BlendState::ALPHA_BLENDING),
+                None,
+            ),
+            debris: build(
+                "shard",
+                "filings",
+                &[Some(Billboard::format())],
+                COLOR,
+                Some(gpu::BlendState::ALPHA_BLENDING),
+                depth(false),
+            ),
             sprites: build(
                 "billboard",
                 "figure",
@@ -206,6 +274,8 @@ struct Level {
     surface: gpu::BindGroup,
     floor: gpu::BindGroup,
     actors: gpu::BindGroup,
+    marks: gpu::BindGroup,
+    debris: gpu::BindGroup,
 }
 
 impl Level {
@@ -282,6 +352,18 @@ impl Level {
             actors: bind(
                 device,
                 &pipelines.sprites,
+                uniforms,
+                &[(1, &shadow), (2, &lamps.view)],
+            ),
+            marks: bind(
+                device,
+                &pipelines.marks,
+                uniforms,
+                &[(1, &shadow), (2, &lamps.view)],
+            ),
+            debris: bind(
+                device,
+                &pipelines.debris,
                 uniforms,
                 &[(1, &shadow), (2, &lamps.view)],
             ),
@@ -418,6 +500,7 @@ fn stream(device: &gpu::Device, count: usize) -> gpu::Buffer {
 pub(crate) struct Renderer {
     pipelines: Pipelines,
     depth: gpu::TextureView,
+    depth_reader: gpu::BindGroup,
     background: Option<gpu::TextureView>,
     uniforms: gpu::Buffer,
     sky: gpu::BindGroup,
@@ -443,9 +526,28 @@ impl Renderer {
                 WIDTH,
                 HEIGHT,
                 DEPTH,
-                gpu::TextureUsages::RENDER_ATTACHMENT,
+                gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::TEXTURE_BINDING,
             ))
             .create_view(&Default::default());
+        let depth_test = device.create_sampler(&gpu::SamplerDescriptor {
+            label: Some("Surface mark clipping"),
+            compare: Some(gpu::CompareFunction::LessEqual),
+            ..Default::default()
+        });
+        let depth_reader = device.create_bind_group(&gpu::BindGroupDescriptor {
+            label: Some("Arena surface depth"),
+            layout: &pipelines.marks.get_bind_group_layout(1),
+            entries: &[
+                gpu::BindGroupEntry {
+                    binding: 7,
+                    resource: gpu::BindingResource::TextureView(&depth),
+                },
+                gpu::BindGroupEntry {
+                    binding: 8,
+                    resource: gpu::BindingResource::Sampler(&depth_test),
+                },
+            ],
+        });
         let uniforms = device.create_buffer(&gpu::BufferDescriptor {
             label: Some("Arena camera and lights"),
             size: std::mem::size_of::<Uniforms>() as _,
@@ -457,6 +559,7 @@ impl Renderer {
             materials,
             pipelines,
             depth,
+            depth_reader,
             background: None,
             uniforms,
             sky,
@@ -476,7 +579,7 @@ impl Renderer {
         queue: &gpu::Queue,
         scene: &Scene,
         map: Terrain<'_>,
-    ) -> u32 {
+    ) -> Layers {
         self.sprites.clear();
         self.batches.clear();
         self.order.clear();
@@ -506,6 +609,25 @@ impl Renderer {
                 kind: CAST_SHADOW,
                 tint: Color::new(23, 13, 31, 104),
                 ..shadow
+            });
+        }
+        for fragment in &scene.fragments {
+            let [x, y, z] = fragment.pos.map(|v| v.round() as i32);
+            let mut foot = Point::new(x, y, z);
+            foot.z = map.floor(foot);
+            let height = (z - foot.z).max(0) as f32;
+            if height > 90. {
+                continue;
+            }
+            let radius = fragment.half[0].max(fragment.half[1]) * (1.7 + height * 0.012);
+            let alpha = 158. * (1. - height / 90.) * (fragment.life * 6.).min(1.);
+            self.sprites.push(Billboard {
+                area: [radius, radius * 0.87, 0., 0.],
+                slope: floor_gradient(map, foot),
+                source: [0.; 4],
+                feet: vector(foot),
+                tint: Color::new(21, 13, 22, alpha as u8),
+                kind: CONTACT,
             });
         }
         for (index, lamp) in map.lights.iter().enumerate() {
@@ -593,6 +715,14 @@ impl Renderer {
                 self.batches.push((key, at..at + 1));
             }
         }
+        let mark_start = self.sprites.len() as u32;
+        self.sprites
+            .extend(scene.decals.iter().map(Billboard::decal));
+        let fragment_start = self.sprites.len();
+        self.sprites
+            .extend(scene.fragments.iter().map(Billboard::debris));
+        self.sprites[fragment_start..]
+            .sort_unstable_by(|a, b| dot(a.feet, front).total_cmp(&dot(b.feet, front)));
         let bytes = bytemuck::cast_slice(&self.sprites);
         if bytes.len() as u64 > self.stream.size() {
             self.stream = stream(device, self.sprites.len().next_power_of_two());
@@ -600,7 +730,11 @@ impl Renderer {
         if !bytes.is_empty() {
             queue.write_buffer(&self.stream, 0, bytes);
         }
-        count
+        Layers {
+            marks: mark_start..fragment_start as u32,
+            debris: fragment_start as u32..self.sprites.len() as u32,
+            strokes: count,
+        }
     }
 
     fn world_pass<'a>(
@@ -664,7 +798,7 @@ impl Renderer {
         scene: &Scene,
     ) {
         let map = scene.scenery.terrain();
-        let count = self.prepare(device, queue, scene, map);
+        let layers = self.prepare(device, queue, scene, map);
         if self
             .level
             .as_ref()
@@ -733,21 +867,51 @@ impl Renderer {
                 target.texture().size(),
             );
         }
+        let stained = !layers.marks.is_empty();
+        if stained {
+            if !retain {
+                let mut pass = self.world_pass(commands, target, Some(gpu::StoreOp::Store), clear);
+                self.terrain(&mut pass, level, scene.camera);
+            }
+            let mut color = attachment(target);
+            color.ops.load = gpu::LoadOp::Load;
+            let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
+                label: Some("Project scars onto scene depth"),
+                color_attachments: &[Some(color)],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipelines.marks);
+            pass.set_bind_group(0, &level.marks, &[]);
+            pass.set_bind_group(1, &self.depth_reader, &[]);
+            pass.set_vertex_buffer(0, self.stream.slice(..));
+            pass.draw(0..4, layers.marks);
+        }
+        let load_terrain = retain || stained;
         let mut pass = self.world_pass(
             commands,
             target,
-            (!retain).then_some(gpu::StoreOp::Discard),
-            if retain { gpu::LoadOp::Load } else { clear },
+            (!load_terrain).then_some(gpu::StoreOp::Discard),
+            if load_terrain {
+                gpu::LoadOp::Load
+            } else {
+                clear
+            },
         );
-        if !retain {
+        if !load_terrain {
             self.terrain(&mut pass, level, scene.camera);
+        }
+        if !layers.debris.is_empty() {
+            pass.set_pipeline(&self.pipelines.debris);
+            pass.set_bind_group(0, &level.debris, &[]);
+            pass.set_vertex_buffer(0, self.stream.slice(..));
+            pass.draw(0..36, layers.debris);
         }
         pass.set_pipeline(&self.pipelines.sprites);
         pass.set_bind_group(0, &level.actors, &[]);
         pass.set_vertex_buffer(0, self.stream.slice(..));
-        if count > 0 {
+        if layers.strokes > 0 {
             pass.set_bind_group(1, &self.sheets.blank, &[]);
-            pass.draw(0..4, 0..count);
+            pass.draw(0..4, 0..layers.strokes);
         }
         for (key, range) in &self.batches {
             pass.set_bind_group(1, self.sheets.get(*key), &[]);
