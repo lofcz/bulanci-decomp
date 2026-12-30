@@ -4,6 +4,9 @@ use crate::gpu::Renderer;
 use bulanci_core::arena::{Actor, Command, Event, Smoke, SOLO};
 use image::RgbaImage;
 
+#[path = "collapse.rs"]
+mod collapse;
+
 fn match_at(players: &[Point]) -> Frame {
     let players = players
         .iter()
