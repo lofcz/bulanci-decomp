@@ -311,8 +311,17 @@ pub fn script(json: &str) -> Option<String> {
     }
     // Opponents and vampires step on the squares only when a character of the
     // map is meant to use them (the stock portals leave them out).
-    let flags = 2 + 4 + if characters.iter().any(|c| c.teleports) { 8 } else { 0 };
-    let inserts: String = calls.iter().map(|call| format!("        {call}\n")).collect();
+    let flags = 2
+        + 4
+        + if characters.iter().any(|c| c.teleports) {
+            8
+        } else {
+            0
+        };
+    let inserts: String = calls
+        .iter()
+        .map(|call| format!("        {call}\n"))
+        .collect();
     let _ = write!(
         out,
         r#"    }}
@@ -442,7 +451,11 @@ mod tests {
         ]}"#;
         let characters = characters(json);
         assert_eq!(characters.len(), 4);
-        assert_eq!(characters[0].color_index(), 1, "orange is nearest to 0xcf5757");
+        assert_eq!(
+            characters[0].color_index(),
+            1,
+            "orange is nearest to 0xcf5757"
+        );
         assert_eq!(characters[3].color_index(), 0);
         assert_eq!(
             character_calls(&characters),
@@ -463,7 +476,11 @@ mod tests {
     fn ignores_other_data() {
         assert_eq!(decode(b"OBX2\x02\0\0\0{}"), None);
         assert_eq!(decode(&resource("[1, 2]")), None);
-        assert_eq!(decode(b"OBX1\xff\0\0\0{}"), None, "length beyond the resource");
+        assert_eq!(
+            decode(b"OBX1\xff\0\0\0{}"),
+            None,
+            "length beyond the resource"
+        );
         let json = decode(&resource(r#"{"npc":[]}"#)).unwrap();
         assert_eq!(world(&json), None);
         let json = decode(&resource(r#"{"svet":{"w":0,"h":10}}"#)).unwrap();

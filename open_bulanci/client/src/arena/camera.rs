@@ -101,15 +101,20 @@ impl Cameras {
     /// Views for this frame. `targets` are the followed players' ids and the
     /// world points to keep in the middle of their views, `now_ms` is the level
     /// clock, so the camera stops when the game is paused.
-    pub fn views(&mut self, world: (i32, i32), targets: &[(u8, i32, i32)], now_ms: u64) -> Vec<View> {
+    pub fn views(
+        &mut self,
+        world: (i32, i32),
+        targets: &[(u8, i32, i32)],
+        now_ms: u64,
+    ) -> Vec<View> {
         if !scrolls(world) {
             self.last_ms = None;
             self.follow = Default::default();
             return vec![View::FULL];
         }
-        let dt = self
-            .last_ms
-            .map_or(0.0, |last| now_ms.saturating_sub(last).min(250) as f32 / 1000.0);
+        let dt = self.last_ms.map_or(0.0, |last| {
+            now_ms.saturating_sub(last).min(250) as f32 / 1000.0
+        });
         self.last_ms = Some(now_ms);
         let rects = layout(targets.len());
         let mut views = Vec::with_capacity(rects.len());
@@ -178,7 +183,10 @@ mod tests {
     #[test]
     fn small_worlds_keep_the_original_view() {
         let mut cams = Cameras::default();
-        assert_eq!(cams.views((800, 515), &[(0, 700, 400)], 0), vec![View::FULL]);
+        assert_eq!(
+            cams.views((800, 515), &[(0, 700, 400)], 0),
+            vec![View::FULL]
+        );
     }
 
     #[test]

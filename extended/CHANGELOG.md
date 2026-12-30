@@ -49,8 +49,10 @@ Převedeno z JS verze (fáze 44, 45, 49d–f).
 ## 30. 12. 2026 — E2 (začátek): mapy z našeho editoru
 
 * **Rozšíření `.eap`** (`core/src/eap/extension.rs`): čte položku třídy 9001 (`OBX1` +
-  délka + JSON) a z ní svět velké mapy (`svet`: `w`, `h`, `spawny`). Rozšíření jde
-  s úrovní ke všem hráčům (`CommunityLevel::extension`).
+  délka + JSON) a z ní svět velké mapy (`svet`: `w`, `h`, `spawny`), teleporty a postavy.
+  Rozšíření jde s úrovní ke všem hráčům (`CommunityLevel::extension`). Úroveň bez
+  rozšíření se posílá a hashuje bajt po bajtu stejně jako dřív (rozšíření se připojí za
+  bajtkód jako `JSON, délka, "OBX1"`, kolegův test identity úrovní dál platí).
 * **Velké pozadí** (třída 9002, nově `image::LARGE_JPEG`): u velké mapy se místo
   zmenšeného náhledu 800 × 515 kreslí plné pozadí světa. Originální hra dál vidí náhled.
 * **Rozměr světa a místa zrodu** se nastaví při nahrání úrovně před `Initialize`
@@ -59,3 +61,48 @@ Převedeno z JS verze (fáze 44, 45, 49d–f).
 * Zkouška: `velka_mapa_test.eap` z editoru JS verze (2400 × 1545, 4 místa zrodu) jde
   hrát v Rustu s kamerou i rozdělenou obrazovkou; test `core/tests/extended_maps.rs`
   hlídá svět, pozadí, místa zrodu a to, že originální komunitní mapy zůstanou 800 × 515.
+* **Teleporty z editoru** (`teleporty`) se převedou na kousek skriptu Luau za přeloženým
+  bajtkódem a jedou přes kolegovy zóny (`define_trace_area`) a `teleport_player_to`, přesně
+  jako teleporty ve „V zajetí 8-bitu“ podle kolegova zdrojáku: pošle se Bulánek, který je
+  **celým tělem** ve čtverci (i neviditelný), přistane **10 px od levého horního rohu** cíle,
+  jen když je cíl volný, cíle se zkoušejí v náhodném pořadí (při dvou cílech `rand(0, 10) >= 5`
+  jako v originále). Tím se nahrazují dvě dosazené věci z JS verze (spouštění patním bodem
+  a přistání do středu). Cíl „místo“ je bod pod nohama. Čtverec „jen cíl“ nikoho neposílá.
+  Po přistání ve dvoucestném teleportu Bulánka nic nepošle zpátky.
+* **Postavy z editoru** (`npc`) se vloží po hráčích, jako „Exitus“ vkládá upíry: předvolba
+  zombíci = upíři z „Exitu“ (`insert_vampires`), ostatní postavy = protivníci z originálu
+  (`insert_opponent`) s nejbližší z osmi barev originálu, se zbraní a tempem (40–200 %
+  hráče), jeden zásah, dokud stačí čtyři místa pro protivníky. Postava s „používá teleporty“
+  pustí boty i do čtverců teleportů.
+* **Zápis `.eap`** (`core/src/eap/write.rs`): stejný formát, jaký čte `Archive`; zatím pro
+  testy, později pro editor map.
+* Ověřeno: `core/tests/extended_maps.rs` (svět, pozadí, místa zrodu, přenos po síti, teleporty
+  — přistání, místo, jen cíl —, postavy, boti a teleporty, komunitní mapy originálu beze
+  změny) a snímky z klienta bez okna.
+
+## 30. 12. 2026 — Ověření před předáním kolegovi
+
+Na Windows 10 s rustc 1.100.0 (stejná verze jako v kolegově CI), kroky podle
+`.github/workflows/open-bulanci.yml`:
+
+* `cargo build --locked --workspace` bez chyb a varování.
+* `cargo test --locked --workspace --all-targets --no-fail-fast`: vše prošlo kromě síťových
+  testů, které padají náhodně (pokaždé jiné) i na čistém kolegově `master` bez našich změn.
+  Puštěné po jednom (`--test-threads=1`) projdou všechny: klient 39, server 12 + 102.
+* Srovnání vykreslení s originálem (`-p bulanci_client --lib --test guard_reference --test
+  training_reference -- --ignored`): 85 z 86. Jediný neúspěšný
+  (`tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator`, krok zpět
+  v záznamu) padá stejně i na čistém `master`; čísla se mezi běhy mění, jde o časování na
+  Windows (CI ho pouští na Linuxu).
+* **Stejný obraz jako kolegova verze:** 39 snímků po 600 tikách (6 vestavěných úrovní × 1 a
+  2 hráči × 2 semínka a 15 komunitních map) je bajt po bajtu shodných se sestavením
+  z `master`. Záznamy `.obr` se liší jen tím, že nesou jiný otisk simulace (`SIMULATION_ID`
+  se počítá ze zdrojáků jádra), takže se staré a nové sestavení po síti nepotkají.
+* `--verify-replay`: 45 záznamů ověřeno, z toho 6 na mapách z editoru (velká mapa
+  a ukázka s postavami a teleporty, 1–3 hráči, 1800 tiků).
+* Skripty úrovní (`--test level_scripts -- --include-ignored` s přeloženými skripty
+  16 komunitních map z `asm_to_luau.py`): 26 z 26 (na Windows s `PYTHONUTF8=1`).
+* Prohlížeč (wasm) se tu sestavit nedal: chybí `clang` z WASI SDK, který si
+  `web/build_wasm.py` stahuje. Naše změny nemají nic závislého na platformě; ověří to CI
+  kolegova repa u pull requestu.
+

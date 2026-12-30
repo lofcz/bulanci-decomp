@@ -108,11 +108,25 @@ mod tests {
 
     #[test]
     fn written_maps_read_back() -> Result<()> {
-        let big = (0..100_000u32).map(|i| (i * 7 % 251) as u8).collect::<Vec<_>>();
+        let big = (0..100_000u32)
+            .map(|i| (i * 7 % 251) as u8)
+            .collect::<Vec<_>>();
         let written = vec![
-            Item { id: 100000, class: 94, data: vec![1, 2, 3] },
-            Item { id: 100001, class: 2026, data: big },
-            Item { id: 100002, class: 9001, data: Vec::new() },
+            Item {
+                id: 100000,
+                class: 94,
+                data: vec![1, 2, 3],
+            },
+            Item {
+                id: 100001,
+                class: 2026,
+                data: big,
+            },
+            Item {
+                id: 100002,
+                class: 9001,
+                data: Vec::new(),
+            },
         ];
         let map = compose(&written);
         assert_eq!(items(&map)?, written);

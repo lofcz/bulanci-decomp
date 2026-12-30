@@ -75,7 +75,11 @@ fn retail_community_maps_keep_their_arena() -> Result<()> {
         sim.add_player(1, 1, 0, 0);
         sim.start_round(RoundRules::default(), 5);
         LevelRuntime::load_source(source, 5, &mut sim)?;
-        assert_eq!((sim.tunables.arena_w, sim.tunables.arena_h), (800, 515), "{name}");
+        assert_eq!(
+            (sim.tunables.arena_w, sim.tunables.arena_h),
+            (800, 515),
+            "{name}"
+        );
         checked += 1;
     }
     assert!(checked > 0, "no retail community maps in orig/");
@@ -129,7 +133,11 @@ fn walk_into_teleport(json: &str) -> Result<((i32, i32), (i32, i32), usize)> {
     let mut teleports = 0;
     for _ in 0..4000 {
         let before = sim.player(0).unwrap().pos;
-        let input = if jumped.is_none() { right } else { FrameInputs::default() };
+        let input = if jumped.is_none() {
+            right
+        } else {
+            FrameInputs::default()
+        };
         runtime.step(&mut level, &mut sim, &[Some(input), None], 1)?;
         teleports += sim
             .state
@@ -174,8 +182,14 @@ fn editor_teleports_send_to_a_place_under_the_feet() -> Result<()> {
 
 #[test]
 fn editor_destinations_without_entry_send_nobody() -> Result<()> {
-    let json = PORTALS.replace(r#""vstup":true,"cil":{"druh":"teleport","id":2}"#, r#""vstup":false"#);
-    assert!(walk_into_teleport(&json).is_err(), "walks past the first square");
+    let json = PORTALS.replace(
+        r#""vstup":true,"cil":{"druh":"teleport","id":2}"#,
+        r#""vstup":false"#,
+    );
+    assert!(
+        walk_into_teleport(&json).is_err(),
+        "walks past the first square"
+    );
     Ok(())
 }
 
@@ -192,7 +206,12 @@ fn editor_characters_join_the_match() -> Result<()> {
     sim.add_player(1, 1, 0, 0);
     sim.start_round(RoundRules::default(), 5);
     let (mut runtime, mut level) = LevelRuntime::load_source(source, 5, &mut sim)?;
-    let opponents: Vec<_> = sim.state.players.iter().filter(|p| (36..40).contains(&p.id)).collect();
+    let opponents: Vec<_> = sim
+        .state
+        .players
+        .iter()
+        .filter(|p| (36..40).contains(&p.id))
+        .collect();
     assert_eq!(opponents.len(), 2);
     for p in &opponents {
         assert_eq!(p.color, 1);
@@ -200,7 +219,10 @@ fn editor_characters_join_the_match() -> Result<()> {
         assert_eq!(p.weapon, bulanci_core::Weapon::RocketLauncher);
         assert!(p.is_alive);
     }
-    assert_eq!(sim.state.players.iter().filter(|p| p.is_vampire()).count(), 4);
+    assert_eq!(
+        sim.state.players.iter().filter(|p| p.is_vampire()).count(),
+        4
+    );
     // they roam the large world for a while without breaking the level
     let mut opponent_teleports = 0;
     for _ in 0..60_000 {
@@ -212,7 +234,12 @@ fn editor_characters_join_the_match() -> Result<()> {
             .filter(|e| matches!(e, GameEvent::Teleport { player } if *player >= 32))
             .count();
     }
-    for p in sim.state.players.iter().filter(|p| p.is_roaming() && p.is_alive) {
+    for p in sim
+        .state
+        .players
+        .iter()
+        .filter(|p| p.is_roaming() && p.is_alive)
+    {
         let hitbox = p.hitbox();
         assert!(hitbox.x1 >= 0 && hitbox.y1 >= 0 && hitbox.x2 <= 2400 && hitbox.y2 <= 1545);
     }
@@ -249,7 +276,10 @@ fn bot_teleports(characters: &str) -> Result<usize> {
 #[test]
 fn editor_characters_use_teleports_only_when_told() -> Result<()> {
     assert!(bot_teleports(r#"[{"id":1,"pocet":3}]"#)? > 0);
-    assert_eq!(bot_teleports(r#"[{"id":1,"pocet":3,"teleporty":false}]"#)?, 0);
+    assert_eq!(
+        bot_teleports(r#"[{"id":1,"pocet":3,"teleporty":false}]"#)?,
+        0
+    );
     Ok(())
 }
 

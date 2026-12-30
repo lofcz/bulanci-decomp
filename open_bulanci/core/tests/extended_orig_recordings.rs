@@ -94,12 +94,7 @@ fn simulate(rec: &Recording, end_ms: i64) -> Result<Run> {
             }
             next_key += 1;
         }
-        runtime.step(
-            &mut level,
-            &mut sim,
-            &[Some(inputs[0]), Some(inputs[1])],
-            1,
-        )?;
+        runtime.step(&mut level, &mut sim, &[Some(inputs[0]), Some(inputs[1])], 1)?;
         let t = now + 1;
         for event in &sim.state.events {
             match event {
@@ -126,7 +121,11 @@ fn simulate(rec: &Recording, end_ms: i64) -> Result<Run> {
         for p in sim.state.players.iter().filter(|p| p.id < 2) {
             let slot = usize::from(p.id);
             // The original moves the collision box with the sideways walking sway.
-            let (sx, sy) = if p.facing_dir < UP { (0, p.sway) } else { (p.sway, 0) };
+            let (sx, sy) = if p.facing_dir < UP {
+                (0, p.sway)
+            } else {
+                (p.sway, 0)
+            };
             let pos = (p.pos.x - w / 2 + sx, p.pos.y + 31 - h + sy);
             if last_pos[slot] != Some(pos) {
                 run.positions.push((t, slot, pos.0, pos.1));
@@ -159,7 +158,13 @@ fn compare_positions(rec: &Recording, run: &Run, slot: usize, report: &mut Vec<S
     let mut bad = 0;
     for (i, o) in orig.iter().enumerate() {
         let Some(s) = ours.get(i) else {
-            report.push(format!("P{} #{i}: original ({}, {}) at {}, simulation has nothing", slot + 1, o.2, o.3, o.0));
+            report.push(format!(
+                "P{} #{i}: original ({}, {}) at {}, simulation has nothing",
+                slot + 1,
+                o.2,
+                o.3,
+                o.0
+            ));
             bad += 1;
             continue;
         };
@@ -170,14 +175,26 @@ fn compare_positions(rec: &Recording, run: &Run, slot: usize, report: &mut Vec<S
             bad += 1;
             report.push(format!(
                 "P{} #{i}: original ({}, {}) at {}, simulation ({}, {}) at {} (lag {lag} ms)",
-                slot + 1, o.2, o.3, o.0, s.2, s.3, s.0
+                slot + 1,
+                o.2,
+                o.3,
+                o.0,
+                s.2,
+                s.3,
+                s.0
             ));
         }
     }
     if ours.len() > orig.len() {
         bad += ours.len() - orig.len();
         for s in &ours[orig.len()..] {
-            report.push(format!("P{} extra simulated ({}, {}) at {}", slot + 1, s.2, s.3, s.0));
+            report.push(format!(
+                "P{} extra simulated ({}, {}) at {}",
+                slot + 1,
+                s.2,
+                s.3,
+                s.0
+            ));
         }
     }
     bad
@@ -196,7 +213,9 @@ fn check(name: &str, text: &'static str) -> Result<()> {
     let sim_scores: Vec<_> = run.scores.iter().filter(|s| (s.2, s.3) != (0, 0)).collect();
     for (i, o) in orig_scores.iter().enumerate() {
         match sim_scores.get(i) {
-            Some(s) if (s.1, s.2, s.3) == (o.1, o.2, o.3) && (-QUANTUM_MS..=MAX_LAG_MS).contains(&(o.0 - s.0)) => {}
+            Some(s)
+                if (s.1, s.2, s.3) == (o.1, o.2, o.3)
+                    && (-QUANTUM_MS..=MAX_LAG_MS).contains(&(o.0 - s.0)) => {}
             other => {
                 bad += 1;
                 report.push(format!("score #{i}: original {o:?}, simulation {other:?}"));
@@ -204,7 +223,10 @@ fn check(name: &str, text: &'static str) -> Result<()> {
         }
     }
     if std::env::var_os("EXTENDED_VERBOSE").is_some() || bad > 0 {
-        eprintln!("== {name}: {} recorded positions, {bad} differences", rec.positions.len());
+        eprintln!(
+            "== {name}: {} recorded positions, {bad} differences",
+            rec.positions.len()
+        );
         for line in report.iter().take(40) {
             eprintln!("  {line}");
         }
