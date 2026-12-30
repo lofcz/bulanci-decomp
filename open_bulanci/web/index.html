@@ -149,7 +149,8 @@ async function play(event) {
     el('status').textContent = 'Loading game…'
     try {
         const [game, maps, replay] = await Promise.all([read(el('exe').files[0]),
-            Promise.all(Array.from(el('maps').files, read)), read(el('replay').files[0]), runtimeReady])
+            Promise.all(Array.from(el('maps').files, async file => [file.name, await read(file)])),
+            read(el('replay').files[0]), runtimeReady])
         if (!runtime) return
         el('game').hidden = false
         el('loader').hidden = true

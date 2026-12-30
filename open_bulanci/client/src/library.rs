@@ -59,8 +59,15 @@ impl MapLibrary {
         let mut catalog = LevelRuntime::catalog(CZECH)?;
         let mut maps = Self::default();
         #[cfg(target_arch = "wasm32")]
-        for bytes in &options.files.maps {
-            let source = LevelSource::from_eap(bytes)?;
+        for (name, bytes) in &options.files.maps {
+            let source = LevelSource::from_eap(bytes).with_context(|| format!("loading {name}"))?;
+            if options
+                .level
+                .as_deref()
+                .is_some_and(|level| level.eq_ignore_ascii_case(name))
+            {
+                maps.custom = Some(source.map_key());
+            }
             if maps
                 .memory
                 .insert(source.map_key(), bytes.clone())

@@ -67,7 +67,7 @@ pub struct Options {
 #[derive(Debug, Default)]
 pub struct BrowserFiles {
     pub executable: Vec<u8>,
-    pub maps: Vec<std::sync::Arc<[u8]>>,
+    pub maps: Vec<(String, std::sync::Arc<[u8]>)>,
     pub replay: Vec<u8>,
 }
 

@@ -48,11 +48,19 @@ pub fn start_game(
 ) -> Result<(), wasm_bindgen::JsValue> {
     let args = arguments.iter().filter_map(|s| s.as_string());
     let mut options = Options::parse(args).map_err(|e| format!("{e:#}"))?;
+    if options.network() && !replay.is_empty() {
+        return Err("Choose a replay or an online game, not both.".into());
+    }
+    let random = js_sys::Math::random() * (u64::MAX as f64);
+    fastrand::seed(random as u64);
     options.files.executable = executable;
-    options.files.maps = maps
-        .iter()
-        .map(|bytes| js_sys::Uint8Array::new(&bytes).to_vec().into())
-        .collect();
+    use wasm_bindgen::JsCast;
+    for file in maps.iter() {
+        let file = file.dyn_into::<js_sys::Array>()?;
+        let name = file.get(0).as_string().ok_or("Missing map filename")?;
+        let bytes = file.get(1).dyn_into::<js_sys::Uint8Array>()?;
+        options.files.maps.push((name, bytes.to_vec().into()));
+    }
     options.files.replay = replay;
     window::run(options).map_err(|e| format!("{e:#}").into())
 }
