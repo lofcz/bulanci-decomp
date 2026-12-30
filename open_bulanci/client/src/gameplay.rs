@@ -1,10 +1,11 @@
 pub(crate) mod ending;
+mod netgraph;
 mod scrubber;
 mod session;
 
 use crate::app::ClientApp;
 use crate::arena::{self, RetailAssets};
-use crate::gfx::{Canvas, Color};
+use crate::gfx::Canvas;
 use crate::input::Input;
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use crate::library::find_game;
@@ -50,7 +51,7 @@ pub struct Game {
     score_shown: bool,
     ending: Option<ending::Ending>,
     loading: Option<arena::Loading>,
-    show_stats: bool,
+    net_graph: Option<netgraph::NetGraph>,
     audio_state: crate::audio::MatchAudio,
 }
 
@@ -125,7 +126,7 @@ impl Game {
             score_shown: false,
             ending: None,
             loading: None,
-            show_stats: false,
+            net_graph: None,
             audio_state: Default::default(),
         }
     }
@@ -173,6 +174,7 @@ impl Game {
     }
 
     fn disconnect(&mut self) {
+        self.net_graph = None;
         #[cfg(target_arch = "wasm32")]
         {
             self.pending_action = None;
@@ -529,6 +531,9 @@ impl ClientApp {
     }
 
     fn enter_play(&mut self, mut session: Session, pack: Option<RetailAssets>) {
+        if let Some(graph) = &mut self.game.net_graph {
+            *graph = netgraph::NetGraph::default();
+        }
         if let Some(assets) = &self.game.retail {
             session.hud.load_counter(assets);
         }
@@ -1020,8 +1025,12 @@ impl ClientApp {
             return self.update_ending(controls, delta);
         }
         let game = self.game.session.as_mut().context("missing game state")?;
-        if controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3)) {
-            self.game.show_stats = !self.game.show_stats;
+        if game.connected() && controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3)) {
+            self.game.net_graph = self
+                .game
+                .net_graph
+                .is_none()
+                .then(netgraph::NetGraph::default);
         }
         let audio = self.audio.as_ref().zip(self.game.retail.as_ref());
         let pack = self.game.pack.as_ref();
@@ -1048,6 +1057,11 @@ impl ClientApp {
                 }
             },
         )?;
+        if let Some(graph) = &mut self.game.net_graph {
+            if let (Some(client), Some(peer)) = (self.game.client.as_ref(), game.network_peer()) {
+                graph.update(self.clock.elapsed_ms, client, peer, &self.fonts);
+            }
+        }
         self.update_game_audio();
         if let Err(error) = self.save_finished_part() {
             eprintln!("Could not save this replay part: {error:#}");
@@ -1190,22 +1204,8 @@ impl ClientApp {
         if self.menus.active() {
             return;
         }
-        if self.game.show_stats {
-            if let Some(stats) = self.game.client.as_ref().and_then(NetworkClient::stats) {
-                let status = format!(
-                    "{:?}   {} ms   ±{} ms   {} ticks",
-                    stats.route, stats.rtt_ms, stats.jitter_ms, stats.input_delay
-                );
-                canvas.draw_rectangle(
-                    10,
-                    9,
-                    self.fonts.pick(14).measure(&status, 0) as i32 + 16,
-                    23,
-                    Color::new(0, 0, 0, 160),
-                );
-                self.fonts
-                    .draw_text(canvas, &status, 18., 26., 14, Color::WHITE, 0);
-            }
+        if let Some(graph) = &self.game.net_graph {
+            graph.draw(canvas, &self.fonts);
         }
         if let Some(status) = session.replay_status() {
             session

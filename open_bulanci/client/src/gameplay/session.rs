@@ -283,7 +283,14 @@ impl Session {
         &self.controls.slots
     }
     pub(super) fn connected(&self) -> bool {
-        matches!(self.timeline, Timeline::Connected(_))
+        self.network_peer().is_some()
+    }
+
+    pub(super) fn network_peer(&self) -> Option<&Predictor> {
+        match &self.timeline {
+            Timeline::Connected(peer) => Some(peer),
+            _ => None,
+        }
     }
 
     pub(super) fn audio_source(&self) -> (&WorldState, Option<&LevelState>, Option<u8>) {
