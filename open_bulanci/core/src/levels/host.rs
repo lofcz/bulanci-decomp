@@ -4,6 +4,11 @@ use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
 
 pub(crate) enum HostNotification {
     Image(u32, u16),
+    ContinueSeek {
+        id: u32,
+        target: usize,
+        remaining: usize,
+    },
     EnterZone(i32, u8),
 }
 
@@ -50,7 +55,7 @@ impl<'a> Host<'a> {
     }
 
     pub(crate) fn image_slot(&self, id: u32) -> Option<u8> {
-        self.state.image_slot(id)
+        self.state.views[self.state.view_index(id)?].notification_slot(self.linked)
     }
 
     fn sync_obstacle(&mut self, index: usize) {
@@ -137,6 +142,42 @@ impl<'a> Host<'a> {
         );
         self.sync_obstacle(index);
         Ok(result)
+    }
+
+    pub(crate) fn seek_frames(
+        &mut self,
+        id: u32,
+        target: usize,
+        mut remaining: usize,
+    ) -> Result<()> {
+        let Some(index) = self.state.view_index(id) else {
+            return Ok(());
+        };
+        let last_frame_ms = self.state.views[index].last_frame_ms;
+        while self.state.views[index].next_frame != target {
+            if remaining == 0 {
+                return Err(invalid("animation seek did not reach its target"));
+            }
+            remaining -= 1;
+            let (markers, _) = self.advance_frame(index, last_frame_ms)?;
+            if markers.is_empty() || self.image_slot(id).is_none() {
+                continue;
+            }
+            self.notifications.extend(
+                markers
+                    .into_iter()
+                    .map(|marker| HostNotification::Image(id, marker)),
+            );
+            if self.state.views[index].next_frame != target {
+                self.notifications.push(HostNotification::ContinueSeek {
+                    id,
+                    target,
+                    remaining,
+                });
+            }
+            break;
+        }
+        Ok(())
     }
 
     fn handle(&mut self) -> Result<i32> {
@@ -469,20 +510,10 @@ impl<'a> Host<'a> {
                             .ok_or_else(|| invalid("missing animation resource"))?
                             .frames
                             .len();
-                        let target = int(1)? as usize;
-                        if target >= count {
-                            return Err(invalid("frame outside animation"));
-                        }
-                        while self.state.views[index].frame != target {
-                            let (markers, _) = self.advance_frame(index, self.state.now_ms)?;
-                            if self.state.views[index].slot != u8::MAX {
-                                self.notifications.extend(
-                                    markers
-                                        .into_iter()
-                                        .map(|m| HostNotification::Image(id as u32, m)),
-                                );
-                            }
-                        }
+                        let next = usize::try_from(i64::from(int(1)?) + 1)
+                            .map_err(|_| invalid("frame outside animation"))?;
+                        let target = if next < count { next } else { 0 };
+                        self.seek_frames(id as u32, target, count)?;
                     }
                     _ => unreachable!(),
                 }

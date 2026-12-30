@@ -107,6 +107,10 @@ impl LevelView {
         self.inserted && self.visible
     }
 
+    pub(super) fn notification_slot(&self, linked: bool) -> Option<u8> {
+        (linked && self.inserted && self.slot != u8::MAX).then_some(self.slot)
+    }
+
     pub(super) fn play_on_show(&mut self, now_ms: u64) {
         if self.is_visible() && self.playback_flags & Self::PLAY_ON_SHOW != 0 {
             self.playing = true;

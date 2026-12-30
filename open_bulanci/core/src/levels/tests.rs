@@ -282,6 +282,117 @@ fn animation_markers_follow_rebinding_and_stop_after_the_emitter_is_released() -
 }
 
 #[test]
+fn frame_markers_and_end_notifications_follow_arena_attachment() -> Result<()> {
+    let script = r#"
+        function ImageNotify(slot, marker)
+            engine.play_slot_sound(marker, slot)
+        end
+        function Initialize()
+            local view = engine.create_anim(0, 0, 0, {65714})
+            engine.insert_view(engine.bind_to_slot(view, 10))
+            engine.play_anim(view, 0)
+        end
+        function Probe()
+            local view = engine.get_slot(10)
+            engine.seek_anim(view, 0)
+            engine.seek_anim(view, 2)
+            engine.play_anim(view, 0)
+            engine.pause_anim(view)
+        end
+        function Detach()
+            local view = engine.remove_view(engine.get_slot(10), 0)
+            engine.bind_to_slot(view, 10)
+        end
+        function Attach()
+            engine.insert_view(engine.get_slot(10))
+        end
+        function Shutdown()
+            Probe()
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    state.stopped = true;
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    state.now_ms = 1000;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    let view = state.view_at_slot(10).unwrap();
+    assert_eq!((view.frame, view.playing), (10, false));
+    runtime.call(&mut state, &mut sim, "Probe", &[])?;
+    assert!(state.effects.is_empty());
+    state.stopped = false;
+    let marker = LevelEffect::Sound { index: 0, slot: 10 };
+    let end = LevelEffect::Sound {
+        index: i32::from(u16::MAX),
+        slot: 10,
+    };
+    runtime.call(&mut state, &mut sim, "Probe", &[])?;
+    assert_eq!(state.effects, [marker, end.clone()]);
+    state.effects.clear();
+    runtime.call(&mut state, &mut sim, "Detach", &[])?;
+    runtime.call(&mut state, &mut sim, "Probe", &[])?;
+    assert!(state.effects.is_empty());
+    runtime.call(&mut state, &mut sim, "Attach", &[])?;
+    state.now_ms += 1000;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    assert_eq!(state.effects, [end]);
+    state.effects.clear();
+    runtime.shutdown(&mut state, &mut sim)?;
+    assert!(state.effects.is_empty());
+    state.validate()
+}
+
+#[test]
+fn seeking_runs_markers_before_later_frame_motion_and_preserves_playback_time() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local walker = engine.create_anim(0, 0, 1, {65732})
+            engine.insert_view(engine.bind_to_slot(walker, 10))
+        end
+        function Seek(frame, replace)
+            engine.set_global(3, replace)
+            engine.seek_anim(engine.get_slot(10), frame)
+        end
+        function ImageNotify(slot, marker)
+            engine.play_slot_sound(marker, slot)
+            if engine.get_global(3) ~= 0 then
+                engine.remove_view(engine.get_slot(slot), 1)
+                Initialize()
+            elseif marker == 0 then
+                engine.set_position(engine.get_slot(slot), 100, 100)
+            end
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    state.now_ms = 20;
+    runtime.call(&mut state, &mut sim, "Seek", &[5, 0])?;
+    let walker = state.view_at_slot(10).unwrap();
+    assert_eq!((walker.frame, walker.x, walker.y), (5, 103, 118));
+    state.now_ms = 47;
+    runtime.advance_animations(&mut state, &mut sim)?;
+    let walker = state.view_at_slot(10).unwrap();
+    assert_eq!((walker.frame, walker.x, walker.y), (6, 105, 124));
+    for frame in [-1, 8] {
+        runtime.call(&mut state, &mut sim, "Seek", &[frame, 0])?;
+        assert_eq!(state.view_at_slot(10).unwrap().frame, 7);
+        assert_eq!(
+            state.effects,
+            [0, 1].map(|index| LevelEffect::Sound { index, slot: 10 })
+        );
+        state.effects.clear();
+        runtime.call(&mut state, &mut sim, "Seek", &[5, 0])?;
+    }
+    let original = state.view_at_slot(10).unwrap().id;
+    runtime.call(&mut state, &mut sim, "Seek", &[1, 1])?;
+    let replacement = state.view_at_slot(10).unwrap();
+    assert_ne!(replacement.id, original);
+    assert_eq!(replacement.frame, 0);
+    state.validate()
+}
+
+#[test]
 fn changing_the_level_track_keeps_the_previous_sound_bank_until_replaced() -> Result<()> {
     let script = r#"
         function Select(track, bank)
@@ -708,6 +819,55 @@ fn animated_view_reaches_an_equal_depth_from_above() -> Result<()> {
     assert_eq!(still.depth(), walker.depth());
     assert!(walker.depth_order < still.depth_order);
     Ok(())
+}
+
+#[test]
+fn repeating_timers_recheck_changed_delays_before_visiting_the_next_slot() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            engine.register_timer(0, 10, 2)
+            engine.register_timer(1, 10, 6)
+        end
+        function Timer(index)
+            if index == 0 then
+                engine.play_slot_sound(0, index)
+                return
+            end
+            local count = engine.get_timer_data(index) + 1
+            engine.set_timer_data(index, count)
+            engine.play_slot_sound(count, index)
+            if count == 1 then
+                engine.set_timer_delay(index, 0)
+            elseif count == 2 then
+                engine.set_timer_delay(index, 20)
+            else
+                engine.suspend_timer(index)
+            end
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    runtime.step(&mut state, &mut sim, &[], 10)?;
+    assert_eq!(
+        state.effects,
+        [
+            LevelEffect::Sound { index: 1, slot: 1 },
+            LevelEffect::Sound { index: 2, slot: 1 },
+            LevelEffect::Sound { index: 0, slot: 0 },
+        ]
+    );
+    assert!(state.timers[0].is_none());
+    assert_eq!(state.timers[1].as_ref().unwrap().next_fire_ms(), 30);
+    let mut state: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+    runtime.step(&mut state, &mut sim, &[], 19)?;
+    assert!(state.effects.is_empty());
+    runtime.step(&mut state, &mut sim, &[], 1)?;
+    assert_eq!(state.effects, [LevelEffect::Sound { index: 3, slot: 1 }]);
+    assert!(state.timers[1].as_ref().unwrap().suspended());
+    runtime.step(&mut state, &mut sim, &[], 20)?;
+    assert!(state.effects.is_empty());
+    state.validate()
 }
 
 #[test]

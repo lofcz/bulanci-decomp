@@ -3,6 +3,7 @@ pub use crate::levels::GlobalVarValue;
 use crate::levels::{Host, HostNotification, LevelState};
 use mlua::{Error, Function, Lua, MultiValue, Result, Table, Value, VmState};
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 const ENGINE_CALLS: &str = "
@@ -70,7 +71,8 @@ impl Program {
                             let result = host.dispatch(lua, op, &args)?;
                             (result, std::mem::take(&mut host.notifications))
                         };
-                        for event in notifications {
+                        let mut pending = VecDeque::from(notifications);
+                        while let Some(event) = pending.pop_front() {
                             let (name, args) = match event {
                                 HostNotification::Image(id, marker) => {
                                     let Some(slot) = host.borrow().image_slot(id) else {
@@ -80,6 +82,16 @@ impl Program {
                                 }
                                 HostNotification::EnterZone(id, slot) => {
                                     ("EnterZone", (id, i32::from(slot)))
+                                }
+                                HostNotification::ContinueSeek {
+                                    id,
+                                    target,
+                                    remaining,
+                                } => {
+                                    let mut host = host.borrow_mut();
+                                    host.seek_frames(id, target, remaining)?;
+                                    pending.extend(host.notifications.drain(..));
+                                    continue;
                                 }
                             };
                             let notify: Function = lua.globals().get(name)?;

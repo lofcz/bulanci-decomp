@@ -89,11 +89,6 @@ impl LevelData {
     fn view_index(&self, id: u32) -> Option<usize> {
         self.views.binary_search_by_key(&id, |view| view.id).ok()
     }
-
-    fn image_slot(&self, id: u32) -> Option<u8> {
-        let slot = self.views[self.view_index(id)?].slot;
-        (slot != u8::MAX).then_some(slot)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -283,8 +278,10 @@ impl LevelState {
         args: &[i32],
     ) -> mlua::Result<i32> {
         let mut host = Host::new(self, simulation);
-        if matches!(name, "Start" | "EnterZone" | "LeaveZone") {
-            host.linked = true;
+        match name {
+            "Start" | "EnterZone" | "LeaveZone" => host.linked = true,
+            "Shutdown" => host.linked = false,
+            _ => {}
         }
         vm.call(&mut host, name, args)
     }
@@ -749,9 +746,6 @@ impl LevelRuntime {
                     state.timers[index] = None;
                     break;
                 }
-                if timer.delay_ms == 0 {
-                    break;
-                }
             }
         }
         Ok(())
@@ -791,10 +785,9 @@ impl LevelRuntime {
                     host.advance_frame(index, next).map_err(script_error)?
                 };
                 for marker in markers {
-                    let slot = state.views[index].slot;
-                    if slot == u8::MAX {
+                    let Some(slot) = state.views[index].notification_slot(!state.stopped) else {
                         break;
-                    }
+                    };
                     self.call(
                         state,
                         simulation,
@@ -811,8 +804,7 @@ impl LevelRuntime {
                     && state.views[index].last_frame_ms == next
                 {
                     state.views[index].playing = false;
-                    let slot = state.views[index].slot;
-                    if slot != u8::MAX {
+                    if let Some(slot) = state.views[index].notification_slot(!state.stopped) {
                         self.call(
                             state,
                             simulation,
