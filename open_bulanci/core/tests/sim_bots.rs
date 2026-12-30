@@ -180,6 +180,64 @@ fn a_wandering_bot_collects_a_bonus_when_stopping_restores_its_bounds() {
     assert!(!sim.hit(36, 0, RIGHT));
 }
 
+fn walking_opponent() -> EngineSimulation {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 400);
+    sim.add_player(36, 1, 400, 200);
+    sim.player_mut(36).unwrap().walking = true;
+    sim
+}
+
+#[test]
+fn a_roamer_snaps_to_its_old_axis_before_aiming_at_a_new_target() {
+    let mut sim = walking_opponent();
+    sim.tick_with_elapsed(&[], 40);
+    assert!(sim.teleport(0, 411, 100, false));
+    for _ in 0..10 {
+        sim.tick_with_elapsed(&[], 20);
+    }
+    let bot = sim.player(36).unwrap();
+    assert_eq!((bot.bounds().x2, bot.bounds().y2), (475, 227));
+    sim.place_bonus(BonusKind::Invulnerability, Position::new(474, 229));
+    sim.tick_with_elapsed(&[], 20);
+    let bot = sim.player(36).unwrap();
+    assert_eq!(bot.facing_dir, UP);
+    assert!(!bot.walking);
+    assert!(bot.invulnerable);
+    assert_eq!(bot.bot.fire_ms, Some(460));
+    for _ in 0..13 {
+        sim.tick_with_elapsed(&[], 20);
+    }
+    assert!(!sim.player(0).unwrap().is_alive);
+    assert_eq!(sim.player(36).unwrap().kills, 1);
+}
+
+#[test]
+fn only_a_successful_roaming_teleport_stops_and_collects_at_the_source() {
+    let mut sim = walking_opponent();
+    for _ in 0..12 {
+        sim.tick_with_elapsed(&[], 20);
+    }
+    let bot = sim.player(36).unwrap();
+    assert_eq!(bot.pos, Position::new(436, 200));
+    assert_eq!(bot.bounds().y2, 227);
+    sim.place_bonus(BonusKind::Invulnerability, Position::new(463, 229));
+    assert!(!sim.teleport(36, 75, 394, false));
+    assert!(sim.player(36).unwrap().walking);
+    assert_eq!(sim.state.bonuses.len(), 1);
+    assert!(sim.teleport(36, 120, 120, false));
+    let bot = sim.player(36).unwrap();
+    assert!(!bot.walking);
+    assert_eq!(bot.bounds().y2, 231);
+    assert!(bot.invulnerable);
+    assert!(sim.state.bonuses.is_empty());
+    assert!(!sim.hit(36, 0, RIGHT));
+    sim.tick_with_elapsed(&[], 213);
+    let bot = sim.player(36).unwrap();
+    assert_eq!(bot.hitbox().origin(), Position::new(120, 120));
+    assert!(bot.invulnerable);
+}
+
 #[test]
 fn a_blocked_walk_posts_a_turn_for_the_following_poll() {
     let mut sim = EngineSimulation::new();

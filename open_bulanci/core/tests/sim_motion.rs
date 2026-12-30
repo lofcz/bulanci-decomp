@@ -1,5 +1,5 @@
 use bulanci_core::engine::EngineSimulation;
-use bulanci_core::{FrameInputs, MapObstacle, Position, Weapon, DOWN, LEFT, RIGHT, UP};
+use bulanci_core::{FrameInputs, MapObstacle, Position, ShotKind, Weapon, DOWN, LEFT, RIGHT, UP};
 
 fn moving(dir: u8) -> FrameInputs {
     FrameInputs {
@@ -68,6 +68,41 @@ fn one_walk_cycle_preserves_the_perpendicular_coordinate() {
         assert_eq!(p.pos, Position::new(350 + dx, 240 + dy));
         assert_eq!((p.steps, p.walk_frame, p.sway), (8, 0, 0));
         assert!(swayed);
+    }
+}
+
+#[test]
+fn turning_mid_stride_collects_at_the_old_facing_before_the_shot() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 400, 200);
+    sim.add_player(1, 1, 100, 400);
+    for _ in 0..13 {
+        sim.tick_with_elapsed(&[Some(moving(RIGHT))], 20);
+    }
+    let actor = sim.player(0).unwrap();
+    assert_eq!(actor.pos, Position::new(436, 200));
+    assert_eq!((actor.bounds().x2, actor.bounds().y2), (475, 227));
+    let pickup = Position::new(474, 229);
+    assert!(sim.place_pickup(Weapon::MachineGun, pickup));
+    for release_right in [false, true] {
+        let mut turn = sim.clone();
+        let input = Some(FrameInputs {
+            right: !release_right,
+            shoot: true,
+            ..moving(UP)
+        });
+        turn.tick_with_elapsed(&[input], 20);
+        let actor = turn.player(0).unwrap();
+        assert_eq!(actor.facing_dir, UP);
+        assert!(actor.bounds().x2 <= pickup.x);
+        assert_eq!(actor.weapon, Weapon::MachineGun);
+        assert_eq!(actor.ammo[Weapon::MachineGun as usize], 3);
+        assert!(turn.state.pickups.is_empty());
+        assert!(turn.state.bullets.is_empty());
+        turn.tick_with_elapsed(&[input], 80);
+        assert_eq!(turn.state.bullets.len(), 1);
+        assert_eq!(turn.state.bullets[0].kind, ShotKind::Burst);
+        assert_eq!(turn.state.bullets[0].facing_dir, UP);
     }
 }
 

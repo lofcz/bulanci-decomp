@@ -224,8 +224,8 @@ impl EngineSimulation {
             };
             self.state.teleports.last_mut().unwrap().destination = point;
         }
-        if self.state.players[index].is_roaming() {
-            self.state.players[index].stop_walking();
+        if self.state.players[index].is_roaming() && self.state.players[index].walking {
+            self.stop_walk(index);
         }
         self.state.events.push(GameEvent::Teleport { player: id });
         if id >= 125 {
@@ -259,16 +259,31 @@ impl EngineSimulation {
         self.state.teleports.retain(|t| t.frame < 6);
     }
 
+    fn stop_walk(&mut self, index: usize) {
+        let actor = &mut self.state.players[index];
+        if actor.sway != 0 {
+            actor.sway = 0;
+            self.collect_items(index);
+        }
+        let actor = &mut self.state.players[index];
+        let before = actor.bounds();
+        actor.stop_walking();
+        if actor.bounds() != before {
+            self.collect_items(index);
+        }
+    }
+
     pub(super) fn face(&mut self, index: usize, direction: u8, walk: bool) -> bool {
         let now = self.elapsed_ms();
-        let p = &mut self.state.players[index];
+        let p = &self.state.players[index];
         if self.state.teleports.iter().any(|t| t.player_id == p.id) {
             return false;
         }
-        let before = p.bounds();
         if p.walking {
-            p.stop_walking();
+            self.stop_walk(index);
         }
+        let p = &self.state.players[index];
+        let before = p.bounds();
         if p.facing_dir != direction && p.firing_since_ms.is_some() {
             self.finish_weapon(index);
         }
@@ -307,12 +322,7 @@ impl EngineSimulation {
             if down {
                 self.face(index, dir, true);
             } else if self.state.players[index].facing_dir == dir {
-                let p = &mut self.state.players[index];
-                let before = p.bounds();
-                p.stop_walking();
-                if p.bounds() != before {
-                    self.collect_items(index);
-                }
+                self.stop_walk(index);
             }
         }
         let id = self.state.players[index].id;
