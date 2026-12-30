@@ -5,7 +5,7 @@ use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use bulanci_core::lockstep::MAX_PLAYERS;
 use bulanci_core::WeaponMode;
 use bulanci_core::{arena, engine::MAX_LOCAL_PLAYERS};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "Open Bulánci
 
@@ -109,6 +109,13 @@ impl Options {
     }
 
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        Self::parse_in(args, None)
+    }
+
+    pub(crate) fn parse_in(
+        args: impl IntoIterator<Item = String>,
+        root: Option<&Path>,
+    ) -> Result<Self> {
         let mut opts = Self::default();
         let mut args = args.into_iter().peekable();
         while let Some(flag) = args.next() {
@@ -175,6 +182,9 @@ impl Options {
                 "--ticks" => opts.ticks = Some(value()?.parse()?),
                 other => bail!("unknown option {other}, run with --help for usage"),
             }
+        }
+        if let Some(root) = root {
+            opts.resolve_files(root);
         }
         ensure!(
             opts.host.is_none() || opts.join.is_none(),
@@ -265,8 +275,7 @@ impl Options {
         !self.headless || self.capture.is_some() || self.frames.is_some()
     }
 
-    #[cfg(any(test, target_os = "android"))]
-    pub(crate) fn resolve_files(&mut self, root: &std::path::Path) {
+    fn resolve_files(&mut self, root: &Path) {
         for path in [
             &mut self.data,
             &mut self.maps,
@@ -325,7 +334,7 @@ impl Options {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn is_arena_file(path: &std::path::Path) -> bool {
+    fn is_arena_file(path: &Path) -> bool {
         use std::io::Read;
         let mut bytes = [0u8; 4];
         std::fs::File::open(path)
@@ -367,8 +376,8 @@ impl Options {
         }
     }
 
-    fn level_file(&self) -> Option<&std::path::Path> {
-        let path = std::path::Path::new(self.level.as_deref()?);
+    fn level_file(&self) -> Option<&Path> {
+        let path = Path::new(self.level.as_deref()?);
         path.extension()?
             .eq_ignore_ascii_case("eap")
             .then_some(path)
@@ -488,7 +497,7 @@ mod tests {
 
     #[test]
     fn android_launch_paths_use_the_game_files_directory() -> Result<()> {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut game =
             parse("--maps extras --level Arena.eap --record score.obr --capture final.png")?;
         game.resolve_files(root);
@@ -503,6 +512,25 @@ mod tests {
         assert_eq!(replay.replay, Some(root.join("score.obr")));
         assert_eq!(replay.verify, Some(absolute));
         assert_eq!(replay.level_id(), Some(2));
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn android_detects_arena_recordings_in_the_game_directory_before_validation() -> Result<()> {
+        let root = std::env::temp_dir();
+        let name = format!("bulanci-{}.obr", fastrand::u64(..));
+        let path = root.join(&name);
+        let settings = arena::Settings::new(arena::Mode::default());
+        let tape = arena::tape::Recorder::new(settings).finish()?;
+        std::fs::write(&path, tape.encode()?)?;
+        let args = ["--replay".into(), name, "--total".into(), "100".into()];
+        let parsed = Options::parse_in(args, Some(&root));
+        std::fs::remove_file(&path)?;
+        let replay = parsed?;
+        assert_eq!(replay.replay, Some(path));
+        assert!(replay.observer);
+        assert!(replay.arena.is_some());
         Ok(())
     }
 

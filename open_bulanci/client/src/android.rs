@@ -187,9 +187,8 @@ fn run(app: AndroidApp) -> Result<()> {
         Some(file) => serde_json::from_reader(file)?,
         None => Vec::new(),
     };
-    let mut options = Options::parse(args)?;
     let root = shared().context("missing Android game directory")?;
-    options.resolve_files(&root);
+    let mut options = Options::parse_in(args, Some(&root))?;
     if options.print_report()? {
         return Ok(());
     }
