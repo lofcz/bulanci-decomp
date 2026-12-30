@@ -607,3 +607,118 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
     emitter.x += 50;
     assert_eq!(slot_pan(&sim.state, &stage, 10), pan(202));
 }
+
+#[test]
+fn confirmation_plays_a_remote_shot_hidden_by_the_prediction_lead_only_once() -> anyhow::Result<()>
+{
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    let config = MatchConfig::default();
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            name: format!("Player {id}"),
+            team: id,
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut audio = MatchAudio::default();
+    audio.synchronize(peer.world());
+    audio.schedule(peer.world(), None, None, |_, _| None);
+    let shot = |player| InputFrame {
+        player,
+        tick: 2,
+        inputs: bulanci_core::FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    peer.predict(shot(0))?;
+    peer.advance_to(2)?;
+    let mut immediate = Vec::new();
+    for _ in 0..2 {
+        audio.preview_fire(peer.world(), &[0], |cue| {
+            immediate.push(cue);
+            None
+        });
+    }
+    assert_eq!(
+        immediate,
+        [sample(Sample::PistolFire, actor_pan(peer.world(), 0))]
+    );
+    peer.advance_to(8)?;
+    host.submit(shot(0))?;
+    host.submit(shot(1))?;
+    peer.receive(host.advance()?)?;
+    assert!(peer.rollbacks() > 0 && peer.tick() > peer.confirmed_tick());
+    let latest = &peer.confirmed_snapshot().simulation.state;
+    assert!(!peer
+        .world()
+        .events
+        .iter()
+        .any(|e| matches!(e, GameEvent::Fired { player: 1, .. })));
+    let remote = sample(Sample::PistolFire, actor_pan(latest, 1));
+    assert_eq!(audio.schedule(latest, None, None, |_, _| None), [remote]);
+    assert!(audio.schedule(latest, None, None, |_, _| None).is_empty());
+    assert!(audio.previewed.is_empty());
+    Ok(())
+}
+
+#[test]
+fn split_fire_preview_does_not_close_the_match_or_announce_a_predicted_death() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    for player in 0..3 {
+        sim.add_player(player, player, 100 + 240 * player as i32, 100);
+    }
+    let world = &mut sim.state;
+    world.tick = 99;
+    scene.synchronize(world);
+    world.tick += 1;
+    world.round.finished = true;
+    world.events = vec![
+        GameEvent::WeaponMarker {
+            player: 0,
+            weapon: Weapon::MachineGun,
+            marker: 1,
+        },
+        GameEvent::WeaponMarker {
+            player: 1,
+            weapon: Weapon::RocketLauncher,
+            marker: 0,
+        },
+        GameEvent::Fired {
+            player: 2,
+            weapon: Weapon::Pistol,
+        },
+        GameEvent::Death {
+            victim: 1,
+            attacker: 2,
+            flags: 0,
+            weapon: Some(Weapon::Pistol),
+        },
+    ];
+    let mut heard = Vec::new();
+    scene.preview_fire(world, &[0, 1], |cue| {
+        heard.push(cue);
+        None
+    });
+    assert_eq!(
+        heard,
+        [
+            effect(Effect::MachineGunFire, actor_pan(world, 0)),
+            effect(Effect::RocketFire, actor_pan(world, 1))
+        ]
+    );
+    assert!(scene.phase == ArenaPhase::Playing && scene.speech.is_empty());
+    world.round.finished = false;
+    world.events.truncate(1);
+    assert!(scene.schedule(world, None, None, |_, _| None).is_empty());
+    assert!(scene.previewed.is_empty());
+    world.tick += 1;
+    assert_eq!(scene.schedule(world, None, None, |_, _| None), [heard[0]]);
+}

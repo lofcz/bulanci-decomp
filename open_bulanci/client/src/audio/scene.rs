@@ -80,6 +80,57 @@ fn effect(index: Effect, pan: i32) -> Cue {
     }
 }
 
+fn firing_cue(world: &WorldState, event: GameEvent) -> Option<(u8, Cue)> {
+    match event {
+        GameEvent::Fired { player, weapon } => {
+            let sound = match weapon {
+                Weapon::Pistol => Sample::PistolFire,
+                Weapon::Shotgun => Sample::ShotgunFire,
+                _ => return None,
+            };
+            Some((player, sample(sound, actor_pan(world, player))))
+        }
+        GameEvent::WeaponMarker {
+            player,
+            weapon,
+            marker,
+        } => {
+            let sound = match weapon {
+                Weapon::MachineGun if marker < 3 => Effect::MachineGunFire,
+                Weapon::MachineGun => Effect::MachineGunEnd,
+                Weapon::RocketLauncher if marker == 0 => Effect::RocketFire,
+                _ => return None,
+            };
+            Some((player, effect(sound, actor_pan(world, player))))
+        }
+        _ => None,
+    }
+}
+
+fn play_cue(
+    audio: &AudioManager,
+    assets: &RetailAssets,
+    pack: Option<&RetailAssets>,
+    cue: Cue,
+) -> Option<Voice> {
+    match cue {
+        Cue::Pause => audio.pause_match(music(assets, PAUSE_MUSIC)),
+        Cue::Resume => audio.resume_match(),
+        Cue::Music(id) => {
+            if let Some(bytes) = music(assets.level_owner(pack, id), id) {
+                audio.play_bg_music_at_percent(bytes, 100);
+            } else {
+                audio.output.stop_music();
+            }
+        }
+        Cue::Sample { bank, index, pan } => {
+            let owner = assets.level_owner(pack, bank);
+            return audio.play_voice(Pcm::bank(owner, bank, index)?, pan);
+        }
+    }
+    None
+}
+
 fn pan(center: i32) -> i32 {
     center.clamp(0, 800) * 3000 / 800 - 1500
 }
@@ -139,11 +190,13 @@ pub struct MatchAudio {
     phase: ArenaPhase,
     countdown: Option<u8>,
     effects: Vec<Voice>,
+    previewed: Vec<(u64, GameEvent)>,
     speech: BTreeMap<u8, Speech>,
 }
 
 impl MatchAudio {
     pub(crate) fn synchronize(&mut self, world: &WorldState) {
+        self.previewed.clear();
         self.effects.clear();
         self.speech.clear();
         self.level = world.level_id;
@@ -172,6 +225,7 @@ impl MatchAudio {
             return false;
         }
         self.phase = ArenaPhase::Closed;
+        self.previewed.clear();
         self.track = 0;
         self.effects.clear();
         self.speech.clear();
@@ -214,23 +268,42 @@ impl MatchAudio {
         countdown: Option<u8>,
     ) {
         self.dispatch(world, level, countdown, |cue| {
-            match cue {
-                Cue::Pause => audio.pause_match(music(assets, PAUSE_MUSIC)),
-                Cue::Resume => audio.resume_match(),
-                Cue::Music(id) => {
-                    if let Some(bytes) = music(assets.level_owner(pack, id), id) {
-                        audio.play_bg_music_at_percent(bytes, 100);
-                    } else {
-                        audio.output.stop_music();
-                    }
-                }
-                Cue::Sample { bank, index, pan } => {
-                    let owner = assets.level_owner(pack, bank);
-                    return audio.play_voice(Pcm::bank(owner, bank, index)?, pan);
+            play_cue(audio, assets, pack, cue)
+        });
+    }
+
+    pub(crate) fn predict_fire(
+        &mut self,
+        audio: &AudioManager,
+        assets: &RetailAssets,
+        pack: Option<&RetailAssets>,
+        world: &WorldState,
+        locals: &[u8],
+    ) {
+        self.preview_fire(world, locals, |cue| play_cue(audio, assets, pack, cue));
+    }
+
+    fn preview_fire(
+        &mut self,
+        world: &WorldState,
+        locals: &[u8],
+        mut emit: impl FnMut(Cue) -> Option<Voice>,
+    ) {
+        if self.phase != ArenaPhase::Playing
+            || self.paused
+            || self.tick.is_some_and(|last| last >= world.tick)
+        {
+            return;
+        }
+        for &event in &world.events {
+            if let Some((player, cue)) = firing_cue(world, event) {
+                let key = (world.tick, event);
+                if locals.contains(&player) && !self.previewed.contains(&key) {
+                    self.previewed.push(key);
+                    self.effects.extend(emit(cue));
                 }
             }
-            None
-        });
+        }
     }
 
     fn dispatch(
@@ -314,29 +387,13 @@ impl MatchAudio {
         let at = |id| actor_pan(world, id);
         for &event in &world.events {
             match event {
-                GameEvent::Fired { player, weapon } => match weapon {
-                    Weapon::Pistol => cues.push(sample(Sample::PistolFire, at(player))),
-                    Weapon::Shotgun => cues.push(sample(Sample::ShotgunFire, at(player))),
-                    _ => {}
-                },
-                GameEvent::WeaponMarker {
-                    player,
-                    weapon,
-                    marker,
-                } => match weapon {
-                    Weapon::MachineGun => cues.push(effect(
-                        if marker < 3 {
-                            Effect::MachineGunFire
-                        } else {
-                            Effect::MachineGunEnd
-                        },
-                        at(player),
-                    )),
-                    Weapon::RocketLauncher if marker == 0 => {
-                        cues.push(effect(Effect::RocketFire, at(player)))
+                GameEvent::Fired { .. } | GameEvent::WeaponMarker { .. } => {
+                    if !self.previewed.contains(&(world.tick, event)) {
+                        if let Some((_, cue)) = firing_cue(world, event) {
+                            cues.push(cue);
+                        }
                     }
-                    _ => {}
-                },
+                }
                 GameEvent::Pickup { player, weapon } => match weapon {
                     Weapon::Shotgun => cues.push(sample(Sample::ShotgunPickup, at(player))),
                     Weapon::Mine => cues.push(effect(Effect::MinePickup, at(player))),
@@ -395,6 +452,7 @@ impl MatchAudio {
                 _ => {}
             }
         }
+        self.previewed.retain(|(tick, _)| *tick > world.tick);
         if let Some(level) = level {
             for event in &level.effects {
                 match *event {

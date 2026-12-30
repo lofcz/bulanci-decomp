@@ -256,6 +256,19 @@ impl Session {
     pub fn locals(&self) -> &[u8] {
         &self.controls.slots
     }
+    pub(super) fn connected(&self) -> bool {
+        matches!(self.timeline, Timeline::Connected(_))
+    }
+
+    pub(super) fn audio_source(&self) -> (&WorldState, Option<&LevelState>) {
+        if let Timeline::Connected(peer) = &self.timeline {
+            let frame = peer.confirmed_snapshot();
+            (&frame.simulation.state, frame.level.as_ref())
+        } else {
+            (self.world(), self.level())
+        }
+    }
+
     pub fn playback_active(&self) -> bool {
         matches!(self.timeline, Timeline::Playback(_))
     }

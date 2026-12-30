@@ -475,7 +475,7 @@ impl ClientApp {
         self.game.pack = pack;
         self.game.score_shown = false;
         self.game.audio_state = Default::default();
-        self.game.audio_state.synchronize(session.world());
+        self.game.audio_state.synchronize(session.audio_source().0);
         self.game.session = Some(session);
         self.phase = AppPhase::Playing;
         self.menus.begin_round();
@@ -726,7 +726,11 @@ impl ClientApp {
                 }
                 NetworkEvent::Frame(frame) => {
                     if let Some(s) = self.game.session.as_mut() {
+                        let before = s.confirmed().0;
                         s.receive(frame, net)?;
+                        if s.confirmed().0 != before {
+                            self.update_game_audio();
+                        }
                     }
                 }
                 NetworkEvent::Snapshot(snapshot) => {
@@ -734,7 +738,7 @@ impl ClientApp {
                         let previous = s.confirmed();
                         s.sync(snapshot)?;
                         if previous != s.confirmed() {
-                            self.game.audio_state.synchronize(s.world());
+                            self.game.audio_state.synchronize(s.audio_source().0);
                         }
                         if s.needs_history() {
                             net.request_replay()?;
@@ -870,14 +874,18 @@ impl ClientApp {
             blocked,
             |tick| {
                 if let Some((audio, assets)) = audio {
-                    state.update(
-                        audio,
-                        assets,
-                        pack,
-                        tick.world(),
-                        tick.level(),
-                        tick.countdown(),
-                    );
+                    if tick.connected() {
+                        state.predict_fire(audio, assets, pack, tick.world(), tick.locals());
+                    } else {
+                        state.update(
+                            audio,
+                            assets,
+                            pack,
+                            tick.world(),
+                            tick.level(),
+                            tick.countdown(),
+                        );
+                    }
                 }
             },
         )?;
@@ -954,12 +962,13 @@ impl ClientApp {
         if let (Some(audio), Some(assets), Some(session)) =
             (&self.audio, &self.game.retail, &self.game.session)
         {
+            let (world, level) = session.audio_source();
             self.game.audio_state.update(
                 audio,
                 assets,
                 self.game.pack.as_ref(),
-                session.world(),
-                session.level(),
+                world,
+                level,
                 session.countdown(),
             );
         }
