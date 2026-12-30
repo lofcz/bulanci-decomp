@@ -1,7 +1,7 @@
 use super::combat::{HEIGHT, RADIUS};
 use super::Point;
+use anyhow::{Context, Result};
 use serde::Deserialize;
-use std::sync::OnceLock;
 
 mod acoustics;
 mod collision;
@@ -10,20 +10,13 @@ mod navigation;
 mod terrain;
 #[cfg(test)]
 mod tests;
+mod validation;
 mod visibility;
 
 pub use acoustics::Acoustics;
 use navigation::{Area, Portal};
 
-const SOURCES: &[&[u8]] = &[
-    include_bytes!("../../../assets/arenas/mill.arena"),
-    include_bytes!("../../../assets/arenas/grove.arena"),
-    include_bytes!("../../../assets/arenas/fair.arena"),
-    include_bytes!("../../../assets/arenas/castle.arena"),
-];
-const ARCHIVE: &[u8] = b"OBAR\x01\0";
-
-pub const MAP_COUNT: u8 = SOURCES.len() as u8;
+pub const MAP_COUNT: u8 = include!(concat!(env!("OUT_DIR"), "/map_count"));
 const SECTOR: i32 = 128;
 const STEP: i32 = RADIUS / 2;
 const NAV_INSET: i32 = 16;
@@ -145,6 +138,8 @@ pub struct Map {
     pub cutouts: Vec<super::scenery::Cutout>,
     #[serde(default)]
     pub brushes: Vec<super::scenery::Brush>,
+    #[serde(default)]
+    pub interactions: super::interactions::Layout,
     pub name: String,
     pub theme: Theme,
     pub ground: Material,
@@ -158,7 +153,9 @@ pub struct Map {
     pub sites: [Point; 2],
     pub drops: Vec<Point>,
     pub loot: Vec<Point>,
+    #[serde(skip)]
     areas: Vec<Area>,
+    #[serde(skip)]
     portals: Vec<Portal>,
     #[serde(skip)]
     sectors: Vec<Sector>,
@@ -168,35 +165,51 @@ pub struct Map {
 
 impl Map {
     pub fn count() -> u8 {
-        MAP_COUNT
+        super::content::map_count()
     }
-
     pub fn get(id: u8) -> &'static Self {
-        static MAPS: [OnceLock<Map>; SOURCES.len()] = [const { OnceLock::new() }; SOURCES.len()];
-        MAPS[id as usize].get_or_init(|| {
-            let bytes = SOURCES[id as usize]
-                .strip_prefix(ARCHIVE)
-                .expect("invalid arena version");
-            let mut sections = bytes.splitn(2, |&byte| byte == 0);
-            let mut map: Map =
-                serde_json::from_slice(sections.next().unwrap()).expect("invalid arena geometry");
-            let (mut steps, remainder) = sections
-                .next()
-                .expect("missing arena routes")
-                .as_chunks::<4>();
-            assert!(remainder.is_empty());
-            for area in &mut map.areas {
-                (area.exits, steps) = steps.split_at(area.run_count as usize);
-            }
-            assert!(steps.is_empty());
-            assert_eq!(map.id, id);
-            map.prepare();
-            map
-        })
+        super::content::map(id)
+    }
+    pub fn source(id: u8) -> serde_json::Value {
+        super::content::source(id)
+    }
+    pub fn preview(source: &serde_json::Value) -> Result<Self> {
+        let mut map: Self = serde_json::from_value(source.clone())?;
+        map.check_shape()?;
+        map.prepare();
+        Ok(map)
+    }
+    pub(super) fn load(source: &[u8], routes: &[u8]) -> Result<Self> {
+        #[derive(Deserialize)]
+        struct Navigation {
+            areas: Vec<Area>,
+            portals: Vec<Portal>,
+        }
+        let mut map: Self = serde_json::from_slice(source)?;
+        map.check_shape()?;
+        let bytes = routes
+            .strip_prefix(super::content::bake::HEADER)
+            .context("invalid arena navigation header")?;
+        let size = u32::from_le_bytes(
+            bytes
+                .first_chunk::<4>()
+                .context("missing navigation size")?
+                .to_owned(),
+        ) as usize;
+        let (part, mut payload) = bytes[4..]
+            .split_at_checked(size)
+            .context("missing navigation table")?;
+        let table: Navigation = serde_json::from_slice(part)?;
+        map.areas = table.areas;
+        map.portals = table.portals;
+        map.decode_navigation(&mut payload)?;
+        map.visibility = visibility::Visibility::load(payload, map.areas.len())?;
+        map.prepare();
+        map.validate()?;
+        Ok(map)
     }
 
     fn prepare(&mut self) {
-        self.visibility = visibility::Visibility::load(self.id, self.areas.len());
         let width = self.width / SECTOR;
         let height = self.height / SECTOR;
         self.sectors = vec![Sector::default(); (width * height) as usize];

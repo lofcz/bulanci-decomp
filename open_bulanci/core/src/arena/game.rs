@@ -1,5 +1,5 @@
 use super::combat::Combat;
-use super::map::{Map, MAP_COUNT};
+use super::map::Map;
 use super::rules::Rules;
 use super::{Actor, Command, Frame, Mode, Phase, MAX_PLAYERS, NAME_LIMIT};
 use anyhow::{bail, ensure, Result};
@@ -26,18 +26,7 @@ impl FromStr for Mode {
 }
 
 pub fn map_id(label: &str) -> Result<u8> {
-    if let Some(id) = ["mill", "grove", "fair", "castle"]
-        .iter()
-        .position(|name| label.eq_ignore_ascii_case(name))
-    {
-        return Ok(id as u8);
-    }
-    if let Ok(id) = label.parse::<u8>() {
-        ensure!(id < MAP_COUNT, "arena map number must be 0..{MAP_COUNT}");
-        return Ok(id);
-    }
-    let id = (0..MAP_COUNT).find(|&id| Map::get(id).name.eq_ignore_ascii_case(label));
-    id.ok_or_else(|| anyhow::anyhow!("unknown arena map {label}"))
+    super::content::find(label).ok_or_else(|| anyhow::anyhow!("unknown arena map {label}"))
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -69,7 +58,7 @@ impl Settings {
             self.bot_skill == 0 || (100..=500).contains(&self.bot_skill),
             "bot skill must be 100 to 500, or 0 for mixed skill"
         );
-        ensure!(self.map < MAP_COUNT, "no such arena");
+        ensure!(self.map < Map::count(), "no such arena");
         ensure!(
             !self.economy || self.mode == Mode::Competitive,
             "round economy requires competitive play"
@@ -202,6 +191,7 @@ impl Arena {
         if was != (frame.map, frame.round) {
             self.combat = Combat::default();
             frame.destruction = Default::default();
+            frame.interactions = Default::default();
         }
         match frame.phase {
             Phase::Warmup => Combat::ready(frame, commands),

@@ -1,5 +1,5 @@
 use super::super::{
-    map::MAP_COUNT, rules::Objectives, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT,
+    map::Map, rules::Objectives, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT,
 };
 use super::{
     interest::{bit, Access},
@@ -26,8 +26,8 @@ const SMOKE: u8 = 8;
 const ZONE: u8 = 16;
 const RESTOCKS: u8 = 32;
 const RADIO: u8 = 64;
-const DESTRUCTION: u8 = 128;
-const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE | DESTRUCTION;
+const ENVIRONMENT: u8 = 128;
+const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE | ENVIRONMENT;
 
 fn objective_delta(prev: &Objectives, next: &Objectives) -> u8 {
     let Objectives {
@@ -350,8 +350,8 @@ impl Snapshot {
             if prev.smokes != frame.smokes {
                 fields |= SMOKE;
             }
-            if prev.destruction != frame.destruction {
-                fields |= DESTRUCTION;
+            if prev.destruction != frame.destruction || prev.interactions != frame.interactions {
+                fields |= ENVIRONMENT;
             }
             (players, saved.mask, fields)
         } else {
@@ -370,8 +370,9 @@ impl Snapshot {
         if fields & RADIO != 0 {
             writer.push(&frame.objectives.radio)?;
         }
-        if fields & DESTRUCTION != 0 {
+        if fields & ENVIRONMENT != 0 {
             writer.push(&frame.destruction)?;
+            writer.push(&frame.interactions)?;
         }
         if fields & RESTOCKS != 0 {
             let prior = &base
@@ -440,8 +441,9 @@ impl Snapshot {
         if fields & RADIO != 0 {
             state.objectives.radio = reader.take()?;
         }
-        if fields & DESTRUCTION != 0 {
+        if fields & ENVIRONMENT != 0 {
             state.destruction = reader.take()?;
+            state.interactions = reader.take()?;
         }
         if fields & RESTOCKS != 0 {
             let count = reader.take::<usize>()?;
@@ -471,7 +473,14 @@ impl Snapshot {
             sounds,
         };
         let n = usize::from(reader.take::<u8>()?);
-        ensure!(snap.state.map < MAP_COUNT, "invalid map number");
+        ensure!(snap.state.map < Map::count(), "invalid map number");
+        ensure!(
+            snap.state.interactions.shots.iter().all(|delivery| {
+                usize::from(delivery.outlet) < snap.state.map().interactions.pipes.len()
+                    && usize::from(delivery.owner) < n
+            }),
+            "invalid pipe delivery"
+        );
         ensure!(
             snap.state.destruction.valid(snap.state.map()),
             "invalid damage table"

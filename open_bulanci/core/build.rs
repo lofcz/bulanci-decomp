@@ -2,8 +2,6 @@
 mod bake;
 #[path = "src/arena/content/format.rs"]
 mod pack;
-#[path = "../tools/map_builder/visibility.rs"]
-mod visibility;
 
 use blake2::{Blake2s256, Digest};
 use std::collections::BTreeMap;
@@ -118,7 +116,7 @@ fn arena_ids() -> ([u8; 32], [u8; 32]) {
     }
 
     let mut files = vec![PathBuf::from("../tools/map_builder/visibility.rs")];
-    for dir in ["src/arena", "../assets/arenas"] {
+    for dir in ["src/arena"] {
         println!("cargo:rerun-if-changed={dir}");
         gather(Path::new(dir), &mut files);
     }
@@ -191,11 +189,7 @@ fn navigation(output: &Path, entries: &mut pack::Entries) {
 fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let mut assets = pack::Entries::new();
-    for (path, prefix) in [
-        ("../content", ""),
-        ("../assets/studio", "studio/"),
-        ("../assets/arenas", "geometry/"),
-    ] {
+    for (path, prefix) in [("../content", ""), ("../assets/studio", "studio/")] {
         println!("cargo:rerun-if-changed={path}");
         pack::collect(Path::new(path), prefix, &mut assets).unwrap();
     }
@@ -203,7 +197,6 @@ fn main() {
     let library = pack::encode(&assets).unwrap();
     fs::write(output.join("arenas.pack"), library).unwrap();
     println!("cargo:rerun-if-changed=../tools/map_builder/visibility.rs");
-    visibility::compile(Path::new("../assets/arenas"), &output);
     let (simulation, wire) = arena_ids();
     fs::write(output.join("arena.id"), simulation).unwrap();
     fs::write(output.join("wire.id"), wire).unwrap();

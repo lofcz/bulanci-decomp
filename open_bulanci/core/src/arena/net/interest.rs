@@ -394,6 +394,7 @@ impl Scope<'_> {
             scores: frame.scores,
             limit: frame.limit,
             broken_lights: self.broken_lights(),
+            interactions: frame.interactions.clone(),
             destruction: frame.destruction.visible(|index| self.part_known(index)),
             objectives: frame.objectives.clone(),
             ..Frame::default()

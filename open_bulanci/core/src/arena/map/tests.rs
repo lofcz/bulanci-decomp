@@ -235,19 +235,30 @@ fn dash_stops_at_thin_walls_and_slides_along_flat_surfaces() {
 fn rays_stay_in_the_world_and_can_leave_a_surface() {
     for id in 0..MAP_COUNT {
         let map = Map::get(id);
-        let at = Point::new(3, 5, 16);
-        assert_eq!(map.trace(at, Point::new(-2, 5, 16)).unwrap().pos.x, 0);
-        assert_eq!(map.trace(at, Point::new(3, -2, 16)).unwrap().pos.y, 0);
-        assert_eq!(map.trace(at, Point::new(3, 5, -2)).unwrap().pos.z, 0);
-        assert_eq!(map.trace(Point::new(0, 1, 16), at), None);
-        assert_eq!(map.trace(Point::new(1, 1, 0), at), None);
-        assert_eq!(map.trace(at, at), None);
-        assert!(map.clear(
-            Point::new(2, 2, 300),
-            Point::new(map.width - 1, map.height - 1, 300)
-        ));
+        let ceiling = map.solids.iter().map(|s| s.max.z).max().unwrap_or(0) + 16;
+        let at = Point::new(3, 5, ceiling);
+        assert_eq!(map.trace(at, Point::new(-2, 5, ceiling)).unwrap().pos.x, 0);
+        assert_eq!(map.trace(at, Point::new(3, -2, ceiling)).unwrap().pos.y, 0);
+        let ground = map
+            .drops
+            .iter()
+            .find(|p| p.z == 0)
+            .copied()
+            .expect("landing on ground");
+        let airborne = ground + Point::new(0, 0, 16);
         assert_eq!(
-            map.trace(Point::new(2, 2, 300), Point::new(map.width + 100, 2, 300))
+            map.trace(airborne, ground - Point::new(0, 0, 2))
+                .unwrap()
+                .pos
+                .z,
+            0
+        );
+        assert_eq!(map.trace(Point::new(0, 1, ceiling), at), None);
+        assert_eq!(map.trace(ground, airborne), None);
+        assert_eq!(map.trace(at, at), None);
+        assert!(map.clear(at, Point::new(map.width - 1, map.height - 1, ceiling)));
+        assert_eq!(
+            map.trace(at, Point::new(map.width + 100, 2, ceiling))
                 .unwrap()
                 .pos
                 .x,

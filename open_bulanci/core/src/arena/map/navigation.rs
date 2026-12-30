@@ -10,7 +10,7 @@ pub(super) struct Area {
     layer: Option<u16>,
     pub run_count: u16,
     #[serde(skip)]
-    pub exits: &'static [[u8; 4]],
+    pub exits: Vec<[u8; 4]>,
 }
 
 impl Area {
@@ -112,6 +112,74 @@ fn straighten(from: Point, corridor: &[(Point, Point)], to: Point) -> Vec<Point>
 }
 
 impl Map {
+    pub(super) fn decode_navigation(&mut self, payload: &mut &[u8]) -> anyhow::Result<()> {
+        use anyhow::{ensure, Context};
+        let count = self.areas.len();
+        ensure!(
+            (1..=8192).contains(&count) && self.portals.len() < u16::MAX as usize,
+            "invalid navigation size"
+        );
+        for portal in &self.portals {
+            ensure!(
+                portal.a != portal.b
+                    && usize::from(portal.a) < count
+                    && usize::from(portal.b) < count,
+                "invalid portal index"
+            );
+            let (side, span) = if portal.east {
+                (self.width, self.height)
+            } else {
+                (self.height, self.width)
+            };
+            ensure!(
+                (0..side).contains(&portal.edge)
+                    && portal.low >= 0
+                    && portal.high >= portal.low
+                    && portal.high < span,
+                "invalid portal geometry"
+            );
+        }
+        for (i, area) in self.areas.iter_mut().enumerate() {
+            ensure!(
+                area.left >= 0
+                    && area.top >= 0
+                    && area.right >= area.left
+                    && area.bottom >= area.top
+                    && area.right < self.width
+                    && area.bottom < self.height,
+                "invalid navigation area"
+            );
+            ensure!(
+                area.layer
+                    .is_none_or(|layer| usize::from(layer) < self.solids.len()),
+                "invalid deck"
+            );
+            let (raw, rest) = payload
+                .split_at_checked(usize::from(area.run_count) * 4)
+                .context("incomplete navigation routes")?;
+            *payload = rest;
+            area.exits = raw.as_chunks::<4>().0.to_vec();
+            let mut first = 0;
+            for &[a, b, c, d] in &area.exits {
+                let last = usize::from(u16::from_le_bytes([a, b]));
+                ensure!(first <= last && last < count, "invalid route interval");
+                if first != i || last != i {
+                    let p = self
+                        .portals
+                        .get(usize::from(u16::from_le_bytes([c, d])))
+                        .context("missing exit")?;
+                    ensure!(
+                        usize::from(p.a) == i || usize::from(p.b) == i,
+                        "disconnected exit"
+                    );
+                }
+                first = last + 1;
+            }
+            ensure!(first == count, "incomplete navigation region");
+        }
+        Ok(())
+    }
+
     pub fn walkable_surfaces(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
         self.areas.iter().map(|area| {
             (
@@ -143,6 +211,9 @@ impl Map {
         let mut corridor = Vec::new();
         let mut at = start;
         while at != goal {
+            if corridor.len() > self.areas.len() * 2 {
+                return Vec::new();
+            }
             let portal = &self.portals[self.areas[at as usize].exit_to(goal)];
             let forward = portal.a == at;
             corridor.push(portal.endpoints(self, at, forward));

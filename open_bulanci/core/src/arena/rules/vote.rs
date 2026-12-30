@@ -1,4 +1,4 @@
-use super::super::{map::MAP_COUNT, MAX_PLAYERS};
+use super::super::{map::Map, MAX_PLAYERS};
 use super::*;
 
 const DURATION: u32 = 15 * HZ;
@@ -18,7 +18,7 @@ pub enum VoteCommand {
 impl VoteCommand {
     pub fn valid(self) -> bool {
         match self {
-            Self::Map(id) => id < MAP_COUNT,
+            Self::Map(id) => id < Map::count(),
             Self::Kick(id) => (id as usize) < MAX_PLAYERS,
             _ => true,
         }

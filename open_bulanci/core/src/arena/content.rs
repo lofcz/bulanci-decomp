@@ -2,6 +2,8 @@ use anyhow::{ensure, Context, Result};
 use format::{Entries, HEADER, MAGIC, MAX_BYTES, MAX_FILES};
 use std::sync::OnceLock;
 
+pub(super) mod bake;
+mod catalog;
 mod format;
 
 static BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arenas.pack"));
@@ -25,6 +27,7 @@ fn active() -> &'static Library {
 }
 
 struct Library {
+    maps: Vec<catalog::Entry>,
     assets: Entries,
     id: [u8; 32],
 }
@@ -87,6 +90,43 @@ impl Library {
             !verify || format::identity(&assets) == id,
             "arena pack checksum mismatch"
         );
-        Ok(Self { assets, id })
+        let maps = catalog::catalog(&assets)?;
+        if verify {
+            catalog::validate_assets(&assets, &maps)?;
+        }
+        Ok(Self { assets, id, maps })
     }
+}
+
+pub(super) fn map_count() -> u8 {
+    active().maps.len() as u8
+}
+
+pub(super) fn map(id: u8) -> &'static std::sync::Arc<super::map::Map> {
+    let library = active();
+    library.maps[usize::from(id)]
+        .level(&library.assets)
+        .expect("failed to load compiled map")
+}
+
+pub(super) fn source(id: u8) -> serde_json::Value {
+    let library = active();
+    let source = library.maps[usize::from(id)].source();
+    serde_json::from_slice(&library.assets[&source]).expect("invalid map source")
+}
+
+pub(super) fn find(label: &str) -> Option<u8> {
+    let entries = &active().maps;
+    if let Ok(id) = label.parse::<u8>() {
+        return entries.get(usize::from(id)).map(|entry| entry.id);
+    }
+    entries
+        .iter()
+        .find(|m| m.slug.eq_ignore_ascii_case(label))
+        .or_else(|| {
+            entries
+                .iter()
+                .find(|m| m.name.to_lowercase() == label.to_lowercase())
+        })
+        .map(|m| m.id)
 }

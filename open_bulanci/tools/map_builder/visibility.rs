@@ -1,12 +1,8 @@
-use blake2::{Blake2s256, Digest};
 use serde_json::Value;
-use std::fmt::Write;
-use std::fs;
-use std::path::{Path, PathBuf};
 
 const INSET: i32 = 16;
 const HEADROOM: i32 = 32;
-const MAX_SPAN: i32 = 2048;
+pub const MAX_SPAN: i32 = 2048;
 const MAX_SOUND_LEG: i32 = MAX_SPAN / 2;
 const BUCKET: i32 = 256;
 
@@ -200,42 +196,4 @@ pub fn sets(map: &Value) -> Vec<u8> {
         output.extend(mask.to_le_bytes());
     }
     output
-}
-
-fn bake(file: &Path, output: &Path) -> (usize, PathBuf) {
-    let source = fs::read(file).unwrap();
-    let mut parts = source.split(|b| *b == 0);
-    assert_eq!(parts.next().unwrap(), b"OBAR\x01");
-    let geometry = parts.next().unwrap();
-    let map: Value = serde_json::from_slice(geometry).unwrap();
-    let id = map["id"].as_u64().unwrap() as usize;
-    let mut digest = Blake2s256::new();
-    digest.update(geometry);
-    digest.update(include_bytes!("visibility.rs"));
-    let stamp = digest.finalize();
-    let path = output.join(format!("arena-{id}.vis"));
-    let key = path.with_extension("stamp");
-    if !path.is_file() || fs::read(&key).as_deref().ok() != Some(&stamp[..]) {
-        let bytes = sets(&map);
-        fs::write(&path, zstd::encode_all(bytes.as_slice(), 5).unwrap()).unwrap();
-        fs::write(key, stamp).unwrap();
-    }
-    (id, path)
-}
-
-pub fn compile(dir: &Path, output: &Path) {
-    let mut archives: Vec<_> = fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|file| file.extension().is_some_and(|s| s == "arena"))
-        .map(|file| bake(&file, output))
-        .collect();
-    archives.sort();
-    let mut manifest = format!("const MAX_SPAN:i32={MAX_SPAN};\nconst SETS:&[&[u8]]=&[\n");
-    for (index, (id, path)) in archives.iter().enumerate() {
-        assert_eq!(index, *id);
-        writeln!(manifest, "include_bytes!({path:?}),").unwrap();
-    }
-    manifest.push_str("];\n");
-    fs::write(output.join("visibility.rs"), manifest).unwrap();
 }
