@@ -22,7 +22,7 @@ pub(super) fn label(frame: &Frame, issue: VoteCommand) -> String {
     }
 }
 
-pub(super) fn choice(click: Option<(i32, i32)>) -> Option<bool> {
+pub(crate) fn choice(click: Option<(i32, i32)>) -> Option<bool> {
     match click {
         Some((250..=394, 136..=168)) => Some(true),
         Some((406..=550, 136..=168)) => Some(false),
@@ -30,7 +30,7 @@ pub(super) fn choice(click: Option<(i32, i32)>) -> Option<bool> {
     }
 }
 
-pub(super) fn prompt(d: &mut Deck, f: &Frame, local: u8, v: Vote) {
+pub(crate) fn prompt(d: &mut Deck, f: &Frame, local: u8, v: Vote) {
     d.panel(238, 76, 324, 103, INK);
     d.center(400, 94, &d.fit(&label(f, v.issue), 300), WHITE);
     let secs = v.expires_at.saturating_sub(f.tick).div_ceil(HZ);

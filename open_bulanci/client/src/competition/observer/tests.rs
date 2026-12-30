@@ -657,3 +657,76 @@ fn decisive_objectives_interrupt_a_distant_kill_shot_but_leave_manual_cameras_al
         assert_eq!(subject(&o), Some(0));
     }
 }
+
+#[test]
+fn a_delayed_broadcast_keeps_its_label_when_the_feed_changes_map() {
+    let mut o = Observer::default();
+    let mut f = match_frame(2);
+    o.set_delay(3);
+    o.push(&f);
+    f.map = 1;
+    o.push(&f);
+    assert_eq!(o.delay, 3);
+    o.set_delay(0);
+    assert_eq!(o.delay, 0);
+}
+
+#[test]
+fn saved_highlights_survive_rewinds_and_clicks_rebuild_their_preroll() {
+    let mut o = Observer::default();
+    let mut f = match_frame(4);
+    let total = 80 * HZ;
+    o.set_recording(total);
+    f.tick = 20 * HZ;
+    f.events = vec![elimination(2, 1)];
+    o.index_recording(&f);
+    f.tick = 60 * HZ;
+    f.events = vec![
+        Event::Objective(ObjectiveEvent::Captured { player: 3 }),
+        elimination(2, 1),
+    ];
+    o.index_recording(&f);
+    f.tick = total;
+    f.events.clear();
+    o.push(&f);
+    assert!(o.timeline.cues().is_empty());
+    assert_eq!(o.highlights.bar.len(), 2);
+    o.key(KeyJ, true);
+    assert_eq!(o.take_seek(), Some(61 * HZ));
+    o.reset_timeline();
+    for tick in 55 * HZ..=61 * HZ {
+        f.tick = tick;
+        f.events.clear();
+        if tick == 60 * HZ {
+            f.events = vec![
+                Event::Objective(ObjectiveEvent::Captured { player: 3 }),
+                elimination(2, 1),
+            ];
+        }
+        o.push(&f);
+    }
+    o.update(Duration::ZERO);
+    assert_eq!(o.playback_speed(), 0);
+    assert_eq!(tick(&o), 57 * HZ);
+    assert_eq!(subject(&o), Some(3));
+    o.click(278, 556);
+    assert_eq!(o.take_seek(), Some(21 * HZ));
+    o.reset_timeline();
+    for tick in 15 * HZ..=21 * HZ {
+        f.tick = tick;
+        f.events.clear();
+        if tick == 20 * HZ {
+            f.events.push(elimination(2, 1));
+        }
+        o.push(&f);
+    }
+    o.update(Duration::ZERO);
+    assert_eq!(tick(&o), 17 * HZ);
+    assert_eq!(subject(&o), Some(2));
+    o.key(KeyK, true);
+    assert_eq!(o.take_seek(), Some(61 * HZ));
+    o.key(Home, true);
+    assert!(o.highlights.pending.is_none());
+    assert_eq!(o.take_seek(), Some(0));
+    assert_eq!(o.highlights.bar.len(), 2);
+}

@@ -65,27 +65,7 @@ impl Hud {
             d.fill(785, y + 2, 3, 21, color);
             d.text(798 - width, y + 12, &text, color);
         }
-        if matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
-            let label = if let Some(id) = frame.objectives.next_map {
-                format!("Next map   {}", bulanci_core::arena::map::Map::get(id).name)
-            } else if let Some(id) = frame.objectives.winner {
-                if frame.mode.team_play() {
-                    let team = if id == 0 { "Blue" } else { "Red" };
-                    let prize = if frame.phase == Phase::Finished {
-                        "match"
-                    } else {
-                        "round"
-                    };
-                    format!("{team} wins the {prize}")
-                } else {
-                    format!(
-                        "{} wins",
-                        frame.player(id).map_or("Player", |p| p.name.as_str())
-                    )
-                }
-            } else {
-                "Draw".into()
-            };
+        if let Some(label) = outcome(frame) {
             d.banner(&label, 206, GOLD);
         } else if !player.alive() && frame.phase == Phase::Live {
             let text = if player.respawn_at > now {
@@ -107,7 +87,7 @@ impl Hud {
 }
 
 impl Deck<'_> {
-    fn banner(&mut self, label: &str, y: i32, color: Color) {
+    pub(crate) fn banner(&mut self, label: &str, y: i32, color: Color) {
         let text = self.fit(label, 412);
         let width = self.font.width(&text) + 40;
         self.panel(400 - width / 2, y - 18, width, 36, INK);

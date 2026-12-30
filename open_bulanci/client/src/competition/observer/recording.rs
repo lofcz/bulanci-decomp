@@ -1,5 +1,11 @@
-use super::{KeyCode, Observer, Timeline};
+use super::{
+    cues,
+    dashboard::TRACK,
+    timeline::{POST_ROLL, PRE_ROLL},
+    Cue, Frame, KeyCode, Observer, Timeline,
+};
 use bulanci_core::arena::HZ;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy)]
 pub(super) struct Recording {
@@ -9,8 +15,64 @@ pub(super) struct Recording {
     pub seek: Option<u32>,
 }
 
+#[derive(Default)]
+pub(super) struct Highlights {
+    events: BTreeMap<u64, Cue>,
+    pub bar: BTreeMap<i32, Cue>,
+    pub pending: Option<(u32, Cue)>,
+}
+
+impl Highlights {
+    pub fn adjacent(&self, now: u64, back: bool) -> Option<Cue> {
+        if back {
+            self.events.range(..now).next_back()
+        } else {
+            self.events.range(now + 1..).next()
+        }
+        .map(|(_, cue)| *cue)
+    }
+
+    pub fn nearest(&self, x: i32) -> Option<Cue> {
+        self.bar
+            .range(x - 4..=x + 4)
+            .min_by_key(|(pos, _)| pos.abs_diff(x))
+            .map(|(_, cue)| *cue)
+    }
+}
+
 impl Observer {
+    pub fn index_recording(&mut self, frame: &Frame) {
+        let Some(tape) = self.recording else {
+            return;
+        };
+        let Some(cue) = cues(frame).max_by_key(|cue| cue.other.is_none()) else {
+            return;
+        };
+        self.highlights.events.insert(cue.tick, cue);
+        let x = (cue.tick * TRACK as u64 / u64::from(tape.total.max(1))) as i32;
+        let marker = self.highlights.bar.entry(x).or_insert(cue);
+        if marker.other.is_some() {
+            *marker = cue;
+        }
+    }
+
+    pub(super) fn highlight(&mut self, cue: Cue) {
+        if let Some(tape) = self.recording {
+            let (first, last) = self.timeline.bounds();
+            if first > cue.tick.saturating_sub(PRE_ROLL) || cue.tick > last {
+                let target = (cue.tick + POST_ROLL).min(u64::from(tape.total)) as u32;
+                self.request_seek(target);
+                self.highlights.pending = Some((target, cue));
+                return;
+            }
+        }
+        self.replay(Some(cue));
+    }
+
     pub fn set_recording(&mut self, total: u32) {
+        if self.recording.is_some_and(|tape| tape.total != total) {
+            self.highlights = Highlights::default();
+        }
         self.recording
             .get_or_insert(Recording {
                 total,
@@ -52,6 +114,7 @@ impl Observer {
 
     pub(super) fn request_seek(&mut self, tick: u32) {
         if let Some(tape) = self.recording.as_mut() {
+            self.highlights.pending = None;
             tape.seek = Some(tick.min(tape.total));
             self.timeline.live();
             self.director.resume();

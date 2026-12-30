@@ -39,10 +39,16 @@ pub(super) struct Observer {
     page: usize,
     drag: Option<Drag>,
     hidden: bool,
+    delay: u32,
     recording: Option<recording::Recording>,
+    highlights: recording::Highlights,
 }
 
 impl Observer {
+    pub fn set_delay(&mut self, seconds: u32) {
+        self.delay = seconds;
+    }
+
     pub fn reviewing(&self) -> bool {
         self.timeline.rate().is_some()
     }
@@ -87,10 +93,22 @@ impl Observer {
             if self.recording.is_some() {
                 self.reset_timeline();
             } else {
-                *self = Self::default();
+                *self = Self {
+                    delay: self.delay,
+                    ..Self::default()
+                };
             }
         }
+        self.index_recording(frame);
         self.timeline.push(frame, sounds);
+        if let Some((tick, cue)) = self.highlights.pending {
+            if frame.tick >= tick {
+                self.highlights.pending = None;
+                if self.timeline.bounds().0 <= cue.tick {
+                    self.replay(Some(cue));
+                }
+            }
+        }
     }
 
     pub fn frame(&self) -> Option<&Frame> {
@@ -207,6 +225,12 @@ impl Observer {
             || self.frame().map_or(0, |f| u64::from(f.tick)),
             |cue| cue.tick,
         );
+        if self.recording.is_some() {
+            if let Some(cue) = self.highlights.adjacent(now, back) {
+                self.highlight(cue);
+            }
+            return;
+        }
         let mut cues = self.timeline.cues().iter();
         let found = if back {
             cues.rev().find(|cue| cue.tick < now)

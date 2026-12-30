@@ -5,7 +5,7 @@ use bulanci_core::arena::{Event, Point, HZ, MAX_HEALTH};
 const BAR: i32 = 566;
 const LEFT: i32 = 184;
 const RIGHT: i32 = 560;
-const TRACK: i32 = RIGHT - LEFT;
+pub(super) const TRACK: i32 = RIGHT - LEFT;
 impl Observer {
     pub fn exit_hit(&self, x: i32, y: i32) -> bool {
         !self.hidden && (748..788).contains(&x) && (12..46).contains(&y)
@@ -57,6 +57,12 @@ impl Observer {
                 54..=85 => return self.key(Comma, true),
                 86..=118 => return self.key(Period, true),
                 170..=573 => {
+                    if self.recording.is_some() && y < BAR - 3 {
+                        if let Some(cue) = self.highlights.nearest(x - LEFT) {
+                            self.highlight(cue);
+                            return true;
+                        }
+                    }
                     self.scrub(x);
                     self.drag = Some(Drag::Timeline);
                 }
@@ -131,6 +137,7 @@ impl Observer {
 impl Deck<'_> {
     fn observer_header(&mut self, o: &Observer, f: &Frame) {
         let playing = o.timeline.rate().is_some();
+        let delay;
         let (status, color) = if o.timeline.paused() {
             ("PAUSED", GOLD)
         } else if playing {
@@ -141,6 +148,9 @@ impl Deck<'_> {
             ("PAUSED", GOLD)
         } else if o.recording.is_some() {
             ("TAPE", BLUE)
+        } else if o.delay > 0 {
+            delay = format!("{}s delay", o.delay);
+            (delay.as_str(), BLUE)
         } else {
             ("LIVE", AQUA)
         };
@@ -149,7 +159,11 @@ impl Deck<'_> {
         self.text(42, 29, status, color);
         self.fill(101, 20, 1, 18, LINE);
         self.center(162, 29, o.director.label(), WHITE);
-        self.header(f, o.panel == Panel::None);
+        let result = outcome(f).filter(|_| o.panel == Panel::None);
+        self.header(f, o.panel == Panel::None && result.is_none());
+        if let Some(label) = result {
+            self.banner(&label, 68, GOLD);
+        }
         self.panel(576, 12, 94, 34, INK);
         self.center(
             623,
@@ -222,13 +236,22 @@ impl Deck<'_> {
         for mark in first.div_ceil(span)..=last / span {
             self.fill(place(mark * span), BAR - 5, 1, 10, PALE);
         }
-        for cue in log.cues() {
-            let color = if matches!(cue.event, Event::Kill { .. }) {
+        let mut mark = |x, event| {
+            let color = if matches!(event, Event::Kill { .. }) {
                 RED
             } else {
                 GOLD
             };
-            self.fill(place(cue.tick) - 1, BAR - 10, 3, 5, color);
+            self.fill(x - 1, BAR - 10, 3, 5, color);
+        };
+        if o.recording.is_some() {
+            for (&pos, cue) in &o.highlights.bar {
+                mark(LEFT + pos, cue.event);
+            }
+        } else {
+            for cue in log.cues() {
+                mark(place(cue.tick), cue.event);
+            }
         }
         self.canvas.draw_circle(head, BAR, 5., WHITE);
         let speed = rate.unwrap_or_else(|| o.recording.map_or(1., |t| f64::from(t.quarters) / 4.));
@@ -242,6 +265,7 @@ impl Deck<'_> {
         let restart = match (o.recording, rate) {
             (Some(_), None) => "Rewind",
             (Some(_), Some(_)) => "Tape",
+            _ if o.delay > 0 => "Feed",
             _ => "Live",
         };
         self.center(
@@ -280,6 +304,18 @@ impl Deck<'_> {
         self.panel(12, 482, 356, 54, GLASS);
         if let Some(p) = subject {
             let ink = team(p.team);
+            if p.alive() && o.director.view() != View::Macro {
+                let camera = o.camera();
+                let [x, y] = camera.project(p.pos);
+                let tip = y + 6. * camera.zoom + 4.;
+                if (20.0..780.).contains(&x) && (84.0..472.).contains(&tip) {
+                    for (weight, color) in [(5., INK), (2., ink)] {
+                        for side in [-1., 1.] {
+                            self.canvas.line(x, tip, side * 7., 5., weight, color);
+                        }
+                    }
+                }
+            }
             self.fill(12, 484, 4, 50, ink);
             let name = self.fit(&p.name, 154);
             self.text(26, 496, &name, ink);
@@ -347,7 +383,7 @@ impl Deck<'_> {
             if tape {
                 ("Home   End   L", "Start, end or resume the tape")
             } else {
-                ("L   or End", "Resume live coverage")
+                ("L   or End", "Return to the latest feed")
             },
             ("Tab   PgUp / PgDn", "Scores and pages"),
             ("V   H", "Clean feed, toggle this guide"),

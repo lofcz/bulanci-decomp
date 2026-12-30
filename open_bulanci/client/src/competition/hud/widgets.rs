@@ -28,6 +28,41 @@ pub(crate) fn stamp(seconds: u32) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+pub(crate) fn outcome(frame: &Frame) -> Option<String> {
+    use bulanci_core::arena::{
+        map::{Map, MAP_COUNT},
+        rules::EndReason,
+    };
+    if !matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
+        return None;
+    }
+    let result = &frame.objectives;
+    if let Some(map) = result.next_map.filter(|id| *id < MAP_COUNT) {
+        return Some(format!("Next map   {}", Map::get(map).name));
+    }
+    let Some(winner) = result.winner else {
+        return Some("Draw".into());
+    };
+    if !frame.mode.team_play() {
+        let name = frame.player(winner).map_or("Player", |p| p.name.as_str());
+        return Some(format!("{name} wins"));
+    }
+    let team = if winner == 0 { "Blue" } else { "Red" };
+    let prize = if frame.phase == Phase::Finished {
+        "match"
+    } else {
+        "round"
+    };
+    let reason = match result.reason {
+        Some(EndReason::Defused) => "   /   Bomb defused",
+        Some(EndReason::Detonated) => "   /   Bomb detonated",
+        Some(EndReason::Forfeit) => "   /   Forfeit",
+        Some(EndReason::Time) => "   /   Time expired",
+        _ => "",
+    };
+    Some(format!("{team} wins the {prize}{reason}"))
+}
+
 pub(crate) fn ranking(frame: &Frame) -> Vec<&Actor> {
     let mut ranked: Vec<_> = frame.players.iter().filter(|p| p.connected).collect();
     ranked.sort_unstable_by_key(|p| {

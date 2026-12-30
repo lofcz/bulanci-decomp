@@ -239,3 +239,78 @@ fn map_preview_selection_drives_the_vote_and_the_authoritative_map_change() {
     assert_eq!(game.frame().players[0].name, "Blue");
     assert!(!h.modal());
 }
+
+#[test]
+fn round_and_match_results_distinguish_teams_players_and_map_changes() {
+    use bulanci_core::arena::{map::Map, rules::EndReason};
+    let mut f = match_frame(4);
+    assert_eq!(outcome(&f), None);
+    f.phase = Phase::RoundOver;
+    f.objectives.winner = Some(1);
+    f.objectives.reason = Some(EndReason::Defused);
+    assert_eq!(
+        outcome(&f).as_deref(),
+        Some("Red wins the round   /   Bomb defused")
+    );
+    f.phase = Phase::Finished;
+    f.objectives.winner = Some(0);
+    f.objectives.reason = Some(EndReason::Detonated);
+    assert_eq!(
+        outcome(&f).as_deref(),
+        Some("Blue wins the match   /   Bomb detonated")
+    );
+    f.mode = Mode::BattleRoyale;
+    f.objectives.winner = Some(3);
+    f.objectives.reason = Some(EndReason::Eliminated);
+    assert_eq!(outcome(&f).as_deref(), Some("P3 wins"));
+    f.objectives.winner = None;
+    assert_eq!(outcome(&f).as_deref(), Some("Draw"));
+    f.phase = Phase::RoundOver;
+    f.objectives.next_map = Some(1);
+    assert_eq!(
+        outcome(&f),
+        Some(format!("Next map   {}", Map::get(1).name))
+    );
+}
+
+#[test]
+fn following_a_living_ally_redirects_feedback_without_transferring_the_vote() {
+    use bulanci_core::arena::rules::Vote;
+    let mut f = match_frame(10);
+    f.players[0].hp = 0;
+    f.objectives.vote = Vote::proposal(&f, 2, VoteCommand::Map(2));
+    f.events = vec![
+        Event::Hit {
+            player: 2,
+            victim: 1,
+            damage: 23,
+        },
+        Event::Hit {
+            player: 3,
+            victim: 2,
+            damage: 8,
+        },
+    ];
+    let mut hud = Hud::default();
+    hud.follow(0, Some(2));
+    hud.observe(&f, 0);
+    assert_eq!(hud.pov(&f, 0), 2);
+    assert_eq!(hud.hit, Some((f.tick, 23, false)));
+    assert_eq!(hud.hurt, Some(f.tick));
+    assert_eq!(key(&mut hud, &f, KeyY), VoteCommand::Yes);
+    assert_eq!(click(&mut hud, &f, 483., 150.), VoteCommand::No);
+    hud.follow(0, Some(4));
+    assert_eq!(hud.pov(&f, 0), 4);
+    assert_eq!(hud.pov(&f, 6), 6);
+    assert_eq!(hud.hit, None);
+    assert_eq!(hud.hurt, None);
+    f.players[4].visible = false;
+    assert_eq!(hud.pov(&f, 0), 0);
+    hud.follow(0, Some(1));
+    assert_eq!(hud.pov(&f, 0), 0);
+    hud.follow(0, Some(2));
+    f.players[0].hp = 100;
+    assert_eq!(hud.pov(&f, 0), 0);
+    hud.follow(0, None);
+    assert_eq!(hud.pov(&f, 0), 0);
+}

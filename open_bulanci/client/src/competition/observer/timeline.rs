@@ -6,8 +6,8 @@ use std::time::Duration;
 
 const TICK_RATE: u64 = HZ as u64;
 const HISTORY: u64 = 20 * TICK_RATE;
-const PRE_ROLL: u64 = 3 * TICK_RATE;
-const POST_ROLL: u64 = TICK_RATE;
+pub(super) const PRE_ROLL: u64 = 3 * TICK_RATE;
+pub(super) const POST_ROLL: u64 = TICK_RATE;
 const QUARTER_SPEEDS: [u8; 5] = [1, 2, 4, 8, 16];
 const UNITS_PER_TICK: u128 = 4 * Duration::from_secs(1).as_nanos();
 const NORMAL: usize = 2;

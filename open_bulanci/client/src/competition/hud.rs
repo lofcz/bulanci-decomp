@@ -1,4 +1,4 @@
-mod ballot;
+pub(crate) mod ballot;
 mod radar;
 mod status;
 #[cfg(test)]
@@ -9,7 +9,7 @@ use super::{world::Camera, Font};
 use crate::gfx::Canvas;
 use crate::input::Input;
 use ballot::Ballot;
-use bulanci_core::arena::{rules::ObjectiveEvent, Event, Frame, VoteCommand, HZ};
+use bulanci_core::arena::{net, rules::ObjectiveEvent, Event, Frame, VoteCommand, HZ};
 use radar::Radar;
 use std::collections::VecDeque;
 use widgets::*;
@@ -26,6 +26,7 @@ enum Panel {
 
 #[derive(Default)]
 pub(super) struct Hud {
+    following: Option<(u8, u8)>,
     panel: Panel,
     page: usize,
     ballot: Ballot,
@@ -39,6 +40,28 @@ pub(super) struct Hud {
 }
 
 impl Hud {
+    pub fn follow(&mut self, local: u8, teammate: Option<u8>) {
+        let target = teammate.filter(|&id| id != local).map(|id| (local, id));
+        if target != self.following {
+            self.hit = None;
+            self.hurt = None;
+            self.notice = None;
+            self.following = target;
+        }
+    }
+
+    fn pov(&self, frame: &Frame, local: u8) -> u8 {
+        if let Some((owner, id)) = self.following {
+            if owner == local
+                && frame.player(id).is_some_and(|p| p.visible)
+                && net::feed(frame, Some(local), Some(id), None) == net::Feed::Following(id)
+            {
+                return id;
+            }
+        }
+        local
+    }
+
     pub fn dismiss(&mut self) -> bool {
         let open = self.panel != Panel::Play;
         self.panel = Panel::Play;
@@ -53,7 +76,10 @@ impl Hud {
         let now = frame.tick;
         if let Some((seed, map, tick)) = self.seen {
             if seed != frame.seed || map != frame.map || now < tick {
-                *self = Self::default();
+                *self = Self {
+                    following: self.following,
+                    ..Self::default()
+                };
             } else if now == tick {
                 return;
             }
@@ -71,6 +97,7 @@ impl Hud {
         if frame.objectives.vote.is_some() && self.panel == Panel::Vote {
             self.panel = Panel::Play;
         }
+        let watched = self.pov(frame, local);
         for &event in &frame.events {
             match event {
                 Event::Hit {
@@ -78,18 +105,18 @@ impl Hud {
                     victim,
                     damage,
                 } => {
-                    if player == local && victim != local {
+                    if player == watched && victim != watched {
                         let (_, amount, killed) = self
                             .hit
                             .filter(|(tick, _, _)| *tick == now)
                             .unwrap_or_default();
                         self.hit = Some((now, amount.saturating_add(damage.into()), killed));
                     }
-                    if victim == local {
+                    if victim == watched {
                         self.hurt = Some(now);
                     }
                 }
-                Event::Kill { killer, victim, .. } if killer == local && victim != local => {
+                Event::Kill { killer, victim, .. } if killer == watched && victim != watched => {
                     let amount = self
                         .hit
                         .filter(|(tick, _, _)| *tick == now)
@@ -104,7 +131,7 @@ impl Hud {
                         ObjectiveEvent::VoteFailed(issue) => {
                             format!("Vote failed    {}", ballot::label(frame, issue))
                         }
-                        ObjectiveEvent::SupplyTaken { player, weapon } if player == local => {
+                        ObjectiveEvent::SupplyTaken { player, weapon } if player == watched => {
                             format!("Picked up    {}", weapon.name())
                         }
                         ObjectiveEvent::FlagReturned { team } => {
@@ -214,7 +241,7 @@ impl Hud {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, font: &Font, frame: &Frame, local: u8, camera: Camera) {
-        let Some(player) = frame.player(local) else {
+        let Some(player) = frame.player(self.pov(frame, local)) else {
             return;
         };
         let mut d = Deck { canvas, font };
