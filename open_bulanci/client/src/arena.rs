@@ -32,11 +32,68 @@ struct ImageKey {
     mask: Option<u32>,
 }
 
+struct CachedTexture {
+    texture: Texture,
+    last_used: u64,
+}
+
+struct TextureCache {
+    entries: HashMap<ImageKey, CachedTexture>,
+    byte_limit: usize,
+    bytes: usize,
+    clock: u64,
+}
+
+impl TextureCache {
+    fn new(byte_limit: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            byte_limit,
+            bytes: 0,
+            clock: 0,
+        }
+    }
+
+    fn get_or_load(
+        &mut self,
+        key: ImageKey,
+        load: impl FnOnce() -> Option<Texture>,
+    ) -> Option<Texture> {
+        self.clock += 1;
+        if let Some(entry) = self.entries.get_mut(&key) {
+            entry.last_used = self.clock;
+            return Some(entry.texture.clone());
+        }
+        let texture = load()?;
+        let size = texture.0.rgba.len();
+        if size > self.byte_limit {
+            return Some(texture);
+        }
+        while self.bytes + size > self.byte_limit || self.entries.len() >= 4096 {
+            let (&oldest, _) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.last_used)?;
+            let removed = self.entries.remove(&oldest)?;
+            self.bytes -= removed.texture.0.rgba.len();
+        }
+        self.entries.insert(
+            key,
+            CachedTexture {
+                texture: texture.clone(),
+                last_used: self.clock,
+            },
+        );
+        self.bytes += size;
+        Some(texture)
+    }
+}
+
 pub struct RetailAssets {
     archive: Archive,
     palette: Palette,
     sprites: HashMap<u32, OnceCell<Option<Sprite>>>,
-    textures: RefCell<HashMap<ImageKey, Texture>>,
+    textures: RefCell<TextureCache>,
     timer_font: OnceCell<Option<Texture>>,
 }
 
@@ -64,7 +121,7 @@ impl RetailAssets {
             archive,
             palette,
             sprites,
-            textures: RefCell::new(HashMap::new()),
+            textures: RefCell::new(TextureCache::new(64 * 1024 * 1024)),
             timer_font: OnceCell::new(),
         })
     }
@@ -132,7 +189,7 @@ impl RetailAssets {
     }
 
     pub fn tinted(&self, id: u32, frame: usize, color: u8) -> Option<Texture> {
-        self.variant(id, frame, Some(color), None)
+        self.variant(id, frame, Some(color.min(8)), None)
     }
 
     fn variant(
@@ -150,15 +207,12 @@ impl RetailAssets {
             color,
             mask,
         };
-        if let Some(texture) = self.textures.borrow().get(&key) {
-            return Some(texture.clone());
-        }
-        let plane = mask
-            .and_then(|key| self.sprite(key))
-            .map(|sprite| sprite.frames[0].pixels.as_slice());
-        let rgba = sprite.rgba(frame, color, plane).ok()?;
-        let texture = Texture::from_rgba(sprite.width as u32, sprite.height as u32, rgba).ok()?;
-        self.textures.borrow_mut().insert(key, texture.clone());
-        Some(texture)
+        self.textures.borrow_mut().get_or_load(key, || {
+            let plane = mask
+                .and_then(|key| self.sprite(key))
+                .map(|sprite| sprite.frames[0].pixels.as_slice());
+            let rgba = sprite.rgba(frame, color, plane).ok()?;
+            Texture::from_rgba(sprite.width as u32, sprite.height as u32, rgba).ok()
+        })
     }
 }

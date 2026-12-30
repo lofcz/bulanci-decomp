@@ -20,6 +20,25 @@ fn rejects_broken_archives() {
 }
 
 #[test]
+fn frame_cache_retains_hot_textures_and_rebuilds_evicted_frames() -> Result<()> {
+    let assets = supplied_game()?;
+    let track = 0x100c6;
+    let frame_bytes = 55 * 62 * 4;
+    assets.textures.replace(TextureCache::new(frame_bytes * 2));
+    let first = assets.texture(track, 0).unwrap();
+    let second = assets.texture(track, 1).unwrap();
+    assert_eq!(assets.texture(track, 0).unwrap().key(), first.key());
+    let red = assets.tinted(track, 0, 3).unwrap();
+    assert_ne!(red.0.rgba, first.0.rgba);
+    assert_eq!(assets.texture(track, 0).unwrap().key(), first.key());
+    let rebuilt = assets.texture(track, 1).unwrap();
+    assert_ne!(rebuilt.key(), second.key());
+    assert_eq!(rebuilt.0.rgba, second.0.rgba);
+    assert_eq!(assets.textures.borrow().bytes, frame_bytes * 2);
+    Ok(())
+}
+
+#[test]
 fn jpeg_uses_the_games_fast_integer_transform() -> Result<()> {
     let map = RetailAssets::load(&asset_directory()?.join("myLevel.eap"))?;
     let raw = map.resource(100001).context("missing level preface")?;
