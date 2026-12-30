@@ -225,10 +225,11 @@ pub fn draw(
     scene.actors(world, locals);
     for death in &world.deaths {
         if let Some(texture) = assets.tinted(death.track, death.frame as usize, death.color) {
-            let depth = death
-                .collision
-                .as_ref()
-                .map(|area| area.y2)
+            let depth = world
+                .players
+                .iter()
+                .find(|actor| actor.id == death.player_id)
+                .map(|actor| actor.hitbox().y2)
                 .unwrap_or(death.pos.y + texture.height() as i32);
             scene.image(&texture, death.pos, depth);
         }

@@ -312,6 +312,51 @@ fn eight_bit_weapon_drop_and_guard_timer_match_retail_180() -> Result<()> {
 
 #[test]
 #[ignore = "requires original game assets and an offscreen GPU"]
+fn eight_bit_player_death_and_next_teleport_match_retail_180() -> Result<()> {
+    compare_training(
+        65859,
+        5020,
+        &[
+            (1054, 0xc84c2aeb),
+            (1058, 0xed9c0a36),
+            (1064, 0x37fe53f4),
+            (1076, 0x4b5646f7),
+            (1100, 0xbe3ffe94),
+            (1154, 0x6dcad5c2),
+            (1267, 0x65b5af77),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn exitus_vampire_death_and_early_revival_match_retail_180() -> Result<()> {
+    compare_recording(
+        65860,
+        6592,
+        16,
+        5056,
+        &[
+            (1628, 0x90927661),
+            (1629, 0xee0647fa),
+            (1633, 0xb50de81e),
+            (1640, 0x5ee63cae),
+            (1647, 0x6f92f134),
+            (1652, 0xdf75fce5),
+            (1660, 0x5a18379e),
+            (1668, 0x24752eb0),
+            (1721, 0xbc25a216),
+            (1750, 0xef916a03),
+            (1757, 0x65b56432),
+            (1775, 0xdcbae2b5),
+            (1810, 0xf461475e),
+            (1898, 0x9e13022f),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
 fn exitus_mine_under_respawn_matches_retail_180() -> Result<()> {
     compare_recording(
         65860,
