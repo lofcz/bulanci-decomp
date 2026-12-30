@@ -1,5 +1,7 @@
 mod debris;
 mod impact;
+#[cfg(test)]
+mod tests;
 
 pub(super) use impact::{blast, strike, MAX_PENETRATIONS};
 
@@ -120,7 +122,7 @@ impl Frame {
 }
 
 pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
-    let map = frame.map();
+    let map = &*frame.level();
     hit.broken = hit
         .part
         .is_some_and(|id| frame.destruction.harm(map, id, hit.energy));
@@ -139,7 +141,7 @@ pub(super) fn dash(
     if frame.tick >= actor.dash_until || !(stalled_x || stalled_y) {
         return hits;
     }
-    let map = frame.map();
+    let map = &*frame.level();
     let eye = super::combat::aim_at(actor);
     let extent = super::combat::RADIUS;
     for id in map.parts_near(eye) {

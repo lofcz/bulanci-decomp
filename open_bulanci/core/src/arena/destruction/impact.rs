@@ -46,7 +46,7 @@ pub(in crate::arena) fn strike(
 ) -> Option<(Point, u16)> {
     let terrain = frame.terrain();
     let contact = terrain.contact(from, to)?;
-    let map = frame.map();
+    let map = &*frame.level();
     let material = contact.solid.map_or(map.ground, |wall| wall.material);
     let pos = contact.hit.pos;
     if continuing

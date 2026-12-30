@@ -1,6 +1,5 @@
 use super::{Map, Material, Point, Ramp, Solid, SECTOR};
 use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
 
 pub use super::terrain::Terrain;
 
@@ -82,21 +81,9 @@ impl Map {
     }
 
     pub fn surface(&self, material: Material) -> &Surface {
-        static DEFAULTS: OnceLock<Vec<Surface>> = OnceLock::new();
         self.surfaces
             .iter()
             .find(|s| s.material == material)
-            .or_else(|| {
-                DEFAULTS
-                    .get_or_init(|| {
-                        serde_json::from_slice(include_bytes!(
-                            "../../../../content/materials/surfaces.json"
-                        ))
-                        .unwrap()
-                    })
-                    .iter()
-                    .find(|s| s.material == material)
-            })
             .expect("missing physical material")
     }
 }

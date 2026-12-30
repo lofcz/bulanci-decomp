@@ -74,19 +74,16 @@ impl Combat {
         if to == from {
             to.x += 1;
         }
-        let trace = if weapon == Weapon::Sniper {
-            to = from + normalized(to - from, SNIPER_RANGE);
-            self.impact(frame, player, from, to, rewind)
-        } else {
-            None
-        };
+        let slot = frame.events.len();
         frame.events.push(Event::Shot {
             player,
             weapon,
             from,
-            to: trace.map_or(to, |hit| hit.pos),
+            to,
         });
         if weapon == Weapon::Sniper {
+            to = from + normalized(to - from, SNIPER_RANGE);
+            let trace = self.impact(frame, player, from, to, rewind);
             let mut slug = Projectile {
                 owner: player,
                 weapon,
@@ -94,6 +91,9 @@ impl Combat {
                 ..Projectile::default()
             };
             self.ballistic(frame, &mut slug, to, trace, rewind);
+            if let Event::Shot { to, .. } = &mut frame.events[slot] {
+                *to = slug.pos;
+            }
             return;
         }
         if weapon == Weapon::Detonator {
@@ -187,6 +187,8 @@ impl Combat {
                 p.pos = to;
                 return true;
             };
+            let origin = p.pos;
+            p.pos = contact.pos;
             let energy = base.saturating_sub(u16::from(p.penetration));
             match contact.target {
                 Target::Player(i) => {
@@ -199,16 +201,21 @@ impl Combat {
                 }
                 Target::Wall => {}
             }
+            if crate::arena::interactions::pipe(frame, p.owner, origin, contact.pos) {
+                return false;
+            }
             if p.weapon != Weapon::Sniper && contact.pos == to {
-                p.pos = to;
                 return true;
             }
             let continuing = crossing == 0 && p.penetration > 0;
             let Some((exit, remaining)) =
-                destruction::strike(frame, p.pos, to, p.weapon, energy, continuing)
+                destruction::strike(frame, origin, to, p.weapon, energy, continuing)
             else {
                 return false;
             };
+            if crossing == destruction::MAX_PENETRATIONS {
+                return false;
+            }
             p.penetration = (base - remaining) as u8;
             p.pos = exit;
             if p.pos == to {
@@ -365,7 +372,16 @@ impl Combat {
         true
     }
 
-    fn mine(&self, frame: &mut Frame, p: &Projectile) -> bool {
+    fn mine(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
+        let support = frame.terrain().floor(p.pos) + 1;
+        if p.pos.z > support {
+            p.velocity.z -= GRENADE_GRAVITY;
+            p.pos.z = (p.pos.z + integrate(p.velocity, &mut p.remainder).z).max(support);
+            if p.pos.z == support {
+                p.velocity.z = 0;
+                p.remainder.z = 0;
+            }
+        }
         if frame.tick >= p.expires {
             self.explode(frame, p);
             return false;
@@ -520,7 +536,7 @@ fn explode(
         }
     }
     if weapon != Weapon::Flash {
-        let map = frame.map();
+        let map = &*frame.level();
         for (i, light) in map.lights.iter().enumerate() {
             if pos.distance_squared(light.pos) <= radius2 && frame.terrain().clear(pos, light.pos) {
                 break_light(frame, i);
