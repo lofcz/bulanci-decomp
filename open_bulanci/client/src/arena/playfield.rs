@@ -97,6 +97,15 @@ impl Playfield<'_> {
         self.strip(texture, pos, 0..texture.height() as i32, 1, depth, 255);
     }
 
+    fn actors(&mut self, world: &WorldState, locals: &[u8]) {
+        for player in &world.players {
+            self.player(player, locals);
+        }
+        for mine in &world.mines {
+            self.object(MINE, mine.frame as usize, mine.pos, -14);
+        }
+    }
+
     fn object(&mut self, id: u32, frame: usize, pos: Position, offset: i32) {
         if let Some(texture) = self.assets.texture(id, frame) {
             let depth = pos
@@ -201,12 +210,7 @@ pub fn draw(
         let id = bonus.kind.track();
         scene.object(id, animated(id, bonus.spawned_ms), bonus.pos, 0);
     }
-    for mine in &world.mines {
-        scene.object(MINE, mine.frame as usize, mine.pos, -14);
-    }
-    for player in &world.players {
-        scene.player(player, locals);
-    }
+    scene.actors(world, locals);
     for death in &world.deaths {
         if let Some(texture) = assets.tinted(death.track, death.frame as usize, death.color) {
             let depth = death
@@ -242,4 +246,44 @@ pub fn draw(
     }
     scene.paint(canvas);
     hud::draw(canvas, assets, fonts, world);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bulanci_core::engine::EngineSimulation;
+
+    #[test]
+    fn mine_overlaps_the_players_weapon_at_equal_depth() -> anyhow::Result<()> {
+        let assets = super::super::tests::supplied_game()?;
+        let mut simulation = EngineSimulation::new();
+        simulation.add_player(0, 0, 100, 100);
+        let actor = simulation.player_mut(0).unwrap();
+        actor.facing_dir = bulanci_core::DOWN;
+        let weapon = assets
+            .texture(actor.weapon.track(actor.facing_dir), 0)
+            .unwrap();
+        let mine = assets.texture(MINE, 0).unwrap();
+        let depth = actor.hitbox().y2;
+        simulation.place_mine(103, depth + 16);
+        for dy in [-1, 0, 1] {
+            simulation.state.mines[0].pos.y = depth + 14 - mine.height() as i32 + dy;
+            let mut field = Playfield {
+                assets: &assets,
+                pieces: Vec::new(),
+            };
+            field.actors(&simulation.state, &[0]);
+            let mut canvas = Canvas::new();
+            field.paint(&mut canvas);
+            let order = |texture: &Texture| {
+                canvas
+                    .batches
+                    .iter()
+                    .position(|batch| batch.texture.key() == texture.key())
+                    .unwrap()
+            };
+            assert_eq!(order(&mine) > order(&weapon), dy >= 0);
+        }
+        Ok(())
+    }
 }

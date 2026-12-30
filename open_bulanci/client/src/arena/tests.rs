@@ -8,7 +8,7 @@ fn asset_directory() -> Result<std::path::PathBuf> {
         .context("missing original Bulánci assets")
 }
 
-fn supplied_game() -> Result<RetailAssets> {
+pub(super) fn supplied_game() -> Result<RetailAssets> {
     RetailAssets::load(&asset_directory()?)
 }
 
