@@ -53,7 +53,7 @@ class Export:
         return len(views) - 1
 
     def attribute(self, array, kind, dtype=gltf.FLOAT, target=gltf.ARRAY_BUFFER, bounds=False):
-        data = np.asarray(array, dtype={gltf.FLOAT: "<f4", gltf.UNSIGNED_SHORT: "<u2"}[dtype])
+        data = np.asarray(array, dtype={gltf.FLOAT: "<f4", gltf.UNSIGNED_SHORT: "<u2", gltf.UNSIGNED_INT: "<u4"}[dtype])
         access = gltf.Accessor(bufferView=self.append(data.tobytes(), target), componentType=dtype,
                                count=len(data), type=kind, byteOffset=0)
         if bounds:
@@ -96,7 +96,7 @@ def influences(positions, bones, joint, body):
         weights[:, 2] = (1 - fade(y, 0.06, 0.22)) * fade(abs(x), 0.02, 0.26)
         weights[:, 3] = 0.35 * fade(z, 0.04, 0.2) * fade(abs(x), 0.13, 0.26) * (1 - fade(abs(y - 0.24), 0.04, 0.13))
         weights[:, 0] = 1 - weights[:, 1:].sum(axis=1)
-    if "Fly" in bones and joint in (bones["Hoist"], bones["Field"], bones["Fly"]):
+    if {"Hoist", "Field", "Fly"} <= bones.keys() and joint in (bones["Hoist"], bones["Field"], bones["Fly"]):
         x = positions[:, 0]
         joints[:, :3] = [bones["Hoist"], bones["Field"], bones["Fly"]]
         weights[:, 0] = 1 - fade(x, 0.05, 0.36)
@@ -108,16 +108,22 @@ def influences(positions, bones, joint, body):
 
 def bind(source, turnaround=None):
     scene = gltf.GLTF2().load_binary(str(source))
+    roots = scene.scenes[0].nodes
+    if len(roots) != 1 or scene.nodes[roots[0]].mesh is not None:
+        scene.scenes[0].nodes = [len(scene.nodes)]
+        scene.nodes.append(gltf.Node(name="Root", children=roots))
+    root = scene.scenes[0].nodes[0]
     transforms, parents = world(scene)
     out = Export()
     model = out.model
-    joints = [i for i, n in enumerate(scene.nodes) if n.mesh is None]
+    joints = [root] + [i for i, n in enumerate(scene.nodes) if i != root and n.mesh is None]
     bones = {scene.nodes[j].name: i for i, j in enumerate(joints)}
     inverse = np.linalg.inv(transforms[joints]).transpose(0, 2, 1)
     for i in joints:
         node = scene.nodes[i]
         children = [joints.index(c) for c in node.children if c in joints]
-        model.nodes.append(gltf.Node(name=node.name, translation=node.translation, rotation=node.rotation, children=children))
+        model.nodes.append(gltf.Node(name=node.name, translation=node.translation, rotation=node.rotation,
+                                     scale=node.scale, matrix=node.matrix, children=children))
     model.skins = [gltf.Skin(name=source.stem, joints=list(range(len(joints))), skeleton=0,
                             inverseBindMatrices=out.attribute(inverse, "MAT4", target=None))]
     model.scenes = [gltf.Scene(nodes=[0, len(joints)])]
@@ -150,7 +156,8 @@ def bind(source, turnaround=None):
             JOINTS_0=out.attribute(skeleton, "VEC4", gltf.UNSIGNED_SHORT),
             WEIGHTS_0=out.attribute(weights, "VEC4")
         )
-        indices = out.attribute(shape.triangles.ravel(), "SCALAR", gltf.UNSIGNED_SHORT, gltf.ELEMENT_ARRAY_BUFFER)
+        index_type = gltf.UNSIGNED_INT if shape.triangles.max() >= 65535 else gltf.UNSIGNED_SHORT
+        indices = out.attribute(shape.triangles.ravel(), "SCALAR", index_type, gltf.ELEMENT_ARRAY_BUFFER)
         model.meshes[0].primitives.append(gltf.Primitive(attributes=attributes, indices=indices, material=material))
     return out
 

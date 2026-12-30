@@ -24,6 +24,52 @@ The four views in `input/turn.png` follow the face, front and splash references.
 
 Sculta unwraps the parts and sets the joint hierarchy. The skin binder exports inverse bind matrices, blended weights, textures and animation clips. The sprite baker evaluates those clips before projection. Scenery uses the same Sculta and binding steps, then packs the rest pose as indexed triangles. The compiler retains the rigged scenery GLBs under `--work`.
 
+## Add a map prop
+
+Place a triangulated GLB or a Sculta script in an art directory. The relative path without the extension becomes the mesh ID. For example, `foundry/embers.sculta` is available as `foundry/embers` in the map editor and in a map's `scenery` array. The compiler scans subdirectories and rejects duplicate IDs. No Rust registration is required.
+
+To rebuild the included example and pack the maps, run these commands from the repository root.
+
+```sh
+studio=open_bulanci/tools/studio
+python "$studio/meshes.py" "$studio/meshes"
+cd open_bulanci
+cargo run -p bulanci_core --bin arena_pack -- content ../build/arenas.pack
+cargo run -p bulanci_core --bin arena_pack -- --inspect ../build/arenas.pack
+cargo run -p bulanci_client --bin bulanci_client -- --data ../orig/bulanci.exe --pack ../build/arenas.pack --map retail_steel_works --arena tdm --mute
+```
+
+For a separate project, use `--out my_level/meshes`, place map JSON in `my_level/maps`, and pass `my_level` to `arena_pack`. To inspect or place the models, launch the client with `--pack FILE --editor`. Sculta previews and rigged GLBs go under `build/rust/tmp/studio/meshes` by default. Change this with `--work` to a directory outside the sources.
+
+A placement from Steel Works is shown below.
+
+```json
+{
+  "mesh": "foundry/embers",
+  "origin": [1648, 560, 116],
+  "size": [50, 50, 54],
+  "yaw": 0.23,
+  "light": 0,
+  "replace": true
+}
+```
+
+`origin` is a world position. `size` multiplies each local axis, and `yaw` rotates the result around Z in radians. A `solid` or `light` index attaches the placement to an editor object. Add `replace` to hide its stock geometry. A `part` index replaces the corresponding destructible and hides the mesh on break. To fit a mesh to the full destructible box automatically, set the part's own `mesh` field instead.
+
+An optional `embers.mesh.json` beside the source can override materials by name.
+
+```json
+{
+  "materials": {
+    "Spark": { "surface": "Spark" }
+  }
+}
+```
+
+`Window` darkens when the linked light goes out. `Spark` moves in the hot air and disappears. `Paint` is the default. Set `color` to three bytes to override the base color or `tint` to true to multiply it by the placement tint. Top-level `pivot` accepts `source`, `center` or `bottom_center`. `scale` accepts one positive number or three axis factors.
+
+The importer reads the active GLB scene, applies bind transforms and converts glTF coordinates to world coordinates as (X, −Z, Y). It samples embedded base color textures at the vertices and preserves UVs for the game's material shaders. Use atlas cutouts with indexed UV geometry for finely painted surfaces. For procedural models, add zero-argument functions returning `-> Prop` in `sculpts/*.py`, then use `bake.py`.
+
 ## Generate a new candidate
 
 The following commands are optional. The first three use the configured OpenRL client and make one Google image request each. Add `--preview` to inspect the prompt without submitting it. Review each pass before continuing. The last command requires ImageMagick, SSH access and the existing multiview worker on `mlserver`.

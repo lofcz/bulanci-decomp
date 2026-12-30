@@ -43,14 +43,15 @@ def retopologize(scan):
     return surface
 
 
-def sculta(binary, dest, script, name, scene=False):
+def sculta(binary, dest, script, name, scene=False, source_dir=None):
+    dest = dest.resolve()
     preview = dest / f"{name}_checks.png"
     output = dest / f"{name}.glb"
     command = [str(binary), "eval", "--strict", "--render", str(preview), "--size", "768",
                "--out", str(output)]
     if scene:
         command.append("--scene")
-    result = subprocess.run(command, input=script, capture_output=True, cwd=dest, text=True)
+    result = subprocess.run(command, input=script, capture_output=True, cwd=source_dir or dest, text=True)
     if result.returncode or not output.is_file():
         raise ValueError(f"{name} export failed\n{result.stdout}\n{result.stderr}")
     return output
