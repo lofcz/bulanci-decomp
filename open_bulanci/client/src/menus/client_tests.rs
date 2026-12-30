@@ -341,6 +341,64 @@ fn splash_and_main_menu_controls() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn native_lan_prompt_accepts_typing_and_opens_discovery_while_empty() -> Result<()> {
+    use KeyCode::*;
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    client.click(287, 130)?;
+    client.click(288, 315)?;
+    client.click(304, 529)?;
+    client.input.mouse = (226., 118.);
+    client.frame(600)?;
+    assert!(matches!(client.app.menus.page(), Some(Page::LanAddress(_))));
+    assert_eq!(client.app.menus.text_input_mode(), Some("url"));
+    let initial = client.capture("lan-address")?;
+    client.frame(420)?;
+    let hidden = client.capture("lan-address-blink")?;
+    for y in 290..313 {
+        for x in 320..592 {
+            assert_eq!(
+                initial[(x, y)] != hidden[(x, y)],
+                (324..329).contains(&x) && (307..309).contains(&y),
+                "LAN address caret at ({x}, {y})"
+            );
+        }
+    }
+    client.input.text = "127.0.0.1".into();
+    client.frame(16)?;
+    let filled = client.capture("lan-direct")?;
+    assert!(initial.view(325, 293, 51, 13).to_image() != filled.view(325, 293, 51, 13).to_image());
+    client.click(495, 345)?;
+    assert!(!client.app.menus.active());
+    client.click(304, 529)?;
+    client.input.mouse = (226., 118.);
+    client.frame(16)?;
+    assert!(client.app.menus.lan_query.is_empty());
+    let mut enter = Input::default();
+    enter.key(Enter, true);
+    client.app.menus.update(&enter);
+    assert!(client.app.menus.browsing_lan());
+    let empty = client.capture("lan-discovery")?;
+    client.app.menus.set_lan_games(vec![super::LanGame {
+        address: ([127, 0, 0, 1], 4000).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    }]);
+    let found = client.capture("lan-selected")?;
+    let connect = |frame: &RgbaImage| frame.view(383, 378, 82, 25).to_image();
+    assert!(connect(&empty) != connect(&found));
+    assert!(empty.view(323, 231, 275, 15).to_image() != found.view(323, 231, 275, 15).to_image());
+    client.app.menus.update(&enter);
+    assert_eq!(client.app.menus.settings.lan_address, "127.0.0.1:4000");
+    assert_eq!(client.app.menus.lobby().unwrap().local, 1);
+    let player = client.capture("lan-player")?;
+    assert!(player.view(264, 103, 76, 75).to_image() != found.view(264, 103, 76, 75).to_image());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn player_names_use_their_own_centered_caret_and_bitmap_width() -> Result<()> {
     use KeyCode::*;
     let mut client = Client::new(true)?;

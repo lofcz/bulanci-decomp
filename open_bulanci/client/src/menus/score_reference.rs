@@ -273,15 +273,16 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     Ok(())
 }
 
-#[test]
-#[ignore = "requires original game assets and an offscreen GPU"]
-fn tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator() -> Result<()> {
+fn tied_round(players: usize) -> Result<Client> {
     let mut client = Client::with_seed(true, SEED)?;
     client.app.menus.settings.level = 65856;
     client.app.menus.settings.mode = super::Mode::Time;
     client.app.menus.settings.limits[super::Mode::Time as usize] = 10;
     client.input.mouse = (304.0, 529.0);
-    client.app.menus.open("setup/create/2/2/lan");
+    client
+        .app
+        .menus
+        .open(&format!("setup/create/{players}/{players}/lan"));
     client.frame(20)?;
     client.key(KeyCode::Enter)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
@@ -292,7 +293,45 @@ fn tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator() -
         client.frame(20)?;
     }
     assert!(client.app.menus.showing_scores());
-    client.capture("tie-start")?;
+    assert_eq!(client.app.menus.scores.len(), players);
+    client.capture(&format!("tie-{players}-start"))?;
+    Ok(client)
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn simultaneous_podium_tracks_and_a_three_player_rematch() -> Result<()> {
+    let mut client = tied_round(3)?;
+    let result = client.app.game.session.as_ref().unwrap().confirmed();
+    let mut elapsed = 0;
+    for (time, crc) in [(1360, 0x2fde7be6), (2060, 0x9e7589f4), (3080, 0x6173c5f7)] {
+        while elapsed < time {
+            client.frame(20)?;
+            elapsed += 20;
+        }
+        let image = client.capture(&format!("tie-three-{time}"))?;
+        assert_eq!(
+            rgb565_crc(&image, SCORE_BUTTONS_TOP),
+            crc,
+            "tie at {time}ms"
+        );
+    }
+    client.click(299, 554)?;
+    let game = client.app.game.session.as_ref().unwrap();
+    assert_eq!(game.locals(), [0, 1, 2]);
+    assert!(game.countdown().is_some() && !game.complete());
+    client.advance_until(|app| app.menus.showing_scores())?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        result
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator() -> Result<()> {
+    let mut client = tied_round(2)?;
     let mut elapsed = 0;
     for (time, crc) in [
         (20, 0x1ce026f1),

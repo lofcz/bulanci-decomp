@@ -141,19 +141,20 @@
       "spacing": 1
     },
     {
+      "kind": "sprite",
+      "name": "sg1_bg",
+      "state": "sg1",
+      "layout": {
+        "x": 406,
+        "y": 339
+      },
+      "handle": "menu/backgrounds/bg_start"
+    },
+    {
       "kind": "group",
       "name": "sg1",
       "state": "sg1",
       "children": [
-        {
-          "kind": "sprite",
-          "name": "sg1_bg",
-          "layout": {
-            "x": 406,
-            "y": 339
-          },
-          "handle": "menu/backgrounds/bg_start"
-        },
         {
           "kind": "text",
           "name": "sg1_h0",

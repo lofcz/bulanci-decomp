@@ -454,10 +454,7 @@ impl Lobby {
         let (address, room) = match self.network {
             Network::Local => (String::new(), String::new()),
             Network::Lan if !self.join => (format!("0.0.0.0:{DEFAULT_PORT}"), String::new()),
-            Network::Lan => (
-                self.endpoint(&settings.lan_address, DEFAULT_PORT)?,
-                String::new(),
-            ),
+            Network::Lan => (self.lan_endpoint(&settings.lan_address)?, String::new()),
             Network::Internet => {
                 let room = settings.room.trim();
                 if !valid_room(room) {
@@ -479,6 +476,10 @@ impl Lobby {
             address,
             room,
         })
+    }
+
+    pub fn lan_endpoint(self, address: &str) -> Result<String, String> {
+        self.endpoint(address, DEFAULT_PORT)
     }
 
     fn endpoint(self, input: &str, port: u16) -> Result<String, String> {

@@ -95,7 +95,7 @@ impl Portraits {
     }
 
     pub(super) fn finish_scores(&mut self) {
-        for portrait in self.players.iter_mut().rev() {
+        for portrait in &mut self.players {
             portrait.finish_track(&self.random, None);
         }
     }
@@ -140,8 +140,15 @@ impl Menus {
         now: u64,
     ) {
         let Some(assets) = assets else { return };
-        for portrait in self.portraits.players.iter_mut().rev() {
-            portrait.advance(&self.portraits.random, assets, previous, now);
+        let podium = self.showing_scores();
+        let advance = |portrait: &mut Portrait| {
+            portrait.advance(&self.portraits.random, assets, previous, now)
+        };
+        let players = self.portraits.players.iter_mut();
+        if podium {
+            players.for_each(advance);
+        } else {
+            players.rev().for_each(advance);
         }
     }
 }
@@ -268,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn simultaneous_animation_markers_restart_in_reverse_registration_order() {
+    fn simultaneous_lobby_portraits_restart_in_reverse_order() {
         let assets =
             RetailAssets::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig")).unwrap();
         let mut menu = setup();
@@ -284,6 +291,27 @@ mod tests {
         menu.update_portraits(Some(&assets), end - 1, end);
         for portrait in menu.portraits.players.iter().rev() {
             assert_eq!(portrait.frame, 0);
+            assert_eq!(
+                portrait.sequence,
+                FIRST_PLACE + Portrait::choose_track(&expected)
+            );
+        }
+    }
+
+    #[test]
+    fn simultaneous_podium_portraits_restart_from_left_to_right() {
+        let assets =
+            RetailAssets::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig")).unwrap();
+        let mut menu = setup();
+        menu.score(vec![ScoreRow::record(String::new(), 0, 0); 3]);
+        for portrait in &mut menu.portraits.players {
+            portrait.sequence = FIRST_PLACE;
+        }
+        menu.set_random_source_state(0);
+        let expected = SceneRandom::new(0);
+        let end = assets.last_frame_ms(FIRST_PLACE).unwrap();
+        menu.update_portraits(Some(&assets), 0, end);
+        for portrait in &menu.portraits.players {
             assert_eq!(
                 portrait.sequence,
                 FIRST_PLACE + Portrait::choose_track(&expected)

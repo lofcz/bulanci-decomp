@@ -193,13 +193,17 @@ impl Menus {
 
     pub(super) fn server_list(&self) -> ListView {
         let count = self.games.len();
-        let scroll = if count > 5 { SCROLL_WIDTH } else { 0 };
+        let scroll = if count * LEVEL_PITCH as usize > 124 {
+            SCROLL_WIDTH
+        } else {
+            0
+        };
         ListView {
-            area: Control::new(Target::Servers, 263, 324, 381 - scroll, 100),
+            area: Control::new(Target::Servers, 323, 231, 289 - scroll, 124),
             left: 0,
             top: self.game_top,
-            pitch: 20,
-            width: 368,
+            pitch: LEVEL_PITCH,
+            width: 276,
             count,
         }
     }
@@ -236,6 +240,7 @@ impl Menus {
     pub(super) fn enabled(&self, target: Target) -> bool {
         match target {
             Target::History(button) => self.destination(button) != self.settings.history_page,
+            Target::Start if self.browsing_lan() => self.lan_selected.is_some(),
             Target::Save if self.page() == Some(Page::Rules) => self.rules.limit().is_some(),
             Target::Restart => !self.rematch.as_ref().is_some_and(|vote| vote.requested),
             _ => true,
@@ -252,6 +257,22 @@ impl Menus {
         }
         match page {
             Page::Lobby(lobby) => self.lobby_controls(lobby, &mut controls),
+            Page::LanAddress(_) => {
+                controls.push(C::new(
+                    Target::Field(self::Field::Address),
+                    320,
+                    290,
+                    272,
+                    23,
+                ));
+                controls.push(C::button(Save, 373, 335, "Ok"));
+                controls.push(C::button(Back, 463, 335, "Zrušit"));
+            }
+            Page::LanGames(_) => {
+                self.server_list().controls(&mut controls);
+                controls.push(C::button(Start, 383, 378, "Připojit"));
+                controls.push(C::button(Back, 473, 378, "Zrušit"));
+            }
             Page::Keys(slot) => {
                 for i in 0..ACTIONS.len() {
                     controls.push(C::new(Key(i), 375, 235 + i as i32 * 16, 242, 16));
@@ -371,10 +392,8 @@ impl Menus {
             controls.push(C::new(Target::Field(Field::Broker), x, 322, 240, 24));
             controls.push(C::new(Target::Field(Field::Room), x, 384, 240, 24));
         } else if lobby.join {
-            if !lobby.browser {
-                self.server_list().controls(controls);
-            }
-            controls.push(C::new(Target::Field(Field::Address), 260, 451, 387, 24));
+            let y = if lobby.browser { 451 } else { 323 };
+            controls.push(C::new(Target::Field(Field::Address), 260, y, 387, 24));
         }
         let start = match (lobby.join, lobby.network) {
             (true, _) => "Připojit",

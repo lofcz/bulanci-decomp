@@ -163,7 +163,7 @@ fn first_screen_keyboard_routes_and_exit_confirmation() {
 
 #[test]
 fn scene_cursor_is_hidden_while_overlays_own_input() {
-    use crate::generated::assets::menu::{backgrounds, cursor, icons};
+    use crate::generated::assets::menu::{backgrounds, cursor, icons, widgets::radio};
     use bulanci_core::scene::NodeKind;
     let scene = scene();
     let has_sprite = |id| {
@@ -205,8 +205,9 @@ fn scene_cursor_is_hidden_while_overlays_own_input() {
             }
         )));
         assert_eq!(has_sprite(icons::ICON_HISTORY_HI.raw()), key == "h");
+        assert_eq!(has_sprite(backgrounds::BG_START.raw()), key != "h");
         assert_eq!(
-            has_sprite(backgrounds::BG_START.raw()),
+            has_sprite(radio::RADIO_SELECTED.raw()),
             matches!(key, "f1" | "f2" | "r")
         );
         time += 500;
@@ -604,6 +605,7 @@ fn scrolling_the_catalog_keeps_the_selection_until_a_visible_row_is_pressed() {
 fn disappearing_lan_scrollbar_releases_capture_without_joining() {
     let mut menu = menus();
     menu.open("setup/join/4/1/lan");
+    press(&mut menu, KeyCode::Enter);
     let game = |port| LanGame {
         address: ([192, 168, 0, 9], port).into(),
         name: "Aréna".into(),
@@ -612,7 +614,7 @@ fn disappearing_lan_scrollbar_releases_capture_without_joining() {
     };
     menu.set_lan_games((3400..3416).map(game).collect());
     let mut input = Input::default();
-    input.mouse = (638., 417.);
+    input.mouse = (605., 348.);
     input.button(true);
     menu.update_at(&input, 10);
     assert_eq!(menu.game_top, 1);
@@ -621,7 +623,7 @@ fn disappearing_lan_scrollbar_releases_capture_without_joining() {
     menu.update_at(&input, 400);
     assert_eq!(menu.game_top, 0);
     assert!(menu.press.is_none());
-    input.mouse = (285., 526.);
+    input.mouse = (408., 390.);
     input.button(false);
     assert!(menu.update_at(&input, 440).is_none());
     assert!(menu.browsing_lan());
@@ -688,10 +690,82 @@ fn browser_lan_join_takes_an_address_and_network_hosting_takes_a_room() {
 }
 
 #[test]
+fn lan_addresses_validate_before_setup_and_dismiss_without_saving() {
+    use KeyCode::*;
+    let mut menu = menus();
+    let original = menu.settings.lan_address.clone();
+    menu.open("setup/join/3/2/lan");
+    type_text(&mut menu, "192.168.0.44");
+    press(&mut menu, Escape);
+    assert!(!menu.active());
+    assert_eq!(menu.settings.lan_address, original);
+    menu.open("setup/join/3/2/lan");
+    assert!(menu.lan_query.is_empty());
+    type_text(&mut menu, "127.0.0.1:0");
+    press(&mut menu, Enter);
+    assert!(matches!(menu.page(), Some(Page::LanAddress(_))));
+    assert_eq!(menu.text_input_mode(), Some("url"));
+    assert!(!menu.message.is_empty());
+    replace_text(&mut menu, "[::1]:4000");
+    press(&mut menu, Enter);
+    assert_eq!(menu.text_input_mode(), None);
+    assert!(!menu.browsing_lan());
+    let Some(MenuAction::Join(setup)) = press(&mut menu, Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.address, "[::1]:4000");
+    assert_eq!(setup.players.len(), 2);
+    menu.connect("arena.test".into());
+    let Some(MenuAction::Join(direct)) = press(&mut menu, Enter) else {
+        panic!()
+    };
+    assert_eq!(
+        direct.address,
+        format!("arena.test:{}", bulanci_core::transport::DEFAULT_PORT)
+    );
+}
+
+#[test]
+fn a_departed_server_cannot_be_joined_by_releasing_the_connect_button() {
+    let mut menu = menus();
+    menu.open("setup/join/4/1/lan");
+    press(&mut menu, KeyCode::Enter);
+    let game = |port| LanGame {
+        address: ([192, 168, 0, 9], port).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    };
+    menu.set_lan_games(vec![game(3400), game(4500)]);
+    click(&mut menu, 335, 252);
+    assert_eq!(menu.lan_selected, Some(game(4500).address));
+    let mut input = Input::default();
+    input.mouse = (416., 390.);
+    input.button(true);
+    menu.update(&input);
+    menu.set_lan_games(vec![game(3400)]);
+    input.reset();
+    input.button(false);
+    assert!(menu.update(&input).is_none());
+    assert!(menu.browsing_lan());
+    assert!(!menu.enabled(Target::Start));
+    assert!(press(&mut menu, KeyCode::Enter).is_none());
+    click(&mut menu, 335, 238);
+    assert!(menu.enabled(Target::Start));
+    click(&mut menu, 416, 390);
+    assert_eq!(menu.settings.lan_address, "192.168.0.9:3400");
+}
+
+#[test]
 fn discovery_selection_is_stable_and_internet_requires_a_room() {
     let mut menu = menus();
     assert!(menu.open("setup/join/1/2/lan"));
+    assert!(!menu.browsing_lan());
+    assert_eq!(menu.text_input_mode(), Some("url"));
+    assert!(menu.lan_query.is_empty());
+    assert!(click(&mut menu, 395, 349).is_none());
     assert!(menu.browsing_lan());
+    assert!(!menu.enabled(Target::Start));
     let game = |port| LanGame {
         address: ([192, 168, 0, 9], port).into(),
         name: "Aréna".into(),
@@ -699,9 +773,16 @@ fn discovery_selection_is_stable_and_internet_requires_a_room() {
         capacity: 4,
     };
     menu.set_lan_games(vec![game(4000), game(3400)]);
+    assert_eq!(menu.lan_selected, Some(game(3400).address));
     press(&mut menu, KeyCode::ArrowDown);
-    press(&mut menu, KeyCode::ArrowDown);
-    menu.set_lan_games(vec![game(3400), game(4000)]);
+    let mut full = game(3456);
+    full.players = 3;
+    menu.set_lan_games(vec![game(3400), full, game(4000)]);
+    assert_eq!(menu.games.len(), 2);
+    assert_eq!(menu.lan_selected, Some(game(4000).address));
+    assert!(press(&mut menu, KeyCode::Enter).is_none());
+    assert!(!menu.browsing_lan());
+    assert_eq!(menu.lobby().unwrap().local, 2);
     let Some(MenuAction::Join(setup)) = press(&mut menu, KeyCode::Enter) else {
         panic!()
     };
@@ -747,6 +828,89 @@ fn history_tab_stops_are_distinct_even_with_shared_destinations() {
     press(&mut menu, KeyCode::Tab);
     press(&mut menu, KeyCode::Enter);
     assert_eq!(menu.settings.history_page, 1);
+}
+
+#[test]
+fn display_shortcuts_wait_for_key_capture_to_finish() {
+    use KeyCode::*;
+
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 290, 230);
+    click(&mut menu, 420, 310);
+    let mut input = Input::default();
+    input.key(F11, true);
+    assert!(!menu.handle_display_shortcut(&mut input));
+    menu.update(&input);
+    assert!(!menu.settings.fullscreen);
+    assert_eq!(menu.capture, Some(4));
+    assert!(menu.message.contains("F11"));
+    press(&mut menu, KeyZ);
+    assert_eq!(menu.capture, None);
+    assert_eq!(menu.settings.players(1)[0].keys[4], KeyZ);
+    assert!(menu.handle_display_shortcut(&mut input));
+    assert!(!input.just_pressed(F11));
+    assert!(menu.settings.fullscreen);
+    input.key(AltLeft, true);
+    input.key(Enter, true);
+    assert!(menu.handle_display_shortcut(&mut input));
+    assert!(!input.just_pressed(Enter));
+    assert!(!menu.settings.fullscreen);
+}
+
+#[test]
+fn pause_buttons_do_not_consume_fire_or_control_chords() {
+    use KeyCode::*;
+
+    let mut menu = menus();
+    menu.pause();
+    assert!(press(&mut menu, Space).is_none());
+    press(&mut menu, Tab);
+    assert!(press(&mut menu, Space).is_none());
+    assert_eq!(menu.page(), Some(Page::Pause));
+    let mut input = Input::default();
+    input.key(ControlLeft, true);
+    input.key(Enter, true);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.page(), Some(Page::Pause));
+    press(&mut menu, ArrowRight);
+    assert_eq!(menu.focus, Some(Target::Leave));
+    assert!(press(&mut menu, Space).is_none());
+    assert_eq!(menu.page(), Some(Page::Pause));
+}
+
+#[test]
+fn pause_reopens_at_the_last_active_button() {
+    use KeyCode::*;
+
+    let mut menu = menus();
+    menu.pause();
+    press(&mut menu, Tab);
+    assert!(matches!(press(&mut menu, Escape), Some(MenuAction::Resume)));
+    menu.pause();
+    assert_eq!(menu.focus, Some(Target::Options));
+    press(&mut menu, Enter);
+    assert_eq!(menu.page(), Some(Page::Settings));
+    press(&mut menu, Escape);
+    press(&mut menu, Tab);
+    assert!(matches!(press(&mut menu, Escape), Some(MenuAction::Resume)));
+    menu.pause();
+    assert_eq!(menu.focus, Some(Target::Leave));
+    menu.begin_round();
+    menu.pause();
+    assert_eq!(menu.focus, Some(Target::Resume));
+}
+
+#[test]
+fn keyboard_rematch_can_be_requested_without_leaving_the_scoreboard() {
+    let mut menu = menus();
+    menu.score(scores(2));
+    press(&mut menu, KeyCode::Tab);
+    assert_eq!(menu.focus, Some(Target::Restart));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::Restart)
+    ));
 }
 
 #[test]

@@ -624,12 +624,11 @@ impl ClientApp {
         use bulanci_core::scene::HostCommand;
         match cmd {
             HostCommand::Connect(addr) => {
-                self.menus.settings.lan_address = addr;
-                self.menus.open("setup/join/4/1/lan");
+                self.menus.connect(addr);
             }
             HostCommand::Exit => self.begin_retail_exit(),
             HostCommand::PushScene(name) => {
-                if !self.menus.open_at(&name, self.mouse_logical) {
+                if !self.menus.open_at(&name, self.mouse_logical, self.last_frame_ms) {
                     self.push_overlay(&name);
                 }
             }

@@ -425,7 +425,7 @@ impl ClientApp {
         self.game.session = Some(session);
         self.game.audio_state = Default::default();
         self.phase = AppPhase::Playing;
-        self.menus.close();
+        self.menus.begin_round();
         self.scheduler.pause(SLOT_AUDIO_FADE);
         if let Some(audio) = self.audio.as_ref() {
             audio.stop_music();
@@ -499,9 +499,13 @@ impl ClientApp {
     fn restore_local_lobby(&mut self, count: usize) -> Result<()> {
         let menu = crate::scene_runtime::load_lobby_menu(self, count)
             .context("could not restore the main menu")?;
-        self.surfaces.set_base(Surface::scene(menu, SurfaceLayer::Base));
-        self.menus
-            .open_at(&format!("setup/create/{count}/{count}/lan"), self.mouse_logical);
+        self.surfaces
+            .set_base(Surface::scene(menu, SurfaceLayer::Base));
+        self.menus.open_at(
+            &format!("setup/create/{count}/{count}/lan"),
+            self.mouse_logical,
+            self.last_frame_ms,
+        );
         self.update_surfaces(&Input::default(), self.last_frame_ms);
         self.menus.update_portraits(
             self.game.retail.as_ref(),

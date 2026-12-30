@@ -13,7 +13,6 @@ use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::keyboard::KeyCode;
 use winit::window::{Fullscreen, Window, WindowId};
 
 struct Player {
@@ -240,16 +239,8 @@ impl Desktop {
                 if self.text_mode.is_some() {
                     crate::input::keyboard::apply(input);
                 }
-                if input.just_pressed(KeyCode::F11)
-                    || (input.just_pressed(KeyCode::Enter)
-                        && (input.down(KeyCode::AltLeft) || input.down(KeyCode::AltRight)))
-                {
-                    input
-                        .pressed
-                        .retain(|key| !matches!(key, KeyCode::Enter | KeyCode::F11));
-                    let app = &mut self.player.app;
-                    app.menus.settings.fullscreen = !app.menus.settings.fullscreen;
-                    app.save_preferences();
+                if self.player.app.menus.handle_display_shortcut(input) {
+                    self.player.app.save_preferences();
                 }
                 let was_showing_scores = self.player.app.menus.showing_scores();
                 if self.player.frame(renderer)? {

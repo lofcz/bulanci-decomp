@@ -63,7 +63,6 @@ pub(crate) fn draw_poem_line(
 }
 
 pub(super) struct Art {
-    start: Texture,
     history: Texture,
     buttons: [Texture; 3],
     radio: [Texture; 2],
@@ -78,7 +77,6 @@ impl Art {
             };
         }
         Self {
-            start: image!("bg_start.jpg"),
             history: image!("bg_history.jpg"),
             buttons: [
                 image!("btn_dialog_normal.png"),
@@ -201,9 +199,20 @@ impl Painter<'_> {
         self.label(x - width / 2, y, text, size, color);
     }
 
-    fn fit<'a>(&self, mut text: &'a str, size: u16, width: i32, tail: bool) -> &'a str {
+    fn fit<'a>(&self, text: &'a str, size: u16, width: i32, tail: bool) -> &'a str {
+        self.fit_spaced(text, size, width, tail, 1)
+    }
+
+    fn fit_spaced<'a>(
+        &self,
+        mut text: &'a str,
+        size: u16,
+        width: i32,
+        tail: bool,
+        spacing: i32,
+    ) -> &'a str {
         let font = self.fonts.pick(size);
-        while !text.is_empty() && font.measure(text, 1) as i32 > width {
+        while !text.is_empty() && font.measure(text, spacing) as i32 > width {
             let mut chars = text.chars();
             if tail {
                 chars.next();
@@ -364,7 +373,7 @@ impl Menus {
         } = control;
         let enabled = self.enabled(target);
         let active = enabled && self.page() == Some(page);
-        let hovered = enabled && self.hovered == Some((page, target));
+        let hovered = active && self.hovered == Some((page, target));
         let focused = enabled
             && if active {
                 self.focus == Some(target)
@@ -396,15 +405,19 @@ impl Menus {
                 }
                 let face = p.fonts.pick(14);
                 let top = y + (h - face.line_height as i32) / 2;
-                let spacing = 1;
+                let spacing = if matches!(page, Page::LanAddress(_)) {
+                    2
+                } else {
+                    1
+                };
                 let available = w - 12;
                 let offset = if edit && !editor.selected {
                     let before = &value[..editor.cursor];
-                    before.len() - p.fit(before, 14, available, true).len()
+                    before.len() - p.fit_spaced(before, 14, available, true, spacing).len()
                 } else {
                     0
                 };
-                let text = p.fit(&value[offset..], 14, available, false);
+                let text = p.fit_spaced(&value[offset..], 14, available, false, spacing);
                 let width = (face.measure(text, spacing) as i32 - spacing).max(0);
                 let left = if center { x + (w - width) / 2 } else { x + 5 };
                 if target == Target::Field(Field::Search) && value.is_empty() && !edit {
@@ -552,12 +565,7 @@ impl Menus {
                             "{name}    {} / {}    {}",
                             game.players, game.capacity, game.address
                         );
-                        p.list_label(
-                            list,
-                            row,
-                            &text,
-                            self.settings.lan_address == game.address.to_string(),
-                        );
+                        p.list_label(list, row, &text, self.lan_selected == Some(game.address));
                     }
                 }
             }
@@ -718,8 +726,8 @@ impl Menus {
                 p.label(x, 466, "V prohlížeči se hraje přes server.", 14, TEXT);
             }
         } else if lobby.join {
-            p.label(260, 294, "Hry v místní síti", 16, TEXT);
             if lobby.browser {
+                p.label(260, 294, "Hry v místní síti", 16, TEXT);
                 p.label(
                     260,
                     332,
@@ -737,17 +745,7 @@ impl Menus {
                 p.label(260, 385, "Například ws://192.168.1.5:34569", 14, DIM);
                 p.label(260, 431, "Adresa hostitele nebo brány", 14, TEXT);
             } else {
-                p.list_frame(
-                    self.server_list(),
-                    matches!(
-                        self.focus,
-                        Some(Target::Servers | Target::Scroll(super::scroll::Bar::Servers))
-                    ),
-                );
-                if self.games.is_empty() {
-                    p.center(454, 364, "Hledám hry v síti LAN...", 14, DIM);
-                }
-                p.label(260, 431, "Název nebo IP adresa počítače", 14, TEXT);
+                p.label(260, 294, "Název nebo IP adresa počítače", 16, STATIC_TEXT);
             }
         }
         if self.page() == Some(Page::Lobby(lobby)) {
@@ -895,12 +893,8 @@ impl Menus {
             now: now_ms.saturating_sub(start) as u32,
         };
         for &page in &self.pages {
-            if matches!(page, Page::Lobby(_) | Page::History) {
-                let backdrop = if page == Page::History {
-                    &self.art.history
-                } else {
-                    &self.art.start
-                };
+            if page == Page::History {
+                let backdrop = &self.art.history;
                 p.image(
                     backdrop,
                     800 - backdrop.width() as i32,
@@ -918,6 +912,50 @@ impl Menus {
     fn paint_page(&self, p: &mut Painter, page: Page) {
         match page {
             Page::Lobby(lobby) => self.paint_lobby(p, lobby),
+            Page::LanAddress(_) => {
+                p.bezel(300, 220, 312, 160, 191, true);
+                let font = p.fonts.pick(16);
+                let lines = if self.message.is_empty() {
+                    [
+                        "Zadejte název nebo IP adresu počítače.",
+                        "Nezadá-li se nic, bude se počítač hledat.",
+                    ]
+                } else {
+                    ["Neplatná adresa nebo port.", "Zadejte např. 192.168.1.5."]
+                };
+                for (line, text) in lines.into_iter().enumerate() {
+                    let width = font.measure(text, 1) as i32 - 1;
+                    let top = 244 + line as i32 * font.line_height as i32;
+                    font.draw_cell_top(
+                        p.canvas,
+                        text,
+                        ((912 - width) / 2) as f32,
+                        top as f32,
+                        STATIC_TEXT,
+                        1,
+                    );
+                }
+            }
+            Page::LanGames(_) => {
+                p.bezel(300, 178, 335, 244, 191, true);
+                let initializing = self.games.is_empty()
+                    && self.last_tick.unwrap_or(0).saturating_sub(self.lan_started) < 1000;
+                let heading = if initializing {
+                    "Inicializuje se hledání..."
+                } else {
+                    "Hledám hry v místní síti..."
+                };
+                p.fonts
+                    .pick(16)
+                    .draw_cell_top(p.canvas, heading, 320., 198., STATIC_TEXT, 2);
+                p.list_frame(
+                    self.server_list(),
+                    matches!(
+                        self.focus,
+                        Some(Target::Servers | Target::Scroll(super::scroll::Bar::Servers))
+                    ),
+                );
+            }
             Page::History => self.paint_history(p),
             Page::Scores => self.paint_scores(p),
             Page::Waiting => {

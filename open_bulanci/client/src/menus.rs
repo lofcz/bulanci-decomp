@@ -28,6 +28,8 @@ use scroll::Bar;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
     Lobby(Lobby),
+    LanAddress(Lobby),
+    LanGames(Lobby),
     InvalidName(usize),
     Keys(usize),
     Rules,
@@ -65,6 +67,7 @@ pub struct Menus {
     pages: Vec<Page>,
     parent_focus: Vec<Option<Target>>,
     pause_owner: PauseOwner,
+    pause_button: Target,
     paused_for_settings: bool,
     chat: chat::Chat,
     saved: Option<Settings>,
@@ -78,6 +81,9 @@ pub struct Menus {
     animation_start: std::cell::Cell<Option<u64>>,
     credits_started: Option<u64>,
     games: Vec<LanGame>,
+    lan_query: String,
+    lan_selected: Option<std::net::SocketAddr>,
+    lan_started: u64,
     roster: Vec<String>,
     capacity: u8,
     level_left: i32,
@@ -130,6 +136,7 @@ impl Menus {
             pages: Vec::new(),
             parent_focus: Vec::new(),
             pause_owner: PauseOwner::Offline,
+            pause_button: Target::Resume,
             paused_for_settings: false,
             chat: chat::Chat::default(),
             saved: None,
@@ -143,6 +150,9 @@ impl Menus {
             animation_start: std::cell::Cell::new(None),
             credits_started: None,
             games: Vec::new(),
+            lan_query: String::new(),
+            lan_selected: None,
+            lan_started: 0,
             roster: Vec::new(),
             capacity: 0,
             level_left: 0,
@@ -178,7 +188,18 @@ impl Menus {
     }
 
     pub(crate) fn showing_lobby(&self) -> bool {
-        self.lobby().is_some()
+        self.lobby().is_some() || matches!(self.page(), Some(Page::LanAddress(_) | Page::LanGames(_)))
+    }
+
+    pub(crate) fn handle_display_shortcut(&mut self, input: &mut Input) -> bool {
+        use KeyCode::*;
+        let alt_enter = input.just_pressed(Enter) && (input.down(AltLeft) || input.down(AltRight));
+        if self.capture.is_some() || !(input.just_pressed(F11) || alt_enter) {
+            return false;
+        }
+        input.pressed.retain(|key| !matches!(key, Enter | F11));
+        self.settings.fullscreen = !self.settings.fullscreen;
+        true
     }
 
     pub fn open(&mut self, route: &str) -> bool {
@@ -200,6 +221,9 @@ impl Menus {
                 Page::History
             }
             _ => match Lobby::parse(route, cfg!(target_arch = "wasm32")) {
+                Some(lobby) if lobby.join && lobby.network == Network::Lan && !lobby.browser => {
+                    Page::LanAddress(lobby)
+                }
                 Some(lobby) => Page::Lobby(lobby),
                 None => return false,
             },
@@ -211,11 +235,26 @@ impl Menus {
         true
     }
 
-    pub(crate) fn open_at(&mut self, route: &str, mouse: (f32, f32)) -> bool {
+    pub(crate) fn connect(&mut self, address: String) {
+        self.close();
+        self.settings.lan_address = address;
+        self.push(Page::Lobby(Lobby {
+            join: true,
+            local: 1,
+            total: 4,
+            network: Network::Lan,
+            browser: cfg!(target_arch = "wasm32"),
+        }));
+    }
+
+    pub(crate) fn open_at(&mut self, route: &str, mouse: (f32, f32), now_ms: u64) -> bool {
         if !self.open(route) {
             return false;
         }
         if let Some(page) = self.page() {
+            if matches!(page, Page::LanAddress(_)) {
+                self.focus_field(Field::Address, now_ms);
+            }
             self.cursor = (mouse.0.floor() as i32, mouse.1.floor() as i32);
             self.hovered = self
                 .controls(page)
@@ -227,6 +266,7 @@ impl Menus {
     }
 
     pub fn close(&mut self) {
+        self.remember_pause_button();
         if self.showing_scores() {
             self.portraits.finish_scores();
         }
@@ -244,10 +284,25 @@ impl Menus {
         self.reset_focus();
     }
 
+    pub(crate) fn begin_round(&mut self) {
+        self.close();
+        self.pause_button = Target::Resume;
+    }
+
+    fn remember_pause_button(&mut self) {
+        if let (
+            Some(Page::Pause),
+            Some(button @ (Target::Resume | Target::Options | Target::Leave)),
+        ) = (self.page(), self.focus)
+        {
+            self.pause_button = button;
+        }
+    }
+
     pub fn pause(&mut self) {
         self.close();
         self.push(Page::Pause);
-        self.focus = Some(Target::Resume);
+        self.focus = Some(self.pause_button);
     }
 
     pub fn sync_network_pause(&mut self, paused_slots: u8, locals: &[u8]) {
@@ -355,22 +410,66 @@ impl Menus {
     }
 
     pub fn browsing_lan(&self) -> bool {
-        matches!(
-            self.page(),
-            Some(Page::Lobby(Lobby {
-                join: true,
-                network: Network::Lan,
-                browser: false,
-                ..
-            }))
-        )
+        matches!(self.page(), Some(Page::LanGames(_)))
     }
 
     pub fn set_lan_games(&mut self, mut games: Vec<LanGame>) {
+        let Some(Page::LanGames(lobby)) = self.page() else {
+            return;
+        };
+        games.retain(|game| game.capacity.saturating_sub(game.players) >= lobby.local as u8);
         games.sort_by_key(|game| game.address);
         games.dedup_by_key(|game| game.address);
+        if self.games == games {
+            return;
+        }
+        let previous = self.lan_selected;
         self.games = games;
+        self.lan_selected = match previous {
+            Some(address) => self.games.iter().find(|game| game.address == address),
+            None => self.games.first(),
+        }
+        .map(|game| game.address);
+        if self.lan_selected != previous && self.press == Some(Target::Start) {
+            self.press = None;
+        }
         self.game_top = self.game_top.min(self.server_list().bottom());
+        if let Some(index) = self.selected_server() {
+            self.game_top = self.server_list().reveal(index);
+        }
+    }
+
+    fn selected_server(&self) -> Option<usize> {
+        let address = self.lan_selected?;
+        self.games.iter().position(|game| game.address == address)
+    }
+
+    fn accept_lan(&mut self) {
+        let (lobby, address) = match self.page() {
+            Some(Page::LanAddress(lobby)) if self.lan_query.is_empty() => {
+                self.pop();
+                self.push(Page::LanGames(lobby));
+                return;
+            }
+            Some(Page::LanAddress(lobby)) => match lobby.lan_endpoint(&self.lan_query) {
+                Ok(address) => (lobby, address),
+                Err(message) => {
+                    self.message = message;
+                    self.focus_field(Field::Address, self.last_tick.unwrap_or(0));
+                    return;
+                }
+            },
+            Some(Page::LanGames(lobby)) => {
+                let Some(address) = self.lan_selected else {
+                    return;
+                };
+                (lobby, address.to_string())
+            }
+            _ => return,
+        };
+        self.pop();
+        self.settings.lan_address = address;
+        self.push(Page::Lobby(lobby));
     }
 
     fn page(&self) -> Option<Page> {
@@ -404,6 +503,13 @@ impl Menus {
         match page {
             Page::Settings | Page::Keys(_) => self.saved = Some(self.settings.clone()),
             Page::Rules => self.rules = RuleEditor::new(&self.settings),
+            Page::LanAddress(_) => self.lan_query.clear(),
+            Page::LanGames(_) => {
+                self.games.clear();
+                self.lan_selected = None;
+                self.game_top = 0;
+                self.lan_started = self.last_tick.unwrap_or(0);
+            }
             _ => {}
         }
         self.parent_focus.push(self.focus);
@@ -413,6 +519,11 @@ impl Menus {
             Page::Settings | Page::Keys(_) => Some(Target::Save),
             Page::Rules => Some(Target::Rule(self.rules.mode)),
             Page::InvalidName(_) => Some(Target::Back),
+            Page::LanAddress(_) => {
+                self.focus_field(Field::Address, self.last_tick.unwrap_or(0));
+                self.focus
+            }
+            Page::LanGames(_) => Some(Target::Servers),
             Page::Lobby(_) => Some(Target::Color(0)),
             _ => None,
         };
@@ -445,6 +556,7 @@ impl Menus {
     fn back(&mut self) -> Option<MenuAction> {
         let page = self.page()?;
         if page == Page::Pause {
+            self.remember_pause_button();
             match self.pause_owner {
                 PauseOwner::Local => return Some(MenuAction::NetworkPause(false)),
                 PauseOwner::Remote => return None,
@@ -508,7 +620,7 @@ impl Menus {
     fn select_server(&mut self, index: usize) {
         if let Some(game) = self.games.get(index) {
             self.game_top = self.server_list().reveal(index);
-            self.settings.lan_address = game.address.to_string();
+            self.lan_selected = Some(game.address);
             self.focus = Some(Target::Servers);
         }
     }
@@ -518,10 +630,7 @@ impl Menus {
             if self.games.is_empty() {
                 return;
             }
-            let selected = self
-                .games
-                .iter()
-                .position(|game| game.address.to_string() == self.settings.lan_address);
+            let selected = self.selected_server();
             let index = selected.map_or(0, |i| {
                 (i as isize + direction).rem_euclid(self.games.len() as isize) as usize
             });
@@ -556,6 +665,7 @@ impl Menus {
     fn field(&self, field: Field) -> &str {
         match field {
             Field::Name(slot) => &self.entries[slot].name,
+            Field::Address if matches!(self.page(), Some(Page::LanAddress(_))) => &self.lan_query,
             Field::Address => &self.settings.lan_address,
             Field::Broker => &self.settings.broker,
             Field::Room => &self.settings.room,
@@ -569,7 +679,7 @@ impl Menus {
         self.entry.focus(
             self.field(field).len(),
             now_ms,
-            !matches!(field, Field::Name(_)),
+            !matches!(field, Field::Name(_)) && !matches!(self.page(), Some(Page::LanAddress(_))),
         );
     }
 
@@ -578,6 +688,9 @@ impl Menus {
         let browser = self.lobby().is_some_and(|lobby| lobby.browser);
         let text = match field {
             Field::Name(slot) => &mut self.entries[slot].name,
+            Field::Address if matches!(self.page(), Some(Page::LanAddress(_))) => {
+                &mut self.lan_query
+            }
             Field::Address => &mut self.settings.lan_address,
             Field::Broker => &mut self.settings.broker,
             Field::Room => &mut self.settings.room,
@@ -658,6 +771,11 @@ impl Menus {
         self.message.clear();
         match target {
             Target::Back => return self.back(),
+            Target::Start | Target::Save
+                if matches!(self.page(), Some(Page::LanAddress(_) | Page::LanGames(_))) =>
+            {
+                self.accept_lan();
+            }
             Target::Start => return self.start(),
             Target::Help => self.push(Page::Help),
             Target::Options => {
@@ -761,7 +879,10 @@ impl Menus {
                 self.press = None;
                 return None;
             }
-            if self.page() == Some(Page::Rules) {
+            if matches!(
+                self.page(),
+                Some(Page::Rules | Page::LanAddress(_) | Page::LanGames(_))
+            ) {
                 if self.press.is_none() {
                     return None;
                 }
@@ -827,7 +948,7 @@ impl Menus {
         }
         if key(Escape) || (page == Page::Pause && key(Pause)) {
             if let Some(field) = self.editing.take() {
-                if matches!(field, Field::Name(_)) {
+                if matches!(field, Field::Name(_)) || matches!(page, Page::LanAddress(_)) {
                     return self.back();
                 }
                 if field == Field::Search {
@@ -885,6 +1006,9 @@ impl Menus {
         }
         let enter = key(Enter) || key(NumpadEnter);
         let ctrl = input.down(ControlLeft) || input.down(ControlRight);
+        if page == Page::Pause && (ctrl || key(Space)) {
+            return None;
+        }
         if self.focus == Some(Target::Limit) {
             self.rules.edit(input, event_ms);
             return if enter {
@@ -895,6 +1019,9 @@ impl Menus {
         }
         if let Some(field) = self.editing {
             self.edit(field, input, event_ms);
+            if enter && matches!(page, Page::LanAddress(_)) {
+                return self.activate(Target::Save);
+            }
             if enter && matches!(field, Field::Name(_)) {
                 return self.start();
             }
@@ -911,22 +1038,38 @@ impl Menus {
             self.push(Page::Help);
             return None;
         }
-        if matches!(page, Page::Lobby(lobby) if !lobby.join) {
-            let last = self.visible_levels.len().saturating_sub(1);
-            let page_size = layout::LEVEL_ROWS - 1;
+        if matches!(page, Page::Lobby(lobby) if !lobby.join) || self.browsing_lan() {
+            let (last, selected, page_size) = if self.browsing_lan() {
+                let list = self.server_list();
+                (
+                    self.games.len().saturating_sub(1),
+                    self.selected_server().unwrap_or(0),
+                    (list.area.h / list.pitch) as usize - 1,
+                )
+            } else {
+                (
+                    self.visible_levels.len().saturating_sub(1),
+                    self.level_index(),
+                    layout::LEVEL_ROWS - 1,
+                )
+            };
             let next = if key(Home) {
                 Some(0)
             } else if key(End) {
                 Some(last)
             } else if key(PageUp) {
-                Some(self.level_index().saturating_sub(page_size))
+                Some(selected.saturating_sub(page_size))
             } else if key(PageDown) {
-                Some((self.level_index() + page_size).min(last))
+                Some((selected + page_size).min(last))
             } else {
                 None
             };
             if let Some(index) = next {
-                self.select_level(index);
+                if self.browsing_lan() {
+                    self.select_server(index);
+                } else {
+                    self.select_level(index);
+                }
                 return None;
             }
         }
@@ -982,24 +1125,24 @@ impl Menus {
                     self.focus = Some(Target::Scroll(Bar::Balance));
                 }
                 (Page::Settings, Some(Target::Scroll(Bar::Balance))) => {}
-                (Page::Lobby(_), Some(Target::Levels | Target::Servers | Target::Scroll(_)))
-                    if ctrl =>
-                {
-                    let bar = if key(ArrowLeft) || key(ArrowRight) {
-                        Bar::LevelsX
-                    } else if self.browsing_lan() {
+                (
+                    Page::Lobby(_) | Page::LanGames(_),
+                    Some(Target::Levels | Target::Servers | Target::Scroll(_)),
+                ) if ctrl => {
+                    let bar = if self.browsing_lan() {
                         Bar::Servers
+                    } else if key(ArrowLeft) || key(ArrowRight) {
+                        Bar::LevelsX
                     } else {
                         Bar::LevelsY
                     };
                     self.scroll_key(&controls, bar, direction as i32 * scroll::PAGE_STEP);
                 }
-                (Page::Lobby(_), Some(Target::Color(_)))
-                    if input.wheel == 0.
-                        && (key(ArrowLeft) || key(ArrowRight) || !self.browsing_lan()) => {}
-                (Page::Lobby(lobby), _) if !lobby.join || self.browsing_lan() => {
+                (Page::Lobby(_), Some(Target::Color(_))) if input.wheel == 0. => {}
+                (Page::LanGames(_), _) if key(ArrowDown) || key(ArrowUp) || input.wheel != 0. => {
                     self.step_list(direction)
                 }
+                (Page::Lobby(lobby), _) if !lobby.join => self.step_list(direction),
                 _ => self.cycle_focus(&controls, direction, event_ms),
             }
             return None;
@@ -1022,7 +1165,8 @@ impl Menus {
                 }
                 Some(target) => target,
                 None => match page {
-                    Page::Lobby(_) => Target::Start,
+                    Page::Lobby(_) | Page::LanGames(_) => Target::Start,
+                    Page::LanAddress(_) => Target::Save,
                     Page::Pause => Target::Resume,
                     Page::Waiting => return None,
                     Page::Scores if !enter => return None,
