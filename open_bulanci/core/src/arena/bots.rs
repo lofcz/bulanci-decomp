@@ -181,7 +181,12 @@ impl Squad {
     ) -> mlua::Result<()> {
         self.prepare(frame);
         radio::share(frame, &mut self.minds);
-        for ((actor, cmd), mind) in frame.players.iter().zip(commands).zip(&mut self.minds) {
+        for ((actor, cmd), mind) in frame
+            .players
+            .iter()
+            .zip(&mut *commands)
+            .zip(&mut self.minds)
+        {
             if !actor.bot || !actor.alive() || !matches!(frame.phase, Phase::Live | Phase::Warmup) {
                 if actor.bot {
                     *cmd = Command::default();
@@ -199,11 +204,12 @@ impl Squad {
                     ..Mind::default()
                 };
             }
-            *cmd = if frame.phase == Phase::Warmup {
-                economy::order(frame, actor, mind.agent.as_ref().unwrap())?
-            } else {
-                mind.command(frame, actor)?
-            };
+            if frame.phase == Phase::Live {
+                *cmd = mind.command(frame, actor)?;
+            }
+        }
+        if frame.phase == Phase::Warmup {
+            economy::orders(frame, commands, &self.minds)?;
         }
         Ok(())
     }

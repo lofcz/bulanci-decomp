@@ -250,8 +250,8 @@ impl Agent {
         actor: &Actor,
         primary: Option<Weapon>,
         ready: bool,
+        minds: &[Mind],
     ) -> Result<Option<Weapon>> {
-        use super::super::combat::SPAWN_AMMO;
         use super::super::rules::economy::can_buy;
 
         let shop = self.policy.lua.create_table()?;
@@ -271,21 +271,38 @@ impl Agent {
             frame.round + 1 == frame.limit
                 || frame.scores[1 - actor.team as usize] + 1 >= frame.limit,
         )?;
-        shop.raw_set(
-            "hasSniper",
-            frame
-                .players
-                .iter()
-                .any(|p| actor.allied(p) && p.ammo[Weapon::Sniper as usize] > 0),
-        )?;
+        let equipped = self.policy.lua.create_table()?;
+        let squad = self.policy.lua.create_table()?;
+        let mut slot = 1;
+        for (mate, mind) in frame.players.iter().zip(minds) {
+            if !mate.alive() || !actor.allied(mate) {
+                continue;
+            }
+            for gun in Weapon::ALL {
+                if mate.ammo[gun as usize] != 0 {
+                    equipped.raw_set(gun as u8, true)?;
+                }
+            }
+            let Some(agent) = mind.agent.as_ref().filter(|_| mate.bot) else {
+                continue;
+            };
+            let details = self.policy.lua.create_table()?;
+            let held = economy::primary(mate);
+            details.raw_set("id", mate.id)?;
+            details.raw_set("cash", mate.cash)?;
+            details.raw_set("primary", held.map(|gun| gun as u8))?;
+            details.raw_set("lowAmmo", economy::depleted(mate, held))?;
+            details.raw_set("profile", &agent.profile)?;
+            squad.raw_set(slot, details)?;
+            slot += 1;
+        }
+        shop.raw_set("equipped", equipped)?;
+        shop.raw_set("squad", squad)?;
+        shop.raw_set("id", actor.id)?;
         shop.raw_set("teamReady", ready)?;
         shop.raw_set("cash", actor.cash)?;
-        shop.raw_set("seat", actor.id / 2)?;
         shop.raw_set("primary", primary.map(|gun| gun as u8))?;
-        shop.raw_set(
-            "lowAmmo",
-            primary.is_some_and(|gun| actor.ammo[gun as usize] <= SPAWN_AMMO[gun as usize] / 4),
-        )?;
+        shop.raw_set("lowAmmo", economy::depleted(actor, primary))?;
         self.policy.budget.set(4_000);
         let gun: Option<u8> = self.policy.purchase.call((&self.profile, shop))?;
         let purchase = weapon(gun)?;

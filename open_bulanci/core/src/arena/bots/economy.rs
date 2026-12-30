@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(test)]
 use crate::arena::combat::SPAWN_AMMO;
 #[cfg(test)]
 use crate::arena::rules::economy::can_buy;
@@ -8,8 +7,12 @@ use crate::arena::rules::economy::{buy_time, price};
 const ORDER_INTERVAL: u32 = HZ / 3;
 const PRIMARIES: [Weapon; 3] = [Weapon::Sniper, Weapon::MachineGun, Weapon::Shotgun];
 
-fn primary(actor: &Actor) -> Option<Weapon> {
+pub(super) fn primary(actor: &Actor) -> Option<Weapon> {
     PRIMARIES.into_iter().find(|&w| actor.ammo[w as usize] > 0)
+}
+
+pub(super) fn depleted(actor: &Actor, gun: Option<Weapon>) -> bool {
+    gun.is_some_and(|gun| actor.ammo[gun as usize] <= SPAWN_AMMO[gun as usize] / 4)
 }
 
 fn team_ready(frame: &Frame, actor: &Actor) -> bool {
@@ -28,7 +31,20 @@ fn team_ready(frame: &Frame, actor: &Actor) -> bool {
     ready * 2 > count
 }
 
-pub(super) fn order(frame: &Frame, actor: &Actor, agent: &Agent) -> mlua::Result<Command> {
+pub(super) fn orders(frame: &Frame, commands: &mut [Command], minds: &[Mind]) -> mlua::Result<()> {
+    for ((actor, cmd), mind) in frame.players.iter().zip(commands).zip(minds) {
+        if actor.bot {
+            *cmd = if let Some(agent) = &mind.agent {
+                order(frame, actor, agent, minds)?
+            } else {
+                Command::default()
+            };
+        }
+    }
+    Ok(())
+}
+
+fn order(frame: &Frame, actor: &Actor, agent: &Agent, minds: &[Mind]) -> mlua::Result<Command> {
     if !buy_time(frame)
         || !actor.alive()
         || !(frame.tick.saturating_sub(actor.spawned) + u32::from(actor.id))
@@ -37,7 +53,7 @@ pub(super) fn order(frame: &Frame, actor: &Actor, agent: &Agent) -> mlua::Result
         return Ok(Command::default());
     }
     let gun = primary(actor);
-    let buy = agent.buy(frame, actor, gun, team_ready(frame, actor))?;
+    let buy = agent.buy(frame, actor, gun, team_ready(frame, actor), minds)?;
     let equipped = buy
         .filter(|w| PRIMARIES.contains(w))
         .or(gun)
@@ -136,7 +152,16 @@ mod tests {
         let players = &game.frame.players;
         assert_eq!(players[0].ammo[rifle], SPAWN_AMMO[rifle] - 1);
         assert_eq!(players[1].ammo[rifle], SPAWN_AMMO[rifle]);
-        assert_eq!(players[0].cash - players[1].cash, price(Weapon::MachineGun));
+        let rifle_budget = |player: &Actor| {
+            let other_purchases = Weapon::ALL
+                .into_iter()
+                .filter(|&w| w != Weapon::MachineGun && player.ammo[w as usize] != 0)
+                .map(price)
+                .sum::<u16>();
+            player.cash + other_purchases
+        };
+        assert_eq!(rifle_budget(&players[0]), 6_000);
+        assert_eq!(rifle_budget(&players[1]), 6_000 - price(Weapon::MachineGun));
         for team in 0..2 {
             let squad = players.iter().filter(|p| p.team == team);
             assert_eq!(
@@ -146,6 +171,50 @@ mod tests {
             for p in squad {
                 assert_eq!(Some(p.weapon), primary(p));
                 assert!(p.ammo[Weapon::Flash as usize] + p.ammo[Weapon::Smoke as usize] > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn teammates_reserve_specialist_weapons_for_equipped_roles_and_cover_human_purchases() {
+        for (sniper, launcher) in [(0u8, 2u8), (6u8, 4u8)] {
+            let mut game = game();
+            let mut squad = Squad::new(Program::load().unwrap(), 400);
+            game.frame.round = 2;
+            for actor in &mut game.frame.players {
+                actor.cash = MAX_CASH;
+            }
+            game.frame.players[1].bot = false;
+            game.frame.players[1].ammo[Weapon::Sniper as usize] =
+                SPAWN_AMMO[Weapon::Sniper as usize];
+            game.frame.players[1].ammo[Weapon::Rocket as usize] =
+                SPAWN_AMMO[Weapon::Rocket as usize];
+            for actor in &game.frame.players {
+                if actor.bot {
+                    let role = if actor.id == sniper {
+                        "sharpshooter"
+                    } else if actor.id == launcher {
+                        "grenadier"
+                    } else {
+                        "support"
+                    };
+                    squad.configure(&game.frame, actor.id, role, 400).unwrap();
+                }
+            }
+            let mut commands = [Command::default(); COMPETITIVE_SEATS as usize];
+            for _ in 0..2 * HZ {
+                squad.command(&game.frame, &mut commands);
+                game.step(&commands);
+            }
+            for actor in &game.frame.players {
+                assert_eq!(
+                    actor.ammo[Weapon::Sniper as usize] != 0,
+                    actor.id == sniper || actor.id == 1
+                );
+                assert_eq!(
+                    actor.ammo[Weapon::Rocket as usize] != 0,
+                    actor.id == launcher || actor.id == 1
+                );
             }
         }
     }
