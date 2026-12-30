@@ -1,7 +1,7 @@
 use bulanci_core::arena::{
     self, host::Host, net::SPECTATOR_DELAY, Mode, Phase, Settings, DEFAULT_PORT, HZ,
 };
-use bulanci_core::transport::invalid;
+use bulanci_core::transport::{invalid, valid_room};
 use bulanci_server::WebSocketGateway;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -14,6 +14,7 @@ pub const HELP: &str = "  Arena            --arena tdm|ctf|competitive|lives|roy
                    [--players N] [--map mill|grove|fair] [--wait N]
                    [--seed N] [--limit N] [--once] [--ticks N]
                    [--bind IP:PORT] [--ws IP:PORT | --no-ws] [--record-dir DIR]
+                   [--rendezvous IP:PORT --room CODE]
                    Default UDP 34571, TCP 34572, vacant seats use bots";
 
 struct Options {
@@ -24,6 +25,7 @@ struct Options {
     once: bool,
     ticks: Option<u32>,
     archive: Option<PathBuf>,
+    registration: Option<(SocketAddr, String)>,
 }
 
 impl Options {
@@ -40,6 +42,8 @@ impl Options {
         let mut no_ws = false;
         let mut ticks = None;
         let mut archive = None;
+        let mut broker = None;
+        let mut room = None;
         while let Some(arg) = args.next() {
             let mut value = || {
                 args.next()
@@ -59,6 +63,8 @@ impl Options {
                 "--once" => once = true,
                 "--ticks" => ticks = Some(value()?.parse().map_err(invalid)?),
                 "--record-dir" => archive = Some(PathBuf::from(value()?)),
+                "--rendezvous" => broker = Some(value()?.parse().map_err(invalid)?),
+                "--room" => room = Some(value()?),
                 _ => return Err(invalid(format!("unknown arena option {arg}"))),
             }
         }
@@ -79,7 +85,23 @@ impl Options {
         if ws.is_some() && no_ws {
             return Err(invalid("choose --ws or --no-ws"));
         }
-        if !no_ws && ws.is_none() {
+        let registration = match (broker, room) {
+            (None, None) => None,
+            (Some(broker), Some(room)) if valid_room(&room) => {
+                if ws.is_some() {
+                    return Err(invalid(
+                        "browser clients enter a registered arena through the broker WebSocket",
+                    ));
+                }
+                Some((broker, room))
+            }
+            _ => {
+                return Err(invalid(
+                    "provide --rendezvous and a valid --room code together",
+                ))
+            }
+        };
+        if !no_ws && ws.is_none() && registration.is_none() {
             ws = Some(
                 (
                     bind.ip(),
@@ -105,6 +127,7 @@ impl Options {
             once: once || ticks.is_some(),
             ticks,
             archive,
+            registration,
         })
     }
 }
@@ -132,6 +155,10 @@ fn play(options: &Options) -> io::Result<()> {
     let mut host =
         Host::bind(options.bind, settings, None, options.archive.is_some()).map_err(invalid)?;
     let address = host.local_addr()?;
+    if let Some((broker, room)) = &options.registration {
+        host.register(*broker, room).map_err(invalid)?;
+        println!("Registering arena with {broker}");
+    }
     let mut gateway = options
         .ws
         .map(|ws| WebSocketGateway::bind(ws, address))

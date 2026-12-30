@@ -263,7 +263,7 @@ pub(crate) fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
-fn gateway_url(address: &str, default_port: u16, secure: bool) -> Result<String> {
+pub(crate) fn gateway_url(address: &str, default_port: u16, secure: bool) -> Result<String> {
     use std::net::{IpAddr, SocketAddr};
     let address = address.trim();
     if address.starts_with("wss://") || address.starts_with("ws://") {
