@@ -431,12 +431,12 @@ void IDSImage::FillRect(const RECT* area, uint color, int alpha) {
     }
 }
 
-void IDSImage::ClearBufferPointers() {
+void IDSImage::DetachBuffers() {
     pixels.detach();
     mask.detach();
 }
 
-void IDSImage::ClearMaskPointer() {
+void IDSImage::DetachMaskPlane() {
     mask.detach();
 }
 
@@ -556,7 +556,7 @@ void IDSImage::FreeBuffers() {
     mask.clear();
 }
 
-void IDSImage::BindFromSurfaceDesc(const DDSURFACEDESC& desc) {
+void IDSImage::AttachSurface(const DDSURFACEDESC& desc) {
     FreeBuffers();
     dimensions.x = desc.dwWidth;
     dimensions.y = desc.dwHeight;
@@ -570,7 +570,7 @@ void IDSImage::BindFromSurfaceDesc(const DDSURFACEDESC& desc) {
     pixels.reset(static_cast<uchar*>(desc.lpSurface));
 }
 
-void IDSImage::SetBlitMask(uchar* plane) {
+void IDSImage::AttachMaskPlane(uchar* plane) {
     mask.reset(plane);
 }
 
@@ -613,7 +613,7 @@ void IDSImage::AllocMaskPlane() {
     mask.allocate(GetMaskSize());
 }
 
-void IDSImage::CopyMaskPlane(uchar* source) {
+void IDSImage::CopyMaskPlane(const uchar* source) {
     const uint bytes = GetMaskSize();
     mask.allocate(bytes);
     memcpy(mask.get(), source, bytes);

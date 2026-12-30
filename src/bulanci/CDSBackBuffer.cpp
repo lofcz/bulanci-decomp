@@ -19,12 +19,12 @@ bool CDSBackBuffer::LockSurface() {
     desc.dwSize = sizeof(desc);
     if (FAILED(surface->Lock(NULL, &desc, DDLOCK_WAIT, NULL)))
         return false;
-    BindFromSurfaceDesc(desc);
+    AttachSurface(desc);
     return true;
 }
 
 bool CDSBackBuffer::UnlockSurface() {
-    ClearBufferPointers();
+    DetachBuffers();
     if (FAILED(surface->Unlock(NULL)))
         return false;
     return true;

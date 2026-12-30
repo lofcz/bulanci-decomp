@@ -1965,23 +1965,23 @@
 ;CPoemScroller::CDSImage_DrawVerticalLine;0x436420;0x108;__thiscall;;uchar;CPoemScroller*;int;int;int;uint;int
 ;CPoemScroller::CPoemScroller_DrawRectOutline;0x436530;0xba;__thiscall;;uchar;CPoemScroller*;int*;uint;int
 ;CPoemScroller::CPoemScroller_FillRect;0x4365f0;0x158;__thiscall;;uchar;CPoemScroller*;int*;uint;int
-;_Globals::CDSBackBuffer_ClearPreFlipFields;0x436750;0x9;__fastcall;;void;CDSImage_BackBufferEmbed*
-;CPoemScroller::CPoemScroller_ClearBlitMask;0x436760;0x8;__fastcall;;uchar;int
+;IDSImage::DetachBuffers;0x436750;0x9;__thiscall;;void;IDSImage*
+;IDSImage::DetachMaskPlane;0x436760;0x8;__thiscall;;void;IDSImage*
 ;CPoemScroller::BlitOpaqueFallback;0x436770;0x160;__thiscall;;uchar;CPoemScroller*;int*;CPoemScroller*;int*
 ;CPoemScroller::BlitDispatch;0x4368d0;0x390;__thiscall;;uchar;CPoemScroller*;int*;CPoemScroller*;int*;uint*
 ;CDSImage_StreamHostFacet::CDSImage_Save;0x436c60;0xbe;__thiscall;;void;CDSImage_StreamHostFacet*;void*
 ;CDSPtrSlotVec::CDSPtrSlotVec_AssignFromDesc;0x436d20;0x2c;__thiscall;;void;CDSPtrSlotVec*;uint*
-;CDSImage::CDSImage::FreeBuffers;0x436d50;0x37;__thiscall;;void;CDSImage*
-;_Globals::CDSImage_BindFromSurfaceDesc;0x436d90;0x7a;__thiscall;;uchar;void*;int
-;CPoemScroller::CPoemScroller_SetBlitMask;0x436e10;0x2b;__thiscall;;uchar;CPoemScroller*;int
+;IDSImage::FreeBuffers;0x436d50;0x37;__thiscall;;void;IDSImage*
+;IDSImage::AttachSurface;0x436d90;0x7a;__thiscall;;void;IDSImage*;const DDSURFACEDESC*
+;IDSImage::AttachMaskPlane;0x436e10;0x2b;__thiscall;;void;IDSImage*;uchar*
 ;CDSImage::NotifyDirtyRect;0x436e40;0x33;__thiscall;;uchar;CDSImage*;uint;uint
 ;CDSFlxFile::NotifyMove;0x436e80;0x2d;__thiscall;;uchar;CDSFlxFile*;uint
 ;CDSFlxFile::NotifyRegionList;0x436eb0;0x34;__thiscall;;uchar;CDSFlxFile*;uint;uint
 ;CDSImage::BroadcastFrameTimeHint;0x436ef0;0x2d;__thiscall;;void;CDSImage*;uint
 ;CDSTrackVector::CDSTrackVector_AssignFromDesc;0x436f20;0x20;__thiscall;;void;CDSTrackVector*;uint*
 ;CDSImage::CDSImage__Allocate;0x436f40;0xae;__thiscall;;void;CDSImage*;int;int;int;char;int
-;CDSFlxFile::AllocMaskPlane;0x436ff0;0x35;__fastcall;;void;CDSFlxDecodeConsumer_t*
-;_Globals::CDSView_CopyColorPlane;0x437030;0x49;__thiscall;;uchar;void*;void*
+;IDSImage::AllocMaskPlane;0x436ff0;0x35;__thiscall;;void;IDSImage*
+;IDSImage::CopyMaskPlane;0x437030;0x49;__thiscall;;void;IDSImage*;const uchar*
 ;_Globals::NotifyDirtyAll;0x437080;0x2a;__fastcall;;uchar;void*
 ;CDSImage::CDSImage_NotifySubscribersOnTrackSwitch;0x4370b0;0xa2;__thiscall;;void;CDSImage*;void*
 ;CDSImage_StreamHostFacet::CDSImage_Load;0x437160;0x125;__thiscall;;void;CDSImage_StreamHostFacet*;void*

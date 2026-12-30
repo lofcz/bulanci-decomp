@@ -116,21 +116,23 @@ public:
     void DrawVerticalLine(int x, int y, int endY, uint color, int alpha);
     void DrawRectOutline(const RECT* area, uint color, int alpha);
     void FillRect(const RECT* area, uint color, int alpha);
-    void ClearBufferPointers();
-    void ClearMaskPointer();
     void BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT& src);
     void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds,
                       const BlitOptions* options);
+
+    void Allocate(int width, int height, CDSRasterBlit::Format type, bool packed, int colors);
     void FreeBuffers();
-    void BindFromSurfaceDesc(const DDSURFACEDESC& desc);
-    void SetBlitMask(uchar* plane);
+    void AttachSurface(const DDSURFACEDESC& desc);
+    void DetachBuffers();
+    void AllocMaskPlane();
+    void CopyMaskPlane(const uchar* source);
+    void AttachMaskPlane(uchar* plane);
+    void DetachMaskPlane();
+
     void NotifyDirtyRect(const RECT* areas, uint count);
     void NotifyMove(const Point* delta);
     void NotifyRegionList(int count, const Region* regions);
     void BroadcastFrameMarker(ushort marker);
-    void Allocate(int width, int height, CDSRasterBlit::Format type, bool packed, int colors);
-    void AllocMaskPlane();
-    void CopyMaskPlane(uchar* source);
     void NotifyDirtyAll();
     void NotifySubscribersOnTrackSwitch(IDSImage* replacement);
 };

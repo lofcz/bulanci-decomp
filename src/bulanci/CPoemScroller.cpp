@@ -38,9 +38,9 @@ void CPoemScroller::Render() {
         fadeStrip.FillRect(0, TextColorKey, CDSRasterBlit::FullOpacity);
         fadeStrip.BlitDispatch(0, textImage, area.AsRect(), 0);
         area.MoveTo(screenBounds.left + x, screenBounds.top);
-        fadeStrip.SetBlitMask(masks[TopFade].get());
+        fadeStrip.AttachMaskPlane(masks[TopFade].get());
         screen->BlitDispatch(area.AsRect(), &fadeStrip, 0, 0);
-        fadeStrip.ClearMaskPointer();
+        fadeStrip.DetachMaskPlane();
     }
 
     if (LimitLower(scrollY, FadeHeight) < LimitUpper(size.y + scrollY, height - FadeHeight)) {
@@ -57,9 +57,9 @@ void CPoemScroller::Render() {
         fadeStrip.FillRect(0, TextColorKey, CDSRasterBlit::FullOpacity);
         fadeStrip.BlitDispatch(0, textImage, area.AsRect(), 0);
         area.MoveTo(screenBounds.left + x, screenBounds.bottom - FadeHeight);
-        fadeStrip.SetBlitMask(masks[BottomFade].get());
+        fadeStrip.AttachMaskPlane(masks[BottomFade].get());
         screen->BlitDispatch(area.AsRect(), &fadeStrip, 0, 0);
-        fadeStrip.ClearMaskPointer();
+        fadeStrip.DetachMaskPlane();
     }
 }
 

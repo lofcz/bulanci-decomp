@@ -10106,21 +10106,21 @@
           "address": "3010"
         },
         {
-          "name": "?ClearBufferPointers@IDSImage@@QAEXXZ",
+          "name": "?DetachBuffers@IDSImage@@QAEXXZ",
           "size": "9",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall IDSImage::ClearBufferPointers(void)",
+            "demangled_name": "public: void __thiscall IDSImage::DetachBuffers(void)",
             "virtual_address": "4417360"
           },
           "address": "3354"
         },
         {
-          "name": "?ClearMaskPointer@IDSImage@@QAEXXZ",
+          "name": "?DetachMaskPlane@IDSImage@@QAEXXZ",
           "size": "8",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall IDSImage::ClearMaskPointer(void)",
+            "demangled_name": "public: void __thiscall IDSImage::DetachMaskPlane(void)",
             "virtual_address": "4417376"
           },
           "address": "3363"
@@ -10166,21 +10166,21 @@
           "address": "4825"
         },
         {
-          "name": "?BindFromSurfaceDesc@IDSImage@@QAEXABU_DDSURFACEDESC@@@Z",
+          "name": "?AttachSurface@IDSImage@@QAEXABU_DDSURFACEDESC@@@Z",
           "size": "122",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall IDSImage::BindFromSurfaceDesc(struct _DDSURFACEDESC const &)",
+            "demangled_name": "public: void __thiscall IDSImage::AttachSurface(struct _DDSURFACEDESC const &)",
             "virtual_address": "4418960"
           },
           "address": "4880"
         },
         {
-          "name": "?SetBlitMask@IDSImage@@QAEXPAE@Z",
+          "name": "?AttachMaskPlane@IDSImage@@QAEXPAE@Z",
           "size": "43",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall IDSImage::SetBlitMask(unsigned char *)",
+            "demangled_name": "public: void __thiscall IDSImage::AttachMaskPlane(unsigned char *)",
             "virtual_address": "4419088"
           },
           "address": "5002"
@@ -10246,11 +10246,11 @@
           "address": "5412"
         },
         {
-          "name": "?CopyMaskPlane@IDSImage@@QAEXPAE@Z",
+          "name": "?CopyMaskPlane@IDSImage@@QAEXPBE@Z",
           "size": "73",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall IDSImage::CopyMaskPlane(unsigned char *)",
+            "demangled_name": "public: void __thiscall IDSImage::CopyMaskPlane(unsigned char const *)",
             "virtual_address": "4419632"
           },
           "address": "5465"
