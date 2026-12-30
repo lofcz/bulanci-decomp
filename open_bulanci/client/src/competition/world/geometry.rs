@@ -91,6 +91,7 @@ pub(super) struct Geometry {
     pub indices: Vec<u32>,
     pub chunks: Vec<Chunk>,
     pub terrain: Range<u32>,
+    pub ground: Range<u32>,
     pub models: Vec<Batch>,
     pub instances: Vec<Instance>,
 }
@@ -231,6 +232,7 @@ struct Cell {
 struct Builder {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
+    ground: Vec<u32>,
     cells: BTreeMap<(i32, i32), Cell>,
     groups: BTreeMap<&'static str, models::Group>,
 }
@@ -264,8 +266,11 @@ impl Builder {
             self.indices.append(&mut cell.indices);
             chunks.push(cell.bounds.chunk(start..self.indices.len() as u32));
         }
+        let deck = self.indices.len() as u32;
+        self.indices.append(&mut self.ground);
         let mut geometry = Geometry {
             terrain: 0..self.indices.len() as u32,
+            ground: deck..self.indices.len() as u32,
             vertices: self.vertices,
             indices: self.indices,
             chunks,
@@ -351,12 +356,14 @@ impl Builder {
         let bottom = ring(0., z);
         let rim = ring(0., hi[2] - r);
         let top = ring(r, hi[2]);
+        let start = self.indices.len();
+        self.cap(&top, UP, paint);
         let side = if z < 0. && hi[2] == 0. {
+            self.ground.extend(self.indices.drain(start..));
             Paint::solid([107, 71, 54])
         } else {
             paint
         };
-        self.cap(&top, UP, paint);
         for i in 0..8 {
             let j = (i + 1) % 8;
             self.face([bottom[i], bottom[j], rim[j], rim[i]], side, 0.66);

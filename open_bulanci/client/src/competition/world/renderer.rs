@@ -59,6 +59,7 @@ fn floor_gradient(map: &Map, foot: Point) -> [f32; 2] {
 
 struct Pipelines {
     terrain: gpu::RenderPipeline,
+    ground: gpu::RenderPipeline,
     shadow: gpu::RenderPipeline,
     sky: gpu::RenderPipeline,
     sprites: gpu::RenderPipeline,
@@ -134,6 +135,14 @@ impl Pipelines {
                 None,
                 depth(true),
             ),
+            ground: build(
+                "mesh",
+                "ground",
+                &[Some(Vertex::format()), Some(Instance::format())],
+                COLOR,
+                None,
+                depth(true),
+            ),
             shadow: build(
                 "sun_projection",
                 "altitude",
@@ -191,9 +200,11 @@ struct Level {
     vertex: gpu::Buffer,
     index: gpu::Buffer,
     chunks: Vec<Chunk>,
+    ground: Range<u32>,
     models: Vec<Batch>,
     instances: gpu::Buffer,
     surface: gpu::BindGroup,
+    floor: gpu::BindGroup,
     actors: gpu::BindGroup,
 }
 
@@ -271,9 +282,11 @@ impl Level {
             vertex,
             index,
             chunks: geometry.chunks,
+            ground: geometry.ground,
             models: geometry.models,
             instances,
             surface: bind(device, &pipelines.terrain, uniforms, &masks),
+            floor: bind(device, &pipelines.ground, uniforms, &masks),
             actors: bind(device, &pipelines.sprites, uniforms, &masks[..2]),
         }
     }
@@ -370,7 +383,7 @@ pub(crate) struct Renderer {
     uniforms: gpu::Buffer,
     sky: gpu::BindGroup,
     level: Option<Level>,
-    materials: gpu::BindGroup,
+    materials: [gpu::BindGroup; 2],
     sheets: Sheets,
     sprites: Vec<Billboard>,
     batches: Vec<(Key, Range<u32>)>,
@@ -382,7 +395,8 @@ pub(crate) struct Renderer {
 impl Renderer {
     pub fn new(device: &gpu::Device, queue: &gpu::Queue) -> Result<Self> {
         let pipelines = Pipelines::new(device);
-        let materials = textures::materials(device, queue, &pipelines.terrain)?;
+        let materials =
+            textures::materials(device, queue, [&pipelines.terrain, &pipelines.ground])?;
         let sheets = Sheets::new(device, queue, &pipelines.sprites);
         let depth = device
             .create_texture(&descriptor(
@@ -563,7 +577,7 @@ impl Renderer {
     fn terrain(&self, pass: &mut gpu::RenderPass<'_>, level: &Level, camera: super::Camera) {
         pass.set_pipeline(&self.pipelines.terrain);
         pass.set_bind_group(0, &level.surface, &[]);
-        pass.set_bind_group(1, &self.materials, &[]);
+        pass.set_bind_group(1, &self.materials[0], &[]);
         pass.set_vertex_buffer(0, level.vertex.slice(..));
         pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
         for model in &level.models {
@@ -575,6 +589,10 @@ impl Renderer {
         Chunk::visible(&level.chunks, camera, |range| {
             pass.draw_indexed(range, 0, 0..1);
         });
+        pass.set_pipeline(&self.pipelines.ground);
+        pass.set_bind_group(0, &level.floor, &[]);
+        pass.set_bind_group(1, &self.materials[1], &[]);
+        pass.draw_indexed(level.ground.clone(), 0, 0..1);
         pass.set_pipeline(&self.pipelines.sky);
         pass.set_bind_group(0, &self.sky, &[]);
         pass.draw(0..3, 0..1);

@@ -361,6 +361,65 @@ fn surroundings(v:Surface, distance:f32)->vec3f {
     return mix(color,scene.sky.rgb*0.61,0.67*smoothstep(230.,1520.,distance));
 }
 
+struct Material {
+    base:vec3f,
+    detail:vec3f,
+}
+
+fn cloth(v:Surface, dx:vec2f, dy:vec2f) -> Material {
+    let span = max(dot(dx,dx),dot(dy,dy));
+    let mip = 0.5 * log2(max(1.e-10,span)) + log2(f32(textureDimensions(materials).x));
+    var base = v.tint.rgb;
+    let tile = select(i32(v.kind),i32(flagstones)-1,v.kind==flagstones);
+    let soil = v.kind==5u || v.kind==8u;
+    var uv = v.uv;
+    let patchwork = noise(v.pos.xy/287.);
+    if soil {
+        let sway=vec2f(noise(v.pos.xy/138.),noise(v.pos.yx/151.+14.));
+        uv += sway*0.22;
+    }
+    base *= textureSampleLevel(materials,fabric,uv,tile,mip).rgb;
+    let detail = textureSampleLevel(relief,fabric,uv,tile,mip).rgb*2.-1.;
+    if soil {
+        let twist = mat2x2f(vec2f(0.41,0.73),vec2f(-0.73,0.41));
+        let other = textureSampleLevel(materials,fabric,twist*v.uv,tile,mip+log2(length(twist[0])));
+        base = mix(base,other.rgb,0.11+0.63*patchwork);
+        if v.kind==5u {
+            let clearing = smoothstep(0.08,0.58,noise(v.pos.xy/382.+17.));
+            base *= mix(vec3f(0.95,0.76,1.15),vec3f(0.77,0.88,0.81),clearing);
+            base += vec3f(0.076,0.024,0.008)*(1.-clearing);
+        } else {
+            base *= mix(vec3f(0.78,0.63,0.65),vec3f(1.02,1.02,1.),patchwork);
+        }
+    } else {
+        let wear=grain(floor(v.uv*4.));
+        base *= (0.85+patchwork*0.15);
+        if v.kind==2u {
+            let stain = smoothstep(0.45,0.8,noise(v.pos.xy/83.));
+            base *= mix(vec3f(1.,1.,1.),vec3f(0.79,0.73,0.66),stain)*(0.91+0.12*wear);
+        }
+    }
+    return Material(base,detail);
+}
+
+@fragment
+fn ground(v:Surface) -> @location(0) vec4f {
+    let material = cloth(v,dpdx(v.uv),dpdy(v.uv));
+    let n=normalize(material.detail*vec3f(0.82,-0.82,1.));
+    let gloss=select(0.065,0.32,v.kind==2u || v.kind==3u || v.kind==7u);
+    let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss);
+    return shaded(v.pos,rgb);
+}
+
+fn shaded(p:vec3f, rgb:vec3f) -> vec4f {
+    let uv=clamp(p.xy*scene.bounds.xy,vec2f(0.001),vec2f(0.999));
+    let occlusion=textureSampleLevel(contacts,fabric,uv,0.).rgb;
+    let ground=occlusion.r*(1.-smoothstep(0.,18.,p.z));
+    let deck=occlusion.g*(1.-smoothstep(0.,6.,abs(occlusion.b*255.-p.z)));
+    let contact=max(ground,deck);
+    return vec4f(danger(p.xy,rgb*(1.-contact*0.49)),1.);
+}
+
 @fragment
 fn surface(v:Surface) -> @location(0) vec4f {
     let dx = dpdx(v.uv);
@@ -386,38 +445,13 @@ fn surface(v:Surface) -> @location(0) vec4f {
     var base = v.tint.rgb;
     var gloss = 0.065;
     if v.kind<10u || v.kind==flagstones {
-        let tile = select(i32(v.kind),i32(flagstones)-1,v.kind==flagstones);
-        let soil = v.kind==5u || v.kind==8u;
-        var uv = v.uv;
-        let patchwork = noise(v.pos.xy/287.);
-        if soil {
-            let sway=vec2f(noise(v.pos.xy/138.),noise(v.pos.yx/151.+14.));
-            uv += sway*0.22;
-        }
-        base *= textureSampleGrad(materials,fabric,uv,tile,dx,dy).rgb;
-        let detail = textureSampleGrad(relief,fabric,uv,tile,dx,dy).rgb*2.-1.;
-        if soil {
-            let twist = mat2x2f(vec2f(0.41,0.73),vec2f(-0.73,0.41));
-            let other = textureSampleGrad(materials,fabric,twist*v.uv,tile,twist*dx,twist*dy);
-            base = mix(base,other.rgb,0.11+0.63*patchwork);
-            if v.kind==5u {
-                let clearing = smoothstep(0.08,0.58,noise(v.pos.xy/382.+17.));
-                base *= mix(vec3f(0.95,0.76,1.15),vec3f(0.77,0.88,0.81),clearing);
-                base += vec3f(0.076,0.024,0.008)*(1.-clearing);
-            } else {
-                base *= mix(vec3f(0.78,0.63,0.65),vec3f(1.02,1.02,1.),patchwork);
-            }
-        } else {
-            let wear=grain(floor(v.uv*4.));
-            base *= (0.85+patchwork*0.15);
-            if v.kind==2u {
-                let stain = smoothstep(0.45,0.8,noise(v.pos.xy/83.));
-                base *= mix(vec3f(1.,1.,1.),vec3f(0.79,0.73,0.66),stain)*(0.91+0.12*wear);
-            } else if v.kind==flagstones && v.pos.z<14. {
-                let fringe = noise(v.pos.xy/22.)*8.+noise(v.pos.yx/5.)*6.;
-                let grass = textureSampleGrad(materials,fabric,v.pos.xy/194.,5,px.xy/194.,py.xy/194.).rgb;
-                base=mix(grass,base,smoothstep(fringe-6.,fringe,v.pos.z));
-            }
+        let material = cloth(v,dx,dy);
+        let detail = material.detail;
+        base = material.base;
+        if v.kind==flagstones && v.pos.z<14. {
+            let fringe = noise(v.pos.xy/22.)*8.+noise(v.pos.yx/5.)*6.;
+            let grass = textureSampleGrad(materials,fabric,v.pos.xy/194.,5,px.xy/194.,py.xy/194.).rgb;
+            base=mix(grass,base,smoothstep(fringe-6.,fringe,v.pos.z));
         }
         let axis = select(up,vec3f(0.,-sign(n.z),0.),abs(n.z)>0.75);
         let tangent = normalize(cross(n,axis));
@@ -447,12 +481,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
     if shore>0. {
         return vec4f(mix(rgb,scene.sky.rgb*0.57,smoothstep(18.,595.,shore)*0.82),1.);
     }
-    let uv=clamp(v.pos.xy*scene.bounds.xy,vec2f(0.001),vec2f(0.999));
-    let occlusion=textureSampleLevel(contacts,fabric,uv,0.).rgb;
-    let ground=occlusion.r*(1.-smoothstep(0.,18.,v.pos.z));
-    let deck=occlusion.g*(1.-smoothstep(0.,6.,abs(occlusion.b*255.-v.pos.z)));
-    let contact=max(ground,deck);
-    return vec4f(danger(v.pos.xy,rgb*(1.-contact*0.49)),1.);
+    return shaded(v.pos,rgb);
 }
 
 fn visible(index:u32, ray:vec3f, distance:f32, radius:f32) -> f32 {

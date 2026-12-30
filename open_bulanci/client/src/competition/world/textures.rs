@@ -77,8 +77,8 @@ fn tiles(device: &gpu::Device, queue: &gpu::Queue, data: &[u8]) -> Result<gpu::T
 pub(super) fn materials(
     device: &gpu::Device,
     queue: &gpu::Queue,
-    pipeline: &gpu::RenderPipeline,
-) -> Result<gpu::BindGroup> {
+    pipelines: [&gpu::RenderPipeline; 2],
+) -> Result<[gpu::BindGroup; 2]> {
     let albedo = tiles(
         device,
         queue,
@@ -98,23 +98,25 @@ pub(super) fn materials(
         mipmap_filter: gpu::MipmapFilterMode::Linear,
         ..Default::default()
     });
-    Ok(device.create_bind_group(&gpu::BindGroupDescriptor {
-        label: Some("Arena surface materials"),
-        layout: &pipeline.get_bind_group_layout(1),
-        entries: &[
-            gpu::BindGroupEntry {
-                binding: 0,
-                resource: gpu::BindingResource::TextureView(&albedo),
-            },
-            gpu::BindGroupEntry {
-                binding: 1,
-                resource: gpu::BindingResource::TextureView(&normals),
-            },
-            gpu::BindGroupEntry {
-                binding: 2,
-                resource: gpu::BindingResource::Sampler(&sampler),
-            },
-        ],
+    Ok(pipelines.map(|pipeline| {
+        device.create_bind_group(&gpu::BindGroupDescriptor {
+            label: Some("Arena surface materials"),
+            layout: &pipeline.get_bind_group_layout(1),
+            entries: &[
+                gpu::BindGroupEntry {
+                    binding: 0,
+                    resource: gpu::BindingResource::TextureView(&albedo),
+                },
+                gpu::BindGroupEntry {
+                    binding: 1,
+                    resource: gpu::BindingResource::TextureView(&normals),
+                },
+                gpu::BindGroupEntry {
+                    binding: 2,
+                    resource: gpu::BindingResource::Sampler(&sampler),
+                },
+            ],
+        })
     }))
 }
 
