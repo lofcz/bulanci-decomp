@@ -71,9 +71,14 @@ pub(super) struct TouchPad {
     held: [bool; 6],
     pressed_by: [Option<u64>; 6],
     completed: [bool; 6],
+    shortcuts: Vec<(Option<u64>, KeyCode)>,
 }
 
 impl TouchPad {
+    pub(super) fn shortcut(&self, key: KeyCode) -> bool {
+        self.shortcuts.iter().any(|&(_, pressed)| pressed == key)
+    }
+
     fn refresh(&mut self, id: u64) {
         let mut held = [false; 6];
         for contact in self.contacts.values() {
@@ -101,6 +106,13 @@ impl TouchPad {
 
     fn finish(&mut self, id: u64, completed: bool) {
         self.contacts.remove(&id);
+        self.shortcuts.retain_mut(|(owner, _)| {
+            if *owner != Some(id) {
+                return true;
+            }
+            *owner = None;
+            completed
+        });
         for (i, owner) in self.pressed_by.iter_mut().enumerate() {
             if *owner == Some(id) {
                 self.completed[i] |= completed;
@@ -117,6 +129,7 @@ impl TouchPad {
     }
 
     pub(super) fn reset(&mut self) {
+        self.shortcuts.clear();
         self.pressed_by.fill(None);
         self.completed.fill(false);
     }
@@ -191,8 +204,8 @@ impl Input {
                 return;
             }
             self.pointer_moved |= phase == Moved;
-            self.pointer = Some(location);
-            self.remap(viewport);
+            self.pointer = None;
+            self.mouse = viewport.logical(location.0, location.1);
             self.inside = phase != Cancelled;
             if phase == Started {
                 self.button(true);
@@ -211,7 +224,7 @@ impl Input {
         match phase {
             Started => {
                 if let Some(key) = self.touch.start(id, point) {
-                    self.pressed.push(key);
+                    self.touch.shortcuts.push((Some(id), key));
                 }
             }
             Moved => {
@@ -350,6 +363,20 @@ mod tests {
     }
 
     #[test]
+    fn completed_tap_stays_on_its_field_when_the_keyboard_resizes_the_canvas() {
+        let mut input = Input::default();
+        let viewport = Rect::viewport(1600, 1200);
+        input.touch(5, Started, (840., 390.), viewport);
+        input.touch(5, Ended, (840., 390.), viewport);
+        input.remap(Rect::viewport(800, 600));
+        assert_eq!(input.mouse, (420., 195.));
+        assert!(input.left_pressed && input.left_released);
+        input.reset();
+        input.remap(Rect::viewport(1600, 800));
+        assert_eq!(input.mouse, (420., 195.));
+    }
+
+    #[test]
     fn cancelled_touch_cannot_return_as_a_click_after_resize() {
         let mut input = Input::default();
         let viewport = Rect::viewport(800, 600);
@@ -377,6 +404,28 @@ mod tests {
         assert!(!input.touch_button(5));
         input.touch(3, Started, (998., 48.), viewport);
         assert!(input.just_pressed(KeyCode::Escape));
+    }
+
+    #[test]
+    fn cancelled_shortcuts_do_not_pause_or_seek_on_a_delayed_frame() {
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play);
+        input.touch(1, Started, (748., 48.), viewport);
+        input.touch(1, Cancelled, (748., 48.), viewport);
+        assert!(!input.just_pressed(KeyCode::Escape));
+        input.set_touch_mode(TouchMode::Replay {
+            paused: false,
+            finished: false,
+        });
+        input.touch(1, Started, (400., 437.), viewport);
+        input.touch(1, Ended, (400., 437.), viewport);
+        input.touch(1, Started, (306., 437.), viewport);
+        input.touch(1, Cancelled, (306., 437.), viewport);
+        assert!(input.just_pressed(KeyCode::Space));
+        assert!(!input.just_pressed(KeyCode::ArrowLeft));
+        input.reset();
+        assert!(!input.just_pressed(KeyCode::Space));
     }
 
     #[test]

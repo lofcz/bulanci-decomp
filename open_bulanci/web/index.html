@@ -225,10 +225,15 @@ typing.onfocus = () => {
     typing.value = marker
     typing.setSelectionRange(1,1)
 }
+const editKeys = new Set(['Backspace','Delete','ArrowLeft','ArrowRight','Home','End','Insert','Tab','Enter','Escape'])
 typing.onkeydown = event => {
-    if (event.isComposing || !['Backspace','Enter','Escape'].includes(event.key)) return
+    if (event.isComposing) return
+    let key = event.key
+    if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'a') key = 'SelectAll'
+    else if (!editKeys.has(key)) return
+    else if (key === 'Tab' && event.shiftKey) key = 'ShiftTab'
     event.preventDefault()
-    runtime.ob_text_edit(event.key, '')
+    runtime.ob_text_edit(key, '')
 }
 typing.onbeforeinput = event => {
     if (event.isComposing || !event.cancelable) return

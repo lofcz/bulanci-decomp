@@ -970,8 +970,10 @@ impl Menus {
     }
 
     fn pointer(&mut self, input: &Input, controls: &[Control], now_ms: u64) -> Option<MenuAction> {
-        let hit = controls.iter().find(|c| c.contains(self.cursor));
         if input.left_pressed {
+            let (x, y) = input.pressed_at.unwrap_or(input.mouse);
+            let point = (x.floor() as i32, y.floor() as i32);
+            let hit = controls.iter().find(|c| c.contains(point));
             self.press = hit.map(|c| c.target);
             if let Some(Target::Field(field)) = self.press {
                 if self.editing != Some(field) {
@@ -996,15 +998,13 @@ impl Menus {
             self.scroll_hold = None;
             match self.press {
                 Some(Target::Color(slot)) => {
-                    let color = ColorSet::select(hit?, self.cursor);
+                    let color = ColorSet::select(hit?, point);
                     self.entries[slot].color = color;
                     self.press = None;
                 }
                 Some(Target::Limit) => self.press = None,
-                Some(Target::Levels) => self.select_level(self.level_list().row_at(self.cursor.1)),
-                Some(Target::Servers) => {
-                    self.select_server(self.server_list().row_at(self.cursor.1))
-                }
+                Some(Target::Levels) => self.select_level(self.level_list().row_at(point.1)),
+                Some(Target::Servers) => self.select_server(self.server_list().row_at(point.1)),
                 _ => {}
             }
         }
@@ -1014,7 +1014,9 @@ impl Menus {
         }
         if input.left_released {
             let pressed = self.press.take()?;
-            hit.filter(|c| c.target == pressed)?;
+            controls
+                .iter()
+                .find(|c| c.target == pressed && c.contains(self.cursor))?;
             return self.activate(pressed);
         }
         None
@@ -1025,6 +1027,27 @@ impl Menus {
     }
 
     pub fn update_at(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
+        #[cfg(any(test, target_arch = "wasm32"))]
+        while let Some(mut edit) = crate::input::keyboard::next_edit() {
+            if self.text_input_mode().is_none() {
+                crate::input::keyboard::clear();
+                break;
+            }
+            edit.mouse = (self.cursor.0 as f32, self.cursor.1 as f32);
+            let target = (self.page(), self.focus);
+            let action = self.handle_input(&edit, now_ms);
+            if (self.page(), self.focus) != target {
+                crate::input::keyboard::clear();
+                return action;
+            }
+            if action.is_some() {
+                return action;
+            }
+        }
+        self.handle_input(input, now_ms)
+    }
+
+    fn handle_input(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
         use KeyCode::*;
         let page = self.page()?;
         if input.pointer_cancelled {

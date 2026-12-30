@@ -522,7 +522,7 @@ impl ClientApp {
             return;
         }
 
-        let (mx, my) = self.mouse_logical;
+        let (mx, my) = controller.pressed_at.unwrap_or(self.mouse_logical);
         let input = bulanci_core::scene::FrameInput {
             x: mx,
             y: my,
@@ -553,7 +553,7 @@ impl ClientApp {
         if n == 0 {
             return;
         }
-        let (mx, my) = self.mouse_logical;
+        let (mx, my) = controller.pressed_at.unwrap_or(self.mouse_logical);
         let keys_pressed = controller.scene_keys(false);
         let chars = controller
             .text

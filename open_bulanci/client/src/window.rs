@@ -235,10 +235,6 @@ impl Desktop {
                 let input = &mut self.player.input;
                 #[cfg(target_arch = "wasm32")]
                 let tapped = input.tapped_field();
-                #[cfg(target_arch = "wasm32")]
-                if self.text_mode.is_some() {
-                    crate::input::keyboard::apply(input);
-                }
                 if self.player.app.menus.handle_display_shortcut(input) {
                     self.player.app.save_preferences();
                 }

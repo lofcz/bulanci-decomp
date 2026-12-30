@@ -1,4 +1,4 @@
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) mod keyboard;
 mod touch;
 pub(crate) use touch::TouchMode;
@@ -30,6 +30,7 @@ pub(crate) fn bonus_key(key: KeyCode) -> Option<u8> {
 #[derive(Default, Debug)]
 pub struct Input {
     pub mouse: (f32, f32),
+    pub(crate) pressed_at: Option<(f32, f32)>,
     pub(crate) pointer_moved: bool,
     pub(crate) pointer_cancelled: bool,
     pub left_down: bool,
@@ -49,7 +50,7 @@ impl Input {
         self.held.contains(&key)
     }
     pub fn just_pressed(&self, key: KeyCode) -> bool {
-        self.pressed.contains(&key)
+        self.pressed.contains(&key) || self.touch.shortcut(key)
     }
 
     pub fn handle(&mut self, event: &WindowEvent, viewport: Rect) {
@@ -117,6 +118,7 @@ impl Input {
 
     fn cancel_pointer(&mut self) {
         self.pointer = None;
+        self.pressed_at = None;
         self.mouse = (-1., -1.);
         self.inside = false;
         self.pointer_cancelled = true;
@@ -126,7 +128,10 @@ impl Input {
     }
 
     pub fn button(&mut self, down: bool) {
-        self.left_pressed |= down && !self.left_down;
+        if down && !self.left_down {
+            self.pressed_at = Some(self.mouse);
+            self.left_pressed = true;
+        }
         self.left_released |= !down && self.left_down;
         self.left_down = down;
     }
@@ -146,6 +151,7 @@ impl Input {
         self.touch.reset();
         self.pointer_moved = false;
         self.pointer_cancelled = false;
+        self.pressed_at = None;
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();

@@ -330,6 +330,72 @@ fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
 }
 
 #[test]
+fn browser_edits_finish_in_their_original_field_before_the_next_tap() {
+    use crate::input::keyboard::ob_text_edit;
+
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    click(&mut menu, 297, 201);
+    ob_text_edit("SelectAll", "");
+    ob_text_edit("insert", "Žit");
+    ob_text_edit("Backspace", "");
+    ob_text_edit("insert", "žka");
+    click(&mut menu, 420, 201);
+    assert_eq!(menu.entries[0].name, "Žižka");
+    assert_eq!(menu.entries[1].name, "Uzlík");
+    assert_eq!(menu.editing, Some(Field::Name(1)));
+    ob_text_edit("Home", "");
+    ob_text_edit("Delete", "");
+    ob_text_edit("insert", "Ú");
+    ob_text_edit("Enter", "");
+    let Some(MenuAction::StartLocal(setup)) = menu.update(&Input::default()) else {
+        panic!()
+    };
+    assert_eq!(setup.players[0].name, "Žižka");
+    assert_eq!(setup.players[1].name, "Úzlík");
+}
+
+#[test]
+fn browser_keyboard_navigation_ends_the_previous_edit_session() {
+    use crate::input::keyboard::ob_text_edit;
+
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    click(&mut menu, 297, 201);
+    ob_text_edit("Tab", "");
+    ob_text_edit("insert", "late");
+    menu.update(&Input::default());
+    assert_eq!(menu.focus, Some(Target::Controls(0)));
+    assert_eq!(menu.text_input_mode(), None);
+    click(&mut menu, 420, 201);
+    assert_eq!(menu.entries[1].name, "Uzlík");
+    ob_text_edit("ShiftTab", "");
+    menu.update(&Input::default());
+    assert_eq!(menu.focus, Some(Target::Color(1)));
+}
+
+#[test]
+fn browser_chat_submits_each_message_once_when_frames_are_delayed() {
+    use crate::input::keyboard::ob_text_edit;
+
+    let mut menu = menus();
+    menu.chat.set_players(vec![(1, 0), (3, 2)]);
+    menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
+    press(&mut menu, KeyCode::Tab);
+    for text in ["Ahoj", "Hrajeme?"] {
+        ob_text_edit("insert", text);
+        ob_text_edit("Enter", "");
+    }
+    for expected in ["Ahoj", "Hrajeme?"] {
+        assert!(matches!(
+            menu.update(&Input::default()),
+            Some(MenuAction::SendChat { slot: 1, text }) if text == expected
+        ));
+    }
+    assert!(menu.update(&Input::default()).is_none());
+}
+
+#[test]
 fn player_edits_follow_the_caret_and_only_commit_when_the_lobby_starts() {
     use KeyCode::*;
     let mut menu = menus();
@@ -906,6 +972,27 @@ fn history_tab_stops_are_distinct_even_with_shared_destinations() {
     press(&mut menu, KeyCode::Tab);
     press(&mut menu, KeyCode::Enter);
     assert_eq!(menu.settings.history_page, 1);
+}
+
+#[test]
+fn dragging_across_pause_buttons_between_frames_does_not_leave_the_match() {
+    let mut menu = menus();
+    menu.pause();
+    let mut input = Input::default();
+    input.mouse = (290., 317.);
+    input.button(true);
+    input.mouse = (490., 317.);
+    input.button(false);
+    assert!(menu.update_at(&input, 250).is_none());
+    assert_eq!(menu.page(), Some(Page::Pause));
+    assert_eq!(menu.press, None);
+    input.reset();
+    input.button(true);
+    input.button(false);
+    assert!(matches!(
+        menu.update_at(&input, 500),
+        Some(MenuAction::LeaveMatch)
+    ));
 }
 
 #[test]
