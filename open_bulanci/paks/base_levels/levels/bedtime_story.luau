@@ -4,7 +4,7 @@ local get, set = engine.get_global, engine.set_global
 local BACKGROUND, DEPTH, FOREGROUND = 0, 1, 2
 local PLAY_ON_SHOW, PAUSED_PERIODIC = 1, 7
 local HOST, NO_SLOT = 1, 255
-local LEFT, RIGHT, BUCKSHOT = 0, 1, 1
+local LEFT, RIGHT, BULLET = 0, 1, 1
 
 local LAYOUT, DEAD_ANIMALS = 3, 4
 local ROCK_X, ROCK_Y, MOUSE_TRACK, MOUSE_TARGET = 5, 6, 7, 8
@@ -195,9 +195,9 @@ local function shoot(side)
     animateMouse(side, SHOOT)
     local x, y = get(ROCK_X), get(ROCK_Y) + 10
     if side == FACE_LEFT then
-        engine.fire_shot(x - 10, y, LEFT, MOUSE, BUCKSHOT)
+        engine.fire_shot(x - 10, y, LEFT, MOUSE, BULLET)
     else
-        engine.fire_shot(x + 65, y, RIGHT, MOUSE, BUCKSHOT)
+        engine.fire_shot(x + 65, y, RIGHT, MOUSE, BULLET)
     end
     engine.play_slot_sound(4, MOUSE)
     if engine.is_server() ~= 0 then

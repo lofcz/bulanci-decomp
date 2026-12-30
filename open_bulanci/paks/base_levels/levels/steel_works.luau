@@ -8,7 +8,7 @@ local FIRST_PIPE, NO_SLOT, NEW_TIMER = 10, 255, -1
 local FURNACE_SOUND, IMPACT_SOUND, SHOT_SOUND = 0, 1, 2
 local START_FURNACE, FIRE_PIPE = 0, 1
 local LEFT, RIGHT, UP, DOWN = 0, 1, 2, 3
-local BUCKSHOT = 1
+local BULLET = 1
 
 local entrances = {
     [10] = {direction = UP, outlet = 3},
@@ -160,7 +160,7 @@ end
 local function firePipe(shot)
     local outlet = outlets[bit32.band(shot, 255)] or outlets[0]
     local attacker = bit32.rshift(shot, 8)
-    engine.fire_shot(outlet.x, outlet.y, outlet.direction, attacker, BUCKSHOT)
+    engine.fire_shot(outlet.x, outlet.y, outlet.direction, attacker, BULLET)
     engine.play_slot_sound(SHOT_SOUND, FIRST_PIPE + attacker)
     if engine.is_server() ~= 0 then
         send(FIRE_PIPE, shot)

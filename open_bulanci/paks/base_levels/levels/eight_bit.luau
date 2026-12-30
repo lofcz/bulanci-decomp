@@ -4,7 +4,7 @@ local get, set = engine.get_global, engine.set_global
 local BACKGROUND, DEPTH, FOREGROUND = 0, 1, 2
 local PLAY_ON_SHOW, PERIODIC = 1, 6
 local INCLUDE_INVISIBLE, REQUIRE_CONTAINMENT, INCLUDE_OPPONENTS = 2, 4, 8
-local RIGHT, DOWN, ROCKET = 1, 3, 2
+local RIGHT, DOWN, BUCKSHOT = 1, 3, 2
 
 local PILLOW_HITS, UPPER_CRATE_HITS, LOWER_CRATE_HITS, COVER_HITS = 3, 4, 5, 6
 local INSIDE, BELOW, BESIDE, TRACK = 7, 8, 9, 10
@@ -151,9 +151,9 @@ end
 
 local function fire(track)
     if track == SHOOT_RIGHT then
-        engine.fire_shot_ex(260, 96, RIGHT, GUARD, ROCKET, get(SHOT_FRAMES))
+        engine.fire_shot_ex(260, 96, RIGHT, GUARD, BUCKSHOT, get(SHOT_FRAMES))
     else
-        engine.fire_shot_ex(221, 136, DOWN, GUARD, ROCKET, get(SHOT_FRAMES))
+        engine.fire_shot_ex(221, 136, DOWN, GUARD, BUCKSHOT, get(SHOT_FRAMES))
     end
     engine.play_slot_sound(SHOT_SOUND, GUARD)
 end
