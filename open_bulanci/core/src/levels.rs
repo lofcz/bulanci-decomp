@@ -424,7 +424,14 @@ impl LevelRuntime {
         runtime.describe_into(&mut state, 0)?;
         simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
+        let spawns = state
+            .source
+            .extension_world()
+            .map(|world| simulation.prepare_large_world(&world));
         runtime.call(&mut state, simulation, "Initialize", &[])?;
+        if let Some(pending) = spawns {
+            simulation.pending_spawn_points.truncate(pending);
+        }
         let mut depth = simulation.depth_sequence();
         simulation.prepare_level_start(intro.cursor_track_ended);
         state.sync_item_layer(simulation, &mut depth);

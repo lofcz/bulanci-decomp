@@ -29,3 +29,33 @@ nahrávkami originálu 1.80 (`orig_hit`, `orig_hit2` ze Sledovače; převádí j
   v těchto dvou nahrávkách to na srážky ani zásahy vliv nemá.
 * Nahrávky chůze a střelby (`orig_walk*`, `orig_fire*`) mají náhodné rozestavění
   s neznámým semínkem, do testu zatím nejdou.
+
+## 30. 12. 2026 — E1: velké mapy, kamera a rozdělená obrazovka
+
+Převedeno z JS verze (fáze 44, 45, 49d–f).
+
+* **Kamera** (`client/src/arena/camera.rs`): když úroveň nastaví svět větší než
+  800 × 515 (`arena_w`, `arena_h` — kolegova simulace to uměla už předtím), drží každého
+  hráče u klávesnice uprostřed jeho pohledu a u kraje světa se zastaví. Jeden hráč má celou
+  arénu, dva půlky vedle sebe, tři a čtyři čtvrtiny; mezi pohledy je tmavá čára 2 px.
+  Dojíždí kriticky tlumenou pružinou (0,12 s, dosazené jako v JS), po skoku nad 260 px
+  (oživení, teleport) se přenese hned. Jede podle času úrovně, takže při pauze stojí.
+  V tréninku sleduje jen prvního hráče, v záznamu všechny lidské hráče.
+* **Kreslení hřiště** (`arena/playfield.rs`): ořez podle rozměru světa místo pevných
+  800 × 515 a kreslení přes pohledy kamery. Mapy velikosti obrazovky se kreslí přesně jako
+  dřív (stejná cesta, žádný posun).
+* Ověřeno snímky z wgpu bez okna (`gpu/extended_scenarios.rs`) a testy kamery.
+
+## 30. 12. 2026 — E2 (začátek): mapy z našeho editoru
+
+* **Rozšíření `.eap`** (`core/src/eap/extension.rs`): čte položku třídy 9001 (`OBX1` +
+  délka + JSON) a z ní svět velké mapy (`svet`: `w`, `h`, `spawny`). Rozšíření jde
+  s úrovní ke všem hráčům (`CommunityLevel::extension`).
+* **Velké pozadí** (třída 9002, nově `image::LARGE_JPEG`): u velké mapy se místo
+  zmenšeného náhledu 800 × 515 kreslí plné pozadí světa. Originální hra dál vidí náhled.
+* **Rozměr světa a místa zrodu** se nastaví při nahrání úrovně před `Initialize`
+  (`EngineSimulation::prepare_large_world`): hráči stojí na místech zrodu z editoru
+  v pořadí, další kolo o 70 px vpravo; místo zrodu je pod nohama (kotva o 31 px výš).
+* Zkouška: `velka_mapa_test.eap` z editoru JS verze (2400 × 1545, 4 místa zrodu) jde
+  hrát v Rustu s kamerou i rozdělenou obrazovkou; test `core/tests/extended_maps.rs`
+  hlídá svět, pozadí, místa zrodu a to, že originální komunitní mapy zůstanou 800 × 515.

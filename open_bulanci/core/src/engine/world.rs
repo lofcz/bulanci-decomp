@@ -258,6 +258,32 @@ impl EngineSimulation {
         self.state.players.retain(|p| !p.is_roaming());
     }
 
+    /// Extended Bulánci: sets the world size of a large map from the map editor
+    /// and queues its spawn points for the players inserted by `Initialize`. The
+    /// players take the points in order; when there are more players than
+    /// points, the next round of them stands 70 px further right, as in the
+    /// browser version. Returns the length of the queue before the points, to
+    /// drop the points nobody took.
+    pub fn prepare_large_world(&mut self, world: &crate::eap::extension::World) -> usize {
+        self.tunables.arena_w = world.w;
+        self.tunables.arena_h = world.h;
+        let before = self.pending_spawn_points.len();
+        if world.spawns.is_empty() {
+            return before;
+        }
+        let count = self.state.players.iter().filter(|p| !p.is_roaming()).count();
+        let points: Vec<_> = (0..count)
+            .map(|i| {
+                let [x, y] = world.spawns[i % world.spawns.len()];
+                let round = (i / world.spawns.len()) as i32;
+                // A spawn point is where the feet stand, 31 px below the anchor.
+                Position::new(x + round * 70, y - 31)
+            })
+            .collect();
+        self.pending_spawn_points.extend(points.into_iter().rev());
+        before
+    }
+
     pub fn insert_players(&mut self) {
         let participants = self
             .state

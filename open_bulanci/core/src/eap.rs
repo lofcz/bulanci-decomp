@@ -11,6 +11,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+pub mod extension;
 pub mod image;
 
 pub const CHUNK_SIZE: usize = 32768;
@@ -187,6 +188,8 @@ pub struct Archive {
     blocks: Blocks,
     key: OnceLock<u32>,
     entries: BTreeMap<u32, Entry>,
+    /// Extended Bulánci: JSON of the map editor's extension, see [`extension`].
+    extension: Option<String>,
 }
 
 impl Archive {
@@ -240,6 +243,14 @@ impl Archive {
                 },
             );
         }
+        let extension = entries
+            .values()
+            .find(|entry| entry.class == extension::EXTENSION_CLASS)
+            .and_then(|entry| blocks.read(payload, entry.range.clone()).ok())
+            .and_then(|data| extension::decode(&data[4..]));
+        if let Some(world) = extension.as_deref().and_then(extension::world) {
+            show_large_background(&mut entries, &blocks, payload, &world);
+        }
         Ok((
             Self {
                 image: shared
@@ -249,9 +260,15 @@ impl Archive {
                 blocks,
                 entries,
                 key: OnceLock::new(),
+                extension,
             },
             &image[..offset],
         ))
+    }
+
+    /// Extended Bulánci: JSON of the map editor's extension, if the map has one.
+    pub fn extension(&self) -> Option<&str> {
+        self.extension.as_deref()
     }
 
     fn read_entry(&self, entry: &Entry, range: Range<usize>) -> Option<Vec<u8>> {
@@ -321,7 +338,13 @@ impl Archive {
     }
 
     fn source_with_assets(&self, script: &[u8], assets: LevelAssets) -> Result<LevelSource> {
-        LevelSource::community_with_resources(self.map_key(), script, assets, self.ids())
+        LevelSource::community_with_extension(
+            self.map_key(),
+            script,
+            assets,
+            self.ids(),
+            self.extension.clone(),
+        )
     }
 
     pub fn describe_level(&self, language: i32) -> Result<LevelDescriptor> {
@@ -335,6 +358,51 @@ impl Archive {
 
     pub fn level_source(&self) -> Result<LevelSource> {
         self.source_with_assets(self.level_script()?, self.level_assets()?)
+    }
+}
+
+/// Extended Bulánci: a large map keeps a reduced preview of its world in the
+/// ordinary arena background for the retail game. Our game shows the full
+/// background instead, so the background resource reads the large image.
+fn show_large_background(
+    entries: &mut BTreeMap<u32, Entry>,
+    blocks: &Blocks,
+    payload: &[u8],
+    _world: &extension::World,
+) {
+    let Some(large) = entries
+        .values()
+        .find(|entry| entry.class == image::LARGE_JPEG)
+        .map(|entry| entry.range.clone())
+    else {
+        return;
+    };
+    let background = entries.iter().find_map(|(&id, entry)| {
+        if entry.class != image::JPEG {
+            return None;
+        }
+        let data = blocks.read(payload, entry.range.clone()).ok()?;
+        let (width, height) = image::jpeg_size(&data[4..]).ok()?;
+        // The arena background is 800 × 515, the loading screen 800 × 600.
+        (width == 800 && height < 560).then_some(id)
+    });
+    let Some(id) = background else {
+        return;
+    };
+    let fits = blocks
+        .read(payload, large.clone())
+        .ok()
+        .and_then(|data| image::jpeg_size(&data[4..]).ok())
+        .is_some_and(|(w, h)| w > 800 || h > 515);
+    if fits {
+        entries.insert(
+            id,
+            Entry {
+                class: image::LARGE_JPEG,
+                range: large,
+                bytes: OnceLock::new(),
+            },
+        );
     }
 }
 

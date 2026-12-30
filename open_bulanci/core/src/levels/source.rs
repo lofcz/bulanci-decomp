@@ -69,13 +69,84 @@ fn stock_assets() -> &'static LevelAssets {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(from = "CommunityWire", into = "CommunityWire")]
 struct CommunityLevel {
+    bytecode: Vec<u8>,
+    assets: LevelAssets,
+    other_resources: BTreeSet<u32>,
+    translation: OnceLock<String>,
+    /// Extended Bulánci: JSON of the map editor's extension (see
+    /// [`crate::eap::extension`]), shared with every peer as part of the level.
+    extension: Option<String>,
+}
+
+/// How a community level travels and enters its content hash. A level without
+/// the map editor's extension keeps exactly the bytes of the original format.
+/// Extended Bulánci appends the extension to the bytecode as
+/// `JSON, u32 length, "OBX1"`: a level script never ends like that, because its
+/// last word is an export address below the 1 MiB script limit.
+#[derive(Serialize, Deserialize)]
+struct CommunityWire {
     bytecode: Vec<u8>,
     assets: LevelAssets,
     #[serde(default)]
     other_resources: BTreeSet<u32>,
-    #[serde(skip)]
-    translation: OnceLock<String>,
+}
+
+const EXTENSION_FOOTER: &[u8; 4] = b"OBX1";
+
+impl From<CommunityWire> for CommunityLevel {
+    fn from(wire: CommunityWire) -> Self {
+        let mut bytecode = wire.bytecode;
+        let mut extension = None;
+        if let Some(end) = bytecode.len().checked_sub(8) {
+            if &bytecode[end + 4..] == EXTENSION_FOOTER {
+                let length =
+                    u32::from_le_bytes(bytecode[end..end + 4].try_into().unwrap()) as usize;
+                if let Some(start) = end.checked_sub(length) {
+                    if let Ok(json) = std::str::from_utf8(&bytecode[start..end]) {
+                        extension = Some(json.to_owned());
+                        bytecode.truncate(start);
+                    }
+                }
+            }
+        }
+        Self {
+            bytecode,
+            assets: wire.assets,
+            other_resources: wire.other_resources,
+            translation: OnceLock::new(),
+            extension,
+        }
+    }
+}
+
+impl From<CommunityLevel> for CommunityWire {
+    fn from(level: CommunityLevel) -> Self {
+        let mut bytecode = level.bytecode;
+        if let Some(json) = &level.extension {
+            bytecode.extend(json.as_bytes());
+            bytecode.extend((json.len() as u32).to_le_bytes());
+            bytecode.extend(EXTENSION_FOOTER);
+        }
+        Self {
+            bytecode,
+            assets: level.assets,
+            other_resources: level.other_resources,
+        }
+    }
+}
+
+impl Clone for CommunityLevel {
+    fn clone(&self) -> Self {
+        Self {
+            bytecode: self.bytecode.clone(),
+            assets: self.assets.clone(),
+            other_resources: self.other_resources.clone(),
+            translation: OnceLock::new(),
+            extension: self.extension.clone(),
+        }
+    }
 }
 
 impl PartialEq for CommunityLevel {
@@ -83,6 +154,7 @@ impl PartialEq for CommunityLevel {
         self.bytecode == other.bytecode
             && self.assets == other.assets
             && self.other_resources == other.other_resources
+            && self.extension == other.extension
     }
 }
 
@@ -150,6 +222,17 @@ impl LevelSource {
         assets: LevelAssets,
         resources: impl Iterator<Item = u32>,
     ) -> Result<Self> {
+        Self::community_with_extension(key, bytes, assets, resources, None)
+    }
+
+    /// Extended Bulánci: a community level with the map editor's extension.
+    pub(crate) fn community_with_extension(
+        key: u32,
+        bytes: &[u8],
+        assets: LevelAssets,
+        resources: impl Iterator<Item = u32>,
+        extension: Option<String>,
+    ) -> Result<Self> {
         ensure!(
             bytes.len() <= community::MAX_BYTES,
             "level script is too large"
@@ -164,6 +247,7 @@ impl LevelSource {
                 assets,
                 other_resources,
                 translation: OnceLock::new(),
+                extension,
             })),
         };
         source.validate()?;
@@ -221,6 +305,13 @@ impl LevelSource {
         } else {
             stock_script(self.key)
         }
+    }
+
+    /// Extended Bulánci: world size and spawn points of a large map from the
+    /// map editor (see [`crate::eap::extension`]).
+    pub fn extension_world(&self) -> Option<crate::eap::extension::World> {
+        let level = self.community.as_deref()?;
+        crate::eap::extension::world(level.extension.as_deref()?)
     }
 
     pub(crate) fn has_resource(&self, id: u32) -> bool {

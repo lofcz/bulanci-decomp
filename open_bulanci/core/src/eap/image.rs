@@ -7,9 +7,12 @@ pub const BITMAP: u32 = 28;
 pub const FONT: u32 = 54;
 pub const JPEG: u32 = 21;
 pub const BMP: u32 = 22;
+/// Extended Bulánci: full background of a map larger than the screen (see
+/// [`super::extension`]). It is an ordinary JPEG under a class the retail game skips.
+pub const LARGE_JPEG: u32 = 9002;
 
 pub fn is_image(class: u32) -> bool {
-    matches!(class, FLX | BITMAP | FONT | JPEG | BMP)
+    matches!(class, FLX | BITMAP | FONT | JPEG | BMP | LARGE_JPEG)
 }
 
 pub(super) fn header_size(class: u32) -> Option<usize> {
@@ -117,7 +120,7 @@ fn bitmap_size(bytes: &[u8]) -> Result<(usize, usize)> {
     }
 }
 
-fn jpeg_size(bytes: &[u8]) -> Result<(usize, usize)> {
+pub(crate) fn jpeg_size(bytes: &[u8]) -> Result<(usize, usize)> {
     fn big_word(r: &mut Reader<'_>) -> Result<usize> {
         Ok(u16::from_be_bytes(r.take(2)?.try_into().unwrap()) as usize)
     }
@@ -164,7 +167,7 @@ pub(super) fn metadata(class: u32, raw: &[u8]) -> Result<Option<LevelAsset>> {
         }
         BITMAP | FONT => dimensions(&mut Reader(raw))?,
         BMP => bitmap_size(raw)?,
-        JPEG => jpeg_size(raw)?,
+        JPEG | LARGE_JPEG => jpeg_size(raw)?,
         _ => return Ok(None),
     };
     ensure!(

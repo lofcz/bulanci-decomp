@@ -1,7 +1,7 @@
 use super::{Opacity, SpriteOptions};
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::eap::{
-    image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG},
+    image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG, LARGE_JPEG},
     Archive, Reader,
 };
 use std::sync::Arc;
@@ -262,7 +262,7 @@ impl Sprite {
         match class {
             FLX => decode_flx(raw, base),
             BITMAP | FONT => decode_bitmap(raw, base),
-            BMP | JPEG => {
+            BMP | JPEG | LARGE_JPEG => {
                 if class == BMP {
                     if let Ok(sprite) = decode_bmp(raw) {
                         return Ok(sprite);
@@ -275,7 +275,7 @@ impl Sprite {
                     w > 0 && h > 0 && u64::from(w) * u64::from(h) <= 16_777_216,
                     "invalid image dimensions"
                 );
-                let rgb = if class == JPEG {
+                let rgb = if class == JPEG || class == LARGE_JPEG {
                     super::jpeg::decode(raw)?
                 } else {
                     image::load_from_memory(raw)?.into_rgb8()
