@@ -147,6 +147,7 @@ impl EngineSimulation {
         if !p.is_bot() {
             p.weapon = Weapon::Pistol;
         }
+        self.remove_aim_target(victim);
         self.state.teleports.retain(|t| t.player_id != victim);
         self.state.events.push(GameEvent::Death {
             victim,

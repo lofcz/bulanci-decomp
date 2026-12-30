@@ -1,5 +1,18 @@
-use super::EngineSimulation;
-use crate::{MapObstacle, Weapon, DOWN, LEFT, RIGHT, UP};
+use super::{EngineSimulation, PLAYER_SLOTS};
+use crate::{BotState, MapObstacle, Weapon, DOWN, LEFT, RIGHT, UP};
+
+impl BotState {
+    fn leave_zone(&mut self, zone: usize, target: u8) {
+        if self.aim_zones[zone] & target == 0 {
+            return;
+        }
+        self.aim_zones[zone] &= !target;
+        if self.active_zone.take().is_some() {
+            self.target_dir = None;
+            self.fire_ms = None;
+        }
+    }
+}
 
 impl EngineSimulation {
     pub fn add_training_bots(&mut self) {
@@ -215,6 +228,17 @@ impl EngineSimulation {
         }
     }
 
+    pub(super) fn remove_aim_target(&mut self, id: u8) {
+        if id >= PLAYER_SLOTS as u8 {
+            return;
+        }
+        for actor in self.state.players.iter_mut().filter(|p| p.is_bot()) {
+            for zone in 0..actor.bot.aim_zones.len() {
+                actor.bot.leave_zone(zone, 1 << id);
+            }
+        }
+    }
+
     pub(super) fn refresh_aim_zones(&mut self, i: usize, order: [u8; 4]) {
         let visible = self.state.players[i].is_alive;
         let current = self.aim_zones(i);
@@ -229,15 +253,14 @@ impl EngineSimulation {
                 let bit = 1 << changed.ilog2();
                 changed ^= bit;
                 let bot = &mut self.state.players[i].bot;
-                bot.aim_zones[zone] ^= bit;
                 if current[zone] & bit == 0 {
-                    if bot.active_zone.take().is_some() {
-                        bot.target_dir = None;
-                        bot.fire_ms = None;
+                    bot.leave_zone(zone, bit);
+                } else {
+                    bot.aim_zones[zone] |= bit;
+                    if visible && bot.active_zone.is_none() {
+                        bot.active_zone = Some(dir);
+                        self.aim_at_zone(i, dir);
                     }
-                } else if visible && bot.active_zone.is_none() {
-                    bot.active_zone = Some(dir);
-                    self.aim_at_zone(i, dir);
                 }
             }
         }

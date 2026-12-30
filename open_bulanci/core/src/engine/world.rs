@@ -138,6 +138,7 @@ impl EngineSimulation {
 
     pub fn remove_player(&mut self, id: u8) {
         let release_shotgun = self.player(id).is_some_and(|p| p.holds_shotgun);
+        self.remove_aim_target(id);
         self.timers.remove_player(id);
         if let Some(keys) = self.bonus_keys.get_mut(id as usize) {
             *keys = Default::default();

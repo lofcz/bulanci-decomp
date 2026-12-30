@@ -168,6 +168,42 @@ fn death_limit_ranks_same_tick_eliminations_without_changing_lives() {
 }
 
 #[test]
+fn losing_a_target_frees_the_lane_before_another_player_teleports_in() {
+    for departure in [false, true] {
+        let mut sim = game(RoundMode::TimeLimit, 90);
+        sim.add_player(36, 2, 600, 100);
+        sim.tick_with_elapsed(&[], 20);
+        let aim = &sim.player(36).unwrap().bot;
+        assert_eq!(aim.active_zone, Some(LEFT));
+        assert_eq!(aim.aim_zones[LEFT as usize], 1);
+        assert_eq!(aim.fire_ms, Some(220));
+        if departure {
+            sim.remove_player(0);
+        } else {
+            assert!(sim.hit(0, 1, RIGHT));
+        }
+        let aim = &sim.player(36).unwrap().bot;
+        assert_eq!(aim.aim_zones[LEFT as usize], 0);
+        assert_eq!(aim.active_zone, None);
+        assert_eq!(aim.target_dir, None);
+        assert_eq!(aim.fire_ms, None);
+        assert!(sim.teleport(1, 260, 94, false));
+        sim.tick_with_elapsed(&[], 213);
+        let aim = &sim.player(36).unwrap().bot;
+        assert_eq!(aim.aim_zones[LEFT as usize], 2);
+        assert_eq!(aim.active_zone, Some(LEFT));
+        assert_eq!(aim.fire_ms, Some(433));
+        assert!(sim.state.bullets.is_empty());
+        sim.tick_with_elapsed(&[], 200);
+        assert_eq!(sim.state.bullets[0].owner_id, 36);
+        steps(&mut sim, 24);
+        assert!(!sim.player(1).unwrap().is_alive);
+        assert_eq!(sim.player(36).unwrap().kills_by_victim, [0, 1, 0, 0]);
+        sim.validate().unwrap();
+    }
+}
+
+#[test]
 fn dead_actor_blocks_briefly_and_respawns_when_the_animation_ends() {
     let mut sim = game(RoundMode::TimeLimit, 90);
     assert!(sim.hit(1, 0, DOWN));
