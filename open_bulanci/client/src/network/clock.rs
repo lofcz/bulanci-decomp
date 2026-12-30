@@ -1,6 +1,6 @@
 use super::{
-    AuthoritativeFrame, FrameInputs, InputFrame, Instant, VecDeque, INPUT_BACKUP_TICKS,
-    MAX_ADAPTIVE_DELAY, MAX_INPUT_LEAD, TICK_RATE,
+    AuthoritativeFrame, FrameInputs, InputFrame, Instant, VecDeque, MAX_ADAPTIVE_DELAY,
+    MAX_INPUT_LEAD, TICK_RATE,
 };
 
 const CLOCK_SAMPLES: usize = 16;
@@ -78,18 +78,20 @@ impl ServerClock {
 }
 
 pub(super) struct InputDeadlines {
-    lead: [u8; MAX_INPUT_LEAD as usize],
+    sent: [(u8, u8); MAX_INPUT_LEAD as usize],
     missed: u64,
     floor: u64,
+    margin: u64,
     relax_at: u64,
 }
 
 impl Default for InputDeadlines {
     fn default() -> Self {
         Self {
-            lead: [0; MAX_INPUT_LEAD as usize],
+            sent: [(0, 0); MAX_INPUT_LEAD as usize],
             missed: 0,
             floor: 0,
+            margin: 0,
             relax_at: 0,
         }
     }
@@ -97,7 +99,8 @@ impl Default for InputDeadlines {
 
 impl InputDeadlines {
     pub fn sent(&mut self, tick: u64, latest: u64) {
-        self.lead[(tick % MAX_INPUT_LEAD) as usize] = tick.saturating_sub(latest) as u8;
+        self.sent[(tick % MAX_INPUT_LEAD) as usize] =
+            (tick.saturating_sub(latest) as u8, self.margin as u8);
     }
 
     pub fn finish(&mut self, frame: &AuthoritativeFrame, pending: &mut Vec<InputFrame>) {
@@ -115,17 +118,21 @@ impl InputDeadlines {
         });
         if missed {
             self.missed += 1;
-            let lead = self.lead[(frame.tick % MAX_INPUT_LEAD) as usize];
-            self.floor = self.floor.max(u64::from(lead) + 1).min(MAX_ADAPTIVE_DELAY);
+            let (lead, margin) = self.sent[(frame.tick % MAX_INPUT_LEAD) as usize];
+            if u64::from(lead) < MAX_ADAPTIVE_DELAY {
+                self.floor = self.floor.max(u64::from(lead) + 1);
+                self.margin = self.margin.max(u64::from(margin) + 1).min(self.floor);
+            }
             self.relax_at = frame.tick.saturating_add(TICK_RATE);
         } else if active && self.floor > 0 && frame.tick >= self.relax_at {
             self.floor -= 1;
+            self.margin = self.margin.saturating_sub(1);
             self.relax_at = frame.tick.saturating_add(TICK_RATE);
         }
     }
 
     pub fn protect(&self, lead: u64) -> u64 {
-        lead.max(self.floor.min(lead + INPUT_BACKUP_TICKS))
+        lead.max(self.floor.min(lead + self.margin))
             .min(MAX_ADAPTIVE_DELAY)
     }
 
@@ -139,6 +146,7 @@ mod tests {
     use super::*;
     use crate::network::{
         receive, split_guest, Latency, Message, Packet, Predictor, DATAGRAM_LIMIT,
+        INPUT_BACKUP_TICKS,
     };
     use bulanci_core::lockstep::Command;
     use std::time::Duration;
@@ -299,6 +307,122 @@ mod tests {
         }
         assert!(clock.phase.abs() < 1.0);
         assert_eq!(clock.interpolation_delay(), 1);
+    }
+
+    #[test]
+    fn recurring_uplink_queues_between_probes_stop_losing_split_controls() {
+        let (mut host, mut guest, _socket) = split_guest(2);
+        let mut peer = Predictor::new(host.snapshot()).unwrap();
+        host.schedule(1, Command::Start).unwrap();
+        let delay = host.config().input_delay;
+        let period = TICK_RATE / 4;
+        let start = Instant::now();
+        let mut probes = Probes::default();
+        probes.poll(&mut guest.latency, start, 33);
+        let mut uplink = VecDeque::<(u64, InputFrame)>::new();
+        let mut taps = Vec::new();
+        for wall in 1..=13 * period {
+            let now = start + Duration::from_secs_f64(wall as f64 / TICK_RATE as f64);
+            probes.poll(&mut guest.latency, now, 33);
+            while uplink.front().is_some_and(|(due, _)| *due <= wall) {
+                let (_, input) = uplink.pop_front().unwrap();
+                host.submit(input).unwrap();
+            }
+            host.advance().unwrap();
+            let phase = wall % period;
+            if phase != 12 {
+                for tick in guest.through + 1..wall {
+                    let frame = host.frame(tick).unwrap().clone();
+                    guest
+                        .handle(Message::Frame(frame.clone()), now, &mut Vec::new())
+                        .unwrap();
+                    peer.receive(frame).unwrap();
+                }
+            }
+            guest.clock.observe(now, guest.high_water, guest.through);
+            if wall == 1 {
+                continue;
+            }
+            let tap = phase == 1;
+            let Some(tick) = guest.next_input_tick(peer.tick(), delay) else {
+                assert!(!tap);
+                continue;
+            };
+            if tap && wall > 9 * period {
+                taps.push(tick);
+            }
+            let queued = guest.inputs.len();
+            for player in 1..=2 {
+                let input = InputFrame {
+                    player,
+                    tick,
+                    inputs: FrameInputs {
+                        shoot: player == 1 && tap,
+                        right: player == 2,
+                        ..Default::default()
+                    },
+                };
+                guest
+                    .queue_predicted(&mut peer, input, &mut Vec::new())
+                    .unwrap();
+            }
+            let arrival = if wall > period && (1..=8).contains(&phase) {
+                wall + 10 - phase
+            } else {
+                wall + 1
+            };
+            uplink.extend(guest.inputs[queued..].iter().cloned().map(|f| (arrival, f)));
+            peer.advance_to(tick).unwrap();
+        }
+        for (_, input) in uplink {
+            host.submit(input).unwrap();
+        }
+        while host.tick() < peer.tick() {
+            host.advance().unwrap();
+        }
+        for frame in host.frames_since(peer.confirmed_tick()) {
+            peer.receive(frame.clone()).unwrap();
+        }
+        assert_eq!(guest.latency.worst_rtt_ms(), 33);
+        assert!(guest.missed_input_deadlines() > 0);
+        assert_eq!(taps.len(), 4);
+        for frame in host.frames_since(taps[0] - 1) {
+            assert_eq!(frame.inputs[1].inputs.shoot, taps.contains(&frame.tick));
+            assert!(frame.inputs[2].inputs.right);
+        }
+        assert_eq!(peer.hash(), host.hash());
+    }
+
+    #[test]
+    fn one_late_batch_on_the_old_route_only_raises_the_new_margin_once() {
+        for (first, margin) in [(81, 1), (MAX_ADAPTIVE_DELAY, 0)] {
+            let (mut host, mut guest, _socket) = split_guest(1);
+            let now = Instant::now();
+            let delay = host.config().input_delay;
+            host.schedule(1, Command::Start).unwrap();
+            for tick in first..first + 8 {
+                let input = InputFrame {
+                    player: 1,
+                    tick,
+                    inputs: FrameInputs {
+                        right: true,
+                        ..Default::default()
+                    },
+                };
+                guest.queue_input(input, &mut Vec::new()).unwrap();
+            }
+            for _ in 0..first + 8 {
+                guest
+                    .handle(
+                        Message::Frame(host.advance().unwrap()),
+                        now,
+                        &mut Vec::new(),
+                    )
+                    .unwrap();
+            }
+            assert_eq!(guest.missed_input_deadlines(), 8);
+            assert_eq!(guest.input_lead(delay), u64::from(delay) + margin);
+        }
     }
 
     #[test]
