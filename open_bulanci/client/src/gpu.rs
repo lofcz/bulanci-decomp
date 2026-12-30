@@ -118,10 +118,64 @@ struct Layer {
     background: Option<Bounds>,
 }
 
+const GRID_SIZE: usize = 10;
+const TILE_WIDTH: u32 = WIDTH.div_ceil(GRID_SIZE as u32);
+const TILE_HEIGHT: u32 = HEIGHT.div_ceil(GRID_SIZE as u32);
+
+type Tile = Vec<(Bounds, usize)>;
+
+#[derive(Default)]
+struct LayerGrid {
+    tiles: [[Tile; GRID_SIZE]; GRID_SIZE],
+    deepest: usize,
+}
+
+impl LayerGrid {
+    fn clear(&mut self) {
+        if self.deepest != 0 {
+            for tile in self.tiles.iter_mut().flatten() {
+                tile.clear();
+            }
+            self.deepest = 0;
+        }
+    }
+
+    fn place(&mut self, area: Bounds, blend: bool) -> usize {
+        if !blend && self.deepest == 0 {
+            return 0;
+        }
+        let rows = (area.top / TILE_HEIGHT) as usize..area.bottom.div_ceil(TILE_HEIGHT) as usize;
+        let columns = (area.left / TILE_WIDTH) as usize..area.right.div_ceil(TILE_WIDTH) as usize;
+        let mut depth = 0;
+        'search: for row in &self.tiles[rows.clone()] {
+            for tile in &row[columns.clone()] {
+                for &(rect, layer) in tile.iter().rev() {
+                    if layer > depth && rect.overlaps(area) {
+                        depth = layer;
+                        if depth == self.deepest {
+                            break 'search;
+                        }
+                    }
+                }
+            }
+        }
+        depth += usize::from(blend);
+        if depth > 0 {
+            self.deepest = self.deepest.max(depth);
+            for row in &mut self.tiles[rows] {
+                for tile in &mut row[columns.clone()] {
+                    tile.push((area, depth));
+                }
+            }
+        }
+        depth
+    }
+}
+
 #[derive(Default)]
 struct DrawPlan {
     layers: Vec<Layer>,
-    writes: Vec<(Bounds, usize)>,
+    writes: LayerGrid,
 }
 
 impl DrawPlan {
@@ -156,17 +210,7 @@ impl DrawPlan {
             for (index, area) in visible {
                 let quad = &canvas.quads[index as usize];
                 let blend = masked || quad.tint.a < 255;
-                let prior = self
-                    .writes
-                    .iter()
-                    .filter(|(rect, _)| rect.overlaps(area))
-                    .map(|&(_, depth)| depth)
-                    .max()
-                    .unwrap_or(0);
-                let depth = prior + usize::from(blend);
-                if depth > 0 {
-                    self.writes.push((area, depth));
-                }
+                let depth = self.writes.place(area, blend);
                 if self.layers.len() <= depth {
                     self.layers.push(Layer::default());
                 }
@@ -584,6 +628,37 @@ mod scenarios;
 mod tests {
     use super::*;
     use crate::gfx::Color;
+
+    #[test]
+    fn tile_boundaries_preserve_exact_blend_dependencies() {
+        let mut grid = LayerGrid::default();
+        for cell in [TILE_WIDTH, TILE_HEIGHT, WIDTH - 1, HEIGHT - 1] {
+            grid.clear();
+            let mut writes: Vec<(Bounds, usize)> = Vec::new();
+            for y in (0..HEIGHT).step_by(cell as usize) {
+                for x in (0..WIDTH).step_by(cell as usize) {
+                    for (inset, blend) in [(0, false), (1, true), (2, true), (1, false), (0, true)]
+                    {
+                        let area = Bounds {
+                            left: x.saturating_sub(inset),
+                            top: y.saturating_sub(inset),
+                            right: (x + cell).min(WIDTH),
+                            bottom: (y + cell).min(HEIGHT),
+                        };
+                        let dependency = writes
+                            .iter()
+                            .filter(|(rect, _)| rect.overlaps(area))
+                            .map(|&(_, depth)| depth)
+                            .max()
+                            .unwrap_or(0);
+                        let depth = dependency + usize::from(blend);
+                        assert_eq!(grid.place(area, blend), depth);
+                        writes.push((area, depth));
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     #[ignore = "requires a wgpu adapter"]
