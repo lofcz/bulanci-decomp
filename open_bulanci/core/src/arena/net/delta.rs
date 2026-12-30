@@ -73,6 +73,10 @@ impl<'a> Public<'a> {
     }
 }
 
+pub(super) fn redact(player: &Actor) -> Actor {
+    Public::of(player).hide(player.id)
+}
+
 struct Writer(Vec<u8>);
 
 impl Writer {

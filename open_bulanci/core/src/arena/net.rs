@@ -24,6 +24,30 @@ const EVENT_HISTORY: u32 = HZ / 2;
 const MAX_LEAD: u8 = HZ as u8;
 const _: () = assert!(HISTORY <= u8::MAX as u32);
 
+pub fn perspective(frame: &Frame, seat: u8) -> (Frame, Vec<Sound>) {
+    let sample = Sample::new(frame.clone());
+    let scope = sample.scope(Some(seat));
+    let mut state = scope.state();
+    state.players = frame
+        .players
+        .iter()
+        .map(|p| {
+            if scope.mask & interest::bit(p.id) == 0 {
+                delta::redact(p)
+            } else {
+                p.clone()
+            }
+        })
+        .collect();
+    let mut events = Vec::new();
+    let mut sounds = Vec::new();
+    scope.events(&mut events, &mut sounds);
+    state
+        .events
+        .extend(events.into_iter().map(|(_, event)| event));
+    (state, sounds)
+}
+
 #[derive(Default)]
 pub struct Replicator {
     frames: VecDeque<Sample>,

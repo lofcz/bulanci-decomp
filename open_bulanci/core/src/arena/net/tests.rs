@@ -74,6 +74,9 @@ fn overhead_fire_is_a_sound_only_and_hidden_motion_does_not_change_the_packet() 
     let mut client = Client::new(Some(0));
     exchange(&host, &mut Peer::new(Some(0)), &mut client)?;
     let seen = client.latest().unwrap();
+    let (listen, cues) = perspective(&frame, 0);
+    assert_eq!(&listen, seen);
+    assert_eq!(cues, client.sounds());
     assert_eq!(seen.players[0], frame.players[0]);
     assert_eq!(seen.players[2], frame.players[2]);
     assert!(!seen.players[1].visible);
