@@ -77,14 +77,16 @@ impl Observer {
             }
             return true;
         }
+        if self.browsing() {
+            self.event_press(x, y);
+            return true;
+        }
         if self.panel == Panel::Tactics {
             return self.tap_map(x, y);
         }
         if self.panel == Panel::Scores {
             if let Some(frame) = self.frame() {
-                if SCORE_X.contains(&x)
-                    && (FIRST_ROW..FIRST_ROW + ROW * ROWS as i32).contains(&y)
-                {
+                if SCORE_X.contains(&x) && (FIRST_ROW..FIRST_ROW + ROW * ROWS as i32).contains(&y) {
                     let offset =
                         self.page.min(pages(frame) - 1) * ROWS + ((y - FIRST_ROW) / ROW) as usize;
                     if let Some(actor) = ranking(frame)
@@ -111,6 +113,7 @@ impl Observer {
                 12..=134 => return self.key(KeyM, true),
                 135..=180 => return self.key(Minus, true),
                 181..=223 => return self.key(Equal, true),
+                230..=323 => return self.key(KeyB, true),
                 _ => (),
             }
         }
@@ -137,6 +140,7 @@ impl Observer {
             ),
             Panel::Help => d.help(self.recording.is_some()),
             Panel::Tactics => self.draw_map(&mut d, frame),
+            Panel::Events => self.draw_events(&mut d),
             Panel::None => {
                 if self.director.view() == View::Overview {
                     d.markers(self, frame);
@@ -150,6 +154,8 @@ impl Observer {
                     d.fill(left + 13, 70, 14, 2, WHITE);
                 }
                 d.fill(203, 64, 2, 14, WHITE);
+                d.panel(230, 52, 94, 38, GLASS);
+                d.center(277, 71, "B   Events", AQUA);
             }
         }
     }
@@ -366,7 +372,7 @@ impl Deck<'_> {
             let ammo = p.ammo[p.weapon as usize];
             self.center(330, 518, &ammo.to_string(), WHITE);
         } else {
-            self.text(26, 496, &self.fit(f.map().name, 241), WHITE);
+            self.text(26, 496, &self.fit(&f.map().name, 241), WHITE);
             self.text(26, 518, "Q / E   Follow players", PALE);
             self.center(306, 507, &format!("{:.2}x", o.camera().zoom), GOLD);
         }
@@ -404,6 +410,7 @@ impl Deck<'_> {
             ("4   5", "Free camera, macro shot"),
             ("Q / E   or click", "Previous or next player"),
             ("G", "Track grenade or return"),
+            ("B   /   P", "Browse events, filter by player"),
             ("M   or tap Map", "Tactical map, wheel for floors"),
             ("W A S D   or drag", "Pan the camera"),
             ("Z / X", "Rotate"),
@@ -423,7 +430,7 @@ impl Deck<'_> {
         .into_iter()
         .enumerate()
         {
-            let y = 148 + i as i32 * 24;
+            let y = 146 + i as i32 * 23;
             self.text(182, y, keys, AQUA);
             self.text(353, y, action, WHITE);
         }

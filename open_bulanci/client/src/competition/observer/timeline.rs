@@ -182,6 +182,15 @@ impl Timeline {
         &self.tape().cues
     }
 
+    pub fn history(&self, start: u32, end: u32) -> impl Iterator<Item = &Frame> {
+        let frames = &self.tape().frames;
+        let first = frames.partition_point(|s| s.frame.tick < start);
+        frames
+            .range(first..)
+            .take_while(move |s| s.frame.tick <= end)
+            .map(|s| &s.frame)
+    }
+
     pub fn bounds(&self) -> (u64, u64) {
         self.tape().bounds()
     }

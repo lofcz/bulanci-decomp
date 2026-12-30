@@ -1,3 +1,4 @@
+mod browser;
 mod dashboard;
 mod director;
 mod recording;
@@ -31,6 +32,7 @@ enum Panel {
     Scores,
     Tactics,
     Help,
+    Events,
 }
 
 #[derive(Default)]
@@ -45,6 +47,7 @@ pub(super) struct Observer {
     delay: u32,
     recording: Option<recording::Recording>,
     highlights: recording::Highlights,
+    browser: browser::Browser,
 }
 
 impl Observer {
@@ -129,6 +132,7 @@ impl Observer {
             self.director.resume();
         }
         self.director.update(&self.timeline, dt);
+        self.refresh_events();
     }
 
     pub fn draw(&self, canvas: &mut Canvas, font: &Font) {
@@ -190,6 +194,9 @@ impl Observer {
         if !pressed {
             return false;
         }
+        if self.browsing() && self.event_key(key) {
+            return true;
+        }
         if self.recording_key(key) {
             return true;
         }
@@ -217,6 +224,7 @@ impl Observer {
                 self.timeline.speed(if key == BracketLeft { -1 } else { 1 })
             }
             KeyM => self.toggle_map(),
+            KeyB => self.events_panel(),
             ArrowUp | ArrowDown if self.panel == Panel::Tactics => {
                 self.change_level(key == ArrowUp)
             }
@@ -258,7 +266,10 @@ impl Observer {
         if !lines.is_finite() || lines == 0. {
             return;
         }
-        if self.panel == Panel::Scores {
+        if self.browsing() {
+            let rows = lines.abs().round().clamp(1., 7.) as isize;
+            self.browser.scroll(if lines > 0. { -rows } else { rows });
+        } else if self.panel == Panel::Scores {
             self.turn_page(lines > 0.);
         } else if self.panel == Panel::Tactics {
             self.change_level(lines > 0.);
@@ -278,6 +289,10 @@ impl Observer {
     }
 
     pub fn drag(&mut self, x: i32, y: i32) {
+        if self.browsing() && self.drag.is_none() {
+            self.browser.motion(x, y);
+            return;
+        }
         match self.drag {
             Some(Drag::Timeline) => self.scrub(x),
             Some(Drag::World(px, py)) => {
@@ -289,6 +304,7 @@ impl Observer {
     }
 
     pub fn release(&mut self) {
+        self.browser.cancel();
         self.drag = None;
     }
 }

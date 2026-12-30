@@ -336,13 +336,15 @@ impl Feed {
                 }
                 if input.pointer_moved && input.left_down {
                     director.drag(input.mouse.0 as i32, input.mouse.1 as i32);
+                } else if input.pointer_moved && input.inside {
+                    director.hover(input.mouse.0 as i32, input.mouse.1 as i32);
                 }
             }
-            if input.left_released
-                || input.focus_lost
-                || !input.left_down
-                || input.pointer_cancelled
-            {
+            if input.pointer_cancelled || input.focus_lost {
+                director.release();
+            } else if input.left_released {
+                director.release_at(input.mouse.0 as i32, input.mouse.1 as i32);
+            } else if !input.left_down {
                 director.release();
             }
             for key in [KeyW, KeyA, KeyS, KeyD, KeyZ, KeyX] {
@@ -698,6 +700,19 @@ impl Play {
         }
         if (paused || self.menu.is_some()) && !self.online() {
             return Ok(false);
+        }
+        if let Source::Replay(archive) = &mut self.source {
+            if self.seek.is_none() && archive.indexed_tick() < archive.duration() {
+                let started = web_time::Instant::now();
+                let budget =
+                    Duration::from_millis(if self.feed.director.browsing() { 3 } else { 1 });
+                while let Some(frame) = archive.index_next()? {
+                    self.feed.director.scan(frame);
+                    if started.elapsed() >= budget {
+                        break;
+                    }
+                }
+            }
         }
         if self.seek_recording(media)? {
             return Ok(false);

@@ -825,3 +825,69 @@ fn overhead_cutaway_uses_the_selected_deck_or_the_visible_player_until_panning()
     frame.players[1].visible = false;
     assert_eq!(o.director.cutaway(&frame), None);
 }
+
+#[test]
+fn browser_keeps_simultaneous_events_and_seeks_to_future_recorded_rounds() {
+    use bulanci_core::arena::rules::ObjectiveEvent;
+    let mut observer = Observer::default();
+    let mut f = match_frame(5);
+    f.mode = Mode::Competitive;
+    observer.set_recording(120 * HZ);
+    observer.push(&f);
+    f.tick = 42 * HZ;
+    f.round = 2;
+    f.events = vec![
+        elimination(1, 2),
+        elimination(3, 4),
+        Event::Objective(ObjectiveEvent::Planted { player: 1, site: 0 }),
+    ];
+    observer.scan(&f);
+    observer.scan(&f);
+    f.tick = 61 * HZ;
+    f.events = vec![Event::Objective(ObjectiveEvent::RoundStarted { round: 3 })];
+    observer.scan(&f);
+    assert_eq!(tick(&observer), 0);
+    observer.click(276, 71);
+    assert!(observer.browsing());
+    observer.key(ArrowRight, true);
+    observer.key(End, true);
+    observer.key(Enter, true);
+    assert!(!observer.browsing());
+    assert_eq!(observer.take_seek(), Some(43 * HZ));
+    assert_eq!(observer.highlights.pending.unwrap().1.subject, 3);
+    observer.key(KeyB, true);
+    observer.click(395, 158);
+    observer.key(Enter, true);
+    assert_eq!(observer.take_seek(), Some(62 * HZ));
+    assert!(matches!(
+        observer.highlights.pending.unwrap().1.event,
+        Event::Objective(ObjectiveEvent::RoundStarted { round: 3 })
+    ));
+}
+
+#[test]
+fn browser_commits_the_same_touch_row_only_and_preserves_filters_by_player() {
+    let mut observer = Observer::default();
+    let mut f = match_frame(5);
+    for i in 1..=16 {
+        f.tick = i * HZ;
+        f.events = vec![elimination(if i == 1 { 3 } else { 0 }, 1)];
+        observer.push(&f);
+    }
+    observer.key(KeyB, true);
+    observer.key(Home, true);
+    observer.click(251, 218);
+    observer.drag(250, 398);
+    observer.release_at(250, 218);
+    assert!(observer.browsing());
+    assert!(!observer.reviewing());
+    observer.key(KeyP, true);
+    observer.key(End, true);
+    observer.key(Enter, true);
+    observer.click(515, 219);
+    observer.release_at(515, 219);
+    let highlighted = observer.timeline.highlight().unwrap();
+    assert_eq!(highlighted.subject, 3);
+    assert_eq!(highlighted.tick, u64::from(HZ));
+    assert!(!observer.browsing());
+}

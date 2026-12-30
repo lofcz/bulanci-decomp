@@ -99,6 +99,46 @@ pub(crate) struct Cue {
     pub(crate) event: Event,
 }
 
+pub(crate) fn objective_text(event: ObjectiveEvent) -> String {
+    use bulanci_core::arena::rules::EndReason;
+    use ObjectiveEvent::*;
+    let site = |id: u8| if id == 0 { "A" } else { "B" };
+    match event {
+        FlagTaken { .. } => "took the flag".into(),
+        FlagDropped { .. } => "dropped the flag".into(),
+        FlagReturned { team } => {
+            format!("{} flag returned", if team == 0 { "Blue" } else { "Red" })
+        }
+        Captured { .. } => "captured the flag".into(),
+        BombTaken { .. } => "picked up the bomb".into(),
+        BombDropped { .. } => "dropped the bomb".into(),
+        Planted { site: id, .. } => format!("planted at {}", site(id)),
+        Defused { .. } => "defused the bomb".into(),
+        Detonated { site: id } => format!("Bomb exploded at {}", site(id)),
+        ZoneClosed { stage } => format!("Zone {stage} closed"),
+        RoundStarted { round } => format!("Round {round} started"),
+        RoundEnded { winner, reason } => {
+            let result = match winner {
+                Some(0) => "Blue wins",
+                Some(1) => "Red wins",
+                _ => "Round over",
+            };
+            let how = match reason {
+                EndReason::Eliminated => "Elimination",
+                EndReason::Time => "Time expired",
+                EndReason::Captures => "Capture limit",
+                EndReason::Kills => "Score limit",
+                EndReason::Detonated => "Detonation",
+                EndReason::Defused => "Defusal",
+                EndReason::Forfeit => "Forfeit",
+                EndReason::Draw => "Draw",
+            };
+            format!("{result}   /   {how}")
+        }
+        _ => String::new(),
+    }
+}
+
 pub(crate) fn cues(frame: &Frame) -> impl Iterator<Item = Cue> + '_ {
     use ObjectiveEvent::*;
     frame.events.iter().filter_map(|&event| {
@@ -229,7 +269,6 @@ impl Deck<'_> {
     }
 
     pub(crate) fn message(&self, cue: &Cue, frame: &Frame) -> String {
-        use ObjectiveEvent::*;
         let name = |id| {
             frame
                 .player(id)
@@ -257,15 +296,12 @@ impl Deck<'_> {
                 )
             }
             Event::Objective(event) => {
-                let verb = match event {
-                    Captured { .. } => "captured a flag",
-                    FlagTaken { .. } => "took a flag",
-                    BombTaken { .. } => "picked up the bomb",
-                    Planted { .. } => "planted the bomb",
-                    Defused { .. } => "defused the bomb",
-                    _ => "",
-                };
-                format!("{}   {verb}", name(cue.subject))
+                let label = objective_text(event);
+                if cue.subject == bulanci_core::arena::SOLO {
+                    label
+                } else {
+                    format!("{}   {label}", name(cue.subject))
+                }
             }
             _ => String::new(),
         }

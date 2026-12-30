@@ -45,6 +45,7 @@ impl Observer {
         let Some(tape) = self.recording else {
             return;
         };
+        self.browser.index(frame);
         let Some(cue) = cues(frame).max_by_key(|cue| cue.other.is_none()) else {
             return;
         };
@@ -70,8 +71,9 @@ impl Observer {
     }
 
     pub fn set_recording(&mut self, total: u32) {
-        if self.recording.is_some_and(|tape| tape.total != total) {
+        if self.recording.is_none_or(|tape| tape.total != total) {
             self.highlights = Highlights::default();
+            self.browser = Default::default();
         }
         self.recording
             .get_or_insert(Recording {
