@@ -1,10 +1,15 @@
+#[cfg(not(target_arch = "wasm32"))]
+mod catalog;
+
 use crate::arena::RetailAssets;
 use crate::options::Options;
 use anyhow::{ensure, Context, Result};
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime, LevelSource, STOCK_LEVELS};
 use bulanci_core::lockstep::MatchConfig;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 const CZECH: i32 = 1;
 #[derive(Default)]
@@ -15,6 +20,7 @@ pub struct MapLibrary {
     pub custom: Option<u32>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn game_file(data: &Path) -> PathBuf {
     if !data.is_dir() {
         return data.to_owned();
@@ -27,6 +33,7 @@ fn game_file(data: &Path) -> PathBuf {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn find_game(options: &Options) -> Option<PathBuf> {
     if let Some(data) = &options.data {
         return Some(game_file(data));
@@ -45,7 +52,10 @@ pub fn find_game(options: &Options) -> Option<PathBuf> {
 }
 
 impl MapLibrary {
-    pub fn load(options: &Options, game: Option<&Path>) -> Result<(Self, Vec<LevelDescriptor>)> {
+    pub fn load(
+        options: &Options,
+        game: Option<&std::path::Path>,
+    ) -> Result<(Self, Vec<LevelDescriptor>)> {
         let mut catalog = LevelRuntime::catalog(CZECH)?;
         let mut maps = Self::default();
         #[cfg(target_arch = "wasm32")]
@@ -59,8 +69,40 @@ impl MapLibrary {
                 catalog.push(LevelRuntime::describe(&source, CZECH)?);
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        maps.scan(options, game, &mut catalog)?;
+        #[cfg(target_arch = "wasm32")]
+        let _ = game;
+        catalog[STOCK_LEVELS.len()..].sort_by_cached_key(|d| d.title.to_lowercase());
+        Ok((maps, catalog))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn scan(
+        &mut self,
+        options: &Options,
+        game: Option<&Path>,
+        catalog: &mut Vec<LevelDescriptor>,
+    ) -> Result<()> {
         if let Some(path) = options.map_path() {
-            maps.custom = Some(maps.register(path, &mut catalog)?);
+            let descriptor = catalog::describe(&path)?;
+            self.custom = Some(descriptor.key);
+            self.paths.insert(descriptor.key, path);
+            catalog.push(descriptor);
+        }
+        let stock = options
+            .level
+            .as_deref()
+            .and_then(|v| v.parse::<u32>().ok())
+            .is_some_and(|id| {
+                (1..=STOCK_LEVELS.len() as u32).contains(&id) || STOCK_LEVELS.contains(&id)
+            });
+        if options.headless
+            && options.maps.is_none()
+            && (self.custom.is_some()
+                || (stock && options.join.is_none() && options.replay.is_none()))
+        {
+            return Ok(());
         }
         let mut dirs = Vec::new();
         if let Some(path) = options.maps.clone() {
@@ -73,6 +115,10 @@ impl MapLibrary {
             dirs.push(dir.to_owned());
         }
         let mut files = Vec::new();
+        let dirs: std::collections::BTreeSet<_> = dirs
+            .into_iter()
+            .filter_map(|dir| dir.canonicalize().ok())
+            .collect();
         for dir in dirs {
             if let Ok(entries) = std::fs::read_dir(dir) {
                 for entry in entries.flatten() {
@@ -88,27 +134,15 @@ impl MapLibrary {
         }
         files.sort();
         files.dedup();
-        for path in files {
-            if let Err(e) = maps.register(path, &mut catalog) {
-                eprintln!("Skipped map {e:#}");
+        for (path, descriptor) in catalog::installed(files) {
+            if let std::collections::btree_map::Entry::Vacant(slot) =
+                self.paths.entry(descriptor.key)
+            {
+                slot.insert(path);
+                catalog.push(descriptor);
             }
         }
-        catalog[STOCK_LEVELS.len()..].sort_by_cached_key(|d| d.title.to_lowercase());
-        Ok((maps, catalog))
-    }
-
-    fn register(&mut self, path: PathBuf, catalog: &mut Vec<LevelDescriptor>) -> Result<u32> {
-        let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-        let source =
-            LevelSource::from_eap(&bytes).with_context(|| format!("loading {}", path.display()))?;
-        let key = source.map_key();
-        if let std::collections::btree_map::Entry::Vacant(slot) = self.paths.entry(key) {
-            let descriptor = LevelRuntime::describe(&source, CZECH)
-                .with_context(|| format!("describing {}", path.display()))?;
-            slot.insert(path);
-            catalog.push(descriptor);
-        }
-        Ok(key)
+        Ok(())
     }
 
     pub fn open(&self, key: u32) -> Result<(LevelSource, Option<RetailAssets>)> {
