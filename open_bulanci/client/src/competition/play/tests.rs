@@ -31,6 +31,52 @@ fn advance(play: &mut Play, input: &Input, ms: u64) -> Result<bool> {
 }
 
 #[test]
+fn scoped_shots_and_burst_recovery_replay_across_multi_tick_inputs() -> Result<()> {
+    use bulanci_core::arena::{combat, Event, Weapon};
+    let mut play = session(None)?;
+    let mut burst = tap(521., 306.);
+    burst.inside = true;
+    burst.pressed.push(Digit3);
+    advance(&mut play, &burst, 200)?;
+    burst.pressed.clear();
+    advance(&mut play, &burst, 200)?;
+    let mut rifle = tap(521., 306.);
+    rifle.inside = true;
+    rifle.pressed.push(Digit7);
+    rifle.right_pressed_at = rifle.pressed_at;
+    advance(&mut play, &rifle, 200)?;
+    let result = play.source.frame().unwrap().clone();
+    assert!(play.feed.controls.scoped);
+    let mut recording = IndexedPlayback::new(play.finish()?.unwrap())?;
+    let mut shots = Vec::new();
+    let mut scoped = false;
+    while recording.frame().tick < recording.duration() {
+        let frame = recording.advance()?;
+        let actor = &frame.players[0];
+        let cone = combat::accuracy(frame, actor);
+        if actor.weapon == Weapon::Sniper {
+            assert_eq!(cone, combat::Accuracy::default());
+        }
+        for event in &frame.events {
+            if let Event::Shot {
+                player: 0, weapon, ..
+            } = *event
+            {
+                match weapon {
+                    Weapon::MachineGun => shots.push(cone.recoil),
+                    Weapon::Sniper => scoped = true,
+                    _ => {}
+                }
+            }
+        }
+    }
+    assert!(shots.len() >= 2 && shots[0] != shots[1]);
+    assert!(scoped);
+    assert_eq!(recording.frame(), &result);
+    Ok(())
+}
+
+#[test]
 fn offline_menu_freezes_ticks_and_consumes_resume_click() -> Result<()> {
     let mut play = session(None)?;
     advance(&mut play, &key(KeyD), 100)?;
