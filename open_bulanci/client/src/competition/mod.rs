@@ -1,6 +1,8 @@
 mod connection;
 mod controls;
 mod discovery;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+mod editor;
 mod effects;
 mod hud;
 mod launcher;
@@ -28,6 +30,10 @@ pub(crate) const SAVED_GAME: &str = "LastArena";
 
 pub(crate) struct Competition {
     lobby: Lobby,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    editor: Option<editor::Editor>,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    editor_direct: bool,
     current: Option<Play>,
     last: Option<Tape>,
     cast: Cast,
@@ -77,7 +83,26 @@ impl Competition {
         };
         let mut lobby = Lobby::default();
         lobby.last_replay = last.is_some();
+        lobby.configure(options)?;
         Ok(Self {
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            editor_direct: options.editor.is_some(),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            editor: options
+                .editor
+                .as_deref()
+                .map(|path| {
+                    editor::Editor::open(
+                        path,
+                        options
+                            .level
+                            .as_deref()
+                            .map(bulanci_core::arena::map_id)
+                            .transpose()?
+                            .unwrap_or(0),
+                    )
+                })
+                .transpose()?,
             current,
             cast,
             last,
@@ -97,6 +122,10 @@ impl Competition {
         if let Some(game) = &self.current {
             game.draw(canvas, &font, &self.cast);
         } else {
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            if let Some(editor) = &self.editor {
+                return editor.draw(canvas, &font);
+            }
             self.lobby.draw(canvas, &font);
         }
     }
@@ -164,6 +193,8 @@ impl Competition {
     fn start(&self, action: Action, media: Media<'_>) -> Result<Play> {
         let (source, name) = match action {
             Action::Back => unreachable!(),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            Action::EditMap(_) => unreachable!(),
             Action::Start {
                 settings,
                 name,
@@ -198,6 +229,35 @@ impl Competition {
         input: &Input,
         dt: Duration,
     ) -> Result<bool> {
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        if self.current.is_none() {
+            if let Some(editor) = &mut self.editor {
+                match editor.update(input, dt) {
+                    editor::Action::Play(settings, level) => {
+                        use bulanci_core::arena::{Match, Pilot};
+                        let mut game = Match::playtest(settings, level)?;
+                        let name = "Playtest";
+                        game.assign(Pilot::human(0, name))?;
+                        self.current = Some(Play::new(
+                            Source::Local(game),
+                            name.to_owned(),
+                            media,
+                            None,
+                            None,
+                        )?);
+                    }
+                    editor::Action::Exit => {
+                        if self.editor_direct {
+                            self.direct = true;
+                            return Ok(true);
+                        }
+                        self.editor = None;
+                    }
+                    editor::Action::None => {}
+                }
+                return Ok(false);
+            }
+        }
         if let Some(game) = &mut self.current {
             match game.update(media, input, dt, self.limit) {
                 Ok(false) => {
@@ -212,6 +272,14 @@ impl Competition {
         } else if let Some(action) = self.lobby.update(input, dt) {
             if matches!(action, Action::Back) {
                 return Ok(true);
+            }
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            if let Action::EditMap(id) = action {
+                match editor::Editor::open(std::path::Path::new(""), id) {
+                    Ok(editor) => self.editor = Some(editor),
+                    Err(err) => self.lobby.error = Some(err.to_string()),
+                }
+                return Ok(false);
             }
             match self.start(action, media) {
                 Ok(game) => {

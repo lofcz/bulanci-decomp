@@ -74,9 +74,14 @@ impl Target {
             Economy => Area::new(436, 446, 156, 44),
             Broadcast => Area::new(604, 512, 156, 50),
             Map(id) => {
-                let step = 378 / i32::from(MAP_COUNT);
-                Area::new(24 + step * i32::from(id), 440, step - 6, 64)
+                let col = i32::from(id % 5);
+                let row = i32::from(id % MAPS_PER_PAGE) / 5;
+                Area::new(24 + 75 * col, 422 + 49 * row, 72, 46)
             }
+            MapPage(dir) => Area::new(if dir < 0 { 304 } else { 352 }, 371, 44, 44),
+            Skill => Area::new(24, 298, 173, 40),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            EditMap => Area::new(338, 534, 64, 44),
             Back => Area::new(24, 534, 110, 44),
             Replay => Area::new(146, 534, 184, 44),
             #[cfg(target_os = "android")]
@@ -111,6 +116,8 @@ impl Lobby {
             Target::Edit(Field::Room) => self.route.manual(),
             Target::Edit(Field::Address) => self.route != Route::Local,
             Target::Edit(Field::Name) => true,
+            Target::MapPage(_) => self.route.setup() && Level::count() > MAPS_PER_PAGE,
+            Target::Skill => self.route.setup(),
             Target::Economy => self.route.setup() && self.settings().mode == Mode::Competitive,
             Target::Edit(Field::Players) | Target::Step(Field::Players, _) => {
                 self.route.setup() && self.settings().mode != Mode::Competitive
@@ -141,12 +148,15 @@ impl Lobby {
                     .into_iter()
                     .flat_map(|f| [Step(f, -1), Edit(f), Step(f, 1)]),
             )
-            .chain((0..MAP_COUNT).map(Map))
+            .chain(self.maps().map(Map))
+            .chain([Skill, MapPage(-1), MapPage(1)])
             .chain([
                 Play,
                 Broadcast,
                 Back,
                 Replay,
+                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+                EditMap,
                 #[cfg(target_os = "android")]
                 Open,
             ])

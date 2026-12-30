@@ -122,6 +122,16 @@ impl Lobby {
                 self.presets[self.selected].economy = !self.settings().economy;
             }
             Target::Map(id) => self.presets[self.selected].map = id,
+            Target::MapPage(dir) => {
+                let pages = i32::from(Level::count().div_ceil(MAPS_PER_PAGE));
+                let page = i32::from(self.settings().map / MAPS_PER_PAGE);
+                let first = (page + i32::from(dir)).rem_euclid(pages) as u8 * MAPS_PER_PAGE;
+                self.presets[self.selected].map = first;
+                self.focus = Target::Map(first);
+            }
+            Target::Skill => self.change_skill(1),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            Target::EditMap => return Some(Action::EditMap(self.settings().map)),
             Target::Play => return self.start(false),
             Target::Broadcast => return self.start(true),
             Target::Back => return Some(Action::Back),
@@ -133,6 +143,11 @@ impl Lobby {
             }
         }
         None
+    }
+
+    fn change_skill(&mut self, direction: i32) {
+        let skill = &mut self.presets[self.selected].bot_skill;
+        *skill = ((i32::from(*skill) / 100 + direction).rem_euclid(6) * 100) as u16;
     }
 
     fn navigate(&mut self, previous: bool) {
@@ -147,6 +162,7 @@ impl Lobby {
             Target::Game(self.lan.index().unwrap_or_default() % ROWS),
             Target::Mode(settings.mode),
             Target::Map(settings.map),
+            Target::Skill,
             Target::Edit(Field::Players),
             Target::Economy,
             Target::Edit(Field::Limit),
@@ -199,9 +215,16 @@ impl Lobby {
                 self.focus = Target::Game(self.lan.index().unwrap_or_default() % ROWS);
                 return;
             }
-            Target::Map(_) => {
-                Target::Map((i32::from(settings.map) + dir).rem_euclid(i32::from(MAP_COUNT)) as u8)
+            Target::Skill => {
+                self.change_skill(dir);
+                return;
             }
+            Target::MapPage(_) => Target::MapPage(dir as i8),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            Target::EditMap => return,
+            Target::Map(_) => Target::Map(
+                (i32::from(settings.map) + dir).rem_euclid(i32::from(Level::count())) as u8,
+            ),
             Target::Mode(_) => Target::Mode(Mode::ALL[shift(self.selected, Mode::ALL.len())]),
             Target::Economy => Target::Economy,
             Target::Edit(field) | Target::Step(field, _) => {
@@ -395,6 +418,7 @@ impl Lobby {
             } else if let Some(
                 t @ (Target::Mode(_)
                 | Target::Economy
+                | Target::Skill
                 | Target::Map(_)
                 | Target::Step(..)
                 | Target::Edit(Field::Players | Field::Limit)),

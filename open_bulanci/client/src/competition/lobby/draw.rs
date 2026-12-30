@@ -68,12 +68,12 @@ fn accent(mode: Mode) -> Color {
     }
 }
 
-fn map_style(theme: Theme) -> (Color, &'static str) {
+fn map_color(theme: Theme) -> Color {
     match theme {
-        Theme::Mill => (BLUE, "Warehouse"),
-        Theme::Grove => (AQUA, "Grove"),
-        Theme::Fair => (GOLD, "Market"),
-        Theme::Castle => (Color::new(200, 176, 255, 255), "Castle"),
+        Theme::Mill => BLUE,
+        Theme::Grove => AQUA,
+        Theme::Fair => GOLD,
+        Theme::Castle => Color::new(200, 176, 255, 255),
     }
 }
 
@@ -82,17 +82,19 @@ impl Lobby {
         let map = Map::get(self.settings().map);
         let t = self.clock.as_secs_f32();
         let center = [map.width as f32 * 0.5, map.height as f32 * 0.5, 42.];
-        let (zoom, angle, [x, y, z]) = match map.theme {
-            Theme::Mill => (0.81, 0.52, center),
-            Theme::Grove => (0.79, -0.41, center),
-            Theme::Fair => (0.81, -0.65, center),
-            Theme::Castle => (0.85, -0.41, [1072., 862., 81.]),
-        };
+        let view = map.preview.unwrap_or(bulanci_core::arena::map::View {
+            center,
+            zoom: 0.8,
+            pitch: 44.,
+            yaw: 18.,
+            orbit: 2.,
+        });
+        let [x, y, z] = view.center;
         let mut camera = Camera {
-            center: [x + (t * 0.11).sin() * 82., y + (t * 0.14).cos() * 64., z],
-            pitch: (43. + 4. * (t * 0.11).cos()).to_radians(),
-            yaw: angle + t * 0.045,
-            zoom: zoom + (t * 0.12).sin() * 0.06,
+            center: [x, y, z],
+            pitch: view.pitch.to_radians(),
+            yaw: (view.yaw + view.orbit * t).to_radians(),
+            zoom: view.zoom,
         };
         let [x, y] = camera.unproject([590., 365.], z);
         camera.center = [x, y, z];
@@ -232,10 +234,11 @@ impl Lobby {
         d.fill(276, 34, 1, 25, Color::new(255, 255, 255, 110));
         d.text(297, 47, "A R E N A S", GOLD);
         let map = Map::get(self.settings().map);
-        let (color, _) = map_style(map.theme);
+        let color = map_color(map.theme);
         d.fill(24, 356, 4, 58, color);
-        label(d, 41, 356, &map.name, DARK);
-        label(d, 40, 354, &map.name, WHITE);
+        let title = d.fit(&map.name, 172);
+        label(d, 41, 356, &title, DARK);
+        label(d, 40, 354, &title, WHITE);
         let sub = if self.route == Route::Join {
             "Preview    /    The host chooses the map".to_owned()
         } else {
@@ -270,20 +273,52 @@ impl Lobby {
                 );
             }
         } else if self.route.setup() {
-            for id in 0..MAP_COUNT {
+            let (button, ink) = self.button(d, Target::Skill, false);
+            let bots = match self.settings().bot_skill {
+                0 => "Mixed".into(),
+                100 => "Rookie".into(),
+                200 => "Regular".into(),
+                300 => "Skilled".into(),
+                400 => "Veteran".into(),
+                500 => "Expert".into(),
+                value => format!("{:.1}", f32::from(value) / 100.),
+            };
+            d.text(button.x + 12, button.cy(), "Bots", PALE);
+            d.fill(button.x + 55, button.y + 9, 1, 22, LINE);
+            d.text(button.x + 70, button.cy(), &bots, ink);
+            d.text(button.x + button.w - 21, button.cy(), ">", MUTED);
+            if Map::count() > MAPS_PER_PAGE {
+                for (dir, key) in [(-1, "<"), (1, ">")] {
+                    let (a, tint) = self.button(d, Target::MapPage(dir), false);
+                    d.center(a.cx(), a.cy(), key, tint);
+                }
+            }
+            for id in self.maps() {
                 let t = Target::Map(id);
                 let a = t.area();
-                let (tint, title) = map_style(Map::get(id).theme);
+                let level = Map::get(id);
+                let tint = map_color(level.theme);
                 let selected = id == map.id;
                 let hot = self.highlight(t);
                 d.panel(a.x, a.y, a.w, a.h, if hot { SOFT } else { REST });
                 let mark = if selected || hot { tint } else { MUTED };
-                icons::map(d.canvas, a.cx(), a.y + 21, Map::get(id).theme, mark);
-                d.center(a.cx(), a.y + 47, title, if selected { WHITE } else { PALE });
+                icons::map(d.canvas, a.cx(), a.y + 13, level.theme, mark);
+                let title = d.fit(level.title(), a.w - 6);
+                d.center(
+                    a.cx(),
+                    a.y + 33,
+                    &title,
+                    if selected { WHITE } else { PALE },
+                );
                 if selected {
                     d.fill(a.x + 2, a.y + a.h - 3, a.w - 4, 3, tint);
                 }
             }
+        }
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        {
+            let (a, tint) = self.button(d, Target::EditMap, false);
+            d.center(a.cx(), a.cy(), "Studio", tint);
         }
         let (a, color) = self.button(d, Target::Back, false);
         d.center(a.cx(), a.cy(), "Esc   Back", color);
@@ -547,7 +582,7 @@ impl Lobby {
                 &seats,
                 if info.available(false) { AQUA } else { GOLD },
             );
-            let (_, map) = map_style(Map::get(info.settings.map).theme);
+            let map = Map::get(info.settings.map).title();
             let label = if info.settings.economy {
                 "5v5 with buys"
             } else {

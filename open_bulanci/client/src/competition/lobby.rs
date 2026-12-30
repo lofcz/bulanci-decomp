@@ -1,6 +1,9 @@
 mod draw;
 mod input;
 mod layout;
+const MAPS_PER_PAGE: u8 = 10;
+#[cfg(test)]
+use bulanci_core::arena::map::MAP_COUNT;
 #[cfg(test)]
 mod tests;
 
@@ -12,7 +15,7 @@ use crate::gfx::{Canvas, Texture};
 use crate::input::Input;
 use crate::menus::LineEdit;
 use bulanci_core::arena::{
-    map::MAP_COUNT, rules::default_limit, Mode, Settings, DEFAULT_PORT, MAX_LIMIT, MAX_PLAYERS,
+    map::Map as Level, rules::default_limit, Mode, Settings, DEFAULT_PORT, MAX_LIMIT, MAX_PLAYERS,
     NAME_LIMIT,
 };
 use bulanci_core::transport::{valid_room, BROKER_PORT};
@@ -22,6 +25,8 @@ use std::time::Duration;
 #[derive(Debug)]
 pub(super) enum Action {
     Back,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    EditMap(u8),
     Start {
         settings: Settings,
         name: String,
@@ -70,6 +75,10 @@ enum Target {
     Economy,
     Mode(Mode),
     Map(u8),
+    MapPage(i8),
+    Skill,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    EditMap,
     Play,
     Broadcast,
     RoomAction,
@@ -151,6 +160,24 @@ impl Default for Lobby {
 }
 
 impl Lobby {
+    fn maps(&self) -> std::ops::Range<u8> {
+        let id = self.settings().map;
+        let start = id - id % MAPS_PER_PAGE;
+        start..Level::count().min(start.saturating_add(MAPS_PER_PAGE))
+    }
+
+    pub(super) fn configure(&mut self, options: &crate::options::Options) -> anyhow::Result<()> {
+        for preset in &mut self.presets {
+            preset.bot_skill = options.bot_skill;
+        }
+        if options.arenas {
+            if let Some(label) = &options.level {
+                self.presets[self.selected].map = bulanci_core::arena::map_id(label)?;
+            }
+        }
+        Ok(())
+    }
+
     fn settings(&self) -> Settings {
         if self.route == Route::Lan {
             if let Some(game) = self.lan.current() {
