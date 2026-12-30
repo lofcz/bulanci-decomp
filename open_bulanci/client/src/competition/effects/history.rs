@@ -102,7 +102,7 @@ impl History {
                     };
                     let length = from.distance_squared(to).isqrt();
                     let tip = from + super::scaled(to - from, reach.min(length as f32));
-                    let muzzle = if let Some(hit) = frame.map().trace(from, tip) {
+                    let muzzle = if let Some(hit) = frame.terrain().trace(from, tip) {
                         let offset = hit.pos + hit.normal;
                         if !matches!(weapon, Weapon::Sniper | Weapon::Rocket)
                             && !frame.ordnance.iter().any(|p| {
@@ -169,7 +169,7 @@ impl History {
                         advance(p.velocity.y, p.remainder.y),
                         advance(p.velocity.z, p.remainder.z),
                     );
-                    if let Some(hit) = frame.map().trace(p.pos, p.pos + delta) {
+                    if let Some(hit) = frame.terrain().trace(p.pos, p.pos + delta) {
                         add(hit.pos + hit.normal, Cue::Impact(p.weapon));
                     }
                 }

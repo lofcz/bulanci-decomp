@@ -1,5 +1,6 @@
 use super::super::{textures, VOLUMES, VOLUME_RANGE};
-use super::{delta, dot, unit, vector, Map, Point, Uniforms, Vec3, Vector, FLASHES, LAMPS};
+use super::{delta, dot, unit, vector, Point, Uniforms, Vec3, Vector, FLASHES, LAMPS};
+use bulanci_core::arena::destruction::Terrain;
 use wgpu as gpu;
 
 const LAMP: usize = 48;
@@ -22,7 +23,7 @@ fn rays(side: usize) -> Vec<Vec3> {
         .collect()
 }
 
-fn blockers(map: &Map, source: Point, radius: f32, directions: &[Vec3], out: &mut [u8]) {
+fn blockers(map: Terrain<'_>, source: Point, radius: f32, directions: &[Vec3], out: &mut [u8]) {
     for (&dir, texel) in directions.iter().zip(out) {
         let [x, y, z] = dir.map(|n| (n * radius).round() as i32);
         let end = source + Point::new(x, y, z);
@@ -49,7 +50,7 @@ pub(in super::super) struct Occlusion {
 }
 
 impl Occlusion {
-    pub fn new(device: &gpu::Device, queue: &gpu::Queue, map: &Map) -> Self {
+    pub fn new(device: &gpu::Device, queue: &gpu::Queue, map: Terrain<'_>) -> Self {
         let mut atlas = vec![255; WIDTH * HEIGHT];
         let directions = rays(LAMP);
         let mut tile = [255; LAMP * LAMP];
@@ -78,7 +79,7 @@ impl Occlusion {
     pub fn update(
         &mut self,
         queue: &gpu::Queue,
-        map: &Map,
+        map: Terrain<'_>,
         frame: &Uniforms,
         count: usize,
         volumes: &[Point],

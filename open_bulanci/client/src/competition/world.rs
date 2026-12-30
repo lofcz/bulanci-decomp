@@ -1,5 +1,6 @@
 use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
 use bulanci_core::arena::{
+    destruction::{State, Terrain},
     map::{Map, Prop, PropKind},
     rules::Zone,
     Frame, Mode, Point,
@@ -26,10 +27,17 @@ struct Scenery {
     banners: bool,
     preview: Option<Arc<Map>>,
     revision: u64,
+    fractures: State,
 }
 
 impl PartialEq for Scenery {
     fn eq(&self, rhs: &Self) -> bool {
+        self.fractures == rhs.fractures && self.same_level(rhs)
+    }
+}
+
+impl Scenery {
+    fn same_level(&self, rhs: &Self) -> bool {
         self.map == rhs.map
             && self.banners == rhs.banners
             && self.revision == rhs.revision
@@ -39,9 +47,15 @@ impl PartialEq for Scenery {
                 _ => false,
             }
     }
-}
 
-impl Scenery {
+    fn broken(&self, index: usize) -> bool {
+        self.fractures.broken(index)
+    }
+
+    fn terrain(&self) -> Terrain<'_> {
+        Terrain::new(self.level(), &self.fractures)
+    }
+
     fn level(&self) -> &Map {
         self.preview
             .as_deref()
@@ -167,6 +181,7 @@ impl Scene {
         let scenery = Scenery {
             map: frame.map,
             banners: frame.mode != Mode::Ctf,
+            fractures: frame.destruction.fractures(),
             ..Scenery::default()
         };
         let mut scene = Self::empty(camera, scenery);
@@ -181,6 +196,7 @@ impl Scene {
             banners: true,
             preview: Some(map),
             revision,
+            ..Scenery::default()
         };
         Self::empty(camera, scenery)
     }
@@ -326,7 +342,7 @@ mod tests {
 
     #[test]
     fn both_capture_bases_are_clear_of_decorative_banners_on_every_map() {
-        for id in 0..bulanci_core::arena::map::MAP_COUNT {
+        for id in 0..Map::count() {
             let map = Map::get(id);
             let mut frame = Frame {
                 map: id,

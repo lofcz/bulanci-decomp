@@ -4,7 +4,7 @@ use super::textures::{self, descriptor, paint::Artwork, Key, Sheets};
 use super::{delta, dot, vector, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH};
 use crate::gfx::{Color, Rect};
 use anyhow::Result;
-use bulanci_core::arena::map::Map;
+use bulanci_core::arena::destruction::Terrain;
 use bulanci_core::arena::Point;
 use bytemuck::{Pod, Zeroable};
 use std::ops::Range;
@@ -43,7 +43,7 @@ impl Billboard {
     }
 }
 
-fn floor_gradient(map: &Map, foot: Point) -> [f32; 2] {
+fn floor_gradient(map: Terrain<'_>, foot: Point) -> [f32; 2] {
     let top = foot + Point::new(0, 0, 5);
     let gradient = |offset: Point| {
         let a = map.floor(top + offset);
@@ -272,7 +272,7 @@ impl Level {
                 );
             }
         }
-        let lamps = lighting::Occlusion::new(device, queue, map);
+        let lamps = lighting::Occlusion::new(device, queue, scenery.terrain());
         let contacts = lighting::contact::bake(device, queue, scenery);
         let masks = |sheet| [(1, &shadow), (2, &lamps.view), (3, &contacts), (4, sheet)];
         Self {
@@ -453,7 +453,7 @@ impl Renderer {
         device: &gpu::Device,
         queue: &gpu::Queue,
         scene: &Scene,
-        map: &Map,
+        map: Terrain<'_>,
     ) -> u32 {
         self.sprites.clear();
         self.batches.clear();
@@ -641,7 +641,7 @@ impl Renderer {
         target: &gpu::TextureView,
         scene: &Scene,
     ) {
-        let map = scene.scenery.level();
+        let map = scene.scenery.terrain();
         let count = self.prepare(device, queue, scene, map);
         if self
             .level
@@ -660,7 +660,7 @@ impl Renderer {
         }
         let level = self.level.as_mut().unwrap();
         let previous = level.uniforms;
-        let flashes = level.uniforms.update(scene, map);
+        let flashes = level.uniforms.update(scene, &map);
         level
             .lamps
             .update(queue, map, &level.uniforms, flashes, &scene.volumes);

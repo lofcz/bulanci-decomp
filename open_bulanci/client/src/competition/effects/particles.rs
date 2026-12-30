@@ -253,7 +253,7 @@ impl View<'_> {
             return;
         }
         let floor = Point {
-            z: frame.map().floor(origin) + 1,
+            z: frame.terrain().floor(origin) + 1,
             ..origin
         };
         let scale = if charge {

@@ -251,11 +251,11 @@ impl View<'_> {
         };
         let mut heading = bearing(self.camera, p.velocity);
         let floor = Point {
-            z: frame.map().floor(p.pos),
+            z: frame.terrain().floor(p.pos),
             ..p.pos
         };
         let height = (p.pos.z - floor.z) as f32;
-        let ground = frame.map().clear(p.pos, floor + Point::new(0, 0, 1));
+        let ground = frame.terrain().clear(p.pos, floor + Point::new(0, 0, 1));
         if ground {
             self.scene.shadow(floor, side * 0.24 / (1. + height * 0.02));
         }

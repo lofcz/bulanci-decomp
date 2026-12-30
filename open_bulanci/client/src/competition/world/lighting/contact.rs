@@ -11,7 +11,7 @@ struct Contacts {
 
 impl Contacts {
     fn new(scenery: &Scenery) -> Self {
-        let map = scenery.level();
+        let map = scenery.terrain();
         let scale = ((map.width.max(map.height) + 2047) / 2048).max(2);
         let width = (map.width / scale) as usize;
         let height = (map.height / scale) as usize;
@@ -24,6 +24,11 @@ impl Contacts {
             if s.min.z == 0 {
                 let height = s.max.z - s.min.z;
                 contacts.stamp(s.min, s.max, 10 + height / 3, 0.84);
+            }
+        }
+        for (index, part) in map.parts.iter().enumerate() {
+            if !scenery.broken(index) {
+                contacts.stamp(part.min, part.max, 10 + (part.max.z - part.min.z) / 3, 0.84);
             }
         }
         for prop in scenery.props() {

@@ -183,7 +183,7 @@ impl Uniforms {
         self.right = extend(right, 0.);
         self.down = extend(down, 0.);
         self.eye = extend(eye, 0.);
-        self.focus = scene.cutaway(map);
+        self.focus = scene.cutaway();
         self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);
         let mut tiles = Tiles::default();
@@ -284,7 +284,8 @@ impl Tiles {
 }
 
 impl Scene {
-    fn cutaway(&self, map: &Map) -> Vector {
+    fn cutaway(&self) -> Vector {
+        let map = self.scenery.terrain();
         let camera = self.camera;
         let foot = if let Some(foot) = self.focus {
             let [x, y] = camera.project(foot);

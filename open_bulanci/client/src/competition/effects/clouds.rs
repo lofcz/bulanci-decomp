@@ -15,7 +15,7 @@ impl View<'_> {
         let spread = radius / SMOKE_RADIUS as f32;
         let opacity = unit(left, HZ);
         let origin = cloud.pos;
-        let map = frame.map();
+        let map = frame.terrain();
         let lift = map
             .trace(origin, origin + Point::new(0, 0, 96))
             .map_or(96., |h| (h.pos.z - origin.z).max(0) as f32);
