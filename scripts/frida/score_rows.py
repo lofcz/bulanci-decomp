@@ -1,6 +1,6 @@
 """Compare retail score rows and pixels against the rebuilt VC8 constructor.
 
-Pass --native [EXE] to test a linked game with its adjacent map instead.
+Set BULANCI_RELEASE to select 1.80 or 1.82. Pass --native [EXE] for a linked game.
 Use --scenario all to include a single-point fixture and two local players.
 
 Run python scripts/frida/score_rows.py with the pause_dialog.py Wine runtime,
@@ -21,16 +21,17 @@ ROOT = Path(__file__).resolve().parents[2]
 ENTRY = 0x411010
 SITES = dict(menu=0x424610, lobby=0x414790, arena=0x41ff90, player=0x417640, pause=0x411df0,
              modal=0x42d1a0, flush=0x42bae0, row=0x409bc0, score=ENTRY, close=0x40e120,
-             copyScore=0x412850, setDeaths=0x4128a0, rank=0x4126e0)
+             copyScore=0x412850, setDeaths=0x4128a0, rank=0x4126e0, poll=0x412160)
 
 
 def build(row):
     import match_leaf as leaf
 
     obj = leaf.compile_unit(ROOT / row["source"])
-    _, code = leaf.function(obj, ENTRY, row["symbol"], row["bindings"])
+    entry = int(row["va"], 0)
+    _, code = leaf.function(obj, entry, row["symbol"], row["bindings"])
     image = leaf.reference_image()
-    offset = image.index(leaf.original(ENTRY, row["size"]))
+    offset = image.index(leaf.original(entry, row["size"]))
     if not 0 < len(code) <= row["size"]:
         raise ValueError("score constructor does not fit its retail extent")
     return image, image[:offset] + code + image[offset + len(code):]
@@ -62,6 +63,10 @@ Interceptor.attach(at("flush"), {onLeave() {
 Interceptor.attach(at("player"), {onEnter() {
     if (!rendered) { rendered = true; send('rendered'); }
 }});
+let polls = 0;
+Interceptor.attach(at("poll"), {
+    onLeave() { if (++polls === 12) send("inputReady"); }
+});
 Interceptor.attach(at("rank"), {onEnter(args) {
     if (scoring) send({slot:args[0].toInt32() & 255});
 }});
@@ -197,6 +202,7 @@ def replay(work, runtime, scenario, env, frames):
         click(544, 741)
         wait_for("playing")
         wait_for("rendered")
+        wait_for("inputReady")
         subprocess.run(["xdotool", "keydown", "Escape", "sleep", ".55", "keyup", "Escape"], check=True)
         wait_for("paused")
         time.sleep(2)
@@ -229,7 +235,7 @@ def main():
     if "--observe" in sys.argv:
         return observe()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", nargs="?", type=Path, const=ROOT / "build/native/bulanci.exe")
+    parser.add_argument("--native", nargs="?", type=Path, const=True)
     parser.add_argument("--scenario", choices=["tied", "single", "duo", "all"], default="tied")
     parser.add_argument("--frames", type=Path, help="save the compared score regions as PPM images")
     parser.add_argument("--display", action="store_true", help=argparse.SUPPRESS)
@@ -241,23 +247,26 @@ def main():
     sys.path.insert(0, str(ROOT / "scripts"))
     import check_matches
     import match_leaf as leaf
+    import release
     runtime = Path(os.getenv("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida")).resolve()
     entries = check_matches.submissions()
-    reference = {key: va - 0x400000 for key, va in SITES.items()}
+    sites = {key: release.address(va) for key, va in SITES.items()}
+    reference = {key: va - 0x400000 for key, va in sites.items()}
     if args.native:
         import native_registration
-        original, candidate = leaf.reference_image(), args.native.read_bytes()
-        symbols = native_registration.symbols(candidate, args.native.with_suffix(".map"))
-        linked = {key: symbols[entries[va]["symbol"]] for key, va in SITES.items()}
+        game = ROOT / ("build/native" + release.SUFFIX) / "bulanci.exe" if args.native is True else args.native
+        original, candidate = leaf.reference_image(), game.read_bytes()
+        symbols = native_registration.symbols(candidate, game.with_suffix(".map"))
+        linked = {key: symbols[entries[va]["symbol"]] for key, va in sites.items()}
     else:
-        original, candidate = build(entries[ENTRY])
+        original, candidate = build(entries[sites["score"]])
         linked = reference
     scenarios = ["tied", "single", "duo"] if args.scenario == "all" else [args.scenario]
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        subprocess.run(["cp", "-a", "--reflink=auto", runtime / "wine", root / "wine"], check=True)
         env = dict(os.environ, WINEPREFIX=str(root / "wine"), WINEDEBUG="-all",
-                   WINEDLLOVERRIDES="winemenubuilder.exe=d", LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS="2")
+                   WINEDLLOVERRIDES="winemenubuilder.exe=d", LIBGL_ALWAYS_SOFTWARE="1",
+                   WINE_D3D_CONFIG="csmt=0", LP_NUM_THREADS="2")
         try:
             for scenario in scenarios:
                 results = []
