@@ -99,6 +99,21 @@ replays a factory save and a restart in a private Wine prefix. At offset
 and restores the defaults. Version 1.82 reloads all six bindings without
 calling the defaults routine.
 
+The selected level changes in two steps. Selecting Vybíjená in the lobby
+changes the current GUID at `CGame + 0xcc`. Starting the round copies it to
+the saved GUID at `+0x76`. Both versions write that GUID to the profile.
+On the next launch the highlighted lobby row depends on the release.
+
+| Release and saved names | Loaded GUID belongs to | Highlighted row |
+| --- | --- | --- |
+| 1.80, factory names | Na dobrou noc after restoring defaults | Na dobrou noc |
+| 1.80, empty names | Vybíjená | Na dobrou noc |
+| 1.82, factory names | Vybíjená | Vybíjená |
+
+Empty names let the 1.80 reader reach the saved GUID. The lobby still
+selects the first entry. The 1.82 change to level selection is independent
+of the fix for reading wide names.
+
 The same probe changes only the integer between audio balance and the
 history page. It uses empty names in both 1.80 profiles to get past the
 narrow reader and keeps the original names in 1.82. Both releases preserve
