@@ -122,7 +122,8 @@ impl Player {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn headless(options: Options) -> Result<()> {
-    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut renderer =
+        futures_lite::future::block_on(Renderer::with_color_depth(None, options.color_depth))?;
     let mut player = Player::new(options)?;
     let result = loop {
         match player.frame(&mut renderer) {
@@ -178,18 +179,20 @@ impl Desktop {
             self.window = Some(window.clone());
             window
         };
+        let depth = self.player.options.color_depth;
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.renderer = Some(futures_lite::future::block_on(Renderer::new(Some(
-                window.clone(),
-            )))?);
+            self.renderer = Some(futures_lite::future::block_on(Renderer::with_color_depth(
+                Some(window.clone()),
+                depth,
+            ))?);
         }
         #[cfg(target_arch = "wasm32")]
         {
             let pending = self.pending.clone();
             let web_window = window.clone();
             wasm_bindgen_futures::spawn_local(async move {
-                let result = Renderer::new(Some(web_window.clone())).await;
+                let result = Renderer::with_color_depth(Some(web_window.clone()), depth).await;
                 pending.replace(Some(result));
                 web_window.request_redraw();
             });

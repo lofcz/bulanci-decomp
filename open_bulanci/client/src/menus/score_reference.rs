@@ -71,7 +71,7 @@ fn replay_training(expected: TrainingResult) -> Result<()> {
         },
     )?;
     sim.advance_level_intro(expected.intro_ms);
-    let mut client = Client::new(true)?;
+    let mut client = Client::rgb565(true, Client::REFERENCE_NOON_MS)?;
     let mut canvas = Canvas::new();
     let hud = Hud::default();
     for poll in 0..TRAINING_POLLS {
@@ -311,7 +311,7 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
 }
 
 fn tied_round(players: usize) -> Result<Client> {
-    let mut client = Client::with_seed(true, SEED)?;
+    let mut client = Client::rgb565(true, SEED)?;
     client.app.menus.settings.level = 65856;
     client.app.menus.settings.mode = super::Mode::Time;
     client.app.menus.settings.limits[super::Mode::Time as usize] = 10;

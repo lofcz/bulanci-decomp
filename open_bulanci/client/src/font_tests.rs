@@ -160,6 +160,7 @@ fn button_font_shades_match_menu_controls_at_each_opacity() -> anyhow::Result<()
         let top = line as u32 * 16;
         for ((x, y), level) in [(0, 4), (7, 5), (11, 6)].into_iter().zip(levels) {
             let [r, g, b, _] = pixels[(x, top + y)].0;
+            assert_eq!([r, g, b], [*level; 3]);
             assert_eq!([r & 248, g & 252, b & 248], rgb565(*level));
         }
         assert_eq!(pixels[(0, top)].0, [24, 24, 24, 255]);

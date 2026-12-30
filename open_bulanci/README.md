@@ -30,6 +30,8 @@ One local player starts training. For a match, choose kills, time in seconds or 
 
 Press F1 for help and F2 for settings in the menu. Escape or Pause opens the pause dialog in a match. F3 toggles network statistics. F11 or Alt+Enter toggles fullscreen.
 
+The renderer defaults to the original 32-bit display mode. Use `--rgb565` on desktop or `?rgb565` in the browser to reproduce the 16-bit fallback. Either mode can play the same recording.
+
 ## Play together
 
 Match the client and server builds and install the same community map on each device. The native LAN browser discovers UDP hosts on the local network. You can also join a host directly by address. This protocol connects Rust clients. Legacy DirectPlay and IPX clients cannot join.

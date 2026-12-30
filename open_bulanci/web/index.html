@@ -176,6 +176,7 @@ function argumentsForGame() {
     const room = parameters.get('room')
     if (el('mute').checked) result.push('--mute')
     if (parameters.has('skip-intro') || preview) result.push('--skip-intro')
+    if (parameters.has('rgb565')) result.push('--rgb565')
     const host = parameters.has('host')
     if (host && !(room && server)) throw new Error('Hosting requires a server and a room.')
     if (server) {

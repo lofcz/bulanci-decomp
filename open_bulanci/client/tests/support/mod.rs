@@ -2,7 +2,7 @@ use anyhow::Result;
 use bulanci_client::arena::RetailAssets;
 use bulanci_client::font::{load_bitmap_font_from_bytes, BitmapFontProvider};
 use bulanci_client::gfx::Canvas;
-use bulanci_client::gpu::Renderer;
+use bulanci_client::gpu::{ColorDepth, Renderer};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -35,7 +35,10 @@ impl Reference {
                 medium: font("medium")?,
                 large: font("large")?,
             },
-            gpu: futures_lite::future::block_on(Renderer::new(None))?,
+            gpu: futures_lite::future::block_on(Renderer::with_color_depth(
+                None,
+                ColorDepth::Rgb565,
+            ))?,
             canvas: Canvas::new(),
         })
     }

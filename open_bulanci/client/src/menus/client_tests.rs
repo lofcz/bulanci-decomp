@@ -45,12 +45,21 @@ struct Client {
 }
 
 impl Client {
+    const REFERENCE_NOON_MS: u32 = 12 * 60 * 60 * 1000;
+
     fn new(skip_intro: bool) -> Result<Self> {
-        const REFERENCE_NOON_MS: u32 = 12 * 60 * 60 * 1000;
-        Self::with_seed(skip_intro, REFERENCE_NOON_MS)
+        Self::with_seed(skip_intro, Self::REFERENCE_NOON_MS)
     }
 
     fn with_seed(skip_intro: bool, seed: u32) -> Result<Self> {
+        Self::with_display(skip_intro, seed, crate::gpu::ColorDepth::default())
+    }
+
+    fn rgb565(skip_intro: bool, seed: u32) -> Result<Self> {
+        Self::with_display(skip_intro, seed, crate::gpu::ColorDepth::Rgb565)
+    }
+
+    fn with_display(skip_intro: bool, seed: u32, depth: crate::gpu::ColorDepth) -> Result<Self> {
         let mut args = vec!["--seed".into(), seed.to_string()];
         if skip_intro {
             args.push("--skip-intro".into());
@@ -60,7 +69,7 @@ impl Client {
         assert!(app.audio.is_none());
         Ok(Self {
             app,
-            renderer: futures_lite::future::block_on(Renderer::new(None))?,
+            renderer: futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?,
             input: Input::default(),
         })
     }
@@ -204,14 +213,45 @@ fn history_keeps_the_main_menu_dials_live() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
-fn splash_and_main_menu_controls() -> Result<()> {
+fn true_color_splash_and_start_panel_match_retail_180() -> Result<()> {
     use crate::generated::assets::menu::intro::INTRO_SPLASH;
     let mut client = Client::new(false)?;
     client.app.night = Some(false);
     client.frame(3999)?;
-    assert_eq!(client.app.phase, AppPhase::Intro);
     let splash = client.capture("intro")?;
     assert!(splash.as_raw() == &client.app.texture(INTRO_SPLASH).0.rgba);
+    client.input.mouse = (129., 508.);
+    client.frame(1)?;
+    client.frame(650)?;
+    let menu = client.capture("true-color-setup")?;
+    let mut crc = flate2::Crc::new();
+    crc.update(menu.view(230, 35, 533, 426).to_image().as_raw());
+    assert_eq!(crc.sum(), 0x6eee2938);
+    client.click(288, 198)?;
+    let training = client.capture("true-color-training")?;
+    let mut crc = flate2::Crc::new();
+    crc.update(training.view(365, 211, 398, 254).to_image().as_raw());
+    assert_eq!(crc.sum(), 0x5269b950);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn splash_and_main_menu_controls() -> Result<()> {
+    use crate::generated::assets::menu::intro::INTRO_SPLASH;
+    let mut client = Client::rgb565(false, Client::REFERENCE_NOON_MS)?;
+    client.app.night = Some(false);
+    client.frame(3999)?;
+    assert_eq!(client.app.phase, AppPhase::Intro);
+    let splash = client.capture("intro-565")?;
+    let source = client.app.texture(INTRO_SPLASH);
+    assert_eq!(splash.as_raw().len(), source.0.rgba.len());
+    for (pixel, rgba) in splash.pixels().zip(source.0.rgba.chunks_exact(4)) {
+        assert_eq!(
+            pixel.0,
+            [rgba[0] & 248, rgba[1] & 252, rgba[2] & 248, rgba[3]]
+        );
+    }
     client.input.mouse = (275., 143.);
     client.frame(1)?;
     assert_eq!(client.app.phase, AppPhase::Menu);

@@ -29,8 +29,7 @@ fn quad(@builtin(vertex_index) vertex: u32,
     return Vertex(clip(position), uv, tint, disc, shape);
 }
 
-@fragment
-fn sprite(v: Vertex) -> @location(0) vec4f {
+fn blend(v: Vertex) -> vec4f {
     if dot(v.disc, v.disc) > 1.0 {
         discard;
     }
@@ -38,8 +37,8 @@ fn sprite(v: Vertex) -> @location(0) vec4f {
     if texel.a == 0.0 {
         discard;
     }
-    if texel.a == 1.0 && v.tint.a == 1.0 {
-        return texel * v.tint;
+    if texel.a == 1.0 && all(v.tint == vec4f(1.0)) {
+        return texel;
     }
     let pixel = vec4i(round(texel * 255.0));
     let tint = vec4i(round(v.tint * 255.0));
@@ -48,13 +47,27 @@ fn sprite(v: Vertex) -> @location(0) vec4f {
         discard;
     }
     let src = pixel.rgb * tint.rgb / vec3i(255);
+    if alpha == 255 {
+        return vec4f(vec3f(src) / 255.0, 1.0);
+    }
     let previous = textureLoad(background, vec2i(v.position.xy), 0);
-    let dst = vec3i(round(previous.rgb * 255.0)) & vec3i(248, 252, 248);
+    let dst = vec3i(round(previous.rgb * 255.0));
     let fill = v.shape != 0u;
     let base = select(dst, src, fill);
     let change = select((src - dst) * alpha, (dst - src) * (255 - alpha), fill);
     let color = base + change / vec3i(255);
     return vec4f(vec3f(color) / 255.0, 1.0);
+}
+
+@fragment
+fn sprite(v: Vertex) -> @location(0) vec4f {
+    return blend(v);
+}
+
+@fragment
+fn sprite_rgb565(v: Vertex) -> @location(0) vec4f {
+    let rgb = vec3i(round(blend(v).rgb * 255.0)) & vec3i(248, 252, 248);
+    return vec4f(vec3f(rgb) / 255.0, 1.0);
 }
 
 @vertex

@@ -8,6 +8,13 @@ use winit::window::Window;
 const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
 const MAX_IDLE_FRAMES: u8 = 120;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ColorDepth {
+    #[default]
+    TrueColor,
+    Rgb565,
+}
+
 struct SpriteSheet {
     image: Weak<Image>,
     binding: gpu::BindGroup,
@@ -299,6 +306,7 @@ fn pipeline(
     device: &gpu::Device,
     shader: &gpu::ShaderModule,
     surface: Option<gpu::TextureFormat>,
+    depth: ColorDepth,
 ) -> gpu::RenderPipeline {
     let attributes = gpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x4, 4 => Unorm8x4, 5 => Uint32];
     let layout = [Some(gpu::VertexBufferLayout {
@@ -307,6 +315,7 @@ fn pipeline(
         attributes: &attributes,
     })];
     let (vertex, fragment) = match surface {
+        None if depth == ColorDepth::Rgb565 => ("quad", "sprite_rgb565"),
         None => ("quad", "sprite"),
         Some(f) if f.is_srgb() => ("screen", "present_srgb"),
         Some(_) => ("screen", "present"),
@@ -387,6 +396,10 @@ impl Display {
 
 impl Renderer {
     pub async fn new(window: Option<Arc<Window>>) -> Result<Self> {
+        Self::with_color_depth(window, ColorDepth::default()).await
+    }
+
+    pub async fn with_color_depth(window: Option<Arc<Window>>, depth: ColorDepth) -> Result<Self> {
         let descriptor = match &window {
             Some(window) => {
                 gpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(window.clone()))
@@ -425,7 +438,7 @@ impl Renderer {
             label: Some("Bulánci sprites"),
             source: gpu::ShaderSource::Wgsl(include_str!("sprites.wgsl").into()),
         });
-        let sprites = pipeline(&device, &module, None);
+        let sprites = pipeline(&device, &module, None, depth);
         let mut desc = image_descriptor(WIDTH, HEIGHT, "Game canvas");
         desc.usage |= gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::COPY_SRC;
         let logical = device.create_texture(&desc);
@@ -453,7 +466,7 @@ impl Renderer {
                 config.format = format;
             }
             config.present_mode = gpu::PresentMode::AutoVsync;
-            let pipeline = pipeline(&device, &module, Some(config.format));
+            let pipeline = pipeline(&device, &module, Some(config.format), depth);
             let binding = bind(&device, &pipeline, &target, 0);
             Some(Display {
                 instance,
@@ -709,7 +722,7 @@ mod tests {
         assert_eq!(pixels[(0, 4)].0, [0, 200, 100, 255]);
         assert_eq!(pixels[(23, 35)].0, [0, 200, 100, 255]);
         assert_eq!(pixels[(24, 35)].0, [0, 0, 0, 255]);
-        assert_eq!(pixels[(15, 15)].0, [101, 99, 47, 255]);
+        assert_eq!(pixels[(15, 15)].0, [101, 99, 49, 255]);
         assert_eq!(pixels[(770, 570)].0, [255; 4]);
         assert_eq!(pixels[(760, 560)].0, [0, 0, 0, 255]);
         let sprite_key = sheet.key();
@@ -726,8 +739,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a wgpu adapter"]
-    fn overlapping_masks_use_current_rgb565_destination_and_subtractive_opacity() {
-        let mut renderer = futures_lite::future::block_on(Renderer::new(None)).unwrap();
+    fn overlapping_masks_read_the_current_destination_in_both_display_modes() {
         let mut canvas = Canvas::new();
         let base = [33, 201, 88];
         let src = [217, 14, 143];
@@ -750,33 +762,40 @@ mod tests {
             Color::new(255, 255, 255, 191),
         );
         canvas.draw_rectangle(0, 2, 256, 1, Color::new(10, 115, 254, 163));
-        renderer.draw(&canvas).unwrap();
-        let pixels = renderer.capture().unwrap();
-        for x in 0..=255 {
-            for channel in 0..3 {
-                let mask = [248, 252, 248][channel];
-                let dst = i32::from(base[channel]) & mask;
-                let fg = i32::from(src[channel]);
-                let first = if x == 0 {
-                    i32::from(base[channel])
-                } else {
-                    dst + (fg - dst) * x / 255
-                };
-                let dst = first & mask;
-                let alpha = (x - 64).max(0);
-                let second = if alpha == 0 {
-                    first
-                } else {
-                    dst + (fg - dst) * alpha / 255
-                };
-                let fill = [10, 115, 254][channel];
-                let solid = fill + (dst - fill) * (255 - 163) / 255;
-                for (y, expected) in [first, second, solid].into_iter().enumerate() {
-                    assert_eq!(
-                        i32::from(pixels[(x as u32, y as u32)][channel]),
-                        expected,
-                        "channel {channel}, alpha {x}, row {y}"
-                    );
+        for depth in [ColorDepth::TrueColor, ColorDepth::Rgb565] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth)).unwrap();
+            renderer.draw(&canvas).unwrap();
+            let pixels = renderer.capture().unwrap();
+            for x in 0..=255 {
+                for channel in 0..3 {
+                    let mask = match depth {
+                        ColorDepth::TrueColor => 255,
+                        ColorDepth::Rgb565 => [248, 252, 248][channel],
+                    };
+                    let dst = i32::from(base[channel]) & mask;
+                    let fg = i32::from(src[channel]);
+                    let first = if x == 0 {
+                        i32::from(base[channel])
+                    } else {
+                        dst + (fg - dst) * x / 255
+                    };
+                    let dst = first & mask;
+                    let alpha = (x - 64).max(0);
+                    let second = if alpha == 0 {
+                        first
+                    } else {
+                        dst + (fg - dst) * alpha / 255
+                    };
+                    let fill = [10, 115, 254][channel];
+                    let solid = fill + (dst - fill) * (255 - 163) / 255;
+                    for (y, expected) in [first, second, solid].into_iter().enumerate() {
+                        assert_eq!(
+                            i32::from(pixels[(x as u32, y as u32)][channel]),
+                            expected & mask,
+                            "{depth:?}, channel {channel}, alpha {x}, row {y}"
+                        );
+                    }
                 }
             }
         }

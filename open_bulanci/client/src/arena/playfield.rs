@@ -415,19 +415,24 @@ mod tests {
     #[test]
     #[ignore = "requires a wgpu adapter"]
     fn masked_level_pixels_apply_the_selected_opacity_once() -> anyhow::Result<()> {
-        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
-        renderer.draw(&masked_views()?)?;
-        let output = renderer.capture()?;
-        let alphas = [190, 255, 138, 203, 76, 55, 125, 0];
-        for (x, alpha) in alphas.into_iter().enumerate() {
-            let expected = [248, 252, 248].map(|dst| {
-                if alpha == 0 {
-                    255
-                } else {
-                    (dst - dst * alpha / 255) as u8
-                }
-            });
-            assert_eq!(output.get_pixel(x as u32, 0).0[..3], expected, "pixel {x}");
+        use crate::gpu::{ColorDepth, Renderer};
+        for (depth, channels) in [
+            (ColorDepth::TrueColor, [255; 3]),
+            (ColorDepth::Rgb565, [248, 252, 248]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&masked_views()?)?;
+            let output = renderer.capture()?;
+            let alphas = [190, 255, 138, 203, 76, 55, 125, 0];
+            for (x, alpha) in alphas.into_iter().enumerate() {
+                let expected = channels.map(|dst| ((dst - dst * alpha / 255) & dst) as u8);
+                assert_eq!(
+                    output.get_pixel(x as u32, 0).0[..3],
+                    expected,
+                    "{depth:?}, pixel {x}"
+                );
+            }
         }
         Ok(())
     }

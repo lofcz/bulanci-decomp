@@ -29,6 +29,7 @@ pub const HELP: &str = "Open Bulánci
   --mute                      never open an audio device
   --no-main-menu-bg           disable menu music
   --windowed | --fullscreen   override the saved display mode
+  --rgb565                    use the original 16-bit display mode
   --capture FILE.png          save the last rendered frame
   --frames N                  quit after N rendered frames
   --ticks N                   quit at a confirmed match tick
@@ -59,6 +60,7 @@ pub struct Options {
     pub muted: bool,
     pub no_music: bool,
     pub fullscreen: Option<bool>,
+    pub color_depth: crate::gpu::ColorDepth,
     pub capture: Option<PathBuf>,
     pub frames: Option<u64>,
     pub ticks: Option<u64>,
@@ -132,6 +134,7 @@ impl Options {
                 "--mute" => opts.muted = true,
                 "--fullscreen" => opts.fullscreen = Some(true),
                 "--windowed" => opts.fullscreen = Some(false),
+                "--rgb565" => opts.color_depth = crate::gpu::ColorDepth::Rgb565,
                 "--headless" => opts.headless = true,
                 "--capture" => opts.capture = Some(value()?.into()),
                 "--frames" => opts.frames = Some(value()?.parse()?),
