@@ -660,3 +660,59 @@ fn overhead_foliage_reveals_the_whole_duel_as_the_spectator_turns() -> anyhow::R
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn current_follows_a_bent_stream_and_replays_at_the_same_tick() -> anyhow::Result<()> {
+    use bulanci_core::arena::HZ;
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let id = (0..Map::count())
+        .find(|&id| Map::get(id).slug == "retail_exitus")
+        .unwrap();
+    let mut map = Map::preview(&Map::source(id))?;
+    for art in &mut map.cutouts {
+        art.fx = bulanci_core::arena::scenery::CutoutFx::None;
+    }
+    let map = Arc::new(map);
+    let camera = Camera {
+        center: [180., 440., 0.],
+        zoom: 2.,
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    let mut sample = |tick| {
+        let mut scene = Scene::preview(camera, map.clone(), 1);
+        scene.tick = tick;
+        draw(scene, &mut canvas, &mut renderer)
+    };
+    let first = sample(0)?;
+    let next = sample(HZ / 2)?;
+    assert!(first.as_raw() == sample(16 * HZ)?.as_raw());
+
+    let mut along_bank = 0;
+    let mut after_bend = 0;
+    for (x, y, p) in first.enumerate_pixels() {
+        let q = next.get_pixel(x, y);
+        if p.0.iter().zip(q.0).any(|(&s, t)| s.abs_diff(t) > 9) {
+            let [u, v] = camera.unproject([x as f32, y as f32], 0.);
+            assert!(v < 531., "moving dry ground at {u},{v}");
+            if u < 100. {
+                along_bank += 1;
+            }
+            if u > 245. {
+                after_bend += 1;
+            }
+        }
+    }
+    assert!(
+        along_bank > 500 && after_bend > 500,
+        "only {along_bank}/{after_bend} animated pixels"
+    );
+    if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+        let path = std::path::PathBuf::from(dir);
+        first.save(path.join("current_start.png"))?;
+        next.save(path.join("current_flow.png"))?;
+    }
+    Ok(())
+}

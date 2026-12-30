@@ -350,6 +350,7 @@ impl Level {
         );
         let lamps = lighting::Occlusion::new(device, queue, scenery.terrain());
         let contacts = lighting::contact::bake(device, queue, scenery);
+        let currents = textures::current::bake(device, queue, map);
         let masks = |sheet| [(1, &shadow), (2, &lamps.view), (3, &contacts), (4, sheet)];
         let level = Self {
             scenery: scenery.clone(),
@@ -377,7 +378,13 @@ impl Level {
                 device,
                 &pipelines.ground,
                 uniforms,
-                &masks(artwork.ground()),
+                &[
+                    (1, &shadow),
+                    (2, &lamps.view),
+                    (3, &contacts),
+                    (4, artwork.ground()),
+                    (5, &currents),
+                ],
             ),
             actors: bind(
                 device,

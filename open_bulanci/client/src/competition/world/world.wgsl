@@ -30,6 +30,7 @@ struct Scene {
 @group(0) @binding(2) var lamplight: texture_2d<f32>;
 @group(0) @binding(3) var contacts: texture_2d<f32>;
 @group(0) @binding(4) var artwork: texture_2d_array<f32>;
+@group(0) @binding(5) var currents: texture_2d<f32>;
 @group(1) @binding(0) var materials: texture_2d_array<f32>;
 @group(1) @binding(1) var relief: texture_2d_array<f32>;
 @group(1) @binding(2) var fabric: sampler;
@@ -517,6 +518,28 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     return shaded(v.pos,rgb);
 }
 
+fn stream(point:vec2f, lit:vec4f) -> vec4f {
+    if scene.motion.z==0. {return lit;}
+    let edge=vec2f(0.5)/vec2f(textureDimensions(currents));
+    let uv=clamp(point*scene.bounds.xy,edge,vec2f(1.)-edge);
+    let sample=textureSampleLevel(currents,fabric,uv,0.);
+    let depth=smoothstep(0.07,0.61,sample.b);
+    if depth==0. {return lit;}
+    let path=sample.rg*2.-1.;
+    let side=sample.a*2.-1.;
+    let eddy=noise(point/18.)+0.38*noise(point.yx/7.);
+    let cycle=scene.motion.x;
+    let phase=5.*cycle-eddy*1.6-side*side*1.7;
+    let wave=dot(path,vec2f(cos(phase),-sin(phase)));
+    let twice=vec2f(2.*path.x*path.y,path.y*path.y-path.x*path.x);
+    let spin=8.*cycle-eddy*4.3+2.6*side;
+    let crest=dot(twice,vec2f(cos(spin),-sin(spin)));
+    let glint=smoothstep(0.54,0.96,crest*0.68+wave*0.32);
+    let bounce=lit.rgb*(wave*0.085-crest*0.052);
+    let gleam=vec3f(0.63,0.85,1.)*glint*(0.14+0.29*eddy);
+    return vec4f(lit.rgb+(bounce+gleam)*depth,lit.a);
+}
+
 @fragment
 fn ground(v:Surface) -> @location(0) vec4f {
     let dx=dpdx(v.uv);
@@ -524,13 +547,13 @@ fn ground(v:Surface) -> @location(0) vec4f {
     let px=dpdx(v.pos);
     let py=dpdy(v.pos);
     if v.kind==painted_ground {
-        return illustration(v,dx,dy,px,py);
+        return stream(v.pos.xy,illustration(v,dx,dy,px,py));
     }
     let material = cloth(v,dx,dy);
     let n=normalize(material.detail*vec3f(0.82,-0.82,1.));
     let gloss=select(0.065,0.32,v.kind==2u || v.kind==3u || v.kind==7u);
     let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss,sunshine(v.pos+n*1.25));
-    return shaded(v.pos,rgb);
+    return stream(v.pos.xy,shaded(v.pos,rgb));
 }
 
 fn shaded(p:vec3f, rgb:vec3f) -> vec4f {
