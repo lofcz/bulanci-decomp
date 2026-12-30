@@ -32,7 +32,7 @@ pub struct Sound {
 }
 
 impl SoundKind {
-    fn range(self) -> i32 {
+    pub const fn range(self) -> i32 {
         match self {
             Self::Shot(Weapon::Sniper | Weapon::Rocket) => LOUD_SHOT_RANGE,
             Self::Shot(_) => ORDINARY_SHOT_RANGE,

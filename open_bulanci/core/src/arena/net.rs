@@ -113,12 +113,8 @@ impl Replicator {
             observer || peer.seat.and_then(|id| current.frame.player(id)).is_some(),
             "unassigned seat"
         );
-        let (mut stamp, mask) = peer.stamp(tick);
-        let baseline = if stamp.baseline_age == 0 {
-            None
-        } else {
-            self.source(tick - u32::from(stamp.baseline_age), observer)
-        };
+        let (mut stamp, sent) = peer.stamp(tick);
+        let baseline = sent.and_then(|base| self.source(base.stamp.tick, observer));
         if baseline.is_none() {
             stamp.baseline_age = 0;
         }
@@ -146,10 +142,12 @@ impl Replicator {
                 }
             }
         }
-        let old = baseline.map_or(&[][..], |s| s.frame.players.as_slice());
-        let data = snapshot.encode(&current.frame.players, view.mask, old, mask)?;
+        let old = baseline
+            .zip(sent)
+            .map(|(s, base)| (s.frame.players.as_slice(), base));
+        let data = snapshot.encode(&current.frame.players, view.mask, old)?;
         let packets = packet::split(stamp, &data)?;
-        peer.remember(stamp, view.mask);
+        peer.remember(stamp, view.mask, snapshot.state);
         Ok(packets)
     }
 }

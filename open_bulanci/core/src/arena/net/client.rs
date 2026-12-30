@@ -107,9 +107,9 @@ impl Client {
                 self.needs_full = true;
                 return Ok(false);
             };
-            frame.frame.players.as_slice()
+            Some(&frame.frame)
         } else {
-            &[]
+            None
         };
         let Snapshot {
             mut state,

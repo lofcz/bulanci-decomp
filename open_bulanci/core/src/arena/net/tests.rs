@@ -579,3 +579,50 @@ fn sniper_uses_the_pose_presented_when_a_command_was_queued() -> Result<()> {
     assert_ne!(frame.players[1].pos, start);
     Ok(())
 }
+
+#[test]
+fn unchanged_supply_lists_do_not_inflate_updates_and_lost_pickups_repeat() -> Result<()> {
+    use super::super::rules::Supply;
+    let mut scene = mill();
+    scene.mode = Mode::BattleRoyale;
+    let mut baseline = Replicator::default();
+    let mut stocked = Replicator::default();
+    let mut a = Peer::new(Some(0));
+    let mut b = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    baseline.begin_tick(&scene);
+    exchange(&baseline, &mut a, &mut Client::new(Some(0)))?;
+    scene.objectives.supplies.push(Supply {
+        pos: scene.players[0].pos,
+        weapon: Weapon::Sniper,
+        ready_at: 0,
+    });
+    stocked.begin_tick(&scene);
+    exchange(&stocked, &mut b, &mut client)?;
+    assert_eq!(
+        client.latest().unwrap().objectives.supplies,
+        scene.objectives.supplies
+    );
+    scene.tick += SNAPSHOT_INTERVAL;
+    scene.players[0].pos.y -= 4;
+    stocked.begin_tick(&scene);
+    let mut empty = scene.clone();
+    empty.objectives.supplies.clear();
+    baseline.begin_tick(&empty);
+    assert_eq!(stocked.try_packets(&mut b)?, baseline.try_packets(&mut a)?);
+    scene.tick += SNAPSHOT_INTERVAL;
+    scene.objectives.supplies[0].ready_at = scene.tick + HZ;
+    stocked.begin_tick(&scene);
+    let lost = stocked.try_packets(&mut b)?;
+    scene.tick += SNAPSHOT_INTERVAL;
+    stocked.begin_tick(&scene);
+    exchange(&stocked, &mut b, &mut client)?;
+    assert_eq!(
+        client.latest().unwrap().objectives.supplies,
+        scene.objectives.supplies
+    );
+    for old in lost {
+        assert!(!client.receive(&old)?);
+    }
+    Ok(())
+}

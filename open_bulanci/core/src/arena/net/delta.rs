@@ -1,5 +1,5 @@
 use super::super::{map::MAP_COUNT, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT};
-use super::{interest::bit, Sound};
+use super::{interest::bit, peer::Baseline, Sound};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +13,12 @@ const STATS: u8 = 64;
 const REPLACE: u8 = 128;
 const HIDE: u8 = 129;
 
-#[derive(Serialize, Deserialize)]
+const ROUND: u8 = 1;
+const OBJECTIVES: u8 = 2;
+const ORDNANCE: u8 = 4;
+const SMOKE: u8 = 8;
+const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE;
+
 pub(super) struct Snapshot {
     pub state: Frame,
     pub events: Vec<(u32, Event)>,
@@ -123,13 +128,14 @@ impl Writer {
                 p.spawned,
             )
         };
-        let flags = u8::from(player.pos != old.pos) * POS
-            | u8::from(player.aim != old.aim) * AIM
-            | u8::from(player.velocity != old.velocity) * VELOCITY
-            | u8::from(player.remainder != old.remainder) * REMAINDER
-            | u8::from(weapon(player) != weapon(old)) * WEAPON
-            | u8::from(timers(player) != timers(old)) * TIMERS
-            | u8::from(stats(player) != stats(old)) * STATS;
+        let changed = |flag, differs| if differs { flag } else { 0 };
+        let flags = changed(POS, player.pos != old.pos)
+            | changed(AIM, player.aim != old.aim)
+            | changed(VELOCITY, player.velocity != old.velocity)
+            | changed(REMAINDER, player.remainder != old.remainder)
+            | changed(WEAPON, weapon(player) != weapon(old))
+            | changed(TIMERS, timers(player) != timers(old))
+            | changed(STATS, stats(player) != stats(old));
         self.0.extend([id, flags]);
         if flags & POS != 0 {
             self.push(&(player.pos - old.pos))?;
@@ -230,12 +236,56 @@ impl Snapshot {
         &self,
         players: &[Actor],
         mask: u128,
-        old: &[Actor],
-        old_mask: u128,
+        base: Option<(&[Actor], &Baseline)>,
     ) -> Result<Vec<u8>> {
         ensure!(players.len() <= MAX_PLAYERS, "roster over capacity");
-        let mut writer = Writer(Vec::with_capacity(512));
-        writer.push(self)?;
+        let mut writer = Writer(Vec::with_capacity(256));
+        let frame = &self.state;
+        let round = |f: &Frame| {
+            (
+                f.seed,
+                f.mode,
+                f.map,
+                f.phase,
+                f.phase_end,
+                f.round,
+                f.scores,
+                f.limit,
+                f.broken_lights,
+            )
+        };
+        let (old, old_mask, fields) = if let Some((players, saved)) = base {
+            let prev = &saved.state;
+            let mut fields = 0;
+            if round(prev) != round(frame) {
+                fields |= ROUND;
+            }
+            if prev.objectives != frame.objectives {
+                fields |= OBJECTIVES;
+            }
+            if prev.ordnance != frame.ordnance {
+                fields |= ORDNANCE;
+            }
+            if prev.smokes != frame.smokes {
+                fields |= SMOKE;
+            }
+            (players, saved.mask, fields)
+        } else {
+            (&[][..], 0, ENTIRE_SCENE)
+        };
+        writer.push(&(frame.tick, fields, &self.events, &self.sounds))?;
+        if fields & ROUND != 0 {
+            writer.push(&round(frame))?;
+        }
+        if fields & OBJECTIVES != 0 {
+            writer.push(&frame.objectives)?;
+        }
+        if fields & ORDNANCE != 0 {
+            writer.push(&frame.ordnance)?;
+        }
+        if fields & SMOKE != 0 {
+            writer.push(&frame.smokes)?;
+        }
         writer.0.push(players.len() as u8);
         for (index, player) in players.iter().enumerate() {
             ensure!(usize::from(player.id) == index, "non-contiguous slot");
@@ -244,17 +294,48 @@ impl Snapshot {
         Ok(writer.0)
     }
 
-    pub fn decode(data: &[u8], old: &[Actor]) -> Result<Self> {
+    pub fn decode(data: &[u8], old: Option<&Frame>) -> Result<Self> {
         let mut reader = Reader(data);
-        let mut snap: Snapshot = reader.take()?;
+        let (tick, fields, events, sounds) = reader.take::<(u32, u8, _, _)>()?;
+        ensure!(
+            fields & !ENTIRE_SCENE == 0 && (old.is_some() || fields == ENTIRE_SCENE),
+            "missing scene baseline"
+        );
+        let mut state = old.cloned().unwrap_or_default();
+        state.events.clear();
+        state.tick = tick;
+        if fields & ROUND != 0 {
+            (
+                state.seed,
+                state.mode,
+                state.map,
+                state.phase,
+                state.phase_end,
+                state.round,
+                state.scores,
+                state.limit,
+                state.broken_lights,
+            ) = reader.take()?;
+        }
+        if fields & OBJECTIVES != 0 {
+            state.objectives = reader.take()?;
+        }
+        if fields & ORDNANCE != 0 {
+            state.ordnance = reader.take()?;
+        }
+        if fields & SMOKE != 0 {
+            state.smokes = reader.take()?;
+        }
+        let mut snap = Self {
+            state,
+            events,
+            sounds,
+        };
         let n = usize::from(reader.take::<u8>()?);
         ensure!(snap.state.map < MAP_COUNT, "invalid map number");
-        ensure!(
-            snap.state.players.is_empty() && n <= MAX_PLAYERS,
-            "invalid roster"
-        );
+        ensure!(n <= MAX_PLAYERS, "invalid roster");
         let players = &mut snap.state.players;
-        players.extend_from_slice(&old[..n.min(old.len())]);
+        players.truncate(n);
         let mut next = 0;
         while !reader.0.is_empty() {
             let (id, flags): (u8, u8) = reader.take()?;

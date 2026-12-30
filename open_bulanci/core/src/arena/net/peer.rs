@@ -1,4 +1,4 @@
-use super::super::{combat::MAX_REWIND, Command, VoteCommand};
+use super::super::{combat::MAX_REWIND, Command, Frame, VoteCommand};
 use super::{Stamp, HISTORY, INTERPOLATION, MAX_LEAD};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
@@ -88,9 +88,15 @@ impl Timing {
     }
 }
 
+pub(super) struct Baseline {
+    pub stamp: Stamp,
+    pub mask: u128,
+    pub state: Frame,
+}
+
 pub struct Peer {
     pub(super) seat: Option<u8>,
-    sent: VecDeque<(Stamp, u128)>,
+    sent: VecDeque<Baseline>,
     ack: Option<u32>,
     timing: Timing,
     queued: BTreeMap<u32, Command>,
@@ -109,7 +115,7 @@ impl Peer {
         }
     }
 
-    pub(super) fn stamp(&self, tick: u32) -> (Stamp, u128) {
+    pub(super) fn stamp(&self, tick: u32) -> (Stamp, Option<&Baseline>) {
         let mut stamp = Stamp {
             tick,
             baseline_age: 0,
@@ -119,25 +125,25 @@ impl Peer {
         };
         if let Some(ack) = self.ack {
             if tick > ack && tick - ack <= HISTORY {
-                if let Some(&(_, mask)) = self.sent.iter().rev().find(|(s, _)| s.tick == ack) {
+                if let Some(base) = self.sent.iter().rev().find(|s| s.stamp.tick == ack) {
                     stamp.baseline_age = (tick - ack) as u8;
-                    return (stamp, mask);
+                    return (stamp, Some(base));
                 }
             }
         }
-        (stamp, 0)
+        (stamp, None)
     }
 
-    pub(super) fn remember(&mut self, stamp: Stamp, mask: u128) {
-        while self
-            .sent
-            .front()
-            .is_some_and(|(s, _)| s.tick.saturating_add(HISTORY) < stamp.tick)
-        {
+    pub(super) fn remember(&mut self, stamp: Stamp, mask: u128, state: Frame) {
+        let earliest = stamp
+            .tick
+            .saturating_sub(HISTORY)
+            .max(self.ack.unwrap_or_default());
+        while self.sent.front().is_some_and(|s| s.stamp.tick < earliest) {
             self.sent.pop_front();
         }
-        if self.sent.back().is_none_or(|(s, _)| stamp.tick > s.tick) {
-            self.sent.push_back((stamp, mask));
+        if self.sent.back().is_none_or(|s| stamp.tick > s.stamp.tick) {
+            self.sent.push_back(Baseline { stamp, mask, state });
         }
     }
 
@@ -180,8 +186,8 @@ impl Peer {
             self.sent
                 .iter()
                 .rev()
-                .find(|(s, _)| s.tick == tick)
-                .map(|(s, _)| *s)
+                .find(|s| s.stamp.tick == tick)
+                .map(|s| s.stamp)
         });
         if let Some(sent) = anchor {
             if self.ack.is_none_or(|old| sent.tick > old) {
