@@ -412,3 +412,43 @@ fn overview_fits_entire_map_and_clicking_a_target_allows_macro_and_grenade_views
     assert_eq!(subject(&o), Some(1));
     assert!((o.camera().center[0] - 1280.).abs() < 15.);
 }
+
+#[test]
+fn review_uses_pinned_audio_and_visual_snapshot_even_when_live_is_corrected() {
+    use bulanci_core::arena::net::SoundKind;
+    let mut observer = Observer::default();
+    let mut frame = match_frame(2);
+    let sound = Sound {
+        tick: 12,
+        kind: SoundKind::Dash,
+        bearing: 2,
+        strength: 14,
+    };
+    for tick in [3, 6, 9, 12] {
+        frame.tick = tick;
+        if tick == 12 {
+            observer.push_with_sound(&frame, &[sound]);
+        } else {
+            observer.push(&frame);
+        }
+    }
+    observer.key(Space, true);
+    assert!(observer.review_paused());
+    frame.players[0].visible = false;
+    observer.push(&frame);
+    frame.tick = 15;
+    observer.push(&frame);
+    let recorded: Vec<_> = observer.review_frames(6, 15).collect();
+    assert_eq!(recorded.len(), 2);
+    assert_eq!(recorded[0].0.tick, 9);
+    assert!(recorded[0].1.is_empty());
+    assert_eq!(recorded[1].0.tick, 12);
+    assert!(recorded[1].0.players[0].visible);
+    assert_eq!(recorded[1].1, &[sound]);
+    assert!(observer.review_frames(12, 9).next().is_none());
+    observer.dismiss();
+    assert!(!observer.review_paused());
+    let latest = observer.review_frames(9, 12).next().unwrap();
+    assert!(latest.1.is_empty());
+    assert!(!latest.0.players[0].visible);
+}

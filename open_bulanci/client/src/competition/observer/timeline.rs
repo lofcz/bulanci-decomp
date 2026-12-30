@@ -13,27 +13,32 @@ const UNITS_PER_TICK: u128 = 4 * Duration::from_secs(1).as_nanos();
 const NORMAL: usize = 2;
 const SLOW: usize = 1;
 
+struct Snapshot {
+    frame: Frame,
+    sounds: Box<[net::Sound]>,
+}
+
 #[derive(Clone, Default)]
 struct Tape {
-    frames: VecDeque<Arc<Frame>>,
+    frames: VecDeque<Arc<Snapshot>>,
     cues: VecDeque<Cue>,
 }
 
 impl Tape {
     fn bounds(&self) -> (u64, u64) {
-        let tick = |f: &Arc<Frame>| u64::from(f.tick);
+        let tick = |s: &Arc<Snapshot>| u64::from(s.frame.tick);
         (
             self.frames.front().map_or(0, tick),
             self.frames.back().map_or(0, tick),
         )
     }
 
-    fn push(&mut self, frame: &Frame) {
+    fn push(&mut self, frame: &Frame, sounds: &[net::Sound]) {
         let now = u64::from(frame.tick);
         if self
             .frames
             .back()
-            .is_some_and(|last| last.tick == frame.tick)
+            .is_some_and(|last| last.frame.tick == frame.tick)
         {
             self.frames.pop_back();
             while self.cues.back().is_some_and(|cue| cue.tick == now) {
@@ -44,7 +49,7 @@ impl Tape {
         while self
             .frames
             .front()
-            .is_some_and(|f| u64::from(f.tick) < first)
+            .is_some_and(|f| u64::from(f.frame.tick) < first)
         {
             self.frames.pop_front();
         }
@@ -52,7 +57,10 @@ impl Tape {
             self.cues.pop_front();
         }
         self.cues.extend(cues(frame));
-        self.frames.push_back(Arc::new(frame.clone()));
+        self.frames.push_back(Arc::new(Snapshot {
+            frame: frame.clone(),
+            sounds: sounds.into(),
+        }));
     }
 }
 
@@ -73,7 +81,7 @@ impl Playback {
     fn index(&self) -> usize {
         self.tape
             .frames
-            .partition_point(|f| u64::from(f.tick) <= self.tick())
+            .partition_point(|f| u64::from(f.frame.tick) <= self.tick())
             .saturating_sub(1)
     }
 
@@ -91,6 +99,7 @@ impl Playback {
             self.blended = None;
             return;
         };
+        let (a, b) = (&a.frame, &b.frame);
         let span = b.tick - a.tick;
         let offset = self.cursor - u128::from(a.tick) * UNITS_PER_TICK;
         if offset == 0
@@ -102,7 +111,7 @@ impl Playback {
             return;
         }
         if self.blended.as_ref().is_none_or(|f| f.tick != a.tick) {
-            self.blended = Some(a.as_ref().clone());
+            self.blended = Some(a.clone());
         }
         let alpha = offset as f64 / (f64::from(span) * UNITS_PER_TICK as f64);
         if let Some(view) = &mut self.blended {
@@ -118,17 +127,18 @@ pub(super) struct Timeline {
 }
 
 impl Timeline {
-    pub fn push(&mut self, frame: &Frame) {
+    pub fn push(&mut self, frame: &Frame, sounds: &[net::Sound]) {
         if self.live.frames.is_empty() {
             self.live();
         }
-        self.live.push(frame);
+        self.live.push(frame, sounds);
     }
     pub fn witnessed(&self, cue: &Cue) -> bool {
         self.live
             .frames
             .iter()
             .rev()
+            .map(|s| &s.frame)
             .take_while(|frame| u64::from(frame.tick) >= cue.tick.saturating_sub(PRE_ROLL))
             .any(|frame| {
                 frame
@@ -146,13 +156,26 @@ impl Timeline {
             Some(p) => p
                 .blended
                 .as_ref()
-                .or_else(|| p.tape.frames.get(p.index()).map(AsRef::as_ref)),
-            None => self.live.frames.back().map(AsRef::as_ref),
+                .or_else(|| p.tape.frames.get(p.index()).map(|s| &s.frame)),
+            None => self.latest(),
         }
     }
 
     pub fn latest(&self) -> Option<&Frame> {
-        self.live.frames.back().map(AsRef::as_ref)
+        self.live.frames.back().map(|s| &s.frame)
+    }
+
+    pub fn review_frames(
+        &self,
+        after: u32,
+        through: u32,
+    ) -> impl Iterator<Item = (&Frame, &[net::Sound])> {
+        let frames = &self.tape().frames;
+        let start = frames.partition_point(|s| s.frame.tick <= after);
+        frames
+            .range(start..)
+            .take_while(move |s| s.frame.tick <= through)
+            .map(|s| (&s.frame, s.sounds.as_ref()))
     }
 
     pub fn cues(&self) -> &VecDeque<Cue> {
@@ -241,7 +264,7 @@ impl Timeline {
             .saturating_add_signed(delta)
             .min(p.tape.frames.len().saturating_sub(1));
         if let Some(f) = p.tape.frames.get(i) {
-            p.seek(f.tick.into());
+            p.seek(f.frame.tick.into());
         }
         p.paused = true;
     }

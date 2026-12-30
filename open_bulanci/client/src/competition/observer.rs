@@ -8,7 +8,7 @@ use super::hud::widgets::{cues, Cue};
 use super::world::Camera;
 use super::Font;
 use crate::gfx::Canvas;
-use bulanci_core::arena::Frame;
+use bulanci_core::arena::{net::Sound, Frame};
 #[cfg(test)]
 use bulanci_core::arena::{rules::ObjectiveEvent, Event};
 use director::{Director, View};
@@ -58,7 +58,23 @@ impl Observer {
         }
     }
 
+    pub fn review_paused(&self) -> bool {
+        self.timeline.paused()
+    }
+
+    pub fn review_frames(
+        &self,
+        after: u32,
+        through: u32,
+    ) -> impl Iterator<Item = (&Frame, &[Sound])> {
+        self.timeline.review_frames(after, through)
+    }
+
     pub fn push(&mut self, frame: &Frame) {
+        self.push_with_sound(frame, &[]);
+    }
+
+    pub fn push_with_sound(&mut self, frame: &Frame, sounds: &[Sound]) {
         if self.timeline.latest().is_some_and(|last| {
             last.tick > frame.tick
                 || last.map != frame.map
@@ -67,7 +83,7 @@ impl Observer {
         }) {
             *self = Self::default();
         }
-        self.timeline.push(frame);
+        self.timeline.push(frame, sounds);
     }
 
     pub fn frame(&self) -> Option<&Frame> {
