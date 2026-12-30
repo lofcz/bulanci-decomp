@@ -32,7 +32,10 @@ header p { color:#c8c9cd; margin:9px 0 0; max-width:32ch; }
 #offline button { min-width:154px; }
 details { margin:20px 0; }
 summary { color:#c9cbd0; font-weight:550; cursor:pointer; }
-footer { display:flex; align-items:center; justify-content:space-between; margin-top:26px; }
+footer { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:26px; }
+footer label { margin-right:auto; }
+#arenas { background:#27272c; color:var(--accent); border:1px solid #705f37; padding:9px 20px; }
+#arenas:hover { background:#38342a; border-color:var(--accent); }
 footer button { background:var(--accent); color:#181711; border:0; padding:10px 30px; border-radius:6px; }
 footer button:hover { background:#ffdf8a; }
 #status:not(:empty) { display:block; margin-top:14px; color:var(--accent); overflow-wrap:anywhere; }
@@ -68,7 +71,8 @@ footer button:hover { background:#ffdf8a; }
     .field { gap:9px; }
     .field .file,#offline button { min-width:126px; padding:9px 5px; font-size:13px; white-space:nowrap; }
     #offline output { font-size:13px; }
-    footer button { padding:10px 24px; }
+    footer { gap:8px; }
+    footer button, #arenas { padding:9px 14px; }
 }
 @media (max-height:520px) and (min-width:531px) {
     header,.content { padding:16px 26px; }
@@ -81,7 +85,7 @@ footer button:hover { background:#ffdf8a; }
 <form id="loader" class="panel" data-bundled="false">
   <header>
     <h1>Open Bulánci</h1>
-    <p>Play on one keyboard, over LAN or in an online room.</p>
+    <p>Play the classic game or enter a 3D arena with up to 100 players.</p>
   </header>
   <div class="content">
     <p id="data-help">Choose <strong>bulanci.dat</strong> or the original <strong>bulanci.exe</strong> for artwork and sound. Your file stays on this device.</p>
@@ -98,6 +102,7 @@ footer button:hover { background:#ffdf8a; }
     </details>
     <footer>
       <label><input id="mute" type="checkbox" checked> Start muted</label>
+      <button id="arenas" type="button" title="Team matches, Battle Royale and live broadcasts">Arenas</button>
       <button id="launch" type="submit">Play</button>
     </footer>
     <output id="status" role="status"></output>
@@ -131,6 +136,14 @@ const el = id => document.getElementById(id)
 const parameters = new URLSearchParams(location.search)
 const preview = parameters.get('scene')
 const bundled = el('loader').dataset.bundled === 'true'
+const direct = ['scene', 'arena', 'arenas', 'server', 'host', 'level', 'mode', 'weapons', 'camera', 'observer', 'zoom'].some(key => parameters.has(key))
+function showModes() {
+    const replay = el('replay').files.length > 0
+    el('arenas').hidden = replay || direct
+    el('launch').textContent = replay ? 'Watch replay' : parameters.has('arenas') ? 'Open arenas' : 'Play'
+}
+showModes()
+el('replay').addEventListener('change', showModes)
 if (bundled) {
     el('data-help').textContent = 'The original game data is included.'
     el('exe-name').textContent = 'Included bulanci.dat'
@@ -145,7 +158,7 @@ const runtimeReady = import('./bulanci_client.js').then(async module => {
     runtime = module
 }).catch(error => {
     el('status').textContent = String(error)
-    el('launch').disabled = true
+    el('arenas').disabled = el('launch').disabled = true
 })
 for (const name of ['exe', 'maps', 'replay']) {
     const field = el(name)
@@ -230,10 +243,11 @@ async function play(event) {
         el('exe').focus()
         return
     }
-    el('launch').disabled = true
+    el('arenas').disabled = el('launch').disabled = true
     el('status').textContent = 'Loading game…'
     try {
         const args = argumentsForGame()
+        if (event?.currentTarget === el('arenas')) args.push('--arenas')
         const file = el('replay').files[0]
         const [game, replay, previous, arenaReplay] = await Promise.all([
             gameData(), read(file), file || preview ? undefined : readLastMatch(),
@@ -255,11 +269,12 @@ async function play(event) {
     } catch (error) {
         el('game').hidden = true
         el('loader').hidden = false
-        el('launch').disabled = false
+        el('arenas').disabled = el('launch').disabled = false
         report(error)
     }
 }
 el('loader').addEventListener('submit', play)
+el('arenas').addEventListener('click', play)
 el('canvas').oncontextmenu = event => event.preventDefault()
 const game = el('game')
 const stage = el('stage')
