@@ -527,6 +527,73 @@ fn timed_round_with_shot(limit: u32) -> Result<(Client, u8)> {
 
 #[test]
 #[ignore = "requires original game assets and an offscreen GPU"]
+fn touch_replay_speed_buttons_switch_to_frame_steps_while_paused() -> Result<()> {
+    use crate::gfx::Rect;
+    use winit::event::TouchPhase::{Ended, Started};
+
+    let (mut client, _) = timed_round_with_shot(10)?;
+    client.advance_until(|app| app.menus.showing_scores())?;
+    client.app.perform(crate::menus::MenuAction::Replay)?;
+    client.frame(0)?;
+    let status = |client: &Client| {
+        let session = client.app.game.session.as_ref().unwrap();
+        let (_, _, paused, speed) = session.replay_status().unwrap();
+        (session.confirmed(), paused, speed)
+    };
+    let tap = |client: &mut Client, x| -> Result<()> {
+        for phase in [Started, Ended] {
+            client
+                .input
+                .touch(1, phase, (x, 437.), Rect::viewport(800, 600));
+        }
+        client.frame(0)
+    };
+    let (start, _, _) = status(&client);
+    for (x, speed) in [
+        (212., 1),
+        (588., 2),
+        (588., 4),
+        (588., 8),
+        (588., 8),
+        (212., 4),
+        (212., 2),
+    ] {
+        tap(&mut client, x)?;
+        assert_eq!(status(&client), (start, false, speed));
+    }
+    client.frame(100)?;
+    let (running, _, _) = status(&client);
+    assert_eq!(running.0, start.0 + bulanci_core::engine::TICK_RATE / 5);
+    let playing = client.capture("touch-replay-speed")?;
+    tap(&mut client, 400.)?;
+    assert_eq!(status(&client), (running, true, 2));
+    let paused = client.capture("touch-replay-steps")?;
+    for x in [212, 306, 400, 494, 588] {
+        let icon = |image: &RgbaImage| image.view(x - 20, 417, 40, 40).to_image();
+        assert_eq!(
+            icon(&playing) != icon(&paused),
+            matches!(x, 212 | 400 | 588)
+        );
+    }
+    tap(&mut client, 212.)?;
+    client
+        .advance_until(|app| app.game.session.as_ref().unwrap().confirmed().0 == running.0 - 1)?;
+    let (previous, _, _) = status(&client);
+    assert_eq!(previous.0 + 1, running.0);
+    client.frame(100)?;
+    assert_eq!(status(&client), (previous, true, 2));
+    tap(&mut client, 588.)?;
+    assert_eq!(status(&client), (running, true, 2));
+    let restored = client.capture("touch-replay-restored")?;
+    assert!(paused == restored);
+    tap(&mut client, 400.)?;
+    tap(&mut client, 212.)?;
+    assert_eq!(status(&client), (running, false, 1));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
 fn seeking_across_a_kill_restores_the_live_hud_including_rolling_digits() -> Result<()> {
     let (mut client, _) = timed_round_with_shot(10)?;
     let panel = |client: &mut Client, name| -> Result<_> {

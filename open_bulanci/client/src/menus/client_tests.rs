@@ -66,6 +66,8 @@ impl Client {
         let now = Duration::from_millis(self.app.clock.elapsed_ms + ms);
         self.app.update(&self.input, now)?;
         self.input.reset();
+        self.input
+            .set_touch_mode(crate::window::touch_mode(&self.app));
         assert_ne!(
             self.app.menus.page(),
             Some(Page::Message),
@@ -124,6 +126,7 @@ impl Client {
     fn capture(&mut self, name: &str) -> Result<RgbaImage> {
         let mut canvas = Canvas::new();
         self.app.draw(&mut canvas);
+        self.input.draw_touch(&mut canvas);
         self.renderer.draw(&canvas)?;
         let pixels = self.renderer.capture()?;
         if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
@@ -1075,6 +1078,89 @@ fn first_load_dialog_and_progress_match_retail_180() -> Result<()> {
     for (actual, expected) in observed {
         assert_eq!(actual, expected);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn landscape_touch_can_pause_the_countdown_and_hold_controls_through_the_first_tick() -> Result<()>
+{
+    use crate::gfx::{Rect, HEIGHT, WIDTH};
+    use bulanci_core::{FrameInputs, GameEvent};
+    use winit::event::TouchPhase::*;
+
+    let mut client = Client::rgb565(true, Client::REFERENCE_NOON_MS)?;
+    assert!(client.app.menus.open("setup/create/1/1/lan"));
+    client.frame(20)?;
+    client.key(KeyCode::Home)?;
+    client.key(KeyCode::Enter)?;
+    let AppPhase::Starting { play_at } = client.app.phase else {
+        anyhow::bail!("missing transition to training");
+    };
+    client.frame(play_at - client.app.clock.elapsed_ms)?;
+    let viewport = Rect::viewport(2160, 1080);
+    let touch = |client: &mut Client, id, phase, x: f32, y: f32| {
+        let point = (
+            viewport.x + x * viewport.width / WIDTH as f32,
+            viewport.y + y * viewport.height / HEIGHT as f32,
+        );
+        client.input.touch(id, phase, point, viewport);
+    };
+    let tap = |client: &mut Client, x, y| -> Result<()> {
+        touch(client, 3, Started, x, y);
+        client.frame(0)?;
+        touch(client, 3, Ended, x, y);
+        client.frame(0)
+    };
+    tap(&mut client, 748., 48.)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Pause));
+    client.capture("touch-countdown-paused")?;
+    tap(&mut client, 305., 316.)?;
+    assert!(!client.app.menus.active());
+    for _ in 0..19 {
+        client.frame(250)?;
+    }
+    let ready = client.capture("touch-countdown-ready")?;
+    touch(&mut client, 1, Started, 155., 392.);
+    touch(&mut client, 2, Started, 703., 393.);
+    client.frame(234)?;
+    let game = client.app.game.session.as_ref().unwrap();
+    assert_eq!(game.countdown(), Some(4));
+    assert_eq!(game.world().tick, 0);
+    assert_eq!(
+        game.world().players[0].previous_input,
+        FrameInputs::default()
+    );
+    let held = client.capture("touch-countdown-held")?;
+    for (x, y) in [(55, 342), (653, 343)] {
+        assert!(held.view(x, y, 100, 100).to_image() != ready.view(x, y, 100, 100).to_image());
+    }
+    assert!(held.view(517, 537, 280, 60).to_image() == ready.view(517, 537, 280, 60).to_image());
+    client.frame(17)?;
+    let game = client.app.game.session.as_ref().unwrap();
+    assert_eq!(game.world().tick, 1);
+    let player = &game.world().players[0];
+    assert!(player.walking && player.previous_input.right && player.previous_input.shoot);
+    assert!(game
+        .world()
+        .events
+        .iter()
+        .any(|event| matches!(event, GameEvent::Fired { player: 0, .. })));
+    client.capture("touch-first-tick")?;
+    tap(&mut client, 748., 48.)?;
+    touch(&mut client, 1, Ended, 155., 392.);
+    touch(&mut client, 2, Ended, 703., 393.);
+    client.frame(20)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Pause));
+    tap(&mut client, 305., 316.)?;
+    client.frame(17)?;
+    let game = client.app.game.session.as_mut().unwrap();
+    let player = &game.world().players[0];
+    assert!(!player.walking);
+    assert_eq!(player.previous_input, FrameInputs::default());
+    let replay = game.take_recording().unwrap();
+    assert_eq!(replay.verify()?.hash, game.confirmed().1);
+    client.capture("touch-resumed")?;
     Ok(())
 }
 

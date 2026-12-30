@@ -50,9 +50,11 @@ const DEAD_ZONE: f32 = 13.;
 const TRIGGER: Button = Button::new(703, 393, 53);
 const CYCLE: Button = Button::new(592, 436, 34);
 const MENU: Button = Button::new(748, 48, 30);
+const SLOWER: Button = Button::new(212, 437, 32);
 const BACK: Button = Button::new(306, 437, 32);
 const PLAY: Button = Button::new(400, 437, 35);
 const FORWARD: Button = Button::new(494, 437, 32);
+const FASTER: Button = Button::new(588, 437, 32);
 const FILL: Color = Color::new(10, 12, 16, 158);
 const BORDER: Color = Color::new(232, 234, 239, 104);
 const INK: Color = Color::new(255, 255, 255, 206);
@@ -164,7 +166,21 @@ impl TouchPad {
         if MENU.hit(point) {
             return Some(KeyCode::Escape);
         }
-        if let TouchMode::Replay { .. } = self.mode {
+        if let TouchMode::Replay { paused, .. } = self.mode {
+            if SLOWER.hit(point) {
+                return Some(if paused {
+                    KeyCode::Comma
+                } else {
+                    KeyCode::ArrowDown
+                });
+            }
+            if FASTER.hit(point) {
+                return Some(if paused {
+                    KeyCode::Period
+                } else {
+                    KeyCode::ArrowUp
+                });
+            }
             if BACK.hit(point) {
                 return Some(KeyCode::ArrowLeft);
             }
@@ -353,8 +369,20 @@ impl Input {
             }
         };
         if let TouchMode::Replay { paused, finished } = self.touch.mode {
-            for button in [BACK, PLAY, FORWARD] {
+            for button in [SLOWER, BACK, PLAY, FORWARD, FASTER] {
                 button.draw(canvas, false);
+            }
+            for (button, sign) in [(SLOWER, -1), (FASTER, 1)] {
+                let (x, y) = (button.x, button.y);
+                if paused {
+                    arrow(canvas, x + sign * 7, y, sign * 12, 0, INK);
+                    canvas.draw_rectangle(x + sign * 14 - 2, y - 13, 4, 26, INK);
+                } else {
+                    canvas.draw_rectangle(x - 13, y - 2, 26, 4, INK);
+                    if sign > 0 {
+                        canvas.draw_rectangle(x - 2, y - 13, 4, 26, INK);
+                    }
+                }
             }
             for dx in [-6, 6] {
                 arrow(canvas, BACK.x + dx - 4, BACK.y, -9, 0, INK);
@@ -609,6 +637,42 @@ mod tests {
         assert!(!input.just_pressed(KeyCode::ArrowLeft));
         input.reset();
         assert!(!input.just_pressed(KeyCode::Space));
+    }
+
+    #[test]
+    fn replay_speed_and_step_taps_leave_the_scrubber_finger_in_control() {
+        let viewport = Rect::viewport(1600, 1200);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Replay {
+            paused: false,
+            finished: false,
+        });
+        input.touch(1, Started, (520., 40.), viewport);
+        assert!(input.left_pressed);
+        for (paused, left, right) in [
+            (false, KeyCode::ArrowDown, KeyCode::ArrowUp),
+            (true, KeyCode::Comma, KeyCode::Period),
+        ] {
+            input.set_touch_mode(TouchMode::Replay {
+                paused,
+                finished: false,
+            });
+            for (x, key) in [(424., left), (1176., right)] {
+                input.reset();
+                input.touch(2, Started, (x, 874.), viewport);
+                input.touch(2, Cancelled, (x, 874.), viewport);
+                assert!(!input.just_pressed(key));
+                input.touch(2, Started, (x, 874.), viewport);
+                input.touch(2, Ended, (x, 874.), viewport);
+                assert!(input.just_pressed(key));
+                assert!(input.left_down && !input.left_pressed && !input.left_released);
+                assert_eq!(input.mouse, (260., 20.));
+            }
+        }
+        input.touch(1, Moved, (940., 40.), viewport);
+        input.touch(1, Ended, (960., 40.), viewport);
+        assert!(input.left_released && !input.pointer_cancelled);
+        assert_eq!(input.mouse, (480., 20.));
     }
 
     #[test]

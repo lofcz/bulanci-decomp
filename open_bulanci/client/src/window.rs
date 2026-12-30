@@ -108,6 +108,27 @@ fn background_network_wakes_ignore_extra_events_and_do_not_replay_missed_polls()
     );
 }
 
+pub(crate) fn touch_mode(app: &ClientApp) -> TouchMode {
+    let Some(game) = app
+        .game
+        .session
+        .as_ref()
+        .filter(|_| app.phase == crate::state::AppPhase::Playing && !app.menus.active())
+    else {
+        return TouchMode::Pointer;
+    };
+    if let Some((tick, end, paused, _)) = game.replay_status() {
+        TouchMode::Replay {
+            paused,
+            finished: tick == end,
+        }
+    } else {
+        TouchMode::Play {
+            shared: game.locals().len() > 1,
+        }
+    }
+}
+
 struct Player {
     network_wake: NetworkWake,
     options: Options,
@@ -179,23 +200,7 @@ impl Player {
         let now = self.elapsed();
         self.app.update(&self.input, now)?;
         self.input.reset();
-        let session = self.app.game.session.as_ref().filter(|_| {
-            self.app.phase == crate::state::AppPhase::Playing && !self.app.menus.active()
-        });
-        let touch = match session {
-            Some(game) if game.playback_active() => {
-                let (tick, end, paused, _) = game.replay_status().unwrap();
-                TouchMode::Replay {
-                    paused,
-                    finished: tick == end,
-                }
-            }
-            Some(game) if game.countdown().is_none() => TouchMode::Play {
-                shared: game.locals().len() > 1,
-            },
-            _ => TouchMode::Pointer,
-        };
-        self.input.set_touch_mode(touch);
+        self.input.set_touch_mode(touch_mode(&self.app));
         self.frames += 1;
         let done = self.options.frames.is_some_and(|n| self.frames >= n)
             || self
