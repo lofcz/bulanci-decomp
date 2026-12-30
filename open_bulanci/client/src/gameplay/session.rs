@@ -134,7 +134,7 @@ enum Timeline {
 pub struct Session {
     pub(super) hud: crate::arena::Hud,
     timeline: Timeline,
-    pub recording: Option<Replay>,
+    recording: Option<Replay>,
     controls: Controls,
     ticker: Ticker,
     replay_paused: bool,
@@ -293,6 +293,13 @@ impl Session {
                 .recording
                 .as_ref()
                 .is_some_and(|r| r.initial.tick > self.first_tick)
+    }
+
+    pub fn take_recording(&mut self) -> Option<Replay> {
+        if self.needs_history() {
+            return None;
+        }
+        self.recording.take().filter(|r| !r.is_empty())
     }
 
     pub fn receive_history(&mut self, history: Replay) -> Result<()> {
@@ -502,6 +509,28 @@ mod tests {
             room: String::new(),
             level: settings.level,
         }
+    }
+
+    #[test]
+    fn online_recording_waits_for_the_start_even_with_confirmed_later_frames() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut host = Session::local(&setup, config(&setup, &source, 123, false)?, source)?;
+        let checkpoint = host.recording.as_ref().unwrap().verify()?;
+        let mut client = Session::online(checkpoint, &[0], &setup.players[..1])?;
+        host.update(Duration::from_millis(100), None, None, false, |_| {})?;
+        let full = host.take_recording().unwrap();
+        let Timeline::Local(authority) = &host.timeline else {
+            unreachable!()
+        };
+        client.sync(authority.sync_snapshot())?;
+        assert!(client.needs_history());
+        assert_eq!(client.recording.as_ref().unwrap().frames, &full.frames[1..]);
+        assert!(client.take_recording().is_none());
+        client.receive_history(full.clone())?;
+        assert_eq!(client.take_recording(), Some(full));
+        assert!(client.take_recording().is_none());
+        Ok(())
     }
 
     #[test]

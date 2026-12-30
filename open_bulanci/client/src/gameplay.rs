@@ -112,18 +112,15 @@ impl Game {
     }
 }
 
-fn save_round(replay: &Replay, base: &std::path::Path, rounds: &mut usize) -> Result<PathBuf> {
+fn save_round(bytes: &[u8], base: &std::path::Path, rounds: &mut usize) -> Result<PathBuf> {
     use std::fs::File;
     use std::io::{ErrorKind, Write};
 
     if *rounds == 0 {
-        replay
-            .save(base)
-            .with_context(|| format!("saving {}", base.display()))?;
+        std::fs::write(base, bytes).with_context(|| format!("saving {}", base.display()))?;
         *rounds = 1;
         return Ok(base.to_owned());
     }
-    let bytes = replay.encode()?;
     loop {
         *rounds += 1;
         let mut filename = base
@@ -140,7 +137,7 @@ fn save_round(replay: &Replay, base: &std::path::Path, rounds: &mut usize) -> Re
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             result => result.with_context(|| format!("creating {}", path.display()))?,
         };
-        file.write_all(&bytes)
+        file.write_all(bytes)
             .with_context(|| format!("writing {}", path.display()))?;
         return Ok(path);
     }
@@ -455,24 +452,31 @@ impl ClientApp {
     }
 
     fn finish_recording(&mut self) -> Result<()> {
-        let Some(recording) = self.game.session.as_mut().and_then(|s| s.recording.take()) else {
+        let Some(session) = self.game.session.as_mut() else {
             return Ok(());
         };
-        if recording.len() == 0 {
+        let Some(recording) = session.take_recording() else {
+            if self.game.output.is_some() && session.needs_history() {
+                bail!("Cannot save a replay before the missing history is restored");
+            }
             return Ok(());
-        }
+        };
         self.game.last_replay = Some(recording);
         self.menus.set_replay_available(true);
+        if !cfg!(target_arch = "wasm32") && self.direct && self.game.output.is_none() {
+            return Ok(());
+        }
         let replay = self.game.last_replay.as_ref().unwrap();
+        let bytes = replay.encode()?;
         if let Some(base) = &self.game.output {
-            let path = save_round(replay, base, &mut self.game.saved_rounds)?;
+            let path = save_round(&bytes, base, &mut self.game.saved_rounds)?;
             eprintln!("Replay saved to {}", path.display());
         }
-        #[cfg(target_arch = "wasm32")]
-        crate::asset::web_bridge::publish_replay(replay.encode()?);
         if !self.direct {
-            self.preferences.set_bytes(LAST_REPLAY, &replay.encode()?);
+            self.preferences.set_bytes(LAST_REPLAY, &bytes);
         }
+        #[cfg(target_arch = "wasm32")]
+        crate::asset::web_bridge::publish_replay(bytes);
         Ok(())
     }
     pub fn finish(&mut self) -> Result<()> {
