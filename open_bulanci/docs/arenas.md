@@ -132,7 +132,7 @@ The separation follows the CS:GO recipient filters, multicast selection, visibil
 
 ## Build a map and check a match
 
-Run from `open_bulanci`. The [map builder](../tools/map_builder/builder.py) places solids, walkable decks, ramps, material surfaces, props and lights. See [Castle](../tools/map_builder/castle.py) for stacked walkways and tunnels. The bake computes connected surfaces, navigation links, spawn and supply locations. The Rust build compiles the visibility and sound tables and embeds the four maps. The [studio guide](../tools/studio/README.md) covers Sculta rigs, UVs, sprites, normal maps and depth.
+Run from `open_bulanci`. The [map guide](../tools/map_builder/README.md) covers editable JSON, pack compilation, destructible cover and animation. The Rust compiler bakes navigation, visibility and sound tables for the four original arenas and six layouts adapted from the retail game. See [Castle](../content/maps/castle.json) for stacked walkways and tunnels. The [studio guide](../tools/studio/README.md) covers Sculta rigs, UVs, sprites, normal maps and depth.
 
 ```sh
 python3 tools/map_builder/build.py --check
@@ -141,4 +141,4 @@ cargo test --locked --release -p bulanci_core --test arena_wire
 cargo run --locked --release -p bulanci_core --example arena_profile -- royale 3600
 ```
 
-Omit `--check` to rewrite the arena assets after editing a layout. Rebuild the clients and server together. The profile includes bot simulation, in-process replication and replay verification. Use the [platform checks](platforms.md#cross-play-checks) to compare native and browser playback.
+After editing JSON, rebuild the pack and use it on all clients and the server. Use `--author` only to replace map JSON from the Python layouts. The profile includes bot simulation, in-process replication and replay verification. Use the [platform checks](platforms.md#cross-play-checks) to compare native and browser playback.
