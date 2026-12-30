@@ -97,7 +97,7 @@ Leave the client open during a brief outage. A silent connection times out after
 
 Switching apps or tabs during a menu-started match opens the pause dialog. The client can service the room without drawing the game. Android stops these background updates after 12 seconds to conserve battery. An operating system or browser can suspend the app or block network traffic sooner, so return promptly and resume the match.
 
-The client requests the ticks missing from its buffer. For five seconds after a gap report, the host also includes the previous two ticks in live packets to that connection when they fit. Recovery packets carry up to 16 ticks and stay within 1,200 bytes. A longer interruption can trigger a fresh checkpoint. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues.
+The client requests the ticks missing from its buffer. For five seconds after a gap report, the host also includes the previous two ticks in live packets to that connection when they fit. Recovery packets carry up to 16 ticks and stay within 1,200 bytes. A longer interruption can trigger a fresh checkpoint. If the checkpoint leaves a gap in the local recording, the client sends the last tick it kept and its state hash. When both match, the host sends only the commands and hashes that follow that tick. A client with no matching checkpoint can still download the current replay part. Play continues during either transfer.
 
 To keep a recording, run `bulanci_client --join 192.168.1.20:34568 --record match.obr`. After the match, run `bulanci_client --verify-replay match.obr` to check every tick.
 

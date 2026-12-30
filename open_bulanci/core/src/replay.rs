@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub const REPLAY_MAGIC: &[u8; 4] = b"OBRP";
+pub const REPLAY_TAIL_MAGIC: &[u8; 4] = b"OBRT";
 pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
 pub const REPLAY_PART_TICKS: u64 = TICK_RATE * 60 * 60 * 4;
 const MAX_FRAMES: usize = REPLAY_PART_TICKS as usize;
@@ -111,20 +112,13 @@ impl Replay {
     }
 
     pub fn last_tick(&self) -> u64 {
-        self.frames
-            .last()
-            .map_or(self.initial.tick, |frame| frame.tick)
+        self.cursor().0
     }
 
     pub fn continue_from(&mut self, checkpoint: Snapshot) -> Result<Self> {
         ensure!(
             checkpoint.config == self.initial.config
-                && checkpoint.tick == self.last_tick()
-                && checkpoint.hash
-                    == self
-                        .frames
-                        .last()
-                        .map_or(self.initial.hash, |frame| frame.hash),
+                && (checkpoint.tick, checkpoint.hash) == self.cursor(),
             "replay checkpoint does not match the final frame"
         );
         checkpoint.validate()?;
@@ -151,11 +145,7 @@ impl Replay {
         hash: StateHash,
         since: impl Fn(u64) -> I,
     ) -> Result<usize> {
-        let cursor = self.last_tick();
-        let previous = self
-            .frames
-            .last()
-            .map_or(self.initial.hash, |frame| frame.hash);
+        let (cursor, previous) = self.cursor();
         if through == cursor && previous == hash {
             return Ok(0);
         }
@@ -296,39 +286,82 @@ impl Replay {
         Ok(())
     }
 
+    pub fn cursor(&self) -> (u64, StateHash) {
+        self.frames
+            .last()
+            .map_or((self.initial.tick, self.initial.hash), |frame| {
+                (frame.tick, frame.hash)
+            })
+    }
+
     pub fn encode(&self) -> Result<Vec<u8>> {
         self.validate()?;
-        let mut raw = postcard::to_allocvec(&(&self.initial, self.len()))?;
-        for frame in &self.frames {
+        let header = postcard::to_allocvec(&(&self.initial, self.len()))?;
+        Self::encode_frames(REPLAY_MAGIC, header, &self.frames)
+    }
+
+    pub fn encode_since(&self, cursor: (u64, StateHash)) -> Result<Vec<u8>> {
+        let start = usize::try_from(
+            cursor
+                .0
+                .checked_sub(self.initial.tick)
+                .context("checkpoint predates replay")?,
+        )?;
+        let frames = self
+            .frames
+            .get(start..)
+            .context("checkpoint beyond replay")?;
+        let previous = self.frames[..start]
+            .last()
+            .map_or(self.initial.hash, |frame| frame.hash);
+        ensure!(cursor.1 == previous, "replay checkpoint mismatch");
+        let header = postcard::to_allocvec(&(cursor, frames.len()))?;
+        Self::encode_frames(REPLAY_TAIL_MAGIC, header, frames)
+    }
+
+    fn encode_frames(
+        magic: &[u8; 4],
+        mut raw: Vec<u8>,
+        frames: &[RecordedFrame],
+    ) -> Result<Vec<u8>> {
+        for frame in frames {
             raw = postcard::to_extend(&(&frame.inputs, &frame.commands), raw)?;
         }
-        raw.reserve_exact(self.len() * size_of::<StateHash>());
-        for frame in &self.frames {
+        raw.reserve_exact(frames.len() * size_of::<StateHash>());
+        for frame in frames {
             raw.extend_from_slice(&frame.hash);
         }
-        lockstep::encode_payload(REPLAY_MAGIC, &raw, MAX_REPLAY_BYTES)
+        lockstep::encode_payload(magic, &raw, MAX_REPLAY_BYTES)
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         let raw = lockstep::decode_payload(REPLAY_MAGIC, bytes, MAX_REPLAY_BYTES)?;
         let ((initial, len), body) = postcard::take_from_bytes::<(Snapshot, usize)>(&raw)?;
+        initial.validate()?;
+        Self::new(initial).decode_frames(len, body)
+    }
+
+    pub fn resume(self, bytes: &[u8]) -> Result<Self> {
+        let raw = lockstep::decode_payload(REPLAY_TAIL_MAGIC, bytes, MAX_REPLAY_BYTES)?;
+        let ((cursor, len), body) = postcard::take_from_bytes::<((u64, StateHash), usize)>(&raw)?;
+        ensure!(cursor == self.cursor(), "replay checkpoint mismatch");
+        self.decode_frames(len, body)
+    }
+
+    fn decode_frames(mut self, len: usize, body: &[u8]) -> Result<Self> {
         const HASH_BYTES: usize = size_of::<StateHash>();
         const MIN_FRAME_BYTES: usize = MAX_PLAYERS as usize + 1 + HASH_BYTES;
         ensure!(
-            len <= MAX_FRAMES && len <= body.len() / MIN_FRAME_BYTES,
+            len <= MAX_FRAMES.saturating_sub(self.len()) && len <= body.len() / MIN_FRAME_BYTES,
             "invalid replay frame count"
         );
-        initial.validate()?;
         let (mut actions, hashes) = body.split_at(body.len() - len * HASH_BYTES);
-        let mut replay = Self {
-            initial,
-            frames: Vec::with_capacity(len),
-        };
+        self.frames.reserve(len);
         for digest in hashes.chunks_exact(HASH_BYTES) {
             let ((keys, commands), rest) =
                 postcard::take_from_bytes::<(RecordedInputs, Box<[Command]>)>(actions)?;
             actions = rest;
-            let tick = replay
+            let tick = self
                 .last_tick()
                 .checked_add(1)
                 .context("invalid replay tick")?;
@@ -338,11 +371,11 @@ impl Replay {
                 commands,
                 hash: digest.try_into().unwrap(),
             };
-            frame.validate(replay.initial.config.capacity)?;
-            replay.frames.push(frame);
+            frame.validate(self.initial.config.capacity)?;
+            self.frames.push(frame);
         }
         ensure!(actions.is_empty(), "trailing replay actions");
-        Ok(replay)
+        Ok(self)
     }
 
     pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
@@ -568,6 +601,20 @@ mod tests {
         let restored = Replay::decode(&bytes)?;
         assert_eq!(restored, replay);
         assert_eq!(restored.verify()?, host.snapshot());
+        for known in 0..=replay.len() {
+            let mut prefix = restored.clone();
+            prefix.frames.truncate(known);
+            let tail = replay.encode_since(prefix.cursor())?;
+            assert!(Replay::decode(&tail).is_err());
+            assert_eq!(prefix.clone().resume(&tail)?, replay);
+            let mut wrong = prefix.cursor();
+            wrong.1[0] ^= 1;
+            assert!(replay.encode_since(wrong).is_err());
+            if let Some(frame) = prefix.frames.last_mut() {
+                frame.hash = wrong.1;
+                assert!(prefix.resume(&tail).is_err());
+            }
+        }
         let keys = restored.frames[0].to_frame().inputs;
         assert_eq!(
             keys.iter().map(|key| key.player).collect::<Vec<_>>(),

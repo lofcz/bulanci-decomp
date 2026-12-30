@@ -977,7 +977,7 @@ impl ClientApp {
                             }
                         }
                         if s.needs_history() {
-                            net.request_replay()?;
+                            s.request_history(net)?;
                         } else {
                             net.cancel_replay();
                         }
@@ -990,7 +990,7 @@ impl ClientApp {
                             eprintln!("Discarding inconsistent replay: {error:#}");
                             s.history_unavailable();
                         } else if s.needs_history() {
-                            net.request_replay()?;
+                            s.request_history(net)?;
                         } else if self.game.score_shown {
                             if s.seat_colors != before {
                                 self.menus.update_score_colors(s.seat_colors);

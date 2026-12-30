@@ -3907,6 +3907,93 @@ fn a_stalled_rendering_host_does_not_inflate_relay_latency_on_resume() {
 }
 
 #[test]
+fn history_retries_keep_the_clients_prefix_and_only_transfer_new_commands() {
+    use bulanci_core::engine::TICK_RATE;
+    use bulanci_core::replay::{REPLAY_MAGIC, REPLAY_TAIL_MAGIC};
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick() >= 2 * TICK_RATE
+    });
+    let mut prefix = Replay::new(guest.initial.clone().unwrap());
+    prefix
+        .record_confirmed(guest.predictor.as_ref().unwrap())
+        .unwrap();
+    let cursor = prefix.cursor();
+    let mut original = Some(prefix);
+    guest.client.request_history(&mut original).unwrap();
+    assert!(original.is_none());
+    let mut lost = [false; 3];
+    let mut transfer = std::collections::BTreeMap::new();
+    wait(|| {
+        host.poll();
+        proxy.forward(|packet| {
+            let Packet::Direct { message, .. } = packet else {
+                return true;
+            };
+            let index = match message {
+                Message::RequestReplaySince { through, hash } => {
+                    assert_eq!((*through, *hash), cursor);
+                    0
+                }
+                Message::RequestReplay => panic!("a retry lost the confirmed tick"),
+                Message::ReplayChunk { index, data, .. } => {
+                    transfer.insert(*index, data.clone());
+                    if *index != 0 {
+                        return true;
+                    }
+                    1
+                }
+                Message::ChunkAck { index: 1, .. } => 2,
+                _ => return true,
+            };
+            std::mem::replace(&mut lost[index], true)
+        });
+        guest.poll();
+        !guest.history.is_empty()
+    });
+    assert_eq!(lost, [true; 3]);
+    let tape = guest.history.pop().unwrap();
+    let bytes: Vec<_> = transfer.into_values().flatten().collect();
+    assert!(bytes.starts_with(REPLAY_TAIL_MAGIC));
+    assert_eq!(bytes, tape.encode_since(cursor).unwrap());
+    assert!(bytes.len() < tape.encode().unwrap().len());
+    assert_eq!(recorded_frames(&tape), host.frames[..tape.len()]);
+    assert_eq!(tape.verify().unwrap().hash, tape.cursor().1);
+    let mut stale = tape;
+    stale.frames.last_mut().unwrap().hash[0] ^= 1;
+    guest.client.request_history(&mut Some(stale)).unwrap();
+    let mut full = false;
+    wait(|| {
+        host.poll();
+        proxy.forward(|packet| {
+            if let Packet::Direct {
+                message: Message::ReplayChunk { index: 0, data, .. },
+                ..
+            } = packet
+            {
+                full |= data.starts_with(REPLAY_MAGIC);
+            }
+            true
+        });
+        guest.poll();
+        !guest.history.is_empty()
+    });
+    let replacement = guest.history.pop().unwrap();
+    assert!(full);
+    assert_eq!(
+        recorded_frames(&replacement),
+        host.frames[..replacement.len()]
+    );
+    assert_eq!(replacement.verify().unwrap().hash, replacement.cursor().1);
+}
+
+#[test]
 fn live_replay_transfer_repairs_a_gap_beyond_snapshot_history() {
     use bulanci_core::lockstep::RECOVERY_TICKS;
     let mut host =

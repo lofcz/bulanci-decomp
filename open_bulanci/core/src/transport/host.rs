@@ -4,7 +4,7 @@ mod room;
 use crate::engine::{EngineSimulation, TICK_RATE};
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
-use crate::replay::{Replay, REPLAY_MAGIC, REPLAY_PART_TICKS};
+use crate::replay::{Replay, REPLAY_MAGIC, REPLAY_PART_TICKS, REPLAY_TAIL_MAGIC};
 use grace::InputGrace;
 use room::{Lobby, Member};
 use std::collections::{HashMap, VecDeque};
@@ -42,9 +42,13 @@ struct Transfer {
 }
 
 impl Transfer {
+    fn is_replay(bytes: &[u8]) -> bool {
+        bytes.starts_with(REPLAY_MAGIC) || bytes.starts_with(REPLAY_TAIL_MAGIC)
+    }
+
     fn new(id: u32, tick: u64, bytes: Arc<[u8]>, now: Instant) -> io::Result<Self> {
         let chunks = bytes.len().div_ceil(CHUNK_BYTES);
-        let limit = if bytes.starts_with(REPLAY_MAGIC) {
+        let limit = if Self::is_replay(&bytes) {
             MAX_REPLAY_CHUNKS
         } else {
             MAX_CHUNKS
@@ -117,7 +121,7 @@ impl Transfer {
             let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
             let index = index as u32;
             let count = self.count as u32;
-            let message = if self.bytes.starts_with(REPLAY_MAGIC) {
+            let message = if Self::is_replay(&self.bytes) {
                 Message::ReplayChunk {
                     id: self.id,
                     tick: self.tick,
@@ -256,6 +260,7 @@ pub struct GameHost {
     close_reason: Option<&'static str>,
     authority: Option<Authority>,
     replay: Option<Arc<Replay>>,
+    previous_part: Option<Arc<Replay>>,
     replay_sink: Option<ReplaySink>,
     replay_round: u32,
     end_requested: bool,
@@ -355,6 +360,7 @@ impl GameHost {
             close_reason: None,
             authority: None,
             replay: None,
+            previous_part: None,
             replay_sink: None,
             replay_round: 0,
             end_requested: false,
@@ -400,6 +406,7 @@ impl GameHost {
             self.publish_recording();
         }
         self.replay = None;
+        self.previous_part = None;
         self.end_requested = false;
         self.next_tick = None;
     }
@@ -612,6 +619,7 @@ impl GameHost {
             let initial = authority.snapshot();
             let bytes: Arc<[u8]> = initial.encode().map_err(invalid)?.into();
             self.replay = Some(Arc::new(Replay::new(initial)));
+            self.previous_part = None;
             let id = self.next_id();
             for client in &mut self.clients {
                 if client.ready {
@@ -768,7 +776,12 @@ impl GameHost {
         Ok(())
     }
 
-    fn send_history(&mut self, index: usize, now: Instant) -> io::Result<()> {
+    fn send_history(
+        &mut self,
+        index: usize,
+        now: Instant,
+        cursor: Option<(u64, crate::lockstep::StateHash)>,
+    ) -> io::Result<()> {
         let client = &self.clients[index];
         if self.next_tick.is_none()
             || client.history.is_some()
@@ -781,19 +794,32 @@ impl GameHost {
         let Some(replay) = self.replay.as_ref() else {
             return client.send(&self.socket, now, Message::ReplayUnavailable);
         };
-        let tick = replay.last_tick();
-        let shared = self
-            .clients
-            .iter()
-            .filter_map(|peer| peer.history.as_ref())
-            .find(|s| s.tick == tick);
-        let bytes = if let Some(transfer) = shared {
-            transfer.bytes.clone()
-        } else if let Ok(bytes) = replay.encode() {
-            bytes.into()
+        let tail = cursor.and_then(|cursor| {
+            let part = if cursor.0 < replay.initial.tick {
+                self.previous_part.as_ref()?
+            } else {
+                replay
+            };
+            let bytes = part.encode_since(cursor).ok()?;
+            Some((part.last_tick(), Arc::<[u8]>::from(bytes)))
+        });
+        let (tick, bytes) = if let Some(tail) = tail {
+            tail
         } else {
-            self.replay = None;
-            return client.send(&self.socket, now, Message::ReplayUnavailable);
+            let tick = replay.last_tick();
+            let shared = self
+                .clients
+                .iter()
+                .filter_map(|peer| peer.history.as_ref())
+                .find(|transfer| transfer.tick == tick && transfer.bytes.starts_with(REPLAY_MAGIC));
+            let bytes = if let Some(transfer) = shared {
+                transfer.bytes.clone()
+            } else if let Ok(bytes) = replay.encode() {
+                bytes.into()
+            } else {
+                return client.send(&self.socket, now, Message::ReplayUnavailable);
+            };
+            (tick, bytes)
         };
         let id = self.next_id();
         let client = &mut self.clients[index];
@@ -962,7 +988,10 @@ impl GameHost {
                 }
             }
             Message::Ping(id) => self.clients[index].send(&self.socket, now, Message::Pong(id))?,
-            Message::RequestReplay => self.send_history(index, now)?,
+            Message::RequestReplay => self.send_history(index, now, None)?,
+            Message::RequestReplaySince { through, hash } => {
+                self.send_history(index, now, Some((through, hash)))?
+            }
             Message::ChunkAck { id, index: chunk } => {
                 let client = &mut self.clients[index];
                 for transfer in [&mut client.transfer, &mut client.history] {
@@ -1398,7 +1427,13 @@ impl GameHost {
                 }
             }
             if authority.tick() != 0 && authority.tick().is_multiple_of(REPLAY_PART_TICKS) {
+                self.previous_part = self.replay.take();
                 self.replay = Some(Arc::new(Replay::new(authority.snapshot())));
+            } else if self.previous_part.as_ref().is_some_and(|part| {
+                authority.tick().saturating_sub(part.last_tick())
+                    >= crate::lockstep::RECOVERY_TICKS as u64
+            }) {
+                self.previous_part = None;
             }
             let frame = authority.advance().map_err(invalid)?;
             if self
@@ -1694,6 +1729,15 @@ mod tests {
                 assert!(saved.try_recv().is_err());
             }
             let last = host.authority().unwrap().snapshot();
+            let prefix = Replay::new(first.initial.clone());
+            host.send_history(0, Instant::now(), Some(prefix.cursor()))?;
+            let transfer = host.clients[0].history.as_ref().unwrap();
+            assert_eq!(transfer.tick, REPLAY_PART_TICKS);
+            assert_eq!(prefix.resume(&transfer.bytes)?, *first);
+            host.send_history(1, Instant::now(), None)?;
+            let current = host.clients[1].history.as_ref().unwrap();
+            assert_eq!(current.tick, last.tick);
+            assert_eq!(Replay::decode(&current.bytes)?.verify()?, last);
             host.shutdown();
             host.shutdown();
             let second = saved.try_recv()?;

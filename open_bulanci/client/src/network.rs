@@ -4,7 +4,7 @@ use bulanci_core::lockstep::{
     AuthoritativeFrame, Command, InputFrame, MatchConfig, Phase, Predictor, Snapshot,
     HISTORY_TICKS, MAX_ADAPTIVE_DELAY, MAX_FRAME_GAP, MAX_INPUT_LEAD, MAX_PLAYERS,
 };
-use bulanci_core::replay::Replay;
+use bulanci_core::replay::{Replay, REPLAY_TAIL_MAGIC};
 use bulanci_core::transport::{
     invalid, valid_chat, valid_room, valid_text, validate_players, HostedGame, Link, Message,
     Packet, Token, CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, FRAME_WINDOW, INPUT_BACKUP_TICKS,
@@ -739,6 +739,7 @@ struct Incoming {
 struct ReplayRequest {
     retry: Instant,
     deadline: Instant,
+    prefix: Option<Box<Replay>>,
 }
 
 impl ReplayRequest {
@@ -746,6 +747,16 @@ impl ReplayRequest {
         Self {
             retry: now + KEEPALIVE,
             deadline: now + SESSION_TIMEOUT,
+            prefix: None,
+        }
+    }
+
+    fn message(&self) -> Message {
+        if let Some(prefix) = &self.prefix {
+            let (through, hash) = prefix.cursor();
+            Message::RequestReplaySince { through, hash }
+        } else {
+            Message::RequestReplay
         }
     }
 }
@@ -1591,12 +1602,19 @@ impl NetworkClient {
     }
 
     pub fn request_replay(&mut self) -> io::Result<()> {
+        self.request_history(&mut None)
+    }
+
+    pub(crate) fn request_history(&mut self, prefix: &mut Option<Replay>) -> io::Result<()> {
         if !self.playing {
             return Err(invalid("match has not started"));
         }
         if self.replay_request.is_none() {
-            self.replay_request = Some(ReplayRequest::new(Instant::now()));
-            self.send(Message::RequestReplay)?;
+            let mut request = ReplayRequest::new(Instant::now());
+            request.prefix = prefix.take().map(Box::new);
+            let message = request.message();
+            self.replay_request = Some(request);
+            self.send(message)?;
         }
         Ok(())
     }
@@ -1626,7 +1644,8 @@ impl NetworkClient {
             } else {
                 if now >= request.retry {
                     request.retry = now + KEEPALIVE;
-                    self.send(Message::RequestReplay)?;
+                    let message = request.message();
+                    self.send(message)?;
                 }
                 return Ok(());
             }
@@ -1995,8 +2014,9 @@ impl NetworkClient {
         if transfer.parts[index as usize].is_none() {
             transfer.parts[index as usize] = Some(data);
             transfer.missing -= 1;
-            if slot.is_none() {
-                self.replay_request = Some(ReplayRequest::new(now));
+            if let Some(request) = self.replay_request.as_mut().filter(|_| slot.is_none()) {
+                request.retry = now + KEEPALIVE;
+                request.deadline = now + SESSION_TIMEOUT;
             }
         }
         if transfer.missing == 0 {
@@ -2010,8 +2030,12 @@ impl NetworkClient {
                 .collect();
             let Some(slot) = slot else {
                 self.history_completed = id;
-                self.replay_request = None;
-                match Replay::decode(&bytes) {
+                let prefix = self.replay_request.take().and_then(|req| req.prefix);
+                let result = match prefix {
+                    Some(prefix) if bytes.starts_with(REPLAY_TAIL_MAGIC) => prefix.resume(&bytes),
+                    _ => Replay::decode(&bytes),
+                };
+                match result {
                     Ok(replay)
                         if replay.last_tick() == tick
                             && self.config.as_ref() == Some(&replay.initial.config) =>

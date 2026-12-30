@@ -323,6 +323,10 @@ pub enum Message {
         missing: Vec<u8>,
     },
     Frames(Vec<AuthoritativeFrame>),
+    RequestReplaySince {
+        through: u64,
+        hash: crate::lockstep::StateHash,
+    },
 }
 
 impl Message {

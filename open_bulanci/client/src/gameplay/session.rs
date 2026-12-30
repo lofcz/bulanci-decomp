@@ -166,6 +166,7 @@ pub struct Session {
     timeline: Timeline,
     motion: Motion,
     recording: Option<Replay>,
+    repair: Option<ReplayRepair>,
     finished_part: Option<Replay>,
     controls: Controls,
     ticker: Ticker,
@@ -175,6 +176,11 @@ pub struct Session {
     pub(super) first_tick: u64,
     pub(super) tick_limit: Option<u64>,
     awaiting_snapshot: bool,
+}
+
+struct ReplayRepair {
+    start: u64,
+    prefix: Option<Replay>,
 }
 
 impl Session {
@@ -285,6 +291,7 @@ impl Session {
             motion,
             timeline,
             recording,
+            repair: None,
             finished_part: None,
             controls,
             ticker: Ticker::default(),
@@ -540,7 +547,7 @@ impl Session {
             if restoring && !self.needs_history() {
                 network.cancel_replay();
             } else if !restoring && self.needs_history() {
-                network.request_replay()?;
+                self.request_history(network)?;
             }
         }
         if let Err(e) = result {
@@ -552,14 +559,42 @@ impl Session {
     }
 
     pub fn needs_history(&self) -> bool {
-        matches!(&self.timeline, Timeline::Connected(_))
-            && self
-                .recording
-                .as_ref()
-                .is_some_and(|r| r.initial.tick > self.first_tick)
+        self.repair.is_some()
+            || matches!(&self.timeline, Timeline::Connected(_))
+                && self
+                    .recording
+                    .as_ref()
+                    .is_some_and(|r| r.initial.tick > self.first_tick)
+    }
+
+    pub(super) fn request_history(&mut self, network: &mut NetworkClient) -> Result<()> {
+        if let Some(repair) = &mut self.repair {
+            network.request_history(&mut repair.prefix)?;
+        } else {
+            network.request_replay()?;
+        }
+        Ok(())
+    }
+
+    fn resume_recording(&mut self, checkpoint: Snapshot, first: u64) {
+        if let Some(prefix) = self.recording.take() {
+            if self.repair.is_none()
+                && prefix.initial.tick == self.first_tick
+                && !prefix.is_empty()
+                && prefix.last_tick() < checkpoint.tick
+            {
+                self.repair = Some(ReplayRepair {
+                    start: self.first_tick,
+                    prefix: Some(prefix),
+                });
+            }
+        }
+        self.recording = Some(Replay::new(checkpoint));
+        self.first_tick = first;
     }
 
     pub fn history_unavailable(&mut self) {
+        self.repair = None;
         if self.needs_history() {
             eprintln!("Replay unavailable because the server could not restore the full match");
             self.recording = None;
@@ -578,6 +613,37 @@ impl Session {
             return Ok(());
         }
         if let Some(replay) = &mut self.recording {
+            if let Some(repair) = &mut self.repair {
+                if history.initial.tick != repair.start && history.initial.tick != self.first_tick {
+                    return Ok(());
+                }
+                let crossing = history.initial.tick < self.first_tick;
+                let destination = if crossing {
+                    self.first_tick
+                } else {
+                    replay.initial.tick
+                };
+                if history.last_tick() < destination {
+                    repair.prefix = Some(history);
+                    return Ok(());
+                }
+                if crossing {
+                    ensure!(
+                        history.last_tick() == self.first_tick,
+                        "wrong replay part boundary"
+                    );
+                    if replay.initial.tick == self.first_tick {
+                        ensure!(
+                            history.cursor().1 == replay.initial.hash,
+                            "wrong replay part hash"
+                        );
+                    }
+                    self.finished_part = Some(history);
+                    self.repair = None;
+                    return Ok(());
+                }
+                self.repair = None;
+            }
             if history.last_tick() < replay.initial.tick
                 || history.initial.tick >= replay.initial.tick
             {
@@ -659,9 +725,9 @@ impl Session {
                     let mut tail = Replay::new(previous);
                     if let Err(reason) = tail.record_confirmed(peer) {
                         eprintln!("Restoring current replay part after {reason:#}");
-                        self.first_tick =
+                        let first =
                             boundary + Self::replay_part_start(peer.confirmed_tick() - boundary);
-                        self.recording = Some(Replay::new(peer.confirmed_snapshot().clone()));
+                        self.resume_recording(peer.confirmed_snapshot().clone(), first);
                         return Ok(());
                     }
                     tail.frames
@@ -683,9 +749,9 @@ impl Session {
             if let Some(replay) = &mut self.recording {
                 if let Err(reason) = replay.record_confirmed(peer) {
                     eprintln!("Restoring match history after {reason:#}");
-                    self.first_tick +=
-                        Self::replay_part_start(peer.confirmed_tick() - self.first_tick);
-                    *replay = Replay::new(peer.confirmed_snapshot().clone());
+                    let first = self.first_tick
+                        + Self::replay_part_start(peer.confirmed_tick() - self.first_tick);
+                    self.resume_recording(peer.confirmed_snapshot().clone(), first);
                 }
             }
         }
@@ -2633,6 +2699,65 @@ mod tests {
         assert_eq!(game.world().round.paused_slots, 0);
         let recording = game.recording.as_ref().unwrap();
         assert_eq!(recording.verify()?.hash, game.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn reconnect_after_a_history_gap_keeps_the_verified_prefix_across_part_rollover() -> Result<()>
+    {
+        let mut host = split_lobby(false)?;
+        let mut game = Session::online(host.snapshot(), &[1, 2], &two_players().players)?;
+        let mut tape = Replay::new(host.snapshot());
+        for _ in 0..8 {
+            tape.record(host.advance()?)?;
+        }
+        game.sync(host.sync_snapshot())?;
+        let prefix = tape.clone();
+        for _ in 0..4 {
+            tape.record(host.advance()?)?;
+        }
+        let cut = host.snapshot();
+        let mut next = Replay::new(cut.clone());
+        next.record(host.advance()?)?;
+        game.sync_through(host.snapshot(), cut.tick)?;
+        assert!(game.needs_history());
+        let previous = game.repair.as_mut().unwrap().prefix.take().unwrap();
+        assert_eq!(previous, prefix);
+        let bytes = tape.encode_since(previous.cursor())?;
+        game.receive_history(previous.resume(&bytes)?)?;
+        assert_eq!(game.take_finished_part(), Some(tape));
+        assert!(game.needs_history());
+        game.receive_history(next.clone())?;
+        assert!(!game.needs_history());
+        assert_eq!(game.take_recording(), Some(next));
+        Ok(())
+    }
+
+    #[test]
+    fn a_second_resync_reuses_the_history_that_was_still_in_flight() -> Result<()> {
+        let mut host = split_lobby(false)?;
+        let mut game = Session::online(host.snapshot(), &[1, 2], &two_players().players)?;
+        let mut tape = Replay::new(host.snapshot());
+        tape.record(host.advance()?)?;
+        game.sync(host.sync_snapshot())?;
+        for attempt in 0..2 {
+            let end = host.tick() + 8;
+            while host.tick() < end {
+                tape.record(host.advance()?)?;
+            }
+            game.sync(host.snapshot())?;
+            assert!(game.needs_history());
+            let prefix = game.repair.as_mut().unwrap().prefix.take().unwrap();
+            assert_eq!(prefix.last_tick(), end - 8 - attempt);
+            let bytes = tape.encode_since(prefix.cursor())?;
+            if attempt == 0 {
+                tape.record(host.advance()?)?;
+                game.sync(host.snapshot())?;
+            }
+            game.receive_history(prefix.resume(&bytes)?)?;
+        }
+        assert!(!game.needs_history());
+        assert_eq!(game.take_recording(), Some(tape));
         Ok(())
     }
 
