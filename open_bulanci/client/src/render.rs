@@ -48,11 +48,6 @@ impl ClientApp {
 
     pub fn draw(&self, canvas: &mut Canvas) {
         canvas.clear();
-        self.cursor.update(
-            self.menus.active() || self.phase == AppPhase::Menu,
-            self.clock.elapsed_ms,
-            self.mouse_logical,
-        );
         let mut showing_credits = false;
         match self.phase {
             AppPhase::Playing => self.draw_gameplay(canvas),

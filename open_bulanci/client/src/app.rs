@@ -409,6 +409,11 @@ impl ClientApp {
         if let Some(audio) = &self.audio {
             audio.set_volume_preview(self.game.retail.as_ref(), self.menus.volume_preview());
         }
+        self.cursor.update(
+            self.menus.active() || self.phase == AppPhase::Menu,
+            now_ms,
+            self.mouse_logical,
+        );
         self.last_frame_ms = now_ms;
         Ok(())
     }

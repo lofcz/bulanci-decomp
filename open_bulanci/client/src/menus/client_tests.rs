@@ -133,7 +133,9 @@ impl Client {
         assert!(self.app.menus.movie.is_none());
         let capture = |client: &mut Client, name: &str| -> Result<_> {
             client.input.mouse = (170., 555.);
-            client.frame(2000)?;
+            for _ in 0..40 {
+                client.frame(50)?;
+            }
             let frame = client.capture(&format!("history-{page}-{name}"))?;
             Ok((
                 frame.view(581, 126, 166, 153).to_image(),
