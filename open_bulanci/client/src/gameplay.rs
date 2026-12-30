@@ -541,7 +541,9 @@ impl ClientApp {
         self.game.pack = pack;
         self.game.score_shown = false;
         self.game.audio_state = Default::default();
-        self.game.audio_state.synchronize(session.audio_source().0);
+        self.game
+            .audio_state
+            .synchronize_frame(session.audio_source());
         let opening = matches!(self.phase, AppPhase::Menu | AppPhase::Connecting)
             && !self.direct
             && !session.playback_active()
@@ -878,7 +880,7 @@ impl ClientApp {
                         let previous = s.confirmed();
                         s.sync(snapshot)?;
                         if previous != s.confirmed() {
-                            self.game.audio_state.synchronize(s.audio_source().0);
+                            self.game.audio_state.synchronize_frame(s.audio_source());
                         }
                         if s.needs_history() {
                             net.request_replay()?;
@@ -1025,7 +1027,9 @@ impl ClientApp {
             return self.update_ending(controls, delta);
         }
         let game = self.game.session.as_mut().context("missing game state")?;
-        if game.connected() && controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3)) {
+        if game.network_peer().is_some()
+            && controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3))
+        {
             self.game.net_graph = self
                 .game
                 .net_graph
@@ -1042,17 +1046,10 @@ impl ClientApp {
             blocked,
             |tick| {
                 if let Some((audio, assets)) = audio {
-                    if tick.connected() {
-                        state.predict_fire(audio, assets, pack, tick.world(), tick.locals());
+                    if let Some((command_tick, world)) = tick.predicted_audio() {
+                        state.predict_fire(audio, assets, pack, command_tick, world, tick.locals());
                     } else {
-                        state.update(
-                            audio,
-                            assets,
-                            pack,
-                            tick.world(),
-                            tick.level(),
-                            tick.countdown(),
-                        );
+                        state.update_frame(audio, assets, pack, tick.audio_source());
                     }
                 }
             },
@@ -1141,14 +1138,11 @@ impl ClientApp {
         if let (Some(audio), Some(assets), Some(session)) =
             (&self.audio, &self.game.retail, &self.game.session)
         {
-            let (world, level, countdown) = session.audio_source();
-            self.game.audio_state.update(
+            self.game.audio_state.update_frame(
                 audio,
                 assets,
                 self.game.pack.as_ref(),
-                world,
-                level,
-                countdown,
+                session.audio_source(),
             );
         }
     }

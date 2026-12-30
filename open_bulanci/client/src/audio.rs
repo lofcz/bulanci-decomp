@@ -11,7 +11,7 @@ mod output;
 use output::Output;
 use samples::Pcm;
 pub use scene::MatchAudio;
-pub(crate) use scene::MenuCue;
+pub(crate) use scene::{AudioFrame, MenuCue};
 use std::cell::{Cell, OnceCell, RefCell};
 
 #[cfg(target_arch = "wasm32")]

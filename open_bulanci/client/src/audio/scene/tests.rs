@@ -1,6 +1,41 @@
 use super::*;
 use bulanci_core::{engine::EngineSimulation, levels::LevelRuntime};
 
+impl MatchAudio {
+    fn synchronize(&mut self, world: &WorldState) {
+        self.synchronize_frame(AudioFrame::local(world, None, None));
+    }
+
+    fn preview_fire(
+        &mut self,
+        world: &WorldState,
+        locals: &[u8],
+        emit: impl FnMut(Cue) -> Option<Voice>,
+    ) {
+        self.preview_command(world.tick, world, locals, emit);
+    }
+
+    fn dispatch(
+        &mut self,
+        world: &WorldState,
+        level: Option<&LevelState>,
+        countdown: Option<u8>,
+        emit: impl FnMut(Cue) -> Option<Voice>,
+    ) {
+        self.dispatch_frame(AudioFrame::local(world, level, countdown), emit);
+    }
+
+    fn schedule(
+        &mut self,
+        world: &WorldState,
+        level: Option<&LevelState>,
+        countdown: Option<u8>,
+        play_voice: impl FnMut(usize, i32) -> Option<Voice>,
+    ) -> Vec<Cue> {
+        self.schedule_frame(AudioFrame::local(world, level, countdown), play_voice)
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 #[ignore = "requires the supplied executable in orig"]
@@ -822,7 +857,10 @@ fn confirmed_pause_or_end_cancels_the_rejected_shot_before_the_world_clock_moves
         peer.receive(host.advance()?)?;
         let world = &peer.confirmed_snapshot().simulation.state;
         assert_eq!(world.tick, 1);
-        let cues = scene.schedule(world, None, None, |_, _| None);
+        let cues = scene
+            .schedule_frame(AudioFrame::confirmed(peer.confirmed_snapshot()), |_, _| {
+                None
+            });
         queue.take(1000).for_each(drop);
         assert!(sink.empty());
         assert!(scene.previewed.is_empty());
@@ -837,9 +875,110 @@ fn confirmed_pause_or_end_cancels_the_rejected_shot_before_the_world_clock_moves
             let world = &peer.confirmed_snapshot().simulation.state;
             assert_eq!(world.tick, 2);
             assert_eq!(
-                scene.schedule(world, None, None, |_, _| None),
+                scene.schedule_frame(AudioFrame::confirmed(peer.confirmed_snapshot()), |_, _| {
+                    None
+                }),
                 [Cue::Resume, sample(Sample::PistolFire, actor_pan(world, 0))]
             );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn late_pause_reconciles_split_shots_and_burst_markers_by_trigger() -> anyhow::Result<()> {
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    let config = MatchConfig {
+        capacity: 3,
+        networked: true,
+        ..Default::default()
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            team: id,
+            name: format!("P{id}"),
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut initial = host.snapshot();
+    initial.simulation.give_weapon(1, Weapon::MachineGun);
+    initial.hash = initial.state_hash()?;
+    let trigger = 12;
+    for (pause, resync) in [
+        (3, false),
+        (trigger, false),
+        (trigger + 1, false),
+        (trigger + 9, false),
+        (3, true),
+    ] {
+        let resume = pause + 3;
+        let mut host = Authority::from_snapshot(initial.clone())?;
+        let mut peer = Predictor::new(initial.clone())?;
+        let mut scene = MatchAudio::default();
+        scene.synchronize_frame(AudioFrame::confirmed(&initial));
+        host.schedule(pause, Command::PauseSlots(1))?;
+        host.schedule(resume, Command::PauseSlots(0))?;
+        let locals: &[u8] = if resync { &[1] } else { &[1, 2] };
+        for &player in locals {
+            let shot = |tick| InputFrame {
+                tick,
+                player,
+                inputs: bulanci_core::FrameInputs {
+                    shoot: true,
+                    ..Default::default()
+                },
+            };
+            peer.predict(shot(trigger))?;
+            host.submit(shot(trigger))?;
+            if pause == trigger {
+                host.submit(shot(resume))?;
+            }
+        }
+        let mut previews = Vec::new();
+        let mut voices = Vec::new();
+        while peer.tick() < trigger + 42 {
+            peer.advance()?;
+            scene.preview_command(peer.tick(), peer.world(), locals, |cue| {
+                previews.push(cue);
+                let (voice, queue) = silent_voice();
+                voices.push((voice.0.clone(), queue));
+                Some(voice)
+            });
+        }
+        assert_eq!(previews.len(), 3 + locals.len());
+        let mut heard = Vec::new();
+        while host.tick() < trigger + 42 {
+            if resync && host.tick() + 1 == trigger {
+                host.advance()?;
+                host.advance()?;
+                peer.sync(host.sync_snapshot())?;
+                scene.synchronize_frame(AudioFrame::confirmed(peer.confirmed_snapshot()));
+                assert_eq!(scene.previewed.len(), 4);
+                continue;
+            }
+            let command = host.advance()?;
+            peer.receive(command.clone())?;
+            peer.receive(command)?;
+            let frame = AudioFrame::confirmed(peer.confirmed_snapshot());
+            heard.extend(scene.schedule_frame(frame, |_, _| None));
+            assert!(scene.schedule_frame(frame, |_, _| None).is_empty());
+        }
+        assert!(peer.rollbacks() > 0);
+        assert!(scene.previewed.is_empty() && scene.triggers.is_empty());
+        let mut expected = vec![Cue::Pause, Cue::Resume];
+        if pause == trigger {
+            expected.extend(previews);
+        }
+        assert_eq!(heard, expected, "pause at command {pause}");
+        for (sink, queue) in voices {
+            queue.take(1000).for_each(drop);
+            assert_eq!(sink.empty(), pause == trigger);
         }
     }
     Ok(())

@@ -185,10 +185,67 @@ enum ArenaPhase {
     Closed,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FireTime {
+    Command(u64),
+    Trigger(u64),
+    Animation(u64),
+}
+
+impl FireTime {
+    fn at(event: GameEvent, command_tick: u64, world_tick: u64) -> Self {
+        match event {
+            GameEvent::WeaponMarker { .. } => Self::Animation(world_tick),
+            _ => Self::Command(command_tick),
+        }
+    }
+}
+
 struct FirePreview {
-    tick: u64,
+    time: FireTime,
     event: GameEvent,
     voice: Option<Voice>,
+}
+
+impl FirePreview {
+    fn matches(&self, time: FireTime, event: GameEvent, command_tick: u64) -> bool {
+        self.event == event
+            && (self.time == time
+                || matches!((self.time, time),
+                    (FireTime::Trigger(start), FireTime::Animation(_)) if start <= command_tick))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct AudioFrame<'a> {
+    pub command_tick: u64,
+    pub world: &'a WorldState,
+    pub level: Option<&'a LevelState>,
+    pub countdown: Option<u8>,
+}
+
+impl<'a> AudioFrame<'a> {
+    pub(crate) fn local(
+        world: &'a WorldState,
+        level: Option<&'a LevelState>,
+        countdown: Option<u8>,
+    ) -> Self {
+        Self {
+            command_tick: world.tick,
+            world,
+            level,
+            countdown,
+        }
+    }
+
+    pub(crate) fn confirmed(frame: &'a bulanci_core::lockstep::Snapshot) -> Self {
+        Self {
+            command_tick: frame.tick,
+            world: &frame.simulation.state,
+            level: frame.level.as_ref(),
+            countdown: frame.countdown(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -201,23 +258,28 @@ pub struct MatchAudio {
     phase: ArenaPhase,
     countdown: Option<u8>,
     effects: Vec<Voice>,
+    triggers: BTreeMap<u8, u64>,
     previewed: Vec<FirePreview>,
     speech: BTreeMap<u8, Speech>,
 }
 
 impl MatchAudio {
-    pub(crate) fn synchronize(&mut self, world: &WorldState) {
+    pub(crate) fn synchronize_frame(&mut self, frame: AudioFrame<'_>) {
+        let world = frame.world;
         if self.level != world.level_id
             || self.phase != ArenaPhase::Playing
-            || world.round.paused
             || world.round.finished
             || self.tick.is_some_and(|last| last > world.tick)
         {
             self.effects.clear();
+            self.triggers.clear();
             self.previewed.clear();
+        } else if world.round.paused {
+            self.effects.clear();
+            self.confirm_previews(frame);
         } else if world.tick > 1 {
             self.effects.retain(|voice| !voice.finished());
-            self.confirm_previews(world);
+            self.confirm_previews(frame);
         }
         self.speech.clear();
         self.level = world.level_id;
@@ -246,6 +308,7 @@ impl MatchAudio {
             return false;
         }
         self.phase = ArenaPhase::Closed;
+        self.triggers.clear();
         self.previewed.clear();
         self.track = 0;
         self.effects.clear();
@@ -288,9 +351,22 @@ impl MatchAudio {
         level: Option<&LevelState>,
         countdown: Option<u8>,
     ) {
-        self.dispatch(world, level, countdown, |cue| {
-            play_cue(audio, assets, pack, cue)
-        });
+        self.update_frame(
+            audio,
+            assets,
+            pack,
+            AudioFrame::local(world, level, countdown),
+        );
+    }
+
+    pub(crate) fn update_frame(
+        &mut self,
+        audio: &AudioManager,
+        assets: &RetailAssets,
+        pack: Option<&RetailAssets>,
+        frame: AudioFrame<'_>,
+    ) {
+        self.dispatch_frame(frame, |cue| play_cue(audio, assets, pack, cue));
     }
 
     pub(crate) fn predict_fire(
@@ -298,29 +374,59 @@ impl MatchAudio {
         audio: &AudioManager,
         assets: &RetailAssets,
         pack: Option<&RetailAssets>,
+        command_tick: u64,
         world: &WorldState,
         locals: &[u8],
     ) {
-        self.preview_fire(world, locals, |cue| play_cue(audio, assets, pack, cue));
-    }
-
-    fn was_previewed(&self, tick: u64, event: GameEvent) -> bool {
-        self.previewed
-            .iter()
-            .any(|preview| preview.tick == tick && preview.event == event)
-    }
-
-    fn confirm_previews(&mut self, world: &WorldState) {
-        self.previewed.retain_mut(|preview| {
-            if preview.tick == world.tick && world.events.contains(&preview.event) {
-                self.effects.extend(preview.voice.take());
-            }
-            preview.tick > world.tick
+        self.preview_command(command_tick, world, locals, |cue| {
+            play_cue(audio, assets, pack, cue)
         });
     }
 
-    fn preview_fire(
+    fn was_previewed(&self, time: FireTime, event: GameEvent, command_tick: u64) -> bool {
+        self.previewed
+            .iter()
+            .any(|preview| preview.matches(time, event, command_tick))
+    }
+
+    fn confirm_previews(&mut self, frame: AudioFrame<'_>) {
+        self.triggers.retain(|_, tick| *tick > frame.command_tick);
+        self.previewed.retain_mut(|preview| {
+            let (due, now) = match preview.time {
+                FireTime::Command(tick) => (tick, frame.command_tick),
+                FireTime::Animation(tick) => (tick, frame.world.tick),
+                FireTime::Trigger(command) => {
+                    if command > frame.command_tick {
+                        return true;
+                    }
+                    let GameEvent::WeaponMarker { player, weapon, .. } = preview.event else {
+                        return false;
+                    };
+                    if command == frame.command_tick {
+                        return frame
+                            .world
+                            .events
+                            .contains(&GameEvent::Fired { player, weapon });
+                    }
+                    if !frame.world.events.contains(&preview.event) {
+                        return actor(frame.world, player).is_some_and(|p| {
+                            p.is_alive && p.weapon == weapon && p.firing_since_ms.is_some()
+                        });
+                    }
+                    self.effects.extend(preview.voice.take());
+                    return false;
+                }
+            };
+            if due == now && frame.world.events.contains(&preview.event) {
+                self.effects.extend(preview.voice.take());
+            }
+            due > now
+        });
+    }
+
+    fn preview_command(
         &mut self,
+        command_tick: u64,
         world: &WorldState,
         locals: &[u8],
         mut emit: impl FnMut(Cue) -> Option<Voice>,
@@ -332,10 +438,27 @@ impl MatchAudio {
             return;
         }
         for &event in &world.events {
+            if let GameEvent::Fired {
+                player,
+                weapon: Weapon::MachineGun | Weapon::RocketLauncher,
+            } = event
+            {
+                if locals.contains(&player) {
+                    self.triggers.insert(player, command_tick);
+                }
+            }
             if let Some((player, cue)) = firing_cue(world, event) {
-                if locals.contains(&player) && !self.was_previewed(world.tick, event) {
+                if !locals.contains(&player) {
+                    continue;
+                }
+                let mut time = FireTime::at(event, command_tick, world.tick);
+                if let (FireTime::Animation(_), Some(&command)) = (time, self.triggers.get(&player))
+                {
+                    time = FireTime::Trigger(command);
+                }
+                if !self.was_previewed(time, event, command_tick) {
                     self.previewed.push(FirePreview {
-                        tick: world.tick,
+                        time,
                         event,
                         voice: emit(cue),
                     });
@@ -344,14 +467,12 @@ impl MatchAudio {
         }
     }
 
-    fn dispatch(
+    fn dispatch_frame(
         &mut self,
-        world: &WorldState,
-        level: Option<&LevelState>,
-        countdown: Option<u8>,
+        frame: AudioFrame<'_>,
         mut emit: impl FnMut(Cue) -> Option<Voice>,
     ) {
-        let cues = self.schedule(world, level, countdown, |index, pan| {
+        let cues = self.schedule_frame(frame, |index, pan| {
             emit(Cue::Sample {
                 bank: DEFAULT_BANK,
                 index,
@@ -363,13 +484,17 @@ impl MatchAudio {
         }
     }
 
-    fn schedule(
+    fn schedule_frame(
         &mut self,
-        world: &WorldState,
-        level: Option<&LevelState>,
-        countdown: Option<u8>,
+        frame: AudioFrame<'_>,
         mut play_voice: impl FnMut(usize, i32) -> Option<Voice>,
     ) -> Vec<Cue> {
+        let AudioFrame {
+            world,
+            level,
+            countdown,
+            command_tick,
+        } = frame;
         let mut cues = Vec::new();
         if self.level != world.level_id
             || (self.phase == ArenaPhase::Closed && !world.round.finished)
@@ -389,7 +514,7 @@ impl MatchAudio {
             cues.push(if paused { Cue::Pause } else { Cue::Resume });
         }
         if paused {
-            self.previewed.clear();
+            self.confirm_previews(frame);
             return cues;
         }
         self.effects.retain(|voice| !voice.finished());
@@ -402,6 +527,7 @@ impl MatchAudio {
             }
         }
         if countdown.is_some() {
+            self.confirm_previews(frame);
             return cues;
         }
         let track = level.map_or(0, |l| l.music);
@@ -411,7 +537,15 @@ impl MatchAudio {
         }
         if world.round.finished && self.phase == ArenaPhase::Playing {
             self.phase = ArenaPhase::Closing;
-            self.previewed.retain(|preview| preview.tick <= world.tick);
+            self.triggers.clear();
+            self.previewed.retain(|preview| {
+                world.events.contains(&preview.event)
+                    && preview.matches(
+                        FireTime::at(preview.event, command_tick, world.tick),
+                        preview.event,
+                        command_tick,
+                    )
+            });
             cues.push(sample(Sample::StartStop, 0));
         }
         if self.tick.is_some_and(|last| last > world.tick) {
@@ -430,7 +564,11 @@ impl MatchAudio {
                 GameEvent::Fired { .. }
                 | GameEvent::Empty { .. }
                 | GameEvent::WeaponMarker { .. } => {
-                    if !self.was_previewed(world.tick, event) {
+                    if !self.was_previewed(
+                        FireTime::at(event, command_tick, world.tick),
+                        event,
+                        command_tick,
+                    ) {
                         if let Some((_, cue)) = firing_cue(world, event) {
                             cues.push(cue);
                         }
@@ -493,7 +631,7 @@ impl MatchAudio {
                 _ => {}
             }
         }
-        self.confirm_previews(world);
+        self.confirm_previews(frame);
         if let Some(level) = level {
             for event in &level.effects {
                 match *event {

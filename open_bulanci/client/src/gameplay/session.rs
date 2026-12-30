@@ -1,4 +1,5 @@
 use crate::arena::Hud;
+use crate::audio::AudioFrame;
 use crate::input::{ButtonChange, CommandButtons, Input};
 use crate::menus::{LocalPlayer, MatchSetup, Mode};
 use crate::network::NetworkClient;
@@ -282,10 +283,6 @@ impl Session {
     pub fn locals(&self) -> &[u8] {
         &self.controls.slots
     }
-    pub(super) fn connected(&self) -> bool {
-        self.network_peer().is_some()
-    }
-
     pub(super) fn network_peer(&self) -> Option<&Predictor> {
         match &self.timeline {
             Timeline::Connected(peer) => Some(peer),
@@ -293,16 +290,15 @@ impl Session {
         }
     }
 
-    pub(super) fn audio_source(&self) -> (&WorldState, Option<&LevelState>, Option<u8>) {
+    pub(super) fn predicted_audio(&self) -> Option<(u64, &WorldState)> {
+        self.network_peer().map(|peer| (peer.tick(), peer.world()))
+    }
+
+    pub(super) fn audio_source(&self) -> AudioFrame<'_> {
         if let Timeline::Connected(peer) = &self.timeline {
-            let frame = peer.confirmed_snapshot();
-            (
-                &frame.simulation.state,
-                frame.level.as_ref(),
-                frame.countdown(),
-            )
+            AudioFrame::confirmed(peer.confirmed_snapshot())
         } else {
-            (self.world(), self.level(), self.countdown())
+            AudioFrame::local(self.world(), self.level(), self.countdown())
         }
     }
 
@@ -925,8 +921,10 @@ mod tests {
         game.predict_to(host.tick() + TICK_RATE, |_| {})?;
         assert_eq!(game.countdown(), None);
         assert_eq!(game.world().tick, 1);
-        let (world, _, countdown) = game.audio_source();
-        assert_eq!((world.tick, countdown), (0, Some(4)));
+        let frame = game.audio_source();
+        assert_eq!((frame.world.tick, frame.countdown), (0, Some(4)));
+        assert_eq!(frame.command_tick, host.tick());
+        assert_eq!(game.predicted_audio().unwrap().0, host.tick() + TICK_RATE);
         Ok(())
     }
 
