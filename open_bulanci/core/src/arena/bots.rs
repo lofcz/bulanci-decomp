@@ -138,7 +138,7 @@ impl Mind {
             .filter(|p| p.connected && (frame.mode != Mode::Lives || p.lives > 0))
             .count();
         let radius = sight * playing.isqrt().max(2) as i32 / 2;
-        if map.width.max(map.height) > 2 * radius + sight {
+        if map.width.max(map.height) > 2 * radius + sight / 2 {
             let center = Point::new(map.width / 2, map.height / 2, 0);
             let mut nearby = places
                 .iter()

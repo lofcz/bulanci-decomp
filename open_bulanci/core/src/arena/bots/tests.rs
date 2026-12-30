@@ -1,5 +1,5 @@
 use super::super::combat::{SMOKE_TICKS, SNIPER_RANGE};
-use super::super::{Arena, Event, Settings, Smoke};
+use super::super::{map::MAP_COUNT, Arena, Event, Settings, Smoke};
 use super::*;
 
 fn encounter() -> Frame {
@@ -217,7 +217,10 @@ fn complete_matches_contest_objectives_and_finish() {
         (Mode::Lives, 2, 460),
         (Mode::BattleRoyale, 600, 601),
     ] {
-        for (seed, map) in [(1, 0), (2, 2), (5, 0), (4, 1)] {
+        for (seed, map) in [(1, 0), (2, 2), (5, 0), (4, 1)]
+            .into_iter()
+            .chain((3..MAP_COUNT).map(|id| (u64::from(id), id)))
+        {
             let map = if mode == Mode::BattleRoyale {
                 mode.default_map()
             } else {
