@@ -458,6 +458,16 @@ impl Mind {
                 .map(|(_, seen)| frame.tick.saturating_sub(seen)),
         )?;
         let weapon = order.weapon;
+        if order.action == program::Action::Peek && !tactics::urgent(frame, actor) {
+            if let (Some(enemy), Some(gun)) = (target, weapon) {
+                if let Some(mut angle) = shooting::firing_lane(frame, actor, enemy, gun, order.left)
+                {
+                    self.steady_since = None;
+                    utility::avoid(frame, actor, style, &mut angle);
+                    return Ok(angle);
+                }
+            }
+        }
         let response = self
             .respond(frame, actor, style)
             .or_else(|| report.and_then(|call| self.support(frame, actor, call, order)));

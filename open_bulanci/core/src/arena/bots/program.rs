@@ -393,6 +393,12 @@ impl Agent {
         world.raw_set("holding", actor.weapon as u8)?;
         world.raw_set("armed", tactics::gun(actor))?;
         world.raw_set("squad", company)?;
+        world.raw_set(
+            "blocked",
+            target.is_some_and(|t| {
+                shooting::ally_at_risk(frame, actor, t.pos + EYES, Weapon::Pistol)
+            }),
+        )?;
         world.raw_set("stage", frame.objectives.zone.stage)?;
         world.raw_set("urgent", urgent)?;
         world.raw_set("report", request)?;

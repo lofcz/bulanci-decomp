@@ -100,10 +100,13 @@ fn estimate(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, style
 }
 
 pub(super) fn ally_at_risk(frame: &Frame, actor: &Actor, aim: Point, weapon: Weapon) -> bool {
+    friendly_fire(frame, actor, aim_at(actor), aim, weapon)
+}
+
+fn friendly_fire(frame: &Frame, actor: &Actor, eye: Point, aim: Point, weapon: Weapon) -> bool {
     if !frame.mode.team_play() {
         return false;
     }
-    let eye = aim_at(actor);
     let ray = aim - eye;
     let dot = |a: Point, b: Point| {
         i64::from(a.x) * i64::from(b.x)
@@ -126,6 +129,55 @@ pub(super) fn ally_at_risk(frame: &Frame, actor: &Actor, aim: Point, weapon: Wea
             && along < length2
             && (dot(offset, offset) - i64::from(HEIGHT / 2).pow(2)) * length2 < along.pow(2)
     })
+}
+
+pub(super) fn firing_lane(
+    frame: &Frame,
+    actor: &Actor,
+    target: Contact,
+    weapon: Weapon,
+    left: bool,
+) -> Option<Command> {
+    let terrain = frame.terrain();
+    let aim = target.pos + EYES;
+    let direction = target.pos - actor.pos;
+    let turn = if left { -1 } else { 1 };
+    let axis = |v: i32| {
+        if v.abs() * 2 >= direction.x.abs().max(direction.y.abs()) {
+            v.signum()
+        } else {
+            0
+        }
+    };
+    for side in [turn, -turn] {
+        let mx = -side * axis(direction.y);
+        let my = side * axis(direction.x);
+        for reach in [3 * RADIUS, 6 * RADIUS] {
+            let spot = terrain.walk(actor.pos, mx * reach, my * reach);
+            if within(actor.pos, spot, RADIUS)
+                || (spot.z - actor.pos.z).abs() > HEIGHT / 2
+                || !visible(frame, spot + EYES, aim)
+                || friendly_fire(frame, actor, spot + EYES, aim, weapon)
+                || frame.players.iter().any(|mate| {
+                    mate.id != actor.id
+                        && actor.allied(mate)
+                        && mate.alive()
+                        && at(spot, mate.pos, RADIUS * 2)
+                })
+            {
+                continue;
+            }
+            return Some(Command {
+                mx: mx as i8,
+                my: my as i8,
+                aim,
+                walk: true,
+                weapon: Some(weapon),
+                ..Command::default()
+            });
+        }
+    }
+    None
 }
 
 impl Mind {

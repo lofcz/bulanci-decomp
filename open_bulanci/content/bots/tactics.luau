@@ -16,6 +16,9 @@ local function maneuver(bot, world, gun)
     if pressure or cautious or not gun or world.distance < 80 then
         return "cover"
     end
+    if world.blocked and (gun == weapon.Sniper or gun == weapon.MachineGun or gun == weapon.Pistol) then
+        return "peek"
+    end
     if gun == weapon.Sniper then
         return "hold"
     end
@@ -66,7 +69,7 @@ return function(bot, world, memory, chooseWeapon)
     end
     local gun = commit(bot, world) and chooseWeapon(bot, world) or nil
     local action = maneuver(bot, world, gun)
-    if action == "strafe" or action == "flank" then
+    if action == "strafe" or action == "flank" or action == "peek" then
         if memory.enemy ~= world.enemy or world.tick >= memory.turnAt then
             memory.enemy = world.enemy
             memory.turnAt = world.tick + math.floor(hz * (50 + bot.patience) / 100)

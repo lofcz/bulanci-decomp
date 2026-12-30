@@ -139,6 +139,51 @@ fn precision_requires_a_settled_rifle_and_deliberate_aim() {
 }
 
 #[test]
+fn marksman_moves_off_a_teammates_shoulder_and_fires_from_a_clear_angle() {
+    use crate::arena::combat::Combat;
+    let mut frame = encounter();
+    let mut ally = frame.players[0].clone();
+    ally.id = 2;
+    ally.bot = false;
+    ally.pos.x += 70;
+    frame.players.push(ally);
+    let player = &mut frame.players[0];
+    player.weapon = Weapon::Sniper;
+    player.ammo.fill(0);
+    player.ammo[Weapon::Sniper as usize] = 5;
+    let start = player.pos;
+    let mut squad = Squad::new(Program::load().unwrap(), 500);
+    squad.configure(&frame, 0, "sharpshooter", 500).unwrap();
+    let mut commands = [Command::default(); 3];
+    let mut combat = Combat::default();
+    let mut stepped = false;
+    for _ in 0..5 * HZ {
+        squad.command(&frame, &mut commands);
+        let acquired = squad.minds[0].target.is_some_and(|t| t.ready <= frame.tick);
+        if commands[0].fire {
+            assert!(stepped);
+            let player = &frame.players[0];
+            assert!((player.pos.y - start.y).abs() >= RADIUS);
+            assert!(!shooting::ally_at_risk(
+                &frame,
+                player,
+                commands[0].aim,
+                Weapon::Sniper
+            ));
+            assert!(commands[0].scoped);
+            assert_eq!(player.velocity, Point::default());
+            return;
+        }
+        frame.tick += 1;
+        if acquired || stepped {
+            stepped |= commands[0].walk && commands[0].my != 0;
+            combat.step(&mut frame, &commands);
+        }
+    }
+    panic!("marksman never cleared the firing lane");
+}
+
+#[test]
 fn bot_and_human_handoffs_reset_target_and_preserve_local_command() {
     let mut frame = encounter();
     let mut team = Squad::default();
