@@ -160,6 +160,7 @@ pub struct RoundState {
     pub winner: Option<u8>,
     pub elimination_order: Vec<u8>,
     pub next_bonus_ms: u64,
+    pub bonus_last_y: [i32; 4],
     pub next_pickup_ms: u64,
     pub next_vampire_ms: u64,
 }
@@ -168,6 +169,7 @@ pub struct RoundState {
 pub struct Pickup {
     pub slot: u8,
     pub weapon: Weapon,
+    pub depth_order: i64,
     pub pos: Position,
     pub spawned_ms: u64,
 }
@@ -175,6 +177,7 @@ pub struct Pickup {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Bonus {
     pub kind: BonusKind,
+    pub depth_order: i64,
     pub pos: Position,
     pub spawned_ms: u64,
 }
@@ -192,6 +195,7 @@ pub struct Mine {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Explosion {
     pub owner_id: u8,
+    pub depth_order: i64,
     pub pos: Position,
     pub track: u32,
     pub frame: u8,
@@ -201,6 +205,7 @@ pub struct Explosion {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Teleport {
     pub player_id: u8,
+    pub depth_order: i64,
     pub source: Position,
     pub destination: Position,
     pub frame: u8,
@@ -210,6 +215,7 @@ pub struct Teleport {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Death {
     pub player_id: u8,
+    pub depth_order: i64,
     pub color: u8,
     pub pos: Position,
     pub track: u32,

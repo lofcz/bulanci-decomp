@@ -19,10 +19,8 @@ fn invalid(message: &str) -> Error {
 }
 
 fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous: i32) {
-    let depth = view.depth();
-    if view.inserted && view.layer == 1 && depth != previous {
-        let order = sim.next_depth_order();
-        view.depth_order = if depth > previous { -order } else { order };
+    if view.inserted && view.layer == 1 && view.resource().is_some() {
+        view.depth_order = sim.moved_depth_order(view.depth_order, previous, view.depth());
     }
 }
 

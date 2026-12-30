@@ -113,6 +113,7 @@ impl EngineSimulation {
         for pellet in 0..if kind == ShotKind::Buckshot { 5 } else { 1 } {
             self.state.next_bullet_id = self.state.next_bullet_id.wrapping_add(1).max(1);
             shot.id = self.state.next_bullet_id;
+            shot.depth_order = self.next_depth_order();
             shot.pellet = pellet;
             self.state.bullets.push(shot);
         }
@@ -144,6 +145,7 @@ impl EngineSimulation {
             }
             let before = shot.bounds();
             shot.advance();
+            shot.depth_order = self.moved_depth_order(shot.depth_order, before.y1, shot.pos.y);
             let delta_x = shot.pos.x - before.x1;
             let delta_y = shot.pos.y - before.y1;
             let (w, h) = (before.x2 - before.x1, before.y2 - before.y1);
@@ -187,7 +189,9 @@ impl EngineSimulation {
             (source.x2 - source.x1 - 101) / 2,
             (source.y2 - source.y1 - 84) / 2,
         );
+        let depth_order = self.next_depth_order();
         self.state.explosions.push(Explosion {
+            depth_order,
             owner_id,
             pos,
             started_ms: self.elapsed_ms(),

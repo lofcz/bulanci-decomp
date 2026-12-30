@@ -4,7 +4,7 @@ use crate::{Death, GameEvent, Player, RoundMode, Weapon, DOWN, LEFT, NO_OWNER, R
 const BLAST: u8 = 0x80;
 
 impl Death {
-    fn new(actor: &Player, track: u32, now: u64, tunables: SimTunables) -> Self {
+    fn new(actor: &Player, track: u32, now: u64, tunables: SimTunables, depth_order: i64) -> Self {
         let (anchor_x, anchor_y, frames, frame_ms) = match track {
             0x100cc | 0x100cd => (71, 63, 31, 71),
             0x100ce | 0x100cf => (68, 66, 31, 71),
@@ -23,6 +23,7 @@ impl Death {
         };
         Self {
             player_id: actor.id,
+            depth_order,
             color: actor.color,
             track,
             frame: 0,
@@ -98,6 +99,9 @@ impl EngineSimulation {
             return false;
         }
         let vampire = p.is_vampire();
+        let death_order = self.next_depth_order();
+        let ghost_order = vampire.then(|| self.next_depth_order());
+        let p = &mut self.state.players[index];
         let flags = if vampire { flags | BLAST } else { flags };
         let (facing, track) = death_track(p.facing_dir, flags & 3, flags & BLAST != 0, vampire);
         if !teleporting {
@@ -118,7 +122,7 @@ impl EngineSimulation {
         p.opacity = 100;
         p.ammo[1..].fill(0);
         let release_shotgun = std::mem::take(&mut p.holds_shotgun);
-        let death = Death::new(p, track, now, self.tunables);
+        let death = Death::new(p, track, now, self.tunables, death_order);
         let rules = self.state.round.rules;
         if !p.is_bot() && rules.mode == RoundMode::DeathLimit && p.deaths as u32 >= rules.limit {
             self.state.round.elimination_order.push(victim);
@@ -127,10 +131,10 @@ impl EngineSimulation {
             p.respawn_ms = Some(death.ends_at());
         }
         self.state.deaths.push(death);
-        if vampire {
+        if let Some(order) = ghost_order {
             self.state
                 .deaths
-                .push(Death::new(p, 0x100da, now, self.tunables));
+                .push(Death::new(p, 0x100da, now, self.tunables, order));
         }
         if teleporting {
             p.stop_walking();

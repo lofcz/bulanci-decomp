@@ -81,8 +81,14 @@ impl Playfield<'_> {
         });
     }
 
-    fn image(&mut self, texture: &Texture, pos: Position, depth: i32) {
-        self.strip(texture, pos, 0..texture.height() as i32, (1, depth, 0), 255);
+    fn image(&mut self, texture: &Texture, pos: Position, depth: i32, order: i64) {
+        self.strip(
+            texture,
+            pos,
+            0..texture.height() as i32,
+            (1, depth, order),
+            255,
+        );
     }
 
     fn level_view(&mut self, level: Option<&RetailAssets>, view: &LevelView) {
@@ -112,21 +118,17 @@ impl Playfield<'_> {
             self.player(player, locals);
         }
         for mine in &world.mines {
-            let first = self.pieces.len();
-            self.object(MINE, mine.frame as usize, mine.pos, -14);
-            if let Some(part) = self.pieces.get_mut(first) {
-                part.depth_order = mine.depth_order;
-            }
+            self.object(MINE, mine.frame as usize, mine.pos, -14, mine.depth_order);
         }
     }
 
-    fn object(&mut self, id: u32, frame: usize, pos: Position, offset: i32) {
+    fn object(&mut self, id: u32, frame: usize, pos: Position, offset: i32, order: i64) {
         if let Some(texture) = self.assets.texture(id, frame) {
             let depth = pos
                 .y
                 .saturating_add(texture.height() as i32)
                 .saturating_add(offset);
-            self.image(&texture, pos, depth);
+            self.image(&texture, pos, depth, order);
         }
     }
 
@@ -210,6 +212,18 @@ pub fn draw(
     locals: &[u8],
     hud: &hud::Hud,
 ) {
+    playfield(assets, level_pack, world, level, elapsed_ms, locals).paint(canvas);
+    hud::draw(canvas, assets, fonts, world, elapsed_ms, hud);
+}
+
+fn playfield<'a>(
+    assets: &'a RetailAssets,
+    level_pack: Option<&RetailAssets>,
+    world: &WorldState,
+    level: &LevelState,
+    elapsed_ms: u32,
+    locals: &[u8],
+) -> Playfield<'a> {
     let mut scene = Playfield {
         assets,
         pieces: Vec::with_capacity(level.views.len() + 32),
@@ -221,11 +235,23 @@ pub fn draw(
         |id, time| assets.frame_at(id, u64::from(elapsed_ms).saturating_sub(time) as u32);
     for pickup in &world.pickups {
         let id = pickup.weapon.pickup_track();
-        scene.object(id, animated(id, pickup.spawned_ms), pickup.pos, 0);
+        scene.object(
+            id,
+            animated(id, pickup.spawned_ms),
+            pickup.pos,
+            0,
+            pickup.depth_order,
+        );
     }
     for bonus in &world.bonuses {
         let id = bonus.kind.track();
-        scene.object(id, animated(id, bonus.spawned_ms), bonus.pos, 0);
+        scene.object(
+            id,
+            animated(id, bonus.spawned_ms),
+            bonus.pos,
+            0,
+            bonus.depth_order,
+        );
     }
     scene.actors(world, locals);
     for death in &world.deaths {
@@ -236,21 +262,38 @@ pub fn draw(
                 .find(|actor| actor.id == death.player_id)
                 .map(|actor| actor.hitbox().y2)
                 .unwrap_or(death.pos.y + texture.height() as i32);
-            scene.image(&texture, death.pos, depth);
+            scene.image(&texture, death.pos, depth, death.depth_order);
         }
     }
     for shot in world.bullets.iter().filter(|b| b.is_active) {
         if let Some(sprite) = shot.sprite {
             let pack = assets.level_owner(level_pack, sprite.resource);
             if let Some(texture) = pack.texture(sprite.resource, 0) {
-                scene.image(&texture, shot.pos, shot.pos.y + sprite.height + 15);
+                scene.image(
+                    &texture,
+                    shot.pos,
+                    shot.pos.y + sprite.height + 15,
+                    shot.depth_order,
+                );
             }
         } else {
-            scene.object(shot.kind.track(shot.facing_dir), 0, shot.pos, 15);
+            scene.object(
+                shot.kind.track(shot.facing_dir),
+                0,
+                shot.pos,
+                15,
+                shot.depth_order,
+            );
         }
     }
     for blast in &world.explosions {
-        scene.object(blast.track, blast.frame as usize, blast.pos, 0);
+        scene.object(
+            blast.track,
+            blast.frame as usize,
+            blast.pos,
+            0,
+            blast.depth_order,
+        );
     }
     for teleport in &world.teleports {
         if let Some(texture) = assets.texture(PORTAL, teleport.frame as usize) {
@@ -258,12 +301,16 @@ pub fn draw(
             let dy = (texture.height() as i32 - PLAYER_HEIGHT) / 2;
             for corner in [teleport.source, teleport.destination] {
                 let origin = corner.offset(-dx, -dy);
-                scene.image(&texture, origin, origin.y + texture.height() as i32 - 11);
+                scene.image(
+                    &texture,
+                    origin,
+                    origin.y + texture.height() as i32 - 11,
+                    teleport.depth_order,
+                );
             }
         }
     }
-    scene.paint(canvas);
-    hud::draw(canvas, assets, fonts, world, elapsed_ms, hud);
+    scene
 }
 
 #[cfg(test)]
@@ -425,6 +472,63 @@ mod tests {
             let expected = [color.r, color.g, color.b, color.a];
             assert_eq!(output[(x as u32, 0)].0, expected, "pixel {x}");
         }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter"]
+    fn crossing_shots_and_later_pickups_cover_equal_depth_objects() -> anyhow::Result<()> {
+        use bulanci_core::{BonusKind, ShotSprite, Weapon, DOWN, NO_OWNER};
+
+        const BLACK: u32 = 0x10013;
+        const WHITE: u32 = 0x10014;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.clear();
+        let mut sim = EngineSimulation::new();
+        let pickup = Position::new(50, 20);
+        let bonus = Position::new(200, 0);
+        sim.explode(pickup.rect(101, 84), NO_OWNER);
+        sim.explode(bonus.rect(101, 84), NO_OWNER);
+        assert!(sim.place_pickup(Weapon::Shotgun, pickup));
+        sim.place_bonus(BonusKind::Time, bonus);
+        for (x, y, direction, resource) in [
+            (120, 160, RIGHT, WHITE),
+            (160, 120, DOWN, BLACK),
+            (240, 160, RIGHT, WHITE),
+            (280, 200, UP, BLACK),
+        ] {
+            sim.spawn_shot_ex(
+                x,
+                y,
+                direction,
+                NO_OWNER,
+                1,
+                Some(ShotSprite {
+                    resource,
+                    width: 1,
+                    height: 1,
+                }),
+            );
+        }
+        sim.tick_with_elapsed(&[], 50);
+        let assets = indexed_images(&[
+            (BLACK, 0, 255),
+            (WHITE, 1, 255),
+            (sim.state.explosions[0].track, 0, 255),
+            (Weapon::Shotgun.pickup_track(), 1, 255),
+            (BonusKind::Time.track(), 1, 255),
+        ])?;
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 300, 240, Color::new(0, 255, 0, 255));
+        playfield(&assets, None, &sim.state, &level, 50, &[]).paint(&mut canvas);
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        renderer.draw(&canvas)?;
+        let frame = renderer.capture()?;
+        assert_eq!(frame[(50, 20)].0, [255; 4]);
+        assert_eq!(frame[(200, 0)].0, [255; 4]);
+        assert_eq!(frame[(160, 160)].0, [255; 4]);
+        assert_eq!(frame[(280, 160)].0, [0, 0, 0, 255]);
         Ok(())
     }
 

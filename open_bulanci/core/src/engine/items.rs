@@ -130,7 +130,9 @@ impl EngineSimulation {
     }
 
     fn insert_pickup(&mut self, slot: u8, weapon: Weapon, pos: Position) {
+        let depth_order = self.next_depth_order();
         self.state.pickups.push(Pickup {
+            depth_order,
             weapon,
             slot,
             pos,
@@ -161,7 +163,11 @@ impl EngineSimulation {
 
     pub fn place_bonus(&mut self, kind: BonusKind, pos: Position) {
         let now = self.elapsed_ms();
+        let previous = std::mem::replace(&mut self.state.round.bonus_last_y[kind as usize], pos.y);
+        let inserted = self.next_depth_order();
+        let depth_order = self.moved_depth_order(inserted, previous, pos.y);
         self.state.bonuses.push(Bonus {
+            depth_order,
             kind,
             pos,
             spawned_ms: now,

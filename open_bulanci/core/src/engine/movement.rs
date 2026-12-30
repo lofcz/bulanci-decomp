@@ -120,11 +120,9 @@ impl EngineSimulation {
     }
 
     fn move_player_to(&mut self, index: usize, pos: Position) {
-        let old_y = self.state.players[index].pos.y;
-        if old_y != pos.y {
-            let order = self.next_depth_order();
-            self.state.players[index].depth_order = if pos.y > old_y { -order } else { order };
-        }
+        let player = &self.state.players[index];
+        let order = self.moved_depth_order(player.depth_order, player.pos.y, pos.y);
+        self.state.players[index].depth_order = order;
         self.state.players[index].pos = pos;
     }
 
@@ -210,7 +208,9 @@ impl EngineSimulation {
         {
             return false;
         }
+        let depth_order = self.next_depth_order();
         self.state.teleports.push(Teleport {
+            depth_order,
             player_id: id,
             source,
             destination,

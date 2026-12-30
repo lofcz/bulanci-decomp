@@ -56,6 +56,7 @@ pub struct Player {
 pub struct Bullet {
     pub id: u32,
     pub owner_id: u8,
+    pub depth_order: i64,
     pub pos: Position,
     pub velocity_x: i32,
     pub velocity_y: i32,
@@ -117,19 +118,19 @@ pub struct FrameInputs {
     pub next_weapon: bool,
 }
 
-pub mod lockstep;
-pub mod replay;
-pub mod transport;
-pub mod clock;
-pub mod scheduler;
-pub mod engine;
-pub mod luau_vm;
-pub mod levels;
-pub mod eap;
 pub mod assets;
-pub mod scene;
-pub mod level;
+pub mod clock;
+pub mod eap;
+pub mod engine;
 pub mod gameplay;
+pub mod level;
+pub mod levels;
+pub mod lockstep;
+pub mod luau_vm;
+pub mod replay;
+pub mod scene;
+pub mod scheduler;
+pub mod transport;
 
 pub use clock::EngineClock;
 pub use scheduler::Scheduler;

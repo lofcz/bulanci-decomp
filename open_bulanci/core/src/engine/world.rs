@@ -55,6 +55,14 @@ impl EngineSimulation {
         self.depth_sequence
     }
 
+    pub(crate) fn moved_depth_order(&mut self, order: i64, old: i32, new: i32) -> i64 {
+        match new.cmp(&old) {
+            std::cmp::Ordering::Greater => -self.next_depth_order(),
+            std::cmp::Ordering::Less => self.next_depth_order(),
+            std::cmp::Ordering::Equal => order,
+        }
+    }
+
     pub fn set_seed(&mut self, seed: u32) {
         self.state.rng_state = seed;
     }
@@ -470,6 +478,11 @@ impl EngineSimulation {
                 .any(|keys| !keys.valid(self.clock_ms))
             || !(0..=i64::MAX / 2).contains(&self.depth_sequence)
             || world.tick > u64::MAX / 2000
+            || world
+                .round
+                .bonus_last_y
+                .iter()
+                .any(|y| y.unsigned_abs() > 65536)
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
             || world.round.cursor_track >= 3
             || world.round.paused_slots > 0x0f
@@ -486,12 +499,15 @@ impl EngineSimulation {
         {
             return Err("invalid world limits".into());
         }
+        let valid_object =
+            |pos, order: i64| valid_pos(pos) && (0..=self.depth_sequence).contains(&order);
+        let valid_moving =
+            |pos, order: i64| valid_pos(pos) && order.unsigned_abs() <= self.depth_sequence as u64;
         let mut seen = [false; 128];
         for p in &world.players {
             if !matches!(p.id, 0..=3 | 32..=39 | 125..=127)
                 || seen[p.id as usize]
-                || !valid_pos(p.pos)
-                || p.depth_order.unsigned_abs() > self.depth_sequence as u64
+                || !valid_moving(p.pos, p.depth_order)
                 || p.facing_dir > 3
                 || p.walk_frame > 7
                 || p.weapon_frame > p.weapon.last_frame()
@@ -517,7 +533,7 @@ impl EngineSimulation {
             seen[p.id as usize] = true;
         }
         if world.bullets.iter().any(|b| {
-            !valid_pos(b.pos)
+            !valid_moving(b.pos, b.depth_order)
                 || b.facing_dir > 3
                 || b.pellet > 4
                 || (b.velocity_x == 0 && b.velocity_y == 0)
@@ -528,23 +544,113 @@ impl EngineSimulation {
         }) || world
             .mines
             .iter()
-            .any(|m| !valid_pos(m.pos) || !(0..=self.depth_sequence).contains(&m.depth_order))
-            || world.pickups.iter().any(|p| !valid_pos(p.pos))
-            || world.bonuses.iter().any(|b| !valid_pos(b.pos))
-            || world.explosions.iter().any(|e| !valid_pos(e.pos))
+            .any(|m| !valid_object(m.pos, m.depth_order))
+            || world
+                .pickups
+                .iter()
+                .any(|p| !valid_object(p.pos, p.depth_order))
+            || world
+                .bonuses
+                .iter()
+                .any(|b| !valid_moving(b.pos, b.depth_order))
+            || world
+                .explosions
+                .iter()
+                .any(|e| !valid_object(e.pos, e.depth_order))
             || world.deaths.iter().any(|d| {
-                !valid_pos(d.pos)
+                !valid_object(d.pos, d.depth_order)
                     || d.duration_ms == 0
                     || d.collision.iter().any(|r| !valid_rect(r))
             })
             || world
                 .teleports
                 .iter()
-                .any(|t| !valid_pos(t.source) || !valid_pos(t.destination))
+                .any(|t| !valid_object(t.source, t.depth_order) || !valid_pos(t.destination))
             || self.pending_spawn_points.iter().any(|p| !valid_pos(*p))
         {
             return Err("invalid object or projectile".into());
         }
         Ok(())
     }
+}
+
+#[test]
+fn snapshots_preserve_and_hash_the_shared_object_order() -> anyhow::Result<()> {
+    use crate::lockstep::{Authority, MatchConfig, RosterEntry, Snapshot};
+    use crate::{BonusKind, DOWN};
+
+    let players = (0..2)
+        .map(|id| RosterEntry {
+            id,
+            team: id,
+            name: format!("Player {id}"),
+        })
+        .collect();
+    let mut snapshot =
+        Authority::new(MatchConfig::default(), EngineSimulation::new(), players)?.snapshot();
+    let sim = &mut snapshot.simulation;
+    let pos = Position::new(300, 0);
+    sim.place_mine(310, 50);
+    assert!(sim.place_pickup(Weapon::MachineGun, pos));
+    assert!(sim.place_pickup(Weapon::Shotgun, pos));
+    sim.place_bonus(BonusKind::Time, pos);
+    sim.explode(pos.rect(101, 84), 0);
+    assert!(sim.teleport(0, 100, 100, true));
+    assert!(sim.hit(1, 0, RIGHT));
+    sim.spawn_shot(400, 300, DOWN, 0, 1);
+    let world = &sim.state;
+    let orders = [
+        world.players[1].depth_order,
+        world.mines[0].depth_order,
+        world.pickups[1].depth_order,
+        world.pickups[0].depth_order,
+        world.bonuses[0].depth_order,
+        world.explosions[0].depth_order,
+        world.teleports[0].depth_order,
+        world.deaths[0].depth_order,
+        world.bullets[0].depth_order,
+    ];
+    assert!(orders.windows(2).all(|pair| pair[0] < pair[1]));
+    snapshot.hash = snapshot.state_hash()?;
+    let mut restored = Snapshot::decode(&snapshot.encode()?)?;
+    assert_eq!(snapshot, restored);
+    restored.simulation.state.bullets[0].depth_order *= -1;
+    assert_ne!(restored.state_hash()?, snapshot.hash);
+    restored.simulation.state.bullets[0].depth_order = i64::MIN;
+    assert!(restored.simulation.validate().is_err());
+    Ok(())
+}
+
+#[test]
+fn horizontal_shots_keep_their_order_and_vertical_shots_rejoin_from_each_side() {
+    use crate::{DOWN, NO_OWNER, UP};
+
+    let mut sim = EngineSimulation::new();
+    sim.spawn_shot(160, 200, RIGHT, NO_OWNER, 1);
+    sim.spawn_shot(200, 160, DOWN, NO_OWNER, 1);
+    sim.spawn_shot(200, 240, UP, NO_OWNER, 1);
+    let original = sim.state.bullets[0].depth_order;
+    sim.tick_with_elapsed(&[], 50);
+    let shots = &sim.state.bullets;
+    assert!(shots.iter().all(|shot| shot.pos == Position::new(200, 200)));
+    assert_eq!(shots[0].depth_order, original);
+    assert!(shots[1].depth_order < original);
+    assert!(shots[2].depth_order > original);
+}
+
+#[test]
+fn each_reused_bonus_returns_from_its_previous_position() -> anyhow::Result<()> {
+    use crate::BonusKind;
+
+    let mut sim = EngineSimulation::new();
+    sim.place_bonus(BonusKind::Time, Position::new(20, 200));
+    assert!(sim.state.bonuses[0].depth_order < 0);
+    sim.tick_with_elapsed(&[], 10_000);
+    assert!(sim.state.bonuses.is_empty());
+    let mut restored: EngineSimulation = postcard::from_bytes(&postcard::to_allocvec(&sim)?)?;
+    restored.place_bonus(BonusKind::Time, Position::new(20, 100));
+    restored.place_bonus(BonusKind::Invisibility, Position::new(20, 100));
+    assert!(restored.state.bonuses[0].depth_order > 0);
+    assert!(restored.state.bonuses[1].depth_order < 0);
+    Ok(())
 }
