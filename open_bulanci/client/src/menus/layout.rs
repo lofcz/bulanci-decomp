@@ -25,13 +25,11 @@ pub(super) enum Field {
 }
 
 impl Field {
-    pub fn accepts(self, c: char) -> bool {
+    pub fn accepts(self, c: char, browser: bool) -> bool {
         match self {
             Self::Name(_) | Self::Search => !c.is_control(),
             Self::Limit => c.is_ascii_digit(),
-            Self::Address | Self::Broker if cfg!(target_arch = "wasm32") => {
-                c.is_ascii_graphic() && c != '#'
-            }
+            Self::Address | Self::Broker if browser => c.is_ascii_graphic() && c != '#',
             Self::Address | Self::Broker => c.is_ascii_alphanumeric() || ".:-[]".contains(c),
             Self::Room => c.is_ascii_alphanumeric() || "-_".contains(c),
         }

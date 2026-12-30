@@ -220,10 +220,11 @@ pub(super) struct Lobby {
     pub total: u8,
     pub local: usize,
     pub network: Network,
+    pub browser: bool,
 }
 
 impl Lobby {
-    pub fn parse(route: &str) -> Option<Self> {
+    pub fn parse(route: &str, browser: bool) -> Option<Self> {
         let mut parts = route.split('/');
         if parts.next()? != "setup" {
             return None;
@@ -249,6 +250,8 @@ impl Lobby {
             }
             if local == total as usize {
                 network = Network::Local;
+            } else if browser {
+                network = Network::Internet;
             }
         }
         Some(Self {
@@ -256,6 +259,7 @@ impl Lobby {
             total: if join { 4 } else { total },
             local,
             network,
+            browser,
         })
     }
 
@@ -276,7 +280,7 @@ impl Lobby {
             Network::Local => (String::new(), String::new()),
             Network::Lan if !self.join => (format!("0.0.0.0:{DEFAULT_PORT}"), String::new()),
             Network::Lan => (
-                endpoint(&settings.lan_address, DEFAULT_PORT)?,
+                self.endpoint(&settings.lan_address, DEFAULT_PORT)?,
                 String::new(),
             ),
             Network::Internet => {
@@ -284,7 +288,10 @@ impl Lobby {
                 if !valid_room(room) {
                     return Err("Zadejte název místnosti.".into());
                 }
-                (endpoint(&settings.broker, BROKER_PORT)?, room.to_owned())
+                (
+                    self.endpoint(&settings.broker, BROKER_PORT)?,
+                    room.to_owned(),
+                )
             }
         };
         Ok(MatchSetup {
@@ -298,14 +305,14 @@ impl Lobby {
             room,
         })
     }
-}
 
-fn endpoint(input: &str, port: u16) -> Result<String, String> {
-    let address = input.trim();
-    if cfg!(target_arch = "wasm32") && address.contains("://") {
-        return gateway_url(address);
+    fn endpoint(self, input: &str, port: u16) -> Result<String, String> {
+        let address = input.trim();
+        if self.browser && address.contains("://") {
+            return gateway_url(address);
+        }
+        server_address(address, port)
     }
-    server_address(address, port)
 }
 
 fn gateway_url(address: &str) -> Result<String, String> {
@@ -358,17 +365,16 @@ fn server_address(address: &str, port: u16) -> Result<String, String> {
 
 #[test]
 fn browser_gateways_preserve_paths_and_explicit_ports() {
+    let browser = Lobby::parse("setup/join/4/1/lan", true).unwrap();
+    let native = Lobby::parse("setup/join/4/1/lan", false).unwrap();
     for url in [
         "ws://localhost:34569",
         "wss://games.example/play?room=a-b_2",
         "wss://[::1]/gateway",
         "ws://[::1]:34570/test",
     ] {
-        assert_eq!(gateway_url(url).unwrap(), url);
-        assert_eq!(
-            endpoint(url, BROKER_PORT).is_ok(),
-            cfg!(target_arch = "wasm32")
-        );
+        assert_eq!(browser.endpoint(url, BROKER_PORT).unwrap(), url);
+        assert!(native.endpoint(url, BROKER_PORT).is_err());
     }
     for invalid in [
         "https://host",

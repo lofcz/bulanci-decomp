@@ -140,7 +140,7 @@ impl Menus {
                 self.settings.history_page = self.settings.history_page.min(self.history.len() - 1);
                 Page::History
             }
-            _ => match Lobby::parse(route) {
+            _ => match Lobby::parse(route, cfg!(target_arch = "wasm32")) {
                 Some(lobby) => Page::Lobby(lobby),
                 None => return false,
             },
@@ -233,6 +233,7 @@ impl Menus {
             Some(Page::Lobby(Lobby {
                 join: true,
                 network: Network::Lan,
+                browser: false,
                 ..
             }))
         )
@@ -409,6 +410,7 @@ impl Menus {
             self.select_all = true;
             return;
         }
+        let browser = self.lobby().is_some_and(|lobby| lobby.browser);
         let mut selected = self.select_all;
         let text = self.field_mut(field);
         if input.just_pressed(Backspace) || input.just_pressed(Delete) {
@@ -419,7 +421,7 @@ impl Menus {
             }
             selected = false;
         }
-        for ch in input.text.chars().filter(|ch| field.accepts(*ch)) {
+        for ch in input.text.chars().filter(|ch| field.accepts(*ch, browser)) {
             if selected {
                 text.clear();
                 selected = false;

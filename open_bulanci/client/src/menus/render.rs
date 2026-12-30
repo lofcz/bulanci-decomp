@@ -457,17 +457,44 @@ impl Menus {
         }
         if lobby.network == Network::Internet {
             let x = if lobby.join { 260 } else { 480 };
-            p.label(x, 294, "Internetový server", 16, TEXT);
+            let server = if lobby.browser {
+                "Server nebo URL brány"
+            } else {
+                "Internetový server"
+            };
+            p.label(x, 294, server, 16, TEXT);
             p.label(x, 359, "Místnost", 16, TEXT);
             p.label(x, 421, "Stejný název pro všechny hráče.", 14, TEXT);
             p.label(x, 440, "Použijte písmena A-Z, číslice, - a _.", 14, DIM);
+            if lobby.browser {
+                p.label(x, 466, "V prohlížeči se hraje přes server.", 14, TEXT);
+            }
         } else if lobby.join {
             p.label(260, 294, "Hry v místní síti", 16, TEXT);
-            p.frame(260, 321, 387, 102, FIELD, LINE);
-            if self.games.is_empty() {
-                p.center(454, 364, "Hledám hry v síti LAN...", 14, DIM);
+            if lobby.browser {
+                p.label(
+                    260,
+                    332,
+                    "V prohlížeči nelze vyhledat hry v místní síti.",
+                    14,
+                    TEXT,
+                );
+                p.label(
+                    260,
+                    353,
+                    "Zadejte adresu hostitele nebo URL brány WebSocket.",
+                    14,
+                    TEXT,
+                );
+                p.label(260, 385, "Například ws://192.168.1.5:34569", 14, DIM);
+                p.label(260, 431, "Adresa hostitele nebo brány", 14, TEXT);
+            } else {
+                p.frame(260, 321, 387, 102, FIELD, LINE);
+                if self.games.is_empty() {
+                    p.center(454, 364, "Hledám hry v síti LAN...", 14, DIM);
+                }
+                p.label(260, 431, "Název nebo IP adresa počítače", 14, TEXT);
             }
-            p.label(260, 431, "Název nebo IP adresa počítače", 14, TEXT);
         }
         if self.page() == Some(Page::Lobby(lobby)) {
             p.label(270, 495, p.fit(&self.message, 14, 460, false), 14, WARNING);

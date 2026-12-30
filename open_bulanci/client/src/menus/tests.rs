@@ -252,6 +252,37 @@ fn large_catalog_search_and_paging_launch_the_visible_map() {
 }
 
 #[test]
+fn browser_lan_join_takes_an_address_and_network_hosting_takes_a_room() {
+    let mut menu = menus();
+    let direct = Lobby::parse("setup/join/4/1/lan", true).unwrap();
+    menu.push(Page::Lobby(direct));
+    assert!(!menu.browsing_lan());
+    click(&mut menu, 300, 460);
+    type_text(&mut menu, "wss://host.test/play?region=cz");
+    let Some(MenuAction::Join(setup)) = click(&mut menu, 290, 530) else {
+        panic!()
+    };
+    assert_eq!(setup.network, Network::Lan);
+    assert_eq!(setup.address, "wss://host.test/play?region=cz");
+    menu.close();
+    let room = Lobby::parse("setup/create/4/1/lan", true).unwrap();
+    menu.push(Page::Lobby(room));
+    assert!(press(&mut menu, KeyCode::Enter).is_none());
+    click(&mut menu, 500, 330);
+    type_text(&mut menu, "ws://localhost:34570");
+    click(&mut menu, 500, 390);
+    type_text(&mut menu, "periny-5");
+    let Some(MenuAction::Host(setup)) = click(&mut menu, 290, 530) else {
+        panic!()
+    };
+    assert_eq!(setup.network, Network::Internet);
+    assert_eq!(setup.address, "ws://localhost:34570");
+    assert_eq!(setup.room, "periny-5");
+    let local = Lobby::parse("setup/create/2/2/lan", true).unwrap();
+    assert_eq!(local.network, Network::Local);
+}
+
+#[test]
 fn discovery_selection_is_stable_and_internet_requires_a_room() {
     let mut menu = menus();
     assert!(menu.open("setup/join/1/2/lan"));
@@ -487,6 +518,14 @@ fn render_menu_pages() -> anyhow::Result<()> {
     capture(&menu, "keyboard")?;
     menu.open("setup/create/4/2/internet");
     capture(&menu, "internet")?;
+    for (route, name) in [
+        ("setup/join/4/1/lan", "browser-join"),
+        ("setup/create/4/1/lan", "browser-host"),
+    ] {
+        menu.close();
+        menu.push(Page::Lobby(Lobby::parse(route, true).unwrap()));
+        capture(&menu, name)?;
+    }
     click(&mut menu, 282, 264);
     capture(&menu, "rules")?;
     menu.open("setup/join/3/1/lan");
