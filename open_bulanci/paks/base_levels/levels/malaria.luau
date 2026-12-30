@@ -1,9 +1,11 @@
 local engine = require("@engine")
 local BACKGROUND, FOREGROUND = 0, 2
 local WIND_TIMER, PERIODIC = 0, 6
+local MIN_GUST_SECONDS, MAX_GUST_SECONDS = 5, 15
+local WAIT_FOR_GUST, PLAY_ONCE = 0, 0
 local FIRST_BRANCH = 6
 local TITLE_CARD, MUSIC = 65640, 65869
-local CLEARING, CANOPY, TREE_TRUNK = 65639, 65627, 65628
+local CLEARING, DISTANT_CANOPY, NEAR_TRUNK = 65639, 65627, 65628
 local UPPER_FERN, LOWER_FERN = 65782, 65783
 local LEFT_BRANCH, TOP_BRANCH, RIGHT_BRANCH = 65787, 65784, 65785
 local LARGE_LEAVES, SMALL_LEAVES, NEAR_LEAVES = 65788, 65789, 65786
@@ -29,9 +31,9 @@ function Describe(language)
     return 0
 end
 
-local function animate(slot, x, y, track)
-    local animation = engine.create_anim(x, y, 0, {track})
-    engine.insert_view(engine.bind_to_slot(animation, slot))
+local function addBranch(slot, x, y, track)
+    local branch = engine.create_anim(x, y, WAIT_FOR_GUST, {track})
+    engine.insert_view(engine.bind_to_slot(branch, slot))
 end
 
 local function block(left, top, right, bottom)
@@ -39,17 +41,18 @@ local function block(left, top, right, bottom)
 end
 
 function Initialize()
-    local interval = (5 + engine.rand(0, 10)) * 1000
-    engine.register_timer(WIND_TIMER, interval, PERIODIC)
+    local extraSeconds = engine.rand(0, MAX_GUST_SECONDS - MIN_GUST_SECONDS)
+    local gustIntervalMs = (MIN_GUST_SECONDS + extraSeconds) * 1000
+    engine.register_timer(WIND_TIMER, gustIntervalMs, PERIODIC)
     engine.load_preface(TITLE_CARD)
     engine.set_music(MUSIC, 0)
     engine.set_insert_mode(BACKGROUND)
     engine.insert_view(engine.create_image(0, 0, CLEARING))
 
     engine.set_insert_mode(FOREGROUND)
-    engine.insert_view(engine.create_image(432, 61, CANOPY))
+    engine.insert_view(engine.create_image(432, 61, DISTANT_CANOPY))
     for index, branch in ipairs(branchesBehindTrunk) do
-        animate(FIRST_BRANCH + index - 1, branch.x, branch.y, branch.track)
+        addBranch(FIRST_BRANCH + index - 1, branch.x, branch.y, branch.track)
     end
 
     block(334, 376, 395, 445)
@@ -60,15 +63,15 @@ function Initialize()
     block(586, 237, 651, 284)
     block(313, 137, 352, 175)
 
-    engine.insert_view(engine.create_image(0, 0, TREE_TRUNK))
-    animate(FRONT_BRANCH, 0, 236, NEAR_LEAVES)
+    engine.insert_view(engine.create_image(0, 0, NEAR_TRUNK))
+    addBranch(FRONT_BRANCH, 0, 236, NEAR_LEAVES)
     engine.insert_bulanci()
     return 0
 end
 
 function Timer(index)
     for slot = FIRST_BRANCH, FRONT_BRANCH do
-        engine.play_anim(engine.get_slot(slot), 0)
+        engine.play_anim(engine.get_slot(slot), PLAY_ONCE)
     end
     return 0
 end

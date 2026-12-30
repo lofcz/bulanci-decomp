@@ -19,9 +19,22 @@ local function block(left, top, right, bottom)
     engine.insert_view(engine.create_obstacle(left, top, right, bottom))
 end
 
-local function loop(x, y, track)
+local function loopOnStage(x, y, track)
     local animation = engine.create_anim(x, y, PLAY_ON_SHOW + REPEAT, {track})
     engine.insert_view(animation)
+end
+
+local function encloseDanceFloor()
+    local leftWall, rightWall = 0, 800
+    local stageBottom = 160
+    block(leftWall, 0, rightWall, stageBottom)
+
+    block(leftWall, stageBottom, 40, 233)
+    block(leftWall, 233, 20, 310)
+
+    block(670, stageBottom, rightWall, 180)
+    block(760, 180, rightWall, 300)
+    block(775, 300, rightWall, 365)
 end
 
 function Initialize()
@@ -30,16 +43,11 @@ function Initialize()
 
     engine.set_insert_mode(BACKGROUND)
     engine.insert_view(engine.create_image(0, 0, DANCE_FLOOR))
-    loop(448, 81, TURNTABLE)
-    loop(463, 63, DJ)
+    loopOnStage(448, 81, TURNTABLE)
+    loopOnStage(463, 63, DJ)
 
     engine.set_insert_mode(FOREGROUND)
-    block(0, 0, 800, 160)
-    block(0, 160, 40, 233)
-    block(0, 233, 20, 310)
-    block(670, 160, 800, 180)
-    block(760, 180, 800, 300)
-    block(775, 300, 800, 365)
+    encloseDanceFloor()
 
     engine.set_insert_mode(DEPTH)
     engine.insert_bulanci()
