@@ -1403,6 +1403,10 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
                 },
             };
             guest.client.submit_predicted(prediction, frame).unwrap();
+            assert_eq!(
+                u64::from(guest.client.stats().unwrap().input_delay),
+                actual_delay
+            );
             prediction.advance_to(tick).unwrap();
         }
         elapsed_ticks == SAMPLES && guest.tick().min(owner.tick()) >= last_input

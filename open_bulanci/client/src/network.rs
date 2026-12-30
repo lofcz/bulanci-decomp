@@ -79,6 +79,7 @@ pub struct NetworkStats {
 #[derive(Default)]
 struct Latency {
     sequence: u32,
+    last_poll: Option<Instant>,
     next_ping: Option<Instant>,
     pending: VecDeque<(u32, Instant)>,
     samples: VecDeque<u32>,
@@ -86,13 +87,15 @@ struct Latency {
 }
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
+const PING_INTERVAL: Duration = Duration::from_millis(250);
 
 impl Latency {
-    fn ping(&mut self, now: Instant) -> Option<Message> {
+    fn poll_ping(&mut self, now: Instant) -> Option<Message> {
+        self.last_poll = Some(now);
         if self.next_ping.is_some_and(|deadline| now < deadline) {
             return None;
         }
-        self.next_ping = Some(now + Duration::from_millis(250));
+        self.next_ping = Some(now + PING_INTERVAL);
         self.sequence = self.sequence.wrapping_add(1);
         self.pending.push_back((self.sequence, now));
         if self.pending.len() > 16 {
@@ -106,6 +109,12 @@ impl Latency {
             return;
         };
         let (_, sent) = self.pending.remove(index).unwrap();
+        if self
+            .last_poll
+            .is_some_and(|last| now.duration_since(last) >= PING_INTERVAL)
+        {
+            return;
+        }
         let ms = now.duration_since(sent).as_millis().min(4000) as u32;
         if let Some(&last) = self.samples.back() {
             self.jitter_ms = (self.jitter_ms * 3 + last.abs_diff(ms) + 1) / 4;
@@ -718,11 +727,12 @@ impl NetworkClient {
 
     pub fn stats(&self) -> Option<NetworkStats> {
         let config = self.config.as_ref()?;
+        let queued = self.last_input_tick.saturating_sub(self.through);
         Some(NetworkStats {
             route: self.route()?,
             rtt_ms: self.latency.samples.back().copied().unwrap_or_default(),
             jitter_ms: self.latency.jitter_ms,
-            input_delay: self.latency.delay(config.input_delay) as u8,
+            input_delay: queued.max(self.latency.delay(config.input_delay)) as u8,
         })
     }
 
@@ -1085,7 +1095,7 @@ impl NetworkClient {
                 })?;
             }
         }
-        if let Some(ping) = self.latency.ping(now) {
+        if let Some(ping) = self.latency.poll_ping(now) {
             self.send(ping)?;
         }
         self.flush_chat(now)?;
@@ -1612,6 +1622,32 @@ impl Drop for NetworkClient {
     fn drop(&mut self) {
         self.disconnect();
     }
+}
+
+#[test]
+fn latency_distinguishes_stalled_polling_from_a_slow_connection() {
+    let mut latency = Latency::default();
+    let now = Instant::now();
+    let start_ping = |latency: &mut Latency, at| {
+        let Some(Message::Ping(id)) = latency.poll_ping(at) else {
+            panic!("expected ping")
+        };
+        id
+    };
+    let first = start_ping(&mut latency, now);
+    latency.pong(first, now + Duration::from_millis(32));
+    let before_stall = now + Duration::from_secs(1);
+    let stalled = start_ping(&mut latency, before_stall);
+    let after_stall = before_stall + Duration::from_millis(720);
+    latency.pong(stalled, after_stall);
+    assert_eq!(latency.samples, [32]);
+    assert_eq!(latency.jitter_ms, 0);
+    let slow = start_ping(&mut latency, after_stall);
+    for step in 1..=6 {
+        let _ = latency.poll_ping(after_stall + Duration::from_millis(step * 100));
+    }
+    latency.pong(slow, after_stall + Duration::from_millis(720));
+    assert_eq!(latency.samples, [32, 720]);
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
