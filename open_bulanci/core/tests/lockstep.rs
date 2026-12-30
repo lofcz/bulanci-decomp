@@ -945,6 +945,46 @@ fn split_players_share_a_tick_and_replay_survives_resync() -> Result<()> {
 }
 
 #[test]
+fn state_hash_preserves_the_replay_layout_for_small_and_large_arenas() -> Result<()> {
+    use blake2::{Blake2s256, Digest};
+    use bulanci_core::levels::{GlobalVarValue, STOCK_LEVELS};
+    fn compare(snapshot: &Snapshot) -> Result<()> {
+        assert_eq!(snapshot.countdown(), None);
+        let mut bytes = postcard::to_allocvec(&(
+            &snapshot.config,
+            snapshot.tick,
+            &snapshot.roster,
+            snapshot.phase,
+            0u16,
+            &snapshot.simulation,
+            snapshot.level.is_some(),
+        ))?;
+        if let Some(level) = &snapshot.level {
+            bytes.extend(postcard::to_allocvec(&level.descriptor)?);
+            bytes.extend(postcard::to_allocvec(&**level)?);
+        }
+        assert_eq!(snapshot.state_hash()?[..], Blake2s256::digest(&bytes)[..]);
+        Ok(())
+    }
+    for key in STOCK_LEVELS {
+        let mut game = room(MatchConfig::for_map(key)?)?;
+        compare(&game.snapshot())?;
+        game.schedule(1, Command::Start)?;
+        game.advance()?;
+        let mut active = game.snapshot();
+        compare(&active)?;
+        let level = active.level.as_mut().unwrap();
+        for index in 32..96 {
+            level
+                .globals
+                .insert(index, GlobalVarValue::String("Game in progress".repeat(12)));
+        }
+        compare(&active)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn scripted_arenas_restore_dynamic_state_during_rollback_and_replay() -> Result<()> {
     for key in 65855..=65860 {
         let source = LevelSource::stock(key)?;

@@ -135,8 +135,8 @@ impl LevelState {
     pub fn content_hash(&self) -> Result<[u8; 32]> {
         self.source.content_hash()
     }
-    pub fn write_dynamic_state(&self) -> Result<Vec<u8>> {
-        Ok(postcard::to_allocvec(&self.data)?)
+    pub(crate) fn hash_fields(&self) -> (&LevelDescriptor, &LevelData) {
+        (&self.descriptor, &self.data)
     }
 
     pub fn view_at_slot(&self, slot: u8) -> Option<&LevelView> {

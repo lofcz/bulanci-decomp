@@ -272,21 +272,25 @@ impl Snapshot {
     }
 
     pub fn state_hash(&self) -> Result<StateHash> {
-        let mut hash = Blake2s256::new();
-        hash.update(postcard::to_allocvec(&(
+        const INLINE_STATE_BYTES: usize = 4096;
+        let state = (
             &self.config,
             self.tick,
             &self.roster,
             self.phase,
             self.countdown_ticks,
             &self.simulation,
-            self.level.is_some(),
-        ))?);
-        if let Some(level) = &self.level {
-            hash.update(postcard::to_allocvec(&level.descriptor)?);
-            hash.update(level.write_dynamic_state()?);
-        }
-        Ok(hash.finalize().into())
+            self.level.as_ref().map(LevelState::hash_fields),
+        );
+        let mut buffer = [0; INLINE_STATE_BYTES];
+        let hash = match postcard::to_slice(&state, &mut buffer) {
+            Ok(bytes) => Blake2s256::digest(bytes),
+            Err(postcard::Error::SerializeBufferFull) => {
+                Blake2s256::digest(postcard::to_allocvec(&state)?)
+            }
+            Err(error) => return Err(error.into()),
+        };
+        Ok(hash.into())
     }
 
     pub fn validate(&self) -> Result<()> {
