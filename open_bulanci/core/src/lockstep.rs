@@ -1121,6 +1121,17 @@ impl Authority {
         &self.game.snapshot.config
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn queued_input_mask(&self, tick: u64) -> u8 {
+        self.inputs
+            .at(tick)
+            .iter()
+            .enumerate()
+            .fold(0, |mask, (slot, input)| {
+                mask | (u8::from(input.is_some()) << slot)
+            })
+    }
+
     pub fn frame(&self, tick: u64) -> Option<&AuthoritativeFrame> {
         if self.tick().saturating_sub(tick) >= HISTORY_TICKS as u64 {
             return None;

@@ -1,0 +1,216 @@
+use super::{Authority, Instant};
+
+#[derive(Default)]
+pub(super) struct InputGrace {
+    expected: u8,
+    pending: Option<(u64, Instant)>,
+}
+
+impl InputGrace {
+    pub(super) fn accepts(&self, tick: u64, now: Instant) -> bool {
+        self.pending
+            .is_none_or(|(waiting, expires)| tick != waiting || now <= expires)
+    }
+
+    pub(super) fn wait(
+        &mut self,
+        authority: &Authority,
+        active: u8,
+        deadline: Instant,
+        now: Instant,
+    ) -> bool {
+        let tick = authority.tick() + 1;
+        let received = authority.queued_input_mask(tick) & active;
+        if self.expected & active & !received != 0 {
+            let config = authority.config();
+            let expires =
+                deadline + config.tick_duration_after(tick) + config.tick_duration_after(tick + 1);
+            if now < expires {
+                self.pending = Some((tick, expires));
+                return true;
+            }
+        }
+        self.pending = None;
+        self.expected = received;
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{tests::finish_snapshot, *};
+    use crate::{FrameInputs, RoundMode, RoundRules};
+    use std::net::Ipv4Addr;
+
+    fn input(tick: u64, player: u8, shoot: bool) -> InputFrame {
+        InputFrame {
+            tick,
+            player,
+            inputs: FrameInputs {
+                shoot,
+                ..Default::default()
+            },
+        }
+    }
+
+    fn send_controls(host: &mut GameHost, tick: u64, skip: Option<u8>, now: Instant) {
+        for i in 0..host.clients.len() {
+            let batch = (0..4)
+                .filter(|&id| Some(id) != skip && host.clients[i].owns(id))
+                .map(|id| input(tick, id, false))
+                .collect();
+            host.client_message(i, Message::Inputs(batch), now).unwrap();
+        }
+    }
+
+    fn arena() -> (GameHost, [UdpSocket; 3]) {
+        let now = Instant::now();
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let mut host = GameHost::bind(
+            local,
+            "Jitter",
+            MatchConfig {
+                capacity: 4,
+                rules: RoundRules {
+                    mode: RoundMode::ScoreLimit,
+                    limit: 1,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let profiles: [&[&str]; 3] = [&["East", "West"], &["North"], &["South"]];
+        let sockets = profiles.map(|names| {
+            let socket = UdpSocket::bind(local).unwrap();
+            let link = Link::new(
+                random_token().unwrap(),
+                Some(socket.local_addr().unwrap()),
+                None,
+                now,
+            );
+            let players = names.iter().map(|name| LocalPlayer::new(name)).collect();
+            host.admit(link, players, None, now).unwrap();
+            socket
+        });
+        for i in 0..sockets.len() {
+            finish_snapshot(&mut host, i, now);
+        }
+        host.advance(now).unwrap();
+        for tick in 1..=2 {
+            let deadline = host.next_tick.unwrap();
+            send_controls(&mut host, tick, None, deadline);
+            host.advance(deadline).unwrap();
+            assert_eq!(host.authority().unwrap().tick(), tick);
+        }
+        (host, sockets)
+    }
+
+    #[test]
+    fn reordered_split_seat_shot_matches_punctual_flight_score_and_replay() {
+        let (mut host, _sockets) = arena();
+        let mut punctual = Authority::from_snapshot(host.authority().unwrap().snapshot()).unwrap();
+        let shot = input(3, 0, true);
+        assert!(punctual.submit(shot.clone()).unwrap());
+        let deadline = host.next_tick.unwrap();
+        send_controls(&mut host, 3, Some(0), deadline);
+        host.client_message(1, Message::Inputs(vec![shot.clone()]), deadline)
+            .unwrap();
+        host.advance(deadline).unwrap();
+        let fourth = deadline + host.config.tick_duration_after(3);
+        send_controls(&mut host, 4, None, fourth);
+        host.advance(fourth).unwrap();
+        assert_eq!(host.authority().unwrap().tick(), 2);
+        assert_eq!(host.replay.as_ref().unwrap().last_tick(), 2);
+        let late = deadline + Duration::from_millis(30);
+        host.client_message(0, Message::Inputs(vec![shot, input(3, 0, false)]), late)
+            .unwrap();
+        host.advance(late).unwrap();
+        assert_eq!(host.authority().unwrap().tick(), 4);
+        assert_eq!(
+            host.next_tick,
+            Some(fourth + host.config.tick_duration_after(4))
+        );
+        for tick in 3..=40 {
+            if tick > 4 {
+                let at = host.next_tick.unwrap();
+                send_controls(&mut host, tick, None, at);
+                host.advance(at).unwrap();
+            }
+            let expected = punctual.advance().unwrap();
+            let actual = host.authority().unwrap();
+            assert_eq!(actual.frame(tick), Some(&expected));
+            if tick >= 4 {
+                assert_eq!(actual.world().bullets, punctual.world().bullets);
+            }
+            if actual.phase() == Phase::Ended {
+                break;
+            }
+        }
+        let game = host.authority().unwrap();
+        assert_eq!(game.world().round.winner, Some(0));
+        assert_eq!(game.simulation().player(1).unwrap().deaths, 1);
+        let replay = host.replay.as_ref().unwrap();
+        assert_eq!(replay.verify().unwrap().hash, game.hash());
+        let mut playback = replay.player().unwrap();
+        playback.seek(3).unwrap();
+        assert_eq!(playback.snapshot().simulation.state.bullets.len(), 1);
+        playback.seek(game.tick()).unwrap();
+        assert_eq!(playback.snapshot().hash, game.hash());
+    }
+
+    #[test]
+    fn missing_seats_cannot_extend_the_original_two_tick_deadline() {
+        let (mut host, _sockets) = arena();
+        let nominal = host.next_tick.unwrap();
+        let expires =
+            nominal + host.config.tick_duration_after(3) + host.config.tick_duration_after(4);
+        host.advance(nominal + Duration::from_millis(15)).unwrap();
+        host.advance(expires - Duration::from_nanos(1)).unwrap();
+        assert_eq!(host.authority().unwrap().tick(), 2);
+        let late = expires + Duration::from_nanos(1);
+        host.client_message(0, Message::Inputs(vec![input(3, 0, true)]), late)
+            .unwrap();
+        host.advance(late).unwrap();
+        assert_eq!(host.authority().unwrap().tick(), 5);
+        assert!(host.authority().unwrap().world().bullets.is_empty());
+        let sealed = host.authority().unwrap().hash();
+        host.client_message(0, Message::Inputs(vec![input(3, 0, true)]), late)
+            .unwrap();
+        assert_eq!(host.authority().unwrap().hash(), sealed);
+        host.advance(host.next_tick.unwrap()).unwrap();
+        assert_eq!(host.authority().unwrap().tick(), 6);
+        assert!(host.authority().unwrap().world().bullets.is_empty());
+    }
+
+    #[test]
+    fn pause_departure_and_round_end_bypass_an_outstanding_input_wait() {
+        for (command, phase, seats) in [
+            (
+                Message::Pause {
+                    sequence: 1,
+                    paused: true,
+                },
+                Phase::Paused,
+                4,
+            ),
+            (Message::Leave, Phase::Playing, 3),
+            (Message::EndRound, Phase::Ended, 4),
+        ] {
+            let (mut host, _sockets) = arena();
+            let nominal = host.next_tick.unwrap();
+            host.advance(nominal).unwrap();
+            assert_eq!(host.authority().unwrap().tick(), 2);
+            host.client_message(1, command, nominal).unwrap();
+            host.advance(nominal).unwrap();
+            let game = host.authority().unwrap();
+            assert_eq!(game.tick(), 3);
+            assert_eq!(game.phase(), phase);
+            assert_eq!(game.roster().len(), seats);
+            assert_eq!(
+                host.replay.as_ref().unwrap().verify().unwrap().hash,
+                game.hash()
+            );
+        }
+    }
+}

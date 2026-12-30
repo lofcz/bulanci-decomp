@@ -1,9 +1,11 @@
 use super::*;
+mod grace;
 mod room;
 use crate::engine::{EngineSimulation, TICK_RATE};
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
 use crate::replay::{Replay, REPLAY_MAGIC, REPLAY_PART_TICKS};
+use grace::InputGrace;
 use room::{Lobby, Member};
 use std::collections::{HashMap, VecDeque};
 use std::net::UdpSocket;
@@ -143,6 +145,10 @@ struct Participant {
 }
 
 impl Participant {
+    fn seat_mask(&self) -> u8 {
+        ((1u8 << self.players.len()) - 1) << self.slot
+    }
+
     fn owns(&self, id: u8) -> bool {
         (self.slot..self.slot + self.players.len() as u8).contains(&id)
     }
@@ -187,6 +193,7 @@ pub struct GameHost {
     replay: Option<Replay>,
     replay_round: u32,
     end_requested: bool,
+    input_grace: InputGrace,
     next_tick: Option<Instant>,
     next_heartbeat: Instant,
     next_snapshot: u32,
@@ -284,6 +291,7 @@ impl GameHost {
             replay: None,
             replay_round: 0,
             end_requested: false,
+            input_grace: InputGrace::default(),
             next_tick: None,
             next_heartbeat: Instant::now(),
             next_snapshot: 0,
@@ -526,6 +534,7 @@ impl GameHost {
                 client.recovery_window = None;
             }
             self.replay_round = self.clients[0].link.round;
+            self.input_grace = InputGrace::default();
             self.next_tick = None;
             self.end_requested = false;
             self.authority = Some(authority);
@@ -588,6 +597,7 @@ impl GameHost {
 
     fn drop_client(&mut self, index: usize, now: Instant) -> io::Result<()> {
         let leaver = self.clients.remove(index);
+        self.input_grace = InputGrace::default();
         if self.lobby.is_some() && self.next_tick.is_none() && leaver.slot == 0 {
             self.shutdown();
             return Ok(());
@@ -831,7 +841,9 @@ impl GameHost {
                 {
                     if let Some(authority) = &mut self.authority {
                         for input in inputs {
-                            let _ = authority.submit(input);
+                            if self.input_grace.accepts(input.tick, now) {
+                                let _ = authority.submit(input);
+                            }
                         }
                     }
                 }
@@ -1194,14 +1206,27 @@ impl GameHost {
             if authority.phase() == Phase::Ended {
                 break;
             }
-            let paused =
-                self.clients
+            let paused = self
+                .clients
+                .iter()
+                .filter(|client| client.paused)
+                .fold(0u8, |mask, client| mask | client.seat_mask());
+            if !self.end_requested
+                && paused == 0
+                && authority.phase() == Phase::Playing
+                && authority.countdown().is_none()
+            {
+                let active = self
+                    .clients
                     .iter()
-                    .filter(|client| client.paused)
-                    .fold(0u8, |mask, client| {
-                        let seats = (1u8 << client.players.len()) - 1;
-                        mask | (seats << client.slot)
-                    });
+                    .filter(|c| !c.detached && !c.catching_up && c.transfer.is_none())
+                    .fold(0u8, |mask, client| mask | client.seat_mask());
+                if self.input_grace.wait(authority, active, next, now) {
+                    break;
+                }
+            } else {
+                self.input_grace = InputGrace::default();
+            }
             if std::mem::take(&mut self.end_requested) {
                 authority
                     .schedule(authority.tick() + 1, Command::End)
@@ -1396,7 +1421,7 @@ mod tests {
             .collect()
     }
 
-    fn finish_snapshot(host: &mut GameHost, index: usize, now: Instant) {
+    pub(super) fn finish_snapshot(host: &mut GameHost, index: usize, now: Instant) {
         while let Some(transfer) = &mut host.clients[index].transfer {
             let id = transfer.id;
             let packets = pending(transfer, now);
