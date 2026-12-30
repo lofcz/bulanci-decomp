@@ -138,7 +138,7 @@ def main():
     subprocess.run([bindgen, "--target", "web", "--no-typescript", "--out-dir", output, wasm],
                    env=env, check=True)
     link_wasi(output / f"{package}.js")
-    for name in ("index.html", "map_catalog.mjs", "replay_store.mjs"):
+    for name in ("index.html", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs"):
         shutil.copyfile(WEB / name, output / name)
     shutil.copyfile(PROJECT / "assets/images/bg_start.jpg", output / "bg_start.jpg")
     print(f"Browser build ready in {output}")

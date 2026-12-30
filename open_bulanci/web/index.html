@@ -153,7 +153,7 @@ async function mapCatalog() {
     try {
         const entries = await indexMaps(catalog, files, previous, parameters.get('level'), (index, file) => {
             el('status').textContent = `Indexing map ${index + 1} of ${files.length} · ${file.name}`
-        })
+        }, runtime.compiled_module())
         try {
             sessionStorage.setItem(key, JSON.stringify({simulation, entries}))
         } catch {}
