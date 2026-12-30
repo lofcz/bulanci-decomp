@@ -1,7 +1,7 @@
 use bulanci_core::arena::{
     self, host::Host, net::SPECTATOR_DELAY, Mode, Phase, Settings, DEFAULT_PORT, HZ,
 };
-use bulanci_core::transport::{invalid, valid_room};
+use bulanci_core::transport::{invalid, valid_room, valid_text};
 use bulanci_server::WebSocketGateway;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -14,7 +14,8 @@ pub const HELP: &str = "  Arena            --arena tdm|ctf|competitive|lives|roy
                    [--players N] [--map mill|grove|fair] [--wait N]
                    [--seed N] [--limit N] [--once] [--ticks N]
                    [--bind IP:PORT] [--ws IP:PORT | --no-ws] [--record-dir DIR]
-                   [--rendezvous IP:PORT --room CODE]
+                   [--name NAME] [--no-lan] [--rendezvous IP:PORT --room CODE]
+                   Direct arenas appear in the LAN browser on the UDP port.
                    Default UDP 34571, TCP 34572, vacant seats use bots";
 
 struct Options {
@@ -26,6 +27,7 @@ struct Options {
     ticks: Option<u32>,
     archive: Option<PathBuf>,
     registration: Option<(SocketAddr, String)>,
+    lan: Option<String>,
 }
 
 impl Options {
@@ -44,6 +46,8 @@ impl Options {
         let mut archive = None;
         let mut broker = None;
         let mut room = None;
+        let mut name = "Open Bulánci".to_owned();
+        let mut no_lan = false;
         while let Some(arg) = args.next() {
             let mut value = || {
                 args.next()
@@ -56,7 +60,8 @@ impl Options {
                 "--bind" => bind = value()?.parse().map_err(invalid)?,
                 "--ws" => ws = Some(value()?.parse().map_err(invalid)?),
                 "--no-ws" => no_ws = true,
-
+                "--name" => name = value()?,
+                "--no-lan" => no_lan = true,
                 "--seed" => seed = value()?.parse().map_err(invalid)?,
                 "--limit" => limit = value()?.parse().map_err(invalid)?,
                 "--wait" => wait = value()?.parse().map_err(invalid)?,
@@ -119,6 +124,12 @@ impl Options {
         if let Some(dir) = &archive {
             std::fs::create_dir_all(dir)?;
         }
+        if !valid_text(&name, arena::NAME_LIMIT) {
+            return Err(invalid(format!(
+                "use an arena name of 1 to {} bytes",
+                arena::NAME_LIMIT
+            )));
+        }
         Ok(Self {
             settings,
             bind,
@@ -127,6 +138,7 @@ impl Options {
             once: once || ticks.is_some(),
             ticks,
             archive,
+            lan: (!no_lan && registration.is_none()).then_some(name),
             registration,
         })
     }
@@ -158,6 +170,9 @@ fn play(options: &Options) -> io::Result<()> {
     if let Some((broker, room)) = &options.registration {
         host.register(*broker, room).map_err(invalid)?;
         println!("Registering arena with {broker}");
+    } else if let Some(name) = &options.lan {
+        host.advertise(name, options.wait as u8).map_err(invalid)?;
+        println!("Advertising {name} on LAN");
     }
     let mut gateway = options
         .ws
@@ -228,5 +243,22 @@ pub fn run(args: impl Iterator<Item = String>) -> io::Result<()> {
             return Ok(());
         }
         options.settings.seed = options.settings.seed.wrapping_add(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_direct_public_servers_advertise_on_lan() {
+        let parse = |line: &str| Options::parse(line.split_whitespace().map(str::to_owned));
+        let public = parse("--arena tdm --name Decoy --no-ws").unwrap();
+        assert_eq!(public.lan.as_deref(), Some("Decoy"));
+        assert_eq!(public.bind.port(), DEFAULT_PORT);
+        assert!(parse("--arena ctf --no-lan").unwrap().lan.is_none());
+        let private = parse("--arena ctf --room Here --rendezvous 127.0.0.1:34569").unwrap();
+        assert!(private.lan.is_none() && private.registration.is_some());
+        assert!(parse(&format!("--name {}", "a".repeat(arena::NAME_LIMIT + 1))).is_err());
     }
 }
