@@ -758,206 +758,133 @@ def _save_help_script(raw: bytes, base: Path) -> dict:
 # Script bytecode disassembler
 # --------------------------------------------------------------------------------------
 
-# (mnemonic, argument_spec). argument_spec items:
-#   "i32"    -> read int32 from the bytecode stream
-#   "u8"     -> read uint8 from the bytecode stream
-#   "sub"    -> recursively read a nested Command (calls the dispatcher)
-# Specials:
-#   "_call"        -> Call: i32 target + u8 paramCount + paramCount sub args
-#   "_switch"      -> Switch: sub expr + u8 caseCount + caseCount * (i32 val, i32 label)
-#   "_strconst"    -> StrConst: UTF-16LE codepoints until a NUL terminator
-#   "_create_anim" -> CreateAnim (opcode 45): 2 sub + u8 + u8 frameCount + frameCount * i32
-#
-# Editor-emitted opcodes are named per `Editor.Scripts/Opcode.cs`.
-# Game-only opcodes (those that appear in the master pack's bytecode but never
-# in editor-produced scripts) were recovered by disassembling each handler in
-# `bulanci.exe` and counting calls to the well-known argument readers:
-#
-#   * `FUN_004384c0` -> evaluates a sub-expression (`sub`)
-#   * `FUN_00438350` -> reads an `i32` from the bytecode stream
-#   * `FUN_00438360` -> reads a `u16`
-#   * `FUN_00438380` -> reads a `u8`
-#
-# See `../../docs/engine/script_dispatch_table.md` for the per-opcode handler
-# addresses and the base-vs-extension table layout that the native runtime
-# constructs at `this+0x2c` (45 base entries at 0x004b0118 + 58 CLevelScript
-# extension entries at 0x004af018 = opcodes 0..102 inclusive).
-_BASE_OPCODES: dict = {
-    # --- CDSScript base opcodes (0..44, table at 0x004b0118) -----------------
-    # Shared by every script subclass (`CLevelScript`, `CHelpScript`,
-    # `CHistoryScript`). Built by `CDSScript::CDSScript` via
-    # `FUN_00438310(this, 0, &PTR_LAB_004b0118, 0x2d)`.
-    0:   ("IntConst",         ["i32"]),
-    1:   ("Rand",             ["sub", "sub"]),
-    2:   ("GetGlobalVar",     ["u8"]),
-    3:   ("GetLocalVar",      ["u8"]),
-    4:   ("Add",              ["sub", "sub"]),
-    5:   ("Sub",              ["sub", "sub"]),
-    6:   ("Mul",              ["sub", "sub"]),
-    7:   ("Div",              ["sub", "sub"]),
-    8:   ("Clamp",            ["sub", "sub", "sub"]),  # max(b, min(a, c))
-    9:   ("Min",              ["sub", "sub"]),
-    10:  ("Max",              ["sub", "sub"]),
-    11:  ("SetGlobalVar",     ["u8", "sub"]),
-    12:  ("SetLocalVar",      ["u8", "sub"]),
-    13:  ("Goto",             ["i32"]),
-    14:  ("Call",             "_call"),
-    15:  ("ThisId",           []),  # returns this+0x42c->[0x8] (no arg getter)
-    16:  ("GetLocalVarIdx",   ["sub"]),  # var[ECX + sub]
-    17:  ("Return",           ["sub"]),
-    18:  ("IfEqual",          ["sub", "sub", "i32"]),
-    19:  ("IfLess",           ["sub", "sub", "i32"]),
-    20:  ("IfGreater",        ["sub", "sub", "i32"]),
-    21:  ("IfLessEq",         ["sub", "sub", "i32"]),
-    22:  ("IfGreaterEq",      ["sub", "sub", "i32"]),
-    23:  ("IfNotEqual",       ["sub", "sub", "i32"]),
-    24:  ("Switch",           "_switch"),
-    25:  ("Select",           "_switch"),  # like Switch but the labels are i32 *values*
-    26:  ("StrDup",           ["sub"]),    # malloc + wcscpy a UTF-16 string
-    27:  ("StrConst",         "_strconst"),
-    28:  ("StrFree",          ["sub"]),
-    29:  ("StrLen",           ["sub"]),
-    30:  ("StrCharAt",        ["sub", "sub"]),
-    31:  ("ShiftRight",       ["sub", "sub"]),
-    32:  ("ShiftLeft",        ["sub", "sub"]),
-    33:  ("And",              ["sub", "sub"]),
-    34:  ("Or",               ["sub", "sub"]),
-    35:  ("Not",              ["sub"]),
-    36:  ("Negate",           ["sub"]),
-    37:  ("StrmCreateMem",    ["sub", "sub"]),
-    38:  ("StrmDestroy",      ["sub"]),
-    39:  ("StrmWrite",        ["sub", "sub", "sub"]),
-    40:  ("StrmRead",         ["sub", "sub"]),
-    41:  ("StrmSeek",         ["sub", "sub"]),
-    42:  ("StrmSetSize",      ["sub", "sub"]),
-    43:  ("StrmGetPos",       ["sub"]),
-    44:  ("StrmGetSize",      ["sub"]),
+_BASE_OPCODES = {
+    0:   ("IntConst",       ["i32"]),
+    1:   ("Rand",           ["sub", "sub"]),
+    2:   ("GetGlobalVar",   ["u8"]),
+    3:   ("GetLocalVar",    ["u8"]),
+    4:   ("Add",            ["sub", "sub"]),
+    5:   ("Sub",            ["sub", "sub"]),
+    6:   ("Mul",            ["sub", "sub"]),
+    7:   ("Div",            ["sub", "sub"]),
+    8:   ("Clamp",          ["sub", "sub", "sub"]),
+    9:   ("Min",            ["sub", "sub"]),
+    10:  ("Max",            ["sub", "sub"]),
+    11:  ("SetGlobalVar",   ["u8", "sub"]),
+    12:  ("SetLocalVar",    ["u8", "sub"]),
+    13:  ("Goto",           ["i32"]),
+    14:  ("Call",           "_call"),
+    15:  ("ArgCount",       []),
+    16:  ("GetArg",         ["sub"]),
+    17:  ("Return",         ["sub"]),
+    18:  ("IfEqual",        ["sub", "sub", "i32"]),
+    19:  ("IfLess",         ["sub", "sub", "i32"]),
+    20:  ("IfGreater",      ["sub", "sub", "i32"]),
+    21:  ("IfLessEqual",    ["sub", "sub", "i32"]),
+    22:  ("IfGreaterEqual", ["sub", "sub", "i32"]),
+    23:  ("IfNotEqual",     ["sub", "sub", "i32"]),
+    24:  ("Switch",         "_switch"),
+    25:  ("Select",         "_switch"),
+    26:  ("StrDup",         ["sub"]),
+    27:  ("StrConst",       "_strconst"),
+    28:  ("StrFree",        ["sub"]),
+    29:  ("StrLen",         ["sub"]),
+    30:  ("StrCharAt",      ["sub", "sub"]),
+    31:  ("ShiftRight",     ["sub", "sub"]),
+    32:  ("ShiftLeft",      ["sub", "sub"]),
+    33:  ("And",            ["sub", "sub"]),
+    34:  ("Or",             ["sub", "sub"]),
+    35:  ("Not",            ["sub"]),
+    36:  ("Negate",         ["sub"]),
+    37:  ("StrmCreateMem",  ["sub", "sub"]),
+    38:  ("StrmDestroy",    ["sub"]),
+    39:  ("StrmWrite",      ["sub", "sub", "sub"]),
+    40:  ("StrmRead",       ["sub", "sub"]),
+    41:  ("StrmSeek",       ["sub", "sub"]),
+    42:  ("StrmSetSize",    ["sub", "sub"]),
+    43:  ("StrmGetPos",     ["sub"]),
+    44:  ("StrmGetSize",    ["sub"]),
 }
 
-
-_LEVELSCRIPT_EXT_OPCODES: dict = {
-    # --- CLevelScript extension opcodes (45..102, table at 0x004af018) ------
-    # Installed by `CLevelScript::CLevelScript` via
-    # `FUN_00438310(this, 0x2d, &PTR_FUN_004af018, 0x3a)`.
-    # Every entry has been verified against `bulanci.exe`'s handler. The
-    # names come from one of three sources, in decreasing order of
-    # confidence:
-    #   1. The editor's `Editor.Scripts.Opcode.cs` enum (45..54, 74..77,
-    #      83, 85, 99..102; the editor only emits these opcodes itself).
-    #   2. A directly-named runtime helper the handler forwards to
-    #      (e.g. opcode 65 calls a "spawn projectile at view" helper, so
-    #      the script-side name is `SpawnAtView`).
-    #   3. A best-effort name extracted from the handler's observable
-    #      effect on the engine state (object slot table, animation
-    #      component, collection methods, etc.).
-    # See `../../docs/engine/script_dispatch_table.md` for per-handler
-    # addresses and the underlying engine call.
-    45:  ("CreateAnim",       "_create_anim"),  # 2 sub + u8 + u8 count + count*i32
-    46:  ("CreateImage",      ["sub", "sub", "i32"]),  # x, y, imageID
-    47:  ("CreateObstacle",   ["sub", "sub", "sub", "sub"]),
-    48:  ("SetObstacleBounds", ["sub", "sub", "sub", "sub", "sub"]),
-    49:  ("SetOrderAxis",     ["sub", "sub"]),
-    50:  ("InsertBulanci",    []),
-    51:  ("InsertView",       ["sub"]),
-    52:  ("SetInsertMode",    ["sub"]),
-    53:  ("LoadPreface",      ["i32"]),
-    54:  ("SetMusic",         ["i32", "i32"]),
-    55:  ("SetActive",        ["sub", "sub"]),    # view.@0x69 = (level > 0)
-    56:  ("BindToSlot",       ["sub", "sub"]),    # CGaming.views[slot] = view
-    57:  ("ResortDepth",      ["sub"]),           # CGaming::ReorderByDepth(view)
-    58:  ("TranslateTo",      ["sub", "sub", "sub"]),  # CBulanek translate-to (x, y)
-    59:  ("HideView",         ["sub"]),           # set bit 0 in flags + freeze
-    60:  ("ShowView",         ["sub"]),           # clear bit 0 in flags + wake
-    61:  ("EvalSeq3",         ["sub", "sub", "sub"]),  # evaluate 3 sub-exprs, return first
-    62:  ("GetSlot",          ["sub"]),           # CGaming.views[slot]
-    63:  ("SetAnim",          ["sub", "sub", "sub"]),  # view+0x98: anim id + flags
-    64:  ("AnimResume",       ["sub"]),           # restart paused animation
-    65:  ("SpawnAtView",      ["sub", "sub"]),    # create projectile at view, kind
-    66:  ("SetAnimFrame",     ["sub", "sub"]),    # view+0x98: anim.frameIndex = f
-    67:  ("SpawnEnemyAt",     ["sub", "sub", "sub", "sub", "sub"]),  # 5-arg spawn (view+rect+state)
-    68:  ("RegisterTimer",    ["sub", "sub", "sub"]),  # this+0x440 timer slot
-    69:  ("TimerStop",        ["sub"]),           # decrement timer count
-    70:  ("TimerStart",       ["sub"]),           # set timer running bit
-    71:  ("TimerRelease",     ["sub"]),           # free the timer slot
-    72:  ("TimerSetData",     ["sub", "sub"]),    # store payload at slot.@4
-    73:  ("DefineDangerZone", ["sub", "sub", "sub", "sub", "sub"]),  # kind + (x1,y1,x2,y2)
-    74:  ("IsServer",         []),
-    75:  ("StrmSend",         ["sub"]),
-    76:  ("SetCommStrm",      ["sub"]),
-    77:  ("IsNet",            []),
-    78:  ("SetAnimDirection", ["sub", "sub"]),    # view.anim.@0x18 = direction
-    79:  ("SetViewImage",     ["sub", "i32"]),    # view.@0x94+offset = CMenu.image[id]
-    80:  ("PlayAnim",         ["sub", "sub"]),    # view+0x98: run + (loop?)
-    81:  ("MapSet",           ["sub", "sub"]),    # map[key].@0x18 = value
-    82:  ("MapGet",           ["sub"]),           # returns map[key].@0x18
-    83:  ("DefineTraceArea",  ["sub", "sub", "sub", "sub", "sub", "sub"]),
-    84:  ("KillObject",       ["sub"]),           # CBulanek::Damage on a GameView
-    85:  ("TeleportPlayerTo", ["sub", "sub", "sub", "sub"]),
-    86:  ("RemoveView",       ["sub", "sub"]),    # unbind from CGaming + optional release
-    87:  ("IsViewKind",       ["sub"]),           # IsKindOf(view, CLevelScript-class-2031)
-    88:  ("SeekAnim",         ["sub", "sub"]),    # advance anim frame counter
-    89:  ("NewCollection",    []),                # allocate a fresh CDSCollection
-    90:  ("GetField0C",       ["sub"]),           # returns view.@0xC (anim flags?)
-    91:  ("CollResize",       ["sub", "sub", "sub"]),     # CDSCollection::Resize
-    92:  ("ArrayGet",         ["sub", "sub"]),    # ((u32*)arr.@8)[idx]
-    93:  ("ArraySet",         ["sub", "sub", "sub"]),     # ((u32*)arr.@8)[idx] = v
-    94:  ("CollRemove",       ["sub", "sub", "sub", "sub"]),  # CDSCollection::Remove
-    95:  ("CollInsert",       ["sub", "sub", "sub"]),     # CDSCollection::Insert
-    96:  ("FreeObject",       ["sub"]),           # call vtable[2] (Release)
-    97:  ("GetImage",         ["i32"]),           # CMenu image lookup by ID
-    98:  ("SpawnOpponentEx",  ["sub", "sub", "sub", "sub", "sub", "sub"]),  # 6-arg InsertOpponent
-    99:  ("EnableFireThrough", ["sub", "sub"]),
-    100: ("InsertVampires",   []),
-    101: ("InsertOpponent",   ["sub", "sub", "sub", "sub"]),
-    102: ("CreateMine",       ["sub", "sub"]),
+_LEVELSCRIPT_EXT_OPCODES = {
+    45:  ("CreateAnim",             "_create_anim"),
+    46:  ("CreateImage",            ["sub", "sub", "i32"]),
+    47:  ("CreateObstacle",         ["sub", "sub", "sub", "sub"]),
+    48:  ("SetObstacleBounds",      ["sub", "sub", "sub", "sub", "sub"]),
+    49:  ("SetOrderAxis",           ["sub", "sub"]),
+    50:  ("InsertBulanci",          []),
+    51:  ("InsertView",             ["sub"]),
+    52:  ("SetInsertMode",          ["sub"]),
+    53:  ("LoadPreface",            ["i32"]),
+    54:  ("SetMusic",               ["i32", "i32"]),
+    55:  ("SetActive",              ["sub", "sub"]),
+    56:  ("BindToSlot",             ["sub", "sub"]),
+    57:  ("ResortDepth",            ["sub"]),
+    58:  ("SetPosition",            ["sub", "sub", "sub"]),
+    59:  ("ShowView",               ["sub"]),
+    60:  ("HideView",               ["sub"]),
+    61:  ("EvaluateAndReturnFirst", ["sub", "sub", "sub"]),
+    62:  ("GetSlot",                ["sub"]),
+    63:  ("SetAnim",                ["sub", "sub", "sub"]),
+    64:  ("PauseAnim",              ["sub"]),
+    65:  ("PlaySlotSound",          ["sub", "sub"]),
+    66:  ("SetAnimStopFrame",       ["sub", "sub"]),
+    67:  ("FireShot",               ["sub", "sub", "sub", "sub", "sub"]),
+    68:  ("RegisterTimer",          ["sub", "sub", "sub"]),
+    69:  ("ResumeTimer",            ["sub"]),
+    70:  ("SuspendTimer",           ["sub"]),
+    71:  ("ReleaseTimer",           ["sub"]),
+    72:  ("SetTimerDelay",          ["sub", "sub"]),
+    73:  ("DefineSimpleTraceArea",  ["sub", "sub", "sub", "sub", "sub"]),
+    74:  ("IsServer",               []),
+    75:  ("StrmSend",               ["sub"]),
+    76:  ("SetCommStrm",            ["sub"]),
+    77:  ("IsNet",                  []),
+    78:  ("SetOpacity",             ["sub", "sub"]),
+    79:  ("SetImageMask",           ["sub", "i32"]),
+    80:  ("PlayAnim",               ["sub", "sub"]),
+    81:  ("SetTimerData",           ["sub", "sub"]),
+    82:  ("GetTimerData",           ["sub"]),
+    83:  ("DefineTraceArea",        ["sub", "sub", "sub", "sub", "sub", "sub"]),
+    84:  ("TeleportPlayer",         ["sub"]),
+    85:  ("TeleportPlayerTo",       ["sub", "sub", "sub", "sub"]),
+    86:  ("RemoveView",             ["sub", "sub"]),
+    87:  ("IsAnimationPlaying",     ["sub"]),
+    88:  ("SeekAnim",               ["sub", "sub"]),
+    89:  ("NewCollection",          []),
+    90:  ("CollectionCount",        ["sub"]),
+    91:  ("CollectionResize",       ["sub", "sub", "sub"]),
+    92:  ("CollectionGet",          ["sub", "sub"]),
+    93:  ("CollectionSet",          ["sub", "sub", "sub"]),
+    94:  ("CollectionRemove",       ["sub", "sub", "sub", "sub"]),
+    95:  ("CollectionInsert",       ["sub", "sub", "sub"]),
+    96:  ("FreeObject",             ["sub"]),
+    97:  ("GetResource",            ["i32"]),
+    98:  ("FireShotEx",             ["sub", "sub", "sub", "sub", "sub", "sub"]),
+    99:  ("EnableFireThrough",      ["sub", "sub"]),
+    100: ("InsertVampires",         []),
+    101: ("InsertOpponent",         ["sub", "sub", "sub", "sub"]),
+    102: ("CreateMine",             ["sub", "sub"]),
 }
 
-
-# CHelpScript / CHistoryScript install their *own* 8-entry extension tables
-# at offset 45..52, NOT the 58-entry CLevelScript extension. Handler
-# addresses (from `bulanci.exe`):
-#
-#   CHistoryScript table @ 0x004af7ac (CHistoryScript::CHistoryScript, 0x004226c0):
-#     45 -> 0x00422b00   46 -> 0x00422bc0   47 -> 0x00423530   48 -> 0x00421750
-#     49 -> 0x004215c0   50 -> 0x00422810   51 -> 0x004217e0   52 -> 0x00423820
-#
-#   CHelpScript table    @ 0x004af2fc (CHelpScript::CHelpScript,       0x004215e0):
-#     45 -> 0x00421940   46 -> 0x00421a00   47 -> 0x004221a0   48 -> 0x00421750
-#     49 -> 0x004215c0   50 -> 0x00422810   51 -> 0x004217e0   52 -> 0x00421af0
-#
-# Slots 48..51 are shared (identical handler addresses between Help and
-# History). The other four slots (45/46/47/52) come in two flavours:
-#
-#   * 45..47 are functionally identical between Help and History (each
-#     pair instantiates the same widget class with the same arg layout;
-#     only the surrounding error-handling block differs). 47 in
-#     particular is THE loader that turns the inline `i32 imageId` into
-#     a CDSBitmap via `g_pApp.menu->FUN_00413b20(id)` -- it is the only
-#     reference path that ties HistoryScript-screen image IDs to the
-#     binary.
-#
-#   * 52 differs by type: CHistoryScript spawns a CMovieView
-#     (loading a BitmapJpegAnim by inline i32) while CHelpScript spawns
-#     a CButton (no i32, just sub-exprs).
-#
-# Naming convention below: shared opcodes are prefixed with `Hh` (Help/
-# history); the divergent ones are named for the widget they create.
 _SHARED_HELPHISTORY_OPCODES = {
-    45: ("HhBuildStaticTextAuto", ["sub", "sub", "sub", "sub", "i32"]),  # x, y, text, w, fontId
-    46: ("HhBuildStaticText",     ["sub", "sub", "sub", "sub", "sub", "sub", "i32", "sub"]),  # x, y, w, h, text, font, ?, ?
-    47: ("HhCreateBitmap",        ["sub", "sub", "i32"]),  # x, y, imageId  <-- LOADS bitmaps
-    48: ("HhSetStaticTextStyle",  "_textstyle"),  # widget + u8 count + count*sub
-    49: ("HhPassFirst",           ["sub", "sub"]),  # returns 1st arg; 2nd consumed but unused
-    50: ("HhSetByteField",        ["sub", "sub"]),  # *(widget+0x74+0x18) = byte(arg2)
-    51: ("HhAddChild",            ["sub"]),
+    45:  ("CreateLabel",      ["sub", "sub", "sub", "sub", "i32"]),
+    46:  ("CreateTextBox",    ["sub", "sub", "sub", "sub", "sub", "sub", "i32", "sub"]),
+    47:  ("CreateBitmapView", ["sub", "sub", "i32"]),
+    48:  ("SetTextColors",    "_text_colors"),
+    49:  ("KeepFirst",        ["sub", "sub"]),
+    50:  ("SetBitmapOpacity", ["sub", "sub"]),
+    51:  ("AddChild",         ["sub"]),
 }
-_HELPSCRIPT_EXT_OPCODES: dict = {
+
+_HELPSCRIPT_EXT_OPCODES = {
     **_SHARED_HELPHISTORY_OPCODES,
-    52: ("HCreateButton", ["sub", "sub", "sub", "sub"]),  # ?, ?, text, kind
+    52:  ("CreateButton", ["sub", "sub", "sub", "sub"]),
 }
-_HISTORYSCRIPT_EXT_OPCODES: dict = {
+
+_HISTORYSCRIPT_EXT_OPCODES = {
     **_SHARED_HELPHISTORY_OPCODES,
-    52: ("HCreateMovie",  ["sub", "sub", "i32", "sub", "sub"]),  # x, y, movieId, ?, ?  <-- LOADS movies
+    52:  ("CreateMovieView", ["sub", "sub", "i32", "sub", "sub"]),
 }
 
 
@@ -1075,34 +1002,24 @@ def _disassemble_script(
             return end, f"{name}({expr}; {', '.join(cases)})"
 
         if spec == "_create_anim":
-            # CreateAnim (CLevelScript opcode 45, handler 0x0041d6e0):
-            #   sub x, sub y, u8 frameDelay, u8 frameCount, i32 imageId[frameCount]
-            # Allocates a CAnim at +0xF0 and pushes `frameCount` frame images
-            # (each looked up via CMenu::FUN_00413b20(i32)).
             end, x = read_command(end)
             end, y = read_command(end)
-            delay = code[end]; end += 1
-            n_frames = code[end]; end += 1
-            frame_ids = []
-            for _ in range(n_frames):
-                fid = struct.unpack_from("<i", code, end)[0]
-                end += 4
-                frame_ids.append(fid)
-            ids_str = ", ".join(str(f) for f in frame_ids)
-            return end, f"{name}({x}, {y}, delay={delay}, frames=[{ids_str}])"
+            flags, count = struct.unpack_from("<BB", code, end)
+            end += 2
+            tracks = struct.unpack_from(f"<{count}i", code, end)
+            end += 4 * count
+            ids = ", ".join(map(str, tracks))
+            return end, f"{name}({x}, {y}, flags={flags}, tracks=[{ids}])"
 
-        if spec == "_textstyle":
-            # CHelpHistoryScript::ext_op48_shared (handler 0x00421750):
-            #   sub widget, u8 count, count*sub style-attr
-            # Each sub is an alloca-pushed style attribute eventually
-            # passed to CStaticText::SetStyle(widget, attrs[], count).
+        if spec == "_text_colors":
             end, widget = read_command(end)
-            count = code[end]; end += 1
-            attrs = []
+            count = code[end]
+            end += 1
+            colors = []
             for _ in range(count):
-                end, s = read_command(end)
-                attrs.append(s)
-            return end, f"{name}({widget}, count={count}, [{', '.join(attrs)}])"
+                end, color = read_command(end)
+                colors.append(color)
+            return end, f"{name}({widget}, count={count}, [{', '.join(colors)}])"
 
         if spec == "_strconst":
             # UTF-16LE characters until a null terminator. The compiler may

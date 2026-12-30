@@ -49,6 +49,8 @@ IF_OPS = {
     "IfEqual": "==",
     "IfLess": "<",
     "IfGreater": ">",
+    "IfLessEqual": "<=",
+    "IfGreaterEqual": ">=",
     "IfLessEq": "<=",
     "IfGreaterEq": ">=",
     "IfNotEqual": "~=",
@@ -85,11 +87,10 @@ class Op:
 
 @dataclass
 class Anim:
-    """``CreateAnim(x, y, delay=D, frames=[...])`` (opcode 45)."""
     x: object
     y: object
-    delay: int
-    frames: list
+    flags: int
+    tracks: list
 
 @dataclass
 class Sw:
@@ -245,17 +246,22 @@ def parse_call(p: _P, name: str) -> Expr:
     if name == "CreateAnim":
         x = parse_expr(p); p.expect(",")
         y = parse_expr(p); p.expect(",")
-        p.expect("delay"); p.expect("="); delay = _num(p.next()); p.expect(",")
-        p.expect("frames"); p.expect("="); p.expect("[")
-        frames = []
+        legacy = p.peek() is not None and p.peek().text == "delay"
+        p.expect("delay" if legacy else "flags")
+        p.expect("=")
+        flags = _num(p.next())
+        p.expect(",")
+        p.expect("frames" if legacy else "tracks")
+        p.expect("=")
+        p.expect("[")
+        tracks = []
         while p.peek() is not None and p.peek().text != "]":
-            frames.append(_num(p.next()))
+            tracks.append(_num(p.next()))
             if p.peek() is not None and p.peek().text == ",":
                 p.next()
-        p.expect("]"); p.expect(")")
-        return Anim(x, y, delay, frames)
-    # Generic call. Tolerate the help/history "count=N, [..]" textstyle shape
-    # by accepting bare ``ident=`` kwargs and ``[ .. ]`` lists as plain args.
+        p.expect("]")
+        p.expect(")")
+        return Anim(x, y, flags, tracks)
     args = []
     while p.peek() is not None and p.peek().text != ")":
         args.append(parse_arg(p))
@@ -670,9 +676,9 @@ class Emitter:
         if isinstance(node, FnRef):
             return self.fname(node.addr)
         if isinstance(node, Anim):
-            frames = "{" + ", ".join(str(f) for f in node.frames) + "}"
+            tracks = "{" + ", ".join(map(str, node.tracks)) + "}"
             return (f"engine.create_anim({self.expr(node.x, fn)}, "
-                    f"{self.expr(node.y, fn)}, {node.delay}, {frames})")
+                    f"{self.expr(node.y, fn)}, {node.flags}, {tracks})")
         if isinstance(node, Op):
             return self._op(node, fn)
         raise ValueError(f"cannot emit {node!r}")

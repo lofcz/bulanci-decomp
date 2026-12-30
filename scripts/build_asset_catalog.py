@@ -174,7 +174,7 @@ class ScriptHit:
       drive the menu / history / help dialogs.
     * ``unpacked/<level>_eap/*.script.asm`` — the level-internal
       scripts that load *master-pack* assets to set up gameplay
-      (e.g. ``LoadPreface(65753)``, ``CreateAnim(... frames=[65750..])``).
+      (e.g. ``LoadPreface(65753)``, ``CreateAnim(... tracks=[65750..])``).
 
     The ``source_pack`` field distinguishes the two — ``"overlay"`` for
     master-pack scripts, ``"<level>_eap"`` for level packs.
@@ -186,7 +186,7 @@ class ScriptHit:
     source_pack: str    # "overlay" / "Bludiste_eap" / etc.
     line: int           # 1-based line in the .asm
     offset: str         # bytecode offset like "0x00a0"
-    opcode: str         # "LoadPreface", "SetMusic", "CreateImage", "CreateAnim", "GetImage"
+    opcode: str
     snippet: str        # full asm line, trimmed
 
 
@@ -580,7 +580,7 @@ def scan_script_asms(
         @0x00a5  SetMusic(65861, 0)
         @0x00b4  InsertView(CreateImage(IntConst(0), IntConst(0), 65846))
         @0x00c4  InsertView(CreateAnim(IntConst(448), IntConst(81),
-                                       delay=3, frames=[65752]))
+                                       flags=3, tracks=[65752]))
 
     Two source flavours:
 
@@ -1635,7 +1635,7 @@ def render_markdown(catalog: dict) -> str:
         "* `unpacked/<pack>/*.script.asm` — every script disassembly (master-pack\n"
         "  scripts under `overlay/`, plus 15 per-level scripts under `<level>_eap/`),\n"
         "  mining `LoadPreface(id)`, `SetMusic(id, ...)`, `CreateImage(... id)`,\n"
-        "  `CreateAnim(... frames=[id, ...])` calls for master-pack ID literals.\n"
+        "  `CreateAnim(... tracks=[id, ...])` calls for master-pack ID literals.\n"
     )
     out.append("\n## Coverage\n")
     total = cov["totalResources"]

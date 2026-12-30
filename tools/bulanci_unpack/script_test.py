@@ -1,3 +1,5 @@
+from pathlib import Path
+import re
 import struct
 import unittest
 
@@ -9,6 +11,42 @@ def function(value):
 
 
 class ScriptTest(unittest.TestCase):
+    def test_mnemonics_follow_each_native_dispatch_table(self):
+        source = Path(__file__).resolve().parents[2] / "src/bulanci"
+
+        def table(name):
+            text = (source / f"{name}.cpp").read_text(encoding="utf-8")
+            entries = text.split("Opcodes[] = {", 1)[1].split("};", 1)[0]
+            return re.findall(r"::(?:Op)?(\w+)", entries)
+
+        base = table("CDSScript")
+        for kind, subclass in (("level_script", "CLevelScript"),
+                               ("help_script", "CHelpScript"),
+                               ("history_script", "CHistoryScript")):
+            with self.subTest(kind=kind):
+                expected = dict(enumerate(base + table(subclass)))
+                actual = {index: name for index, (name, _) in unpack._SCRIPT_OPCODES[kind].items()}
+                self.assertEqual(actual, expected)
+
+    def test_animation_has_playback_flags_and_sequence_ids(self):
+        position = struct.pack("<BiBi", 0, -12, 0, 40)
+        animation = bytes([45]) + position + struct.pack("<BBii", 3, 2, 65750, 65751)
+        code = bytes([0, 59]) + animation + bytes([17, 16, 15])
+        output = unpack._disassemble_script(code, [0])
+        self.assertIn("ShowView(CreateAnim(IntConst(-12), IntConst(40), flags=3, tracks=[65750, 65751]))", output)
+        self.assertIn("Return(GetArg(ArgCount()))", output)
+
+    def test_page_colors_and_last_opcode_have_distinct_operands(self):
+        arg = struct.pack("<Bi", 0, 7)
+        prefix = bytes([0, 48, 3, 1, 2]) + arg + bytes([15, 17, 52])
+        help_page = unpack._disassemble_script(prefix + arg * 4, [0], "help_script")
+        history = prefix + arg * 2 + struct.pack("<i", 65742) + arg * 2
+        history_page = unpack._disassemble_script(history, [0], "history_script")
+        for output in (help_page, history_page):
+            self.assertIn("SetTextColors(GetLocalVar(1), count=2, [IntConst(7), ArgCount()])", output)
+        self.assertIn("Return(CreateButton(IntConst(7), IntConst(7), IntConst(7), IntConst(7)))", help_page)
+        self.assertIn("Return(CreateMovieView(IntConst(7), IntConst(7), 65742, IntConst(7), IntConst(7)))", history_page)
+
     def test_first_export_uses_the_script_class(self):
         for kind, signature in (("level_script", "Describe(language)"),
                                 ("help_script", "BuildPage(argument)"),
