@@ -497,6 +497,52 @@ fn network_control_gaps_preserve_shared_buttons_only_within_the_backup_window() 
 }
 
 #[test]
+fn confirmation_observes_every_verified_tick_once_and_skips_corrupt_frames() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut frames = Vec::new();
+    let mut expected = Vec::new();
+    for tick in 2..=10 {
+        host.submit(controls(tick, 0))?;
+        frames.push(host.advance()?);
+        expected.push((
+            host.tick(),
+            host.snapshot().hash,
+            host.world().players.clone(),
+        ));
+        peer.advance()?;
+    }
+    let mut observed = Vec::new();
+    let mut receive = |index: usize, corrupt: bool| {
+        let mut frame = frames[index].clone();
+        if corrupt {
+            frame.hash[0] ^= 1;
+        }
+        peer.receive_with(frame, |state, confirmed| {
+            assert_eq!(state.tick, confirmed.tick);
+            assert_eq!(state.hash, confirmed.hash);
+            observed.push((
+                state.tick,
+                state.hash,
+                state.simulation.state.players.clone(),
+            ));
+        })
+    };
+    for index in (1..frames.len()).rev() {
+        receive(index, index == 4)?;
+    }
+    receive(1, false)?;
+    assert!(receive(0, false).is_err());
+    receive(4, false)?;
+    receive(4, false)?;
+    assert_eq!(observed, expected);
+    assert_eq!(peer.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn resync_drains_buffered_frames_before_rebuilding_the_prediction_once() -> Result<()> {
     for corrupt in [false, true] {
         let mut host = room(MatchConfig {

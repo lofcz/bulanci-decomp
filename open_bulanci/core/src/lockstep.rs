@@ -1519,6 +1519,14 @@ impl Predictor {
     }
 
     pub fn receive(&mut self, frame: AuthoritativeFrame) -> Result<()> {
+        self.receive_with(frame, |_, _| {})
+    }
+
+    pub fn receive_with(
+        &mut self,
+        frame: AuthoritativeFrame,
+        mut on_confirmed: impl FnMut(&Snapshot, &AuthoritativeFrame),
+    ) -> Result<()> {
         frame.validate(self.config().capacity)?;
         if frame.tick <= self.confirmed_tick() {
             if let Some(previous) = self.history.iter().rev().find(|f| f.tick == frame.tick) {
@@ -1538,7 +1546,7 @@ impl Predictor {
             return Ok(());
         }
         self.buffered.insert(frame.tick, frame);
-        self.confirm_frames(self.tick(), false)
+        self.confirm_frames(self.tick(), false, &mut on_confirmed)
     }
 
     fn release_player(&mut self, id: u8) {
@@ -1548,7 +1556,12 @@ impl Predictor {
         self.inputs.remove_player_from(id, self.confirmed_tick());
     }
 
-    fn confirm_frames(&mut self, target: u64, mut diverged: bool) -> Result<()> {
+    fn confirm_frames(
+        &mut self,
+        target: u64,
+        mut diverged: bool,
+        on_confirmed: &mut dyn FnMut(&Snapshot, &AuthoritativeFrame),
+    ) -> Result<()> {
         while self.confirmed.snapshot.phase != Phase::Ended {
             let Some(tick) = self.confirmed_tick().checked_add(1) else {
                 break;
@@ -1578,6 +1591,7 @@ impl Predictor {
                     diverged |= tick < target;
                 }
             }
+            on_confirmed(&self.confirmed.snapshot, &frame);
             remember(&mut self.history, frame);
         }
         if self.confirmed.snapshot.phase == Phase::Ended {
@@ -1645,6 +1659,6 @@ impl Predictor {
                 diverged |= tick < target;
             }
         }
-        self.confirm_frames(target, diverged)
+        self.confirm_frames(target, diverged, &mut |_, _| {})
     }
 }
