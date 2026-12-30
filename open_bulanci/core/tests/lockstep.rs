@@ -498,6 +498,56 @@ fn resync_beyond_retransmit_window_restores_all_missed_replay_frames() -> Result
 }
 
 #[test]
+fn repeated_seeks_restore_arena_timers_and_pause_from_a_midmatch_recording() -> Result<()> {
+    let mut host = room(MatchConfig::for_map(65859)?)?;
+    host.schedule(1, Command::Start)?;
+    for _ in 0..23 {
+        host.advance()?;
+    }
+    let mut recording = Replay::new(host.snapshot());
+    let initial = host.tick();
+    let interval = 5 * TICK_RATE;
+    let end = initial + 3 * interval + 17;
+    for tick in initial + 1..=end {
+        if tick == initial + interval - 10 {
+            host.schedule(tick, Command::Pause(true))?;
+        }
+        if tick == initial + interval + 10 {
+            host.schedule(tick, Command::Pause(false))?;
+        }
+        host.submit(controls(tick, 0))?;
+        recording.record(host.advance()?)?;
+    }
+    let mut player = recording.player()?;
+    for offset in [
+        3 * interval + 17,
+        interval,
+        0,
+        2 * interval + 2,
+        interval - 1,
+        interval + 11,
+        3 * interval + 17,
+    ] {
+        player.seek(initial + offset)?;
+        let expected = if offset == 0 {
+            recording.initial.hash
+        } else {
+            recording.frames[offset as usize - 1].hash
+        };
+        assert_eq!(player.snapshot().state_hash()?, expected);
+    }
+    assert_eq!(player.snapshot(), &host.snapshot());
+    recording.frames[interval as usize].hash[0] ^= 1;
+    let mut damaged = recording.into_player()?;
+    assert!(damaged.seek(end).is_err());
+    assert_eq!(damaged.snapshot().tick, initial + interval);
+    damaged.seek(initial)?;
+    assert!(damaged.seek(end).is_err());
+    assert_eq!(damaged.snapshot().tick, initial + interval);
+    Ok(())
+}
+
+#[test]
 fn training_game_replay_roundtrips_seeks_and_detects_tampering() -> Result<()> {
     let config = MatchConfig {
         capacity: 1,

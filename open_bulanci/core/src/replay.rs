@@ -1,15 +1,19 @@
+use crate::engine::TICK_RATE;
 use crate::lockstep::{
     self, AuthoritativeFrame, Authority, Predictor, Snapshot, StateHash, Timeline,
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
 pub const REPLAY_MAGIC: &[u8; 4] = b"OBRP";
 pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_FRAMES: usize = 60 * 60 * 60 * 4;
+const MAX_FRAMES: usize = TICK_RATE as usize * 60 * 60 * 4;
+const CHECKPOINT_INTERVAL: usize = 5 * TICK_RATE as usize;
+const CHECKPOINT_BUDGET: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Replay {
@@ -238,6 +242,8 @@ impl Replay {
             replay: self,
             game,
             position: 0,
+            checkpoints: BTreeMap::new(),
+            checkpoint_bytes: 0,
         })
     }
 }
@@ -246,6 +252,8 @@ pub struct ReplayPlayer {
     replay: Replay,
     game: Timeline,
     position: usize,
+    checkpoints: BTreeMap<usize, Box<[u8]>>,
+    checkpoint_bytes: usize,
 }
 
 impl ReplayPlayer {
@@ -265,6 +273,21 @@ impl ReplayPlayer {
         };
         self.game.apply(frame)?;
         self.position += 1;
+        if self.position % CHECKPOINT_INTERVAL == 0
+            && !self.checkpoints.contains_key(&self.position)
+        {
+            let bytes = postcard::to_allocvec(self.snapshot())?.into_boxed_slice();
+            if bytes.len() <= CHECKPOINT_BUDGET {
+                self.checkpoint_bytes += bytes.len();
+                self.checkpoints.insert(self.position, bytes);
+                while self.checkpoint_bytes > CHECKPOINT_BUDGET {
+                    let Some((_, oldest)) = self.checkpoints.pop_first() else {
+                        break;
+                    };
+                    self.checkpoint_bytes -= oldest.len();
+                }
+            }
+        }
         Ok(true)
     }
 
@@ -273,7 +296,14 @@ impl ReplayPlayer {
             (self.replay.initial.tick..=self.last_tick()).contains(&tick),
             "tick outside replay"
         );
-        if tick < self.snapshot().tick {
+        let target = (tick - self.replay.initial.tick) as usize;
+        let cached = self.checkpoints.range(..=target).next_back();
+        if let Some((&position, bytes)) =
+            cached.filter(|&(&position, _)| target < self.position || position > self.position)
+        {
+            self.game = Timeline::new(postcard::from_bytes(bytes)?)?;
+            self.position = position;
+        } else if target < self.position {
             self.game = Timeline::new(self.replay.initial.clone())?;
             self.position = 0;
         }
