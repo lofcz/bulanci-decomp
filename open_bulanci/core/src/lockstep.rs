@@ -840,11 +840,13 @@ impl Timeline {
             .context("match tick overflow")?;
         self.snapshot.simulation.state.events.clear();
         let counting_down = self.snapshot.countdown_ticks != 0;
+        let local_pause = self.snapshot.phase == Phase::Paused && !self.snapshot.config.networked;
         for command in commands {
             self.command(command)?;
         }
         let state = &mut self.snapshot;
-        if counting_down && state.phase == Phase::Playing {
+        let playing = state.phase == Phase::Playing && !local_pause;
+        if counting_down && playing {
             state.countdown_ticks -= 1;
             if state.countdown_ticks == 0 {
                 state
@@ -852,7 +854,7 @@ impl Timeline {
                     .advance_level_intro(COUNTDOWN_SECONDS * 1000);
             }
         }
-        if state.phase == Phase::Playing && state.countdown_ticks == 0 {
+        if playing && state.countdown_ticks == 0 {
             if let (Some(runtime), Some(level)) = (&mut self.runtime, &mut state.level) {
                 let delta_ms = state.simulation.next_tick_ms();
                 runtime.step(level, &mut state.simulation, inputs, delta_ms)?;

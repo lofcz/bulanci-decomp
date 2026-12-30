@@ -181,16 +181,19 @@ fn countdown_ages_the_training_bonus_but_freezes_inputs_and_gameplay() -> Result
     let mut peer = Predictor::new(host.snapshot())?;
     let mut replay = Replay::new(host.snapshot());
     host.schedule(1, Command::Start)?;
-    host.schedule(32, Command::Pause(true))?;
-    host.schedule(40, Command::Pause(false))?;
+    let pause = 32;
+    let resume = 40;
+    let frozen = resume - pause + 1;
+    host.schedule(pause, Command::Pause(true))?;
+    host.schedule(resume, Command::Pause(false))?;
     let mut initial_level = None;
-    for tick in 1..=5 * TICK_RATE + 8 {
+    for tick in 1..=5 * TICK_RATE + frozen {
         host.submit(controls(tick, 0))?;
         peer.advance()?;
         let frame = host.advance()?;
         peer.receive(frame.clone())?;
         replay.record(frame)?;
-        let paused = tick.saturating_sub(31).min(8);
+        let paused = tick.saturating_sub(pause - 1).min(frozen);
         let expected = ((tick - paused - 1) / TICK_RATE) as u8;
         assert_eq!(host.countdown(), Some(expected));
         assert_eq!(peer.countdown(), host.countdown());
@@ -215,7 +218,7 @@ fn countdown_ages_the_training_bonus_but_freezes_inputs_and_gameplay() -> Result
     assert_eq!(host.world().round.next_bonus_ms, 20_000);
     assert_eq!(host.snapshot(), peer.snapshot());
     let mut player = replay.into_player()?;
-    player.seek(5 * TICK_RATE + 8)?;
+    player.seek(5 * TICK_RATE + frozen)?;
     assert_eq!(player.snapshot().countdown(), Some(4));
     player.advance()?;
     assert_eq!(*player.snapshot(), host.snapshot());
@@ -725,8 +728,75 @@ fn bonus_keys_respect_seat_lifetime_countdown_and_regular_command_capacity() -> 
 }
 
 #[test]
+fn offline_resume_preserves_held_controls_while_network_resume_applies_the_frame() -> Result<()> {
+    for networked in [false, true] {
+        let mut host = room(MatchConfig {
+            networked,
+            ..Default::default()
+        })?;
+        let mut replay = Replay::new(host.snapshot());
+        let held = FrameInputs {
+            right: true,
+            ..Default::default()
+        };
+        let redirected = FrameInputs {
+            up: true,
+            ..Default::default()
+        };
+        host.schedule(1, Command::Start)?;
+        host.submit(InputFrame {
+            tick: 2,
+            player: 0,
+            inputs: held,
+        })?;
+        host.schedule(3, Command::PauseSlots(3))?;
+        for _ in 1..=3 {
+            replay.record(host.advance()?)?;
+        }
+        let before = host.world().tick;
+        let started = host.simulation().player(0).unwrap().walk_started_ms;
+        let paused = Snapshot::decode(&host.snapshot().encode()?)?;
+        let mut peer = Predictor::new(paused)?;
+        host.schedule(4, Command::PauseSlots(0))?;
+        if networked {
+            host.submit(InputFrame {
+                tick: 4,
+                player: 0,
+                inputs: redirected,
+            })?;
+        }
+        let expected = if networked { redirected } else { held };
+        host.submit(InputFrame {
+            tick: 5,
+            player: 0,
+            inputs: expected,
+        })?;
+        for offset in 0..=1 {
+            let frame = host.advance()?;
+            peer.receive(frame.clone())?;
+            replay.record(frame)?;
+            assert_eq!(host.phase(), Phase::Playing);
+            assert_eq!(host.pause_mask(), 0);
+            assert_eq!(host.world().tick, before + u64::from(networked) + offset);
+            let player = host.simulation().player(0).unwrap();
+            assert_eq!(player.previous_input, expected);
+            assert_eq!(player.walk_started_ms != started, networked);
+            assert_eq!(peer.snapshot(), host.snapshot());
+        }
+        assert_eq!(
+            Replay::decode(&replay.encode()?)?.verify()?,
+            host.snapshot()
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn each_pause_owner_survives_resync_until_resuming_or_leaving() -> Result<()> {
-    let mut host = room(MatchConfig::default())?;
+    let mut host = room(MatchConfig {
+        networked: true,
+        ..Default::default()
+    })?;
     let mut peer = Predictor::new(host.snapshot())?;
     let mut replay = Replay::new(host.snapshot());
     assert!(host.schedule(1, Command::PauseSlots(1)).is_err());

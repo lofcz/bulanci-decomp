@@ -1203,7 +1203,7 @@ mod tests {
     }
 
     #[test]
-    fn resuming_on_the_last_countdown_tick_displays_zero_in_live_play_and_replay() -> Result<()> {
+    fn resuming_a_timed_round_waits_for_the_next_tick_in_live_play_and_replay() -> Result<()> {
         let mut setup = two_players();
         setup.total = 1;
         setup.players.truncate(1);
@@ -1218,13 +1218,25 @@ mod tests {
         game.pause(None, true)?;
         assert_eq!(game.level().unwrap().now_ms, 983);
         game.pause(None, false)?;
+        let resumed = game.confirmed();
+        assert!(!game.complete());
+        assert_eq!(game.level().unwrap().now_ms, 983);
+        assert_eq!(game.hud.timer_seconds(game.world(), 983), 1);
+        game.update(tick, None, None, false, |_| {})?;
         assert!(game.complete());
+        assert_eq!(game.level().unwrap().now_ms, 1000);
         assert_eq!(game.hud.timer_seconds(game.world(), 1000), 0);
-        let mut replay = Session::playback(game.take_recording().unwrap())?;
-        for _ in 1..=TICK_RATE {
+        let bytes = game.take_recording().unwrap().encode()?;
+        let mut replay = Session::playback(Replay::decode(&bytes)?)?;
+        for _ in replay.confirmed().0..resumed.0 {
             replay.update(tick, None, None, false, |_| {})?;
         }
+        assert_eq!(replay.confirmed(), resumed);
+        assert!(!replay.complete());
+        assert_eq!(replay.hud.timer_seconds(replay.world(), 983), 1);
+        replay.update(tick, None, None, false, |_| {})?;
         assert!(replay.complete());
+        assert_eq!(replay.confirmed(), game.confirmed());
         assert_eq!(replay.hud.timer_seconds(replay.world(), 1000), 0);
         Ok(())
     }

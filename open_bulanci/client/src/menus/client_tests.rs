@@ -825,6 +825,63 @@ fn numeric_limit_renders_insertion_and_overwrite_carets() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn resuming_restores_the_portrait_before_the_next_timer_tick() -> Result<()> {
+    use KeyCode::*;
+    let mut client = Client::rgb565(true, Client::REFERENCE_NOON_MS)?;
+    assert!(client.app.menus.open("setup/create/1/1/lan"));
+    client.frame(20)?;
+    client.key(Home)?;
+    client.key(Enter)?;
+    client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
+    let elapsed = |app: &ClientApp| app.game.session.as_ref().unwrap().level().unwrap().now_ms;
+    let right = client.app.menus.settings.players(1)[0].keys[1];
+    client.input.key(right, true);
+    for _ in 0..100 {
+        if elapsed(&client.app) >= 983 {
+            break;
+        }
+        client.frame(10)?;
+    }
+    assert_eq!(elapsed(&client.app), 983);
+    let game = client.app.game.session.as_ref().unwrap();
+    assert!(game.world().players[0].previous_input.right);
+    let seconds = game.world().round.remaining_seconds;
+    let panel = client
+        .app
+        .game
+        .retail
+        .as_ref()
+        .unwrap()
+        .texture(0x10075, 0)
+        .unwrap();
+    let top = 600 - panel.height();
+    let timer = |image: &RgbaImage| image.view(358, top + 45, 86, 50).to_image();
+    let portrait = |image: &RgbaImage| image.view(18, top + 41, 32, 32).to_image();
+    let playing = client.capture("resume-playing")?;
+    client.key(Escape)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Pause));
+    client.frame(250)?;
+    let paused = client.capture("resume-paused")?;
+    assert!(portrait(&paused) != portrait(&playing));
+    client.input.key(Escape, true);
+    client.frame(20)?;
+    assert!(!client.app.menus.active());
+    let resumed = client.capture("resume-return")?;
+    assert!(portrait(&resumed) == portrait(&playing));
+    assert!(timer(&resumed) == timer(&playing));
+    assert_eq!(elapsed(&client.app), 983);
+    let game = client.app.game.session.as_ref().unwrap();
+    assert!(game.world().players[0].previous_input.right);
+    client.input.key(Escape, false);
+    client.frame(17)?;
+    let game = client.app.game.session.as_ref().unwrap();
+    assert_eq!(game.world().round.remaining_seconds, seconds - 1);
+    assert!(timer(&client.capture("resume-next-tick")?) != timer(&resumed));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn the_paused_portrait_shows_and_expires_a_bonus_completed_before_escape_in_one_frame() -> Result<()>
 {
     use KeyCode::*;
