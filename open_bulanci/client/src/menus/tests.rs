@@ -1238,6 +1238,58 @@ fn motion_at_the_same_pixel_is_distinct_from_holding_the_thumb_still() {
     assert_eq!(menu.settings.effects, 49);
 }
 
+fn assert_modified_window_commands_ignored(menu: &mut Menus) {
+    use KeyCode::*;
+    let page = menu.page();
+    let focus = menu.focus;
+    for (modifier, key) in [
+        (ControlLeft, Enter),
+        (ControlRight, NumpadEnter),
+        (AltLeft, Tab),
+        (AltRight, Escape),
+    ] {
+        let mut input = Input::default();
+        input.key(modifier, true);
+        input.key(key, true);
+        assert!(menu.update(&input).is_none());
+        assert_eq!(menu.page(), page);
+        assert_eq!(menu.focus, focus);
+    }
+}
+
+#[test]
+fn history_and_messages_ignore_modified_window_commands() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("history");
+    assert_modified_window_commands_ignored(&mut menu);
+    menu.open("setup/create/2/2/lan");
+    click(&mut menu, 297, 198);
+    replace_text(&mut menu, "Uzlík");
+    press(&mut menu, Enter);
+    assert_eq!(menu.page(), Some(Page::InvalidName(0)));
+    assert_modified_window_commands_ignored(&mut menu);
+    press(&mut menu, Enter);
+    assert_eq!(menu.editing, Some(Field::Name(0)));
+    menu.show_message("Level nelze načíst.");
+    assert_eq!(menu.focus, Some(Target::Back));
+    assert_modified_window_commands_ignored(&mut menu);
+    press(&mut menu, Escape);
+    assert_eq!(menu.editing, Some(Field::Name(0)));
+    for key in [Enter, NumpadEnter, Escape] {
+        menu.waiting(vec!["Bulík".into()], 2);
+        assert_eq!(menu.focus, Some(Target::Leave));
+        assert_modified_window_commands_ignored(&mut menu);
+        click(&mut menu, 400, 231);
+        assert_eq!(menu.focus, Some(Target::Leave));
+        assert!(matches!(
+            press(&mut menu, key),
+            Some(MenuAction::LeaveMatch)
+        ));
+        assert!(!menu.active());
+    }
+}
+
 #[test]
 fn configuration_dialogs_ignore_modified_window_commands() {
     use KeyCode::*;
@@ -1249,25 +1301,11 @@ fn configuration_dialogs_ignore_modified_window_commands() {
             press(&mut menu, Minus);
             assert_eq!(menu.settings.music, 51);
         }
-        let page = menu.page();
-        let focus = menu.focus;
         assert!(matches!(
-            page,
+            menu.page(),
             Some(Page::Settings | Page::Keys(0) | Page::Rules)
         ));
-        for (modifier, key) in [
-            (ControlLeft, Enter),
-            (ControlRight, NumpadEnter),
-            (AltLeft, Tab),
-            (AltRight, Escape),
-        ] {
-            let mut input = Input::default();
-            input.key(modifier, true);
-            input.key(key, true);
-            assert!(menu.update(&input).is_none());
-            assert_eq!(menu.page(), page);
-            assert_eq!(menu.focus, focus);
-        }
+        assert_modified_window_commands_ignored(&mut menu);
         press(&mut menu, Escape);
         assert!(matches!(menu.page(), Some(Page::Lobby(_))));
         assert_eq!(menu.settings.music, 50);
@@ -2789,6 +2827,12 @@ fn render_menu_pages() -> anyhow::Result<()> {
     menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
     capture(&menu, "waiting")?;
     menu.chat.set_players(vec![(0, 0), (1, 2)]);
+    let cancel = |frame: image::RgbaImage| frame.view(219, 368, 82, 25).to_image();
+    let focused = cancel(capture(&menu, "waiting-cancel")?);
+    press(&mut menu, KeyCode::Tab);
+    assert_ne!(cancel(capture(&menu, "waiting-typing")?), focused);
+    press(&mut menu, KeyCode::Tab);
+    assert_eq!(cancel(capture(&menu, "waiting-return")?), focused);
     menu.push_chat("Bulík", "Připraveni na další kolo?".into());
     menu.push_chat("Uzlík", "Ano, můžeme hrát.".into());
     click(&mut menu, 665, 377);

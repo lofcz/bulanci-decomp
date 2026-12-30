@@ -13,6 +13,18 @@ local b = require("@bulanci")
 
 local M = {}
 
+function M.system_key()
+  return b.key_down("altleft") or b.key_down("altright")
+end
+
+function M.control_key()
+  return b.key_down("controlleft") or b.key_down("controlright")
+end
+
+function M.default_action()
+  return b.key_pressed("enter") and not M.system_key() and not M.control_key()
+end
+
 -- Default theme; a mod can mutate M.theme before building a scene.
 -- `font_size` picks the bitmap font (small <=12, medium 13-15, large >=16).
 M.theme = {

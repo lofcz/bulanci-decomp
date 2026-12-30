@@ -1,4 +1,5 @@
 local b = require("@bulanci")
+local widgets = require("@widgets")
 local fx = require("@fx")
 local cursor = require("@cursor")
 local poem = require("@poem")
@@ -56,6 +57,7 @@ b.on_key("f1", function() M.open("help") end)
 b.on_key("f2", function() M.open("settings") end)
 b.on_key("r", function() M.open("replay") end)
 b.on_key("escape", function()
+  if widgets.system_key() then return end
   local back = M.current_sub == "exit" or b.state.active("reading_history")
   M.click(back and 0 or 2)
 end)

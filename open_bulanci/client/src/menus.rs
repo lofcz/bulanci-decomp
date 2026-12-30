@@ -736,7 +736,8 @@ impl Menus {
         self.focus = match page {
             Page::Settings | Page::Keys(_) => Some(Target::Save),
             Page::Rules => Some(Target::Rule(self.rules.mode)),
-            Page::InvalidName(_) => Some(Target::Back),
+            Page::InvalidName(_) | Page::Message => Some(Target::Back),
+            Page::Waiting => Some(Target::Leave),
             Page::LanAddress(_) => {
                 self.focus_field(Field::Address, self.last_tick.unwrap_or(0));
                 self.focus
@@ -1246,7 +1247,14 @@ impl Menus {
             }
             if matches!(
                 self.page(),
-                Some(Page::Rules | Page::LanAddress(_) | Page::LanGames(_))
+                Some(
+                    Page::Rules
+                        | Page::LanAddress(_)
+                        | Page::LanGames(_)
+                        | Page::InvalidName(_)
+                        | Page::Message
+                        | Page::Waiting
+                )
             ) {
                 if self.press.is_none() {
                     return None;
@@ -1347,6 +1355,10 @@ impl Menus {
                 | Page::Keys(_)
                 | Page::Rules
                 | Page::Help
+                | Page::History
+                | Page::InvalidName(_)
+                | Page::Message
+                | Page::Waiting
                 | Page::Lobby(_)
                 | Page::LanGames(_)
                 | Page::LanAddress(_)
@@ -1603,7 +1615,7 @@ impl Menus {
                     Page::Lobby(_) | Page::LanGames(_) => Target::Start,
                     Page::LanAddress(_) => Target::Save,
                     Page::Pause => Target::Resume,
-                    Page::Waiting => return None,
+                    Page::Waiting => Target::Leave,
                     Page::Scores if !enter => return None,
                     Page::Replay if self.replay => Target::Replay,
                     Page::Settings | Page::Keys(_) | Page::Rules => Target::Save,

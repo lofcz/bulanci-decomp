@@ -349,6 +349,63 @@ fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn setup_tab_traverses_visible_groups_and_the_continue_button_in_both_directions() -> Result<()> {
+    use KeyCode::*;
+    let mut client = Client::rgb565(true, Client::REFERENCE_NOON_MS)?;
+    let button = |frame: RgbaImage| frame.view(270, 516, 82, 25).to_image();
+    for (route, groups, total, local) in [
+        ("setup/create/1/1/lan", 2, 1, 1),
+        ("setup/create/3/3/lan", 3, 3, 3),
+        ("setup/create/4/2/lan", 4, 4, 2),
+    ] {
+        client.app.menus.settings.remember_lobby(route);
+        client.app.save_preferences();
+        client.reload_menu()?;
+        let capture = |client: &mut Client, state: &str| -> Result<_> {
+            Ok(button(
+                client.capture(&format!("setup-tab-{total}-{state}"))?,
+            ))
+        };
+        let initial = capture(&mut client, "initial")?;
+        client.input.key(ShiftRight, true);
+        client.key(Tab)?;
+        client.input.key(ShiftRight, false);
+        let backward = capture(&mut client, "reverse")?;
+        assert_ne!(initial, backward);
+        client.key(ArrowRight)?;
+        assert_eq!(capture(&mut client, "wrapped")?, initial);
+        for _ in 1..groups {
+            client.key(Tab)?;
+        }
+        assert_eq!(capture(&mut client, "last-radio")?, initial);
+        client.key(Tab)?;
+        assert_eq!(capture(&mut client, "forward")?, backward);
+        client.input.key(ControlLeft, true);
+        client.key(NumpadEnter)?;
+        client.input.key(ControlLeft, false);
+        assert!(!client.app.menus.active());
+        client.key(Enter)?;
+        let lobby = client.app.menus.lobby().unwrap();
+        assert_eq!((lobby.total, lobby.local), (total, local));
+    }
+    client.reload_menu()?;
+    client.key(KeyK)?;
+    let exit = button(client.capture("setup-tab-exit")?);
+    client.input.key(ControlRight, true);
+    client.key(Enter)?;
+    client.input.key(ControlRight, false);
+    client.input.key(AltLeft, true);
+    client.key(Escape)?;
+    client.input.key(AltLeft, false);
+    assert!(client.app.exit_at_ms.is_none());
+    assert_eq!(button(client.capture("setup-tab-still-exit")?), exit);
+    client.key(NumpadEnter)?;
+    assert!(client.app.exit_at_ms.is_some());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn training_and_three_player_button_focus_matches_tab_on_screen() -> Result<()> {
     use super::Target;
     use KeyCode::*;

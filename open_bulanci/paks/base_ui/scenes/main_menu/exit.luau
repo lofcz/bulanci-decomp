@@ -1,4 +1,5 @@
 local b = require("@bulanci")
+local widgets = require("@widgets")
 local about = {
   "    Cílem projektu Bulánci bylo vytvořit hru, která by ukázala možnosti výroby",
   "a šíření nezávislých her v prostředí internetu. Tato hra je distribuována zcela",
@@ -45,5 +46,5 @@ b.subscribe("update", function()
   local state = pressed and "pressed" or b.hovered(region) and "hover" or "normal"
   b.set_sprite(image, "menu/widgets/dialog_button/btn_dialog_" .. state)
   b.set_pos(label, left, top + (pressed and 1 or 0))
-  if not pressed and b.key_pressed("enter") then b.app.exit() end
+  if not pressed and widgets.default_action() then b.app.exit() end
 end)

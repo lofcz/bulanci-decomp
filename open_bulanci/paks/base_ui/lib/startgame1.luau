@@ -1,4 +1,5 @@
 local b = require("@bulanci")
+local widgets = require("@widgets")
 
 local M = {}
 
@@ -11,7 +12,7 @@ local NORMAL = 0xffffff85
 local DISABLED = 0xffffff30
 
 local WINDOW_X, WINDOW_Y = 250, 60
-local ROLE, TOTAL, LOCAL, CONNECTION = 0, 1, 2, 3
+local ROLE, TOTAL, LOCAL, CONNECTION, CONTINUE = 0, 1, 2, 3, 4
 local GROUP_TOP = { [ROLE] = 20, [TOTAL] = 105, [LOCAL] = 223, [CONNECTION] = 325 }
 local MARGIN = 20
 local RADIO_LEFT = WINDOW_X + MARGIN + 10
@@ -147,13 +148,28 @@ function M.attach(opts)
     keyboard = by_keyboard
   end
 
-  local function step(direction, change_group)
+  local function step_option(direction)
     for offset = 1, #rows do
       local index = (active - 1 + direction * offset) % #rows + 1
       local row = rows[index]
       if row.visible and not row.disabled then
-        if not change_group or (row.group ~= focused_group and row.checked) then
-          focus(index, true)
+        focus(index, true)
+        return
+      end
+    end
+  end
+
+  local function focus_sibling(direction)
+    local group = continue_focused and CONTINUE or focused_group
+    for _ = ROLE, CONTINUE do
+      group = (group + direction) % (CONTINUE + 1)
+      if group == CONTINUE then
+        continue_focused = true
+        return
+      end
+      for index, row in ipairs(rows) do
+        if row.group == group and row.visible and row.checked then
+          focus(index, false)
           return
         end
       end
@@ -234,17 +250,27 @@ function M.attach(opts)
 
   b.subscribe("update", function()
     if not b.state.active(opts.state) or b.state.active("reading_history") then return end
-    if b.key_pressed("down") then step(1, false) end
-    if b.key_pressed("up") then step(-1, false) end
-    if b.key_pressed("right") or b.key_pressed("tab") then step(1, true) end
-    if b.key_pressed("left") then step(-1, true) end
     local pressed = b.pressed(next_region)
-    local enter = b.key_pressed("enter") and not pressed and not clicked
+    local enter = widgets.default_action() and not pressed and not clicked
     clicked = false
-    if enter and rows[active].checked then
+    if b.key_pressed("tab") and not widgets.system_key() then
+      local reverse = b.key_down("shiftleft") or b.key_down("shiftright")
+      focus_sibling(reverse and -1 or 1)
+    elseif not pressed and not widgets.system_key() and not widgets.control_key() then
+      if b.key_pressed("right") or (continue_focused and b.key_pressed("down")) then
+        focus_sibling(1)
+      elseif b.key_pressed("left") or (continue_focused and b.key_pressed("up")) then
+        focus_sibling(-1)
+      elseif b.key_pressed("down") then
+        step_option(1)
+      elseif b.key_pressed("up") then
+        step_option(-1)
+      end
+    end
+    if enter and (continue_focused or rows[active].checked) then
       b.audio.play("menu/sfx/sfx_icon_click")
       continue_setup()
-    elseif b.key_pressed("space") or enter then
+    elseif not continue_focused and (b.key_pressed("space") or enter) then
       select_option(rows[active])
     end
 
