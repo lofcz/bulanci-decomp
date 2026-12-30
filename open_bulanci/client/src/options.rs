@@ -239,7 +239,12 @@ impl Options {
                     levels
                         .iter()
                         .find(|l| Some(l.key) == id)
-                        .or_else(|| levels.iter().find(|l| l.title.to_lowercase() == title))
+                        .or_else(|| {
+                            levels
+                                .iter()
+                                .find(|l| l.title.to_lowercase() == title)
+                                .map(|level| crate::library::current_revision(levels, level))
+                        })
                         .with_context(|| format!("level {name} isn't installed"))?
                         .key
                 }
@@ -322,6 +327,45 @@ mod tests {
             assert_eq!(setup.weapon_mode, expected, "{command}");
         }
         assert_eq!(settings.weapon_mode, WeaponMode::BasicWeapons);
+        Ok(())
+    }
+
+    #[test]
+    fn community_updates_follow_the_guid_unless_a_specific_file_or_key_is_requested() -> Result<()>
+    {
+        let old = LevelDescriptor {
+            key: 0x80000010,
+            title: "Aréna".into(),
+            guid: "level-a".into(),
+            version: 1,
+        };
+        let newer = LevelDescriptor {
+            key: 0x80000011,
+            version: 2,
+            ..old.clone()
+        };
+        let unrelated = LevelDescriptor {
+            key: 0x80000012,
+            guid: "level-b".into(),
+            version: 30,
+            ..old.clone()
+        };
+        let mut settings = Settings::default();
+        settings.select_level(&old);
+        let levels = [old, unrelated, newer];
+        for (command, file, expected) in [
+            ("--players 1", None, levels[2].key),
+            ("--level ARÉNA", None, levels[2].key),
+            ("--level 0x80000010", None, levels[0].key),
+            ("--level old.eap", Some(levels[0].key), levels[0].key),
+        ] {
+            let Some(MenuAction::StartLocal(setup)) =
+                parse(command)?.launch(&settings, &levels, file)?
+            else {
+                panic!("{command}");
+            };
+            assert_eq!(setup.level, expected, "{command}");
+        }
         Ok(())
     }
 

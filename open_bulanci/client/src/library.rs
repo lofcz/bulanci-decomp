@@ -23,6 +23,20 @@ pub fn describe_map(bytes: &[u8]) -> Result<LevelDescriptor> {
     archive.describe_level(CZECH)
 }
 
+pub(crate) fn current_revision<'a>(
+    levels: &'a [LevelDescriptor],
+    selected: &'a LevelDescriptor,
+) -> &'a LevelDescriptor {
+    if selected.guid.is_empty() || STOCK_LEVELS.contains(&selected.key) {
+        return selected;
+    }
+    levels
+        .iter()
+        .filter(|level| level.guid == selected.guid && level.version > selected.version)
+        .max_by_key(|level| level.version)
+        .unwrap_or(selected)
+}
+
 #[derive(Default)]
 pub struct MapLibrary {
     #[cfg(not(target_arch = "wasm32"))]
@@ -62,17 +76,21 @@ impl MapLibrary {
         let requested = options.level.as_deref().map(str::to_lowercase);
         #[cfg(target_arch = "wasm32")]
         for (file, level) in &options.files.maps {
-            if requested
+            let explicit = requested
                 .as_deref()
-                .is_some_and(|name| name == file.name().to_lowercase())
-            {
+                .is_some_and(|name| name == file.name().to_lowercase());
+            if explicit {
                 maps.custom = Some(level.key);
             }
-            if let std::collections::btree_map::Entry::Vacant(slot) =
-                maps.browser.files.entry(level.key)
-            {
-                slot.insert(file.clone());
-                catalog.push(level.clone());
+            match maps.browser.files.entry(level.key) {
+                std::collections::btree_map::Entry::Vacant(slot) => {
+                    slot.insert(file.clone());
+                    catalog.push(level.clone());
+                }
+                std::collections::btree_map::Entry::Occupied(mut slot) if explicit => {
+                    slot.insert(file.clone());
+                }
+                _ => {}
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -90,8 +108,10 @@ impl MapLibrary {
         game: Option<&Path>,
         catalog: &mut Vec<LevelDescriptor>,
     ) -> Result<()> {
+        let mut selected = None;
         if let Some(path) = options.map_path() {
             let descriptor = catalog::describe(&path)?;
+            selected = path.canonicalize().ok();
             self.custom = Some(descriptor.key);
             self.paths.insert(descriptor.key, path);
             catalog.push(descriptor);
@@ -132,6 +152,7 @@ impl MapLibrary {
                     if path
                         .extension()
                         .is_some_and(|e| e.eq_ignore_ascii_case("eap"))
+                        && selected.as_ref() != Some(&path)
                         && path.is_file()
                     {
                         files.push(path);
@@ -155,6 +176,11 @@ impl MapLibrary {
     #[cfg(target_arch = "wasm32")]
     pub fn ready(&self, key: u32) -> Result<bool> {
         self.browser.ready(key)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn take_change(&mut self) -> Option<(u32, Option<LevelDescriptor>)> {
+        self.browser.take_change()
     }
 
     pub fn open(&self, key: u32) -> Result<(LevelSource, Option<RetailAssets>)> {

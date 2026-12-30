@@ -848,6 +848,42 @@ fn disappearing_lan_scrollbar_releases_capture_without_joining() {
 }
 
 #[test]
+fn changed_map_replaces_the_selected_preview_and_search_entry_once() {
+    let levels = community_catalog(760);
+    let other = levels[6].clone();
+    let mut settings = Settings::default();
+    settings.select_level(&levels[759]);
+    let updated = LevelDescriptor {
+        key: 761,
+        version: 2,
+        title: "Nová aréna".into(),
+        ..levels[759].clone()
+    };
+    let mut menu = Menus::new(settings, levels);
+    menu.open("setup/create/1/1/lan");
+    menu.set_level_preview(760, None);
+    menu.replace_map(760, Some(updated));
+    assert_eq!(menu.settings.level, 761);
+    assert_eq!(menu.requested_preview(), Some(761));
+    assert!(!menu.unavailable_images.contains(&760));
+    menu.search = "NOVÁ".into();
+    menu.filter_levels();
+    assert_eq!(menu.visible_levels.len(), 1);
+    assert_eq!(menu.levels[menu.visible_levels[0]].key, 761);
+    menu.search.clear();
+    menu.replace_map(761, Some(other));
+    assert_eq!(menu.requested_preview(), Some(7));
+    assert_eq!(menu.visible_levels.len(), 759);
+    menu.replace_map(7, None);
+    assert_eq!(menu.visible_levels.len(), 758);
+    assert!(menu
+        .installed_maps()
+        .all(|key| ![7, 760, 761].contains(&key)));
+    assert_eq!(menu.search_titles.len(), menu.previews.len());
+    assert_eq!(menu.levels.len(), menu.previews.len());
+}
+
+#[test]
 fn large_catalog_search_and_paging_launch_the_visible_map() {
     let mut menu = Menus::new(Settings::default(), community_catalog(760));
     menu.open("setup/create/1/1/lan");

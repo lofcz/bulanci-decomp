@@ -91,7 +91,9 @@ fn replacing_an_eap_preserves_its_selection_and_records_by_guid() -> Result<()> 
     assert_eq!(updated.settings.records["level-a"][0].name, "Karel");
     assert!(!updated.settings.records.contains_key("level-b"));
     levels.push(edition(settings.level, "level-a", 1));
-    assert_eq!(launch(&levels)?, settings.level);
+    assert_eq!(launch(&levels)?, 0x80000013);
+    levels.reverse();
+    assert_eq!(launch(&levels)?, 0x80000013);
     Ok(())
 }
 

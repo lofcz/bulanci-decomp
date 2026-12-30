@@ -295,6 +295,7 @@ impl Settings {
         levels
             .iter()
             .find(|level| level.key == self.level)
+            .map(|level| crate::library::current_revision(levels, level))
             .or_else(|| {
                 if self.level_guid.is_empty() {
                     return None;

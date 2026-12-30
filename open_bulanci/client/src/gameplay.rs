@@ -621,6 +621,10 @@ impl ClientApp {
     }
 
     pub fn poll_network(&mut self) -> Result<()> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some((old, level)) = self.game.maps.take_change() {
+            self.menus.replace_map(old, level);
+        }
         self.poll_room()?;
         #[cfg(target_arch = "wasm32")]
         if let Some(action) = self.game.pending_action.take() {

@@ -102,7 +102,7 @@ footer button:hover { background:#ffdf8a; }
   <div class="panel"><h1>Open Bulánci</h1><p id="reason">The game has ended.</p><button id="again">Play again</button></div>
 </section>
 <script type="module">
-import { indexMaps } from './map_catalog.mjs'
+import { indexMaps, updateMapCache } from './map_catalog.mjs'
 import { readLastMatch, saveLastMatch } from './replay_store.mjs'
 const el = id => document.getElementById(id)
 const parameters = new URLSearchParams(location.search)
@@ -136,6 +136,9 @@ async function gameData() {
     if (!response.ok) throw new Error('Could not load bulanci.dat. Choose a local copy to play.')
     return new Uint8Array(await response.arrayBuffer())
 }
+window.addEventListener('ob-map-changed', event => {
+    try { updateMapCache(sessionStorage, event.file, event.entry) } catch {}
+})
 async function mapCatalog() {
     const catalog = new runtime.MapCatalog()
     const files = Array.from(el('maps').files)

@@ -1,7 +1,19 @@
+const fileStamp = file => JSON.stringify([file.webkitRelativePath || file.name, file.size, file.lastModified])
+
+export function updateMapCache(storage, file, entry) {
+    const saved = JSON.parse(storage.getItem('bulanci.maps'))
+    const stamp = fileStamp(file)
+    const index = saved?.entries?.findIndex(([key]) => key === stamp)
+    if (index == null || index < 0) return
+    if (entry) saved.entries[index][1] = entry
+    else saved.entries.splice(index, 1)
+    storage.setItem('bulanci.maps', JSON.stringify(saved))
+}
+
 export async function indexMaps(catalog, files, previous, requested, progress) {
     const counts = new Map()
     const stamps = files.map(file => {
-        const stamp = JSON.stringify([file.webkitRelativePath || file.name, file.size, file.lastModified])
+        const stamp = fileStamp(file)
         counts.set(stamp, (counts.get(stamp) || 0) + 1)
         return stamp
     })

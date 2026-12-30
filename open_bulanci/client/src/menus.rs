@@ -394,6 +394,38 @@ impl Menus {
                 });
     }
 
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn replace_map(&mut self, old: u32, replacement: Option<LevelDescriptor>) {
+        let Some(index) = self.levels.iter().position(|level| level.key == old) else {
+            return;
+        };
+        let previous = self.levels.remove(index);
+        self.search_titles.remove(index);
+        self.previews.remove(index);
+        self.map_images.retain(|(key, _)| *key != old);
+        self.unavailable_images.remove(&old);
+        if let Some(level) = replacement {
+            if self.lobby_round.level == old && self.room.is_none() {
+                self.lobby_round.level = level.key;
+            }
+            if !self.levels.iter().any(|entry| entry.key == level.key) {
+                let index = self
+                    .levels
+                    .partition_point(|entry| entry.version <= level.version);
+                self.search_titles.insert(index, level.title.to_lowercase());
+                self.previews.insert(index, Default::default());
+                self.levels.insert(index, level);
+            }
+        }
+        if self.settings.level == old {
+            self.settings.level_guid = previous.guid;
+            if let Some(level) = self.settings.installed_level(&self.levels) {
+                self.settings.select_level(level);
+            }
+        }
+        self.filter_levels();
+    }
+
     pub fn requested_preview(&self) -> Option<u32> {
         let Page::Lobby(lobby) = self.page()? else {
             return None;

@@ -76,21 +76,28 @@ fn load(paths: Vec<PathBuf>, index: Option<&Path>) -> Vec<(PathBuf, LevelDescrip
         .and_then(|path| std::fs::read(path).ok())
         .and_then(|data| serde_json::from_slice(&data).ok())
         .unwrap_or_default();
-    let mut ready = BTreeMap::new();
+    let mut ready = Catalog::new();
     let mut pending = Vec::new();
     for path in paths {
         let stamp = FileStamp::read(&path);
         if let Some(record) = entries
-            .get(&path)
+            .remove(&path)
             .filter(|r| Some(r.stamp) == stamp && r.descriptor.key & COMMUNITY_MAP_FLAG != 0)
         {
-            ready.insert(path, record.descriptor.clone());
+            ready.insert(path, record);
         } else {
             pending.push((path, stamp, None));
         }
     }
+    drop(entries);
+    let levels = |entries: Catalog| {
+        entries
+            .into_iter()
+            .map(|(path, entry)| (path, entry.descriptor))
+            .collect::<Vec<_>>()
+    };
     if pending.is_empty() {
-        return ready.into_iter().collect();
+        return levels(ready);
     }
     let readers = std::thread::available_parallelism()
         .map_or(1, usize::from)
@@ -108,26 +115,26 @@ fn load(paths: Vec<PathBuf>, index: Option<&Path>) -> Vec<(PathBuf, LevelDescrip
             });
         }
     });
-    entries.retain(|path, _| ready.contains_key(path));
+    let mut uncached = Vec::new();
     for (path, stamp, descriptor) in pending {
         let Some(descriptor) = descriptor else {
             continue;
         };
         if let Some(stamp) = stamp {
-            entries.insert(
-                path.clone(),
-                CachedLevel {
-                    stamp,
-                    descriptor: descriptor.clone(),
-                },
-            );
+            ready.insert(path, CachedLevel { stamp, descriptor });
+        } else {
+            uncached.push((path, descriptor));
         }
-        ready.insert(path, descriptor);
     }
     if let Some(index) = index {
-        let _ = save(index, &entries);
+        let _ = save(index, &ready);
     }
-    ready.into_iter().collect()
+    let mut result = levels(ready);
+    if !uncached.is_empty() {
+        result.extend(uncached);
+        result.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    }
+    result
 }
 
 #[cfg(test)]
