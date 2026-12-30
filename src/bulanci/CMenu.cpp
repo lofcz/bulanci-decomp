@@ -45,9 +45,9 @@ void CMenu::CloseCurrentSubScreen(bool restoreTab) {
 }
 
 void CMenu::EnableAnimations(bool enabled) {
-    for (int i = 0; i < AnimationCount; ++i)
-        if (animations[i])
-            animations[i]->SetEnabled(enabled);
+    for (int i = 0; i < ScratchCount; ++i)
+        if (scratches[i])
+            scratches[i]->SetEnabled(enabled);
 }
 
 void CMenu::SetButtonsBright(bool bright) {
@@ -97,8 +97,8 @@ void CMenu::OnTimer(uint) {
 CMenu::CMenu() {}
 
 CMenu::~CMenu() {
-    if (exitSound)
-        exitSound->ClearReceiver();
+    if (transitionSound)
+        transitionSound->ClearReceiver();
     CloseCurrentSubScreen(false);
     if (music)
         music->Stop(true);
@@ -106,8 +106,8 @@ CMenu::~CMenu() {
 
 void CMenu::OnEvent(ushort message, uint first, uint second) {
     if (message == CDSEventRecord::SoundEnded) {
-        EndModal(exitCommand);
-        exitSound.Clear();
+        EndModal(pendingModalResult);
+        transitionSound.Clear();
     } else {
         CDSView::OnCommand(message, first, second);
     }
@@ -134,14 +134,14 @@ bool CMenu::OnKeyDown(uchar key, bool systemKey) {
     return false;
 }
 
-void CMenu::CloseAfterSound(ushort command, int sample) {
-    exitCommand = command;
-    if (!exitSound) {
+void CMenu::CloseAfterSound(ushort result, int sample) {
+    pendingModalResult = result;
+    if (!transitionSound) {
         EnableBackgroundState(false);
-        exitSound.Reset(GameSound::CreateSamplePlayer(
+        transitionSound.Reset(GameSound::CreateSamplePlayer(
             GameSound::EffectsChannel, NULL, sample, DSBPAN_CENTER, this));
-        exitSound->AddRef();
-        GameSound::PlayAndRelease(exitSound);
+        transitionSound->AddRef();
+        GameSound::PlayAndRelease(transitionSound);
         for (int i = 0; i < TabCount; ++i)
             switches[i]->Disable();
     }
@@ -150,14 +150,18 @@ void CMenu::CloseAfterSound(ushort command, int sample) {
 void CMenu::LoadBackgroundResource(uint resource) {
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image(resources->GetResource(resource, NULL));
-    if (background) {
-        DetachChild(background);
-        background->ReleaseObject();
+    if (tabArtwork) {
+        DetachChild(tabArtwork);
+        tabArtwork->ReleaseObject();
     }
-    background = new CDSBitmap(
+    tabArtwork = new CDSBitmap(
         CBulanci::ScreenWidth - image->dimensions.x, CBulanci::ScreenHeight - image->dimensions.y, image);
-    CDSView* anchor = static_cast<CDSView*>(foreground->NextLink());
-    AddChild(background, anchor);
+    CDSView* anchor = static_cast<CDSView*>(menuFrame->NextLink());
+    AddChild(tabArtwork, anchor);
+}
+
+inline void CMenu::AttachScreen() {
+    AddChild(currentScreen, scratches[0]);
 }
 
 void CMenu::OnCommand(ushort message, uint first, uint second) {
@@ -167,7 +171,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         tabs[StartTab].Select();
         LoadBackgroundResource(GameResource::StartBackground);
         currentScreen = new CStartGame1;
-        AddChild(currentScreen, animations[0]);
+        AttachScreen();
         GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::StartGame));
         activeTab = StartTab;
         if (reopenLocalSession) {
@@ -182,7 +186,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         CHistoryDlg* history = new CHistoryDlg;
         currentScreen = history;
         history->LoadHistoryPage(CBulanci::GetApp()->GetGame()->Settings().historyPage);
-        AddChild(currentScreen, animations[0]);
+        AttachScreen();
         GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::History));
         activeTab = HistoryTab;
         break;
@@ -192,7 +196,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         tabs[ExitTab].Select();
         LoadBackgroundResource(GameResource::ExitBackground);
         currentScreen = new CExitDlg;
-        AddChild(currentScreen, animations[0]);
+        AttachScreen();
         GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::Exit));
         activeTab = ExitTab;
         break;
@@ -214,7 +218,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
 CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     activeTab = NoTab;
     currentScreen = NULL;
-    background = NULL;
+    tabArtwork = NULL;
     bounds.SetOrigin(0, 0);
     bounds.SetCorner(CBulanci::ScreenWidth, CBulanci::ScreenHeight);
     EnableEvents(CDSEventRecord::AllEvents);
@@ -223,7 +227,7 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
 
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef frame(resources->GetResource(GameResource::MenuFrame, NULL));
-    AddChild(foreground = new CDSBitmap(0, 0, frame));
+    AddChild(menuFrame = new CDSBitmap(0, 0, frame));
     AddChild(
         switches[StartTab] = new CSwitch(SwitchX, SwitchY(StartTab), SwitchGroup, GameEvent::ShowStartGame));
     AddChild(switches[HistoryTab] =
@@ -258,9 +262,9 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     AddChild(new CPoemScroller);
     AddChild(
         new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, GameResource::MenuFont));
-    memset(animations, 0, sizeof(animations));
-    for (int i = 0; i < AnimationCount; ++i)
-        AddChild(animations[i] = new CRuch);
+    memset(scratches, 0, sizeof(scratches));
+    for (int i = 0; i < ScratchCount; ++i)
+        AddChild(scratches[i] = new CRuch);
     EnableAnimations(false);
     backgroundEnabled = false;
     RegisterEventSlot(FadeTimer, FadeIntervalMs, EventSlot::PausedPeriodic);

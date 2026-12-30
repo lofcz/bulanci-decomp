@@ -9,7 +9,7 @@ class CSwitch;
 
 class CMenu : public CDSView, public IDSUpdated {
     enum TabIndex { NoTab = -1, StartTab, HistoryTab, ExitTab, HelpTab, TabCapacity };
-    enum { TabCount = ExitTab + 1, TabImageCount = TabCount * 2, AnimationCount = 4 };
+    enum { TabCount = ExitTab + 1, TabImageCount = TabCount * 2, ScratchCount = 4 };
     enum { DayStartHour = 6, NightStartHour = 22, DimmedOpacity = 80 };
     enum { FadeTimer = 0, FadeIntervalMs = 120, FadedVolume = 70, FullVolume = 100 };
     enum { MenuOptions = Focusable | Menu, SwitchGroup = 1 };
@@ -36,18 +36,20 @@ class CMenu : public CDSView, public IDSUpdated {
 
     TabIndex activeTab;
     CWindow* currentScreen;
-    CDSBitmap* background;
-    CDSBitmap* foreground;
+    CDSBitmap* tabArtwork;
+    CDSBitmap* menuFrame;
     Tab tabs[TabCapacity];
     CSwitch* switches[TabCapacity];
     CDSReference<CDSAudioPlayer> music;
-    CDSReference<CDSAudioPlayer> exitSound;
+    CDSReference<CDSAudioPlayer> transitionSound;
     CDSBitmap* nightOverlay;
-    ushort exitCommand;
-    CRuch* animations[AnimationCount];
+    ushort pendingModalResult;
+    CRuch* scratches[ScratchCount];
     bool reopenLocalSession;
     bool night;
     bool backgroundEnabled;
+
+    void AttachScreen();
 
 public:
     DS_DECLARE_CLASS(CMenu);
@@ -66,7 +68,7 @@ public:
     virtual ~CMenu();
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual bool OnKeyDown(uchar key, bool systemKey);
-    void CloseAfterSound(ushort command, int sample);
+    void CloseAfterSound(ushort result, int sample);
     void LoadBackgroundResource(uint resource);
     virtual void OnCommand(ushort message, uint first, uint second);
 
