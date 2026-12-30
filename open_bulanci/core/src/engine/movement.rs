@@ -339,13 +339,13 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn advance_walk(&mut self, index: usize) {
+    pub(super) fn advance_walk(&mut self, index: usize) -> bool {
         let now = self.elapsed_ms();
         let p = &mut self.state.players[index];
         p.velocity_x = 0;
         p.velocity_y = 0;
         if !p.is_alive || !p.walking {
-            return;
+            return false;
         }
         let step = p.steps.saturating_add(1);
         let delay = if p.speed_percent == 100 {
@@ -354,7 +354,7 @@ impl EngineSimulation {
             step.saturating_mul(37800 / (8 * p.speed_percent.clamp(40, 200) as u64))
         };
         if now.saturating_sub(p.walk_started_ms) < delay {
-            return;
+            return false;
         }
         let t = self.tunables;
         let (dx, dy) = p.walk_delta();
@@ -377,7 +377,7 @@ impl EngineSimulation {
             RIGHT => dx = dx.min(wall.map_or(t.arena_w, |r| r.x1) - prev.x2),
             UP => dy = dy.max(wall.map_or(0, |r| r.y2) - prev.y1),
             DOWN => dy = dy.min(wall.map_or(t.arena_h, |r| r.y1) - prev.y2),
-            _ => return,
+            _ => return false,
         }
         self.move_player_to(index, self.state.players[index].pos.offset(dx, dy));
         let p = &mut self.state.players[index];
@@ -387,7 +387,8 @@ impl EngineSimulation {
         p.walk_frame = (step % 8) as u8;
         p.sway += sway;
         let blocked = p.is_roaming() && (dx, dy) != unclamped;
-        if p.bounds() != before {
+        let moved = p.bounds() != before;
+        if moved {
             self.collect_items(index);
             self.refresh_movement_zones(index);
         }
@@ -395,6 +396,7 @@ impl EngineSimulation {
             self.posted
                 .push((self.state.players[index].id, ActorMessage::BotBlocked));
         }
+        moved
     }
 }
 

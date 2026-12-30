@@ -180,6 +180,14 @@ impl EngineSimulation {
         }
     }
 
+    fn walk_and_trace<E>(&mut self, index: usize, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
+        if self.advance_walk(index) {
+            let slot = self.state.players[index].id;
+            hits.trace_actor(self, slot)?;
+        }
+        Ok(())
+    }
+
     fn poll_player_controls<E>(
         &mut self,
         inputs: &[Option<FrameInputs>],
@@ -190,7 +198,7 @@ impl EngineSimulation {
                 continue;
             }
             if let Some(index) = self.player_index(id) {
-                self.advance_walk(index);
+                self.walk_and_trace(index, hits)?;
             }
         }
         if self.animating_round_end {
@@ -253,7 +261,7 @@ impl EngineSimulation {
             };
             match timer {
                 ActorTimer::Actions(_) => self.advance_actions(index),
-                ActorTimer::Movement(_) => self.advance_walk(index),
+                ActorTimer::Movement(_) => self.walk_and_trace(index, &mut hits)?,
                 ActorTimer::Weapon(_) => self.advance_weapon(index),
             }
             hits.dispatch(self)?;
@@ -271,14 +279,16 @@ impl EngineSimulation {
                     self.poll_player_controls(inputs, &mut hits)?;
                 }
             }
+            if id >= PLAYER_SLOTS as u8
+                && !self.timers.before_level.contains(&ActorTimer::Movement(id))
+            {
+                if let Some(index) = self.player_index(id) {
+                    self.walk_and_trace(index, &mut hits)?;
+                }
+            }
             let Some(index) = self.player_index(id) else {
                 continue;
             };
-            if self.state.players[index].is_bot()
-                && !self.timers.before_level.contains(&ActorTimer::Movement(id))
-            {
-                self.advance_walk(index);
-            }
             if !self.timers.before_level.contains(&ActorTimer::Actions(id)) {
                 self.advance_actions(index);
             }

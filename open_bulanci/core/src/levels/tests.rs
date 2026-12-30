@@ -528,6 +528,53 @@ fn animated_view_reaches_an_equal_depth_from_above() -> Result<()> {
 }
 
 #[test]
+fn movement_retests_zones_at_its_registered_position_relative_to_level_timers() -> Result<()> {
+    let script = r#"
+        function Setup(tracks)
+            for i = 1, tracks do
+                engine.create_anim(0, 0, 0, {0x100c4})
+            end
+            engine.insert_bulanci()
+        end
+        function Watch()
+            engine.define_simple_trace_area(8, 128, 90, 150, 135)
+            engine.register_timer(1, 48, 2)
+        end
+        function EnterZone(id, slot)
+            engine.play_slot_sound(id, slot)
+        end
+        function Timer(index)
+            engine.play_slot_sound(index, 0)
+        end
+    "#;
+    for (tracks, expected) in [(0, [1, 8]), (16, [8, 1])] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.begin_level_setup(state.map_key(), 17);
+        sim.pending_spawn_points
+            .push(crate::Position::new(100, 100));
+        runtime.call(&mut state, &mut sim, "Setup", &[tracks])?;
+        sim.finish_level_setup();
+        let inputs = [Some(FrameInputs {
+            right: true,
+            ..Default::default()
+        })];
+        runtime.step(&mut state, &mut sim, &inputs, 16)?;
+        runtime.call(&mut state, &mut sim, "Watch", &[])?;
+        assert_eq!(state.zones[0].occupants, 0);
+        runtime.step(&mut state, &mut sim, &inputs, 48)?;
+        assert_eq!(state.zones[0].occupants, 1);
+        assert_eq!(
+            state.effects,
+            expected.map(|index| LevelEffect::Sound { index, slot: 0 })
+        );
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn linked_opponents_enter_zones_before_insert_returns_and_a_full_roster_keeps_the_layer(
 ) -> Result<()> {
     let script = r#"
