@@ -6,7 +6,7 @@ use super::{
 use crate::arena::RetailAssets;
 use bulanci_core::arena::{
     combat::{aim_at, HEIGHT},
-    net::{Sound, SoundKind},
+    net::{Sound, SoundKind, SNAPSHOT_INTERVAL},
     rules::{ObjectiveEvent, BOMB_TIMER},
     Event, Frame, Mode, Phase, Point, Weapon, HZ,
 };
@@ -75,8 +75,13 @@ impl AudioManager {
                 audio.queue(cue);
             }
         }
+        let last_heard = if previous.is_none() {
+            frame.tick.checked_sub(SNAPSHOT_INTERVAL)
+        } else {
+            last
+        };
         for &sound in extra {
-            if sound.tick <= frame.tick && last.is_none_or(|tick| sound.tick > tick) {
+            if sound.tick <= frame.tick && last_heard.is_none_or(|tick| sound.tick > tick) {
                 if let Some(cue) = listener.hidden(sound) {
                     audio.queue(cue);
                 }
@@ -720,5 +725,12 @@ mod tests {
         assert_eq!(play(&frame), 1);
         audio.stop_music();
         assert_eq!(audio.competition.borrow().voices.len(), 0);
+        frame.events.clear();
+        frame.tick = SNAPSHOT_INTERVAL;
+        assert_eq!(play(&frame), 1);
+        assert_eq!(play(&frame), 1);
+        audio.stop_arena();
+        frame.tick += 1;
+        assert_eq!(play(&frame), 0);
     }
 }
