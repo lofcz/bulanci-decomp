@@ -7,7 +7,6 @@
 #include "CDSGZipStream.h"
 #include "CDSSimpleException.h"
 #include "CDSApiException.h"
-#include "CDSScript.h"
 #include "CDSStrmResInfo.h"
 #include "CLevelScript.h"
 #include "GameSound.h"
@@ -192,14 +191,13 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
         CDSStrmResInfo* info = storage->GetEntry(--count);
         if (info->GetClassId() == CLevelScript::ClassId) {
             uint key = info->GetResourceId();
-            CDSReference<CDSScript> script(storage->GetResourceAs<CDSScript>(key));
-            int language = CzechLanguage;
-            script->CallExport(LevelEvent::Describe, 1, &language);
+            CDSReference<CLevelScript> script(storage->GetResourceAs<CLevelScript>(key));
+            script->Describe(CzechLanguage);
             Level* level = new Level;
             level->key = info->GetResourceId();
-            level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(LevelTitle)));
-            level->version = script->GetGlobalVar(LevelVersion);
-            level->guid.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(LevelGuid)));
+            level->title.Assign(script->GetLevelName());
+            level->version = script->GetLevelVersion();
+            level->guid.Assign(script->GetLevelGuid());
             level->storage.Reset(storage);
             storage->AddRef();
             levels.Insert(level, NULL, true);

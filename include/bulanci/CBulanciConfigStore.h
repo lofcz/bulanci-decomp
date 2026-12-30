@@ -83,7 +83,6 @@ private:
     enum { CurrentVersion = 180 };
     enum DefaultProfile { ArrowKeys, ESDFKeys, IJKLKeys, NumpadKeys, DefaultProfileCount };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
-    enum LevelGlobal { LevelTitle, LevelVersion, LevelGuid };
     enum { CzechLanguage = 1 };
 
     static const wchar_t* configValueName;

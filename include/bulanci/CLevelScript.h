@@ -2,6 +2,7 @@
 
 #include "CDSScript.h"
 #include "CDSResInfo.h"
+#include "GameEvent.h"
 #include "IDSUpdated.h"
 
 class CBulanek;
@@ -18,6 +19,8 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
     CGaming* gaming;
     CGame* game;
 
+    enum LevelGlobal { LevelName, LevelVersion, LevelGuid };
+
     CBulanek* FindPlayer(uchar slot);
     void ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags);
     void SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
@@ -32,6 +35,11 @@ public:
     virtual CDSObject* GetOwner();
     virtual void OnTimer(uint index);
     virtual void ReleaseObject();
+
+    void Describe(int language) { CallExport(LevelEvent::Describe, 1, &language); }
+    const wchar_t* GetLevelName() { return reinterpret_cast<const wchar_t*>(GetGlobalVar(LevelName)); }
+    int GetLevelVersion() { return GetGlobalVar(LevelVersion); }
+    const wchar_t* GetLevelGuid() { return reinterpret_cast<const wchar_t*>(GetGlobalVar(LevelGuid)); }
 
     void Bind(CGaming* gaming, CGame* game);
     void QueueActiveTimers(CDynPtrArray* queue);
