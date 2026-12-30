@@ -32,6 +32,8 @@ class Turnaround:
         sheet = np.array(Image.open(path / "turn.png").convert("RGB"), np.float32)
         parts = np.array(Image.open(path / "parts.png").convert("RGB"), np.float32) / 255
         depth = np.array(Image.open(path / "depth.png").convert("L"), np.float32)
+        if sheet.shape[:2] != (1024, 1024) or parts.shape != sheet.shape or depth.shape != sheet.shape[:2]:
+            raise ValueError("The four-view turnaround, segmentation and depth sheets must each be 1024×1024")
         for index in range(4):
             y, x = divmod(index, 2)
             cell = np.s_[512*y:512*y+512, 512*x:512*x+512]
@@ -43,12 +45,12 @@ class Turnaround:
             cloth = red * (1 - green) * (1 - blue)
             field = ndimage.gaussian_filter(extend(depth[cell], valid), 2)
             dy, dx = np.gradient(field)
-            view = np.dstack((color, cloth, -dx, dy, green * (1 - blue)))
-            replace = np.ones(valid.shape, bool) if index else ((green > 0.6) & (blue < 0.5)) | ((blue > 0.6) & (green < 0.5) & (red < 0.5))
+            view = np.dstack((color, cloth, -dx, dy))
+            gloves = (green > 0.6) & (blue < 0.5)
+            buttons = (blue > 0.6) & (green < 0.5) & (red < 0.5)
+            replace = np.ones(valid.shape, bool) if index else gloves | buttons
             plain = valid & ndimage.binary_erosion(cloth > 0.8, iterations=10)
-            clean = extend(view, plain)
-            for channel in range(7):
-                clean[..., channel] = ndimage.gaussian_filter(clean[..., channel], 3.5)
+            clean = ndimage.gaussian_filter(extend(view, plain), (3.5, 3.5, 0))
             blend = ndimage.gaussian_filter(ndimage.binary_dilation(replace, iterations=6).astype(float), 1.5)
             view += (clean - view) * blend[..., None]
             self.views.append(view)
@@ -57,7 +59,7 @@ class Turnaround:
         x, y, z = positions.T
         front = z > -0.07
         left = x > 0
-        atlas = np.zeros((len(positions), 7))
+        atlas = np.zeros((len(positions), self.views[0].shape[-1]))
         profile = np.zeros_like(atlas)
         for index, mask in enumerate((front, left, ~front, ~left)):
             u = (x, -z, -x, z)[index][mask]
@@ -82,18 +84,18 @@ class Turnaround:
         front_detail = np.column_stack((slope[:, 0], slope[:, 1], np.zeros_like(x)))
         side_detail = np.column_stack((np.zeros_like(x), slope[:, 1], profile[:, 4] * np.where(left, -1, 1) / 3.2))
         modulation = side_detail + (front_detail - side_detail) * face_weight[:, None]
-        return albedo, mask, np.clip(modulation, -1, 1), data[:, 6]
+        return albedo, mask, np.clip(modulation, -1, 1)
 
     def texture(self, shape, size=768):
         uv = np.column_stack((shape.uv * size, np.zeros(len(shape.uv))))
         depth, grid = raster.render((size, size), uv, shape.triangles, shape.positions)
         coverage = np.isfinite(depth)
         image = np.zeros((size, size, 4), dtype=np.uint8)
-        colors, tint, _, _ = self.transfer(grid[coverage])
+        colors, tint, _ = self.transfer(grid[coverage])
         image[coverage] = np.round(np.column_stack((colors, tint * 255)))
         return extend(image, coverage)
 
     def shade(self, mesh):
-        _, _, bump, gloves = self.transfer(mesh.positions)
+        _, _, bump = self.transfer(mesh.positions)
         tangent = bump - mesh.normals * np.sum(bump * mesh.normals, axis=-1, keepdims=True)
-        return unit(mesh.normals + tangent * 0.29), gloves
+        return unit(mesh.normals + tangent * 0.29)

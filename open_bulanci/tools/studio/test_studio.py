@@ -1,18 +1,31 @@
 import json
+from pathlib import Path
+import shutil
+import tempfile
 import unittest
 
 import numpy as np
 from PIL import Image
 
-from bake import ART, SOCKET
+from bake import ART, INPUT, SOCKET
 from geometry import read
 from objectives import ROWS
 from raster import render
 from rig import world
 from sprites import CELL, PASSES, actor_frame, bake, camera, load, project
+from texturing import Turnaround
 
 
 class Studio(unittest.TestCase):
+    def test_registration_rejects_mismatched_depth_pass(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            for name in ("turn.png", "parts.png"):
+                shutil.copyfile(INPUT / name, path / name)
+            Image.new("L", (512, 512)).save(path / "depth.png")
+            with self.assertRaisesRegex(ValueError, "1024×1024"):
+                Turnaround(path)
+
     def test_skin_hierarchy_and_uvs(self):
         for path in (ART / "models").glob("*.glb"):
             with self.subTest(path=path):

@@ -134,7 +134,7 @@ def bind(source, turnaround=None):
         shape.normals = unit(shape.normals @ np.linalg.inv(matrix[:3, :3]))
         body = node.name == "body" and turnaround is not None
         if body:
-            shape.normals, _ = turnaround.shade(shape)
+            shape.normals = turnaround.shade(shape)
             material = out.material("Print", [1, 1, 1], 0, turnaround.texture(shape))
         else:
             surface = scene.meshes[node.mesh].primitives[0].material
