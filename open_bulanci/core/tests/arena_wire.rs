@@ -246,7 +246,17 @@ impl Traffic {
             );
             assert_eq!(sample.scores, now.scores);
             assert_eq!(sample.map, now.map);
+            let (expected, _) = perspective(now, id);
+            assert_eq!(sample.players, expected.players);
+            assert_eq!(sample.broken_lights, expected.broken_lights);
             for (known, actor) in sample.players.iter().zip(&now.players) {
+                if actor.id != id {
+                    assert_eq!(known.ammo, [0; 10]);
+                    assert_eq!(known.cash, 0);
+                    assert_eq!(known.dash_ready, 0);
+                    assert_eq!(known.fire_ready, 0);
+                    assert_eq!(known.reload_ready, 0);
+                }
                 if known.visible {
                     if actor.id == id {
                         assert_eq!(known, actor);
@@ -267,9 +277,10 @@ impl Traffic {
                                 <= i64::from(target.x).pow(2) + i64::from(target.y).pow(2)
                         );
                     }
-                    let mut visible = actor.clone();
-                    visible.aim = known.aim;
-                    assert_eq!(known, &visible);
+                    assert_eq!(known.pos, actor.pos);
+                    assert_eq!(known.weapon, actor.weapon);
+                    assert_eq!(known.dash_until, actor.dash_until);
+                    assert_eq!(known.flash_until, actor.flash_until);
                 } else {
                     assert_eq!(known.pos, Point::default());
                     assert_eq!(known.aim, Point::default());
