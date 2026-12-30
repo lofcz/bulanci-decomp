@@ -93,6 +93,29 @@ fn direct_and_local_routes_keep_separate_addresses_and_a_shared_name() {
 }
 
 #[test]
+fn competitive_loadout_is_a_per_mode_choice_for_hosts_and_players() {
+    let mut l = Lobby::default();
+    key(&mut l, Digit3);
+    assert!(!l.settings().economy);
+    click(&mut l, Target::Economy);
+    assert!(l.settings().economy);
+    key(&mut l, ArrowLeft);
+    assert!(!l.settings().economy);
+    key(&mut l, Space);
+    assert!(l.settings().economy);
+    key(&mut l, Digit5);
+    assert!(!l.settings().economy);
+    key(&mut l, Digit3);
+    click(&mut l, Target::Tab(Route::Host));
+    let Some(Action::Start { settings, .. }) = click(&mut l, Target::Play) else {
+        panic!()
+    };
+    assert!(settings.economy);
+    assert_eq!(settings.seats, 10);
+    settings.validate().unwrap();
+}
+
+#[test]
 fn selecting_modes_restores_their_rules_and_pins_competitive_seats() {
     let mut l = Lobby::default();
     for (mode, k) in Mode::ALL

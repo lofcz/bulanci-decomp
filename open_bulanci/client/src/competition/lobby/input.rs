@@ -118,10 +118,15 @@ impl Lobby {
                 self.adjust(field, i32::from(dir));
             }
             Target::Mode(mode) => self.set_mode(mode),
+            Target::Economy => {
+                self.presets[self.selected].economy = !self.settings().economy;
+            }
             Target::Map(id) => self.presets[self.selected].map = id,
             Target::Play => return self.start(false),
             Target::Broadcast => return self.start(true),
             Target::Back => return Some(Action::Back),
+            #[cfg(target_os = "android")]
+            Target::Open => self.open_replay = true,
             Target::Replay => {
                 self.lan.reset(self.lan.port);
                 return Some(Action::Replay);
@@ -143,11 +148,14 @@ impl Lobby {
             Target::Mode(settings.mode),
             Target::Map(settings.map),
             Target::Edit(Field::Players),
+            Target::Economy,
             Target::Edit(Field::Limit),
             Target::Play,
             Target::Broadcast,
             Target::Back,
             Target::Replay,
+            #[cfg(target_os = "android")]
+            Target::Open,
         ];
         let i = controls
             .iter()
@@ -195,6 +203,7 @@ impl Lobby {
                 Target::Map((i32::from(settings.map) + dir).rem_euclid(i32::from(MAP_COUNT)) as u8)
             }
             Target::Mode(_) => Target::Mode(Mode::ALL[shift(self.selected, Mode::ALL.len())]),
+            Target::Economy => Target::Economy,
             Target::Edit(field) | Target::Step(field, _) => {
                 self.focus = Target::Edit(field);
                 self.adjust(field, amount);
@@ -206,6 +215,11 @@ impl Lobby {
                 } else {
                     Target::Play
                 };
+                return;
+            }
+            #[cfg(target_os = "android")]
+            Target::Open => {
+                self.focus = Target::Back;
                 return;
             }
             Target::Back | Target::Replay => {
@@ -380,6 +394,7 @@ impl Lobby {
                 self.cycle(t, if input.wheel < 0. { 1 } else { -1 });
             } else if let Some(
                 t @ (Target::Mode(_)
+                | Target::Economy
                 | Target::Map(_)
                 | Target::Step(..)
                 | Target::Edit(Field::Players | Field::Limit)),

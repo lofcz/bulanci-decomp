@@ -15,6 +15,7 @@ pub const HELP: &str = "Open Bulánci
   --arena MODE                tdm, ctf, competitive, lives or royale
   --arenas                    open the arena lobby (F4 from the menu)
   --map mill|grove|fair|castle  choose a 3D arena
+  --economy                   buy and save gear between competitive rounds
   --observer                  join the delayed spectator feed or watch bots
   --camera MODE               auto, follow, overview, free or macro
   --zoom SCALE                player view scale
@@ -47,6 +48,7 @@ pub const HELP: &str = "Open Bulánci
 pub struct Options {
     pub(crate) arena: Option<arena::Mode>,
     pub(crate) arenas: bool,
+    pub(crate) economy: bool,
     pub(crate) observer: bool,
     pub(crate) camera: Option<u8>,
     pub(crate) zoom: Option<f32>,
@@ -128,6 +130,7 @@ impl Options {
                 "--data" => opts.data = Some(value()?.into()),
                 "--arena" => opts.arena = Some(value()?.parse()?),
                 "--arenas" => opts.arenas = true,
+                "--economy" => opts.economy = true,
                 "--observer" | "--spectate" => opts.observer = true,
                 "--camera" => {
                     opts.camera = Some(match value()?.as_str() {
@@ -194,6 +197,10 @@ impl Options {
         if opts.replay.as_deref().is_some_and(Self::is_arena_file) {
             opts.observer = true;
         }
+        ensure!(
+            !opts.economy || opts.arena == Some(arena::Mode::Competitive),
+            "--economy requires --arena competitive"
+        );
         let arena_play =
             opts.arena.is_some() || opts.arenas || opts.observer || opts.zoom.is_some();
         if opts.host.as_deref() == Some("") {
@@ -345,6 +352,7 @@ impl Options {
 
     pub(crate) fn arena_settings(&self) -> Result<arena::Settings> {
         let mut settings = arena::Settings::new(self.arena.unwrap_or_default());
+        settings.economy = self.economy;
         if let Some(total) = self.total {
             settings.seats = total;
         }
@@ -558,6 +566,19 @@ mod tests {
 
     fn parse(cmd: &str) -> Result<Options> {
         Options::parse(cmd.split_ascii_whitespace().map(str::to_owned))
+    }
+
+    #[test]
+    fn only_competitive_matches_accept_economy() -> Result<()> {
+        assert!(parse("--economy").is_err());
+        assert!(parse("--arena tdm --economy").is_err());
+        assert!(!parse("--arena competitive")?.arena_settings()?.economy);
+        assert!(
+            parse("--arena competitive --economy")?
+                .arena_settings()?
+                .economy
+        );
+        Ok(())
     }
 
     #[test]

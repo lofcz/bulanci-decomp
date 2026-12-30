@@ -178,7 +178,7 @@ impl Lobby {
         if let Some(message) = &self.error {
             d.panel(24, 277, 372, 70, PAPER);
             d.fill(24, 279, 3, 66, RED);
-            d.text(40, 297, "Cannot start match", RED);
+            d.text(40, 297, "Unable to continue", RED);
             d.text(40, 324, &d.fit(message, 337), WHITE);
         }
     }
@@ -287,6 +287,11 @@ impl Lobby {
         }
         let (a, color) = self.button(d, Target::Back, false);
         d.center(a.cx(), a.cy(), "Esc   Back", color);
+        #[cfg(target_os = "android")]
+        {
+            let (a, color) = self.button(d, Target::Open, false);
+            d.center(a.cx(), a.cy(), "Open", color);
+        }
         let (a, color) = self.button(d, Target::Replay, false);
         d.center(
             a.cx(),
@@ -405,26 +410,39 @@ impl Lobby {
         let (goal, unit) = match active {
             Mode::Tdm => ("Reach the kill target as a team.", "Team kills"),
             Mode::Ctf => ("Bring the enemy flag back to your base.", "Captures"),
+            Mode::Competitive if self.settings().economy => (
+                "Buy gear each round. Keep it if you survive.",
+                "Rounds to win",
+            ),
             Mode::Competitive => ("Plant the bomb or protect both sites.", "Rounds to win"),
             Mode::Lives => ("Last pillow standing wins.", "Lives each"),
             Mode::BattleRoyale => ("Stay inside the shrinking safe zone.", "Time in seconds"),
         };
         d.text(440, 403, goal, accent(active));
         for (field, title) in [(Field::Players, "Players"), (Field::Limit, unit)] {
+            if field == Field::Players && active == Mode::Competitive {
+                let buy = self.settings().economy;
+                let (a, tint) = self.button(d, Target::Economy, buy);
+                d.center(a.cx(), 431, "Loadout", PALE);
+                d.center(
+                    a.cx(),
+                    a.cy(),
+                    if buy { "Round buys" } else { "Full arsenal" },
+                    tint,
+                );
+                d.center(a.x + 14, a.cy(), "<", tint);
+                d.center(a.x + a.w - 14, a.cy(), ">", tint);
+                continue;
+            }
             let a = Target::Edit(field).area();
             d.center(a.cx(), 431, title, PALE);
             self.field(d, field, "");
-            if self.enabled(Target::Edit(field)) {
-                for dir in [-1, 1] {
-                    let (step, tint) = self.button(d, Target::Step(field, dir), false);
-                    d.fill(step.cx() - 6, step.cy() - 1, 12, 2, tint);
-                    if dir > 0 {
-                        d.fill(step.cx() - 1, step.cy() - 6, 2, 12, tint);
-                    }
+            for dir in [-1, 1] {
+                let (step, tint) = self.button(d, Target::Step(field, dir), false);
+                d.fill(step.cx() - 6, step.cy() - 1, 12, 2, tint);
+                if dir > 0 {
+                    d.fill(step.cx() - 1, step.cy() - 6, 2, 12, tint);
                 }
-            } else {
-                d.panel(a.x - 44, a.y, 156, a.h, REST);
-                d.center(a.cx(), a.cy(), "5 vs 5", MUTED);
             }
         }
     }
@@ -530,7 +548,12 @@ impl Lobby {
                 if info.available(false) { AQUA } else { GOLD },
             );
             let (_, map) = map_style(Map::get(info.settings.map).theme);
-            let mode = format!("{}  /  {map}", info.settings.mode.name());
+            let label = if info.settings.economy {
+                "5v5 with buys"
+            } else {
+                info.settings.mode.name()
+            };
+            let mode = format!("{label}  /  {map}");
             d.text(
                 a.x + 14,
                 a.y + 43,

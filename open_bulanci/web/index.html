@@ -230,6 +230,7 @@ function argumentsForGame() {
     }
     if (parameters.has('arenas')) result.push('--arenas')
     if (parameters.has('observer')) result.push('--observer')
+    if (parameters.has('economy')) result.push('--economy')
     for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit', 'weapons', 'arena', 'map', 'camera', 'zoom']) {
         const value = parameters.get(name)
         if (value) result.push('--' + name, value)

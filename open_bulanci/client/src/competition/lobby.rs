@@ -67,6 +67,7 @@ enum Target {
     Page(i8),
     Edit(Field),
     Step(Field, i8),
+    Economy,
     Mode(Mode),
     Map(u8),
     Play,
@@ -74,6 +75,8 @@ enum Target {
     RoomAction,
     Back,
     Replay,
+    #[cfg(target_os = "android")]
+    Open,
 }
 
 struct Editing {
@@ -83,6 +86,8 @@ struct Editing {
 }
 
 pub(super) struct Lobby {
+    #[cfg(target_os = "android")]
+    pub(super) open_replay: bool,
     pub(super) last_replay: bool,
     pub(super) error: Option<String>,
     route: Route,
@@ -106,6 +111,8 @@ pub(super) struct Lobby {
 impl Default for Lobby {
     fn default() -> Self {
         Self {
+            #[cfg(target_os = "android")]
+            open_replay: false,
             last_replay: false,
             error: None,
             route: Route::Local,

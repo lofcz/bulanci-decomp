@@ -259,6 +259,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn arena_servers_publish_the_selected_round_economy() {
+        let parse = |line: &str| Options::parse(line.split_whitespace().map(str::to_owned));
+        assert!(parse("--arena tdm --economy").is_err());
+        assert!(!parse("--arena competitive").unwrap().settings.economy);
+        assert!(
+            parse("--arena competitive --economy")
+                .unwrap()
+                .settings
+                .economy
+        );
+    }
+
+    #[test]
     fn only_direct_public_servers_advertise_on_lan() {
         let parse = |line: &str| Options::parse(line.split_whitespace().map(str::to_owned));
         let public = parse("--arena tdm --name Decoy --no-ws").unwrap();

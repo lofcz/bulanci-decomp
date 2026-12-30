@@ -287,7 +287,12 @@ impl ClientApp {
                 audio: self.audio.as_ref(),
                 assets: self.game.retail.as_ref(),
             };
-            if arena.update(media, &*self.preferences, input, dt)? {
+            let leaving = arena.update(media, &*self.preferences, input, dt)?;
+            #[cfg(target_os = "android")]
+            if std::mem::take(&mut arena.lobby.open_replay) {
+                self.menus.document = Some(crate::android::Document::OpenReplay);
+            }
+            if leaving {
                 if arena.direct || arena.current.is_some() {
                     self.exit_at_ms = Some(now_ms);
                 } else {
