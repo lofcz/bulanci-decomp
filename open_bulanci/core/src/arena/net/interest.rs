@@ -31,6 +31,10 @@ pub struct Sound {
     pub strength: u8,
 }
 
+impl Sound {
+    pub const CENTER: u8 = 8;
+}
+
 impl SoundKind {
     pub const fn range(self) -> i32 {
         match self {
@@ -44,6 +48,9 @@ impl SoundKind {
 }
 
 fn bearing(delta: Point) -> u8 {
+    if i64::from(delta.x).pow(2) + i64::from(delta.y).pow(2) < i64::from(combat::HEIGHT).pow(2) {
+        return Sound::CENTER;
+    }
     let octants = (delta.y as f32).atan2(delta.x as f32) / std::f32::consts::FRAC_PI_4;
     (octants.round() as i32).rem_euclid(8) as u8
 }
@@ -229,6 +236,29 @@ impl Scope<'_> {
         state
     }
 
+    fn visible_ray(&self, player: u8, from: Point) -> Point {
+        let Some(actor) = self.frame.player(player) else {
+            return from;
+        };
+        let direction = actor.aim - from;
+        let length = actor.aim.distance_squared(from).isqrt().max(1);
+        let point = |distance: i32| {
+            let scale = |v: i32| (i64::from(v) * i64::from(distance) / length) as i32;
+            from + Point::new(scale(direction.x), scale(direction.y), scale(direction.z))
+        };
+        let mut start = 0;
+        let mut end = combat::SNIPER_RANGE;
+        while end - start > 1 {
+            let middle = (start + end) / 2;
+            if self.sees(point(middle)) {
+                start = middle;
+            } else {
+                end = middle;
+            }
+        }
+        point(start)
+    }
+
     pub fn events(&self, out: &mut Vec<(u32, Event)>, sounds: &mut Vec<Sound>) {
         let tick = self.frame.tick;
         if self.mask == u128::MAX {
@@ -244,8 +274,11 @@ impl Scope<'_> {
                     from,
                     to,
                 } if self.has(player) => {
-                    let end = if viewer.id == player || self.sees(to) {
+                    let end = if (viewer.id == player && weapon != Weapon::Sniper) || self.sees(to)
+                    {
                         to
+                    } else if viewer.id == player && weapon == Weapon::Sniper {
+                        self.visible_ray(player, from)
                     } else {
                         from
                     };
@@ -276,9 +309,7 @@ impl Scope<'_> {
                     };
                     (!self.sees(light.pos)).then_some((light.pos, SoundKind::Light))
                 }
-                Event::Hit { player, victim, .. }
-                    if viewer.id != player && !(self.has(player) && self.has(victim)) =>
-                {
+                Event::Hit { player, victim, .. } if !self.has(player) || !self.has(victim) => {
                     continue
                 }
                 Event::Objective(

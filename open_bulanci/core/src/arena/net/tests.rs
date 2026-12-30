@@ -90,6 +90,7 @@ fn overhead_fire_is_a_sound_only_and_hidden_motion_does_not_change_the_packet() 
     assert!(seen.events.is_empty());
     assert_eq!(client.sounds().len(), 1);
     assert_eq!(client.sounds()[0].kind, SoundKind::Shot(Weapon::Sniper));
+    assert_eq!(client.sounds()[0].bearing, Sound::CENTER);
     let before = host.try_packets(&mut Peer::new(Some(0)))?;
     frame.players[1].aim = Point::new(123, 456, 789);
     frame.players[1].pos.x += 8;
@@ -627,5 +628,103 @@ fn unchanged_supply_lists_do_not_inflate_updates_and_lost_pickups_repeat() -> Re
     for old in lost {
         assert!(!client.receive(&old)?);
     }
+    Ok(())
+}
+#[test]
+fn smoke_cuts_the_shooters_beam_before_the_hidden_hit() -> Result<()> {
+    let mut scene = mill();
+    scene.players[0].spawn(Point::new(1024, 600, 0), 0);
+    scene.players[1].spawn(Point::new(1024, 900, 0), 0);
+    scene.players[0].weapon = Weapon::Sniper;
+    let from = combat::aim_at(&scene.players[0]);
+    let to = combat::aim_at(&scene.players[1]);
+    scene.players[0].aim = to;
+    scene.smokes.push(Smoke {
+        pos: Point::new(1024, 750, 16),
+        expires: scene.tick + HZ,
+    });
+    scene.events = vec![
+        Event::Shot {
+            player: 0,
+            weapon: Weapon::Sniper,
+            from,
+            to,
+        },
+        Event::Hit {
+            player: 0,
+            victim: 1,
+            damage: 90,
+        },
+    ];
+    let (listen, _) = perspective(&scene, 0);
+    assert!(!listen.players[1].visible);
+    let [Event::Shot { to: end, .. }] = listen.events.as_slice() else {
+        panic!("concealed contact in {:?}", listen.events);
+    };
+    assert!(end.y > from.y && end.y < to.y);
+    assert!(combat::visible(&scene, from, *end));
+    let mut publisher = Replicator::default();
+    publisher.begin_tick(&scene);
+    let mut remote = Client::new(Some(0));
+    exchange(&publisher, &mut Peer::new(Some(0)), &mut remote)?;
+    assert_eq!(remote.latest().unwrap(), &listen);
+    Ok(())
+}
+
+#[test]
+fn a_reappearing_contact_does_not_interpolate_a_pose_from_before_smoke() -> Result<()> {
+    let mut scene = mill();
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    scene.players[1].spawn(Point::new(1024, 600, 0), 0);
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    assert!(client.latest().unwrap().players[1].visible);
+    scene.tick += SNAPSHOT_INTERVAL;
+    scene.smokes.push(Smoke {
+        pos: Point::new(1024, 690, 0),
+        expires: scene.tick + SNAPSHOT_INTERVAL,
+    });
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    assert!(!client.latest().unwrap().players[1].visible);
+    scene.tick += SNAPSHOT_INTERVAL;
+    scene.smokes.clear();
+    scene.players[1].pos.y += 30;
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    assert!(client.latest().unwrap().players[1].visible);
+    assert_eq!(
+        client.view(f64::from(scene.tick)).unwrap().players[1].pos,
+        scene.players[1].pos
+    );
+    Ok(())
+}
+
+#[test]
+fn changing_seed_replaces_the_scene_and_breaks_an_interpolation_chain() -> Result<()> {
+    let mut scene = mill();
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    scene.players[1].spawn(Point::new(1024, 600, 0), 0);
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    scene.tick += SNAPSHOT_INTERVAL;
+    scene.seed += 1;
+    scene.players[1].pos.y += 30;
+    publisher.begin_tick(&scene);
+    let packets = publisher.try_packets(&mut peer)?;
+    let mut fresh = Client::new(Some(0));
+    for part in packets {
+        fresh.receive(&part)?;
+        client.receive(&part)?;
+    }
+    assert_eq!(fresh.latest(), client.latest());
+    assert_eq!(
+        client.view(f64::from(scene.tick)).unwrap().players[1].pos,
+        scene.players[1].pos
+    );
     Ok(())
 }

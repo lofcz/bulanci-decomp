@@ -337,6 +337,14 @@ impl Snapshot {
         };
         let n = usize::from(reader.take::<u8>()?);
         ensure!(snap.state.map < MAP_COUNT, "invalid map number");
+        ensure!(
+            snap.sounds
+                .iter()
+                .all(|sound| sound.bearing <= Sound::CENTER
+                    && matches!(sound.strength, 255 | 191 | 127 | 63)
+                    && sound.tick <= tick),
+            "invalid sound cue"
+        );
         ensure!(n <= MAX_PLAYERS, "invalid roster");
         let players = &mut snap.state.players;
         players.truncate(n);

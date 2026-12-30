@@ -138,7 +138,9 @@ impl Replicator {
             "unassigned seat"
         );
         let (mut stamp, sent) = peer.stamp(tick);
-        let baseline = sent.and_then(|base| self.source(base.stamp.tick, observer));
+        let baseline = sent
+            .and_then(|base| self.source(base.stamp.tick, observer))
+            .filter(|s| s.frame.seed == current.frame.seed && s.frame.mode == current.frame.mode);
         if baseline.is_none() {
             stamp.baseline_age = 0;
         }

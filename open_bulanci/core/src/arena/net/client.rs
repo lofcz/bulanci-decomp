@@ -1,7 +1,7 @@
 use super::super::{combat::Combat, Actor, Command, Frame, Phase, Point, HZ};
 use super::{
-    packet::Receiver, peer, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION, MAX_LEAD,
-    SPECTATOR_DELAY,
+    interest::bit, packet::Receiver, peer, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION,
+    MAX_LEAD, SNAPSHOT_INTERVAL, SPECTATOR_DELAY,
 };
 use anyhow::{ensure, Result};
 use std::collections::VecDeque;
@@ -12,6 +12,7 @@ const MAX_INTERPOLATION: i64 = 192;
 
 struct Received {
     stamp: Stamp,
+    visible: u128,
     frame: Frame,
 }
 
@@ -143,6 +144,11 @@ impl Client {
         self.pending.retain(|(tick, _)| *tick > stamp.tick);
         self.frames.push_back(Received {
             stamp,
+            visible: state
+                .players
+                .iter()
+                .filter(|p| p.visible)
+                .fold(0, |mask, p| mask | bit(p.id)),
             frame: state,
         });
         while self
@@ -167,6 +173,8 @@ impl Client {
             return Point::default();
         };
         if state.map != prev.map
+            || state.seed != prev.seed
+            || state.mode != prev.mode
             || state.round != prev.round
             || state.phase != Phase::Live
             || prev.phase != Phase::Live
@@ -233,21 +241,34 @@ impl Client {
         } else {
             ((time - f64::from(a.stamp.tick)) / f64::from(span)).clamp(0.0, 1.0)
         };
-        interpolate(&mut frame, &a.frame, &b.frame, alpha, self.seat);
+        if span <= 2 * SNAPSHOT_INTERVAL {
+            let continuous = self
+                .frames
+                .range(right..)
+                .fold(u128::MAX, |mask, f| mask & f.visible);
+            blend(&mut frame, &a.frame, &b.frame, alpha, self.seat, continuous);
+        }
         Some(frame)
     }
 }
 
 pub fn interpolate(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>) {
-    if [a, b]
-        .iter()
-        .any(|f| f.map != frame.map || f.round != frame.round)
-    {
+    blend(frame, a, b, alpha, local, u128::MAX);
+}
+
+fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>, continuous: u128) {
+    if [a, b].iter().any(|f| {
+        f.map != frame.map || f.round != frame.round || f.seed != frame.seed || f.mode != frame.mode
+    }) {
         return;
     }
     let alpha = alpha.clamp(0.0, 1.0);
     for player in &mut frame.players {
-        if Some(player.id) == local || !player.visible || !player.alive() {
+        if Some(player.id) == local
+            || !player.visible
+            || !player.alive()
+            || bit(player.id) & continuous == 0
+        {
             continue;
         }
         let Some(left) = a.player(player.id) else {
