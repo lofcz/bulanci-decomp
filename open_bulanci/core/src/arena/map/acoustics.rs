@@ -23,11 +23,11 @@ impl Map {
 
     pub fn acoustics(&self, ear: Point, source: Point, range: i32) -> Option<Acoustics> {
         let span = ear.distance_squared(source);
-        if span >= i64::from(range).pow(2) {
+        if span >= i64::from(range).pow(2) || !self.potentially_audible(source, ear) {
             return None;
         }
         let distance = span.isqrt() as i32;
-        let muffled = !self.clear(ear, source);
+        let muffled = !self.potentially_visible(ear, source) || !self.clear(ear, source);
         let range = if muffled { range / 2 } else { range };
         (distance < range).then_some(Acoustics {
             distance,

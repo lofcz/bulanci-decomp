@@ -1,3 +1,6 @@
+#[path = "../tools/map_builder/visibility.rs"]
+mod visibility;
+
 use blake2::{Blake2s256, Digest};
 use std::collections::BTreeMap;
 use std::env;
@@ -137,6 +140,8 @@ fn arena_id() -> [u8; 32] {
 
 fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    println!("cargo:rerun-if-changed=../tools/map_builder/visibility.rs");
+    visibility::compile(Path::new("../assets/arenas"), &output);
     fs::write(output.join("arena.id"), arena_id()).unwrap();
     fs::write(output.join("simulation.id"), simulation_id()).unwrap();
     let pack_path = Path::new("../assets.pack");
