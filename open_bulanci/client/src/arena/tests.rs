@@ -1,5 +1,42 @@
 use super::*;
 
+#[test]
+fn cursor_samples_one_position_per_draw_and_resets_on_deactivation() -> Result<()> {
+    use crate::asset::AssetServer;
+    use crate::generated::assets::menu::cursor::CURSOR_RETICLE;
+    use crate::gfx::Canvas;
+    use bulanci_core::assets::AssetFileSystem;
+    use std::sync::Arc;
+
+    let server = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+    let tracks = Cursor::load_tracks(&server)?;
+    let reticle = Texture::decode(&server.bytes(CURSOR_RETICLE))?;
+    let cursor = Cursor::default();
+    let mut canvas = Canvas::new();
+    for sample in 0..30 {
+        cursor.update(true, sample * 10, (100. + sample as f32, 80.), &tracks);
+    }
+    cursor.draw(&mut canvas, &tracks, &reticle);
+    assert_eq!(canvas.quads.len(), 5);
+    canvas.clear();
+    cursor.update(true, 300, (130., 80.), &tracks);
+    cursor.draw(&mut canvas, &tracks, &reticle);
+    assert_eq!(canvas.quads.len(), 6);
+    assert_eq!(canvas.quads[0].origin, [103., 80.]);
+    assert_eq!(canvas.quads[5].origin, [93., 43.]);
+
+    canvas.clear();
+    cursor.update(false, 310, (130., 80.), &tracks);
+    cursor.draw(&mut canvas, &tracks, &reticle);
+    assert!(canvas.quads.is_empty());
+    cursor.update(true, 320, (0., 0.), &tracks);
+    cursor.update(true, 1000, (0., 0.), &tracks);
+    cursor.draw(&mut canvas, &tracks, &reticle);
+    assert_eq!(canvas.quads.len(), 3);
+    assert_eq!(canvas.quads[2].origin, [-37., -37.]);
+    Ok(())
+}
+
 fn asset_directory() -> Result<std::path::PathBuf> {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()

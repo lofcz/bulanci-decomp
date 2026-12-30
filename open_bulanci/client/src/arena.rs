@@ -1,3 +1,4 @@
+mod cursor;
 mod hud;
 mod jpeg;
 mod playfield;
@@ -14,6 +15,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 
+pub use cursor::Cursor;
 pub use hud::Hud;
 pub use playfield::{draw, draw_loading};
 pub use sprite::player_color;
