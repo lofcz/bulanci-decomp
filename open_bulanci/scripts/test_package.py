@@ -119,8 +119,8 @@ class PackageTests(unittest.TestCase):
             source.mkdir()
             (source / "debug.pdb").write_bytes(b"debug")
             for platform, mode, names in [
-                ("unix", "bin", ("bulanci_client", "bulanci_server")),
-                ("windows", "bin", ("bulanci_client.exe", "bulanci_server.exe")),
+                ("unix", "bin", ("bulanci_client", "bulanci_server", "arena_pack")),
+                ("windows", "bin", ("bulanci_client.exe", "bulanci_server.exe", "arena_pack.exe")),
                 ("browser", "web", package.WEB_FILES),
             ]:
                 with self.subTest(names=names):

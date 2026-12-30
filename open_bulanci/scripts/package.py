@@ -139,8 +139,8 @@ def package_files(bin_dir, web_dir, macos=False):
     if bin_dir:
         suffix = ".exe" if not macos and (bin_dir / "bulanci_client.exe").is_file() else ""
         client = bin_dir / ("bulanci_client" + suffix)
-        server = bin_dir / ("bulanci_server" + suffix)
-        return [client, server] if server.is_file() else [client]
+        optional = (bin_dir / (name + suffix) for name in ("bulanci_server", "arena_pack"))
+        return [client, *(tool for tool in optional if tool.is_file())]
     return []
 
 
@@ -149,7 +149,7 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, required=True, help="Original bulanci.exe")
     parser.add_argument("--out-dir", type=Path, required=True)
     builds = parser.add_mutually_exclusive_group()
-    builds.add_argument("--bin-dir", type=Path, help="Directory containing the Rust client and optional server")
+    builds.add_argument("--bin-dir", type=Path, help="Directory containing the client, optional server and arena pack compiler")
     builds.add_argument("--macos-dir", type=Path, help="Build a macOS application from a native build directory")
     builds.add_argument("--web-dir", type=Path, help="Browser bundle produced by web/build_wasm.py")
     parser.add_argument("--zip", type=Path, help="Also write a ZIP containing the packaged files")
