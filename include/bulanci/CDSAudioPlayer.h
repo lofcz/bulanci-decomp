@@ -40,8 +40,8 @@ public:
 
     static void ApplyChannelVolumes(const int* levels, int count);
     static void StopAll();
-    static int ActiveCount() { return activePlayers.size; }
-    static CDSAudioPlayer* ActivePlayer(int index) { return activePlayers.Get<CDSAudioPlayer>(index); }
+    static int RegisteredCount() { return activePlayers.size; }
+    static CDSAudioPlayer* RegisteredPlayer(int index) { return activePlayers.Get<CDSAudioPlayer>(index); }
 
 private:
     void StartBuffer();
@@ -87,7 +87,7 @@ private:
     bool sourceOpen;
     bool notifyReceiver;
     bool registeredForRefills;
-    bool playing;
+    bool fallbackPlaying;
     volatile uchar active;
     volatile uchar refillPending;
     volatile uchar refilling;

@@ -85,7 +85,7 @@ class CGaming : public CDSView, public IDSUpdated {
     CGameView* firstSortedEntity;
     CDSView* firstForegroundEntity;
     uint musicId;
-    CDSReference<CDSAudioPlayer> musicPlayer, pauseAudio;
+    CDSReference<CDSAudioPlayer> musicPlayer, pauseMusicPlayer;
     CDSReference<IDSAudioSource> musicSource;
     CDSImage::RasterRef loadingImage;
     ushort pendingCloseCommand;

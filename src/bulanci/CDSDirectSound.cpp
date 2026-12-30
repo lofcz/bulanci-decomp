@@ -21,8 +21,8 @@ CDSObject* CDSDirectSound::GetOwner() {
 
 void CDSDirectSound::OnTimer(uint) {
     int refillRequests = 0;
-    for (int i = CDSAudioPlayer::ActiveCount(); i;) {
-        CDSAudioPlayer* player = CDSAudioPlayer::ActivePlayer(--i);
+    for (int i = CDSAudioPlayer::RegisteredCount(); i;) {
+        CDSAudioPlayer* player = CDSAudioPlayer::RegisteredPlayer(--i);
         if (player->OnPlaybackTick())
             ++refillRequests;
     }

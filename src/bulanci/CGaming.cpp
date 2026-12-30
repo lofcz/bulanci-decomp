@@ -671,8 +671,8 @@ void CGaming::RunPauseDialog() {
     }
     game->CollectPauseTimers(&entries);
     script->QueueActiveTimers(&entries);
-    for (int i = CDSAudioPlayer::ActiveCount(); i;) {
-        CDSAudioPlayer* player = CDSAudioPlayer::ActivePlayer(--i);
+    for (int i = CDSAudioPlayer::RegisteredCount(); i;) {
+        CDSAudioPlayer* player = CDSAudioPlayer::RegisteredPlayer(--i);
         if (player->IsActive())
             PauseEntry::Append(&entries, player);
     }
@@ -702,9 +702,9 @@ void CGaming::RunPauseDialog() {
     uint pausedAt = CDSApp::GetElapsedTime();
     CBulanci::GetApp()->cursor = CBulanci::GunCursor;
     RefreshInputChainCursor();
-    pauseAudio->Play(true);
+    pauseMusicPlayer->Play(true);
     pauseDialog->DoModal(0);
-    pauseAudio->Stop(true);
+    pauseMusicPlayer->Stop(true);
     CBulanci::GetApp()->cursor = CBulanci::HiddenCursor;
     RefreshInputChainCursor();
 
@@ -1149,8 +1149,8 @@ CGaming::CGaming(CGame* owner) {
         weaponCount = CWeapon::KindCount;
     IDSStorage* resources = dsApp->resources;
     pendingEndSounds = 0;
-    pauseAudio.Reset(GameSound::CreateResourcePlayer(
-        GameSound::MusicChannel, GameResource::PauseMusic, 0, 0, false));
+    pauseMusicPlayer.Reset(GameSound::CreateResourcePlayer(
+        GameSound::MusicChannel, GameResource::PauseMusic, DSBPAN_CENTER, NULL, false));
     GameSound::effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::EffectsBank));
     C_ASSERT(_countof(bulletFrameKeys) == ShotFrameCount);
     for (int i = 0; i < ShotFrameCount; ++i)

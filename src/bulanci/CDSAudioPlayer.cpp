@@ -14,7 +14,7 @@ DS_IMPLEMENT_CLASS(CDSAudioPlayer, CDSObject);
 DS_IMPLEMENT_INTERFACE(CDSAudioPlayer, IDSReferenced, referencedLink);
 
 inline void CDSAudioPlayer::StartBuffer() {
-    playing = true;
+    fallbackPlaying = true;
     if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->Play(0, 0, (streaming | looping) ? DSBPLAY_LOOPING : 0));
 }
@@ -47,14 +47,14 @@ void CDSAudioPlayer::SetPan(long pan) {
 void CDSAudioPlayer::ApplyChannelVolumes(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
     channelAttenuationInitialized = true;
-    for (int i = activePlayers.size; i;)
-        ActivePlayer(--i)->ApplyEffectiveVolume(false);
+    for (int i = RegisteredCount(); i;)
+        RegisteredPlayer(--i)->ApplyEffectiveVolume(false);
 }
 
 void CDSAudioPlayer::StopAll() {
-    for (int i = activePlayers.size; i;)
-        ActivePlayer(--i)->Stop(true);
-    while (activePlayers.size)
+    for (int i = RegisteredCount(); i;)
+        RegisteredPlayer(--i)->Stop(true);
+    while (RegisteredCount())
         dsApp->PumpTick();
 }
 
@@ -69,7 +69,7 @@ CDSAudioPlayer::CDSAudioPlayer() {
     refillPending = false;
     refilling = false;
     registeredForRefills = false;
-    playing = false;
+    fallbackPlaying = false;
     channel = 0;
     appliedVolume = DSBVOLUME_MAX;
     startTimeMs = 0;
@@ -115,7 +115,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
         if (bufferStart + playPosition >= sourceLength) {
             if (!looping) {
                 soundBuffer->Stop();
-                playing = false;
+                fallbackPlaying = false;
                 ended = true;
             }
             bufferStart -= sourceLength;
@@ -129,7 +129,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
             IDSAudioSource::Format::MillisecondsPerSecond);
         if (bufferStart > format.byteLength) {
             if (!looping) {
-                playing = false;
+                fallbackPlaying = false;
                 ended = true;
             }
             bufferStart -= format.byteLength;
@@ -168,12 +168,12 @@ bool CDSAudioPlayer::OnPlaybackTick() {
                 canRefill = true;
             }
         } else {
-            if (playing && !looping) {
+            if (fallbackPlaying && !looping) {
                 const uint durationMs = input->DurationMs();
                 if (CDSApp::GetElapsedTime() - startTimeMs > durationMs)
-                    playing = false;
+                    fallbackPlaying = false;
             }
-            if (!playing) {
+            if (!fallbackPlaying) {
                 complete = true;
             } else if (!refillPending && streaming) {
                 canRefill = true;
@@ -256,7 +256,7 @@ void CDSAudioPlayer::Stop(bool notify) {
         notifyReceiver = notify;
         if (buffer)
             buffer->Stop();
-        playing = false;
+        fallbackPlaying = false;
         while (active)
             OnPlaybackTick();
         stopTimeMs = CDSApp::GetElapsedTime();
