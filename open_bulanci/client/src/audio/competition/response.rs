@@ -113,3 +113,29 @@ impl Layer<'_> {
         value
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::{sample, Sample};
+    use super::*;
+
+    #[test]
+    fn debris_delays_use_elapsed_time_and_the_source_rate_of_both_channels() {
+        let sound = sample(Sample::Reload)
+            .texture(sample(Sample::PistolEmpty), 0.5, 6, 100)
+            .scatter(13, 21);
+        let source: Vec<u8> = [0i16, 20000, 0, 0]
+            .into_iter()
+            .flat_map(i16::to_le_bytes)
+            .collect();
+        let stereo = Pcm::new(&source, 2, 16, 8000).unwrap();
+        let layer = sound.response.mix((stereo, 0.5), 16000);
+        for (ms, expected) in [(6, 5000.), (13, 2700.), (21, 1550.)] {
+            let frame = ms * 16;
+            assert_eq!(layer.sample(frame - 1), 0.);
+            assert!((layer.sample(frame) - expected).abs() < 0.1);
+        }
+        assert_eq!(layer.sample(6 * 16 + 1), 2500.);
+        assert_eq!(layer.sample(layer.len()), 0.);
+    }
+}
