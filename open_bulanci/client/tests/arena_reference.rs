@@ -1,16 +1,21 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+mod support;
+
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_client::arena::{self, Hud, RetailAssets};
-use bulanci_client::font::{load_bitmap_font_from_bytes, BitmapFontProvider};
-use bulanci_client::gfx::{Canvas, HEIGHT, WIDTH};
-use bulanci_client::gpu::Renderer;
+use bulanci_client::asset::AssetServer;
+use bulanci_client::generated::assets::menu::cursor::CURSOR_RETICLE;
+use bulanci_client::gfx::{Texture, HEIGHT, WIDTH};
+use bulanci_core::assets::AssetFileSystem;
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::LevelRuntime;
 use bulanci_core::{BonusKind, FrameInputs, RoundRules, Weapon};
 use serde::Deserialize;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
+use support::Reference;
 
 const SCREEN: [u32; 4] = [0, 0, WIDTH, HEIGHT];
 
@@ -30,6 +35,7 @@ struct Event {
     tick: u32,
     seed: u32,
     code: u8,
+    cursor: Option<[i32; 2]>,
     gameplay: Option<Gameplay>,
     weapons: Weapons,
 }
@@ -55,40 +61,7 @@ struct Action {
     kind: Option<usize>,
 }
 
-struct Reference {
-    root: PathBuf,
-    assets: RetailAssets,
-    fonts: BitmapFontProvider,
-    gpu: Renderer,
-    canvas: Canvas,
-}
-
 impl Reference {
-    fn new() -> Result<Self> {
-        let client = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let root = client.ancestors().nth(2).unwrap();
-        let font = |name: &str| {
-            let path = client
-                .join("../assets/fonts/bitmap")
-                .join(format!("font_{name}"));
-            load_bitmap_font_from_bytes(
-                &fs::read(path.with_extension("png"))?,
-                &fs::read(path.with_extension("json"))?,
-            )
-        };
-        Ok(Self {
-            root: root.join("build"),
-            assets: RetailAssets::load(root)?,
-            fonts: BitmapFontProvider {
-                small: font("small")?,
-                medium: font("medium")?,
-                large: font("large")?,
-            },
-            gpu: futures_lite::future::block_on(Renderer::new(None))?,
-            canvas: Canvas::new(),
-        })
-    }
-
     fn check(&mut self, dir: &Path, frame: u32, regions: &[[u32; 4]]) -> Result<()> {
         let path = dir.join(format!("training-{frame:02}.raw"));
         let raw = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
@@ -182,8 +155,7 @@ fn training_weapons_and_blasts() -> Result<()> {
                         sim.give_weapon(0, *Weapon::ALL.get(kind).context("unknown weapon")?);
                     }
                 }
-                let expired = sim.tick_with_elapsed(&[Some(input)], options.interval);
-                runtime.tick(&mut level, &mut sim, &expired)?;
+                runtime.step(&mut level, &mut sim, &[Some(input)], options.interval)?;
             }
             arena::draw(
                 &mut capture.canvas,
@@ -283,6 +255,10 @@ fn player_panels_during_peer_pause_bonus_and_score_change() -> Result<()> {
     );
     let (_, level) = LevelRuntime::load(65856, seed, &mut sim)?;
     let hud = Hud::default();
+    let server = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+    let tracks = arena::Cursor::load_tracks(&server)?;
+    let reticle = Texture::decode(&server.bytes(CURSOR_RETICLE))?;
+    let cursor = arena::Cursor::default();
     let mut frames = 0;
     let mut paused_frames = 0;
     let mut last_stage = String::new();
@@ -290,6 +266,12 @@ fn player_panels_during_peer_pause_bonus_and_score_change() -> Result<()> {
     let portraits = [[18, 536, 68, 576], [155, 536, 205, 576]];
     let digits = [[71, 536, 102, 549], [208, 536, 239, 549]];
     let controls = [names, portraits, digits].concat();
+    let mut paused_controls = controls.clone();
+    paused_controls.extend([
+        [267, 492, 342, 567],
+        [0, 529, 267, 530],
+        [304, 567, 305, 600],
+    ]);
     for event in trace.into_iter().skip_while(|e| e.event != "world") {
         if event.event == "packet" {
             match event.code {
@@ -334,7 +316,11 @@ fn player_panels_during_peer_pause_bonus_and_score_change() -> Result<()> {
             &[0],
             &hud,
         );
-        capture.check(&dir, event.frame, &controls)?;
+        let [x, y] = event.cursor.context("missing cursor position")?;
+        cursor.update(paused, event.tick.into(), (x as f32, y as f32), &tracks);
+        cursor.draw(&mut capture.canvas, &tracks, &reticle);
+        let regions = if paused { &paused_controls } else { &controls };
+        capture.check(&dir, event.frame, regions)?;
         frames += 1;
     }
     assert_eq!((frames, paused_frames), (203, 14));
