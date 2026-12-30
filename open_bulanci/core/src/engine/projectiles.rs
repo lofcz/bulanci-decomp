@@ -1,4 +1,4 @@
-use super::{EngineSimulation, HitDispatch};
+use super::{movement::Collider, EngineSimulation, HitDispatch};
 use crate::{
     Bullet, Explosion, GameEvent, MapObstacle, Mine, Position, ShotKind, ShotSprite, DOWN, LEFT,
     NO_OWNER, RIGHT, UP,
@@ -333,12 +333,24 @@ impl EngineSimulation {
         Ok(())
     }
 
+    fn blast_target(&self, collider: Collider, rect: MapObstacle) -> Option<u8> {
+        let (slot, bounds) = match collider {
+            Collider::Scenery => return None,
+            Collider::Player(slot) => (slot, self.player(slot)?.hitbox_with(self.tunables)),
+            Collider::View { id, .. } => {
+                let view = self.state.script_obstacles.iter().find(|o| o.id == id)?;
+                (view.slot, view.bounds)
+            }
+        };
+        (slot != NO_OWNER && bounds.overlaps(rect)).then_some(slot)
+    }
+
     fn apply_blast<E>(&mut self, e: Explosion, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let area = e.bounds().expand(60);
         let mut candidates = self
             .scene_colliders(true)
             .filter(|(_, r, _)| area.overlaps(*r))
-            .map(|(slot, _, order)| (slot, order))
+            .map(|(collider, _, order)| (collider, order))
             .collect::<Vec<_>>();
         if candidates.is_empty() {
             return Ok(());
@@ -347,26 +359,27 @@ impl EngineSimulation {
         let center = Position::new((area.x1 + area.x2 - 4) / 2, (area.y1 + area.y2 - 4) / 2);
         let mut probe = |pos: Position, flags: u8| -> Result<bool, E> {
             let rect = pos.rect(4, 4);
-            let Some(index) = candidates.iter().rposition(|&(slot, _)| {
-                if slot == NO_OWNER {
-                    return false;
-                }
-                if let Some(player) = self.player(slot) {
-                    return player.hitbox_with(self.tunables).overlaps(rect);
-                }
-                self.state
-                    .script_obstacles
+            let Some((index, slot)) =
+                candidates
                     .iter()
-                    .any(|o| o.slot == slot && o.bounds.overlaps(rect))
-            }) else {
+                    .enumerate()
+                    .rev()
+                    .find_map(|(i, &(collider, _))| {
+                        self.blast_target(collider, rect).map(|slot| (i, slot))
+                    })
+            else {
                 return Ok(false);
             };
-            let (slot, _) = candidates[index];
             for attempt in 1..=4 {
                 self.hit(slot, e.owner_id, flags);
                 if !hits.dispatch(self)? {
                     candidates.remove(index);
                     return Ok(attempt == 4);
+                }
+            }
+            if matches!(candidates[index].0, Collider::View { .. }) {
+                if let Some(view) = self.state.script_obstacles.iter().find(|o| o.slot == slot) {
+                    candidates[index].0 = Collider::View { id: view.id, slot };
                 }
             }
             Ok(true)

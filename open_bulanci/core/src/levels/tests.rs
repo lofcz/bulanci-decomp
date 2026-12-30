@@ -706,6 +706,77 @@ fn view_order_tracks_insertion_reinsertion_and_movement_through_equal_depth() ->
 }
 
 #[test]
+fn blast_rays_follow_collected_views_when_an_earlier_hit_rebinds_their_slots() -> Result<()> {
+    let script = r#"
+        local function cover()
+            local wall = engine.create_obstacle(322, 198, 323, 202)
+            engine.bind_to_slot(engine.insert_view(wall), 21)
+        end
+        function Setup(slot)
+            engine.set_global(1, slot)
+            local trigger = engine.create_obstacle(298, 198, 302, 202)
+            engine.bind_to_slot(engine.insert_view(trigger), 20)
+            cover()
+        end
+        function Hit(victim)
+            if victim == 20 then
+                engine.remove_view(engine.get_slot(20), 1)
+                engine.bind_to_slot(engine.get_slot(21), engine.get_global(1))
+                cover()
+            end
+            engine.play_slot_sound(1, victim)
+        end
+    "#;
+    for (slot, expected) in [(22, &[20, 22, 22, 22, 22][..]), (255, &[20][..])] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 389, 200);
+        runtime.call(&mut state, &mut sim, "Setup", &[slot])?;
+        sim.explode(crate::Position::new(250, 158).rect(101, 84), 0);
+        runtime.step(&mut state, &mut sim, &[], 142)?;
+        let hits = state
+            .effects
+            .iter()
+            .filter_map(|effect| match effect {
+                LevelEffect::Sound { slot, .. } => Some(*slot),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(hits, expected);
+        assert_eq!(sim.player(1).unwrap().is_alive, slot == 22);
+        assert_eq!(sim.player(0).unwrap().kills, i32::from(slot != 22));
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
+fn each_blast_probe_reacquires_the_hit_slot_after_a_view_replaces_itself() -> Result<()> {
+    let script = r#"
+        function Cover()
+            local wall = engine.create_obstacle(270, 180, 330, 220)
+            engine.bind_to_slot(engine.insert_view(wall), 20)
+        end
+        function Hit(victim)
+            engine.remove_view(engine.get_slot(victim), 1)
+            Cover()
+            engine.play_slot_sound(1, victim)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    runtime.call(&mut state, &mut sim, "Cover", &[])?;
+    sim.explode(crate::Position::new(250, 158).rect(101, 84), 0);
+    runtime.step(&mut state, &mut sim, &[], 142)?;
+    assert_eq!(state.effects.len(), 9 * 4);
+    assert_eq!(state.views.len(), 1);
+    state.validate()?;
+    Ok(())
+}
+
+#[test]
 fn nested_muzzle_hits_finish_before_the_next_script_instruction() -> Result<()> {
     let script = r#"
         function Setup()

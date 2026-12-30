@@ -7,6 +7,22 @@ use crate::{
 const PORTAL_WIDTH: i32 = 78;
 const PORTAL_HEIGHT: i32 = 61;
 
+#[derive(Clone, Copy)]
+pub(super) enum Collider {
+    Scenery,
+    Player(u8),
+    View { id: u32, slot: u8 },
+}
+
+impl Collider {
+    fn slot(self) -> u8 {
+        match self {
+            Self::Scenery => NO_OWNER,
+            Self::Player(slot) | Self::View { slot, .. } => slot,
+        }
+    }
+}
+
 impl Teleport {
     pub fn draw_order(&self, top: i32, height: i32, destination: bool) -> (i32, i64) {
         const DEPTH_OFFSET: i32 = -11;
@@ -23,19 +39,28 @@ impl EngineSimulation {
     pub(super) fn scene_colliders(
         &self,
         shots: bool,
-    ) -> impl Iterator<Item = (u8, MapObstacle, SceneOrder)> + '_ {
+    ) -> impl Iterator<Item = (Collider, MapObstacle, SceneOrder)> + '_ {
         let t = self.tunables;
         let walls = self
             .state
             .obstacles
             .iter()
-            .map(|&r| (NO_OWNER, r, (0, 0, 0)));
+            .map(|&r| (Collider::Scenery, r, (0, 0, 0)));
         let views = self
             .state
             .script_obstacles
             .iter()
             .filter(move |o| !shots || !o.fire_through)
-            .map(|o| (o.slot, o.bounds, o.order));
+            .map(|o| {
+                (
+                    Collider::View {
+                        id: o.id,
+                        slot: o.slot,
+                    },
+                    o.bounds,
+                    o.order,
+                )
+            });
         let players = self
             .state
             .players
@@ -43,11 +68,15 @@ impl EngineSimulation {
             .filter(|p| p.is_alive)
             .map(move |p| {
                 let bounds = p.hitbox_with(t);
-                (p.id, bounds, (1, bounds.y2, p.depth_order))
+                (
+                    Collider::Player(p.id),
+                    bounds,
+                    (1, bounds.y2, p.depth_order),
+                )
             });
         let deaths = self.state.deaths.iter().filter_map(|d| {
             let bounds = d.collision?;
-            Some((NO_OWNER, bounds, (1, bounds.y2, d.depth_order)))
+            Some((Collider::Scenery, bounds, (1, bounds.y2, d.depth_order)))
         });
         let portals = self
             .state
@@ -58,7 +87,7 @@ impl EngineSimulation {
                 let bounds = p.destination.rect(t.player_w, t.player_h);
                 let top = bounds.y1 - (PORTAL_HEIGHT - t.player_h) / 2;
                 let (depth, order) = p.draw_order(top, PORTAL_HEIGHT, true);
-                (NO_OWNER, bounds, (1, depth, order))
+                (Collider::Scenery, bounds, (1, depth, order))
             });
         walls
             .chain(views)
@@ -69,7 +98,7 @@ impl EngineSimulation {
 
     pub(super) fn colliders(&self, shots: bool) -> impl Iterator<Item = (u8, MapObstacle)> + '_ {
         self.scene_colliders(shots)
-            .map(|(slot, bounds, _)| (slot, bounds))
+            .map(|(collider, bounds, _)| (collider.slot(), bounds))
     }
 
     pub(super) fn first_collision(
@@ -83,7 +112,7 @@ impl EngineSimulation {
                 proposed.overlaps(*bounds) && previous.is_none_or(|old| !old.overlaps(*bounds))
             })
             .min_by_key(|&(_, _, order)| order)
-            .map(|(slot, bounds, _)| (slot, bounds))
+            .map(|(collider, bounds, _)| (collider.slot(), bounds))
     }
 
     pub(super) fn safe_position(&mut self, w: i32, h: i32) -> Option<Position> {
