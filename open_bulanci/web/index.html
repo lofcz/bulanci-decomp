@@ -44,7 +44,8 @@ footer button:hover { background:#ffdf8a; }
 #keyboard { display:none; position:absolute; right:8px; top:8px; }
 @media (any-pointer:coarse) {
     #typing[inputmode]:not(:focus) + #keyboard { display:block; }
-    #stage:has(#typing:focus) + #controls { display:none; }
+    #stage:is(:has(#typing:focus), .edit-gesture) { margin-bottom:auto; }
+    #stage:is(:has(#typing:focus), .edit-gesture) + #controls { display:none; }
 }
 #canvas { display:block; margin-inline:auto; width:calc(800px * var(--zoom,1)) !important; height:auto !important; aspect-ratio:4/3; touch-action:none; image-rendering:pixelated; cursor:none; outline:none; }
 #stage.fit #canvas { width:clamp(1px,calc((var(--view-height,100dvh) - var(--controls-height,0px)) * 4/3),100%) !important; }
@@ -228,7 +229,9 @@ el('canvas').oncontextmenu = event => event.preventDefault()
 const game = el('game')
 const stage = el('stage')
 const controls = el('controls')
+let editPointer = null
 function fitViewport() {
+    if (editPointer !== null) return
     const view = window.visualViewport
     game.style.setProperty('--view-height', Math.floor(view?.height ?? innerHeight) + 'px')
     game.style.setProperty('--view-top', (view?.offsetTop ?? 0) + 'px')
@@ -246,6 +249,20 @@ new ResizeObserver(() => {
     })
 }).observe(controls)
 const typing = el('typing')
+el('canvas').addEventListener('pointerdown', event => {
+    if (document.activeElement !== typing || !event.isPrimary) return
+    editPointer = event.pointerId
+    stage.classList.add('edit-gesture')
+}, true)
+function endEditGesture(event) {
+    if (editPointer === null || (event.type !== 'blur' && event.pointerId !== editPointer)) return
+    editPointer = null
+    stage.classList.remove('edit-gesture')
+    fitViewport()
+}
+window.addEventListener('pointerup', endEditGesture)
+window.addEventListener('pointercancel', endEditGesture)
+window.addEventListener('blur', endEditGesture)
 const marker = '\u200b'
 el('keyboard').onclick = () => typing.focus({preventScroll:true})
 typing.onfocus = () => {
