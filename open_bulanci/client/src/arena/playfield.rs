@@ -180,6 +180,7 @@ pub fn draw(
     level: &LevelState,
     elapsed_ms: u32,
     locals: &[u8],
+    hud: &hud::Hud,
 ) {
     let mut scene = Playfield {
         assets,
@@ -245,7 +246,7 @@ pub fn draw(
         }
     }
     scene.paint(canvas);
-    hud::draw(canvas, assets, fonts, world);
+    hud::draw(canvas, assets, fonts, world, elapsed_ms, hud);
 }
 
 #[cfg(test)]

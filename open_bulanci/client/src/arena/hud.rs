@@ -2,6 +2,7 @@ use super::RetailAssets;
 use crate::font::{utf32_to_cp1250, BitmapFont, BitmapFontProvider};
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT};
 use bulanci_core::{Player, RoundMode, Weapon, WorldState};
+use std::cell::{Cell, OnceCell};
 
 const PANEL: u32 = 0x10075;
 const PORTRAIT_FRAME: u32 = 0x10080;
@@ -16,6 +17,79 @@ const RELOAD_BAR: u32 = 0x1007c;
 const BUTTON_FONT: u32 = 0x100ae;
 const LABEL_OPACITY: u8 = 0x90;
 const PANEL_LEFT: [i32; 4] = [12, 149, 556, 693];
+
+#[derive(Default)]
+pub struct Hud {
+    scores: [Cell<Option<Counter>>; PANEL_LEFT.len()],
+    negative_digits: OnceCell<Texture>,
+}
+
+#[derive(Clone, Copy)]
+struct Counter {
+    value: i32,
+    offsets: [u32; 3],
+    increasing: bool,
+    negative: bool,
+    scrolling: bool,
+    last_step: u32,
+}
+
+impl Counter {
+    const INTERVAL_MS: u32 = 100;
+
+    fn positions(value: i32, height: u32) -> [u32; 3] {
+        [100, 10, 1].map(|place| value.unsigned_abs() / place % 10 * height)
+    }
+
+    fn new(value: i32, now: u32, height: u32) -> Self {
+        Self {
+            value,
+            offsets: Self::positions(value, height),
+            increasing: true,
+            negative: value < 0,
+            scrolling: false,
+            last_step: now,
+        }
+    }
+
+    fn update(&mut self, value: i32, now: u32, height: u32, strip: u32) {
+        if now < self.last_step {
+            *self = Self::new(value, now, height);
+            return;
+        }
+        let steps = (now - self.last_step) / Self::INTERVAL_MS;
+        let target = Self::positions(self.value, height);
+        if steps > 0 && self.scrolling {
+            self.scrolling = false;
+            for (offset, end) in self.offsets.iter_mut().zip(target) {
+                let distance = if self.increasing {
+                    (end + strip - *offset) % strip
+                } else {
+                    (*offset + strip - end) % strip
+                };
+                let delta = steps.min(distance);
+                self.scrolling |= distance >= steps;
+                *offset = (*offset
+                    + if self.increasing {
+                        delta
+                    } else {
+                        strip - delta
+                    })
+                    % strip;
+            }
+            self.last_step += steps * Self::INTERVAL_MS;
+            self.negative = self.value < 0;
+        }
+        if self.value != value {
+            if !self.scrolling && self.offsets != Self::positions(value, height) {
+                self.scrolling = true;
+                self.last_step = now;
+            }
+            self.increasing = value.unsigned_abs() > self.value.unsigned_abs();
+            self.value = value;
+        }
+    }
+}
 
 pub(super) fn blit(canvas: &mut Canvas, texture: &Texture, x: i32, y: i32) {
     let dst = Rect::new(
@@ -75,22 +149,52 @@ fn ammo(canvas: &mut Canvas, assets: &RetailAssets, player: &Player, x: i32, y: 
     }
 }
 
-fn score(canvas: &mut Canvas, assets: &RetailAssets, value: i32, x: i32, y: i32) {
+fn score(
+    canvas: &mut Canvas,
+    assets: &RetailAssets,
+    hud: &Hud,
+    player: &Player,
+    now: u32,
+    x: i32,
+    y: i32,
+) {
     let Some(strip) = assets.texture(DIGITS, 0) else {
         return;
     };
     let Some(frame) = assets.texture(DIGIT_FRAME, 0) else {
         return;
     };
+    if frame.height() * 10 > strip.height() {
+        return;
+    }
+    let tracker = &hud.scores[player.id as usize];
+    let mut counter = tracker
+        .get()
+        .unwrap_or_else(|| Counter::new(player.score, now, frame.height()));
+    counter.update(player.score, now, frame.height(), strip.height());
+    tracker.set(Some(counter));
+    let strip = if counter.negative {
+        hud.negative_digits.get_or_init(|| {
+            let mut pixels = strip.0.rgba.clone();
+            for rgba in pixels.chunks_exact_mut(4) {
+                let red = i32::from(rgba[0] & 248);
+                rgba[0] = (255 + (red - 255) * (255 - 175) / 255) as u8;
+            }
+            Texture::from_rgba(strip.width(), strip.height(), pixels).unwrap()
+        })
+    } else {
+        &strip
+    };
     let w = frame.width() as i32;
-    let h = frame.height() as i32;
+    let h = frame.height();
     let mut left = x;
-    for divisor in [100, 10, 1] {
-        let digit = value.unsigned_abs() / divisor % 10;
-        let src = Rect::new(0., (digit as i32 * h) as f32, w as f32, h as f32);
-        section(canvas, &strip, src, left, y);
-        if value < 0 {
-            canvas.draw_rectangle(left, y, w, h, Color::new(255, 0, 0, 175));
+    for offset in counter.offsets {
+        let rows = h.min(strip.height() - offset);
+        let src = Rect::new(0., offset as f32, w as f32, rows as f32);
+        section(canvas, strip, src, left, y);
+        if rows < h {
+            let src = Rect::new(0., 0., w as f32, (h - rows) as f32);
+            section(canvas, strip, src, left, y + rows as i32);
         }
         blit(canvas, &frame, left, y);
         left += w + 2;
@@ -212,6 +316,8 @@ pub(super) fn draw(
     assets: &RetailAssets,
     fonts: &BitmapFontProvider,
     world: &WorldState,
+    now: u32,
+    hud: &Hud,
 ) {
     let Some(panel) = assets.texture(PANEL, 0) else {
         return;
@@ -251,7 +357,45 @@ pub(super) fn draw(
         if let Some(weapon) = assets.texture(weapon_icons(player.weapon).0, 0) {
             blit(canvas, &weapon, right, bottom - weapon.height() as i32);
         }
-        score(canvas, assets, player.score, right, top);
+        score(canvas, assets, hud, player, now, right, top);
     }
     timer(canvas, assets, fonts, world, y);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn score_scrolls_one_row_per_timer_and_wraps_the_strip() {
+        let mut counter = Counter::new(9, 0, 13);
+        counter.update(10, 125, 13, 130);
+        counter.update(10, 224, 13, 130);
+        assert_eq!(counter.offsets, [0, 0, 117]);
+        counter.update(10, 225, 13, 130);
+        assert_eq!(counter.offsets, [0, 1, 118]);
+        counter.update(10, 1425, 13, 130);
+        assert_eq!(counter.offsets, [0, 13, 0]);
+        counter.update(9, 1600, 13, 130);
+        counter.update(9, 1700, 13, 130);
+        assert_eq!(counter.offsets, [0, 12, 129]);
+        counter.update(9, 3000, 13, 130);
+        assert_eq!(counter.offsets, [0, 0, 117]);
+        assert!(!counter.scrolling);
+    }
+
+    #[test]
+    fn score_change_keeps_active_timer_and_rewind_restores_current_value() {
+        let mut counter = Counter::new(0, 0, 13);
+        counter.update(-1, 10, 13, 130);
+        assert!(!counter.negative);
+        counter.update(-1, 110, 13, 130);
+        assert!(counter.negative);
+        counter.update(-2, 190, 13, 130);
+        counter.update(-2, 210, 13, 130);
+        assert_eq!(counter.offsets, [0, 0, 2]);
+        counter.update(1008, 0, 13, 130);
+        assert_eq!(counter.offsets, [0, 0, 104]);
+        assert!(!counter.negative);
+    }
 }
