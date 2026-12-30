@@ -295,6 +295,25 @@ fn discovery_selection_is_stable_and_internet_requires_a_room() {
 }
 
 #[test]
+fn history_tab_stops_are_distinct_even_with_shared_destinations() {
+    let mut menu = menus();
+    menu.open("history");
+    press(&mut menu, KeyCode::Home);
+    press(&mut menu, KeyCode::ArrowRight);
+    assert_eq!(menu.settings.history_page, 1);
+    for _ in 0..5 {
+        press(&mut menu, KeyCode::Tab);
+    }
+    press(&mut menu, KeyCode::Enter);
+    assert!(!menu.active());
+    menu.open("history");
+    press(&mut menu, KeyCode::Home);
+    press(&mut menu, KeyCode::Tab);
+    press(&mut menu, KeyCode::Enter);
+    assert_eq!(menu.settings.history_page, 1);
+}
+
+#[test]
 fn history_settings_and_pause_restore_the_parent_screen() {
     let mut menu = menus();
     menu.open("history");

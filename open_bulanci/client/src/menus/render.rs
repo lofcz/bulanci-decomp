@@ -1,5 +1,5 @@
 use super::history::Item;
-use super::layout::{Control, Field, Target, ACTIONS};
+use super::layout::{Control, Field, PageButton, Target, ACTIONS};
 use super::{Lobby, Menus, Mode, Network, Page};
 use crate::arena::{player_color, RetailAssets};
 use crate::font::BitmapFontProvider;
@@ -168,6 +168,8 @@ impl Menus {
             h,
             label,
         } = control;
+        let enabled = self.enabled(target);
+        let active = enabled && active;
         let hovered = active && control.contains(self.cursor);
         let hot = hovered || (active && self.focus == Some(target));
         let pressed = hovered && self.press == Some(target);
@@ -342,12 +344,12 @@ impl Menus {
                     p.center(x + w / 2, y + 2, if up { "^" } else { "v" }, 14, ink);
                 }
             }
-            Target::History(_) => {
-                let (id, text) = match x {
-                    270 => (0x10038, "<<"),
-                    287 => (0x1003b, "<"),
-                    303 => (0x1003e, ">"),
-                    _ => (0x10041, ">>"),
+            Target::History(button) => {
+                let (id, text) = match button {
+                    PageButton::First => (0x10038, "<<"),
+                    PageButton::Previous => (0x1003b, "<"),
+                    PageButton::Next => (0x1003e, ">"),
+                    PageButton::Last => (0x10041, ">>"),
                 };
                 let frame = if pressed {
                     id + 1
@@ -356,8 +358,8 @@ impl Menus {
                 } else {
                     id
                 };
-                if !p.resource(frame, x, y, 255) {
-                    p.label(x, y + 5, text, 14, ink);
+                if !p.resource(frame, x, y, if enabled { 255 } else { 128 }) {
+                    p.label(x, y + 5, text, 14, if enabled { ink } else { DIM });
                 }
             }
             _ => {

@@ -493,7 +493,12 @@ impl Menus {
             Target::Step(dir) => self.step_list(dir),
             Target::Fullscreen => self.settings.fullscreen = !self.settings.fullscreen,
             Target::Music | Target::Effects => {}
-            Target::History(index) => self.settings.history_page = index,
+            Target::History(button) => {
+                self.settings.history_page = self.destination(button);
+                if !self.enabled(target) {
+                    self.focus = None;
+                }
+            }
             Target::DefaultKeys => {
                 let count = self.lobby()?.local;
                 let Page::Keys(slot) = self.page()? else {
@@ -612,7 +617,8 @@ impl Menus {
             }
             return self.back();
         }
-        let controls = self.controls(page);
+        let mut controls = self.controls(page);
+        controls.retain(|c| self.enabled(c.target));
         let hit = controls.iter().find(|c| c.contains(self.cursor));
         if input.left_pressed || input.left_released || self.press.is_some() {
             return self.pointer(input, hit);
@@ -668,15 +674,22 @@ impl Menus {
         let forward = key(ArrowRight) || key(ArrowDown) || input.wheel < 0.;
         let direction = forward as isize - backward as isize;
         if page == Page::History {
-            let index = &mut self.settings.history_page;
-            let last = self.history.len() - 1;
-            *index = if key(Home) {
-                0
+            use layout::PageButton;
+            let button = if key(Home) {
+                Some(PageButton::First)
             } else if key(End) {
-                last
+                Some(PageButton::Last)
+            } else if direction < 0 {
+                Some(PageButton::Previous)
+            } else if direction > 0 {
+                Some(PageButton::Next)
             } else {
-                index.saturating_add_signed(direction).min(last)
+                None
             };
+            if let Some(button) = button {
+                self.focus = None;
+                return self.activate(Target::History(button));
+            }
         } else if direction != 0 {
             match (page, self.focus) {
                 (Page::Settings, Some(target @ (Target::Music | Target::Effects)))

@@ -45,6 +45,14 @@ impl Field {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum PageButton {
+    First,
+    Previous,
+    Next,
+    Last,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Target {
     Start,
     Back,
@@ -63,7 +71,7 @@ pub(super) enum Target {
     Music,
     Effects,
     Fullscreen,
-    History(usize),
+    History(PageButton),
     Save,
     Resume,
     Restart,
@@ -107,6 +115,24 @@ impl Control {
 }
 
 impl Menus {
+    pub(super) fn destination(&self, button: PageButton) -> usize {
+        let current = self.settings.history_page;
+        let last = self.history.len() - 1;
+        match button {
+            PageButton::First => 0,
+            PageButton::Previous => current.saturating_sub(1),
+            PageButton::Next => (current + 1).min(last),
+            PageButton::Last => last,
+        }
+    }
+
+    pub(super) fn enabled(&self, target: Target) -> bool {
+        match target {
+            Target::History(button) => self.destination(button) != self.settings.history_page,
+            _ => true,
+        }
+    }
+
     pub(super) fn controls(&self, page: Page) -> Vec<Control> {
         use Control as C;
         use Target::*;
@@ -167,16 +193,10 @@ impl Menus {
             }
             Page::Replay => controls.push(C::button(Back, 359, 339, "Zpět")),
             Page::History => {
-                let page = self.settings.history_page;
-                let last = self.history.len() - 1;
-                if page > 0 {
-                    controls.push(C::new(History(0), 270, 516, 16, 23));
-                    controls.push(C::new(History(page - 1), 287, 516, 15, 23));
-                }
-                if page < last {
-                    controls.push(C::new(History(page + 1), 303, 516, 18, 23));
-                    controls.push(C::new(History(last), 322, 516, 17, 23));
-                }
+                controls.push(C::new(History(PageButton::First), 270, 516, 16, 23));
+                controls.push(C::new(History(PageButton::Previous), 287, 516, 15, 23));
+                controls.push(C::new(History(PageButton::Next), 303, 516, 18, 23));
+                controls.push(C::new(History(PageButton::Last), 322, 516, 17, 23));
                 controls.push(C::button(Back, 652, 516, "Zpět"));
             }
         }
