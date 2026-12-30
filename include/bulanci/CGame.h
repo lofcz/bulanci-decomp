@@ -35,15 +35,12 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         NetworkTimer, SessionListTimer, CountdownTimer, ImmediateTimer,
         RoundTimer, MinuteTimer, BonusKeyTimer, KeyboardTimer, TimerCount
     };
-    enum { FirstLevelResource = 100000, WeaponModeVersion = 11 };
+    enum { FirstLevelResource = 100000 };
 
 #pragma pack(push, 1)
-    struct Player {
+    struct Player : CBulanciConfigStore::Binding {
         enum { NotEliminated = GameSlot::PlayerCount };
 
-        uchar color;
-        uchar profile;
-        CDsString name;
         GamePeer* peer;
         uint kills;
         uint killsByVictim[GameSlot::PlayerCount];
@@ -56,9 +53,9 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
 
     SessionState sessionState;
     CBulanciConfigStore config;
-    CLevelGuidList levelGuids;
+    CLevelGuidList sharedLevelGuids;
     CDsString levelGuid;
-    CBulanciConfigStore::Level* selectedLevel;
+    CBulanciConfigStore::Level* cachedLevel;
     uint seed;
     uchar playerCount;
     uchar joinedPlayers;
@@ -153,8 +150,8 @@ public:
     CBulanciConfigStore& Settings() { return config; }
     const CBulanciConfigStore::RoundSettings& GetRoundSettings() const { return round; }
     const CDsString& LevelGuid() const { return levelGuid; }
-    int LevelCount() const { return levelGuids.count; }
-    CBulanciConfigStore::Level* GetLevel(int index) { return FindLevelByGuid(levelGuids.entries[index]); }
+    int LevelCount() const { return sharedLevelGuids.count; }
+    CBulanciConfigStore::Level* GetLevel(int index) { return FindLevelByGuid(sharedLevelGuids.entries[index]); }
     CBulanciConfigStore::LobbyOptions* LobbySettings() { return &config.lobby; }
     CBulanciConfigStore::GameType GetModeAndScoreLimit(uint& limit) const;
     void SetPlayerDeathCount(uchar slot, int deaths);

@@ -10,6 +10,7 @@
 
 #pragma pack(push, 1)
 struct GamePeer {
+    enum { CompatibilityVersion = 180, FirstWeaponModeVersion = 11 };
     enum State : uchar { InLobby, LoadingLevel, LevelReady };
     DPID playerId;
     uchar version;
@@ -63,8 +64,12 @@ struct CBulanciConfigStore : GamePeer {
 
     Binding bindings[BindingCount];
     LobbyOptions lobby;
+
+private:
     CDynPtrArray levels;
-    CDsString levelGuid;
+
+public:
+    CDsString lastLevelGuid;
     int audioBalance;
 
 private:
@@ -80,7 +85,6 @@ private:
     bool loaded;
     CDynPtrArray profiles;
 
-    enum { CurrentVersion = 180 };
     enum DefaultProfile { ArrowKeys, ESDFKeys, IJKLKeys, NumpadKeys, DefaultProfileCount };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
     enum { CzechLanguage = 1 };
@@ -106,6 +110,7 @@ public:
     CBulanciConfigStore();
     ~CBulanciConfigStore();
     void BuildLevelResourceTable();
+    int LevelCount() const { return levels.size; }
     Level* LevelAt(uint index) const { return static_cast<Level*>(levels[index]); }
     ControlProfile* ProfileAt(uint index) const { return static_cast<ControlProfile*>(profiles[index]); }
 };

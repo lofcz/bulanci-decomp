@@ -391,12 +391,12 @@ void CGame::LoadLocalPlayerBindings() {
     } else {
         round = config.round;
     }
-    selectedLevel = 0;
+    cachedLevel = 0;
 #if BULANCI_RELEASE >= 182
-    levelGuid = config.levelGuid;
+    levelGuid = config.lastLevelGuid;
 #endif
-    if (!levelGuid.Length() && levelGuids.count > 0)
-        levelGuid = levelGuids.entries[0];
+    if (!levelGuid.Length() && sharedLevelGuids.count > 0)
+        levelGuid = sharedLevelGuids.entries[0];
     for (int i = 0; i < peerCount; ++i)
         peers[i].state = GamePeer::InLobby;
 }
@@ -437,7 +437,7 @@ inline void CGame::BroadcastPacket(const Message& packet) {
 
 void CGame::OpenNetworkSession() {
     try {
-        selectedLevel = 0;
+        cachedLevel = 0;
         wchar_t computer[ComputerNameCapacity];
         DWORD length = ComputerNameCapacity;
         if (!GetComputerNameW(computer, &length))
@@ -459,11 +459,11 @@ void CGame::OpenNetworkSession() {
         if (config.lobby.sessionMode == CBulanciConfigStore::CreateGame) {
             playerCount = config.lobby.playerCountIndex + 1;
             config.firstLocalPlayer = 0;
-            levelGuids.Clear();
-            int count = config.levels.size;
+            sharedLevelGuids.Clear();
+            int count = config.LevelCount();
             for (int i = 0; i < count; ++i) {
                 CBulanciConfigStore::Level* entry = config.LevelAt(i);
-                levelGuids.Add(entry->guid, 0, true);
+                sharedLevelGuids.Add(entry->guid, 0, true);
             }
             InitPeerFromConfig(0);
             ++peerCount;
@@ -517,9 +517,9 @@ void CGame::OpenNetworkSession() {
             message->header.type = NetJoin;
             message->header.localPlayerCount = config.localPlayerCount;
             message->header.version = config.version;
-            message->header.levelCount = config.levels.size;
+            message->header.levelCount = config.LevelCount();
             char* destination = message->levelGuids;
-            for (int i = config.levels.size; i--;) {
+            for (int i = config.LevelCount(); i--;) {
                 CBulanciConfigStore::Level* entry = config.LevelAt(i);
                 memcpy(destination, CDsShortNarrowConversion(entry->guid.c_str()).text, LevelGuidLength);
                 destination += LevelGuidLength;
@@ -670,13 +670,13 @@ void CGame::NotifySelectedLevel(IDSEventHandler* except, bool send) {
 void CGame::SetSelectedLevel(CDsString guid, IDSEventHandler* except) {
     if (levelGuid.Compare(guid)) {
         levelGuid = guid;
-        selectedLevel = 0;
+        cachedLevel = 0;
         NotifySelectedLevel(except, true);
     }
 }
 
 CBulanciConfigStore::Level* CGame::FindLevelByGuid(CDsString guid) {
-    for (int i = config.levels.size; i;) {
+    for (int i = config.LevelCount(); i;) {
         CBulanciConfigStore::Level* entry = config.LevelAt(--i);
         if (!entry->guid.Compare(guid))
             return entry;
@@ -686,9 +686,9 @@ CBulanciConfigStore::Level* CGame::FindLevelByGuid(CDsString guid) {
 
 CDSObject* CGame::GetResource(uint id) {
     if (id >= FirstLevelResource) {
-        if (!selectedLevel)
-            selectedLevel = FindLevelByGuid(levelGuid);
-        return selectedLevel->storage->GetResource(id, 0);
+        if (!cachedLevel)
+            cachedLevel = FindLevelByGuid(levelGuid);
+        return cachedLevel->storage->GetResource(id, 0);
     }
     return dsApp->resources->GetResource(id, 0);
 }
@@ -736,7 +736,7 @@ CGame::CGame() {
     network = 0;
     modalChild = 0;
     keyboard = 0;
-    selectedLevel = 0;
+    cachedLevel = 0;
     ResetForLobby();
     const uint flags = EventSlot::PausedPeriodic;
     RegisterEventSlot(KeyboardTimer, PollIntervalMs, flags);
@@ -875,7 +875,7 @@ void CGame::PrepareLobbySlots() {
     if (playerCount == 1)
         round.weaponMode = CBulanciConfigStore::AllWeapons;
     for (uchar i = peerCount; i != 0;) {
-        if (GetPeerVersion(--i) < WeaponModeVersion) {
+        if (GetPeerVersion(--i) < GamePeer::FirstWeaponModeVersion) {
             config.supportsWeaponMode = false;
             return;
         }
@@ -1015,10 +1015,10 @@ CGame::~CGame() {
 }
 
 void CGame::RebuildLevelList(const CDsString* guids, int count) {
-    levelGuids.Clear();
+    sharedLevelGuids.Clear();
     for (int i = 0; i < count; ++i)
-        levelGuids.Add(guids[i], 0, true);
-    selectedLevel = 0;
+        sharedLevelGuids.Add(guids[i], 0, true);
+    cachedLevel = 0;
 }
 
 void CGame::BeginMessageBuffering() {
@@ -1094,9 +1094,9 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             while (remaining--) {
                 LevelGuidText guidText(source);
                 CDsString guid(CDsShortWideConversion(guidText.text));
-                const int available = levelGuids.count;
+                const int available = sharedLevelGuids.count;
                 for (int i = 0; i < available; ++i) {
-                    const CDsString& candidate = levelGuids.entries[i];
+                    const CDsString& candidate = sharedLevelGuids.entries[i];
                     if (!candidate.Compare(guid)) {
                         sharedGuids[count++] = guid;
                         break;
@@ -1222,7 +1222,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetLevel: {
         const LevelMessage& selected = incoming.level;
         levelGuid.Assign(CDsShortWideConversion(selected.guid));
-        selectedLevel = 0;
+        cachedLevel = 0;
         NotifySelectedLevel(0, false);
         break;
     }
@@ -1495,7 +1495,7 @@ ushort CGame::DoModalChild(CDSView* child, bool processNetwork) {
 
 void CGame::StartGame() {
     try {
-        selectedLevel = 0;
+        cachedLevel = 0;
         bonusKeyCount = 0;
         int binding = FirstBindingIndex();
         int first = config.firstLocalPlayer;
@@ -1508,7 +1508,7 @@ void CGame::StartGame() {
             config.round.weaponMode = round.weaponMode;
         config.round.scoreLimits[round.gameType] = round.scoreLimits[round.gameType];
         config.round.gameType = round.gameType;
-        config.levelGuid = levelGuid;
+        config.lastLevelGuid = levelGuid;
         for (int i = peerCount; i--;)
             peers[i].roundProgress = 0;
         for (int i = playerCount; i--;) {
@@ -1675,7 +1675,7 @@ void CGame::ResetForLobby() {
     receiveBuffer.clear();
     roundActive = false;
     config.supportsWeaponMode = true;
-    selectedLevel = 0;
+    cachedLevel = 0;
     ClearSchedulerChildren();
     TeardownNetworkSession();
 }

@@ -52,7 +52,7 @@ CBulanciConfigStore::~CBulanciConfigStore() {
 
 void CBulanciConfigStore::InstallFactoryDefaults() {
     ClearProfiles();
-    version = CurrentVersion;
+    version = CompatibilityVersion;
     for (int i = 0; i < DefaultProfileCount; ++i) {
         ControlProfile* profile = new ControlProfile;
         for (int action = 0; action < ActionCount; ++action)
@@ -77,7 +77,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
     round.scoreLimits[TimeLimit] = 3 * 60;
     round.scoreLimits[DeathLimit] = 30;
 
-    levelGuid.Assign(defaultLevelGuid);
+    lastLevelGuid.Assign(defaultLevelGuid);
     audioBalance = 0;
     passThroughSetting = 0;
     historyPage = 0;
@@ -91,7 +91,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         key.ReadBinary(configValueName, &memory);
         CDSGZipStream gzip(&memory, false);
         gzip.ReadBytes(&version, sizeof(version));
-        if (version != CurrentVersion)
+        if (version != CompatibilityVersion)
             CDSSimpleException::Throw(CDSException::InvalidFormat, GameText::InvalidFileFormat);
 
         uchar profileCount;
@@ -117,10 +117,10 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
         gzip.ReadBytes(&passThroughSetting, sizeof(passThroughSetting));
         gzip.ReadBytes(&historyPage, sizeof(historyPage));
-        levelGuid.ReadNarrow(&gzip);
+        lastLevelGuid.ReadNarrow(&gzip);
         loaded = true;
         levelScores.Deserialize(&gzip);
-        version = CurrentVersion;
+        version = CompatibilityVersion;
         supportsWeaponMode = true;
     } catch (CDSException* error) {
         error->ReleaseObject();
@@ -152,7 +152,7 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
         gzip.WriteBytes(&passThroughSetting, sizeof(passThroughSetting));
         gzip.WriteBytes(&historyPage, sizeof(historyPage));
-        CDsString(levelGuid).WriteNarrow(&gzip);
+        CDsString(lastLevelGuid).WriteNarrow(&gzip);
         levelScores.Serialize(&gzip);
         gzip.FinishStream();
         gzip.flags = IDSStream::Closed;
