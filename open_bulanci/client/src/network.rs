@@ -1074,8 +1074,12 @@ impl NetworkClient {
         if self.closed {
             return;
         }
-        for _ in 0..3 {
-            let _ = self.send(Message::Leave);
+        if let Some(link) = &self.link {
+            for (addr, packet) in link.departure_packets(Message::Leave) {
+                for _ in 0..3 {
+                    let _ = send(&self.socket, addr, &packet);
+                }
+            }
         }
         if let Some(registration) = &self.rendezvous {
             let _ = send(
@@ -1392,6 +1396,15 @@ impl NetworkClient {
                     players: self.profiles.clone(),
                     expected: self.expected.clone(),
                 })?;
+            }
+            Message::Challenge(challenge)
+                if self.recovering && self.admission.is_some_and(|prior| prior != challenge) =>
+            {
+                events.push(NetworkEvent::Disconnected(
+                    "Your reservation expired".into(),
+                ));
+                self.disconnect();
+                return Ok(());
             }
             Message::ResumeChallenge(challenge) => {
                 if let Some(previous) = self.admission {

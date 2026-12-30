@@ -560,6 +560,33 @@ impl Link {
         ))
     }
 
+    pub fn departure_packets(
+        &self,
+        message: Message,
+    ) -> impl Iterator<Item = (SocketAddr, Packet)> {
+        let direct = self.peer.map(|addr| {
+            (
+                addr,
+                Packet::Direct {
+                    ticket: self.ticket,
+                    round: self.round,
+                    message: message.clone(),
+                },
+            )
+        });
+        let relay = self.broker.map(|addr| {
+            (
+                addr,
+                Packet::Relay {
+                    ticket: self.ticket,
+                    round: self.round,
+                    message,
+                },
+            )
+        });
+        direct.into_iter().chain(relay)
+    }
+
     pub fn packet(&self, now: Instant, message: Message) -> (SocketAddr, Packet) {
         let ticket = self.ticket;
         let round = self.round;

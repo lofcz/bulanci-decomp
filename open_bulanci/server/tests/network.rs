@@ -1247,6 +1247,178 @@ fn bonus_key_sequences_survive_reordering_and_belong_to_their_peer() {
 }
 
 #[test]
+fn losing_the_lan_rematch_cancel_does_not_reopen_an_expired_seat() {
+    for rounds in [1, 2] {
+        let mut config = MatchConfig::default();
+        config.rules.limit = 1;
+        let mut game = GameHost::bind(local(), "Podium", config).unwrap();
+        let addr = game.local_addr().unwrap();
+        let mut proxy = PacketProxy::new(addr);
+        let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Returning").unwrap());
+        let mut other = Player::new(NetworkClient::join(addr, "Leaving").unwrap());
+        let mut admission = None;
+        for round in 1..=rounds {
+            wait(|| {
+                game.poll().unwrap();
+                proxy.forward(|packet| {
+                    if matches!(
+                        packet,
+                        Packet::Direct {
+                            message: Message::Challenge(_),
+                            ..
+                        }
+                    ) {
+                        admission = Some(packet.clone());
+                    }
+                    true
+                });
+                guest.poll();
+                other.poll();
+                guest.phase() == Phase::Ended && other.phase() == Phase::Ended
+            });
+            assert_eq!(guest.finish_round(), other.finish_round());
+            guest.client.rematch().unwrap();
+            wait(|| {
+                game.poll().unwrap();
+                proxy.forward(|_| true);
+                guest.poll();
+                other.poll();
+                other.client.rematch_status() == Some((1, 2))
+            });
+            if round < rounds {
+                other.client.rematch().unwrap();
+            }
+        }
+        other.client.disconnect();
+        let mut lost = 0;
+        wait(|| {
+            game.poll().unwrap();
+            proxy.forward(|packet| {
+                if matches!(
+                    packet,
+                    Packet::Direct {
+                        message: Message::Closed(_),
+                        ..
+                    }
+                ) {
+                    lost += 1;
+                    return false;
+                }
+                true
+            });
+            guest.poll();
+            !game.has_players() && lost > 0
+        });
+        assert!(guest.closed.is_none());
+        guest.client.reconnect().unwrap();
+        proxy.forward(|_| true);
+        send(&proxy.socket, proxy.other.unwrap(), &admission.unwrap()).unwrap();
+        guest.poll();
+        assert!(guest.closed.is_none());
+        wait(|| {
+            game.poll().unwrap();
+            proxy.forward(|_| true);
+            guest.poll();
+            guest.closed.is_some()
+        });
+        assert!(guest.closed.unwrap().contains("reservation expired"));
+        let mut next = Player::new(NetworkClient::join(addr, "Newcomer").unwrap());
+        wait(|| {
+            game.poll().unwrap();
+            next.poll();
+            next.client.local_slots() == [0]
+        });
+        assert_eq!(game.roster().len(), 1);
+    }
+}
+
+#[test]
+fn brokered_podium_departures_reach_the_other_voter_when_the_direct_path_breaks() {
+    for host_leaves in [false, true] {
+        let mut broker = Broker::bind(local()).unwrap();
+        let mut upstream = PacketProxy::new(broker.local_addr().unwrap());
+        let mut downstream = PacketProxy::new(broker.local_addr().unwrap());
+        let path = UdpSocket::bind(local()).unwrap();
+        path.set_nonblocking(true).unwrap();
+        let direct = path.local_addr().unwrap();
+        let mut config = MatchConfig {
+            capacity: 3,
+            ..Default::default()
+        };
+        config.rules.limit = 1;
+        let mut host = Player::new(
+            NetworkClient::broker_host(upstream.addr(), "vote", "Host", config).unwrap(),
+        );
+        let mut guest = Player::new(
+            NetworkClient::broker_join_local(
+                downstream.addr(),
+                "vote",
+                &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+            )
+            .unwrap(),
+        );
+        let mut pump = |host: &mut Player, guest: &mut Player, online: bool| {
+            for gateway in [&mut upstream, &mut downstream] {
+                gateway.forward(|packet| {
+                    if let Packet::Offer { peer, .. } = packet {
+                        *peer = Some(direct);
+                    }
+                    true
+                });
+            }
+            broker.poll().unwrap();
+            if online {
+                let mut bytes = [0; DATAGRAM_LIMIT + 1];
+                while let Some((n, source)) = receive(&path, &mut bytes).unwrap() {
+                    let to = if Some(source) == upstream.other {
+                        downstream.other.unwrap()
+                    } else {
+                        upstream.other.unwrap()
+                    };
+                    path.send_to(&bytes[..n], to).unwrap();
+                }
+            }
+            host.poll();
+            guest.poll();
+            broker.room_count()
+        };
+        wait(|| {
+            pump(&mut host, &mut guest, true);
+            host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+        });
+        assert_eq!(host.finish_round(), guest.finish_round());
+        if host_leaves {
+            guest.client.rematch().unwrap();
+        } else {
+            host.client.rematch().unwrap();
+        }
+        wait(|| {
+            pump(&mut host, &mut guest, true);
+            if host_leaves {
+                host.client.rematch_status() == Some((2, 3))
+            } else {
+                guest.client.rematch_status() == Some((1, 3))
+            }
+        });
+        assert_eq!(guest.client.route(), Some(Route::Direct));
+        if host_leaves {
+            host.client.disconnect();
+        } else {
+            guest.client.disconnect();
+        }
+        wait(|| {
+            pump(&mut host, &mut guest, false) == 0
+                && (guest.closed.is_some() || host.closed.is_some())
+        });
+        if host_leaves {
+            assert!(guest.closed.unwrap().contains("Host left"));
+        } else {
+            assert!(host.closed.unwrap().contains("Rematch canceled"));
+        }
+    }
+}
+
+#[test]
 fn rematch_keeps_seats_and_isolates_inputs_frames_and_replays() {
     let mut config = MatchConfig::default();
     config.rules.mode = bulanci_core::RoundMode::ScoreLimit;

@@ -453,17 +453,24 @@ impl GameHost {
         Ok(())
     }
 
-    fn cancel_rematch(&mut self, now: Instant) {
-        for _ in 0..3 {
-            let _ = self.broadcast(
-                now,
-                Message::Closed("Rematch canceled because a player left".into()),
-            );
+    fn close_clients(&mut self, reason: &str) {
+        for client in self.clients.drain(..) {
+            for (addr, packet) in client
+                .link
+                .departure_packets(Message::Closed(reason.into()))
+            {
+                for _ in 0..3 {
+                    let _ = send(&self.socket, addr, &packet);
+                }
+            }
         }
-        self.clients.clear();
         self.authority = None;
         self.replay = None;
         self.next_tick = None;
+    }
+
+    fn cancel_rematch(&mut self) {
+        self.close_clients("Rematch canceled because a player left");
     }
 
     fn ready_seats(&self) -> u8 {
@@ -490,7 +497,7 @@ impl GameHost {
             .sum::<usize>()
             != total as usize
         {
-            self.cancel_rematch(now);
+            self.cancel_rematch();
             return Ok(());
         }
         if self.clients[index].ready {
@@ -514,7 +521,7 @@ impl GameHost {
             || self.clients.iter().any(|client| client.ready)
             || (self.next_tick.is_none() && leaver.link.round != 0)
         {
-            self.cancel_rematch(now);
+            self.cancel_rematch();
             return Ok(());
         }
         if self.clients.is_empty() {
@@ -833,7 +840,7 @@ impl GameHost {
             }
             return self.client_message(index, message, now);
         }
-        if round != 0 {
+        if round != 0 && !matches!(message, Message::Join) {
             return Ok(());
         }
         if !self.pending.contains_key(&ticket)
@@ -869,9 +876,12 @@ impl GameHost {
                 },
             )?,
             Message::Join => {
-                let (to, packet) = pending
-                    .link
-                    .packet(now, Message::Challenge(pending.challenge));
+                let reply = if round == 0 {
+                    Message::Challenge(pending.challenge)
+                } else {
+                    Message::Closed("Your reservation expired".into())
+                };
+                let (to, packet) = pending.link.packet(now, reply);
                 send(&self.socket, to, &packet)?;
             }
             Message::Ping(id) => {
@@ -1138,10 +1148,8 @@ impl GameHost {
     }
 
     pub fn shutdown(&mut self) {
-        for _ in 0..3 {
-            let _ = self.broadcast(Instant::now(), Message::Closed("Host left the room".into()));
-        }
-        self.clients.clear();
+        self.close_clients("Host left the room");
+        self.pending.clear();
         if let Some(registration) = self.registration.take() {
             let _ = send(
                 &self.socket,
