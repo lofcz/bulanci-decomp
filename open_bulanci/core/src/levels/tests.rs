@@ -486,6 +486,103 @@ fn frame_markers_and_end_notifications_follow_arena_attachment() -> Result<()> {
 }
 
 #[test]
+fn bedtime_mouse_aim_and_death_follow_the_host_in_both_lanes() -> Result<()> {
+    let start = |role| -> Result<_> {
+        let mut sim = EngineSimulation::new();
+        let (runtime, state) =
+            LevelRuntime::load_with_role(LevelSource::stock(65856)?, 17, &mut sim, role)?;
+        Ok((runtime, state, sim))
+    };
+    for (zone, side, muzzle_x, sprite_y, direction, shot) in [
+        (0, 1, -10, -30, crate::LEFT, 65773),
+        (1, 0, 65, -25, crate::RIGHT, 65769),
+    ] {
+        let (mut host, mut arena, mut sim) = start(LevelRole::Host)?;
+        let (mut client, mut replica, mut peer) = start(LevelRole::Client)?;
+        let rock = arena
+            .views
+            .iter()
+            .find(|view| view.resource() == Some(65606))
+            .unwrap();
+        let (x, y) = (rock.x, rock.y);
+        for packet in [[3, 0], [1, side], [2, side]] {
+            host.step(&mut arena, &mut sim, &[], 355)?;
+            client.step(&mut replica, &mut peer, &[], 355)?;
+            if packet[0] == 1 {
+                sim.set_seed(1);
+                host.call(&mut arena, &mut sim, "EnterZone", &[zone, 0])?;
+            }
+            assert!(arena.effects.contains(&LevelEffect::Packet(packet.into())));
+            client.receive(&mut replica, &mut peer, &packet)?;
+        }
+        for state in [&arena, &replica] {
+            let mouse = state.view_at_slot(9).unwrap();
+            assert_eq!(mouse.resource(), Some(shot));
+            assert_eq!((mouse.x, mouse.y), (x + 13, y + sprite_y));
+            assert!(state.effects.contains(&LevelEffect::Shot {
+                x: x + muzzle_x,
+                y: y + 10,
+                direction,
+                slot: 9,
+                flags: 1,
+                frames: vec![],
+            }));
+        }
+        assert!(arena.view_at_slot(10).is_some());
+        assert!(replica.view_at_slot(10).is_none());
+        host.hit(&mut arena, &mut sim, 10, 0, direction)?;
+        assert!(arena.effects.contains(&LevelEffect::Packet(vec![0, 10])));
+        client.receive(&mut replica, &mut peer, &[0, 10])?;
+        host.step(&mut arena, &mut sim, &[], 355)?;
+        client.step(&mut replica, &mut peer, &[], 355)?;
+        for state in [&arena, &replica] {
+            let mouse = state.view_at_slot(9).unwrap();
+            assert!(state.view_at_slot(10).is_none());
+            assert_eq!(mouse.resource(), Some(shot + 1));
+            assert_eq!((mouse.frame, mouse.playing), (5, false));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn eight_bit_breakables_keep_their_own_collision_until_the_last_frame() -> Result<()> {
+    let mut sim = EngineSimulation::new();
+    let (mut client, mut state) =
+        LevelRuntime::load_with_role(LevelSource::stock(65859)?, 17, &mut sim, LevelRole::Client)?;
+    for (slot, target, resource, hits, hits_per_frame) in [
+        (10, 11, 65790, 9, 3),
+        (12, 13, 65792, 4, 2),
+        (14, 15, 65793, 4, 2),
+        (16, 17, 65791, 2, 1),
+    ] {
+        let frames = &state.source.asset(resource).unwrap().frames;
+        let frame_ms = frames[0].duration_ms;
+        let last = frames.len() - 1;
+        for hit in 1..hits {
+            client.receive(&mut state, &mut sim, &[2, target])?;
+            client.step(&mut state, &mut sim, &[], frame_ms)?;
+            let prop = state.view_at_slot(slot).unwrap();
+            assert_eq!(prop.resource(), Some(resource));
+            assert_eq!((prop.frame, prop.playing), (hit / hits_per_frame, false));
+        }
+        client.receive(&mut state, &mut sim, &[2, target])?;
+        let current = state.view_at_slot(slot).unwrap().frame;
+        let remaining = (last - current) as u32 * frame_ms;
+        client.step(&mut state, &mut sim, &[], remaining - 1)?;
+        assert!(state.view_at_slot(target).is_some());
+        assert!(sim.state.script_obstacles.iter().any(|o| o.slot == target));
+        client.step(&mut state, &mut sim, &[], 1)?;
+        assert!(state.view_at_slot(target).is_none());
+        assert!(!sim.state.script_obstacles.iter().any(|o| o.slot == target));
+        let rubble = state.view_at_slot(slot).unwrap();
+        assert_eq!((rubble.frame, rubble.playing), (last, false));
+        assert_eq!(rubble.depth_offset, -120);
+    }
+    state.validate()
+}
+
+#[test]
 fn visibility_changes_preserve_animation_clocks_and_marker_ownership() -> Result<()> {
     let script = r#"
         function Initialize()

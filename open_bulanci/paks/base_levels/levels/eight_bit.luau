@@ -34,6 +34,8 @@ local portals = {
     {left = 694, top = 377, right = 770, bottom = 440, exits = {0, 1}},
 }
 local LANDING_INSET = 10
+local REQUIRE_FREE_EXIT, ALLOW_OCCUPIED_EXIT = 0, 1
+local PLAYER_SLOTS = 4
 
 local shelter = {
     left = 191, top = 73, right = 251, bottom = 123,
@@ -57,11 +59,32 @@ local guardZones = {
 local FIRST_GUARD_ZONE = #portals
 
 local breakables = {
-    [LEFT_WALL] = {track = 65790, hits = LEFT_WALL_HITS, limit = 9, hitsPerFrame = 3},
-    [UPPER_CRATE] = {track = 65792, hits = UPPER_CRATE_HITS, limit = 4, hitsPerFrame = 2},
-    [LOWER_CRATE] = {track = 65793, hits = LOWER_CRATE_HITS, limit = 4, hitsPerFrame = 2},
-    [COVER] = {track = 65791, hits = COVER_HITS, limit = COVER_LIMIT},
+    {
+        slot = LEFT_WALL, track = 65790, x = 54, y = 49, depth = -35,
+        hits = LEFT_WALL_HITS, limit = 9, hitsPerFrame = 3,
+        bounds = {left = 58, top = 73, right = 110, bottom = 123},
+    },
+    {
+        slot = UPPER_CRATE, track = 65792, x = 506, y = 256, depth = -17,
+        hits = UPPER_CRATE_HITS, limit = 4, hitsPerFrame = 2,
+        bounds = {left = 522, top = 262, right = 598, bottom = 305},
+    },
+    {
+        slot = LOWER_CRATE, track = 65793, x = 507, y = 376, depth = -17,
+        hits = LOWER_CRATE_HITS, limit = 4, hitsPerFrame = 2,
+        bounds = {left = 533, top = 390, right = 609, bottom = 429},
+    },
+    {
+        slot = COVER, track = 65791, x = 175, y = 55, depth = -25,
+        hits = COVER_HITS, limit = COVER_LIMIT, bounds = shelter,
+    },
 }
+local propsBySlot, propsByTarget = {}, {}
+for _, prop in ipairs(breakables) do
+    prop.target = prop.slot + 1
+    propsBySlot[prop.slot] = prop
+    propsByTarget[prop.target] = prop
+end
 
 local TITLE, VERSION, GUID = 0, 1, 2
 local CZECH = 1
@@ -87,10 +110,6 @@ local function animation(slot, x, y, tracks, depth, hidden)
     engine.insert_view(view)
 end
 
-local function breakable(slot, x, y, depth)
-    animation(slot, x, y, {breakables[slot].track}, depth)
-end
-
 local function block(left, top, right, bottom, slot, hidden)
     local view = engine.create_obstacle(left, top, right, bottom)
     if slot then
@@ -102,8 +121,8 @@ local function block(left, top, right, bottom, slot, hidden)
     engine.insert_view(view)
 end
 
-local function shelterBlock(slot, hidden)
-    block(shelter.left, shelter.top, shelter.right, shelter.bottom, slot, hidden)
+local function blockArea(area, slot, hidden)
+    block(area.left, area.top, area.right, area.bottom, slot, hidden)
 end
 
 local function defineZones()
@@ -118,10 +137,9 @@ local function defineZones()
 end
 
 function Initialize()
-    set(LEFT_WALL_HITS, 0)
-    set(UPPER_CRATE_HITS, 0)
-    set(LOWER_CRATE_HITS, 0)
-    set(COVER_HITS, 0)
+    for _, prop in ipairs(breakables) do
+        set(prop.hits, 0)
+    end
     for _, zone in ipairs(guardZones) do
         set(zone.count, 0)
     end
@@ -150,22 +168,20 @@ function Initialize()
     scenery(133, 55, UPRIGHT, -30)
     animation(GUARD, 199, 77, guardTracks, -17)
     animation(FALL, 175, 22, {GUARD_FALL}, -17, true)
-    breakable(LEFT_WALL, 54, 49, -35)
-    breakable(UPPER_CRATE, 506, 256, -17)
-    breakable(LOWER_CRATE, 507, 376, -17)
-    breakable(COVER, 175, 55, -25)
+    for _, prop in ipairs(breakables) do
+        animation(prop.slot, prop.x, prop.y, {prop.track}, prop.depth)
+    end
 
     engine.set_insert_mode(FOREGROUND)
     block(95, 320, 245, 402)
     block(577, 109, 702, 166)
     block(303, 150, 422, 257)
     block(126, 73, 174, 123)
-    block(58, 73, 110, 123, LEFT_WALL + 1)
-    block(522, 262, 598, 305, UPPER_CRATE + 1)
-    block(533, 390, 609, 429, LOWER_CRATE + 1)
-    shelterBlock(COVER + 1)
-    shelterBlock(BLOCKER, true)
-    shelterBlock(TARGET, true)
+    for _, prop in ipairs(breakables) do
+        blockArea(prop.bounds, prop.target)
+    end
+    blockArea(shelter, BLOCKER, true)
+    blockArea(shelter, TARGET, true)
     if engine.is_server() ~= 0 then
         defineZones()
     end
@@ -227,11 +243,11 @@ local function guardMarker(marker)
 end
 
 function ImageNotify(slot, marker)
-    local prop = breakables[slot]
+    local prop = propsBySlot[slot]
     if prop then
         engine.pause_anim(engine.get_slot(slot))
         if get(prop.hits) == prop.limit then
-            engine.remove_view(engine.get_slot(slot + 1), 1)
+            engine.remove_view(engine.get_slot(prop.target), 1)
             engine.set_order_axis(engine.get_slot(slot), GROUND_DEPTH)
         end
     elseif slot == GUARD then
@@ -243,22 +259,24 @@ function ImageNotify(slot, marker)
     return 0
 end
 
-local function damageProp(slot, prop)
+local function damageProp(prop)
+    local slot = prop.slot
     local hits = get(prop.hits)
     if hits >= prop.limit then
         return false
     end
-    local sound = hits + 1 == prop.limit and BREAK_SOUND or CRACK_SOUND
+    local nextHits = hits + 1
+    local sound = nextHits == prop.limit and BREAK_SOUND or CRACK_SOUND
     if slot == COVER then
         engine.play_slot_sound(sound, slot)
         engine.seek_anim(engine.get_slot(slot), hits)
         engine.play_anim(engine.get_slot(slot), 0)
-        set(prop.hits, hits + 1)
+        set(prop.hits, nextHits)
     else
         local frame = math.floor(hits / prop.hitsPerFrame)
-        set(prop.hits, hits + 1)
+        set(prop.hits, nextHits)
         engine.play_slot_sound(sound, slot)
-        if (hits + 1) % prop.hitsPerFrame == 0 then
+        if nextHits % prop.hitsPerFrame == 0 then
             engine.seek_anim(engine.get_slot(slot), frame)
             engine.play_anim(engine.get_slot(slot), 0)
         end
@@ -287,9 +305,8 @@ local function applyHit(victim)
     if victim == TARGET then
         damageGuard()
     else
-        local slot = victim - 1
-        local prop = breakables[slot]
-        if not prop or not damageProp(slot, prop) then
+        local prop = propsByTarget[victim]
+        if not prop or not damageProp(prop) then
             return
         end
     end
@@ -360,9 +377,9 @@ local function usePortal(actor, first, second)
     if engine.rand(0, 10) >= 5 then
         first, second = second, first
     end
-    if teleport(actor, first, 0) == 1 then
+    if teleport(actor, first, REQUIRE_FREE_EXIT) == 1 then
         broadcast(TELEPORT_MESSAGE + actor, first)
-    elseif teleport(actor, second, 0) == 1 then
+    elseif teleport(actor, second, REQUIRE_FREE_EXIT) == 1 then
         broadcast(TELEPORT_MESSAGE + actor, second)
     end
 end
@@ -401,8 +418,8 @@ function Receive(stream)
         startGuard(engine.strm_read(stream, 1))
     elseif message == HIT_MESSAGE then
         applyHit(engine.strm_read(stream, 1))
-    elseif message >= TELEPORT_MESSAGE and message < TELEPORT_MESSAGE + 4 then
-        teleport(message - TELEPORT_MESSAGE, engine.strm_read(stream, 1), 1)
+    elseif message >= TELEPORT_MESSAGE and message < TELEPORT_MESSAGE + PLAYER_SLOTS then
+        teleport(message - TELEPORT_MESSAGE, engine.strm_read(stream, 1), ALLOW_OCCUPIED_EXIT)
     end
     return 0
 end

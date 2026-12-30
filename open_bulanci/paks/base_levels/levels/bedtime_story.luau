@@ -10,29 +10,41 @@ local LAYOUT, DEAD_ANIMALS = 3, 4
 local ROCK_X, ROCK_Y, MOUSE_TRACK, MOUSE_TARGET = 5, 6, 7, 8
 local LEFT_COUNT, RIGHT_COUNT, MOUSE_HIDDEN, NETWORK_STREAM = 9, 10, 11, 12
 
-local BIRD, BIRD_TARGET, RABBIT, RABBIT_TARGET = 4, 5, 6, 7
 local BUTTERFLY, MOUSE, EXPOSED_MOUSE = 8, 9, 10
 local BIRD_DEAD, RABBIT_DEAD, MOUSE_DEAD = 1, 2, 4
 
 local TITLE_CARD, MUSIC, SOUNDS = 65848, 65868, 65537
 local MEADOW, FALLEN_LOG, ROCKS = 65619, 65609, 65606
 local TOADSTOOL, DOORSTEP, NEST_BUSH, BERRY_BUSH = 65642, 65643, 65607, 65608
-local rabbitTracks = {65759, 65760, 65761, 65763, 65762}
-local birdTracks = {65775, 65776, 65777, 65779, 65778}
+local CHIRP_SOUND, RABBIT_HIT_SOUND, BIRD_HIT_SOUND = 0, 1, 2
+local MOUSE_HIT_SOUND, MOUSE_SHOT_SOUND = 3, 4
+local DEATH_TRACK = 4
+local bird = {
+    slot = 4, target = 5, deathFlag = BIRD_DEAD, hitSound = BIRD_HIT_SOUND,
+    tracks = {65775, 65776, 65777, 65779, 65778}, chirpTrack = 1,
+}
+local rabbit = {
+    slot = 6, target = 7, deathFlag = RABBIT_DEAD, hitSound = RABBIT_HIT_SOUND,
+    tracks = {65759, 65760, 65761, 65763, 65762},
+}
+local animalsBySlot = {[bird.slot] = bird, [rabbit.slot] = rabbit}
+local animalsByTarget = {[bird.target] = bird, [rabbit.target] = rabbit}
 local butterflyTracks = {65764, 65765, 65766}
 local mouseTracks = {
     65767, 65768, 65769, 65770,
     65771, 65772, 65773, 65774,
 }
-local CHIRP, DEATH = 1, 4
-local CHIRP_SOUND, RABBIT_HIT_SOUND, BIRD_HIT_SOUND = 0, 1, 2
-local MOUSE_HIT_SOUND, MOUSE_SHOT_SOUND = 3, 4
 
 local MOUSE_TIMER = 0
+local MIN_HIDE_SECONDS, MAX_HIDE_SECONDS = 3, 15
 local LEFT_ZONE, RIGHT_ZONE = 0, 1
 local FACE_RIGHT, FACE_LEFT, TRACKS_PER_SIDE = 0, 1, 4
 local PEEK, HIDE, SHOOT = 0, 1, 2
 local HIT_ANIMAL, MOUSE_PEEK, MOUSE_SHOOT, MOUSE_HIDE = 0, 1, 2, 3
+local mouseLanes = {
+    [FACE_RIGHT] = {targets = RIGHT_COUNT, spriteY = -25, muzzleX = 65, direction = RIGHT},
+    [FACE_LEFT] = {targets = LEFT_COUNT, spriteY = -30, muzzleX = -10, direction = LEFT},
+}
 
 local TITLE, VERSION, GUID = 0, 1, 2
 local CZECH = 1
@@ -53,7 +65,7 @@ local function placeLog(x, y)
         return
     end
     engine.set_insert_mode(FOREGROUND)
-    engine.insert_view(engine.bind_to_slot(obstacle(x, y, 79, 50, 112, 80), RABBIT_TARGET))
+    engine.insert_view(engine.bind_to_slot(obstacle(x, y, 79, 50, 112, 80), rabbit.target))
     engine.insert_view(obstacle(x, y, 2, 58, 23, 108))
     engine.insert_view(obstacle(x, y, 23, 44, 42, 108))
     engine.insert_view(obstacle(x, y, 42, 28, 66, 91))
@@ -62,9 +74,9 @@ local function placeLog(x, y)
 
     engine.set_insert_mode(BACKGROUND)
     engine.insert_view(engine.create_image(x, y, FALLEN_LOG))
-    local rabbit = engine.create_anim(x + 49, y - 15, PLAY_ON_SHOW, rabbitTracks)
-    engine.bind_to_slot(rabbit, RABBIT)
-    engine.insert_view(rabbit)
+    local view = engine.create_anim(x + 49, y - 15, PLAY_ON_SHOW, rabbit.tracks)
+    engine.bind_to_slot(view, rabbit.slot)
+    engine.insert_view(view)
 end
 
 local function placeRocks(x, y, rightEdge)
@@ -116,16 +128,16 @@ local function placeNest(x, y)
         return
     end
     engine.set_insert_mode(FOREGROUND)
-    engine.insert_view(engine.bind_to_slot(obstacle(x, y, 106, 20, 122, 36), BIRD_TARGET))
+    engine.insert_view(engine.bind_to_slot(obstacle(x, y, 106, 20, 122, 36), bird.target))
     engine.insert_view(obstacle(x, y, 7, 35, 63, 83))
     engine.insert_view(obstacle(x, y, 63, 55, 134, 98))
     engine.insert_view(obstacle(x, y, 49, 20, 93, 35))
 
     engine.set_insert_mode(DEPTH)
     engine.insert_view(engine.set_order_axis(engine.create_image(x, y, NEST_BUSH), -25))
-    local bird = engine.create_anim(x + 82, y + 1, PLAY_ON_SHOW, birdTracks)
-    engine.bind_to_slot(engine.set_order_axis(bird, 50), BIRD)
-    engine.insert_view(bird)
+    local view = engine.create_anim(x + 82, y + 1, PLAY_ON_SHOW, bird.tracks)
+    engine.bind_to_slot(engine.set_order_axis(view, 50), bird.slot)
+    engine.insert_view(view)
 end
 
 local function placeBush(x, y)
@@ -190,7 +202,7 @@ local function isAlive(flag)
 end
 
 local function animateMouse(side, action)
-    local y = get(ROCK_Y) - (side == FACE_RIGHT and 25 or 30)
+    local y = get(ROCK_Y) + mouseLanes[side].spriteY
     engine.set_position(engine.get_slot(MOUSE), get(ROCK_X) + 13, y)
     local track = side * TRACKS_PER_SIDE + action
     set(MOUSE_TRACK, track)
@@ -208,12 +220,8 @@ end
 
 local function shoot(side)
     animateMouse(side, SHOOT)
-    local x, y = get(ROCK_X), get(ROCK_Y) + 10
-    if side == FACE_LEFT then
-        engine.fire_shot(x - 10, y, LEFT, MOUSE, BULLET)
-    else
-        engine.fire_shot(x + 65, y, RIGHT, MOUSE, BULLET)
-    end
+    local lane = mouseLanes[side]
+    engine.fire_shot(get(ROCK_X) + lane.muzzleX, get(ROCK_Y) + 10, lane.direction, MOUSE, BULLET)
     engine.play_slot_sound(MOUSE_SHOT_SOUND, MOUSE)
     if engine.is_server() ~= 0 then
         engine.bind_to_slot(get(MOUSE_TARGET), EXPOSED_MOUSE)
@@ -236,12 +244,12 @@ local function advanceMouse()
     if action == HIDE then
         set(MOUSE_HIDDEN, 1)
         if engine.is_server() ~= 0 then
-            engine.set_timer_delay(MOUSE_TIMER, engine.rand(3, 15) * 1000)
+            local seconds = engine.rand(MIN_HIDE_SECONDS, MAX_HIDE_SECONDS)
+            engine.set_timer_delay(MOUSE_TIMER, seconds * 1000)
             engine.resume_timer(MOUSE_TIMER)
         end
     elseif engine.is_server() ~= 0 then
-        local targets = get(side == FACE_LEFT and LEFT_COUNT or RIGHT_COUNT)
-        if action == SHOOT or targets < 1 then
+        if action == SHOOT or get(mouseLanes[side].targets) < 1 then
             hide(side)
         else
             shoot(side)
@@ -250,14 +258,13 @@ local function advanceMouse()
 end
 
 function ImageNotify(slot, marker)
-    if slot == BIRD and isAlive(BIRD_DEAD) then
-        local track = engine.rand(0, DEATH - 1)
-        if track == CHIRP then
-            engine.play_slot_sound(CHIRP_SOUND, BIRD)
+    local animal = animalsBySlot[slot]
+    if animal and isAlive(animal.deathFlag) then
+        local track = engine.rand(0, DEATH_TRACK - 1)
+        if track == animal.chirpTrack then
+            engine.play_slot_sound(CHIRP_SOUND, slot)
         end
-        engine.set_anim(engine.get_slot(BIRD), track, PLAY_ON_SHOW)
-    elseif slot == RABBIT and isAlive(RABBIT_DEAD) then
-        engine.set_anim(engine.get_slot(RABBIT), engine.rand(0, DEATH - 1), PLAY_ON_SHOW)
+        engine.set_anim(engine.get_slot(slot), track, PLAY_ON_SHOW)
     elseif slot == BUTTERFLY then
         engine.set_anim(engine.get_slot(BUTTERFLY), engine.rand(0, #butterflyTracks - 1), PLAY_ON_SHOW)
     elseif slot == MOUSE and isAlive(MOUSE_DEAD) then
@@ -267,13 +274,12 @@ function ImageNotify(slot, marker)
 end
 
 local function hitAnimal(target)
-    if target == BIRD_TARGET or target == RABBIT_TARGET then
-        local bird = target == BIRD_TARGET
-        local slot = bird and BIRD or RABBIT
-        set(DEAD_ANIMALS, bit32.bor(get(DEAD_ANIMALS), bird and BIRD_DEAD or RABBIT_DEAD))
+    local animal = animalsByTarget[target]
+    if animal then
+        set(DEAD_ANIMALS, bit32.bor(get(DEAD_ANIMALS), animal.deathFlag))
         engine.bind_to_slot(engine.get_slot(target), NO_SLOT)
-        engine.set_anim(engine.get_slot(slot), DEATH, PLAY_ON_SHOW)
-        engine.play_slot_sound(bird and BIRD_HIT_SOUND or RABBIT_HIT_SOUND, slot)
+        engine.set_anim(engine.get_slot(animal.slot), DEATH_TRACK, PLAY_ON_SHOW)
+        engine.play_slot_sound(animal.hitSound, animal.slot)
     elseif target == EXPOSED_MOUSE then
         set(DEAD_ANIMALS, bit32.bor(get(DEAD_ANIMALS), MOUSE_DEAD))
         engine.bind_to_slot(get(MOUSE_TARGET), NO_SLOT)
@@ -301,12 +307,18 @@ function Timer(index)
     return 0
 end
 
+local function changeTargets(zoneId, delta)
+    local side = zoneId == LEFT_ZONE and FACE_LEFT or FACE_RIGHT
+    local count = mouseLanes[side].targets
+    set(count, get(count) + delta)
+    return side
+end
+
 function EnterZone(zoneId, actorSlot)
     if isAlive(MOUSE_DEAD) then
-        local count = zoneId == LEFT_ZONE and LEFT_COUNT or RIGHT_COUNT
-        set(count, get(count) + 1)
+        local side = changeTargets(zoneId, 1)
         if engine.rand(0, 3) == 0 then
-            peek(zoneId == LEFT_ZONE and FACE_LEFT or FACE_RIGHT)
+            peek(side)
         end
     end
     return 0
@@ -314,8 +326,7 @@ end
 
 function LeaveZone(zoneId, actorSlot)
     if isAlive(MOUSE_DEAD) then
-        local count = zoneId == LEFT_ZONE and LEFT_COUNT or RIGHT_COUNT
-        set(count, get(count) - 1)
+        changeTargets(zoneId, -1)
     end
     return 0
 end
