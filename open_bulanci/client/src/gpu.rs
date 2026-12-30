@@ -574,7 +574,9 @@ impl Renderer {
         });
         let sprites = pipeline(&device, &module, None, depth);
         let mut desc = image_descriptor(WIDTH, HEIGHT, "Game canvas");
-        desc.usage |= gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::COPY_SRC;
+        desc.usage |= gpu::TextureUsages::RENDER_ATTACHMENT
+            | gpu::TextureUsages::COPY_SRC
+            | gpu::TextureUsages::COPY_DST;
         let logical = device.create_texture(&desc);
         let target = logical.create_view(&Default::default());
         let mut desc = image_descriptor(WIDTH, HEIGHT, "Sprite background");

@@ -186,6 +186,7 @@ fn bind(
 
 struct Level {
     scenery: super::Scenery,
+    retained: bool,
     uniforms: Uniforms,
     vertex: gpu::Buffer,
     index: gpu::Buffer,
@@ -265,6 +266,7 @@ impl Level {
         let masks = [&shadow, &lamps, &contacts];
         Self {
             scenery,
+            retained: false,
             uniforms: Uniforms::new(map),
             vertex,
             index,
@@ -312,6 +314,7 @@ fn stream(device: &gpu::Device, count: usize) -> gpu::Buffer {
 pub(crate) struct Renderer {
     pipelines: Pipelines,
     depth: gpu::TextureView,
+    background: Option<gpu::TextureView>,
     uniforms: gpu::Buffer,
     sky: gpu::BindGroup,
     level: Option<Level>,
@@ -348,6 +351,7 @@ impl Renderer {
             materials,
             pipelines,
             depth,
+            background: None,
             uniforms,
             sky,
             sheets,
@@ -370,7 +374,18 @@ impl Renderer {
         self.batches.clear();
         self.order.clear();
         self.sheets.prune();
+        let intersects = |point, radius: f32| {
+            let [x, y] = scene.camera.project(point);
+            let range = radius * scene.camera.zoom;
+            x + range >= 0.
+                && y + range >= 0.
+                && x - range < WIDTH as f32
+                && y - range < HEIGHT as f32
+        };
         for &(foot, radius) in &scene.shadows {
+            if !intersects(foot, 64. + radius * 2.) {
+                continue;
+            }
             let shadow = Billboard {
                 area: [radius * 1.35, radius, 0., 0.],
                 slope: floor_gradient(map, foot),
@@ -392,6 +407,9 @@ impl Renderer {
             }
             let [r, g, b] = lamp.color;
             let size = lamp.radius as f32 * 0.19;
+            if !intersects(lamp.pos, size) {
+                continue;
+            }
             self.sprites.push(Billboard {
                 area: [size, size, 0., 0.],
                 source: [0.; 4],
@@ -453,6 +471,51 @@ impl Renderer {
         count
     }
 
+    fn world_pass<'a>(
+        &self,
+        commands: &'a mut gpu::CommandEncoder,
+        target: &gpu::TextureView,
+        depth: Option<gpu::StoreOp>,
+    ) -> gpu::RenderPass<'a> {
+        let mut color = attachment(target);
+        if depth.is_none() {
+            color.ops.load = gpu::LoadOp::Load;
+        }
+        commands.begin_render_pass(&gpu::RenderPassDescriptor {
+            label: Some("Arena depth and lighting"),
+            color_attachments: &[Some(color)],
+            depth_stencil_attachment: Some(gpu::RenderPassDepthStencilAttachment {
+                view: &self.depth,
+                depth_ops: depth.map(|store| gpu::Operations {
+                    load: gpu::LoadOp::Clear(1.),
+                    store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        })
+    }
+
+    fn terrain(&self, pass: &mut gpu::RenderPass<'_>, level: &Level, camera: super::Camera) {
+        pass.set_pipeline(&self.pipelines.terrain);
+        pass.set_bind_group(0, &level.surface, &[]);
+        pass.set_bind_group(1, &self.materials, &[]);
+        pass.set_vertex_buffer(0, level.vertex.slice(..));
+        pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
+        for model in &level.models {
+            Chunk::visible(&model.chunks, camera, |range| {
+                draw_model(pass, &level.instances, model, range)
+            });
+        }
+        pass.set_vertex_buffer(1, level.instances.slice(..));
+        Chunk::visible(&level.chunks, camera, |range| {
+            pass.draw_indexed(range, 0, 0..1);
+        });
+        pass.set_pipeline(&self.pipelines.sky);
+        pass.set_bind_group(0, &self.sky, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
     pub fn draw(
         &mut self,
         device: &gpu::Device,
@@ -478,38 +541,43 @@ impl Renderer {
             ));
         }
         let level = self.level.as_mut().unwrap();
+        let previous = level.uniforms;
         level.uniforms.update(scene, map);
-        queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&level.uniforms));
-        let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
-            label: Some("Arena depth and lighting"),
-            color_attachments: &[Some(attachment(target))],
-            depth_stencil_attachment: Some(gpu::RenderPassDepthStencilAttachment {
-                view: &self.depth,
-                depth_ops: Some(gpu::Operations {
-                    load: gpu::LoadOp::Clear(1.),
-                    store: gpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }),
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipelines.terrain);
-        pass.set_bind_group(0, &level.surface, &[]);
-        pass.set_bind_group(1, &self.materials, &[]);
-        pass.set_vertex_buffer(0, level.vertex.slice(..));
-        pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
-        for model in &level.models {
-            Chunk::visible(&model.chunks, scene.camera, |range| {
-                draw_model(&mut pass, &level.instances, model, range)
-            });
+        let same = bytemuck::bytes_of(&previous) == bytemuck::bytes_of(&level.uniforms);
+        let store = same && !level.retained;
+        level.retained = same;
+        if !same {
+            queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&level.uniforms));
+        } else if self.background.is_none() {
+            self.background = Some(
+                device
+                    .create_texture(&descriptor(
+                        "Retained terrain",
+                        WIDTH,
+                        HEIGHT,
+                        COLOR,
+                        gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::COPY_SRC,
+                    ))
+                    .create_view(&Default::default()),
+            );
         }
-        pass.set_vertex_buffer(1, level.instances.slice(..));
-        Chunk::visible(&level.chunks, scene.camera, |range| {
-            pass.draw_indexed(range, 0, 0..1);
-        });
-        pass.set_pipeline(&self.pipelines.sky);
-        pass.set_bind_group(0, &self.sky, &[]);
-        pass.draw(0..3, 0..1);
+        let level = self.level.as_ref().unwrap();
+        if same {
+            let background = self.background.as_ref().unwrap();
+            if store {
+                let mut pass = self.world_pass(commands, background, Some(gpu::StoreOp::Store));
+                self.terrain(&mut pass, level, scene.camera);
+            }
+            commands.copy_texture_to_texture(
+                background.texture().as_image_copy(),
+                target.texture().as_image_copy(),
+                target.texture().size(),
+            );
+        }
+        let mut pass = self.world_pass(commands, target, (!same).then_some(gpu::StoreOp::Discard));
+        if !same {
+            self.terrain(&mut pass, level, scene.camera);
+        }
         pass.set_pipeline(&self.pipelines.sprites);
         pass.set_bind_group(0, &level.actors, &[]);
         pass.set_vertex_buffer(0, self.stream.slice(..));

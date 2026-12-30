@@ -16,6 +16,47 @@ fn draw(
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn stationary_view_reuses_only_terrain_and_invalidates_changed_lighting() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let lamp = frame.map().lights[0].pos;
+    let camera = Camera {
+        center: vector(lamp),
+        ..Default::default()
+    };
+    let tag = Texture::from_rgba(1, 1, vec![255, 0, 255, 255])?;
+    let actor = lamp + Point::new(0, 0, 110);
+    let mut shot = |x: Option<f32>, broken: u64| {
+        let mut scene = Scene::new(camera, &frame);
+        scene.broken_lights = broken;
+        if let Some(x) = x {
+            scene.billboard(
+                &tag,
+                None,
+                Rect::new(x, 260., 15., 20.),
+                Color::WHITE,
+                actor,
+            );
+        }
+        draw(scene, &mut canvas, &mut renderer)
+    };
+    let clean = shot(None, 0)?;
+    let left = shot(Some(310.), 0)?;
+    let right = shot(Some(480.), 0)?;
+    assert_ne!(left.get_pixel(315, 270), right.get_pixel(315, 270));
+    assert_eq!(clean.get_pixel(315, 270), right.get_pixel(315, 270));
+    assert_ne!(clean.get_pixel(485, 270), right.get_pixel(485, 270));
+    assert!(clean == shot(None, 0)?);
+    let dark = shot(None, 1)?;
+    assert!(clean != dark);
+    assert!(dark == shot(None, 1)?);
+    assert!(clean == shot(None, 0)?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyhow::Result<()> {
     let frame = Frame::default();
     let map = frame.map();

@@ -57,6 +57,73 @@ fn rgb(color: [u8; 3], intensity: f32) -> Vector {
 }
 
 impl Uniforms {
+    fn zone(&mut self, scene: &Scene, map: &Map) {
+        self.zone = [0., 0., -1., 0.];
+        self.next_zone = [0.; 4];
+        let Some((zone, tick)) = scene.zone else {
+            return;
+        };
+        let camera = scene.camera;
+        let bounds = [map.width as f32, map.height as f32];
+        let mut lo = bounds;
+        let mut hi = [0_f32; 2];
+        for x in [0., WIDTH as f32] {
+            for y in [0., HEIGHT as f32] {
+                for z in [0., 510.] {
+                    let p = camera.unproject([x, y], z);
+                    for i in 0..2 {
+                        lo[i] = lo[i].min(p[i]).max(0.);
+                        hi[i] = hi[i].max(p[i]).min(bounds[i]);
+                    }
+                }
+            }
+        }
+        let separation = |point: Point, radius: i32| {
+            let [x, y, _] = vector(point);
+            let dx = (lo[0] - x).max(x - hi[0]).max(0.);
+            let dy = (lo[1] - y).max(y - hi[1]).max(0.);
+            let span_x = (x - lo[0]).abs().max((x - hi[0]).abs());
+            let span_y = (y - lo[1]).abs().max((y - hi[1]).abs());
+            [
+                dx.hypot(dy) - radius as f32,
+                span_x.hypot(span_y) - radius as f32,
+            ]
+        };
+        let pixel = 1. / camera.zoom;
+        let margin = 16_f32.max(5.4 * pixel);
+        let [near, far] = separation(zone.center, zone.radius);
+        if near > margin || zone.radius == 0 {
+            self.zone = [0.; 4];
+            return;
+        }
+        let [inner, outer] = separation(zone.next_center, zone.next_radius);
+        if zone.next_radius > 0 && inner <= margin && outer >= -margin {
+            self.next_zone = [
+                zone.next_center.x as f32,
+                zone.next_center.y as f32,
+                zone.next_radius as f32,
+                pixel,
+            ];
+        }
+        let edge_x = zone.center.x.max(map.width - zone.center.x) as f32;
+        let edge_y = zone.center.y.max(map.height - zone.center.y) as f32;
+        let reaches_map = edge_x.hypot(edge_y) > zone.radius as f32;
+        if far >= -margin || self.next_zone[2] > 0. {
+            let phase = (tick % HZ) as f32 * std::f32::consts::TAU / HZ as f32;
+            self.zone = [
+                zone.center.x as f32,
+                zone.center.y as f32,
+                zone.radius as f32,
+                if reaches_map && far >= -margin {
+                    0.5 + 0.5 * phase.cos()
+                } else {
+                    0.5
+                },
+            ];
+            self.next_zone[3] = pixel;
+        }
+    }
+
     pub fn new(map: &Map) -> Self {
         let mut frame = Self::zeroed();
         frame.bounds = [
@@ -108,22 +175,7 @@ impl Uniforms {
         self.down = extend(down, 0.);
         self.eye = extend(eye, 0.);
         self.focus = scene.cutaway(map);
-        self.zone = [0., 0., -1., 0.];
-        if let Some((zone, tick)) = scene.zone {
-            let phase = (tick % HZ) as f32 * std::f32::consts::TAU / HZ as f32;
-            self.zone = [
-                zone.center.x as f32,
-                zone.center.y as f32,
-                zone.radius as f32,
-                0.5 + 0.5 * phase.cos(),
-            ];
-            self.next_zone = [
-                zone.next_center.x as f32,
-                zone.next_center.y as f32,
-                zone.next_radius as f32,
-                1. / cam.zoom,
-            ];
-        }
+        self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);
         let mut tiles = Tiles::default();
         for (i, lamp) in map.lights.iter().enumerate() {
