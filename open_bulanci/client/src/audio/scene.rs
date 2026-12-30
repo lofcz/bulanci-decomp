@@ -212,7 +212,7 @@ impl FirePreview {
         self.event == event
             && (self.time == time
                 || matches!((self.time, time),
-                    (FireTime::Trigger(start), FireTime::Animation(_)) if start <= command_tick))
+                    (FireTime::Trigger(start), FireTime::Animation(_)) if start < command_tick))
     }
 }
 
@@ -251,12 +251,11 @@ impl<'a> AudioFrame<'a> {
         if command > self.command_tick {
             return true;
         }
-        if command == self.command_tick
-            && !self
-                .world
-                .events
-                .contains(&GameEvent::Fired { player, weapon })
-        {
+        let started = self
+            .world
+            .events
+            .contains(&GameEvent::Fired { player, weapon });
+        if started != (command == self.command_tick) {
             return false;
         }
         actor(self.world, player)
@@ -471,7 +470,7 @@ impl MatchAudio {
                 if let (GameEvent::WeaponMarker { weapon, .. }, Some(&(fired, command))) =
                     (event, self.triggers.get(&player))
                 {
-                    if fired == weapon {
+                    if fired == weapon && command < command_tick {
                         time = FireTime::Trigger(command);
                     }
                 }

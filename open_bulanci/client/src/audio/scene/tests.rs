@@ -1031,6 +1031,145 @@ fn confirmed_pause_or_end_cancels_the_rejected_shot_before_the_world_clock_moves
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn split_retrigger_after_lost_turn(turn_tick: u64) -> anyhow::Result<()> {
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    use bulanci_core::FrameInputs;
+
+    let config = MatchConfig {
+        capacity: 3,
+        networked: true,
+        ..Default::default()
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            team: id,
+            name: format!("P{id}"),
+        })
+        .collect();
+    let mut lobby = Authority::new(config.clone(), config.simulation()?, roster)?;
+    lobby.schedule(1, Command::Start)?;
+    lobby.advance()?;
+    for (weapon, sound, delay) in [
+        (Weapon::MachineGun, Effect::MachineGunFire, 5),
+        (Weapon::RocketLauncher, Effect::RocketFire, 9),
+    ] {
+        let marker_tick = 3 + delay;
+        let interrupted = turn_tick < 3;
+        let restart = if interrupted { 5 } else { marker_tick };
+        let mut start = lobby.snapshot();
+        for id in [0, 1] {
+            start.simulation.give_weapon(id, weapon);
+        }
+        start.hash = start.state_hash()?;
+        let mut host = Authority::from_snapshot(start.clone())?;
+        let mut peer = Predictor::new(start)?;
+        let mut scene = MatchAudio::default();
+        scene.synchronize_frame(AudioFrame::confirmed(peer.confirmed_snapshot()));
+        let mut voices = Vec::new();
+        let mut frames = Vec::new();
+        for tick in 2..=restart + delay {
+            for player in 0..3 {
+                let retry = player == 0 && tick == restart;
+                let turn = player == 0 && tick == turn_tick;
+                let command = InputFrame {
+                    tick,
+                    player,
+                    inputs: FrameInputs {
+                        left: turn || (retry && interrupted),
+                        up: retry && !interrupted,
+                        shoot: retry || (player < 2 && tick == 3) || (player == 2 && tick == 5),
+                        ..Default::default()
+                    },
+                };
+                if player < 2 {
+                    peer.predict(command.clone())?;
+                }
+                if !turn {
+                    host.submit(command)?;
+                }
+            }
+            peer.advance()?;
+            scene.preview_command(tick, peer.world(), &[0, 1], |cue| {
+                let (voice, queue) = silent_voice();
+                voices.push((cue, voice.0.clone(), queue));
+                Some(voice)
+            });
+            frames.push(host.advance()?);
+        }
+        assert_eq!(voices.len(), 2);
+        let first = effect(sound, actor_pan(peer.world(), 0));
+        let mut heard = Vec::new();
+        peer.receive_batch_with(frames.iter().rev().cloned(), |state, _| {
+            scene.dispatch_frame(AudioFrame::confirmed(state), |cue| {
+                heard.push((state.tick, cue));
+                None
+            });
+        })?;
+        peer.receive_batch_with(frames, |_, _| panic!("duplicate confirmation"))?;
+        assert!(peer.rollbacks() > 0);
+        assert_eq!(peer.hash(), host.hash());
+        assert_eq!(
+            heard,
+            [
+                (5, sample(Sample::PistolFire, actor_pan(host.world(), 2))),
+                (
+                    if interrupted {
+                        restart + delay
+                    } else {
+                        marker_tick
+                    },
+                    effect(sound, actor_pan(host.world(), 0))
+                )
+            ]
+        );
+        assert!(scene.previewed.is_empty());
+        for (cue, sink, queue) in voices {
+            queue.take(1000).for_each(drop);
+            assert_eq!(sink.empty(), interrupted && cue == first);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_retrigger_cancels_the_replaced_preview_without_muting_the_new_shot() -> anyhow::Result<()> {
+    split_retrigger_after_lost_turn(2)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_retrigger_on_the_marker_tick_cannot_claim_the_preceding_shot() -> anyhow::Result<()> {
+    split_retrigger_after_lost_turn(5)
+}
+
+#[test]
+fn a_retrigger_during_a_launch_is_idempotent_when_the_command_is_predicted_twice() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 200, 300);
+    sim.give_weapon(0, Weapon::MachineGun);
+    let mut heard = Vec::new();
+    for tick in 1..=11 {
+        sim.tick(&[Some(bulanci_core::FrameInputs {
+            shoot: matches!(tick, 1 | 6),
+            up: tick == 6,
+            ..Default::default()
+        })]);
+        for _ in 0..2 {
+            scene.preview_command(tick, &sim.state, &[0], |_| {
+                heard.push(tick);
+                None
+            });
+        }
+    }
+    assert_eq!(heard, [6, 11]);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn confirmed_death_stops_only_the_interrupted_split_launch_before_its_marker() -> anyhow::Result<()>
 {
