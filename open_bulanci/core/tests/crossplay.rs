@@ -74,19 +74,32 @@ fn record_match(map_key: u32) -> Result<Replay> {
 
 fn record_arena(digest: &mut Blake2s256, name: &str) -> Result<()> {
     use bulanci_core::arena::{self, tape, Match, Mode, Pilot, Settings, Weapon, HZ};
-    let mut settings = Settings::new(name.parse()?);
+    let buys = name == "economy";
+    let mut settings = Settings::new(if buys {
+        Mode::Competitive
+    } else {
+        name.parse()?
+    });
+    settings.economy = buys;
     settings.seed = 7240;
     if settings.mode == Mode::Competitive {
         settings.map = arena::map_id("castle")?;
     }
     let mut game = Match::new(settings, true)?;
-    for tick in 0..10 * HZ {
+    let warmup = if buys {
+        arena::rules::economy::BUY_TICKS
+    } else {
+        0
+    };
+    for tick in 0..warmup + 10 * HZ {
         if tick == 0 || tick == 7 * HZ {
             game.assign(Pilot::human(0, "Medvěd"))?;
         } else if tick == 6 * HZ {
             game.assign(Pilot::bot(0))?;
         }
         let player = &game.frame().players[0];
+        let live = tick.saturating_sub(warmup);
+        let signal = settings.mode.team_play() && tick == warmup + 5 * HZ;
         if !player.bot {
             let (mx, my) = [(1, 0), (0, 1), (-1, 0), (0, -1)][(tick / HZ % 4) as usize];
             game.set(
@@ -95,11 +108,16 @@ fn record_arena(digest: &mut Blake2s256, name: &str) -> Result<()> {
                     mx,
                     my,
                     aim: game.frame().map().sites[0],
-                    walk: tick / HZ == 5,
+                    walk: live / HZ == 5,
+                    jump: tick == warmup + 4 * HZ,
+                    buy: (buys && tick == HZ).then_some(Weapon::Smoke),
+                    radio: signal.then_some(arena::Radio::Mark),
+                    radio_at: signal.then_some(player.pos),
                     fire: tick % HZ < HZ / 2,
                     dash: tick % (HZ * 3) == 1,
-                    interact: tick > HZ * 8,
-                    weapon: (tick % HZ == 0).then(|| Weapon::ALL[(tick / HZ) as usize]),
+                    interact: live > HZ * 8,
+                    weapon: (tick >= warmup && tick % HZ == 0)
+                        .then(|| Weapon::ALL[(live / HZ) as usize]),
                     rewind: (tick % 4) as u8,
                     ..Default::default()
                 },
@@ -132,7 +150,7 @@ fn network_matches_replay_across_platforms() -> Result<()> {
     }
     digest.update(bulanci_core::arena::SIMULATION_ID);
     digest.update(bulanci_core::arena::WIRE_ID);
-    for mode in ["tdm", "ctf", "competitive", "lives", "royale"] {
+    for mode in ["tdm", "ctf", "competitive", "lives", "royale", "economy"] {
         record_arena(&mut digest, mode)?;
     }
     if let Some(path) = std::env::var_os("BULANCI_CROSSPLAY_TRACE") {

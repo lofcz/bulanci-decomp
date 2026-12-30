@@ -11,7 +11,7 @@ const { default: init, simulation_id, verify_replay } =
 await init({ module_or_path: readFileSync(join(site, 'bulanci_client_bg.wasm')) })
 const recordings = readdirSync(folder).filter(name => name.endsWith('.obr')).sort()
 const maps = new Set()
-const arenas = new Set(['tdm', 'ctf', 'competitive', 'lives', 'royale'])
+const arenas = new Set(['tdm', 'ctf', 'competitive', 'lives', 'royale', 'economy'])
 for (const name of recordings) {
     const [, map, hash] = /^([a-z]+|\d+)-([0-9a-f]{64})\.obr$/.exec(name)
     const replay = readFileSync(join(folder, name))

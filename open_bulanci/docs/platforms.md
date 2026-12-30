@@ -60,7 +60,9 @@ Choose **Mapa...** in the local setup screen to import a community `.eap` map. T
 
 Choose **Uložit** on the score screen to save a copy of the recording. **Záznam** in setup lets you play or save the most recent match, or open another `.obr` file with **Otevřít**. Drag the playback bar to seek, tap the center button to pause, or use the arrows to skip five seconds.
 
-In the arena lobby, tap **Replay last match** to watch your last local match or **Open** to choose a recording. Both file pickers accept classic and arena `.obr` files. You can also open a recording from Android Files or share it with Open Bulánci. If a match is active, the recording waits until you return to the menu. Use a game build with the same simulation as the recording.
+In the arena lobby, tap **Replay last match** to watch your last local match or **Open** to choose a recording. Both file pickers accept classic and arena `.obr` files. Use a game build with the same simulation as the recording.
+
+Android Files can open a recording directly when its provider includes the `.obr` extension or the replay media type. Some Downloads providers pass only a numeric ID and a generic file type. If tapping the file gives “Can’t open file”, choose **Share** and select **Open Bulánci**, or use **Open** in the arena lobby. If a match is active, the recording waits until you return to the menu.
 
 The game scans its own `Maps` directory at startup and saves the most recent classic and arena matches separately. After playing each mode, you can transfer the files with ADB.
 
@@ -74,7 +76,7 @@ bulanci_client --verify-replay last-arena.obr
 
 ## Cross-play checks
 
-The `crossplay` test runs a two-player timed network match on every built-in level. The same inputs drive movement, shooting, weapon changes, a pause and a resume. Each host saves and decodes each replay in memory and verifies the state at every tick through the end of the round.
+The `crossplay` test runs a two-player timed network match on every built-in level. The same inputs drive movement, shooting, weapon changes, a pause and a resume. It also runs [all five arena modes](arenas.md) and a second 5v5 game with round purchases. The arena inputs cover a change of seat control, a jump, team radio and a 100-player start. Each host saves and decodes each replay in memory and verifies every tick.
 
 To compare two builds locally, run this on each host and compare the two lines of output.
 
@@ -84,7 +86,7 @@ cargo test --locked --workspace --test crossplay
 cat "$BULANCI_CROSSPLAY_TRACE"
 ```
 
-Each line contains the simulation identifier and a digest of the decoded replays. CI requires an exact match across native hosts. With a browser build available, the following commands load the shipped WebAssembly module in Node, check the simulation identifier, replay all six native recordings through the final state hash and ensure truncated recordings are rejected.
+Each line contains the classic simulation identifier and a digest covering the recordings, arena simulation and wire protocol. CI requires an exact match across native hosts. With a browser build available, the following commands load the shipped WebAssembly module in Node, check the simulation identifier, replay all twelve native recordings through the final state hash and ensure truncated recordings are rejected.
 
 ```sh
 export BULANCI_CROSSPLAY_TRACE="$(mktemp)"
