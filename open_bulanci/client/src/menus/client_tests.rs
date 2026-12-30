@@ -711,13 +711,14 @@ fn native_lan_prompt_accepts_typing_and_opens_discovery_while_empty() -> Result<
     client.app.menus.update(&enter);
     assert!(client.app.menus.browsing_lan());
     let empty = client.capture("lan-discovery")?;
-    client.app.menus.set_lan_games(vec![super::LanGame {
+    let mut room = super::LanGame {
         instance: [1; 16],
         address: ([127, 0, 0, 1], 4000).into(),
         name: "Aréna".into(),
         players: 2,
         capacity: 4,
-    }]);
+    };
+    client.app.menus.set_lan_games(vec![room.clone()]);
     let found = client.capture("lan-selected")?;
     let connect = |frame: &RgbaImage| frame.view(383, 378, 82, 25).to_image();
     assert!(connect(&empty) != connect(&found));
@@ -727,6 +728,19 @@ fn native_lan_prompt_accepts_typing_and_opens_discovery_while_empty() -> Result<
     assert_eq!(client.app.menus.lobby().unwrap().local, 1);
     let player = client.capture("lan-player")?;
     assert!(player.view(264, 103, 76, 75).to_image() != found.view(264, 103, 76, 75).to_image());
+    client.app.menus.set_lan_games(Vec::new());
+    let unavailable = client.capture("lan-player-unavailable")?;
+    let join = |frame: &RgbaImage| frame.view(270, 516, 82, 25).to_image();
+    let notice = |frame: &RgbaImage| frame.view(270, 495, 460, 18).to_image();
+    assert!(join(&player) != join(&unavailable));
+    assert!(notice(&player) != notice(&unavailable));
+    room.address = "[fe80::a%3]:4000".parse()?;
+    client.app.menus.set_lan_games(vec![room]);
+    let rebound = client.capture("lan-player-rebound")?;
+    assert!(join(&player) == join(&rebound));
+    assert!(notice(&player) == notice(&rebound));
+    let address = |frame: &RgbaImage| frame.view(260, 323, 387, 24).to_image();
+    assert!(address(&player) != address(&rebound));
     Ok(())
 }
 

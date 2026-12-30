@@ -551,8 +551,28 @@ impl Menus {
         matches!(self.page(), Some(Page::LanGames(_)))
     }
 
+    pub(crate) fn discovering_lan(&self) -> bool {
+        self.discovery_lobby().is_some()
+    }
+
+    fn discovery_lobby(&self) -> Option<Lobby> {
+        if let Some(Page::LanGames(lobby)) = self.page() {
+            return Some(lobby);
+        }
+        self.lobby().filter(|lobby| {
+            lobby.join
+                && lobby.network == Network::Lan
+                && self.room.is_none()
+                && self.lan_selected.is_some()
+        })
+    }
+
+    fn lan_unavailable(&self) -> bool {
+        self.discovering_lan() && self.selected_server().is_none()
+    }
+
     pub fn set_lan_games(&mut self, mut games: Vec<LanGame>) {
-        let Some(Page::LanGames(lobby)) = self.page() else {
+        let Some(lobby) = self.discovery_lobby() else {
             return;
         };
         games.retain(|game| game.capacity.saturating_sub(game.players) >= lobby.local as u8);
@@ -568,6 +588,23 @@ impl Menus {
         let selected = self.selected_server();
         if selected.is_none() && self.press == Some(Target::Start) {
             self.press = None;
+        }
+        if !self.browsing_lan() {
+            if let Some(address) = self.selected_lan_address() {
+                let address = address.to_string();
+                if self.settings.lan_address != address {
+                    if self.editing == Some(Field::Address)
+                        || self
+                            .parent_focus
+                            .contains(&Some(Target::Field(Field::Address)))
+                    {
+                        self.entry
+                            .focus(address.len(), self.last_tick.unwrap_or(0), true);
+                    }
+                    self.settings.lan_address = address;
+                }
+            }
+            return;
         }
         self.game_top = self.game_top.min(self.server_list().bottom());
         if let Some(index) = selected {
@@ -963,6 +1000,11 @@ impl Menus {
             Field::Room => &mut self.settings.room,
             Field::Search => &mut self.search,
         };
+        let editing_text = !input.text.is_empty()
+            || input.edit_keys.contains(&Backspace)
+            || input.edit_keys.contains(&Delete);
+        let previous = (editing_text && field == Field::Address && self.lan_selected.is_some())
+            .then(|| text.clone());
         self.entry.edit(
             text,
             input,
@@ -990,11 +1032,11 @@ impl Menus {
                 true
             },
         );
-        if field == Field::Search
-            && (!input.text.is_empty()
-                || input.edit_keys.contains(&Backspace)
-                || input.edit_keys.contains(&Delete))
-        {
+        if previous.is_some_and(|address| address != *text) {
+            self.lan_selected = None;
+            self.games.clear();
+        }
+        if field == Field::Search && editing_text {
             self.filter_levels();
         }
     }
@@ -1009,6 +1051,9 @@ impl Menus {
 
     fn start(&mut self) -> Option<MenuAction> {
         let lobby = self.lobby()?;
+        if self.lan_unavailable() {
+            return None;
+        }
         if !lobby.join && self.visible_levels.is_empty() {
             self.message = "Není dostupný žádný level.".into();
             return None;

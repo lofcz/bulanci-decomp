@@ -874,7 +874,12 @@ impl Menus {
             }
         }
         if self.page() == Some(Page::Lobby(lobby)) {
-            p.label(270, 495, p.fit(&self.message, 14, 460, false), 14, WARNING);
+            let message = if self.lan_unavailable() && self.message.is_empty() {
+                "Vybraná hra už není dostupná. Čekám na hostitele..."
+            } else {
+                &self.message
+            };
+            p.label(270, 495, p.fit(message, 14, 460, false), 14, WARNING);
         }
     }
 

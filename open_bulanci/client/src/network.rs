@@ -398,9 +398,15 @@ fn lan_discovery_tracks_adapter_changes_and_keeps_fixed_destinations() {
         )
         .unwrap();
     };
-    let mut browser = LanBrowser::new(DEFAULT_PORT).unwrap();
+    let mut browser = LanBrowser::with_destinations(vec![first.local_addr().unwrap()]).unwrap();
+    browser.discovery_port = Some(DEFAULT_PORT);
+    let ipv6 = UdpSocket::bind((Ipv6Addr::LOCALHOST, 0)).ok();
+    let mut adapters = vec![&first, &second, &second];
+    if let Some(ipv6) = &ipv6 {
+        adapters.extend([ipv6, &first]);
+    }
     let start = Instant::now();
-    for (step, socket) in [&first, &second, &second].into_iter().enumerate() {
+    for (step, socket) in adapters.into_iter().enumerate() {
         let now = start + Duration::from_secs(step as u64);
         let address = socket.local_addr().unwrap();
         browser
@@ -467,27 +473,36 @@ impl LanBrowser {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_destinations(destinations: Vec<SocketAddr>) -> io::Result<Self> {
-        let mut probes = Vec::new();
-        let mut unavailable = None;
-        for ipv6 in [false, true] {
-            if let Some(&addr) = destinations.iter().find(|addr| addr.is_ipv6() == ipv6) {
-                match LanProbe::new(addr) {
-                    Ok(probe) => probes.push(probe),
-                    Err(error) => unavailable = Some(error),
-                }
-            }
-        }
-        if probes.is_empty() {
-            return Err(unavailable.unwrap_or_else(|| invalid("no discovery destinations")));
-        }
-        Ok(Self {
-            probes,
+        let mut browser = Self {
+            probes: Vec::new(),
             destinations,
             discovery_port: None,
             queries: VecDeque::new(),
             next_query: Instant::now(),
             games: BTreeMap::new(),
-        })
+        };
+        browser.open_probes()?;
+        Ok(browser)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn open_probes(&mut self) -> io::Result<()> {
+        let mut unavailable = None;
+        for ipv6 in [false, true] {
+            if self.probes.iter().any(|probe| probe.ipv6 == ipv6) {
+                continue;
+            }
+            if let Some(&addr) = self.destinations.iter().find(|addr| addr.is_ipv6() == ipv6) {
+                match LanProbe::new(addr) {
+                    Ok(probe) => self.probes.push(probe),
+                    Err(error) => unavailable = Some(error),
+                }
+            }
+        }
+        if self.probes.is_empty() {
+            return Err(unavailable.unwrap_or_else(|| invalid("no discovery destinations")));
+        }
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -574,7 +589,10 @@ impl LanBrowser {
         }
         if now >= self.next_query {
             if let Some(destinations) = self.discovery_port.and_then(connected) {
-                self.destinations = destinations;
+                if self.destinations != destinations {
+                    self.destinations = destinations;
+                    self.open_probes()?;
+                }
             }
             let query = random_token()?;
             self.queries.push_back((query, now));

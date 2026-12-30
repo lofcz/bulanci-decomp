@@ -718,7 +718,11 @@ impl ClientApp {
             });
             self.menus.set_level_preview(key, image);
         }
-        if self.menus.browsing_lan() {
+        Ok(())
+    }
+
+    pub fn poll_network(&mut self) -> Result<()> {
+        if self.menus.discovering_lan() {
             if self.game.discovery.is_none() {
                 self.game.discovery = Some(LanBrowser::new(DEFAULT_PORT)?);
             }
@@ -739,10 +743,6 @@ impl ClientApp {
         } else {
             self.game.discovery = None;
         }
-        Ok(())
-    }
-
-    pub fn poll_network(&mut self) -> Result<()> {
         #[cfg(target_arch = "wasm32")]
         if !self.direct
             && self

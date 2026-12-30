@@ -1754,6 +1754,86 @@ fn a_missing_lan_room_keeps_its_identity_across_other_hosts_refreshes() {
 }
 
 #[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn lan_player_setup_tracks_the_original_session_while_editing_split_names() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/join/4/2/lan");
+    press(&mut menu, Enter);
+    let mut selected = LanGame {
+        instance: [11; 16],
+        address: ([192, 168, 1, 21], 34567).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    };
+    menu.set_lan_games(vec![selected.clone()]);
+    press(&mut menu, Enter);
+    assert!(!menu.browsing_lan());
+    assert!(menu.discovering_lan());
+    click(&mut menu, 285, 195);
+    replace_text(&mut menu, "Zora");
+    press(&mut menu, ArrowLeft);
+    press(&mut menu, F1);
+    let replacement = LanGame {
+        instance: [22; 16],
+        ..selected.clone()
+    };
+    selected.address = "[fe80::a%3]:4000".parse().unwrap();
+    selected.players = 3;
+    menu.set_lan_games(vec![replacement.clone(), selected.clone()]);
+    press(&mut menu, Escape);
+    assert!(menu.lan_unavailable());
+    assert!(!menu.enabled(Target::Start));
+    type_text(&mut menu, "k");
+    assert!(press(&mut menu, Enter).is_none());
+    assert!(menu.discovering_lan());
+    selected.players = 2;
+    menu.set_lan_games(vec![replacement.clone(), selected.clone()]);
+    assert!(menu.enabled(Target::Start));
+    assert_eq!(menu.settings.lan_address, selected.address.to_string());
+    let Some(MenuAction::Join(setup)) = press(&mut menu, Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.players[0].name, "Zorka");
+    assert_eq!(setup.address, selected.address.to_string());
+    assert_eq!(menu.lan_session(selected.address), Some(selected.instance));
+    assert_eq!(menu.lan_session(replacement.address), None);
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn a_manual_lan_address_takes_over_from_discovery_during_player_setup() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/join/4/1/lan");
+    press(&mut menu, Enter);
+    let mut game = LanGame {
+        instance: [11; 16],
+        address: "[fe80::1234%3]:34567".parse().unwrap(),
+        name: "Aréna".into(),
+        players: 1,
+        capacity: 4,
+    };
+    menu.set_lan_games(vec![game.clone()]);
+    press(&mut menu, Enter);
+    click(&mut menu, 295, 330);
+    press(&mut menu, End);
+    game.address = ([10, 0, 0, 2], 4000).into();
+    menu.set_lan_games(vec![game.clone()]);
+    assert_eq!(menu.entry.cursor, menu.settings.lan_address.len());
+    assert!(menu.discovering_lan());
+    replace_text(&mut menu, "arena.local:4200");
+    assert!(!menu.discovering_lan());
+    menu.set_lan_games(vec![game.clone()]);
+    let Some(MenuAction::Join(setup)) = press(&mut menu, Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.address, "arena.local:4200");
+    assert_eq!(menu.lan_session(game.address), None);
+}
+
+#[test]
 fn a_departed_server_cannot_be_joined_by_releasing_the_connect_button() {
     let mut menu = menus();
     menu.open("setup/join/4/1/lan");

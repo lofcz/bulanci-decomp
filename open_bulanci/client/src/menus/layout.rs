@@ -267,7 +267,7 @@ impl Menus {
         }
         match target {
             Target::History(button) => self.destination(button) != self.settings.history_page,
-            Target::Start if self.browsing_lan() => self.selected_server().is_some(),
+            Target::Start if self.lan_unavailable() => false,
             Target::Save if self.page() == Some(Page::Rules) => self.rules.limit().is_some(),
             Target::Restart => !self.rematch.as_ref().is_some_and(|vote| vote.requested),
             _ => true,
