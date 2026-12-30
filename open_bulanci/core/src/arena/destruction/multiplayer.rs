@@ -287,3 +287,68 @@ fn spectator_interpolation_does_not_open_a_hole_before_impact() {
     assert!(local.destruction.broken(index));
     assert!(before.terrain().fits(local.players[1].pos));
 }
+
+#[test]
+fn recorded_break_replays_the_same_cover_and_angular_motion_across_a_seek() -> anyhow::Result<()> {
+    use crate::arena::{
+        tape::{IndexedPlayback, Recorder, Tape},
+        Arena, Settings,
+    };
+    let settings = Settings {
+        map: 0,
+        seats: 8,
+        ..Settings::new(Mode::Lives)
+    };
+    let mut game = Arena::new(settings)?;
+    let mut recorder = Recorder::new(settings);
+    let mut live = Debris::default();
+    let mut commands = vec![Command::default(); settings.seats as usize];
+    let shot_tick = 2 * HZ + 1;
+    let mut broken = None;
+    for tick in 1..=shot_tick + 10 {
+        commands.fill(Command::default());
+        if tick == shot_tick {
+            let terrain = game.frame.terrain();
+            for (actor, cmd) in game.frame.players.iter().zip(&mut commands) {
+                let from = aim_at(actor);
+                if let Some((_, panel)) = terrain
+                    .parts
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, part)| terrain.breach(from, part.center()) == Some(*index))
+                    .min_by_key(|(_, p)| p.center().distance_squared(from))
+                {
+                    cmd.aim = panel.center();
+                    cmd.fire = true;
+                    cmd.scoped = true;
+                    cmd.weapon = Some(Weapon::Sniper);
+                }
+            }
+        }
+        game.step(&commands);
+        recorder.append(&game.frame, &[], &commands)?;
+        live.observe(&game.frame);
+        if tick == shot_tick {
+            broken = game.frame.events.iter().find_map(|e| match e {
+                Event::Impact(hit) if hit.broken => hit.part.map(usize::from),
+                _ => None,
+            });
+        }
+    }
+    let index = broken.expect("no recorded fracture");
+    assert!(live.fragments().next().is_some());
+    let tape = Tape::decode(&recorder.finish()?.encode()?)?;
+    let mut playback = IndexedPlayback::new(tape)?;
+    let mut debris = Debris::default();
+    for _ in 0..2 {
+        playback.restore(shot_tick - 1)?;
+        while playback.frame().tick < playback.duration() {
+            let frame = playback.advance()?;
+            assert_eq!(frame.destruction.broken(index), frame.tick >= shot_tick);
+            debris.observe(frame);
+        }
+        assert_eq!(*playback.frame(), game.frame);
+        assert!(live.fragments().eq(debris.fragments()));
+    }
+    Ok(())
+}

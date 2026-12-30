@@ -126,6 +126,9 @@ pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
     hit.broken = hit.part.is_some_and(|id| {
         super::interactions::can_damage(frame, id) && frame.destruction.harm(map, id, hit.energy)
     });
+    if let Some(part) = hit.part.filter(|_| hit.broken) {
+        super::interactions::on_break(frame, part);
+    }
     frame.events.push(super::Event::Impact(hit));
 }
 
