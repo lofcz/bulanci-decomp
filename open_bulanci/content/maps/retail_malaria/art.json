@@ -1,0 +1,15 @@
+{
+  "ground": 65639,
+  "sprites": {
+    "canopy": {"resource": 65627},
+    "trunk": {"resource": 65628},
+    "upper_fern": {"resource": 65782},
+    "lower_fern": {"resource": 65783},
+    "left_branch": {"resource": 65787},
+    "top_branch": {"resource": 65784},
+    "right_branch": {"resource": 65785},
+    "large_leaves": {"resource": 65788},
+    "small_leaves": {"resource": 65789},
+    "near_leaves": {"resource": 65786}
+  }
+}

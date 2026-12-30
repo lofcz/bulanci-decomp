@@ -1,0 +1,12 @@
+{
+  "ground": 65623,
+  "sprites": {
+    "steel_drum": {"resource": 65622},
+    "truss": {"resource": 65621},
+    "support": {"resource": 65626},
+    "crates": {"resource": 65620},
+    "lamp": {"resource": 65625},
+    "molten_steel": {"resource": 65780},
+    "crane": {"resource": 65781}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "ground": 65619,
+  "sprites": {
+    "fallen_log": {"resource": 65609},
+    "rocks": {"resource": 65606},
+    "toadstool": {"resource": 65642},
+    "doorstep": {"resource": 65643},
+    "nest_bush": {"resource": 65607},
+    "berry_bush": {"resource": 65608},
+    "rabbit": {"resource": 65759},
+    "bird": {"resource": 65775},
+    "butterfly": {"resource": 65764, "frame": 1}
+  }
+}

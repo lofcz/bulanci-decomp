@@ -1,0 +1,13 @@
+{
+  "ground": 65636,
+  "sprites": {
+    "crate": {"resource": 65631},
+    "dome": {"resource": 65637},
+    "pyramid": {"resource": 65629},
+    "upright": {"resource": 65630},
+    "screen": {"resource": 65791},
+    "left_wall": {"resource": 65790},
+    "upper_crate": {"resource": 65792},
+    "lower_crate": {"resource": 65793}
+  }
+}

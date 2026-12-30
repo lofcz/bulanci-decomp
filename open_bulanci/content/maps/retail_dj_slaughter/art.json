@@ -1,0 +1,8 @@
+{
+  "ground": 65846,
+  "sprites": {
+    "turntable": {"resource": 65752},
+    "disc_jockey": {"resource": 65753},
+    "spotlight": {"resource": 65557}
+  }
+}

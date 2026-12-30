@@ -1,0 +1,17 @@
+{
+  "ground": 65638,
+  "sprites": {
+    "upper_pine": {"resource": 65583},
+    "lower_pine": {"resource": 65584},
+    "grave_floor": {"resource": 65574},
+    "grave": {"resource": 65573},
+    "cross_floor": {"resource": 65580},
+    "cross": {"resource": 65575},
+    "twins_floor": {"resource": 65577},
+    "twins": {"resource": 65576},
+    "wood_floor": {"resource": 65579},
+    "wood": {"resource": 65578},
+    "shrub_floor": {"resource": 65582},
+    "shrub": {"resource": 65581}
+  }
+}

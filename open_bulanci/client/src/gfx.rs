@@ -128,6 +128,10 @@ impl Texture {
         self.0.height
     }
 
+    pub fn rgba(&self) -> &[u8] {
+        &self.0.rgba
+    }
+
     pub(crate) fn coverage(&self) -> Coverage {
         *self.0.coverage.get_or_init(|| {
             let mut coverage = Coverage::Empty;
