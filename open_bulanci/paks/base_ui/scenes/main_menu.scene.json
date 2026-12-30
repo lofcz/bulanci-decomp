@@ -7,6 +7,10 @@
   ],
   "states": [
     {
+      "name": "reading_history",
+      "on": false
+    },
+    {
       "name": "menu_cursor",
       "on": true
     },

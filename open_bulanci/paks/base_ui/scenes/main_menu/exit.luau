@@ -57,7 +57,7 @@ button("yes", 270, "Konec hry", b.app.exit)
 button("no", 370, "Zpět", back)
 
 b.subscribe("update", function()
-  if not b.state.active("exit") then
+  if not b.state.active("exit") or b.state.active("reading_history") then
     focused = "yes"
     return
   end

@@ -422,6 +422,10 @@ impl ClientApp {
         let blocked = self.menus.active();
         if blocked {
             self.update_browser()?;
+            let history = self.phase == AppPhase::Menu && self.menus.showing_history();
+            if history {
+                self.update_surfaces(input, now_ms);
+            }
             let volume = (self.menus.settings.music, self.menus.settings.effects);
             let action = self.menus.update_at(input, now_ms);
             if volume != (self.menus.settings.music, self.menus.settings.effects) {
@@ -443,7 +447,7 @@ impl ClientApp {
                             matches!(event, crate::menus::MovieEvent::Play(_)),
                         );
                     }
-                    if self.menus.active() {
+                    if self.menus.active() && !history {
                         menu.host().tick_background(now_ms).map_err(|error| {
                             anyhow::anyhow!("updating the menu behind a dialog: {error}")
                         })?;
@@ -532,6 +536,12 @@ impl ClientApp {
         let mut commands: Vec<bulanci_core::scene::HostCommand> = Vec::new();
         for (i, s) in self.surfaces.iter().enumerate() {
             let is_top = i + 1 == n;
+            if s.name() == crate::scene_runtime::MENU_SCENE_NAME {
+                if let Some(menu) = s.as_scene() {
+                    menu.host()
+                        .set_state("reading_history", self.menus.showing_history());
+                }
+            }
             let input = bulanci_core::scene::FrameInput {
                 x: mx,
                 y: my,
@@ -593,6 +603,8 @@ impl ClientApp {
             HostCommand::PopScene => {
                 if self.phase == AppPhase::Intro {
                     self.enter_menu_from_intro(now_ms);
+                } else if self.menus.showing_history() {
+                    self.menus.close();
                 } else if self.surfaces.pop_overlay().is_some() {
                     eprintln!("[scene] pop overlay");
                 }

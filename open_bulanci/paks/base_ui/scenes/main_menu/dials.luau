@@ -39,21 +39,14 @@ local function animate(dial, selected, now)
 end
 
 b.subscribe("update", function()
-  local history = menu.overlay == "history"
+  local history = b.state.active("reading_history") or menu.overlay == "history"
   local setup = menu.overlay and string.sub(menu.overlay, 1, 6) == "setup/"
   local tab = history and "history" or menu.current_sub
   local now = b.now()
   for index = 0, 2 do
     local dial = dials[index]
     local selected = tab == menu.SUB[index]
-    if history then
-      dial.lit = selected
-      dial.track = selected and GLOW or DIM
-      dial.frame = LAST_FRAME
-      dial.started = nil
-    else
-      animate(dial, selected, now)
-    end
+    animate(dial, selected, now)
     b.set_sprite(dial.image, dial.track, dial.frame)
     b.set_sprite(dial.label, selected and dial.icon .. "_hi" or dial.icon)
     local tint = setup and index ~= 0 and 0xffffff50 or 0xffffffff

@@ -162,6 +162,43 @@ impl Client {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn history_keeps_the_main_menu_dials_live() -> Result<()> {
+    use winit::keyboard::KeyCode::*;
+    let mut client = Client::new(true)?;
+    client.app.night = Some(false);
+    client.input.mouse = (170., 555.);
+    client.frame(550)?;
+    client.key(KeyH)?;
+    assert!(client.app.menus.showing_history());
+    let start = client.capture("history-switching")?;
+    client.frame(550)?;
+    let settled = client.capture("history-settled")?;
+    assert!(start.view(35, 121, 64, 65).to_image() != settled.view(35, 121, 64, 65).to_image());
+    client.click(302, 529)?;
+    assert!(client.app.menus.showing_history());
+    client.click(69, 66)?;
+    assert!(!client.app.menus.active());
+    client.frame(550)?;
+    let returned = client.capture("history-to-start")?;
+    assert!(
+        returned.view(280, 105, 15, 32).to_image() != settled.view(280, 105, 15, 32).to_image()
+    );
+    client.click(68, 151)?;
+    assert!(client.app.menus.showing_history());
+    client.click(66, 236)?;
+    assert!(!client.app.menus.active());
+    client.frame(550)?;
+    let quit = client.capture("history-to-quit")?;
+    assert!(quit.view(270, 516, 82, 25).to_image() != returned.view(270, 516, 82, 25).to_image());
+    client.key(Escape)?;
+    client.key(KeyH)?;
+    client.key(KeyS)?;
+    assert!(!client.app.menus.active());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn splash_and_main_menu_controls() -> Result<()> {
     use crate::generated::assets::menu::intro::INTRO_SPLASH;
     let mut client = Client::new(false)?;

@@ -320,7 +320,7 @@ impl Menus {
                 controls.push(C::new(History(PageButton::Previous), 287, 516, 15, 23));
                 controls.push(C::new(History(PageButton::Next), 303, 516, 18, 23));
                 controls.push(C::new(History(PageButton::Last), 322, 516, 17, 23));
-                controls.push(C::button(Back, 652, 516, "Zpět"));
+                controls.push(C::new(Back, 35, 37, 64, 65));
             }
         }
         controls

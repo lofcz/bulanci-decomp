@@ -223,7 +223,7 @@ function M.attach(opts)
 
   -- ---- per-frame: keyboard, then visual refresh. ----
   b.subscribe("update", function()
-    if not b.state.active(opts.state) then return end
+    if not b.state.active(opts.state) or b.state.active("reading_history") then return end
     local rows = layout()
 
     if b.key_pressed("down") then step(rows, 1, false) end

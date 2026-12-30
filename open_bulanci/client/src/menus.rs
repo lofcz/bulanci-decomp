@@ -158,6 +158,10 @@ impl Menus {
         !self.pages.is_empty()
     }
 
+    pub(crate) fn showing_history(&self) -> bool {
+        self.page() == Some(Page::History)
+    }
+
     pub fn open(&mut self, route: &str) -> bool {
         let page = match route {
             "settings" => Page::Settings,

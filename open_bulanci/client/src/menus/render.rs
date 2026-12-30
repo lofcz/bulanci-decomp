@@ -342,6 +342,7 @@ impl Menus {
         let outline = if hot { LIGHT } else { LINE };
         let ink = if hot { LIGHT } else { TEXT };
         match target {
+            Target::Back if self.showing_history() => {}
             Target::Chat => self.draw_chat(p, (x, y), active),
             Target::Field(field) => {
                 let edit = active && self.editing == Some(field);

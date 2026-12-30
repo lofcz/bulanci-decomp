@@ -14,7 +14,7 @@ local CLICK_SFX = { [0] = "menu/sfx/sfx_start", [1] = "menu/sfx/sfx_history", [2
 local M = { SUB = SUB, CLICK_SFX = CLICK_SFX, current_sub = nil, sg1 = nil }
 
 function M.open(route)
-  if M.overlay then return end
+  if M.overlay or b.state.active("reading_history") then return end
   M.overlay = route
   b.scene.push(route)
 end
@@ -25,13 +25,19 @@ function M.close_sub()
 end
 
 function M.click(idx)
+  local history = b.state.active("reading_history")
+  if history then
+    if idx == 1 then return end
+    b.state.set("reading_history", false)
+    b.scene.pop()
+  end
   if idx == 1 then
     b.audio.play(CLICK_SFX[idx])
     M.open("history")
     return
   end
   local sub = SUB[idx]
-  if M.current_sub == sub then return end -- already active: no-op (CMenu)
+  if not history and M.current_sub == sub then return end
   b.audio.play(CLICK_SFX[idx])
   if M.current_sub then b.state.set(M.current_sub, false) end
   b.state.set(sub, true)
@@ -44,7 +50,8 @@ b.on_key("f1", function() M.open("help") end)
 b.on_key("f2", function() M.open("settings") end)
 b.on_key("r", function() M.open("replay") end)
 b.on_key("escape", function()
-  M.click(M.current_sub == "exit" and 0 or 2)
+  local back = M.current_sub == "exit" or b.state.active("reading_history")
+  M.click(back and 0 or 2)
 end)
 
 -- Layer 4: poem scroller.
@@ -72,9 +79,10 @@ local setup = b.node("sg1")
 local exit = b.node("exit")
 cursor.mount{ parent = cursor_layer }
 b.subscribe("draw", function()
-  local panel = M.overlay and (M.overlay == "history" or string.sub(M.overlay, 1, 6) == "setup/")
+  local history = b.state.active("reading_history") or M.overlay == "history"
+  local panel = history or M.overlay and string.sub(M.overlay, 1, 6) == "setup/"
   b.set_visible(setup, not panel)
   b.set_visible(exit, not panel)
-  b.set_visible(cursor_layer, M.overlay == nil)
+  b.set_visible(cursor_layer, not history and M.overlay == nil)
   M.overlay = nil
 end)
