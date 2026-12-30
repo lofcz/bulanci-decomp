@@ -7,7 +7,7 @@ mod residue;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
-use super::studio::sheet_texture;
+use super::studio::{sheet_texture, Cast};
 use super::world::{Camera, Scene};
 use crate::arena::RetailAssets;
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT, WIDTH};
@@ -119,6 +119,7 @@ struct View<'a> {
     scene: &'a mut Scene,
     camera: Camera,
     art: &'a Effects,
+    cast: &'a Cast,
 }
 
 impl View<'_> {
@@ -159,11 +160,12 @@ impl View<'_> {
 }
 
 impl Effects {
-    pub fn scene(&self, scene: &mut Scene, frame: &Frame, camera: Camera) {
+    pub fn scene(&self, scene: &mut Scene, frame: &Frame, camera: Camera, cast: &Cast) {
         let mut view = View {
             scene,
             camera,
             art: self,
+            cast,
         };
         self.history.residue.draw(&mut view, frame);
         for piece in self.history.fragments(frame) {
@@ -239,7 +241,32 @@ fn scaled(vector: Point, distance: f32) -> Point {
 }
 
 impl View<'_> {
+    fn clearance(&self, frame: &Frame, shot: &Projectile) -> f32 {
+        let Some(actor) = frame.player(shot.owner).filter(|a| a.visible && a.alive()) else {
+            return f32::INFINITY;
+        };
+        let Some(age) = actor
+            .motion
+            .last_shot(shot.weapon)
+            .and_then(|fired| frame.tick.checked_sub(fired))
+            .filter(|&age| age < HZ / 5)
+        else {
+            return f32::INFINITY;
+        };
+        let distance = (combat::aim_at(actor).distance_squared(shot.pos) as f32).sqrt();
+        distance - self.cast.barrel(shot.weapon) + super::studio::kickback(shot.weapon, age)
+    }
+
     fn projectile(&mut self, frame: &Frame, p: &Projectile) {
+        let clearance = match p.weapon {
+            Weapon::Pistol | Weapon::MachineGun | Weapon::Shotgun | Weapon::Rocket => {
+                self.clearance(frame, p)
+            }
+            _ => f32::INFINITY,
+        };
+        if clearance <= 0. {
+            return;
+        }
         let (row, side) = match p.weapon {
             Weapon::Explosive => (0, 24.),
             Weapon::Smoke => (1, 26.),
@@ -252,7 +279,7 @@ impl View<'_> {
                     Weapon::MachineGun => 18.,
                     _ => 14.,
                 };
-                let start = p.pos - scaled(p.velocity, length);
+                let start = p.pos - scaled(p.velocity, clearance.min(length));
                 self.scene
                     .streak(start, p.pos, 3.8, Color::new(255, 136, 35, 142));
                 self.scene
@@ -274,14 +301,18 @@ impl View<'_> {
         let mut anchor = p.pos;
         match p.weapon {
             Weapon::Rocket => {
-                let tail = p.pos - scaled(p.velocity, 12.);
-                let end = tail - scaled(p.velocity, 11. + (frame.tick % 3) as f32);
+                let tail = p.pos - scaled(p.velocity, clearance.min(12.));
+                let trail = 23. + (frame.tick % 3) as f32;
+                let end = p.pos - scaled(p.velocity, clearance.min(trail));
                 self.scene
                     .streak(end, tail, 6., Color::new(252, 153, 34, 217));
                 self.scene.streak(end, tail, 2., Color::WHITE);
                 self.glow(tail, 38., [255, 139, 16], 1.);
                 self.scene.light(tail, [255, 146, 52], 66., 0.9);
                 for i in 1..=4 {
+                    if trail + i as f32 * 8. > clearance {
+                        break;
+                    }
                     let puff = end - scaled(p.velocity, i as f32 * 8.);
                     let size = 7. + i as f32 * 2.7;
                     self.dab(

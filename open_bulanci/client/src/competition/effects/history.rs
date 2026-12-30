@@ -12,7 +12,7 @@ const LONGEST: u32 = 2 * HZ;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Cue {
-    Fired(Weapon, Point),
+    Fired(Weapon, Point, Point),
     Dash(Point),
     Shatter([u8; 3]),
     Blast(Weapon, bool),
@@ -24,8 +24,8 @@ pub(super) enum Cue {
 impl Cue {
     fn lifetime(self) -> u32 {
         match self {
-            Self::Fired(Weapon::Sniper, _) => HZ / 4,
-            Self::Fired(..) => 5,
+            Self::Fired(Weapon::Sniper, ..) => HZ / 4,
+            Self::Fired(..) => 11,
             Self::Dash(_) => 13,
             Self::Shatter(_) => 35,
             Self::Blast(Weapon::Flash, _) => 16,
@@ -120,20 +120,23 @@ impl History {
                     from,
                     to,
                 } if from != to => {
-                    let reach: f32 = match weapon {
-                        Weapon::Pistol | Weapon::MachineGun | Weapon::Shotgun | Weapon::Rocket => {
-                            22.
-                        }
-                        Weapon::Sniper => 37.,
-                        _ => continue,
-                    };
-                    let length = from.distance_squared(to).isqrt();
-                    let tip = from + super::scaled(to - from, reach.min(length as f32));
-                    let muzzle = frame
+                    if !matches!(
+                        weapon,
+                        Weapon::Pistol
+                            | Weapon::MachineGun
+                            | Weapon::Shotgun
+                            | Weapon::Rocket
+                            | Weapon::Sniper
+                    ) {
+                        continue;
+                    }
+                    let length = from.distance_squared(to).isqrt() as f32;
+                    let tip = from + super::scaled(to - from, length.min(super::ACTOR_SIDE));
+                    let stop = frame
                         .terrain()
                         .trace(from, tip)
                         .map_or(tip, |hit| hit.pos + super::scaled(hit.normal, 1.));
-                    add(muzzle, Cue::Fired(weapon, to));
+                    add(from, Cue::Fired(weapon, to, stop));
                 }
                 Event::Impact(hit) => {
                     add(hit.pos + super::scaled(hit.normal, 1.), Cue::Impact(hit))

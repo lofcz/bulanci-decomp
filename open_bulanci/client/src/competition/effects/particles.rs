@@ -1,4 +1,7 @@
-use super::{atlas, bearing, offset, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, FEET, PIVOT};
+use super::super::studio::kickback;
+use super::{
+    atlas, bearing, offset, scaled, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, FEET, PIVOT,
+};
 use crate::gfx::Color;
 use bulanci_core::arena::{Frame, Point, Weapon, HZ};
 
@@ -10,11 +13,11 @@ impl View<'_> {
     pub(super) fn mark(&mut self, frame: &Frame, mark: Mark, age: u32) {
         let pos = mark.pos;
         let seed = mark.seed();
-        if !matches!(mark.cue, Cue::Fired(Weapon::Sniper, _)) && !self.near(pos, 220.) {
+        if !matches!(mark.cue, Cue::Fired(Weapon::Sniper, ..)) && !self.near(pos, 220.) {
             return;
         }
         match mark.cue {
-            Cue::Fired(weapon, to) => self.fired(pos, to, weapon, age),
+            Cue::Fired(weapon, to, end) => self.fired(pos, to, end, weapon, age, seed),
             Cue::Dash(direction) if (1..=12).contains(&age) => {
                 let strength = 1. - unit(age, 13);
                 let heading = bearing(self.camera, direction);
@@ -86,7 +89,34 @@ impl View<'_> {
         }
     }
 
-    fn fired(&mut self, muzzle: Point, to: Point, weapon: Weapon, age: u32) {
+    fn fired(
+        &mut self,
+        origin: Point,
+        to: Point,
+        stop: Point,
+        weapon: Weapon,
+        age: u32,
+        seed: f32,
+    ) {
+        let barrel = self.cast.barrel(weapon);
+        let distance = (origin.distance_squared(stop) as f32).sqrt();
+        let muzzle = if distance <= barrel {
+            stop
+        } else {
+            origin + scaled(to - origin, barrel)
+        };
+        let jet = match weapon {
+            Weapon::MachineGun => 18.,
+            Weapon::Shotgun => 29.,
+            Weapon::Rocket => 24.,
+            Weapon::Sniper => 26.,
+            _ => 16.,
+        };
+        let end = if distance <= barrel + jet {
+            stop
+        } else {
+            origin + scaled(to - origin, barrel + jet)
+        };
         if weapon == Weapon::Sniper && age < HZ / 4 {
             let fade = 1. - unit(age, HZ / 4);
             self.scene.streak(
@@ -98,7 +128,7 @@ impl View<'_> {
             self.scene
                 .streak(muzzle, to, 1.7, tint([255, 252, 238], fade));
         }
-        if age >= 5 {
+        if !self.near(muzzle, 130.) {
             return;
         }
         let scale = match weapon {
@@ -106,6 +136,24 @@ impl View<'_> {
             Weapon::Sniper => 1.24,
             _ => 1.,
         };
+        let travel = end - muzzle;
+        if (2..11).contains(&age) && self.camera.zoom > 0.6 && travel != Point::default() {
+            let t = unit(age - 2, 9);
+            let lift = 1. + t * 9.;
+            let drift = seed.sin() * t * 3.;
+            let center = offset(muzzle + scaled(travel, 3. + 5. * t), drift, -drift, lift);
+            let size = (10. + t * 15.) * scale;
+            self.dab(
+                Brush::smoke(seed as usize),
+                center,
+                size,
+                size * 0.86,
+                tint([210, 207, 192], 0.46 * (1. - t)),
+            );
+        }
+        if age >= 5 {
+            return;
+        }
         let alpha = 1. - unit(age, 5);
         let width = (11. + 18. * alpha) * scale;
         let color = if weapon == Weapon::Sniper {
@@ -113,8 +161,26 @@ impl View<'_> {
         } else {
             AMBER
         };
-        self.glow(muzzle, width * 1.35, color, 0.89 * alpha);
-        self.dab(Brush::Glint, muzzle, width, width, tint(WHITE_HOT, alpha));
+        if travel == Point::default() {
+            self.plume(
+                muzzle,
+                Brush::Glint,
+                muzzle,
+                width,
+                width,
+                tint(WHITE_HOT, alpha),
+            );
+        } else {
+            let impulse = kickback(weapon, age) * if weapon == Weapon::Sniper { 0.62 } else { 1. };
+            let port = muzzle - scaled(travel, impulse)
+                + Point::new(0, 0, (impulse * 0.42).round() as i32);
+            let length = muzzle.distance_squared(end).isqrt() as f32;
+            let tip = muzzle + scaled(travel, length * (0.39 + 0.61 * alpha));
+            self.scene
+                .flare(port, tip, width * 0.43, tint(color, alpha));
+            self.glow(port, width * 1.35, color, 0.89 * alpha);
+            self.dab(Brush::Glint, port, width, width, tint(WHITE_HOT, alpha));
+        }
         self.scene
             .light(muzzle, color, 94. * scale, 1.8 * alpha * alpha);
     }

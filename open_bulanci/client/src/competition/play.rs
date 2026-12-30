@@ -412,7 +412,7 @@ impl Feed {
             scene.focus(actor.pos);
         }
         cast.scene(&mut scene, camera, frame, seat);
-        self.effects.scene(&mut scene, frame, camera);
+        self.effects.scene(&mut scene, frame, camera, cast);
         canvas.world = Some(scene);
         self.effects.overlay(canvas, frame, camera, seat);
         if let Some(id) = self.local.filter(|_| seat.is_some()) {

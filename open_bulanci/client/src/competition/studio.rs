@@ -304,6 +304,11 @@ fn gear_row(weapon: Weapon) -> Option<usize> {
 }
 
 impl Cast {
+    pub(super) fn barrel(&self, weapon: Weapon) -> f32 {
+        let icon = self.icons[weapon as usize];
+        (icon.x + icon.width - ANCHOR[0]) * ACTOR_SCALE
+    }
+
     pub fn weapon_icon(&self, weapon: Weapon) -> (&Texture, Rect) {
         let sheet = if gear_row(weapon).is_some() {
             &self.gear

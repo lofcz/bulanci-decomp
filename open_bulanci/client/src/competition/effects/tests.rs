@@ -80,7 +80,7 @@ impl Preview {
     fn draw(&mut self, frame: &Frame, local: Option<u8>, name: &str) -> Result<RgbaImage> {
         let mut scene = Scene::new(self.camera, frame);
         self.cast.scene(&mut scene, self.camera, frame, None);
-        self.fx.scene(&mut scene, frame, self.camera);
+        self.fx.scene(&mut scene, frame, self.camera, &self.cast);
         let mut canvas = Canvas::new();
         canvas.world = Some(scene);
         self.fx.overlay(&mut canvas, frame, self.camera, local);
@@ -477,5 +477,113 @@ fn breaking_a_pane_leaves_lit_shards_and_replays_the_same_frame() -> Result<()> 
     assert_eq!(difference(&replay, &action), 0);
     preview.fx.observe(&broken);
     assert_eq!(preview.fx.history.fragments(&broken).len(), shard_count);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn recoil_and_landing_recover_while_the_muzzle_flash_stays_at_the_barrel() -> Result<()> {
+    let foot = Point::new(1024, 768, 96);
+    let mut preview = Preview::new(foot, 3.)?;
+    for (i, weapon) in [
+        Weapon::Pistol,
+        Weapon::MachineGun,
+        Weapon::Shotgun,
+        Weapon::Sniper,
+        Weapon::Rocket,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut frame = match_at(&[foot]);
+        let mut combat = combat::Combat::default();
+        preview.fx.reset();
+        let direction = if i % 2 == 0 { 1 } else { -1 };
+        frame.tick = 1;
+        combat.step(
+            &mut frame,
+            &[Command {
+                weapon: Some(weapon),
+                fire: true,
+                aim: foot + Point::new(130 * direction, 0, 16),
+                ..Default::default()
+            }],
+        );
+        let mut neutral = frame.clone();
+        neutral.ordnance.clear();
+        neutral.players[0].motion = Default::default();
+        let rest = preview.draw(&neutral, None, "")?;
+        let recoil = preview.draw(&frame, None, &format!("kick_{weapon:?}"))?;
+        let mut unloaded = frame.clone();
+        unloaded.ordnance.clear();
+        assert_eq!(
+            difference(&recoil, &preview.draw(&unloaded, None, "")?),
+            0,
+            "{weapon:?} round showed through the barrel"
+        );
+        let movement = difference(&rest, &recoil);
+        assert!(
+            movement > 340,
+            "{weapon:?} displaced only {movement} pixels"
+        );
+        preview.fx.observe(&frame);
+        let fired = preview.draw(&frame, None, &format!("shot_{weapon:?}"))?;
+        let barrel = preview.cast.barrel(weapon).round() as i32;
+        let [x, y] = preview
+            .camera
+            .project(foot + Point::new(barrel * direction, 0, 16));
+        let hot = (y as u32 - 14..y as u32 + 14)
+            .flat_map(|j| (x as u32 - 14..x as u32 + 14).map(move |k| (k, j)))
+            .filter(|&(x, y)| {
+                let [r, g, b, _] = fired.get_pixel(x, y).0;
+                r.max(b) > 214 && g > 167 && fired.get_pixel(x, y) != recoil.get_pixel(x, y)
+            })
+            .count();
+        assert!(hot > 24, "{weapon:?} lit only {hot} pixels at the barrel");
+        if weapon != Weapon::Sniper {
+            for _ in 0..5 {
+                ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+            }
+            let flight = preview.draw(&frame, None, &format!("flight_{weapon:?}"))?;
+            frame.ordnance.clear();
+            assert!(
+                difference(&flight, &preview.draw(&frame, None, "")?) > 16,
+                "{weapon:?} round missing after leaving barrel"
+            );
+        }
+        frame.tick += HZ;
+        neutral.tick = frame.tick;
+        assert_eq!(
+            difference(
+                &preview.draw(&neutral, None, "")?,
+                &preview.draw(&frame, None, "")?
+            ),
+            0
+        );
+    }
+    preview.fx.reset();
+    let mut frame = match_at(&[foot]);
+    let mut combat = combat::Combat::default();
+    for tick in 1..HZ {
+        ticks(
+            &mut combat,
+            &mut preview.fx,
+            &mut frame,
+            Command {
+                jump: tick == 1,
+                ..Default::default()
+            },
+        );
+        if frame.players[0].motion.landing(frame.tick) {
+            break;
+        }
+    }
+    assert!(frame.players[0].motion.landing(frame.tick));
+    let compressed = preview.draw(&frame, None, "compression")?;
+    for _ in 0..HZ / 4 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    let recovered = preview.draw(&frame, None, "recovery")?;
+    assert!(difference(&compressed, &recovered) > 360);
     Ok(())
 }
