@@ -84,6 +84,17 @@ pub struct LevelData {
     next_object: i32,
 }
 
+impl LevelData {
+    fn view_index(&self, id: u32) -> Option<usize> {
+        self.views.binary_search_by_key(&id, |view| view.id).ok()
+    }
+
+    fn image_slot(&self, id: u32) -> Option<u8> {
+        let slot = self.views[self.view_index(id)?].slot;
+        (slot != u8::MAX).then_some(slot)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LevelState {
     pub source: LevelSource,
@@ -153,7 +164,7 @@ impl LevelState {
 
     pub fn view_at_slot(&self, slot: u8) -> Option<&LevelView> {
         let id = self.slots.get(&slot)?;
-        self.views.get(id.checked_sub(1)? as usize)
+        self.views.get(self.view_index(*id)?)
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -173,11 +184,18 @@ impl LevelState {
                 .all(|slot| matches!(slot, 0..=3 | 32..=39 | 125..=127)),
             "invalid trace area actor"
         );
-        for (index, view) in self.views.iter().enumerate() {
+        ensure!(self.next_object <= 0, "invalid script handle counter");
+        let mut previous_id = 0;
+        for view in &self.views {
             ensure!(
-                view.id as usize == index + 1 && view.layer <= 2,
+                view.id > previous_id
+                    && view.id <= self.next_object.unsigned_abs()
+                    && view.id <= i32::MAX as u32
+                    && !self.source.has_resource(view.id)
+                    && view.layer <= 2,
                 "invalid level view"
             );
+            previous_id = view.id;
             if view.slot != u8::MAX {
                 ensure!(
                     self.slots.get(&view.slot) == Some(&view.id),
@@ -215,13 +233,11 @@ impl LevelState {
                 ensure!(view.resources.is_empty(), "resource on a nonvisual view");
             }
         }
-        for (&slot, &id) in &self.slots {
+        for &slot in self.slots.keys() {
             ensure!(
                 slot < 128
-                    && id > 0
                     && self
-                        .views
-                        .get(id as usize - 1)
+                        .view_at_slot(slot)
                         .is_some_and(|view| view.slot == slot),
                 "invalid level slot"
             );
@@ -237,9 +253,18 @@ impl LevelState {
                 "invalid timer suspension"
             );
         }
-        for stream in self.streams.values() {
+        for &id in self.streams.keys().chain(self.collections.keys()) {
             ensure!(
-                stream.cursor <= stream.bytes.len() && stream.bytes.len() <= MAX_STREAM_BYTES,
+                id < 0 && id >= self.next_object && !self.source.has_resource(id as u32),
+                "invalid script object handle"
+            );
+        }
+        for (&id, stream) in &self.streams {
+            ensure!(
+                !self.collections.contains_key(&id)
+                    && (!stream.script_released || self.comm_stream == id)
+                    && stream.cursor <= stream.bytes.len()
+                    && stream.bytes.len() <= MAX_STREAM_BYTES,
                 "invalid level stream"
             );
         }
@@ -450,6 +475,10 @@ impl LevelRuntime {
             state.timers.clear();
             state.zones.clear();
             state.zone_actors.clear();
+            simulation
+                .state
+                .mines
+                .retain(|mine| mine.owner_id != crate::NO_OWNER);
             state.views.clear();
             state.slots.clear();
             state.streams.clear();
@@ -685,7 +714,13 @@ impl LevelRuntime {
         state: &mut LevelState,
         simulation: &mut EngineSimulation,
     ) -> Result<()> {
-        for index in 0..state.views.len() {
+        let last_id = state.views.last().map_or(0, |view| view.id);
+        let mut index = 0;
+        'views: while let Some(view) = state.views.get(index) {
+            let id = view.id;
+            if id > last_id {
+                break;
+            }
             let mut advances = 0;
             loop {
                 let view = &state.views[index];
@@ -703,18 +738,24 @@ impl LevelRuntime {
                 }
                 advances += 1;
                 ensure!(advances <= MAX_DISPATCHES, "animation did not advance");
-                let (slot, markers, finished) = {
+                let (markers, finished) = {
                     let mut host = Host::new(state, simulation);
                     host.advance_frame(index, next).map_err(script_error)?
                 };
-                if slot != u8::MAX {
-                    for marker in markers {
-                        self.call(
-                            state,
-                            simulation,
-                            "ImageNotify",
-                            &[slot.into(), marker.into()],
-                        )?;
+                for marker in markers {
+                    let slot = state.views[index].slot;
+                    if slot == u8::MAX {
+                        break;
+                    }
+                    self.call(
+                        state,
+                        simulation,
+                        "ImageNotify",
+                        &[slot.into(), marker.into()],
+                    )?;
+                    index = state.views.partition_point(|view| view.id < id);
+                    if state.views.get(index).is_none_or(|view| view.id != id) {
+                        continue 'views;
                     }
                 }
                 if finished
@@ -722,6 +763,7 @@ impl LevelRuntime {
                     && state.views[index].last_frame_ms == next
                 {
                     state.views[index].playing = false;
+                    let slot = state.views[index].slot;
                     if slot != u8::MAX {
                         self.call(
                             state,
@@ -729,9 +771,12 @@ impl LevelRuntime {
                             "ImageNotify",
                             &[slot.into(), u16::MAX.into()],
                         )?;
+                        index = state.views.partition_point(|view| view.id <= id);
+                        continue 'views;
                     }
                 }
             }
+            index += 1;
         }
         Ok(())
     }

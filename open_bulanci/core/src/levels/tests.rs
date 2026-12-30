@@ -9,6 +9,238 @@ fn scripted_runtime(script: &str, role: LevelRole) -> Result<(LevelRuntime, Leve
 }
 
 #[test]
+fn nested_release_preserves_surviving_slots_and_game_owned_streams_after_restore() -> Result<()> {
+    let mut script = Vec::new();
+    for field in [5u32, 1, 3] {
+        script.extend(field.to_le_bytes());
+    }
+    script.extend([0, 17, 96, 3, 0]);
+    script.extend(0u32.to_le_bytes());
+    let source = LevelSource::community_with_resources(
+        100006,
+        &script,
+        LevelAssets::new(),
+        [u32::MAX].into_iter(),
+    )?;
+    let runtime = LevelRuntime::open(&source)?;
+    let mut state = LevelState::new(source, LevelRole::Host);
+    let mut sim = EngineSimulation::new();
+    runtime
+        .program
+        .load(
+            r#"
+        function Build()
+            local parent = engine.new_collection()
+            local resource = engine.get_resource(-1)
+            assert(resource ~= 0 and resource ~= parent)
+            engine.free_object(resource)
+            local child = engine.new_collection()
+            local stream = engine.strm_create_mem(32, 32)
+            engine.set_comm_strm(stream)
+            engine.strm_write(stream, 7, 1)
+            local function wall(slot)
+                local wall = engine.create_obstacle(slot, 20, slot + 5, 50)
+                return engine.bind_to_slot(engine.insert_view(wall), slot)
+            end
+            engine.collection_insert(parent, -1, wall(10))
+            engine.collection_insert(parent, -1, 0)
+            engine.collection_insert(parent, -1, child)
+            engine.collection_insert(child, -1, wall(11))
+            engine.collection_insert(child, -1, stream)
+            wall(12)
+            return parent
+        end
+    "#,
+            "ownership setup",
+        )
+        .map_err(script_error)?;
+    let parent = runtime.call(&mut state, &mut sim, "Build", &[])?;
+    let dropped = state.view_at_slot(11).unwrap().id;
+    let survivor = state.view_at_slot(12).unwrap().id;
+    let stream = state.comm_stream;
+    let mut restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+    let restored_runtime = LevelRuntime::restore(&restored)?;
+    let mut resumed = sim.clone();
+    runtime.call(&mut state, &mut sim, "Describe", &[parent])?;
+    restored_runtime.call(&mut restored, &mut resumed, "Describe", &[parent])?;
+    assert_eq!(state, restored);
+    assert_eq!(sim, resumed);
+    assert!(restored.collections.is_empty());
+    assert!(restored.streams[&stream].script_released);
+    assert_eq!(restored.streams[&stream].bytes, [7]);
+    assert_eq!(restored.views.len(), 2);
+    assert!(restored.view_at_slot(10).is_some());
+    assert!(restored.view_at_slot(11).is_none());
+    assert_eq!(restored.view_at_slot(12).unwrap().id, survivor);
+    assert_eq!(resumed.state.script_obstacles.len(), 2);
+    assert!(!resumed
+        .state
+        .script_obstacles
+        .iter()
+        .any(|o| o.id == dropped));
+    let mut checkpoint: LevelState = postcard::from_bytes(&postcard::to_allocvec(&restored)?)?;
+    let runtime = LevelRuntime::restore(&checkpoint)?;
+    runtime
+        .program
+        .load(
+            r#"
+        function Rebind(dead, stream)
+            assert(not pcall(engine.insert_view, dead))
+            local replacement = engine.create_image(2, 4, 0x10013)
+            assert(replacement ~= dead)
+            engine.bind_to_slot(replacement, 12)
+            engine.set_comm_strm(engine.strm_create_mem(32, 32))
+            assert(not pcall(engine.strm_get_size, stream))
+            return replacement
+        end
+    "#,
+            "restored ownership",
+        )
+        .map_err(script_error)?;
+    let replacement = runtime.call(
+        &mut checkpoint,
+        &mut resumed,
+        "Rebind",
+        &[dropped as i32, stream],
+    )?;
+    assert_eq!(checkpoint.view_at_slot(12).unwrap().id, replacement as u32);
+    assert_eq!(checkpoint.views[1].id, survivor);
+    assert_eq!(checkpoint.views[1].slot, u8::MAX);
+    checkpoint.validate()?;
+    checkpoint.slots.insert(11, dropped);
+    assert!(LevelRuntime::restore(&checkpoint).is_err());
+    Ok(())
+}
+
+#[test]
+fn retained_views_can_be_reinserted_but_released_views_never_accumulate() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local mine = engine.insert_view(engine.create_mine(100, 100))
+            local other = engine.insert_view(engine.create_mine(100, 100))
+            engine.bind_to_slot(other, 11)
+            assert(engine.remove_view(mine, 0) == mine)
+            engine.insert_view(mine)
+            local owned = engine.new_collection()
+            engine.collection_insert(owned, -1, mine)
+            engine.collection_remove(owned, 0, 1, 0)
+            engine.collection_insert(owned, -1, engine.bind_to_slot(mine, 12))
+            engine.collection_resize(owned, 0, 1)
+            assert(engine.get_slot(12) == 0)
+            assert(not pcall(engine.insert_view, mine))
+            for i = 1, 512 do
+                local image = engine.insert_view(engine.create_image(1, i, 0x10013))
+                if i % 2 == 0 then
+                    engine.collection_insert(owned, -1, image)
+                    engine.collection_remove(owned, 0, 1, 1)
+                else
+                    engine.remove_view(image, 1)
+                end
+                assert(not pcall(engine.insert_view, image))
+            end
+            engine.free_object(owned)
+        end
+        function Shutdown()
+            assert(engine.get_slot(11) ~= 0)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    assert_eq!(state.views.len(), 1);
+    assert_eq!(sim.state.mines.len(), 1);
+    assert_eq!(
+        state.view_at_slot(11).unwrap().depth_order,
+        sim.state.mines[0].depth_order
+    );
+    state.validate()?;
+    runtime.shutdown(&mut state, &mut sim)?;
+    assert!(state.views.is_empty());
+    assert!(sim.state.mines.is_empty());
+    state.validate()
+}
+
+#[test]
+fn animation_markers_follow_rebinding_and_stop_after_the_emitter_is_released() -> Result<()> {
+    let animation = LevelAsset {
+        width: 10,
+        height: 10,
+        frames: vec![
+            LevelFrame {
+                duration_ms: 10,
+                ..Default::default()
+            },
+            LevelFrame {
+                duration_ms: 10,
+                markers: vec![1, 2],
+                ..Default::default()
+            },
+        ],
+    };
+    let mut script = Vec::new();
+    for field in [7u32, 1, 3] {
+        script.extend(field.to_le_bytes());
+    }
+    script.extend([0, 17, 0, 0, 0, 0, 0]);
+    script.extend(0u32.to_le_bytes());
+    let source =
+        LevelSource::community(100006, &script, [(FIRST_LEVEL_RESOURCE, animation)].into())?;
+    for seek in [false, true] {
+        let runtime = LevelRuntime::open(&source)?;
+        let mut state = LevelState::new(source.clone(), LevelRole::Offline);
+        let mut sim = EngineSimulation::new();
+        runtime
+            .program
+            .load(
+                r#"
+            local function insert(slot)
+                local view = engine.create_anim(0, 0, 3, {100000})
+                return engine.bind_to_slot(engine.insert_view(view), slot)
+            end
+            function Initialize(seek)
+                local first = insert(10)
+                insert(11)
+                local last = insert(12)
+                if seek ~= 0 then
+                    engine.seek_anim(first, 1)
+                    engine.seek_anim(last, 1)
+                end
+            end
+            function ImageNotify(slot, marker)
+                local count = engine.get_global(1)
+                if count == 0 then
+                    assert(slot == 10 and marker == 1)
+                    engine.free_object(engine.get_slot(11))
+                    engine.remove_view(engine.get_slot(10), 1)
+                    insert(10)
+                elseif count == 1 then
+                    assert(slot == 12 and marker == 1)
+                    engine.bind_to_slot(engine.get_slot(12), 13)
+                else
+                    assert(count == 2 and slot == 13 and marker == 2)
+                end
+                engine.set_global(1, count + 1)
+                return 0
+            end
+        "#,
+                "marker ownership",
+            )
+            .map_err(script_error)?;
+        runtime.call(&mut state, &mut sim, "Initialize", &[i32::from(seek)])?;
+        if !seek {
+            state.now_ms = 10;
+            runtime.advance_animations(&mut state, &mut sim)?;
+        }
+        assert_eq!(state.globals[&1], GlobalVarValue::Integer(3));
+        assert_eq!(state.views.len(), 2);
+        assert_eq!(state.view_at_slot(10).unwrap().frame, 0);
+        assert_eq!(state.view_at_slot(13).unwrap().frame, 1);
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn raster_operands_resolve_before_replacing_the_view_or_loading_image() -> Result<()> {
     let script = r#"
         function Initialize()

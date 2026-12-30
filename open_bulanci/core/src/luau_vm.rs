@@ -72,7 +72,10 @@ impl Program {
                         };
                         for event in notifications {
                             let (name, args) = match event {
-                                HostNotification::Image(slot, marker) => {
+                                HostNotification::Image(id, marker) => {
+                                    let Some(slot) = host.borrow().image_slot(id) else {
+                                        continue;
+                                    };
                                     ("ImageNotify", (i32::from(slot), i32::from(marker)))
                                 }
                                 HostNotification::EnterZone(id, slot) => {

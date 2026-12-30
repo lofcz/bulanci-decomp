@@ -3,7 +3,7 @@ use crate::MapObstacle;
 use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
 
 pub(crate) enum HostNotification {
-    Image(u8, u16),
+    Image(u32, u16),
     EnterZone(i32, u8),
 }
 
@@ -34,9 +34,9 @@ fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous
     }
 }
 
-fn owned_collections(items: &[u32]) -> impl Iterator<Item = i32> + '_ {
+fn owned_objects(items: &[u32]) -> impl Iterator<Item = i32> + '_ {
     let tail = items.rsplit(|&item| item == 0).next().unwrap_or_default();
-    tail.iter().map(|&item| item as i32).filter(|&id| id < 0)
+    tail.iter().map(|&item| item as i32)
 }
 
 impl<'a> Host<'a> {
@@ -49,12 +49,8 @@ impl<'a> Host<'a> {
         }
     }
 
-    fn view_index(&self, handle: i32) -> Result<usize> {
-        if handle > 0 && handle as usize <= self.state.views.len() {
-            Ok(handle as usize - 1)
-        } else {
-            Err(invalid("invalid level view handle"))
-        }
+    pub(crate) fn image_slot(&self, id: u32) -> Option<u8> {
+        self.state.image_slot(id)
     }
 
     fn sync_obstacle(&mut self, index: usize) {
@@ -75,7 +71,7 @@ impl<'a> Host<'a> {
             view.playing = false;
             if view.slot != u8::MAX {
                 self.notifications
-                    .push(HostNotification::Image(view.slot, u16::MAX));
+                    .push(HostNotification::Image(view.id, u16::MAX));
             }
         }
     }
@@ -115,7 +111,7 @@ impl<'a> Host<'a> {
         Ok(())
     }
 
-    pub fn advance_frame(&mut self, index: usize, now: u64) -> Result<(u8, Vec<u16>, bool)> {
+    pub fn advance_frame(&mut self, index: usize, now: u64) -> Result<(Vec<u16>, bool)> {
         let view = &mut self.state.data.views[index];
         let key = view
             .resource()
@@ -135,7 +131,6 @@ impl<'a> Host<'a> {
         view.y = view.y.saturating_add(frame.offset.1);
         update_depth_order(self.sim, view, previous);
         let result = (
-            view.slot,
             frame.markers.clone(),
             !view.repeat && view.stop_frame == view.next_frame as u32,
         );
@@ -144,18 +139,65 @@ impl<'a> Host<'a> {
     }
 
     fn handle(&mut self) -> Result<i32> {
-        self.state.next_object = self
-            .state
-            .next_object
-            .checked_sub(1)
-            .ok_or_else(|| invalid("level handle overflow"))?;
-        Ok(self.state.next_object)
+        loop {
+            let id = self
+                .state
+                .next_object
+                .checked_sub(1)
+                .filter(|&id| id != i32::MIN)
+                .ok_or_else(|| invalid("level handle overflow"))?;
+            self.state.next_object = id;
+            if !self.state.source.has_resource(id as u32)
+                && !self.state.source.has_resource(id.unsigned_abs())
+            {
+                return Ok(id);
+            }
+        }
     }
 
-    fn release_collections(&mut self, mut pending: Vec<i32>) {
+    fn detach_view(&mut self, index: usize) {
+        let data = &mut self.state.data;
+        let view = &mut data.views[index];
+        if view.slot != u8::MAX {
+            data.slots.remove(&view.slot);
+            view.slot = u8::MAX;
+        }
+        if view.inserted && view.kind == ViewKind::Mine {
+            self.sim.state.mines.retain(|mine| {
+                mine.owner_id != crate::NO_OWNER || mine.depth_order != view.depth_order
+            });
+        }
+        view.inserted = false;
+        view.playing = false;
+        view.depth_order = 0;
+        self.sync_obstacle(index);
+    }
+
+    fn release_view(&mut self, index: usize) {
+        self.detach_view(index);
+        self.state.views.remove(index);
+    }
+
+    fn release_stream(&mut self, id: i32) {
+        if self.state.comm_stream == id {
+            if let Some(stream) = self.state.streams.get_mut(&id) {
+                stream.script_released = true;
+            }
+        } else {
+            self.state.streams.remove(&id);
+        }
+    }
+
+    fn release_objects(&mut self, mut pending: Vec<i32>) {
         while let Some(id) = pending.pop() {
-            if let Some(items) = self.state.collections.remove(&id) {
-                pending.extend(owned_collections(&items));
+            if id > 0 {
+                if let Some(index) = self.state.view_index(id as u32) {
+                    self.release_view(index);
+                }
+            } else if let Some(items) = self.state.collections.remove(&id) {
+                pending.extend(owned_objects(&items));
+            } else if id < 0 {
+                self.release_stream(id);
             }
         }
     }
@@ -247,7 +289,6 @@ impl<'a> Host<'a> {
                 if index >= 65536 {
                     return Err(invalid("too many level entities"));
                 }
-                let id = (index + 1) as u32;
                 let kind = match op {
                     "create_image" => ViewKind::Image,
                     "create_anim" => ViewKind::Animation,
@@ -255,11 +296,11 @@ impl<'a> Host<'a> {
                     _ => ViewKind::Obstacle,
                 };
                 let mut view = if kind == ViewKind::Obstacle {
-                    let mut view = LevelView::new(id, kind, 0, 0);
+                    let mut view = LevelView::new(0, kind, 0, 0);
                     view.collision = Some(rect(0)?);
                     view
                 } else {
-                    LevelView::new(id, kind, int(0)?, int(1)?)
+                    LevelView::new(0, kind, int(0)?, int(1)?)
                 };
                 if kind == ViewKind::Image {
                     view.resources.push(int(2)? as u32);
@@ -278,6 +319,8 @@ impl<'a> Host<'a> {
                 } else {
                     0
                 };
+                let id = self.handle()?.unsigned_abs();
+                view.id = id;
                 self.state.views.push(view);
                 if matches!(kind, ViewKind::Image | ViewKind::Animation) {
                     self.track(index, 0, flags)?;
@@ -311,7 +354,10 @@ impl<'a> Host<'a> {
                 if id == 0 {
                     return Ok(Value::Integer(0));
                 }
-                let index = self.view_index(id)?;
+                let index = self
+                    .state
+                    .view_index(id as u32)
+                    .ok_or_else(|| invalid("invalid level view handle"))?;
                 let data = &mut self.state.data;
                 let view = &mut data.views[index];
                 if view.kind != ViewKind::Animation {
@@ -329,8 +375,9 @@ impl<'a> Host<'a> {
                         view.inserted = true;
                         if view.resource().is_some() {
                             view.depth_order = self.sim.next_depth_order();
-                        } else if view.kind == ViewKind::Mine {
+                        } else if view.kind == ViewKind::Mine && view.depth_order == 0 {
                             self.sim.place_mine(view.x, view.y);
+                            view.depth_order = self.sim.state.mines.last().unwrap().depth_order;
                         }
                         if !data.stopped {
                             view.play_on_show(data.now_ms);
@@ -338,20 +385,14 @@ impl<'a> Host<'a> {
                     }
                     "remove_view" => {
                         let release = int(1)? != 0;
-                        if !view.inserted && !release {
-                            return Ok(Value::Integer(id.into()));
-                        }
-                        view.inserted = false;
-                        view.depth_order = 0;
-                        if view.slot != u8::MAX {
-                            data.slots.remove(&view.slot);
-                        }
-                        view.slot = u8::MAX;
-                        self.pause(index);
                         if release {
-                            self.sync_obstacle(index);
+                            self.release_view(index);
                             return Ok(Value::Integer(0));
                         }
+                        if view.inserted {
+                            self.detach_view(index);
+                        }
+                        return Ok(Value::Integer(id.into()));
                     }
                     "bind_to_slot" => {
                         let slot = int(1)? as u8;
@@ -359,8 +400,11 @@ impl<'a> Host<'a> {
                         view.slot = if slot < 128 { slot } else { u8::MAX };
                         if slot < 128 {
                             if let Some(old) = data.slots.insert(slot, view.id) {
-                                data.views[old as usize - 1].slot = u8::MAX;
-                                self.sync_obstacle(old as usize - 1);
+                                let old_index = data
+                                    .view_index(old)
+                                    .ok_or_else(|| invalid("invalid level slot"))?;
+                                data.views[old_index].slot = u8::MAX;
+                                self.sync_obstacle(old_index);
                             }
                         }
                     }
@@ -426,13 +470,12 @@ impl<'a> Host<'a> {
                             return Err(invalid("frame outside animation"));
                         }
                         while self.state.views[index].frame != target {
-                            let (slot, markers, _) =
-                                self.advance_frame(index, self.state.now_ms)?;
-                            if slot != u8::MAX {
+                            let (markers, _) = self.advance_frame(index, self.state.now_ms)?;
+                            if self.state.views[index].slot != u8::MAX {
                                 self.notifications.extend(
                                     markers
                                         .into_iter()
-                                        .map(|m| HostNotification::Image(slot, m)),
+                                        .map(|m| HostNotification::Image(id as u32, m)),
                                 );
                             }
                         }
@@ -594,7 +637,7 @@ impl<'a> Host<'a> {
                 }
             }
             "free_object" => {
-                self.release_collections(vec![int(0)?]);
+                self.release_objects(vec![int(0)?]);
                 0
             }
             "collection_insert" | "collection_remove" | "collection_get" | "collection_set"
@@ -629,13 +672,13 @@ impl<'a> Host<'a> {
                             return Err(invalid("invalid collection range"));
                         }
                         if int(3)? != 0 {
-                            release.extend(owned_collections(&list[at..end]));
+                            release.extend(owned_objects(&list[at..end]));
                         }
                         list.drain(at..end);
                     }
                     "collection_resize" => {
                         if at < list.len() && int(2)? != 0 {
-                            release.extend(owned_collections(&list[at..]));
+                            release.extend(owned_objects(&list[at..]));
                         }
                         list.truncate(at);
                     }
@@ -648,7 +691,7 @@ impl<'a> Host<'a> {
                     }
                     _ => unreachable!(),
                 }
-                self.release_collections(release);
+                self.release_objects(release);
                 id
             }
             "strm_create_mem" => {
@@ -681,17 +724,7 @@ impl<'a> Host<'a> {
                 id
             }
             "strm_destroy" => {
-                let id = int(0)?;
-                if self.state.comm_stream == id {
-                    let stream = self
-                        .state
-                        .streams
-                        .get_mut(&id)
-                        .ok_or_else(|| invalid("unknown level stream"))?;
-                    stream.script_released = true;
-                } else {
-                    self.state.streams.remove(&id);
-                }
+                self.release_stream(int(0)?);
                 0
             }
             "strm_send" | "strm_read" | "strm_write" | "strm_set_size" | "strm_get_size"
