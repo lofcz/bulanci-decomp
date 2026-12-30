@@ -113,7 +113,7 @@ fn first_screen_keyboard_routes_and_exit_confirmation() {
 
 #[test]
 fn scene_cursor_is_hidden_while_overlays_own_input() {
-    use crate::generated::assets::menu::{cursor, icons};
+    use crate::generated::assets::menu::{backgrounds, cursor, icons};
     use bulanci_core::scene::NodeKind;
     let scene = scene();
     let has_sprite = |id| {
@@ -153,9 +153,11 @@ fn scene_cursor_is_hidden_while_overlays_own_input() {
             }
         )));
         assert_eq!(has_sprite(icons::ICON_HISTORY_HI.raw()), key == "h");
+        assert_eq!(has_sprite(backgrounds::BG_START.raw()), key == "f1");
         time += 500;
         scene.host().tick(time, FrameInput::default()).unwrap();
         assert!(has_sprite(cursor::CURSOR_RETICLE.raw()));
+        assert!(has_sprite(backgrounds::BG_START.raw()));
         assert!(has_sprite(icons::ICON_START_HI.raw()));
     }
 }

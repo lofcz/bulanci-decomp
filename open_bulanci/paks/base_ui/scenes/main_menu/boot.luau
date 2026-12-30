@@ -66,8 +66,13 @@ fx.ruch{ parent = b.node("ruch_layer"), count = 4, width = 800, height = 600 }
 
 -- Layer 8 (topmost): the CGunMouse software cursor.
 local cursor_layer = b.node("cursor_layer")
+local setup = b.node("sg1")
+local exit = b.node("exit")
 cursor.mount{ parent = cursor_layer }
 b.subscribe("draw", function()
+  local panel = M.overlay and (M.overlay == "history" or string.sub(M.overlay, 1, 6) == "setup/")
+  b.set_visible(setup, not panel)
+  b.set_visible(exit, not panel)
   b.set_visible(cursor_layer, M.overlay == nil)
   M.overlay = nil
 end)

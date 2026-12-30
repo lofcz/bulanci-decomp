@@ -1,0 +1,236 @@
+use super::{Mode, Network, Page};
+use crate::app::ClientApp;
+use crate::gfx::Canvas;
+use crate::gpu::Renderer;
+use crate::input::Input;
+use crate::options::Options;
+use crate::settings::SettingsStore;
+use crate::state::AppPhase;
+use anyhow::Result;
+use image::RgbaImage;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::Duration;
+use winit::keyboard::KeyCode;
+
+#[derive(Default)]
+struct Preferences(Mutex<BTreeMap<String, Vec<u8>>>);
+
+impl SettingsStore for Preferences {
+    fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
+        self.0.lock().unwrap().get(key).cloned()
+    }
+
+    fn set_bytes(&self, key: &str, value: &[u8]) {
+        self.0.lock().unwrap().insert(key.into(), value.to_vec());
+    }
+
+    fn get_u32(&self, key: &str) -> Option<u32> {
+        Some(u32::from_le_bytes(self.get_bytes(key)?.try_into().ok()?))
+    }
+
+    fn set_u32(&self, key: &str, value: u32) {
+        self.set_bytes(key, &value.to_le_bytes());
+    }
+}
+
+struct Client {
+    app: ClientApp,
+    renderer: Renderer,
+    input: Input,
+}
+
+impl Client {
+    fn frame(&mut self, ms: u64) -> Result<()> {
+        let now = Duration::from_millis(self.app.clock.elapsed_ms + ms);
+        self.app.update(&self.input, now)?;
+        self.input.reset();
+        assert_ne!(
+            self.app.menus.page(),
+            Some(Page::Message),
+            "{}",
+            self.app.menus.message
+        );
+        Ok(())
+    }
+
+    fn advance_until(&mut self, ready: impl Fn(&ClientApp) -> bool) -> Result<()> {
+        for _ in 0..100 {
+            if ready(&self.app) {
+                return Ok(());
+            }
+            self.frame(250)?;
+        }
+        anyhow::bail!(
+            "Timed out on {:?}, {:?}",
+            self.app.phase,
+            self.app.menus.page()
+        )
+    }
+
+    fn key(&mut self, key: KeyCode) -> Result<()> {
+        self.input.key(key, true);
+        self.frame(20)?;
+        self.input.key(key, false);
+        self.frame(20)
+    }
+
+    fn click(&mut self, x: i32, y: i32) -> Result<()> {
+        self.input.mouse = (x as f32, y as f32);
+        self.input.button(true);
+        self.frame(20)?;
+        self.input.button(false);
+        self.frame(20)
+    }
+
+    fn capture(&mut self, name: &str) -> Result<RgbaImage> {
+        let mut canvas = Canvas::new();
+        self.app.draw(&mut canvas);
+        self.renderer.draw(&canvas)?;
+        let pixels = self.renderer.capture()?;
+        if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
+            std::fs::create_dir_all(&dir)?;
+            pixels.save(Path::new(&dir).join(format!("client-{name}.png")))?;
+        }
+        Ok(pixels)
+    }
+
+    fn leave(&mut self) -> Result<()> {
+        self.key(KeyCode::Escape)?;
+        assert_eq!(self.app.menus.page(), Some(Page::Pause));
+        self.click(346, 339)?;
+        self.frame(20)?;
+        assert_eq!(self.app.phase, AppPhase::Menu);
+        assert!(!self.app.menus.active());
+        assert!(self.app.game.session.is_none());
+        Ok(())
+    }
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
+    use KeyCode::*;
+    let options = Options::parse(["--mute".into(), "--skip-intro".into()])?;
+    let mut app = ClientApp::new(&options)?;
+    app.preferences = Box::<Preferences>::default();
+    assert!(app.audio.is_none());
+    assert_eq!(app.phase, AppPhase::Menu);
+    let mut client = Client {
+        app,
+        renderer: futures_lite::future::block_on(Renderer::new(None))?,
+        input: Input::default(),
+    };
+    client.input.mouse = (721., 519.);
+    client.frame(20)?;
+    client.frame(580)?;
+    client.app.night = Some(false);
+    let main = client.capture("main")?;
+    client.app.night = Some(true);
+    let night = client.capture("night")?;
+    assert!(night[(690, 50)][0] > main[(690, 50)][0]);
+    client.key(KeyH)?;
+    assert_eq!(client.app.menus.page(), Some(Page::History));
+    client.key(Home)?;
+    let history = client.capture("history")?;
+    assert!(night != history);
+    assert_eq!(history[(690, 50)], night[(690, 50)]);
+    client.app.night = Some(false);
+    let daylight = client.capture("history-day")?;
+    assert_eq!(daylight[(690, 50)], main[(690, 50)]);
+    client.key(End)?;
+    assert!(history != client.capture("history-end")?);
+    client.key(Escape)?;
+    client.click(402, 528)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Settings));
+    client.capture("settings")?;
+    client.key(Escape)?;
+    client.click(492, 528)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Help));
+    client.capture("help")?;
+    client.key(Escape)?;
+
+    client.click(290, 195)?;
+    client.click(300, 526)?;
+    assert_eq!(client.app.menus.lobby().unwrap().local, 1);
+    client.key(Home)?;
+    client.capture("training")?;
+    client.key(Enter)?;
+    assert_eq!(client.app.phase, AppPhase::Playing);
+    assert!(
+        client
+            .app
+            .game
+            .session
+            .as_ref()
+            .unwrap()
+            .world()
+            .round
+            .rules
+            .training
+    );
+    let loading = client.capture("loading")?;
+    client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
+    client.frame(150)?;
+    assert!(client.capture("training-active")? != loading);
+    client.leave()?;
+
+    client.click(290, 213)?;
+    client.click(290, 331)?;
+    client.click(300, 526)?;
+    let lobby = client.app.menus.lobby().unwrap();
+    assert_eq!((lobby.network, lobby.local), (Network::Local, 2));
+    client.click(281, 266)?;
+    client.click(281, 268)?;
+    client.click(493, 322)?;
+    client.input.text = "10".into();
+    client.frame(20)?;
+    client.key(Enter)?;
+    assert_eq!(client.app.menus.settings.mode, Mode::Time);
+    assert_eq!(client.app.menus.settings.limit(), 10);
+    client.capture("local")?;
+    client.key(Enter)?;
+    assert_eq!(client.app.phase, AppPhase::Playing);
+    client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
+    let shoot = client.app.menus.settings.players(2)[0].keys[4];
+    client.key(shoot)?;
+    let playing = client.capture("playing")?;
+    client.key(Escape)?;
+    let paused = client.app.game.session.as_ref().unwrap().confirmed();
+    assert!(client.capture("paused")? != playing);
+    client.frame(250)?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        paused
+    );
+    client.key(Enter)?;
+    assert!(!client.app.menus.active());
+    client.advance_until(|app| app.menus.page() == Some(Page::Scores))?;
+    let result = client.app.game.session.as_ref().unwrap().confirmed();
+    assert_eq!(client.app.menus.scores.len(), 2);
+    assert!(client.app.game.replay_available());
+    assert!(client
+        .app
+        .preferences
+        .get_bytes(crate::gameplay::LAST_REPLAY)
+        .is_some());
+    let title = client.capture("result-title")?;
+    client.frame(5000)?;
+    assert!(title != client.capture("result")?);
+    client.click(489, 554)?;
+    assert!(client.app.game.session.as_ref().unwrap().playback_active());
+    client.key(Space)?;
+    client.capture("replay-paused")?;
+    client.key(ArrowRight)?;
+    client.key(Space)?;
+    client.advance_until(|app| app.game.session.as_ref().unwrap().complete())?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        result
+    );
+    client.capture("replay-ended")?;
+    client.leave()?;
+    client.capture("return")?;
+    Ok(())
+}

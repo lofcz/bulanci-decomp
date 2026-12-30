@@ -17,7 +17,6 @@ const SELECTED: Color = Color::new(100, 100, 100, 218);
 const WARNING: Color = Color::new(255, 202, 143, 255);
 
 pub(super) struct Art {
-    menu: Texture,
     start: Texture,
     history: Texture,
     buttons: [Texture; 3],
@@ -33,7 +32,6 @@ impl Art {
             };
         }
         Self {
-            menu: image!("bg_menu.jpg"),
             start: image!("bg_start.jpg"),
             history: image!("bg_history.jpg"),
             buttons: [
@@ -638,15 +636,17 @@ impl Menus {
         };
         for &page in &self.pages {
             if matches!(page, Page::Lobby(_) | Page::History) {
-                let panel = Rect::new(230., 36., 533., 532.);
-                p.canvas
-                    .sprite(&self.art.menu, Some(panel), panel, Color::WHITE);
                 let backdrop = if page == Page::History {
                     &self.art.history
                 } else {
                     &self.art.start
                 };
-                p.image(backdrop, 406, 339, 255);
+                p.image(
+                    backdrop,
+                    800 - backdrop.width() as i32,
+                    600 - backdrop.height() as i32,
+                    255,
+                );
             }
             self.paint_page(&mut p, page);
             for control in self.controls(page) {
