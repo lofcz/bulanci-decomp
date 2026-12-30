@@ -23,11 +23,10 @@ struct Transfer {
     id: u32,
     tick: u64,
     bytes: Arc<[u8]>,
-    pending: Vec<bool>,
-    first: usize,
-    sent: usize,
+    count: usize,
+    next: usize,
+    in_flight: VecDeque<(usize, Instant)>,
     progress: Instant,
-    retry: Instant,
 }
 
 impl Transfer {
@@ -45,23 +44,37 @@ impl Transfer {
             id,
             tick,
             bytes,
-            pending: vec![true; chunks],
-            first: 0,
-            sent: 0,
+            count: chunks,
+            next: 0,
+            in_flight: VecDeque::with_capacity(chunks.min(TRANSFER_WINDOW)),
             progress: now,
-            retry: now,
         })
     }
 
     fn acknowledge(&mut self, index: usize, now: Instant) -> bool {
-        if index < self.sent && self.pending[index] {
-            self.pending[index] = false;
+        if let Some(position) = self.in_flight.iter().position(|&(id, _)| id == index) {
+            self.in_flight.remove(position);
             self.progress = now;
-            while self.first < self.sent && !self.pending[self.first] {
-                self.first += 1;
-            }
         }
-        self.first == self.pending.len()
+        self.next == self.count && self.in_flight.is_empty()
+    }
+
+    fn next_chunk(&mut self, now: Instant) -> Option<usize> {
+        let index = if self
+            .in_flight
+            .front()
+            .is_some_and(|&(_, retry)| now >= retry)
+        {
+            self.in_flight.pop_front()?.0
+        } else if self.next < self.count && self.in_flight.len() < TRANSFER_WINDOW {
+            let index = self.next;
+            self.next += 1;
+            index
+        } else {
+            return None;
+        };
+        self.in_flight.push_back((index, now + RETRY));
+        Some(index)
     }
 
     fn send_pending(
@@ -71,21 +84,11 @@ impl Transfer {
         slot: u8,
         now: Instant,
     ) -> io::Result<()> {
-        let start = if now >= self.retry {
-            self.retry = now + RETRY;
-            self.first
-        } else {
-            self.sent
-        };
-        let end = (self.first + TRANSFER_WINDOW).min(self.pending.len());
-        for index in start..end {
-            if !self.pending[index] {
-                continue;
-            }
+        while let Some(index) = self.next_chunk(now) {
             let begin = index * CHUNK_BYTES;
             let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
             let index = index as u32;
-            let count = self.pending.len() as u32;
+            let count = self.count as u32;
             let message = if self.bytes.starts_with(REPLAY_MAGIC) {
                 Message::ReplayChunk {
                     id: self.id,
@@ -107,7 +110,6 @@ impl Transfer {
             let (to, packet) = link.packet(now, message);
             send(socket, to, &packet)?;
         }
-        self.sent = end;
         Ok(())
     }
 }
@@ -121,6 +123,8 @@ struct Participant {
     players: Vec<LocalPlayer>,
     transfer: Option<Transfer>,
     last_snapshot: Option<Instant>,
+    through: u64,
+    catching_up: bool,
     history: Option<Transfer>,
     last_history: Option<Instant>,
     chat_sequence: u32,
@@ -167,6 +171,7 @@ pub struct GameHost {
     clients: Vec<Participant>,
     authority: Option<Authority>,
     replay: Option<Replay>,
+    replay_round: u32,
     end_requested: bool,
     next_tick: Option<Instant>,
     next_heartbeat: Instant,
@@ -230,6 +235,7 @@ impl GameHost {
             clients: Vec::new(),
             authority: None,
             replay: None,
+            replay_round: 0,
             end_requested: false,
             next_tick: None,
             next_heartbeat: Instant::now(),
@@ -396,6 +402,8 @@ impl GameHost {
             players,
             transfer: None,
             last_snapshot: None,
+            through: 0,
+            catching_up: false,
             history: None,
             last_history: None,
             chat_sequence: 0,
@@ -452,7 +460,10 @@ impl GameHost {
                 }
                 client.transfer = Some(Transfer::new(id, 0, bytes.clone(), now)?);
                 client.last_snapshot = Some(now);
+                client.through = 0;
+                client.catching_up = false;
             }
+            self.replay_round = self.clients[0].link.round;
             self.next_tick = None;
             self.end_requested = false;
             self.authority = Some(authority);
@@ -547,6 +558,9 @@ impl GameHost {
             let mut slot = 0;
             for participant in &mut self.clients {
                 participant.transfer = None;
+                participant.last_snapshot = None;
+                participant.through = 0;
+                participant.catching_up = false;
                 participant.slot = slot;
                 slot += participant.players.len() as u8;
             }
@@ -587,6 +601,8 @@ impl GameHost {
             let client = &mut self.clients[index];
             client.transfer = Some(Transfer::new(id, authority.tick(), bytes, now)?);
             client.last_snapshot = Some(now);
+            client.through = authority.tick();
+            client.catching_up = true;
         }
         Ok(())
     }
@@ -625,20 +641,67 @@ impl GameHost {
         Ok(())
     }
 
+    fn recorded_window(
+        &self,
+        round: u32,
+        through: u64,
+        count: usize,
+    ) -> Option<&[AuthoritativeFrame]> {
+        let replay = self.replay.as_ref()?;
+        let authority = self.authority.as_ref()?;
+        if round != self.replay_round
+            || replay.initial.config != *authority.config()
+            || replay.last_tick() != authority.tick()
+            || replay.frames.last()?.hash != authority.hash()
+        {
+            return None;
+        }
+        let start = usize::try_from(through.checked_sub(replay.initial.tick)?).ok()?;
+        let frames = replay.frames.get(start..start.checked_add(count)?)?;
+        frames
+            .iter()
+            .enumerate()
+            .all(|(i, frame)| through.checked_add(i as u64 + 1) == Some(frame.tick))
+            .then_some(frames)
+    }
+
     fn catch_up(&mut self, index: usize, through: u64, now: Instant) -> io::Result<()> {
-        if self.clients[index].transfer.is_some() || self.next_tick.is_none() {
+        let Some(authority) = &self.authority else {
+            return Ok(());
+        };
+        let client = &mut self.clients[index];
+        if client.transfer.is_some()
+            || self.next_tick.is_none()
+            || through > authority.tick()
+            || through < client.through
+        {
             return Ok(());
         }
-        if let Some(authority) = &self.authority {
-            if through >= authority.tick() {
-                return Ok(());
+        client.through = through;
+        let lag = authority.tick() - through;
+        client.catching_up &= lag > FRAME_WINDOW;
+        if lag == 0 {
+            return Ok(());
+        }
+        if !client.catching_up && lag > HISTORY_TICKS as u64 {
+            return self.sync(index, through, now);
+        }
+        let count = lag.min(FRAME_WINDOW) as usize;
+        let round = client.link.round;
+        if authority
+            .frames_since(through)
+            .next()
+            .is_some_and(|f| f.tick == through + 1)
+        {
+            for frame in authority.frames_since(through).take(count) {
+                client.send(&self.socket, now, Message::Frame(frame.clone()))?;
             }
-            for tick in through + 1..=authority.tick().min(through.saturating_add(FRAME_WINDOW)) {
-                let Some(frame) = authority.frame(tick) else {
-                    return self.sync(index, through, now);
-                };
+        } else if let Some(frames) = self.recorded_window(round, through, count) {
+            for frame in frames {
                 self.clients[index].send(&self.socket, now, Message::Frame(frame.clone()))?;
             }
+        } else {
+            return self.sync(index, through, now);
         }
         Ok(())
     }
@@ -735,7 +798,7 @@ impl GameHost {
                     },
                 )?;
             }
-            Message::RequestSnapshot { through } => {
+            Message::RequestSnapshot { through } if through >= self.clients[index].through => {
                 self.sync(index, through.saturating_sub(HISTORY_TICKS as u64), now)?
             }
             Message::Chat {
@@ -1079,7 +1142,13 @@ impl GameHost {
             } else {
                 scheduled
             });
-            self.broadcast(now, Message::Frame(frame))?;
+            for client in &self.clients {
+                if !client.catching_up
+                    || frame.tick.saturating_sub(client.through) <= HISTORY_TICKS as u64
+                {
+                    client.send(&self.socket, now, Message::Frame(frame.clone()))?;
+                }
+            }
         }
         Ok(())
     }
@@ -1199,5 +1268,299 @@ impl GameHost {
 impl Drop for GameHost {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lockstep::{Predictor, Snapshot, RECOVERY_TICKS};
+    use std::net::Ipv4Addr;
+
+    fn pending(transfer: &mut Transfer, now: Instant) -> Vec<usize> {
+        std::iter::from_fn(|| transfer.next_chunk(now))
+            .take(TRANSFER_WINDOW + 1)
+            .collect()
+    }
+
+    fn finish_snapshot(host: &mut GameHost, index: usize, now: Instant) {
+        while let Some(transfer) = &mut host.clients[index].transfer {
+            let id = transfer.id;
+            let packets = pending(transfer, now);
+            assert!(!packets.is_empty());
+            for chunk in packets.into_iter().rev() {
+                host.client_message(
+                    index,
+                    Message::ChunkAck {
+                        id,
+                        index: chunk as u32,
+                    },
+                    now,
+                )
+                .unwrap();
+            }
+        }
+    }
+
+    fn read_frame(socket: &UdpSocket, expected_round: u32) -> AuthoritativeFrame {
+        let mut bytes = [0; DATAGRAM_LIMIT];
+        loop {
+            let (n, _) = socket.recv_from(&mut bytes).unwrap();
+            if let Packet::Direct {
+                round,
+                message: Message::Frame(frame),
+                ..
+            } = Packet::decode(&bytes[..n]).unwrap()
+            {
+                assert_eq!(round, expected_round);
+                return frame;
+            }
+        }
+    }
+
+    #[test]
+    fn late_snapshots_catch_up_from_the_same_round_after_both_history_windows() {
+        for delay in [HISTORY_TICKS, RECOVERY_TICKS + 48] {
+            let start = Instant::now();
+            let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+            let mut host = GameHost::bind(local, "Recovery", MatchConfig::default()).unwrap();
+            let sockets = ["Slow", "Live"].map(|name| {
+                let socket = UdpSocket::bind(local).unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let link = Link::new(
+                    random_token().unwrap(),
+                    Some(socket.local_addr().unwrap()),
+                    None,
+                    start,
+                );
+                host.admit(link, vec![LocalPlayer::new(name)], None, start)
+                    .unwrap();
+                socket
+            });
+            for i in 0..2 {
+                finish_snapshot(&mut host, i, start);
+            }
+            host.advance(start).unwrap();
+            host.advance(host.next_tick.unwrap()).unwrap();
+            let round = host.clients[0].link.round;
+            for socket in &sockets {
+                assert_eq!(read_frame(socket, round).tick, 1);
+            }
+            let requested = start + KEEPALIVE;
+            host.sync(0, 0, requested).unwrap();
+            let transfer = host.clients[0].transfer.as_ref().unwrap();
+            let snapshot = Snapshot::decode(&transfer.bytes).unwrap();
+            let mut predictor = Predictor::new(snapshot).unwrap();
+            for _ in 0..delay {
+                let frame = host.authority.as_mut().unwrap().advance().unwrap();
+                host.replay.as_mut().unwrap().record(frame).unwrap();
+            }
+            let completed =
+                requested + Duration::from_secs(delay as u64 / crate::engine::TICK_RATE);
+            finish_snapshot(&mut host, 0, completed);
+            host.next_tick = Some(completed);
+            host.advance(completed).unwrap();
+            let current = host.authority().unwrap().tick();
+            assert_eq!(read_frame(&sockets[1], round).tick, current);
+            assert!(current - predictor.confirmed_tick() > HISTORY_TICKS as u64);
+            host.client_message(0, Message::RequestSnapshot { through: 0 }, completed)
+                .unwrap();
+            assert!(host.clients[0].transfer.is_none());
+            let through = predictor.confirmed_tick();
+            assert!(host
+                .recorded_window(round.wrapping_add(1), through, 1)
+                .is_none());
+            assert!(host.recorded_window(round, current, 1).is_none());
+            if delay <= RECOVERY_TICKS {
+                host.replay = None;
+            } else {
+                assert!(host.recorded_window(round, through, 1).is_some());
+                let index = through as usize;
+                host.replay.as_mut().unwrap().frames[index].tick += 1;
+                assert!(host.recorded_window(round, through, 1).is_none());
+                host.replay.as_mut().unwrap().frames[index].tick -= 1;
+            }
+            while predictor.confirmed_tick() < current {
+                let through = predictor.confirmed_tick();
+                host.client_message(0, Message::Progress { through }, completed)
+                    .unwrap();
+                assert!(host.clients[0].transfer.is_none());
+                for tick in through + 1..=current.min(through + FRAME_WINDOW) {
+                    let frame = read_frame(&sockets[0], round);
+                    assert_eq!(frame.tick, tick);
+                    predictor.receive(frame).unwrap();
+                }
+            }
+            assert_eq!(predictor.confirmed_hash(), host.authority().unwrap().hash());
+            assert!(!host.clients[0].catching_up);
+            host.client_message(0, Message::Progress { through }, completed)
+                .unwrap();
+            host.client_message(0, Message::RequestSnapshot { through }, completed)
+                .unwrap();
+            assert!(host.clients[0].transfer.is_none());
+            host.advance(host.next_tick.unwrap()).unwrap();
+            assert_eq!(read_frame(&sockets[0], round).tick, current + 1);
+        }
+    }
+
+    #[test]
+    fn pending_chunks_follow_relay_fallback_and_recovered_direct_route() {
+        let endpoint = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let sender = UdpSocket::bind(endpoint).unwrap();
+        let peer = UdpSocket::bind(endpoint).unwrap();
+        let relay = UdpSocket::bind(endpoint).unwrap();
+        let start = Instant::now();
+        let ticket = random_token().unwrap();
+        let mut link = Link::new(
+            ticket,
+            Some(peer.local_addr().unwrap()),
+            Some(relay.local_addr().unwrap()),
+            start,
+        );
+        link.round = 3;
+        let mut bytes = vec![42; 2 * CHUNK_BYTES + 7];
+        bytes[..REPLAY_MAGIC.len()].copy_from_slice(REPLAY_MAGIC);
+        let mut transfer = Transfer::new(17, 200, bytes.into(), start).unwrap();
+        let confirm_route = |link: &mut Link, now| {
+            let (
+                _,
+                Packet::Direct {
+                    message: Message::Probe(id),
+                    ..
+                },
+            ) = link.probe(now).unwrap()
+            else {
+                panic!("expected direct probe")
+            };
+            link.observe(now, &Message::ProbeAck(id), false);
+            assert_eq!(link.route(now), Route::Direct);
+        };
+        let receive_indices = |socket: &UdpSocket, relayed: bool, count: usize| {
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut indices = Vec::new();
+            let mut buffer = [0; DATAGRAM_LIMIT];
+            for _ in 0..count {
+                let (length, _) = socket.recv_from(&mut buffer).unwrap();
+                let (key, message) = match Packet::decode(&buffer[..length]).unwrap() {
+                    Packet::Direct {
+                        ticket,
+                        round: 3,
+                        message,
+                    } if !relayed => (ticket, message),
+                    Packet::Relay {
+                        ticket,
+                        round: 3,
+                        message,
+                    } if relayed => (ticket, message),
+                    _ => panic!("unexpected route or round"),
+                };
+                assert_eq!(key, ticket);
+                let Message::ReplayChunk {
+                    id: 17,
+                    tick: 200,
+                    count: 3,
+                    index,
+                    data,
+                } = message
+                else {
+                    panic!("expected replay chunk")
+                };
+                assert_eq!(data.len(), if index == 2 { 7 } else { CHUNK_BYTES });
+                indices.push(index);
+            }
+            indices.sort_unstable();
+            indices
+        };
+        confirm_route(&mut link, start);
+        transfer.send_pending(&sender, &link, 0, start).unwrap();
+        assert_eq!(receive_indices(&peer, false, 3), [0, 1, 2]);
+        assert!(!transfer.acknowledge(1, start));
+        let fallback = start + DIRECT_TIMEOUT;
+        assert_eq!(link.route(fallback), Route::Relay);
+        transfer.send_pending(&sender, &link, 0, fallback).unwrap();
+        assert_eq!(receive_indices(&relay, true, 2), [0, 2]);
+        assert!(!transfer.acknowledge(0, fallback));
+        confirm_route(&mut link, fallback);
+        transfer
+            .send_pending(&sender, &link, 0, fallback + RETRY)
+            .unwrap();
+        assert_eq!(receive_indices(&peer, false, 1), [2]);
+        assert!(transfer.acknowledge(2, fallback + RETRY));
+    }
+
+    #[test]
+    fn out_of_order_acks_open_slots_without_resetting_other_retry_deadlines() {
+        let start = Instant::now();
+        let count = TRANSFER_WINDOW * 2;
+        let bytes = vec![0; CHUNK_BYTES * count - 1].into();
+        let mut transfer = Transfer::new(1, 200, bytes, start).unwrap();
+        assert_eq!(
+            pending(&mut transfer, start),
+            (0..TRANSFER_WINDOW).collect::<Vec<_>>()
+        );
+        let ack_time = start + RETRY / 2;
+        for index in (1..TRANSFER_WINDOW).rev() {
+            assert!(!transfer.acknowledge(index, ack_time));
+        }
+        let now = ack_time + Duration::from_millis(1);
+        for index in [1, TRANSFER_WINDOW, usize::MAX] {
+            assert!(!transfer.acknowledge(index, now));
+        }
+        assert_eq!(transfer.progress, ack_time);
+        assert_eq!(
+            pending(&mut transfer, now),
+            (TRANSFER_WINDOW..count - 1).collect::<Vec<_>>()
+        );
+        assert!(pending(&mut transfer, now).is_empty());
+        assert_eq!(pending(&mut transfer, start + RETRY), [0]);
+        assert!(!transfer.acknowledge(0, start + RETRY));
+        assert_eq!(pending(&mut transfer, start + RETRY), [count - 1]);
+        assert_eq!(
+            pending(&mut transfer, now + RETRY),
+            (TRANSFER_WINDOW..count - 1).collect::<Vec<_>>()
+        );
+        for index in TRANSFER_WINDOW..count - 1 {
+            assert!(!transfer.acknowledge(index, now + RETRY));
+        }
+        assert!(transfer.acknowledge(count - 1, now + RETRY));
+        assert!(pending(&mut transfer, start + SESSION_TIMEOUT).is_empty());
+    }
+
+    #[test]
+    fn a_large_snapshot_keeps_sending_during_bursts_of_lost_and_reordered_acks() {
+        let start = Instant::now();
+        let count = 2049;
+        let bytes = vec![0; count * CHUNK_BYTES - 17].into();
+        let mut transfer = Transfer::new(7, 42_000, bytes, start).unwrap();
+        let mut attempts = vec![0; count];
+        let mut complete = false;
+        for step in 0..800 {
+            let now = start + Duration::from_millis(step * 10);
+            let batch = pending(&mut transfer, now);
+            assert!(transfer.in_flight.len() <= TRANSFER_WINDOW);
+            for index in batch.into_iter().rev() {
+                attempts[index] += 1;
+                if (index == 0 && step < 600) || (index % 7 == 0 && attempts[index] == 1) {
+                    continue;
+                }
+                complete = transfer.acknowledge(index, now);
+            }
+            if step == 590 {
+                assert_eq!(transfer.next, count);
+                assert_eq!(transfer.in_flight.len(), 1);
+                assert!(!complete);
+            }
+            if complete {
+                break;
+            }
+        }
+        assert!(complete);
+        for (index, attempts) in attempts.into_iter().enumerate().skip(1) {
+            assert_eq!(attempts, if index % 7 == 0 { 2 } else { 1 });
+        }
     }
 }

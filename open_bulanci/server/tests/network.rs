@@ -2345,29 +2345,29 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
         .unwrap(),
     );
     guest.client.require_source(&source).unwrap();
-    let mut submitted = false;
+    let mut shot_tick = None;
     wait(|| {
         gateway.poll().unwrap();
         tunnel.poll();
         broker.poll().unwrap();
         owner.poll();
         guest.poll();
-        if !submitted && owner.tick().min(guest.tick()) > 0 {
+        if shot_tick.is_none() && owner.tick().min(guest.tick()) >= 7 {
             let tick = owner.tick().max(guest.tick()) + 8;
             owner.client.submit(input(1, tick)).unwrap();
             guest.client.submit(input(2, tick)).unwrap();
-            submitted = true;
+            shot_tick = Some(tick);
         }
-        owner.tick().min(guest.tick()) >= 12
+        shot_tick.is_some_and(|tick| owner.tick().min(guest.tick()) >= tick)
     });
     assert_eq!(guest.client.local_slots(), [2, 3]);
     assert_eq!(guest.client.route(), Some(Route::Relay));
     assert_eq!(guest.initial, owner.initial);
-    assert_eq!(guest.frames[..12], owner.frames[..12]);
-    assert!(guest
-        .frames
-        .iter()
-        .any(|frame| frame.inputs[1].inputs.shoot && frame.inputs[2].inputs.shoot));
+    let through = shot_tick.unwrap() as usize;
+    assert_eq!(guest.frames[..through], owner.frames[..through]);
+    let shot = &guest.frames[through - 1];
+    assert_eq!(shot.tick as usize, through);
+    assert!(shot.inputs[1].inputs.shoot && shot.inputs[2].inputs.shoot);
     assert_eq!(guest.client.config().unwrap().seed, config.seed);
     assert_eq!(guest.client.config().unwrap().rules.limit, 2);
     tunnel.websocket.close(None).unwrap();
