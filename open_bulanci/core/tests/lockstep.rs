@@ -1,5 +1,5 @@
 use anyhow::Result;
-use bulanci_core::engine::TICK_RATE;
+use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::levels::{LevelRole, LevelSource};
 use bulanci_core::lockstep::{
     Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry, Snapshot,
@@ -418,6 +418,88 @@ fn resync_repairs_incorrect_recordings_even_at_the_same_tick() -> Result<()> {
     assert_eq!(recording, expected);
     assert_eq!(recording.record_confirmed(&peer)?, 0);
     assert_eq!(recording.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn bonus_sequences_are_ordered_per_owner_and_replay_through_a_pause() -> Result<()> {
+    let mut host = room(MatchConfig {
+        networked: true,
+        ..MatchConfig::default()
+    })?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for (source, sequence) in [(0, [1, 1, 2, 1]), (1, [0, 3, 3, 1])] {
+        for (i, key) in sequence.into_iter().enumerate() {
+            host.schedule(2 + i as u64, Command::BonusKey { source, key })?;
+        }
+    }
+    host.schedule(9, Command::PauseSlots(1))?;
+    host.schedule(10, Command::BonusKey { source: 0, key: 3 })?;
+    host.schedule(15, Command::PauseSlots(0))?;
+    for tick in 1..=34 {
+        peer.advance_to(tick + 3)?;
+        let frame = host.advance()?;
+        if tick == 3 || tick == 12 {
+            peer.sync(Snapshot::decode(&host.sync_snapshot().encode()?)?)?;
+        } else {
+            peer.receive(frame)?;
+        }
+        replay.record_confirmed(&peer)?;
+        assert_eq!(peer.confirmed_snapshot(), &host.snapshot());
+        assert_eq!(host.simulation().player(0).unwrap().invisible, tick == 34);
+        assert_eq!(
+            host.simulation().player(1).unwrap().invulnerable,
+            tick == 34
+        );
+    }
+    assert_eq!(
+        Replay::decode(&replay.encode()?)?.verify()?,
+        host.snapshot()
+    );
+    Ok(())
+}
+
+#[test]
+fn bonus_keys_respect_seat_lifetime_countdown_and_regular_command_capacity() -> Result<()> {
+    let mut host = room(MatchConfig {
+        countdown: true,
+        ..MatchConfig::default()
+    })?;
+    host.schedule(1, Command::Start)?;
+    assert!(host
+        .schedule(2, Command::BonusKey { source: 2, key: 0 })
+        .is_err());
+    assert!(host
+        .schedule(2, Command::BonusKey { source: 0, key: 4 })
+        .is_err());
+    for source in 0..2 {
+        let command = Command::BonusKey { source, key: 0 };
+        for _ in 0..EngineSimulation::BONUS_KEY_CAPACITY {
+            host.schedule(2, command.clone())?;
+        }
+        assert!(host.schedule(2, command).is_err());
+    }
+    host.schedule(2, Command::Pause(false))?;
+    host.schedule(4, Command::BonusKey { source: 1, key: 2 })?;
+    host.schedule(3, Command::Leave(1))?;
+    assert!(host
+        .schedule(5, Command::BonusKey { source: 1, key: 2 })
+        .is_err());
+    for key in [0, 3, 3, 1] {
+        host.schedule(5, Command::BonusKey { source: 0, key })?;
+    }
+    let mut replay = Replay::new(host.snapshot());
+    for tick in 1..=5 * TICK_RATE + 30 {
+        let frame = host.advance()?;
+        if tick == 4 {
+            assert!(frame.commands.is_empty());
+        }
+        replay.record(frame)?;
+    }
+    assert!(!host.simulation().player(0).unwrap().invisible);
+    assert_eq!(replay.verify()?, host.snapshot());
     Ok(())
 }
 

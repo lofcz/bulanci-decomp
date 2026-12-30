@@ -17,7 +17,7 @@ pub const MAX_PREDICTION: u64 = 24;
 const PREDICTION_HEADROOM: u64 = 4;
 pub const MAX_INPUT_LEAD: u64 = 120;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
-const MAX_COMMANDS: usize = 16;
+const MAX_CONTROL_COMMANDS: usize = 16;
 const COUNTDOWN_TICKS: u16 = (5 * TICK_RATE) as u16;
 const SNAPSHOT_MAGIC: &[u8; 4] = b"OBSN";
 pub type StateHash = [u8; 32];
@@ -205,6 +205,7 @@ pub enum Command {
     Pause(bool),
     End,
     PauseSlots(u8),
+    BonusKey { source: u8, key: u8 },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -228,14 +229,7 @@ impl AuthoritativeFrame {
             self.tick > 0 && self.inputs.len() <= capacity as usize,
             "invalid input frame"
         );
-        ensure!(self.commands.len() <= MAX_COMMANDS, "too many commands");
-        for cmd in &self.commands {
-            match cmd {
-                Command::Join(player) => player.validate(capacity)?,
-                Command::Leave(id) => ensure!(*id < capacity, "invalid departure"),
-                _ => {}
-            }
-        }
+        Command::validate_batch(&self.commands, capacity)?;
         for input in &self.inputs {
             ensure!(
                 input.tick == self.tick && input.player < capacity,
@@ -465,11 +459,41 @@ fn validate_pause_slots(mask: u8, roster: &[RosterEntry]) -> Result<()> {
 }
 
 impl Command {
-    fn apply(&self, phase: &mut Phase, roster: &mut Vec<RosterEntry>, capacity: u8) -> Result<()> {
+    fn validate_batch(commands: &[Self], capacity: u8) -> Result<()> {
+        ensure!(capacity <= MAX_PLAYERS, "invalid room capacity");
+        let mut keys = [0; MAX_PLAYERS as usize];
+        let mut controls = 0;
+        for command in commands {
+            match command {
+                Self::Join(player) => player.validate(capacity)?,
+                Self::Leave(id) => ensure!(*id < capacity, "invalid departure"),
+                Self::PauseSlots(mask) => ensure!(*mask < 1 << capacity, "invalid pause slots"),
+                Self::BonusKey { source, key } => {
+                    ensure!(*source < capacity, "invalid bonus key source");
+                    ensure!(*key < 4, "invalid bonus key");
+                    let count = &mut keys[*source as usize];
+                    *count += 1;
+                    ensure!(
+                        *count <= EngineSimulation::BONUS_KEY_CAPACITY,
+                        "too many bonus keys"
+                    );
+                    continue;
+                }
+                _ => {}
+            }
+            controls += 1;
+            ensure!(
+                controls <= MAX_CONTROL_COMMANDS,
+                "too many control commands"
+            );
+        }
+        Ok(())
+    }
+
+    fn apply(&self, phase: &mut Phase, roster: &mut Vec<RosterEntry>) -> Result<()> {
         ensure!(*phase != Phase::Ended, "match has already ended");
         match self {
             Self::Join(player) => {
-                player.validate(capacity)?;
                 let slot = roster
                     .binary_search_by_key(&player.id, |p| p.id)
                     .err()
@@ -504,6 +528,12 @@ impl Command {
             Self::End => {
                 ensure!(*phase != Phase::Lobby, "cannot end an unstarted match");
                 *phase = Phase::Ended;
+            }
+            Self::BonusKey { source, .. } => {
+                ensure!(
+                    roster.iter().any(|entry| entry.id == *source),
+                    "bonus key from inactive player"
+                );
             }
         }
         Ok(())
@@ -563,7 +593,7 @@ impl Timeline {
 
     fn command(&mut self, command: &Command) -> Result<()> {
         let state = &mut self.snapshot;
-        command.apply(&mut state.phase, &mut state.roster, state.config.capacity)?;
+        command.apply(&mut state.phase, &mut state.roster)?;
         let sim = &mut state.simulation;
         match command {
             Command::Join(player) => attach_player(sim, player)?,
@@ -601,6 +631,11 @@ impl Timeline {
             }
             Command::Pause(paused) => sim.set_paused(*paused),
             Command::PauseSlots(mask) => sim.set_paused_slots(*mask),
+            Command::BonusKey { source, key } => {
+                if state.phase == Phase::Playing && state.countdown_ticks == 0 {
+                    sim.press_bonus_key(*source, *key);
+                }
+            }
             Command::End => {
                 state.countdown_ticks = 0;
                 sim.set_paused(false);
@@ -886,22 +921,25 @@ impl Authority {
             "command outside scheduling window"
         );
         let mut schedule = self.commands.clone();
+        if let Command::Leave(id) = &command {
+            for (_, commands) in schedule.range_mut(tick..) {
+                commands
+                    .retain(|cmd| !matches!(cmd, Command::BonusKey { source, .. } if source == id));
+            }
+        }
         let batch = schedule.entry(tick).or_default();
-        ensure!(
-            batch.len() < MAX_COMMANDS,
-            "too many commands at tick {tick}"
-        );
         let departing = if let Command::Leave(id) = &command {
             Some(*id)
         } else {
             None
         };
         batch.push(command);
+        Command::validate_batch(batch, self.config().capacity)?;
         let mut phase = self.phase();
         let mut roster = self.roster().to_vec();
         for commands in schedule.values() {
             for command in commands {
-                command.apply(&mut phase, &mut roster, self.config().capacity)?;
+                command.apply(&mut phase, &mut roster)?;
             }
         }
         if let Some(id) = departing {
