@@ -25,11 +25,12 @@ struct PixelOps {
     __asm { add ptr, eax }
 
 #define PACKED_PIXEL(ptr)                                  \
+    typedef CDSRasterBlit::PackedPixel<Bits> Packed;        \
     enum {                                                 \
-        bitShift = Bits == 4 ? 2 : Bits == 2 ? 1 : 0,      \
-        byteShift = 3 - bitShift,                          \
-        lastIndex = CHAR_BIT / Bits - 1,                   \
-        pixelMask = (1 << Bits) - 1                        \
+        bitShift = Packed::BitShift,                       \
+        byteShift = Packed::ByteShift,                     \
+        lastIndex = Packed::LastIndex,                     \
+        pixelMask = Packed::Mask                           \
     };                                                     \
     PIXEL_ROW(ptr)                                         \
     __asm { mov eax, x }                                   \

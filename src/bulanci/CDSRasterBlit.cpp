@@ -174,19 +174,20 @@ namespace CDSRasterBlit {
     __asm { mov eax, [ebx]RECT.right }                        \
     __asm { sub eax, [ebx]RECT.left }
 
-#define PACKED_SKIP(shift)                                    \
-    __asm { mov ebx, src }                                    \
+#define PACKED_SKIP(rect, stride, bits)                       \
+    enum { skipShift = PackedPixel<bits>::ByteShift };        \
+    __asm { mov ebx, rect }                                   \
     __asm { mov edx, [ebx]RECT.right }                        \
-    __asm { shr edx, shift }                                  \
+    __asm { shr edx, skipShift }                              \
     __asm { mov eax, [ebx]RECT.left }                         \
-    __asm { shr eax, shift }                                  \
-    __asm { mov ebx, sourceStride }                           \
+    __asm { shr eax, skipShift }                              \
+    __asm { mov ebx, stride }                                 \
     __asm { sub edx, eax }                                    \
     __asm { sub ebx, edx }
 
-#define SKIP_Indexed1(rect, stride) PACKED_SKIP(3)
-#define SKIP_Indexed2(rect, stride) PACKED_SKIP(2)
-#define SKIP_Indexed4(rect, stride) PACKED_SKIP(1)
+#define SKIP_Indexed1(rect, stride) PACKED_SKIP(rect, stride, 1)
+#define SKIP_Indexed2(rect, stride) PACKED_SKIP(rect, stride, 2)
+#define SKIP_Indexed4(rect, stride) PACKED_SKIP(rect, stride, 4)
 #define SKIP_Indexed8(rect, stride)                           \
     WIDTH(rect)                                               \
     __asm { mov ebx, stride }                                 \
@@ -250,19 +251,26 @@ namespace CDSRasterBlit {
     __asm { add edi, eax }                                    \
     __asm { push edi }
 
-#define START_PACKED(shift, indexMask)                        \
+#define START_PACKED(bits)                                    \
+    typedef PackedPixel<bits> Packed;                         \
+    enum {                                                    \
+        bitShift = Packed::BitShift,                          \
+        byteShift = Packed::ByteShift,                        \
+        lastIndex = Packed::LastIndex                         \
+    };                                                        \
     __asm { add esi, eax }                                    \
     __asm { mov edx, [ebx]RECT.left }                         \
     __asm { mov eax, edx }                                    \
-    __asm { and eax, indexMask }                              \
-    __asm { shr edx, shift }                                  \
+    __asm { and eax, lastIndex }                              \
+    __asm { shr edx, byteShift }                              \
     __asm { add esi, edx }                                    \
-    __asm { mov ecx, indexMask }                              \
-    __asm { sub ecx, eax }
+    __asm { mov ecx, lastIndex }                              \
+    __asm { sub ecx, eax }                                    \
+    if (bits > 1) __asm { shl ecx, bitShift }
 
-#define START_Indexed1 START_PACKED(3, 7)
-#define START_Indexed2 START_PACKED(2, 3) __asm { shl ecx, 1 }
-#define START_Indexed4 START_PACKED(1, 1) __asm { shl ecx, 2 }
+#define START_Indexed1 START_PACKED(1)
+#define START_Indexed2 START_PACKED(2)
+#define START_Indexed4 START_PACKED(4)
 #define START_Indexed8 LEFT_Indexed8 __asm { add esi, eax }
 #define START_RGB565 LEFT_RGB565 __asm { add esi, eax }
 #define START_BGR24 LEFT_BGR24 __asm { add esi, eax }
@@ -287,16 +295,16 @@ namespace CDSRasterBlit {
     __asm { mov eax, span.rowBytes }                          \
     __asm { mov span.remaining, eax }
 
-#define ADVANCE_PACKED(bits, restart)                         \
+#define ADVANCE_PACKED(bits)                                  \
     __asm { sub ecx, bits }                                   \
     __asm { jge sameByte }                                    \
     __asm { inc esi }                                         \
-    __asm { mov ecx, restart }                                \
+    __asm { mov ecx, CHAR_BIT - bits }                        \
     __asm { sameByte: }
 
-#define ADVANCE_Indexed1 ADVANCE_PACKED(1, 7)
-#define ADVANCE_Indexed2 ADVANCE_PACKED(2, 6)
-#define ADVANCE_Indexed4 ADVANCE_PACKED(4, 4)
+#define ADVANCE_Indexed1 ADVANCE_PACKED(1)
+#define ADVANCE_Indexed2 ADVANCE_PACKED(2)
+#define ADVANCE_Indexed4 ADVANCE_PACKED(4)
 #define ADVANCE_Indexed8 __asm { inc esi }
 #define ADVANCE_RGB565 __asm { add esi, 2 }
 #define ADVANCE_BGR24 __asm { add esi, 3 }
@@ -413,14 +421,15 @@ namespace CDSRasterBlit {
     __asm { coverageReady: }                                  \
     BLEND_MASKED_PIXEL
 
-#define LOAD_PACKED(indexMask)                                \
+#define LOAD_PACKED(bits)                                     \
+    enum { pixelMask = PackedPixel<bits>::Mask };             \
     __asm { mov al, [esi] }                                   \
     __asm { shr al, cl }                                      \
-    __asm { and eax, indexMask }
+    __asm { and eax, pixelMask }
 
 #define LOAD_Indexed1 LOAD_PACKED(1)
-#define LOAD_Indexed2 LOAD_PACKED(3)
-#define LOAD_Indexed4 LOAD_PACKED(15)
+#define LOAD_Indexed2 LOAD_PACKED(2)
+#define LOAD_Indexed4 LOAD_PACKED(4)
 #define LOAD_Indexed8                                         \
     __asm { xor eax, eax }                                    \
     __asm { mov al, [esi] }

@@ -43,9 +43,15 @@ namespace CDSRasterBlit {
 
     template<int Bits>
     struct PackedPixel {
-        enum { PerByte = CHAR_BIT / Bits, Mask = (1 << Bits) - 1 };
+        enum {
+            PerByte = CHAR_BIT / Bits,
+            LastIndex = PerByte - 1,
+            Mask = (1 << Bits) - 1,
+            BitShift = Bits == 4 ? 2 : Bits == 2 ? 1 : 0,
+            ByteShift = 3 - BitShift
+        };
 
-        static int Shift(int x) { return (PerByte - 1 - x % PerByte) * Bits; }
+        static int Shift(int x) { return (LastIndex - x % PerByte) * Bits; }
 
         static uint Read(const uchar* row, int x) {
             return (row[x / PerByte] >> Shift(x)) & Mask;
