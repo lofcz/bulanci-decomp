@@ -6,6 +6,8 @@
 <title>Open Bulánci</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./bulanci.png">
 <link rel="apple-touch-icon" href="./bulanci.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#17181b">
 <style>
 :root { color-scheme: dark; font: 15px/1.5 system-ui,sans-serif; background:#0b0c0e; color:#f6f5f2; --accent:#f9cc58; }
 * { box-sizing:border-box; }
@@ -26,6 +28,8 @@ header p { color:#c8c9cd; margin:9px 0 0; max-width:32ch; }
 .field { display:flex; gap:16px; align-items:center; margin:10px 0; }
 .field span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#b5b7bc; }
 .field .file { min-width:154px; }
+#offline { color:#b5b7bc; font-size:14px; }
+#offline button { min-width:154px; }
 details { margin:20px 0; }
 summary { color:#c9cbd0; font-weight:550; cursor:pointer; }
 footer { display:flex; align-items:center; justify-content:space-between; margin-top:26px; }
@@ -57,7 +61,20 @@ footer button:hover { background:#ffdf8a; }
 #restart { position:fixed; z-index:2; inset:0; background:#0009; display:grid; place-items:center; }
 #restart .panel { padding:30px; }
 #reason { overflow-wrap:anywhere; }
-@media (max-width:530px) { header,.content{padding:24px;} .field{gap:9px;} .field .file{min-width:118px;} }
+@media (max-width:530px) {
+    header,.content { padding:18px; }
+    header { background-image:linear-gradient(90deg,#17181b 20%,#17181b7a),url(./bg_start.jpg); }
+    header p,.content { font-size:14px; }
+    .field { gap:9px; }
+    .field .file,#offline button { min-width:126px; padding:9px 5px; font-size:13px; white-space:nowrap; }
+    #offline output { font-size:13px; }
+    footer button { padding:10px 24px; }
+}
+@media (max-height:520px) and (min-width:531px) {
+    header,.content { padding:16px 26px; }
+    .content p,details,.field { margin:10px 0; }
+    footer { margin-top:14px; }
+}
 </style>
 </head>
 <body>
@@ -69,6 +86,10 @@ footer button:hover { background:#ffdf8a; }
   <div class="content">
     <p id="data-help">Choose <strong>bulanci.dat</strong> or the original <strong>bulanci.exe</strong> for artwork and sound. Your file stays on this device.</p>
     <div class="field"><label class="file"><input id="exe" type="file" accept=".dat,.exe">Choose game</label><span id="exe-name">bulanci.dat or bulanci.exe</span></div>
+    <div id="offline" class="field" hidden>
+      <button type="button">Save offline</button>
+      <output role="status"></output>
+    </div>
     <details id="extras">
       <summary>Community maps and replays</summary>
       <div class="field"><label class="file"><input id="maps" type="file" accept=".eap" multiple>Choose maps</label><span id="maps-name">Optional .eap files</span></div>
@@ -104,14 +125,19 @@ footer button:hover { background:#ffdf8a; }
 </section>
 <script type="module">
 import { indexMaps, updateMapCache } from './map_catalog.mjs'
+import { offerOfflineCopy } from './offline.mjs'
 import { readLastMatch, saveLastMatch } from './replay_store.mjs'
 const el = id => document.getElementById(id)
 const parameters = new URLSearchParams(location.search)
 const preview = parameters.get('scene')
 const bundled = el('loader').dataset.bundled === 'true'
 if (bundled) {
-    el('data-help').textContent = 'Game data is included. You can also choose your own copy.'
+    el('data-help').textContent = 'The original game data is included.'
     el('exe-name').textContent = 'Included bulanci.dat'
+    const options = el('extras')
+    options.querySelector('summary').textContent = 'Maps, replays and game data'
+    options.append(el('exe').closest('.field'))
+    offerOfflineCopy(el('offline')).catch(() => {})
 }
 let runtime
 const runtimeReady = import('./bulanci_client.js').then(async module => {

@@ -96,6 +96,8 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory ../build/rust/dist/web
 
 Open [the local game](http://127.0.0.1:8080/). Select any extra maps and press **Play**. On a touchscreen use the stick and fire controls during play. To join the example broker room, append `?server=ws://192.168.1.20:34570&room=blue` to the page URL.
 
+For offline play, serve the packaged site over HTTPS or localhost and choose **Save offline**. Once **Available offline** appears, you can reopen the game without a connection. Add it to your device’s home screen for a standalone window. Close all game tabs to finish an update. **Remove download** clears the game files and keeps your saved replay and settings.
+
 The browser keeps the last match in IndexedDB when storage is available. You can play it again with **Záznam** in the game menu. Choose **Save replay** to keep a separate copy or to take the recording to another device. On the launch page, use **Watch replay** to load an `.obr` file.
 
 See [platform checks](docs/platforms.md) for the workspace tests, replay comparisons and level script verification.

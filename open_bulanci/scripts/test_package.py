@@ -1,3 +1,6 @@
+import base64
+import hashlib
+import json
 import plistlib
 import re
 import struct
@@ -133,9 +136,16 @@ class PackageTests(unittest.TestCase):
                     if mode == "web":
                         self.assertEqual((source / "index.html").read_bytes(), expected["index.html"])
                         expected["index.html"] = b'<html data-bundled="true">'
+                        worker = (output / "offline-worker.js").read_bytes()
+                        catalog = json.loads(worker.splitlines()[1].removeprefix(b"const files = "))
+                        self.assertEqual(set(catalog), {"bulanci.dat", *names})
+                        for name, value in catalog.items():
+                            digest = hashlib.sha256((output / name).read_bytes()).digest()
+                            self.assertEqual(value, "sha256-" + base64.b64encode(digest).decode("ascii"))
+                        expected["offline-worker.js"] = worker
                     with zipfile.ZipFile(archive) as bundle:
-                        self.assertEqual(set(bundle.namelist()), {"bulanci.dat", *names})
-                        self.assertEqual({p.name for p in output.iterdir()}, {"bulanci.dat", *names})
+                        self.assertEqual(set(bundle.namelist()), {"bulanci.dat", *expected})
+                        self.assertEqual({p.name for p in output.iterdir()}, {"bulanci.dat", *expected})
                         self.assertTrue(bundle.read("bulanci.dat") == (output / "bulanci.dat").read_bytes())
                         for name, content in expected.items():
                             self.assertEqual(bundle.read(name), content)

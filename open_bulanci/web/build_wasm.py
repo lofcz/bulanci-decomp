@@ -2,6 +2,7 @@
 """Build a browser bundle with Rust, vendored Luau and WASI SDK's C++ runtime."""
 
 import argparse
+import base64
 import hashlib
 import os
 from pathlib import Path
@@ -138,10 +139,17 @@ def main():
     subprocess.run([bindgen, "--target", "web", "--no-typescript", "--out-dir", output, wasm],
                    env=env, check=True)
     link_wasi(output / f"{package}.js")
-    for name in ("index.html", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs"):
+    for name in ("index.html", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs",
+                 "offline.mjs", "manifest.webmanifest"):
         shutil.copyfile(WEB / name, output / name)
     shutil.copyfile(PROJECT / "assets/images/bg_start.jpg", output / "bg_start.jpg")
-    shutil.copyfile(PROJECT / "client/resources/bulanci.png", output / "bulanci.png")
+    icon = PROJECT / "client/resources/bulanci.png"
+    shutil.copyfile(icon, output / icon.name)
+    pixels = base64.b64encode(icon.read_bytes()).decode("ascii")
+    (output / "bulanci.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+        f'<image width="32" height="32" style="image-rendering:pixelated" href="data:image/png;base64,{pixels}"/>'
+        '</svg>', encoding="utf-8")
     print(f"Browser build ready in {output}")
 
 

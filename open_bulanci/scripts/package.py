@@ -1,4 +1,7 @@
 import argparse
+import base64
+import hashlib
+import json
 import plistlib
 import shutil
 import subprocess
@@ -20,6 +23,7 @@ EGA_PREFIX = struct.pack("<4I", 0, 0xAB, 0xAB00, 0xABAB)
 WEB_FILES = (
     "index.html", "bulanci.png", "bg_start.jpg", "bulanci_client.js", "bulanci_client_bg.wasm",
     "wasi.js", "map_catalog.mjs", "map_worker.mjs", "replay_store.mjs",
+    "manifest.webmanifest", "bulanci.svg", "offline.mjs",
 )
 
 
@@ -97,6 +101,18 @@ def build_data(image):
     return compress_container(standalone_resources(payload, palette))
 
 
+def offline_worker(files):
+    source = (REPO / "open_bulanci" / "web" / "offline-worker.js").read_bytes()
+    checksums = {}
+    for path in files:
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").digest()
+        checksums[path.name] = "sha256-" + base64.b64encode(digest).decode("ascii")
+    manifest = json.dumps(checksums, sort_keys=True).encode("ascii")
+    version = hashlib.sha256(manifest + source).hexdigest()
+    return f"const version = '{version}'\nconst files = ".encode("ascii") + manifest + b"\n" + source
+
+
 def macos_info():
     import tomllib
 
@@ -148,6 +164,8 @@ def main(argv=None):
     contents = app / "Contents" if app else None
     archive = (contents / "Resources" if contents else args.out_dir) / "bulanci.dat"
     outputs = [args.out_dir / source.name for source in sources]
+    if args.web_dir:
+        outputs.append(args.out_dir / "offline-worker.js")
     if contents:
         outputs[0] = contents / "MacOS" / sources[0].name
         if args.zip and args.zip.resolve().is_relative_to(app.resolve()):
@@ -166,6 +184,9 @@ def main(argv=None):
             output.write_bytes(page)
         elif source.resolve() != output.resolve():
             shutil.copy2(source, output)
+    if args.web_dir:
+        *assets, worker = outputs
+        worker.write_bytes(offline_worker([archive, *assets]))
     if contents:
         info = contents / "Info.plist"
         info.write_bytes(macos_info())
