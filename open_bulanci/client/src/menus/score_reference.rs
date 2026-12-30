@@ -318,6 +318,7 @@ fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
         players,
         total: 2,
         mode: Mode::Time,
+        weapon_mode: bulanci_core::WeaponMode::AllWeapons,
         limit: 1,
         network: Network::Local,
         address: String::new(),

@@ -378,6 +378,7 @@ fn player_edits_follow_the_caret_and_only_commit_when_the_lobby_starts() {
 #[test]
 fn network_host_keeps_the_proposed_round_and_players_out_of_preferences() {
     let mut menu = menus();
+    menu.settings.weapon_mode = bulanci_core::WeaponMode::BasicWeapons;
     menu.open("setup/create/3/1/lan");
     let original = menu.settings.clone();
     click(&mut menu, 270, 191);
@@ -400,6 +401,7 @@ fn network_host_keeps_the_proposed_round_and_players_out_of_preferences() {
     assert_eq!(setup.players[0].name, "Žezlík");
     assert_eq!(setup.players[0].color, 7);
     assert_eq!((setup.mode, setup.limit), (Mode::Kills, 12));
+    assert_eq!(setup.weapon_mode, original.weapon_mode);
     assert_eq!(setup.level, menu.levels[menu.visible_levels[row]].key);
     menu.waiting(vec![setup.players[0].name.clone()], setup.total);
     menu.close();

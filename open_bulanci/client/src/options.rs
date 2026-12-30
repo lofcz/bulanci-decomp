@@ -3,6 +3,7 @@ use crate::network::{BROKER_PORT, DEFAULT_PORT};
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use bulanci_core::lockstep::MAX_PLAYERS;
+use bulanci_core::WeaponMode;
 use std::path::PathBuf;
 
 pub const HELP: &str = "Open Bulánci
@@ -12,6 +13,7 @@ pub const HELP: &str = "Open Bulánci
   --level 1..6|ID|TITLE|EAP   start a match on this level
   --players 1..3              local players, one for training
   --mode kills|time|lives     victory condition
+  --weapons basic|all         pistol and shotgun or all weapons in multiplayer
   --limit N                   points, seconds, or lives
   --seed N                    choose the deterministic match seed
   --host [ADDRESS:PORT]       host a UDP game on all interfaces by default
@@ -41,6 +43,7 @@ pub struct Options {
     pub level: Option<String>,
     players: Option<usize>,
     mode: Option<Mode>,
+    weapons: Option<WeaponMode>,
     limit: Option<u32>,
     total: Option<u8>,
     pub seed: Option<u32>,
@@ -104,6 +107,13 @@ impl Options {
                         "time" => Mode::Time,
                         "lives" => Mode::Lives,
                         _ => bail!("choose kills, time or lives"),
+                    })
+                }
+                "--weapons" => {
+                    opts.weapons = Some(match value()?.as_str() {
+                        "basic" => WeaponMode::BasicWeapons,
+                        "all" => WeaponMode::AllWeapons,
+                        _ => bail!("choose basic or all"),
                     })
                 }
                 "--seed" => opts.seed = Some(value()?.parse()?),
@@ -251,6 +261,7 @@ impl Options {
             players,
             total,
             mode,
+            weapon_mode: self.weapons.unwrap_or(settings.weapon_mode),
             limit: self.limit.unwrap_or(settings.limits[mode as usize]),
             network,
             address,
@@ -272,6 +283,30 @@ mod tests {
     fn parse(cmd: &str) -> Result<Options> {
         Options::parse(cmd.split_ascii_whitespace().map(str::to_owned))
     }
+
+    #[test]
+    fn local_and_hosted_matches_inherit_the_weapon_setting_or_override_it() -> Result<()> {
+        let settings = Settings {
+            weapon_mode: WeaponMode::BasicWeapons,
+            ..Settings::default()
+        };
+        for (command, expected) in [
+            ("--players 2", WeaponMode::BasicWeapons),
+            ("--players 2 --weapons all", WeaponMode::AllWeapons),
+            ("--host --weapons basic", WeaponMode::BasicWeapons),
+            ("--host --weapons all", WeaponMode::AllWeapons),
+        ] {
+            let Some(MenuAction::StartLocal(setup) | MenuAction::Host(setup)) =
+                parse(command)?.launch(&settings, &[], None)?
+            else {
+                panic!("{command}");
+            };
+            assert_eq!(setup.weapon_mode, expected, "{command}");
+        }
+        assert_eq!(settings.weapon_mode, WeaponMode::BasicWeapons);
+        Ok(())
+    }
+
     #[test]
     fn room_roles_and_invalid_options() {
         let host =
@@ -288,6 +323,8 @@ mod tests {
             "--host --join x",
             "--host --broker x",
             "--limit 0",
+            "--weapons",
+            "--weapons invalid",
             "--record",
         ] {
             assert!(parse(cmd).is_err(), "{cmd}");

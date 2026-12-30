@@ -442,6 +442,9 @@ impl ClientApp {
             let config = session::config(&setup, &source, seed, countdown)?;
             let session = Session::local(&setup, config, source)?;
             self.menus.settings.level = setup.level;
+            if setup.total != 1 {
+                self.menus.settings.weapon_mode = setup.weapon_mode;
+            }
             self.enter_play(session, pack);
         }
         self.game.setup = Some(setup);

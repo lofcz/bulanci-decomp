@@ -796,9 +796,43 @@ fn history_scratches_resume_over_the_page_when_the_music_recovers() -> Result<()
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn training_preserves_the_shared_shotgun_setting_for_local_matches_and_rematches() -> Result<()> {
+    use crate::menus::MenuAction;
+    use bulanci_core::{Weapon, WeaponMode};
+
+    let mut client = Client::new(true)?;
+    client.app.menus.settings.weapon_mode = WeaponMode::BasicWeapons;
+    client.app.menus.open("setup/create/1/1/lan");
+    client.frame(20)?;
+    client.key(KeyCode::Enter)?;
+    let world = client.app.game.session.as_ref().unwrap().world();
+    assert_eq!(world.round.rules.weapon_mode, WeaponMode::AllWeapons);
+    assert!(world.pickups.is_empty());
+    let saved = crate::settings::load(&*client.app.preferences);
+    assert_eq!(saved.weapon_mode, WeaponMode::BasicWeapons);
+    client.app.perform(MenuAction::LeaveMatch)?;
+    client.app.menus.open("setup/create/2/2/lan");
+    client.frame(20)?;
+    client.key(KeyCode::Enter)?;
+    let shared_shotgun = |client: &Client| {
+        let world = client.app.game.session.as_ref().unwrap().world();
+        assert_eq!(world.round.rules.weapon_mode, WeaponMode::BasicWeapons);
+        assert_eq!(world.pickups.len(), 1);
+        assert_eq!(world.pickups[0].weapon, Weapon::Shotgun);
+        world.pickups[0].pos
+    };
+    let original = shared_shotgun(&client);
+    client.app.perform(MenuAction::Restart)?;
+    assert_eq!(shared_shotgun(&client), original);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> Result<()> {
     use crate::menus::{Field, MatchSetup, MenuAction, Target};
     use bulanci_core::levels::STOCK_LEVELS;
+    use bulanci_core::WeaponMode;
     use std::time::Instant;
 
     let mut host = Client::new(true)?;
@@ -823,6 +857,11 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
             players,
             total: 3,
             mode: Mode::Time,
+            weapon_mode: if owner {
+                WeaponMode::BasicWeapons
+            } else {
+                WeaponMode::AllWeapons
+            },
             limit: 10,
             network: Network::Lan,
             address: address.clone(),
@@ -931,10 +970,12 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     let round = guest.app.menus.selected_round();
     assert_eq!(round.level, STOCK_LEVELS[1]);
     assert_eq!((round.mode, round.limit()), (Mode::Kills, 12));
+    assert_eq!(round.weapon_mode, WeaponMode::BasicWeapons);
     assert_eq!(guest.app.menus.settings.effects, guest_before.effects);
     for (client, initial) in [(&host, &host_before), (&guest, &guest_before)] {
         assert_eq!(client.app.menus.settings.level, initial.level);
         assert_eq!(client.app.menus.settings.mode, initial.mode);
+        assert_eq!(client.app.menus.settings.weapon_mode, initial.weapon_mode);
         assert_eq!(client.app.menus.settings.limits, initial.limits);
     }
     assert_eq!(
@@ -989,6 +1030,7 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
         let stored = crate::settings::load(&*client.app.preferences);
         assert_eq!(stored.level, STOCK_LEVELS[1]);
         assert_eq!((stored.mode, stored.limit()), (Mode::Kills, 12));
+        assert_eq!(stored.weapon_mode, WeaponMode::BasicWeapons);
         let mut limits = initial.limits;
         limits[Mode::Kills as usize] = 12;
         assert_eq!(stored.limits, limits);
@@ -1006,6 +1048,10 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     for (client, label) in [(&mut host, "host"), (&mut guest, "guest")] {
         let session = client.app.game.session.as_ref().unwrap();
         assert_eq!(session.world().level_id, STOCK_LEVELS[1]);
+        assert_eq!(
+            session.world().round.rules.weapon_mode,
+            WeaponMode::BasicWeapons
+        );
         assert_eq!(session.world().players[1].name, "Žofka");
         assert_eq!(session.world().players[2].color, 6);
         assert!(!client.app.menus.active());

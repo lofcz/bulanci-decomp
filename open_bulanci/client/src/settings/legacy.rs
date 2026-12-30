@@ -1,6 +1,6 @@
 use crate::menus::{Mode, ScoreRow, Settings};
 use anyhow::{ensure, Context, Result};
-use bulanci_core::{eap::Reader, levels::LevelDescriptor};
+use bulanci_core::{eap::Reader, levels::LevelDescriptor, WeaponMode};
 use winit::keyboard::KeyCode;
 
 const CONFIG_VERSION: u8 = 180;
@@ -229,7 +229,11 @@ fn read_bindings(
         2 => Mode::Lives,
         _ => anyhow::bail!("invalid game type"),
     };
-    let _weapon_mode = reader.byte()?;
+    settings.weapon_mode = match reader.byte()? {
+        0 => WeaponMode::BasicWeapons,
+        1 => WeaponMode::AllWeapons,
+        _ => anyhow::bail!("invalid weapon mode"),
+    };
     for limit in &mut settings.limits {
         *limit = reader.dword()?;
     }

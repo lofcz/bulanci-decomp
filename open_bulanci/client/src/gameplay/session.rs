@@ -111,6 +111,7 @@ pub fn config(
         RoundRules {
             mode,
             limit: setup.limit,
+            weapon_mode: setup.weapon_mode,
             ..RoundRules::default()
         }
     };
@@ -521,12 +522,37 @@ mod tests {
             players: settings.players(2).to_vec(),
             total: 2,
             mode: Mode::Time,
+            weapon_mode: settings.weapon_mode,
             limit: 90,
             network: Network::Local,
             address: String::new(),
             room: String::new(),
             level: settings.level,
         }
+    }
+
+    #[test]
+    fn multiplayer_weapon_selection_replays_while_training_always_uses_all_weapons() -> Result<()> {
+        use bulanci_core::{Weapon, WeaponMode};
+        let mut setup = two_players();
+        setup.weapon_mode = WeaponMode::BasicWeapons;
+        let source = LevelSource::stock(setup.level)?;
+        let mut game = Session::local(&setup, config(&setup, &source, 57, false)?, source.clone())?;
+        assert_eq!(
+            game.world().round.rules.weapon_mode,
+            WeaponMode::BasicWeapons
+        );
+        assert_eq!(game.world().pickups.len(), 1);
+        assert_eq!(game.world().pickups[0].weapon, Weapon::Shotgun);
+        let playback = Session::playback(game.take_recording().unwrap())?;
+        assert_eq!(playback.world(), game.world());
+        setup.total = 1;
+        setup.players.truncate(1);
+        let training = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        assert_eq!(training.world().round.rules, RoundRules::training());
+        assert!(training.world().pickups.is_empty());
+        assert_eq!(setup.weapon_mode, WeaponMode::BasicWeapons);
+        Ok(())
     }
 
     #[test]

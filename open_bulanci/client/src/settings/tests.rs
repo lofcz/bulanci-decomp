@@ -1,6 +1,7 @@
 use super::*;
 use crate::{config_blob, gameplay::LAST_REPLAY, menus::Mode};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use bulanci_core::WeaponMode;
 use std::fs;
 use std::process::Command;
 use winit::keyboard::KeyCode;
@@ -67,7 +68,7 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
         data.extend([i, 0, 6, 0, 0, 0]);
         data.extend(b"P\xf8\xedli\x9a");
     }
-    data.extend([0, 2, 2, 0, 2, 1]);
+    data.extend([0, 2, 2, 0, 2, 0]);
     for value in [19i32, 150, 32, -14, 0x13579bdf, 2, 36] {
         data.extend(value.to_le_bytes());
     }
@@ -85,6 +86,7 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
     let settings = load_with_levels(&store, &[level]);
     assert_eq!(settings.level, 7654321);
     assert_eq!(settings.mode, Mode::Lives);
+    assert_eq!(settings.weapon_mode, WeaponMode::BasicWeapons);
     assert_eq!(settings.limits, [19, 150, 32]);
     assert_eq!(
         (settings.music, settings.effects, settings.history_page),
@@ -100,6 +102,16 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
         ("Žluťoučký 🦜", 9, 2, 7)
     );
     assert!(legacy::read(&data[..data.len() - 1], &[]).is_err());
+    store.set_bytes(PLAYER_SETTINGS, br#"{"music":34}"#);
+    let mut upgraded = load_with_levels(&store, &[]);
+    assert_eq!(upgraded.music, 34);
+    assert_eq!(upgraded.weapon_mode, WeaponMode::BasicWeapons);
+    save(&store, &upgraded);
+    let saved: Settings = serde_json::from_slice(&store.get_bytes(PLAYER_SETTINGS).unwrap())?;
+    assert_eq!(saved.weapon_mode, WeaponMode::BasicWeapons);
+    upgraded.weapon_mode = WeaponMode::AllWeapons;
+    save(&store, &upgraded);
+    assert_eq!(load(&dir.session()).weapon_mode, WeaponMode::AllWeapons);
     Ok(())
 }
 
@@ -111,6 +123,7 @@ fn simultaneous_clients_retain_independent_changes_and_the_latest_replay() -> Re
     let mut first = load_with_levels(&one, &[]);
     let mut second = load_with_levels(&two, &[]);
     first.effects = 11;
+    first.weapon_mode = WeaponMode::BasicWeapons;
     first.fullscreen = true;
     first.profiles[0].name = "Černý".into();
     first.records.insert(
@@ -135,6 +148,7 @@ fn simultaneous_clients_retain_independent_changes_and_the_latest_replay() -> Re
         (19, 11, 2)
     );
     assert!(latest.fullscreen);
+    assert_eq!(latest.weapon_mode, WeaponMode::BasicWeapons);
     assert_eq!(one.get_u32(KEY_WINDOWED), Some(0));
     assert_eq!(latest.profiles[0].name, "Černý");
     assert_eq!(latest.profiles[0].keys[5], KeyCode::Tab);
@@ -161,6 +175,7 @@ fn invalid_documents_and_unrelated_values_survive_writes() -> Result<()> {
     store.set_bytes(PLAYER_SETTINGS, br#"{"music":34,"custom":"keep"}"#);
     let mut s = load_with_levels(&store, &[]);
     assert_eq!(s.music, 34);
+    assert_eq!(s.weapon_mode, WeaponMode::AllWeapons);
     s.effects = 100;
     save(&store, &s);
     let doc: Value = serde_json::from_slice(&fs::read(path)?)?;

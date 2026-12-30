@@ -19,7 +19,7 @@ bulanci_client --level 3 --players 2 --mode kills --limit 10 --record steel.obr
 bulanci_client --level ../orig/autobusy.eap --players 3 --mode time --limit 120
 ```
 
-One local player starts training. For a match, choose kills, time in seconds or remaining lives. Level numbers 1 through 6 select Vybíjená, Na dobrou noc, Noční směna, Malárie, V zajetí 8-bitu and Exitus. Use `--maps DIR` to include a community map folder. Use `--mute` for silent play or `--help` for all options.
+One local player starts training. For a match, choose kills, time in seconds or remaining lives. Level numbers 1 through 6 select Vybíjená, Na dobrou noc, Noční směna, Malárie, V zajetí 8-bitu and Exitus. Use `--weapons basic` for the shared shotgun or `--weapons all` for all weapons. Training always uses all weapons. Use `--maps DIR` to include a community map folder. Use `--mute` for silent play or `--help` for all options.
 
 | Keyboard layout | Move | Fire | Change weapon |
 | --- | --- | --- | --- |

@@ -48,10 +48,11 @@ pub fn load_with_levels(store: &dyn SettingsStore, levels: &[LevelDescriptor]) -
     let saved = store
         .get_bytes(PLAYER_SETTINGS)
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    let original = || legacy::read(&crate::config_blob::load(store)?, levels).ok();
     let mut settings: Settings = saved
         .as_ref()
         .and_then(|value| serde_json::from_value(value.clone()).ok())
-        .or_else(|| legacy::read(&crate::config_blob::load(store)?, levels).ok())
+        .or_else(original)
         .unwrap_or_default();
     if saved
         .as_ref()
@@ -63,6 +64,14 @@ pub fn load_with_levels(store: &dyn SettingsStore, levels: &[LevelDescriptor]) -
         }
     }
     store.loaded(&settings);
+    if saved
+        .as_ref()
+        .is_some_and(|s| s.get("weapon_mode").is_none())
+    {
+        if let Some(retail) = original() {
+            settings.weapon_mode = retail.weapon_mode;
+        }
+    }
     for level in levels.iter().filter(|l| !l.guid.is_empty()) {
         if let Some(board) = settings.records.remove(&level.key.to_string()) {
             let rows = settings.records.entry(level.guid.clone()).or_default();

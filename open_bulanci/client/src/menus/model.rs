@@ -2,6 +2,7 @@ use crate::input::Input;
 use std::net::SocketAddr;
 
 use bulanci_core::transport::{valid_room, valid_text, BROKER_PORT, DEFAULT_PORT, MAX_NAME};
+use bulanci_core::WeaponMode;
 use serde::{Deserialize, Serialize};
 use winit::keyboard::KeyCode;
 
@@ -73,6 +74,7 @@ impl Mode {
 pub(super) struct RoundSelection {
     pub level: u32,
     pub mode: Mode,
+    pub weapon_mode: WeaponMode,
     pub limits: [u32; 3],
 }
 
@@ -81,6 +83,7 @@ impl From<&Settings> for RoundSelection {
         Self {
             level: settings.level,
             mode: settings.mode,
+            weapon_mode: settings.weapon_mode,
             limits: settings.limits,
         }
     }
@@ -230,6 +233,7 @@ pub struct Settings {
     pub profiles: [LocalPlayer; 6],
     pub level: u32,
     pub mode: Mode,
+    pub weapon_mode: WeaponMode,
     pub limits: [u32; 3],
     pub history_page: usize,
     pub lan_address: String,
@@ -264,6 +268,7 @@ impl Default for Settings {
             ],
             level: 0x10140,
             mode: Mode::Time,
+            weapon_mode: WeaponMode::AllWeapons,
             limits: [30, 180, 30],
             history_page: 0,
             lan_address: format!("127.0.0.1:{DEFAULT_PORT}"),
@@ -324,6 +329,7 @@ pub struct MatchSetup {
     pub players: Vec<LocalPlayer>,
     pub total: u8,
     pub mode: Mode,
+    pub weapon_mode: WeaponMode,
     pub limit: u32,
     pub network: Network,
     pub address: String,
@@ -501,6 +507,7 @@ impl Lobby {
             players,
             total: self.total,
             mode: round.mode,
+            weapon_mode: round.weapon_mode,
             limit: round.limit(),
             network: self.network,
             address,

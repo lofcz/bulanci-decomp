@@ -113,6 +113,7 @@ impl Menus {
         if choice_changed {
             let round = self.network_round.as_mut().unwrap();
             round.mode = status.choice.rules.mode.into();
+            round.weapon_mode = status.choice.rules.weapon_mode;
             round.limits[round.mode as usize] = status.choice.rules.limit;
             round.level = status.choice.map_key;
             room.choice = status.choice;
@@ -155,6 +156,7 @@ impl Menus {
                 choice.map_key = round.level;
             }
             choice.rules.limit = round.limit();
+            choice.rules.weapon_mode = round.weapon_mode;
             choice.rules.mode = match round.mode {
                 Mode::Kills => RoundMode::ScoreLimit,
                 Mode::Lives => RoundMode::DeathLimit,
@@ -199,9 +201,11 @@ impl Menus {
         setup.players.clone_from_slice(profiles);
         self.settings.level = config.map_key;
         self.settings.mode = config.rules.mode.into();
+        self.settings.weapon_mode = config.rules.weapon_mode;
         self.settings.limits[self.settings.mode as usize] = config.rules.limit;
         setup.level = self.settings.level;
         setup.mode = self.settings.mode;
+        setup.weapon_mode = self.settings.weapon_mode;
         setup.limit = self.settings.limit();
     }
 
