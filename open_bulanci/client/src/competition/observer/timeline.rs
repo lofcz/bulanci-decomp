@@ -1,5 +1,5 @@
 use super::{cues, Cue};
-use bulanci_core::arena::{Frame, HZ};
+use bulanci_core::arena::{net, Frame, Phase, HZ};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -59,6 +59,7 @@ impl Tape {
 struct Playback {
     tape: Tape,
     cursor: u128,
+    blended: Option<Frame>,
     paused: bool,
     rate: usize,
     highlight: Option<Cue>,
@@ -80,6 +81,33 @@ impl Playback {
         let (first, last) = self.tape.bounds();
         self.cursor = u128::from(target.clamp(first, last)) * UNITS_PER_TICK;
         self.highlight = None;
+        self.blended = None;
+    }
+
+    fn sample(&mut self) {
+        let index = self.index();
+        let frames = &self.tape.frames;
+        let (Some(a), Some(b)) = (frames.get(index), frames.get(index + 1)) else {
+            self.blended = None;
+            return;
+        };
+        let span = b.tick - a.tick;
+        let offset = self.cursor - u128::from(a.tick) * UNITS_PER_TICK;
+        if offset == 0
+            || span > 2 * net::SNAPSHOT_INTERVAL
+            || a.phase != Phase::Live
+            || b.phase != Phase::Live
+        {
+            self.blended = None;
+            return;
+        }
+        if self.blended.as_ref().is_none_or(|f| f.tick != a.tick) {
+            self.blended = Some(a.as_ref().clone());
+        }
+        let alpha = offset as f64 / (f64::from(span) * UNITS_PER_TICK as f64);
+        if let Some(view) = &mut self.blended {
+            net::interpolate(view, a, b, alpha, None);
+        }
     }
 }
 
@@ -115,7 +143,10 @@ impl Timeline {
 
     pub fn frame(&self) -> Option<&Frame> {
         match &self.replay {
-            Some(p) => p.tape.frames.get(p.index()).map(AsRef::as_ref),
+            Some(p) => p
+                .blended
+                .as_ref()
+                .or_else(|| p.tape.frames.get(p.index()).map(AsRef::as_ref)),
             None => self.live.frames.back().map(AsRef::as_ref),
         }
     }
@@ -150,6 +181,7 @@ impl Timeline {
         self.replay.get_or_insert_with(|| Playback {
             cursor: u128::from(self.live.bounds().1) * UNITS_PER_TICK,
             tape: self.live.clone(),
+            blended: None,
             paused: true,
             rate: NORMAL,
             highlight: None,
@@ -228,6 +260,8 @@ impl Timeline {
         };
         if p.cursor > u128::from(stop) * UNITS_PER_TICK {
             self.live();
+        } else {
+            p.sample();
         }
     }
 }

@@ -41,6 +41,46 @@ fn tick(o: &Observer) -> u32 {
     o.frame().unwrap().tick
 }
 
+#[test]
+fn slow_motion_interpolates_network_samples_without_crossing_visibility_or_spawn_boundaries() {
+    let mut o = Observer::default();
+    let mut left = match_frame(4);
+    left.tick = 20;
+    left.ordnance.push(Projectile {
+        id: 3,
+        pos: Point::new(0, 0, 45),
+        ..Projectile::default()
+    });
+    o.push(&left);
+    let mut right = left.clone();
+    right.tick += 3;
+    right.ordnance[0].pos.x = 120;
+    for p in &mut right.players {
+        p.pos.x += 60;
+        p.aim.x += 30;
+    }
+    right.players[1].visible = false;
+    right.players[2].spawned = right.tick;
+    right.players[3].hp = 0;
+    right.events.push(elimination(0, 3));
+    o.push(&right);
+    o.key(KeyR, true);
+    o.update(Duration::from_millis(50));
+    let view = o.frame().unwrap();
+    assert_eq!(view.players[0].pos.x, left.players[0].pos.x + 30);
+    assert_eq!(view.players[0].aim.x, left.players[0].aim.x + 15);
+    assert_eq!(view.ordnance[0].pos.x, 60);
+    assert_eq!(view.players[1..], left.players[1..]);
+    assert!(view.events.is_empty());
+    o.key(Space, true);
+    o.update(Duration::from_secs(3));
+    assert_eq!(o.frame().unwrap().ordnance[0].pos.x, 60);
+    o.key(Period, true);
+    assert_eq!(o.frame(), Some(&right));
+    o.key(Comma, true);
+    assert_eq!(o.frame(), Some(&left));
+}
+
 fn settle(o: &mut Observer) {
     for _ in 0..15 {
         o.update(Duration::from_millis(100));
