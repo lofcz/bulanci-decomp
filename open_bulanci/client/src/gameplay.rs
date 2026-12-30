@@ -963,7 +963,7 @@ impl ClientApp {
             .as_ref()
             .map_or_else(|| session.world(), |ending| &ending.simulation.state);
         self.menus.set_random_source_state(world.rng_state);
-        self.menus.score_match(world);
+        self.menus.score_match(world, session.seat_colors);
         self.game.ending = None;
         if !self.direct {
             self.save_preferences();

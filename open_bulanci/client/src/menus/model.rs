@@ -419,12 +419,22 @@ impl ScoreRow {
     }
 
     pub fn from_world(world: &bulanci_core::WorldState) -> Vec<Self> {
+        Self::from_match(world, Default::default())
+    }
+
+    pub(super) fn from_match(
+        world: &bulanci_core::WorldState,
+        mut seat_colors: [Option<u8>; bulanci_core::lockstep::MAX_PLAYERS as usize],
+    ) -> Vec<Self> {
         let mut players: Vec<_> = world
             .players
             .iter()
             .filter(|player| !player.is_bot())
             .collect();
         players.sort_by_key(|player| player.id);
+        for player in &players {
+            seat_colors[player.id as usize] = Some(player.color);
+        }
         players
             .into_iter()
             .map(|player| {
@@ -433,10 +443,7 @@ impl ScoreRow {
                     .iter()
                     .enumerate()
                     .filter(|(_, count)| **count != 0)
-                    .filter_map(|(id, count)| {
-                        let victim = world.players.iter().find(|other| other.id as usize == id)?;
-                        Some((victim.color, *count))
-                    })
+                    .filter_map(|(id, count)| Some((seat_colors[id]?, *count)))
                     .collect();
                 Self {
                     name: player.name.clone(),

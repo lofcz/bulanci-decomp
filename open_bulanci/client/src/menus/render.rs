@@ -302,11 +302,37 @@ impl Painter<'_> {
         let font = self.fonts.pick(14);
         let y0 =
             y + row as i32 * list.pitch - list.top + (list.pitch - font.line_height as i32) / 2;
-        let mut pen = x + 5 - list.left;
+        let pen = x + 5 - list.left;
         let color = Color {
             a: if selected { 255 } else { 133 },
             ..GLYPH
         };
+        self.clipped_label(text, (pen, y0), (x, y, w, h), color);
+    }
+
+    fn score_label(
+        &mut self,
+        text: &str,
+        bounds: (i32, i32, i32, i32),
+        color: Color,
+        centered: bool,
+    ) {
+        let (x, y, w, h) = bounds;
+        let font = self.fonts.pick(14);
+        let width = (font.measure(text, 1) as i32 - 1).max(0);
+        let left = if centered { x + (w - width) / 2 } else { x };
+        let top = y + (h - font.line_height as i32) / 2;
+        self.clipped_label(text, (left, top), bounds, color);
+    }
+
+    fn clipped_label(
+        &mut self,
+        text: &str,
+        (mut pen, y0): (i32, i32),
+        (x, y, w, h): (i32, i32, i32, i32),
+        color: Color,
+    ) {
+        let font = self.fonts.pick(14);
         if pen >= x
             && y0 >= y
             && y0 + font.line_height as i32 <= y + h
@@ -840,13 +866,7 @@ impl Menus {
                 p.center(x + 59, y + 66, &format!("{}.", place + 1), 16, LIGHT);
             }
             p.actor(x + 33, y, i, row.color);
-            p.center(
-                x + 59,
-                text_top(y - 28, 18),
-                p.fit(&row.name, 14, 118, false),
-                14,
-                GLYPH,
-            );
+            p.score_label(&row.name, (x, y - 28, 118, 18), GLYPH, true);
             for (j, &(victim, count)) in row.tallies.iter().enumerate() {
                 let marker = if victim == 7 {
                     Color::new(47, 47, 47, 255)
@@ -887,20 +907,13 @@ impl Menus {
             let columns = [(3, 49), (57, 150), (158, 217), (222, 281), (286, 345)];
             let mut cell = |column: usize, y, text: &str, color, centered| {
                 let (left, right) = columns[column];
-                let width = right - left + 1;
-                let text = p.fit(text, 14, width, false);
-                let offset = if centered {
-                    (width - p.fonts.pick(14).measure(text, 1) as i32) / 2
-                } else {
-                    0
-                };
-                p.label(330 + left + offset, y, text, 14, color);
+                p.score_label(text, (330 + left, y, right - left, 23), color, centered);
             };
             for (column, title) in ["Pořadí", "Jméno", "Zabil", "Mrtev", "Rozdíl"]
                 .into_iter()
                 .enumerate()
             {
-                cell(column, text_top(191, 23), title, GLYPH, true);
+                cell(column, 191, title, GLYPH, true);
             }
             let highlight = self
                 .record_index
@@ -923,7 +936,7 @@ impl Menus {
                     diff.to_string(),
                 ];
                 let color = if selected { GLYPH } else { STATIC_TEXT };
-                let y = text_top(217 + i as i32 * 26, 23);
+                let y = 217 + i as i32 * 26;
                 for (column, text) in values.iter().enumerate() {
                     cell(column, y, text, color, column != 1);
                 }

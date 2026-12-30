@@ -7,7 +7,7 @@ use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::{LevelSource, LevelState};
 use bulanci_core::lockstep::{
     AuthoritativeFrame, Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry,
-    Snapshot, StateHash, MAX_PREDICTION,
+    Snapshot, StateHash, MAX_PLAYERS, MAX_PREDICTION,
 };
 use bulanci_core::replay::{Replay, ReplayPlayer};
 use bulanci_core::{FrameInputs, RoundMode, RoundRules, WorldState};
@@ -159,6 +159,7 @@ fn record_replay_scores(snapshot: &Snapshot, hud: &mut Hud) {
 
 pub struct Session {
     pub(super) hud: Hud,
+    pub(super) seat_colors: [Option<u8>; MAX_PLAYERS as usize],
     timeline: Timeline,
     recording: Option<Replay>,
     controls: Controls,
@@ -171,6 +172,16 @@ pub struct Session {
 }
 
 impl Session {
+    fn roster_colors(roster: &[RosterEntry]) -> [Option<u8>; MAX_PLAYERS as usize] {
+        let mut colors = [None; MAX_PLAYERS as usize];
+        for seat in roster {
+            if let Some(color) = colors.get_mut(seat.id as usize) {
+                *color = Some(seat.team);
+            }
+        }
+        colors
+    }
+
     pub fn local(settings: &MatchSetup, config: MatchConfig, source: LevelSource) -> Result<Self> {
         let roster = settings
             .players
@@ -241,6 +252,9 @@ impl Session {
         }
         Self {
             hud,
+            seat_colors: recording.as_ref().map_or_else(Default::default, |replay| {
+                Self::roster_colors(&replay.initial.roster)
+            }),
             timeline,
             recording,
             controls,
@@ -381,6 +395,7 @@ impl Session {
                 "missing start of match"
             );
             replay.merge_history(history)?;
+            self.seat_colors = Self::roster_colors(&replay.initial.roster);
         }
         Ok(())
     }
@@ -661,6 +676,41 @@ mod tests {
         assert_eq!(training.world().round.rules, RoundRules::training());
         assert!(training.world().pickups.is_empty());
         assert_eq!(setup.weapon_mode, WeaponMode::BasicWeapons);
+        Ok(())
+    }
+
+    #[test]
+    fn departed_seat_colors_survive_recording_handoff_and_recovered_history() -> Result<()> {
+        let config = MatchConfig {
+            capacity: 4,
+            networked: true,
+            ..Default::default()
+        };
+        let roster = [(0, 5), (3, 7)]
+            .into_iter()
+            .map(|(id, team)| RosterEntry {
+                id,
+                team,
+                name: format!("Player {id}"),
+            })
+            .collect();
+        let simulation = config.simulation()?;
+        let mut host = Authority::new(config, simulation, roster)?;
+        let players = two_players().players;
+        let mut live = Session::online(host.snapshot(), &[0], &players[..1])?;
+        let mut history = Replay::new(host.snapshot());
+        host.schedule(1, Command::Start)?;
+        history.record(host.advance()?)?;
+        host.schedule(2, Command::Leave(3))?;
+        history.record(host.advance()?)?;
+        live.sync(host.sync_snapshot())?;
+        let mut late = Session::online(host.snapshot(), &[0], &players[..1])?;
+        assert_eq!(late.seat_colors[3], None);
+        late.receive_history(history)?;
+        for session in [&mut live, &mut late] {
+            assert!(session.take_recording().is_some());
+            assert_eq!(session.seat_colors, [Some(5), None, None, Some(7)]);
+        }
         Ok(())
     }
 

@@ -1524,6 +1524,30 @@ fn pause_reopens_at_the_last_active_button() {
 }
 
 #[test]
+fn score_window_ignores_system_keys_while_return_still_dismisses_it() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.score(scores(2));
+    for (modifier, key) in [
+        (AltLeft, Tab),
+        (AltRight, Escape),
+        (AltLeft, Enter),
+        (AltRight, NumpadEnter),
+    ] {
+        let mut input = Input::default();
+        input.key(modifier, true);
+        input.key(key, true);
+        assert!(menu.update(&input).is_none());
+        assert_eq!(menu.page(), Some(Page::Scores));
+        assert!(menu.focus.is_none());
+    }
+    let mut input = Input::default();
+    input.key(ControlLeft, true);
+    input.key(Enter, true);
+    assert!(matches!(menu.update(&input), Some(MenuAction::LeaveMatch)));
+}
+
+#[test]
 fn keyboard_rematch_can_be_requested_without_leaving_the_scoreboard() {
     let mut menu = menus();
     menu.score(scores(2));
@@ -1703,7 +1727,7 @@ fn training_records_follow_the_played_map_even_if_the_selection_changes() {
         ..Default::default()
     };
     world.round.rules = bulanci_core::RoundRules::training();
-    menu.score_match(&world);
+    menu.score_match(&world, Default::default());
     assert_eq!(menu.score_level.as_ref(), Some(&played.guid));
     let board = &menu.settings.records[&played.guid];
     assert_eq!(board[menu.record_index.unwrap()].name, "Kulička");
@@ -1743,13 +1767,38 @@ fn a_network_survivor_never_replaces_a_training_record() -> anyhow::Result<()> {
     let records = serde_json::to_value(&menu.settings.records)?;
     let (_, survivor) = network_departure()?;
     assert_eq!(survivor.round.winner, Some(1));
-    menu.score_match(&survivor);
+    menu.score_match(&survivor, Default::default());
     assert_eq!(menu.scores.len(), 1);
     assert_eq!(menu.scores[0].name, "Uzlík");
     assert!(menu.score_level.is_none());
     assert!(menu.record_index.is_none());
     assert_eq!(serde_json::to_value(&menu.settings.records)?, records);
     Ok(())
+}
+
+#[test]
+fn podium_keeps_victim_markers_after_departure_and_uses_current_colors_on_rematch() {
+    let mut menu = menus();
+    let mut world = WorldState::default();
+    world.players = vec![bulanci_core::Player {
+        id: 2,
+        color: 3,
+        kills: 4,
+        score: 4,
+        kills_by_victim: [1, 0, 0, 3],
+        ..Default::default()
+    }];
+    menu.score_match(&world, [Some(1), None, Some(3), Some(7)]);
+    assert_eq!(menu.scores.len(), 1);
+    assert_eq!(menu.scores[0].tallies, [(1, 1), (7, 3)]);
+    assert!(menu.score_level.is_none());
+    world.players.push(bulanci_core::Player {
+        id: 3,
+        color: 6,
+        ..Default::default()
+    });
+    menu.score_match(&world, [None, None, Some(3), Some(7)]);
+    assert_eq!(menu.scores[0].tallies, [(6, 3)]);
 }
 
 #[test]

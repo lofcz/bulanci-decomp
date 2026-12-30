@@ -363,9 +363,13 @@ impl Menus {
         self.show_scores(rows, Some(self.settings.level));
     }
 
-    pub(crate) fn score_match(&mut self, world: &bulanci_core::WorldState) {
+    pub(crate) fn score_match(
+        &mut self,
+        world: &bulanci_core::WorldState,
+        seat_colors: [Option<u8>; bulanci_core::lockstep::MAX_PLAYERS as usize],
+    ) {
         let training_level = world.round.rules.training.then_some(world.level_id);
-        self.show_scores(ScoreRow::from_world(world), training_level);
+        self.show_scores(ScoreRow::from_match(world, seat_colors), training_level);
     }
 
     fn show_scores(&mut self, mut rows: Vec<ScoreRow>, training_level: Option<u32>) {
@@ -1224,7 +1228,8 @@ impl Menus {
                 | Page::Lobby(_)
                 | Page::LanGames(_)
                 | Page::LanAddress(_)
-        ) && ((ctrl && enter && self.focus != Some(Target::Chat))
+                | Page::Scores
+        ) && ((ctrl && enter && page != Page::Scores && self.focus != Some(Target::Chat))
             || ((input.down(AltLeft) || input.down(AltRight))
                 && (enter || key(Escape) || key(Tab))))
         {

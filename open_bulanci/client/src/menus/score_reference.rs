@@ -120,7 +120,10 @@ fn replay_training(expected: TrainingResult) -> Result<()> {
     client.input.mouse = (304.0, 529.0);
     client.frame(0)?;
     client.app.menus.set_random_source_state(random_state);
-    client.app.menus.score_match(&ending.simulation.state);
+    client
+        .app
+        .menus
+        .score_match(&ending.simulation.state, Default::default());
     client.frame(0)?;
     client.capture(&format!("score-{map}-start"))?;
     assert_eq!(client.app.menus.record_index.is_some(), expected.new_record);
@@ -218,7 +221,7 @@ fn network_survivor_keeps_first_place_without_a_training_board() -> Result<()> {
     let mut result = |world: &bulanci_core::WorldState, name: &str| -> Result<_> {
         client.app.menus.close();
         client.app.menus.set_random_source_state(SEED);
-        client.app.menus.score_match(world);
+        client.app.menus.score_match(world, Default::default());
         for _ in 0..4 {
             client.frame(250)?;
         }
@@ -233,6 +236,97 @@ fn network_survivor_keeps_first_place_without_a_training_board() -> Result<()> {
     assert!(board(&pair) == board(&winner));
     assert!(actor(&pair) != actor(&missed));
     assert!(actor(&pair) == actor(&winner));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn departed_victim_marker_keeps_the_original_tint_and_count() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    let (mut pair, mut survivor) = crate::menus::tests::network_departure()?;
+    for world in [&mut pair, &mut survivor] {
+        let player = world.players.iter_mut().find(|p| p.id == 1).unwrap();
+        player.score = 3;
+        player.kills = 3;
+        player.kills_by_victim[0] = 3;
+    }
+    let mut tally = |world: &bulanci_core::WorldState, seat_colors, name| -> Result<_> {
+        client.app.menus.close();
+        client.app.menus.set_random_source_state(SEED);
+        client.app.menus.score_match(world, seat_colors);
+        client.frame(20)?;
+        Ok(client.capture(name)?.view(168, 452, 49, 18).to_image())
+    };
+    let empty = tally(&survivor, Default::default(), "missing-victim")?;
+    for (team, tint) in [(1, arena::player_color(1)), (7, [47, 47, 47])] {
+        pair.players[0].color = team;
+        let before = tally(&pair, Default::default(), "present-victim")?;
+        let after = tally(&survivor, [Some(team), None, None, None], "departed-victim")?;
+        assert_ne!(after, empty);
+        assert_eq!(before, after);
+        assert!(after.pixels().any(|pixel| pixel.0[..3] == tint));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn long_score_names_clip_full_glyph_runs_to_their_podium_and_record_cells() -> Result<()> {
+    use crate::gfx::Color;
+    use crate::menus::ScoreRow;
+
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    let name = "Široký_WWW_bulančí_žampion_WWW";
+    let menus = &mut client.app.menus;
+    menus.settings.records.clear();
+    menus.score(vec![ScoreRow::record(name.into(), 42, 0)]);
+    assert_eq!(menus.record_index, Some(0));
+    client.frame(20)?;
+    let actual = client.capture("score-long-name")?;
+    let menus = &mut client.app.menus;
+    menus.scores[0].name.clear();
+    let guid = menus.score_level.as_ref().unwrap();
+    menus.settings.records.get_mut(guid).unwrap()[0]
+        .name
+        .clear();
+    let empty = client.capture("score-empty-name")?;
+    let mut canvas = Canvas::new();
+    client.app.draw(&mut canvas);
+    let font = client.app.fonts.pick(14);
+    let width = font.measure(name, 1) as i32 - 1;
+    assert!(width > 118);
+    let bounds = [(136, 212, 118, 18), (387, 217, 93, 23)];
+    for (x, y, w, h) in bounds {
+        let left = if x == 136 { x + (w - width) / 2 } else { x };
+        let top = y + (h - font.line_height as i32) / 2;
+        font.draw_cell_top(
+            &mut canvas,
+            name,
+            left as f32,
+            top as f32,
+            Color::new(206, 206, 206, 255),
+            1,
+        );
+    }
+    client.renderer.draw(&canvas)?;
+    let full = client.renderer.capture()?;
+    for (x, y, w, h) in bounds {
+        let cell = |frame: &RgbaImage| {
+            frame
+                .view(x as u32, y as u32, w as u32, h as u32)
+                .to_image()
+        };
+        assert_ne!(cell(&empty), cell(&full));
+        assert_eq!(cell(&actual), cell(&full));
+        for col in [x - 1, x + w] {
+            for row in y..y + h {
+                let pixel = (col as u32, row as u32);
+                assert_eq!(actual[pixel], empty[pixel]);
+            }
+        }
+    }
     Ok(())
 }
 
