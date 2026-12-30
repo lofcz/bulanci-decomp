@@ -216,6 +216,11 @@ fn scripted_weapon_and_color_rolls_precede_placement_and_timer_activation() {
         assert_eq!(sim.player(second).unwrap().bot.wander_ms, 5000);
         sim.begin_level_setup(32, 12);
         assert!(sim.state.players.is_empty());
+        assert!(sim.validate().is_err());
+        sim.reset();
+        sim.validate().unwrap();
+        sim.add_player(125, 1, 200, 200);
+        assert!(sim.player(125).unwrap().bot.teleport_ms >= 5000);
     }
 }
 
@@ -252,8 +257,8 @@ fn long_match_survives_snapshot_restore_and_replays_identically() {
             right: phase % 400 >= 200 && phase % 400 < 300,
             up: phase % 400 >= 100 && phase % 400 < 200,
             down: phase % 400 >= 300,
-            shoot: phase % 19 == 0,
-            next_weapon: phase % 133 == 0,
+            shoot: phase.is_multiple_of(19),
+            next_weapon: phase.is_multiple_of(133),
         };
         let inputs = [Some(input(frame)), Some(input(frame + 221))];
         sim.tick(&inputs);

@@ -36,6 +36,7 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.preparing_level = false;
         self.state = WorldState::default();
         self.pending_spawn_points.clear();
     }
@@ -330,7 +331,7 @@ impl EngineSimulation {
         let players = self.state.players.iter().filter(|p| !p.is_bot());
         match rules.mode {
             RoundMode::TimeLimit => {
-                if self.state.tick % TICK_RATE == 0 {
+                if self.state.tick.is_multiple_of(TICK_RATE) {
                     self.state.round.remaining_seconds =
                         self.state.round.remaining_seconds.saturating_sub(1);
                     if self.state.round.remaining_seconds == 0 {
@@ -368,7 +369,8 @@ impl EngineSimulation {
         let valid_pos = |p: Position| p.x.unsigned_abs() <= 65536 && p.y.unsigned_abs() <= 65536;
         let valid_rect =
             |r: &MapObstacle| valid_pos(r.origin()) && valid_pos(Position::new(r.x2, r.y2));
-        if world.tick > u64::MAX / 2000
+        if self.preparing_level
+            || world.tick > u64::MAX / 2000
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
             || world.players.len() > 15
             || world.bullets.len() > 8192
@@ -410,6 +412,7 @@ impl EngineSimulation {
             !valid_pos(b.pos)
                 || b.facing_dir > 3
                 || b.pellet > 4
+                || (b.velocity_x == 0 && b.velocity_y == 0)
                 || b.sprite.is_some_and(|s| !s.valid())
                 || b.step > 65536
                 || b.velocity_x.unsigned_abs() > 1024

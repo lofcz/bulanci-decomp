@@ -226,6 +226,31 @@ fn delayed_mine_arms_and_triggers_on_hidden_targets() {
 }
 
 #[test]
+fn detonator_waits_for_the_last_owned_mine_and_leaves_script_mines_alone() {
+    let mut sim = arena();
+    sim.place_mine(540, 80);
+    for (destination, wait) in [(Position::new(360, 285), 120), (Position::new(700, 300), 0)] {
+        sim.give_weapon(0, Weapon::Mine);
+        sim.fire_bullet(0);
+        steps(&mut sim, 9);
+        sim.player_mut(0).unwrap().pos = destination;
+        steps(&mut sim, wait);
+    }
+    sim.give_weapon(0, Weapon::Detonator);
+    sim.fire_bullet(0);
+    assert_eq!(sim.state.mines.len(), 2);
+    assert_eq!(sim.state.explosions.len(), 1);
+    assert_eq!(sim.player(0).unwrap().ammo[3], 1);
+    steps(&mut sim, 120);
+    sim.fire_bullet(0);
+    assert_eq!(sim.state.mines.len(), 1);
+    assert_eq!(sim.state.mines[0].owner_id, bulanci_core::NO_OWNER);
+    assert_eq!(sim.player(0).unwrap().ammo[3], 0);
+    steps(&mut sim, 22);
+    assert_eq!(sim.player(0).unwrap().weapon, Weapon::Pistol);
+}
+
+#[test]
 fn basic_mode_has_one_shared_shotgun_returned_on_death() {
     let mut s = arena();
     s.add_player(1, 1, 600, 300);
