@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "multiplayer.rs"]
+mod multiplayer;
 use crate::arena::{
     combat::{aim_at, Combat, DASH_TICKS, RADIUS},
     Actor, Command, Event, Mode, Phase, Weapon, HZ, MAX_HEALTH, SOLO,
@@ -258,7 +261,24 @@ fn impact_fractures_have_mass_contacts_and_reproducible_angular_motion() {
 #[test]
 #[ignore]
 fn profile_full_debris_budget() {
-    let (mut frame, _) = window();
+    let (frame, _) = window();
+    measure_debris(frame);
+    let mut royale = Frame {
+        map: 1,
+        mode: Mode::BattleRoyale,
+        ..Frame::default()
+    };
+    royale.players = royale
+        .map()
+        .drops
+        .iter()
+        .enumerate()
+        .map(|(i, &pos)| participant(i as u8, pos))
+        .collect();
+    measure_debris(royale);
+}
+
+fn measure_debris(mut frame: Frame) {
     let map = &*frame.level();
     let mut debris = Debris::default();
     for (index, part) in map.parts.iter().enumerate() {
@@ -281,6 +301,13 @@ fn profile_full_debris_budget() {
     let mut samples = Vec::new();
     for _ in 0..3 * HZ {
         frame.tick += 1;
+        for player in &mut frame.players {
+            player.pos.x += if (frame.tick + u32::from(player.id)) % 16 < 8 {
+                2
+            } else {
+                -2
+            };
+        }
         let start = std::time::Instant::now();
         debris.observe(&frame);
         std::hint::black_box(debris.fragments().last());
@@ -288,7 +315,7 @@ fn profile_full_debris_budget() {
     }
     samples.sort_unstable();
     println!(
-        "{count} bodies, first break {initialization:?}, median {:?}, p95 {:?}, max {:?}",
+        "{} players, {count} bodies, first break {initialization:?}, median {:?}, p95 {:?}, max {:?}", frame.players.len(),
         samples[samples.len() / 2],
         samples[samples.len() * 95 / 100],
         samples.last().unwrap()
@@ -317,11 +344,19 @@ fn mines_fall_when_their_support_is_shattered() {
     assert_eq!(frame.ordnance[0].velocity, Point::default());
 }
 
-pub(super) fn panel_range(parts: serde_json::Value) -> Frame {
+fn empty_source() -> serde_json::Value {
     let mut source = Map::source(0);
+    for field in [
+        "parts", "solids", "lights", "scenery", "brushes", "cutouts", "walkable",
+    ] {
+        source[field] = serde_json::json!([]);
+    }
+    source
+}
+
+pub(super) fn panel_range(parts: serde_json::Value) -> Frame {
+    let mut source = empty_source();
     source["parts"] = parts;
-    source["solids"] = serde_json::json!([]);
-    source["lights"] = serde_json::json!([]);
     let map = Map::preview(&source).unwrap();
     Frame {
         playtest: Some(crate::arena::content::Playtest(std::sync::Arc::new(map))),
@@ -413,8 +448,7 @@ fn a_reinforced_panel_stops_the_beam_and_shields_its_far_side() {
 
 #[test]
 fn arbitrary_editor_slopes_share_walking_and_raycast_planes() {
-    let mut source = Map::source(0);
-    source["parts"] = serde_json::json!([]);
+    let mut source = empty_source();
     for direction in ["North", "South", "East", "West"] {
         for (span, height) in [(96, 42), (64, 128)] {
             source["solids"] =

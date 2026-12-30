@@ -24,6 +24,8 @@ pub struct Part {
     #[serde(default)]
     pub health: u16,
     #[serde(default)]
+    pub mass_grams: u32,
+    #[serde(default)]
     pub mesh: String,
 }
 

@@ -17,7 +17,9 @@ mod trace;
 
 pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
 pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};
-pub(super) use ordnance::{predict_throw, BULLET_LIFETIME, BULLET_SPEED};
+pub(super) use ordnance::{
+    launch_velocity, predict_throw, predict_throw_moving, BULLET_LIFETIME, BULLET_SPEED, PELLETS,
+};
 
 pub const SPAWN_AMMO: [u8; 10] = [5, 4, 16, 2, 4, 1, 5, 2, 1, 1];
 pub const DASH_COOLDOWN: u32 = 2 * HZ;
@@ -263,13 +265,18 @@ impl Combat {
     }
 
     pub fn predict(frame: &Frame, actor: &mut Actor, cmd: Command) {
+        Self::predict_contacts(frame, actor, cmd);
+    }
+
+    pub(super) fn predict_contacts(frame: &Frame, actor: &mut Actor, cmd: Command) -> Vec<Impact> {
         if !actor.alive() {
-            return;
+            return Vec::new();
         }
-        prepare(frame, actor, cmd, (1 << frame.players.len()) - 1);
+        let movement = prepare(frame, actor, cmd, (1 << frame.players.len()) - 1);
         if trigger(frame, actor, cmd) {
             accuracy::fired(frame.tick, actor);
         }
+        movement.impacts
     }
 
     fn record(&mut self, frame: &Frame) {

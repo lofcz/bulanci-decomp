@@ -1,5 +1,6 @@
 use super::{Impact, Map, Material, Point};
 use crate::arena::{
+    combat::{aim_at, HEIGHT, RADIUS},
     map::{Ramp, Solid},
     Event, Frame, HZ,
 };
@@ -14,6 +15,7 @@ const MAX_CATCHUP: u32 = HZ / 2;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Fragment {
+    pub id: u32,
     pub pos: [f32; 3],
     pub rotation: [f32; 4],
     pub half: [f32; 3],
@@ -74,6 +76,7 @@ impl Piece {
 }
 
 struct Shard {
+    id: u32,
     body: RigidBodyHandle,
     half: Vector,
     material: Material,
@@ -83,6 +86,7 @@ struct Shard {
 struct World {
     level: Arc<Map>,
     physics: PhysicsWorld,
+    players: Vec<Option<RigidBodyHandle>>,
     split: Vec<bool>,
     shards: VecDeque<Shard>,
     fixtures: Vec<Option<ColliderHandle>>,
@@ -141,6 +145,23 @@ impl World {
             meters(Point::new(map.width, map.height, 0)),
         );
         physics.insert_collider(surface(map, map.ground, floor), None);
+        let ceiling = map
+            .parts
+            .iter()
+            .map(|p| p.max.z)
+            .chain(map.solids.iter().map(|s| s.max.z))
+            .max()
+            .unwrap_or_default();
+        let top = meters(Point::new(map.width, map.height, ceiling)) + Vector::Z * 64.;
+        for axis in [0, 1] {
+            for edge in [-1., top[axis]] {
+                let mut low = Vector::splat(-1.);
+                let mut high = top + Vector::ONE;
+                low[axis] = edge;
+                high[axis] = edge + 1.;
+                physics.insert_collider(surface(map, map.ground, block(low, high)), None);
+            }
+        }
         for solid in &map.solids {
             physics.insert_collider(surface(map, solid.material, brush(solid)), None);
         }
@@ -156,12 +177,53 @@ impl World {
                 Some(physics.insert_collider(surface(map, part.material, collider), None))
             })
             .collect();
-        Self {
+        let mut world = Self {
             split: vec![false; map.parts.len()],
             level,
             physics,
+            players: Vec::new(),
             fixtures,
             shards: VecDeque::with_capacity(MAX_SHARDS),
+        };
+        world.move_players(frame, 0);
+        world
+    }
+
+    fn move_players(&mut self, frame: &Frame, ticks: u32) {
+        let span = ticks.max(1) as f32;
+        let radius = RADIUS as f32 / UNITS_PER_METER;
+        let half = HEIGHT as f32 * 0.5 / UNITS_PER_METER;
+        if self.players.len() < frame.players.len() {
+            self.players.resize(frame.players.len(), None);
+        }
+        for (index, handle) in self.players.iter_mut().enumerate() {
+            let Some(actor) = frame
+                .players
+                .get(index)
+                .filter(|actor| actor.visible && actor.alive())
+            else {
+                if let Some(old) = handle.take() {
+                    self.physics.remove_body(old);
+                }
+                continue;
+            };
+            let target = meters(aim_at(actor));
+            let handle = *handle.get_or_insert_with(|| {
+                let body = RigidBodyBuilder::kinematic_position_based().translation(target);
+                let shape = ColliderBuilder::capsule_z(half - radius, radius)
+                    .friction(0.9)
+                    .restitution(0.08);
+                self.physics.insert(body, shape).0
+            });
+            let body = &mut self.physics.bodies[handle];
+            let current = body.translation();
+            let teleport = current.distance_squared(target) > (span * radius * 2.).powi(2);
+            if teleport || actor.spawned > frame.tick.saturating_sub(ticks) {
+                body.set_translation(target, true);
+                body.set_next_kinematic_translation(target);
+            } else {
+                body.set_next_kinematic_translation(current + (target - current) / span);
+            }
         }
     }
 
@@ -215,7 +277,11 @@ impl World {
         let pressure = f32::from(hit.energy).sqrt();
         let point = meters(hit.pos);
         let inward = -meters(hit.normal).normalize_or_zero();
-        let mass_per_volume = f32::from(map.surface(part.material).density);
+        let mass_per_volume = if part.mass_grams == 0 {
+            f32::from(map.surface(part.material).density)
+        } else {
+            part.mass_grams as f32 * 0.001 / bounds.volume()
+        };
         let seed = (id as u32)
             ^ (hit.pos.x as u32).rotate_left(7)
             ^ (hit.pos.y as u32).rotate_left(19)
@@ -223,12 +289,21 @@ impl World {
         let capacity = usize::from(part.hit_points(map));
         let impact = usize::from(hit.energy).min(capacity);
         let count = 4 + (MAX_SHARDS_PER_BREAK - 4) * impact / capacity;
-        for piece in bounds.fracture(point, seed, count) {
+        for (i, piece) in bounds.fracture(point, seed, count).into_iter().enumerate() {
+            let id = (id * MAX_SHARDS_PER_BREAK + i) as u32;
             let pos = piece.center();
             let half = (piece.hi - piece.lo) * 0.46;
-            let radial = (pos - bounds.center()).normalize_or_zero();
+            let radial = (pos - point).normalize_or_zero();
+            let mut noise = seed ^ id.wrapping_mul(0x9e3779b9);
+            let mut sample = || {
+                noise ^= noise << 13;
+                noise ^= noise >> 17;
+                noise ^= noise << 5;
+                (noise as i32 as f32) / i32::MAX as f32
+            };
+            let scatter = Vector::new(sample(), sample(), sample());
             let energy = pressure / (1. + point.distance_squared(pos));
-            let impulse = (inward + radial * 1.35 + Vector::Z * 0.68) * energy;
+            let impulse = (inward * 1.4 + radial + scatter * 0.64 + Vector::Z * 0.85) * energy;
             if self.shards.len() >= MAX_SHARDS {
                 self.remove_oldest();
             }
@@ -243,11 +318,12 @@ impl World {
                 surface(map, part.material, shape).mass(mass_per_volume * piece.volume()),
             );
             let body = &mut self.physics.bodies[handle];
-            let contact = pos + (point - pos).clamp(-half, half);
+            let contact = pos + (point - pos + scatter * half * 0.54).clamp(-half, half);
             let force = impulse * (body.mass().sqrt() * 0.9);
             let capped = force.clamp_length_max(13. * body.mass());
             body.apply_impulse_at_point(capped, contact, true);
             self.shards.push_back(Shard {
+                id,
                 body: handle,
                 half,
                 material: part.material,
@@ -290,7 +366,8 @@ impl Debris {
             if world.shards.is_empty() {
                 self.world = None;
             } else {
-                for _ in 0..elapsed {
+                for ticks in (1..=elapsed).rev() {
+                    world.move_players(frame, ticks);
                     world.physics.step();
                 }
             }
@@ -313,6 +390,7 @@ impl Debris {
             world.shards.iter().map(move |shard| {
                 let body = &world.physics.bodies[shard.body];
                 Fragment {
+                    id: shard.id,
                     pos: (body.translation() * UNITS_PER_METER).to_array(),
                     rotation: body.rotation().to_array(),
                     half: (shard.half * UNITS_PER_METER).to_array(),
@@ -368,5 +446,62 @@ mod tests {
         let steel = split("Steel");
         assert!(timber.0 < steel.0);
         assert!(timber.1 > steel.1);
+    }
+
+    #[test]
+    fn only_visible_living_actors_collide_with_shards() {
+        let mut frame = panel_range(serde_json::json!([{
+            "min":[116,124,0],"max":[148,132,48],"material":"Glass","tag":"pane","mass_grams":12000
+        }]));
+        frame.players[1].pos = Point::new(132, 110, 0);
+        let hit = Impact {
+            pos: Point::new(132, 132, 16),
+            normal: Point::new(0, 1, 0),
+            material: Material::Glass,
+            energy: 34,
+            part: Some(0),
+            broken: false,
+        };
+        record_impact(&mut frame, hit);
+        let mut hidden = frame.clone();
+        let mut dead = frame.clone();
+        hidden.players[1].visible = false;
+        dead.players[1].hp = 0;
+        let mut live_sim = Debris::default();
+        let mut hidden_sim = Debris::default();
+        let mut dead_sim = Debris::default();
+        live_sim.observe(&frame);
+        hidden_sim.observe(&hidden);
+        dead_sim.observe(&dead);
+        let world = live_sim.world.as_ref().unwrap();
+        let total: f32 = world
+            .shards
+            .iter()
+            .map(|s| world.physics.bodies[s.body].mass())
+            .sum();
+        assert!((total - 12.).abs() < 0.001);
+        let mut contact = false;
+        for tick in 1..HZ {
+            for sample in [&mut frame, &mut hidden, &mut dead] {
+                sample.tick = tick;
+                sample.events.clear();
+            }
+            live_sim.observe(&frame);
+            hidden_sim.observe(&hidden);
+            dead_sim.observe(&dead);
+            assert!(dead_sim.fragments().eq(hidden_sim.fragments()));
+            contact |= !live_sim.fragments().eq(hidden_sim.fragments());
+            for fragment in live_sim.fragments() {
+                let p = Vector::from_array(fragment.pos);
+                let center = Vector::new(
+                    132.,
+                    110.,
+                    p.z.clamp(RADIUS as f32, (HEIGHT - RADIUS) as f32),
+                );
+                assert!(p.is_finite() && p.z >= -1., "{p:?}");
+                assert!(p.distance(center) > (RADIUS - 1) as f32, "{p:?}");
+            }
+        }
+        assert!(contact);
     }
 }

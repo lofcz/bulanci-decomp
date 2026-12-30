@@ -1,4 +1,8 @@
-use super::super::{combat::Combat, Actor, Command, Frame, Phase, Point, HZ};
+use super::super::{
+    combat::{Combat, HEIGHT, RADIUS},
+    destruction::{State, Terrain},
+    Actor, Command, Frame, Phase, Point, HZ,
+};
 use super::{
     interest::bit, packet::Receiver, peer, Feed, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION,
     MAX_LEAD, SNAPSHOT_INTERVAL, SPECTATOR_DELAY,
@@ -76,8 +80,8 @@ impl Client {
         self.frames.back().map_or(0, |f| f.stamp.tick)
     }
 
-    pub(crate) fn needs_ack(&self,last_ack:u32)->bool{
-        self.missing.is_some()||self.server_tick()!=last_ack
+    pub(crate) fn needs_ack(&self, last_ack: u32) -> bool {
+        self.missing.is_some() || self.server_tick() != last_ack
     }
 
     pub fn input_lead(&self) -> u32 {
@@ -240,10 +244,10 @@ impl Client {
         {
             return Point::default();
         }
-        let Some(old) = predict(prev, id, &self.pending, target) else {
+        let Some(old) = predict(prev, id, &self.pending, target).map(|p| p.actor) else {
             return Point::default();
         };
-        let corrected = predict(state, id, &self.pending, target);
+        let corrected = predict(state, id, &self.pending, target).map(|p| p.actor);
         let Some(next) = corrected
             .as_ref()
             .or_else(|| state.player(id))
@@ -268,14 +272,17 @@ impl Client {
         let mut frame = self.latest()?.clone();
         if let (Some(id), Some(&(tick, _))) = (self.seat, self.pending.back()) {
             if let Some(predicted) = predict(&mut frame, id, &self.pending, tick) {
-                frame.players[usize::from(id)] = predicted;
+                frame.players[usize::from(id)] = predicted.actor;
+                if let Some(state) = predicted.damage {
+                    frame.destruction = state;
+                }
             }
         }
         if let Some(id) = self.seat {
             let error = fade(self.correction, render_tick - f64::from(self.server_tick()));
-            let player = &mut frame.players[usize::from(id)];
+            let player = &frame.players[usize::from(id)];
             let display = player.pos + error;
-            if error != Point::default() && frame.map().fits(display) {
+            if error != Point::default() && can_smooth(&frame, id, display) {
                 frame.players[usize::from(id)].pos = display;
             }
         }
@@ -312,6 +319,33 @@ pub fn interpolate(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: O
     blend(frame, a, b, alpha, local, u128::MAX);
 }
 
+fn clear_pose(terrain: Terrain<'_>, from: Point, to: Point) -> bool {
+    if !terrain.fits(to) {
+        return false;
+    }
+    if from.distance_squared(to) <= i64::from(RADIUS).pow(2) {
+        return true;
+    }
+    let body = Point::new(0, 0, HEIGHT / 2);
+    terrain.clear(from + body, to + body)
+}
+
+fn can_smooth(frame: &Frame, id: u8, pos: Point) -> bool {
+    let origin = frame.players[usize::from(id)].pos;
+    clear_pose(frame.terrain(), origin, pos)
+        && !frame.players.iter().any(|other| {
+            if other.id == id
+                || !other.visible
+                || !other.alive()
+                || (other.pos.z - pos.z).abs() >= HEIGHT
+            {
+                return false;
+            }
+            let delta = pos - other.pos;
+            delta.x.pow(2) + delta.y.pow(2) < (2 * RADIUS).pow(2)
+        })
+}
+
 fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>, continuous: u128) {
     if [a, b].iter().any(|f| {
         f.map != frame.map || f.round != frame.round || f.seed != frame.seed || f.mode != frame.mode
@@ -319,6 +353,17 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
         return;
     }
     let alpha = alpha.clamp(0.0, 1.0);
+    let sample = if alpha < 1. { a } else { b };
+    let local_live = local
+        .and_then(|id| frame.player(id))
+        .is_some_and(Actor::alive);
+    if !local_live && frame.destruction != sample.destruction {
+        frame.destruction.clone_from(&sample.destruction);
+    }
+    let history = sample.terrain();
+    let level = frame.level();
+    let rendered = Terrain::new(&level, &frame.destruction);
+    let different_cover = frame.destruction != sample.destruction;
     for player in &mut frame.players {
         if Some(player.id) == local
             || !player.visible
@@ -338,7 +383,18 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
             && continuous(right)
             && left.pos.distance_squared(right.pos) <= MAX_INTERPOLATION.pow(2)
         {
-            player.pos = lerp(left.pos, right.pos, alpha);
+            let candidate = lerp(left.pos, right.pos, alpha);
+            let pos =
+                if alpha >= 1. || left.pos == candidate || clear_pose(history, left.pos, candidate)
+                {
+                    candidate
+                } else {
+                    left.pos
+                };
+            if different_cover && !rendered.fits(pos) {
+                continue;
+            }
+            player.pos = pos;
             player.aim = lerp(left.aim, right.aim, alpha);
         }
     }
@@ -357,12 +413,17 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
     }
 }
 
+struct Prediction {
+    actor: Actor,
+    damage: Option<State>,
+}
+
 fn predict(
     frame: &mut Frame,
     id: u8,
     pending: &VecDeque<(u32, Command)>,
     through: u32,
-) -> Option<Actor> {
+) -> Option<Prediction> {
     let mut actor = frame.player(id)?.clone();
     if frame.phase != Phase::Live || !actor.alive() || through <= frame.tick {
         return None;
@@ -375,6 +436,7 @@ fn predict(
         .filter(|(tick, _)| *tick > start)
         .peekable();
     let mut held = Command::default();
+    let mut baseline = None;
     for tick in start + 1..=end {
         let cmd = if let Some((_, cmd)) = inputs.next_if(|(t, _)| *t == tick) {
             held = cmd;
@@ -383,10 +445,17 @@ fn predict(
             peer::hold(held, inputs.peek().map(|(_, cmd)| cmd))
         };
         frame.tick = tick;
-        Combat::predict(frame, &mut actor, cmd);
+        for hit in Combat::predict_contacts(frame, &mut actor, cmd) {
+            if let Some(part) = hit.part {
+                baseline.get_or_insert_with(|| frame.destruction.clone());
+                let map = frame.level();
+                frame.destruction.harm(&map, part, hit.energy);
+            }
+        }
     }
     frame.tick = start;
-    Some(actor)
+    let damage = baseline.map(|original| std::mem::replace(&mut frame.destruction, original));
+    Some(Prediction { actor, damage })
 }
 
 fn fade(correction: Point, elapsed: f64) -> Point {
