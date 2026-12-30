@@ -320,8 +320,12 @@ impl AudioManager {
         Some(pcm.duration_ms())
     }
 
+    fn effects_active(&self) -> bool {
+        self.active() && self.master.get() > 0 && self.effects.get() > 0
+    }
+
     fn play_sample(&self, sample: Pcm<'_>, pan: i32) {
-        if self.active() && self.effects.get() > 0 {
+        if self.effects_active() {
             if let Some(output) = self.pause.borrow().as_ref() {
                 output.play_sfx(sample, pan);
             } else if !self.match_paused.get() {
@@ -331,7 +335,7 @@ impl AudioManager {
     }
 
     fn play_voice(&self, sample: Pcm<'_>, pan: i32) -> Option<output::Voice> {
-        if !self.active() || self.effects.get() == 0 {
+        if !self.effects_active() {
             return None;
         }
         self.output.play_voice(sample, pan)

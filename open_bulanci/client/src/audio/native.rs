@@ -214,6 +214,29 @@ impl Output {
 
 #[cfg(test)]
 #[test]
+fn muting_does_not_queue_new_effects_or_change_the_menu_clock() {
+    let audio = super::AudioManager::with_output(Output::idle());
+    let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");
+    let clip = Pcm::wav(bytes).unwrap();
+    let active = audio.play_voice(clip, 0).unwrap();
+    for (master, effects) in [(0, 50), (100, 0)] {
+        audio.master.set(master);
+        audio.set_volumes(100 - effects, effects);
+        assert_eq!(active.0.volume(), 0.0);
+        assert!(audio.play_voice(clip, 0).is_none());
+        assert_eq!(
+            audio.play_sfx_with_duration(bytes),
+            Some(clip.duration_ms())
+        );
+        assert_eq!(audio.output.sounds.borrow().len(), 1);
+    }
+    audio.set_volumes(50, 50);
+    assert_eq!(active.0.volume(), 1.0);
+    assert!(!active.0.is_paused());
+}
+
+#[cfg(test)]
+#[test]
 fn match_pause_keeps_its_own_loop_and_focus_cannot_resume_the_arena() {
     let audio = super::AudioManager::with_output(Output::idle());
     let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");
