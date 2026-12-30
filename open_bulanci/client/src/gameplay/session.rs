@@ -152,8 +152,8 @@ enum Timeline {
 }
 
 fn record_replay_scores(snapshot: &Snapshot, hud: &mut Hud) {
-    if let Some(level) = &snapshot.level {
-        hud.record_scores(&snapshot.simulation.state, level.now_ms as u32);
+    if snapshot.phase != Phase::Lobby {
+        hud.record_tick(&snapshot.simulation, snapshot.tick);
     }
 }
 
@@ -254,11 +254,7 @@ impl Session {
     ) -> Self {
         let mut hud = Hud::default();
         match &timeline {
-            Timeline::Local(host) => {
-                if let Some(level) = host.level() {
-                    hud.record_scores(&host.simulation().state, level.now_ms as u32);
-                }
-            }
+            Timeline::Local(host) => hud.record_tick(host.simulation(), host.tick()),
             Timeline::Playback(player) => record_replay_scores(player.snapshot(), &mut hud),
             Timeline::Connected(peer) => hud.record_network_scores(peer),
         }
@@ -580,9 +576,7 @@ impl Session {
                         0
                     };
                     Self::local_command(h, &mut self.recording, Command::PauseSlots(owners))?;
-                    if let Some(level) = h.level() {
-                        self.hud.record_scores(h.world(), level.now_ms as u32);
-                    }
+                    self.hud.record_tick(h.simulation(), h.tick());
                 }
             }
             Timeline::Connected(_) => network.context("connection lost")?.set_paused(paused)?,
@@ -609,6 +603,7 @@ impl Session {
                     record_replay_scores(snapshot, &mut self.hud);
                     snapshot.phase == Phase::Lobby || started.elapsed() < SEEK_BUDGET
                 })? {
+                    record_replay_scores(player.snapshot(), &mut self.hud);
                     self.scrubber.arrive();
                 }
                 seek = true;
@@ -676,6 +671,10 @@ impl Session {
         Ok(())
     }
 
+    fn pause_timers_pending(&self) -> bool {
+        self.simulation().pause_timers_pending() || self.hud.score_timer_pending(self.simulation())
+    }
+
     pub fn update(
         &mut self,
         delta: Duration,
@@ -695,8 +694,8 @@ impl Session {
         self.controls.latch(controls);
         let paused_local = menu_open && network.is_none();
         if (paused_local
-            && !matches!(&self.timeline, Timeline::Local(host)
-            if host.phase() == Phase::Paused && host.simulation().pause_timers_pending()))
+            && !(matches!(&self.timeline, Timeline::Local(host) if host.phase() == Phase::Paused)
+                && self.pause_timers_pending()))
             || self.replay_paused
             || self.scrubber.active()
             || self.awaiting_snapshot
@@ -716,10 +715,7 @@ impl Session {
                         }
                     }
                     let frame = h.advance()?;
-                    if let Some(level) = h.level() {
-                        self.hud
-                            .record_scores(&h.simulation().state, level.now_ms as u32);
-                    }
+                    self.hud.record_tick(h.simulation(), h.tick());
                     if let Some(replay) = &mut self.recording {
                         replay.record(frame)?;
                     }
@@ -756,7 +752,7 @@ impl Session {
                 }
             }
             after_tick(self);
-            if self.round_over() || (paused_local && !self.simulation().pause_timers_pending()) {
+            if self.round_over() || (paused_local && !self.pause_timers_pending()) {
                 break;
             }
         }
@@ -1398,6 +1394,60 @@ mod tests {
             game.recording.as_ref().unwrap().verify()?.hash,
             game.confirmed().1
         );
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires the supplied game resources"]
+    fn local_pause_records_the_score_reels_and_stops_when_they_settle() -> Result<()> {
+        let config = MatchConfig::default();
+        let roster = (0..2)
+            .map(|id| RosterEntry {
+                id,
+                name: format!("P{id}"),
+                team: id,
+            })
+            .collect();
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let recording = Replay::new(host.snapshot());
+        let setup = two_players();
+        let game = Session::new(
+            Timeline::Local(Box::new(host)),
+            Some(recording),
+            Controls::new(vec![0, 1], &setup.players)?,
+            1,
+        );
+        let options = crate::options::Options::reference([])?;
+        let mut app = crate::app::ClientApp::isolated(&options)?;
+        app.enter_play(game, None);
+        let game = app.game.session.as_mut().unwrap();
+        let mut input = Input::default();
+        input.key(setup.players[0].keys[4], true);
+        game.update(config.tick_duration(), Some(&input), None, false, |_| {})?;
+        while game.world().deaths.is_empty() && game.confirmed().0 < TICK_RATE {
+            game.update(config.tick_duration(), None, None, false, |_| {})?;
+        }
+        assert_eq!(game.world().players[0].score, 1);
+        let hit = game.confirmed().0;
+        let frozen = game.simulation().elapsed_ms();
+        game.pause(None, true)?;
+        assert!(game.pause_timers_pending());
+        for _ in 0..10 {
+            game.update(Duration::from_millis(200), None, None, true, |_| {})?;
+        }
+        assert_eq!(game.simulation().elapsed_ms(), frozen);
+        assert_eq!(game.confirmed().0 - hit, TICK_RATE * 14 / 10);
+        assert!(!game.pause_timers_pending());
+        let paused = game.confirmed();
+        let mut replay = Session::playback(game.take_recording().unwrap())?;
+        while !replay.complete() {
+            replay.update(config.tick_duration(), None, None, false, |_| {})?;
+        }
+        assert_eq!(replay.confirmed(), paused);
+        assert_eq!(replay.simulation().elapsed_ms(), frozen);
         Ok(())
     }
 

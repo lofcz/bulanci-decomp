@@ -1,6 +1,7 @@
 use super::RetailAssets;
 use crate::font::{utf32_to_cp1250, BitmapFont, BitmapFontProvider};
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT};
+use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::lockstep::{Phase, Predictor, Snapshot};
 use bulanci_core::replay::Replay;
 use bulanci_core::{Player, RoundMode, Weapon, WorldState};
@@ -24,6 +25,8 @@ const PANEL_LEFT: [i32; 4] = [12, 149, 556, 693];
 pub struct Hud {
     scores: [ScoreTrack; PANEL_LEFT.len()],
     countdown: Vec<(u32, u32)>,
+    score_offset_ms: u32,
+    digit_heights: Option<(u32, u32)>,
 }
 
 #[derive(Default)]
@@ -35,11 +38,46 @@ struct ScoreTrack {
 }
 
 impl Hud {
+    pub(crate) fn load_counter(&mut self, assets: &RetailAssets) {
+        self.digit_heights = assets
+            .sprite(DIGIT_FRAME)
+            .zip(assets.sprite(DIGITS))
+            .filter(|(frame, strip)| frame.height > 0 && frame.height * 10 <= strip.height)
+            .map(|(frame, strip)| (frame.height as u32, strip.height as u32));
+    }
+
+    fn sync_counter_clock(&mut self, sim: &EngineSimulation, tick: u64) {
+        let elapsed = tick.saturating_mul(1000) / TICK_RATE;
+        self.score_offset_ms = elapsed.saturating_sub(sim.elapsed_ms()) as u32;
+    }
+
+    pub(crate) fn record_tick(&mut self, sim: &EngineSimulation, tick: u64) {
+        self.sync_counter_clock(sim, tick);
+        self.record_scores(&sim.state, sim.elapsed_ms() as u32);
+    }
+
+    pub(crate) fn score_timer_pending(&self, sim: &EngineSimulation) -> bool {
+        let Some((height, strip)) = self.digit_heights else {
+            return false;
+        };
+        let now = self.score_time(sim.elapsed_ms() as u32);
+        sim.state.players.iter().any(|player| {
+            self.scores
+                .get(player.id as usize)
+                .is_some_and(|track| track.sample(player.score, now, height, strip).scrolling)
+        })
+    }
+
+    fn score_time(&self, now: u32) -> u32 {
+        now.saturating_add(self.score_offset_ms)
+    }
+
     pub(crate) fn record_scores(&mut self, world: &WorldState, now: u32) {
         let second = now / 1000;
         if world.round.rules.training && self.countdown.last().is_none_or(|&(at, _)| at < second) {
             self.countdown.push((second, world.round.remaining_seconds));
         }
+        let now = self.score_time(now);
         for player in world.players.iter().filter(|player| !player.is_bot()) {
             let Some(track) = self.scores.get_mut(player.id as usize) else {
                 continue;
@@ -66,19 +104,20 @@ impl Hud {
     pub(crate) fn record_network_scores(&mut self, peer: &Predictor) {
         let confirmed = peer.confirmed_snapshot();
         if confirmed.phase != Phase::Lobby {
-            let sim = &confirmed.simulation;
-            self.record_scores(&sim.state, sim.elapsed_ms() as u32);
+            self.record_tick(&confirmed.simulation, confirmed.tick);
         }
+        self.sync_counter_clock(peer.simulation(), peer.tick());
         for track in &mut self.scores {
             track.projecting = peer.tick() > confirmed.tick;
             track.predicted.clear();
         }
         for sample in peer.predicted_scores() {
+            let now = self.score_time(sample.elapsed_ms);
             for (track, value) in self.scores.iter_mut().zip(sample.values) {
                 let Some(value) = value else { continue };
                 let previous = track.predicted.last().or_else(|| track.changes.last());
                 if previous.is_none_or(|&(_, old)| old != value) {
-                    track.predicted.push((sample.elapsed_ms, value));
+                    track.predicted.push((now, value));
                 }
             }
         }
@@ -108,8 +147,7 @@ impl Hud {
         while player.advance()? {
             let snapshot = player.snapshot();
             if snapshot.phase != Phase::Lobby {
-                let sim = &snapshot.simulation;
-                self.record_scores(&sim.state, sim.elapsed_ms() as u32);
+                self.record_tick(&snapshot.simulation, snapshot.tick);
             }
         }
         Ok(())
@@ -293,8 +331,12 @@ fn score(
     if frame.height() * 10 > strip.height() {
         return;
     }
-    let counter =
-        hud.scores[player.id as usize].sample(player.score, now, frame.height(), strip.height());
+    let counter = hud.scores[player.id as usize].sample(
+        player.score,
+        hud.score_time(now),
+        frame.height(),
+        strip.height(),
+    );
     let w = frame.width() as i32;
     let h = frame.height();
     let mut left = x;
@@ -503,7 +545,6 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bulanci_core::engine::{EngineSimulation, TICK_RATE};
     use bulanci_core::lockstep::{Authority, Command, InputFrame, MatchConfig, RosterEntry};
     use bulanci_core::{BonusKind, FrameInputs, RoundRules};
 
@@ -844,6 +885,105 @@ mod tests {
                 ..Default::default()
             },
         }
+    }
+
+    #[test]
+    fn score_reels_advance_while_the_world_and_countdown_are_paused() -> anyhow::Result<()> {
+        let mut host = score_duels(2, RoundMode::TimeLimit)?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut hud = Hud {
+            digit_heights: Some((13, 130)),
+            ..Default::default()
+        };
+        hud.record_network_scores(&peer);
+        host.submit(shot(2))?;
+        while host.world().deaths.is_empty() && host.tick() < TICK_RATE {
+            peer.receive(host.advance()?)?;
+            hud.record_network_scores(&peer);
+        }
+        let hit = host.tick();
+        let frozen = host.simulation().elapsed_ms();
+        let seconds = host.world().round.remaining_seconds;
+        host.schedule(hit + 1, Command::PauseSlots(2))?;
+        for step in 1..=14 {
+            while host.tick() < hit + step * TICK_RATE / 10 {
+                peer.receive(host.advance()?)?;
+                hud.record_network_scores(&peer);
+            }
+            assert_eq!(peer.simulation().elapsed_ms(), frozen);
+            assert_eq!(hud.timer_seconds(peer.world(), frozen as u32), seconds);
+            assert_eq!(hud.score_timer_pending(peer.simulation()), step <= 13);
+            for (slot, value) in [(0, 1), (1, -1)] {
+                let now = hud.score_time(frozen as u32);
+                let counter = hud.scores[slot].sample(value, now, 13, 130);
+                assert_eq!(counter.offsets, [0, 0, step.min(13) as u32]);
+                assert_eq!(counter.negative, slot == 1);
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn paused_score_pixels_match_uninterrupted_reels_through_replay_seek() -> anyhow::Result<()> {
+        use crate::asset::AssetServer;
+        use crate::gpu::{ColorDepth, Renderer};
+        use bulanci_core::assets::AssetFileSystem;
+        use image::GenericImageView;
+        use std::sync::Arc;
+
+        let assets = super::super::tests::supplied_game()?;
+        let files = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+        let fonts = BitmapFontProvider::from_handles(&files)?;
+        let mut host = score_duels(2, RoundMode::TimeLimit)?;
+        let mut replay = Replay::new(host.snapshot());
+        host.submit(shot(2))?;
+        while host.world().deaths.is_empty() && host.tick() < TICK_RATE {
+            replay.record(host.advance()?)?;
+        }
+        let hit = host.tick();
+        let frozen = host.simulation().elapsed_ms() as u32;
+        host.schedule(hit + 1, Command::PauseSlots(2))?;
+        while host.tick() < hit + TICK_RATE * 3 / 2 {
+            replay.record(host.advance()?)?;
+        }
+        let first_tick = replay.initial.tick;
+        let mut player = replay.into_player()?;
+        for depth in [ColorDepth::Rgb565, ColorDepth::TrueColor] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            let mut render = |hud: &Hud, sim: &EngineSimulation, now| -> anyhow::Result<_> {
+                let mut canvas = Canvas::new();
+                draw(&mut canvas, &assets, &fonts, &sim.state, now, hud);
+                renderer.draw(&canvas)?;
+                let frame = renderer.capture()?;
+                Ok([71, 208].map(|x| frame.view(x, 536, 31, 13).to_image()))
+            };
+            player.seek(first_tick)?;
+            let mut paused = Hud::default();
+            let mut running = Hud::default();
+            let start = &player.snapshot().simulation;
+            paused.record_tick(start, player.snapshot().tick);
+            running.record_scores(&start.state, start.elapsed_ms() as u32);
+            let first = render(&running, start, frozen)?;
+            for step in [0, 1, 5, 12, 13, 2, 0, 14] {
+                let tick = hit + step * TICK_RATE / 10;
+                if tick < player.snapshot().tick {
+                    paused.rewind_scores();
+                    running.rewind_scores();
+                }
+                player.seek_with(tick, |s| paused.record_tick(&s.simulation, s.tick))?;
+                let sim = &player.snapshot().simulation;
+                assert_eq!(sim.elapsed_ms() as u32, frozen);
+                running.record_scores(&sim.state, frozen);
+                let actual = render(&paused, sim, frozen)?;
+                let expected = render(&running, sim, frozen + step as u32 * 100)?;
+                assert_eq!(actual, expected);
+                assert_eq!(actual == first, step == 0);
+            }
+        }
+        Ok(())
     }
 
     #[test]

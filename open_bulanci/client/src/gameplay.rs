@@ -528,7 +528,10 @@ impl ClientApp {
         Ok(())
     }
 
-    fn enter_play(&mut self, session: Session, pack: Option<RetailAssets>) {
+    fn enter_play(&mut self, mut session: Session, pack: Option<RetailAssets>) {
+        if let Some(assets) = &self.game.retail {
+            session.hud.load_counter(assets);
+        }
         self.game.ending = None;
         self.game.pack = pack;
         self.game.score_shown = false;
