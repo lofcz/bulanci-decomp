@@ -4,7 +4,7 @@ use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::{
     arena::{
         host::Host,
-        net::{Feed, SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
+        net::{perspective, Feed, SoundKind, SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
         rules::ObjectiveEvent,
         tape::Tape,
         wire::{Link, Packet, Refusal, Update},
@@ -139,6 +139,8 @@ struct Traffic {
     packets: usize,
     frames: usize,
     televised: usize,
+    visible_steps: usize,
+    heard_steps: usize,
     last_broadcast: u32,
     votes: Vec<VoteCommand>,
 }
@@ -213,6 +215,31 @@ impl Traffic {
                 return Ok(());
             }
             assert_eq!(sample.tick, now.tick);
+            self.visible_steps += sample
+                .events
+                .iter()
+                .filter(|event| matches!(event, Event::Step { .. }))
+                .count();
+            let cues = link.client.sounds();
+            for (index, cue) in cues.iter().enumerate() {
+                if !matches!(cue.kind, SoundKind::Step) {
+                    continue;
+                }
+                self.heard_steps += 1;
+                assert!(!cues[..index].iter().any(|prev| {
+                    prev.tick == cue.tick && prev.kind == cue.kind && prev.bearing == cue.bearing
+                }));
+                let origin = &history[history.len() - 1 - (now.tick - cue.tick) as usize];
+                assert_eq!(origin.tick, cue.tick);
+                let (scoped, sounds) = perspective(origin, id);
+                assert!(sounds.contains(cue));
+                assert!(origin.events.iter().any(|event| {
+                    let Event::Step { player, .. } = *event else {
+                        return false;
+                    };
+                    scoped.player(player).is_some_and(|actor| !actor.visible)
+                }));
+            }
             assert_eq!(
                 sample.players[usize::from(id)],
                 now.players[usize::from(id)]
@@ -341,6 +368,7 @@ fn run(percent: u32, vote_at: u32) -> Result<()> {
         [VoteCommand::Kick(SUBJECT), VoteCommand::Map(2)]
     );
     assert!(traffic.televised > 0);
+    assert!(traffic.visible_steps > 0 && traffic.heard_steps > 0);
     for endpoint in seats.iter().filter(|e| !e.kicked) {
         assert_eq!(endpoint.link.client.server_tick(), ticks);
         assert_eq!(endpoint.link.client.latest().unwrap().map, 2);
@@ -354,8 +382,8 @@ fn run(percent: u32, vote_at: u32) -> Result<()> {
     let quantile = |pct: usize| timings[timings.len() * pct / 100];
     let bandwidth = traffic.bytes * HZ as usize / online_ticks;
     eprintln!(
-        "100 players + observer / {ticks} ticks / {percent}% loss / {} upstream and {} downstream drops / {} datagrams / {} frames + {} broadcast / {bandwidth} B/s per connection / host + polling + recording + UDP at publish p50 {} p95 {} p99 {} µs / {} replay bytes",
-        up.drops, down.drops, traffic.packets, traffic.frames, traffic.televised,
+        "100 players + observer / {ticks} ticks / {percent}% loss / {} upstream and {} downstream drops / {} datagrams / {} frames + {} broadcast / {} visible footsteps + {} hidden cues / {bandwidth} B/s per connection / host + polling + recording + UDP at publish p50 {} p95 {} p99 {} µs / {} replay bytes",
+        up.drops, down.drops, traffic.packets, traffic.frames, traffic.televised, traffic.visible_steps, traffic.heard_steps,
         quantile(50), quantile(95), quantile(99), encoded.len()
     );
     Ok(())
