@@ -1,3 +1,4 @@
+use super::SpriteOptions;
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::eap::{
     image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG},
@@ -119,7 +120,7 @@ pub(super) struct Frame {
     pub pixels: Vec<u8>,
     palette: Option<Box<Palette>>,
     mask: Vec<u8>,
-    opacity: u8,
+    pub opacity: u8,
     pub anchor: Option<(i32, i32)>,
 }
 
@@ -132,9 +133,19 @@ pub(super) struct Sprite {
 }
 
 impl Sprite {
-    pub fn rgba(&self, frame: usize, color: Option<u8>, mask: Option<&[u8]>) -> Result<Vec<u8>> {
+    pub fn rgba(
+        &self,
+        frame: usize,
+        options: SpriteOptions,
+        mask: Option<&[u8]>,
+    ) -> Result<Vec<u8>> {
         let image = &self.frames[frame];
         let mask = mask.unwrap_or(&image.mask);
+        let opacity = if options.override_opacity {
+            u8::MAX
+        } else {
+            image.opacity
+        };
         let area = self.width * self.height;
         ensure!(
             mask.is_empty() || mask.len() >= area,
@@ -148,12 +159,12 @@ impl Sprite {
                 mask.get(index)
                     .copied()
                     .unwrap_or(255)
-                    .saturating_sub(255 - image.opacity)
+                    .saturating_sub(255 - opacity)
             };
             output.extend_from_slice(&[rgb[0], rgb[1], rgb[2], alpha]);
         };
         if let Some(base) = &image.palette {
-            let replacement = color.map(|id| tinted(base, id));
+            let replacement = options.color.map(|id| tinted(base, id));
             let palette = replacement.as_ref().unwrap_or(base);
             for (i, &pixel) in image.pixels.iter().enumerate() {
                 push(i, pixel as u32, palette[pixel as usize]);
@@ -341,7 +352,11 @@ fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
         track.next(|opcode, mut data| {
             match opcode {
                 0 | 4 => runs(data, &mut image.pixels, opcode == 4)?,
-                8 => image.pixels.copy_from_slice(data.take(area)?),
+                8 => image
+                    .pixels
+                    .get_mut(..data.0.len())
+                    .context("FLX copy outside image")?
+                    .copy_from_slice(data.0),
                 9 => palette_ranges(data, image.palette.as_mut().unwrap())?,
                 11 if !data.0.is_empty() => {
                     data.byte()?;
@@ -365,4 +380,29 @@ fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
         duration: track.duration,
         color_key: track.key,
     })
+}
+
+#[test]
+fn flx_copy_overwrites_only_the_supplied_pixels() -> Result<()> {
+    let decode = |second: &[u8]| {
+        let mut frames = Vec::new();
+        for pixels in [&[1, 2, 3][..], second] {
+            frames.extend((10 + pixels.len() as u32).to_le_bytes());
+            frames.push(1);
+            frames.extend((5 + pixels.len() as u32).to_le_bytes());
+            frames.push(8);
+            frames.extend_from_slice(pixels);
+        }
+        let mut bytes = Vec::new();
+        for field in [36 + frames.len() as u32, 13, 0, u32::MAX, 3, 1, 3, 140, 2] {
+            bytes.extend(field.to_le_bytes());
+        }
+        bytes.extend(frames);
+        decode_flx(&bytes, &[[0; 3]; 256])
+    };
+    let sprite = decode(&[7])?;
+    assert_eq!(sprite.frames[0].pixels, [1, 2, 3]);
+    assert_eq!(sprite.frames[1].pixels, [7, 2, 3]);
+    assert!(decode(&[7, 8, 9, 10]).is_err());
+    Ok(())
 }

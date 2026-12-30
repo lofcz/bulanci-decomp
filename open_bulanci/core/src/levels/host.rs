@@ -330,7 +330,7 @@ impl<'a> Host<'a> {
                     "set_order_axis" => view.depth_offset = int(1)?,
                     "resort_depth" => view.layer = 1,
                     "enable_fire_through" => view.fire_through = int(1)? != 0,
-                    "set_opacity" => view.opacity = int(1)? as u8,
+                    "set_opacity" => view.opacity = Some(int(1)? as u8),
                     "set_image_mask" => view.mask = Some(int(1)? as u32),
                     "set_active" => view.active = int(1)? > 0,
                     "show_view" => {

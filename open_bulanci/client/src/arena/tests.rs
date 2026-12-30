@@ -159,8 +159,12 @@ fn retail_animation_timing_and_palette() -> Result<()> {
     assert_eq!(assets.frame_once(0x100c6, u32::MAX), 7);
     let sprite = assets.sprite(0x100c6).unwrap();
     assert_eq!(sprite.frames[0].anchor, Some((28, 49)));
-    let green = sprite.rgba(0, Some(0), None)?;
-    let red = sprite.rgba(0, Some(3), None)?;
+    let tinted = |color| SpriteOptions {
+        color: Some(color),
+        ..Default::default()
+    };
+    let green = sprite.rgba(0, tinted(0), None)?;
+    let red = sprite.rgba(0, tinted(3), None)?;
     assert_ne!(green, red);
     assert!(green.chunks_exact(4).any(|p| p[3] == 0));
     assert!(green.chunks_exact(4).any(|p| p[3] > 0 && p[3] < 255));
@@ -205,7 +209,9 @@ fn check_images(assets: &RetailAssets) -> Result<()> {
         );
         assert_eq!(image.frames.len(), info.frames.len().max(1));
         assert_eq!(
-            image.rgba(image.frames.len() - 1, None, None)?.len(),
+            image
+                .rgba(image.frames.len() - 1, SpriteOptions::default(), None)?
+                .len(),
             image.width * image.height * 4
         );
     }

@@ -26,12 +26,18 @@ pub(crate) fn decode_jpeg(bytes: &[u8]) -> Result<Texture> {
     Texture::from_rgba(rgba.width(), rgba.height(), rgba.into_raw())
 }
 
+#[derive(Clone, Copy, Default, Hash, Eq, PartialEq)]
+struct SpriteOptions {
+    color: Option<u8>,
+    mask: Option<u32>,
+    override_opacity: bool,
+}
+
 #[derive(Clone, Copy, Hash, Eq, PartialEq)]
 struct ImageKey {
     id: u32,
     frame: usize,
-    color: Option<u8>,
-    mask: Option<u32>,
+    options: SpriteOptions,
 }
 
 struct CachedTexture {
@@ -209,33 +215,47 @@ impl RetailAssets {
     }
 
     pub fn texture(&self, id: u32, frame: usize) -> Option<Texture> {
-        self.variant(id, frame, None, None)
+        self.variant(None, id, frame, SpriteOptions::default())
     }
 
     pub fn tinted(&self, id: u32, frame: usize, color: u8) -> Option<Texture> {
-        self.variant(id, frame, Some(color.min(8)), None)
+        self.variant(
+            None,
+            id,
+            frame,
+            SpriteOptions {
+                color: Some(color),
+                ..Default::default()
+            },
+        )
     }
 
     fn variant(
         &self,
+        level: Option<&Self>,
         id: u32,
         frame: usize,
-        color: Option<u8>,
-        mask: Option<u32>,
+        mut options: SpriteOptions,
     ) -> Option<Texture> {
-        let sprite = self.sprite(id)?;
+        let owner = self.level_owner(level, id);
+        let sprite = owner.sprite(id)?;
         let frame = frame % sprite.frames.len();
-        let key = ImageKey {
-            id,
-            frame,
-            color,
-            mask,
+        options.color = options.color.map(|color| color.min(8));
+        options.override_opacity &= sprite.frames[frame].opacity != u8::MAX;
+        let key = ImageKey { id, frame, options };
+        let cache = match options.mask {
+            Some(mask) if mask >= FIRST_LEVEL_RESOURCE => self.level_owner(level, mask),
+            _ => owner,
         };
-        self.textures.borrow_mut().get_or_load(key, || {
-            let plane = mask
-                .and_then(|key| self.sprite(key))
-                .map(|sprite| sprite.frames[0].pixels.as_slice());
-            let rgba = sprite.rgba(frame, color, plane).ok()?;
+        cache.textures.borrow_mut().get_or_load(key, || {
+            let plane = match options.mask {
+                Some(mask) => {
+                    let source = self.level_owner(level, mask).sprite(mask)?;
+                    Some(source.frames[0].pixels.as_slice())
+                }
+                None => None,
+            };
+            let rgba = sprite.rgba(frame, options, plane).ok()?;
             Texture::from_rgba(sprite.width as u32, sprite.height as u32, rgba).ok()
         })
     }

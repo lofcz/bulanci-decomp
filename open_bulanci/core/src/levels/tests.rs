@@ -9,6 +9,33 @@ fn scripted_runtime(script: &str, role: LevelRole) -> Result<(LevelRuntime, Leve
 }
 
 #[test]
+fn snapshots_distinguish_source_opacity_from_a_script_override() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local function image(x)
+                return engine.create_image(x, 0, 0x10075)
+            end
+            image(0)
+            engine.set_opacity(image(1), 255)
+            engine.set_opacity(image(2), 128)
+            engine.set_opacity(image(3), 0)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Host)?;
+    runtime.call(&mut state, &mut EngineSimulation::new(), "Initialize", &[])?;
+    let restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+    assert_eq!(
+        restored
+            .views
+            .iter()
+            .map(|view| view.opacity)
+            .collect::<Vec<_>>(),
+        [None, Some(255), Some(128), Some(0)]
+    );
+    Ok(())
+}
+
+#[test]
 fn newly_linked_zones_notify_stationary_actors_before_returning() -> Result<()> {
     let script = r#"
         function EnterZone(id, slot)

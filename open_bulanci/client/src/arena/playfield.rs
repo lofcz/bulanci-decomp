@@ -1,8 +1,8 @@
-use super::{hud, RetailAssets};
+use super::{hud, RetailAssets, SpriteOptions};
 use crate::font::BitmapFontProvider;
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use bulanci_core::engine::{ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH};
-use bulanci_core::levels::LevelState;
+use bulanci_core::levels::{LevelState, LevelView};
 use bulanci_core::{Player, Position, WorldState, LEFT, RIGHT, UP};
 
 const PREFACE_OFF: u32 = 0x10022;
@@ -86,6 +86,29 @@ impl Playfield<'_> {
         self.strip(texture, pos, 0..texture.height() as i32, 1, depth, 255);
     }
 
+    fn level_view(&mut self, level: Option<&RetailAssets>, view: &LevelView) {
+        let Some(id) = view.resource() else { return };
+        if view.opacity == Some(0) {
+            return;
+        }
+        let options = SpriteOptions {
+            mask: view.mask,
+            override_opacity: view.opacity.is_some(),
+            ..Default::default()
+        };
+        if let Some(texture) = self.assets.variant(level, id, view.frame, options) {
+            let depth = if view.layer == 1 { view.depth() } else { 0 };
+            self.strip(
+                &texture,
+                Position::new(view.x, view.y),
+                0..texture.height() as i32,
+                view.layer,
+                depth,
+                view.opacity.unwrap_or(u8::MAX),
+            );
+        }
+    }
+
     fn actors(&mut self, world: &WorldState, locals: &[u8]) {
         for player in &world.players {
             let first = self.pieces.len();
@@ -122,16 +145,30 @@ impl Playfield<'_> {
         } else {
             (u16::from(player.opacity.min(100)) * 255 / 100) as u8
         };
-        let Some(body) = self.assets.tinted(
+        if opacity == 0 {
+            return;
+        }
+        let options = SpriteOptions {
+            override_opacity: opacity != u8::MAX,
+            ..Default::default()
+        };
+        let Some(body) = self.assets.variant(
+            None,
             player.body_track(),
             player.walk_frame as usize,
-            player.color,
+            SpriteOptions {
+                color: Some(player.color),
+                ..options
+            },
         ) else {
             return;
         };
         let depth = player.hitbox().y2;
         let weapon_id = player.weapon.track(player.facing_dir);
-        let Some(weapon) = self.assets.texture(weapon_id, player.weapon_frame as usize) else {
+        let Some(weapon) =
+            self.assets
+                .variant(None, weapon_id, player.weapon_frame as usize, options)
+        else {
             return;
         };
         let height = weapon.height() as i32;
@@ -185,19 +222,7 @@ pub fn draw(
         pieces: Vec::with_capacity(level.views.len() + 32),
     };
     for view in level.views.iter().filter(|v| v.is_visible()) {
-        let Some(id) = view.resource() else { continue };
-        let pack = assets.level_owner(level_pack, id);
-        if let Some(texture) = pack.variant(id, view.frame, None, view.mask) {
-            let depth = if view.layer == 1 { view.depth() } else { 0 };
-            scene.strip(
-                &texture,
-                Position::new(view.x, view.y),
-                0..texture.height() as i32,
-                view.layer,
-                depth,
-                view.opacity,
-            );
-        }
+        scene.level_view(level_pack, view);
     }
     let animated =
         |id, time| assets.frame_at(id, u64::from(elapsed_ms).saturating_sub(time) as u32);
@@ -251,7 +276,141 @@ pub fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bulanci_core::eap::image::BITMAP;
     use bulanci_core::engine::EngineSimulation;
+    use bulanci_core::levels::{LevelRuntime, FIRST_LEVEL_RESOURCE, STOCK_LEVELS};
+
+    fn indexed_images(entries: &[(u32, u8, u8)]) -> anyhow::Result<RetailAssets> {
+        let mut table = (entries.len() as u64).to_le_bytes().to_vec();
+        let mut data = Vec::new();
+        for &(id, pixel, opacity) in entries {
+            let mut bitmap = Vec::new();
+            for value in [1u32, 1, 3, 1, u32::MAX] {
+                bitmap.extend(value.to_le_bytes());
+            }
+            bitmap.push(opacity);
+            bitmap.extend(0u32.to_le_bytes());
+            bitmap.extend([0, pixel]);
+            for field in [90, id, BITMAP] {
+                table.extend(field.to_le_bytes());
+            }
+            table.extend((data.len() as u64).to_le_bytes());
+            table.extend((bitmap.len() as u32).to_le_bytes());
+            data.extend(BITMAP.to_le_bytes());
+            data.extend(bitmap);
+        }
+        table.extend(data);
+        RetailAssets::from_bytes(&crate::config_blob::compress(&table))
+    }
+
+    fn masked_views() -> anyhow::Result<Canvas> {
+        const BASE: u32 = 0x10015;
+        const LOCAL: u32 = FIRST_LEVEL_RESOURCE;
+        let game = indexed_images(&[(BASE, 180, 190)])?;
+        let first = indexed_images(&[(LOCAL, 203, 200)])?;
+        let second = indexed_images(&[(LOCAL, 120, 255)])?;
+        let (_, level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        let mut view = level.views[0].clone();
+        view.track = 0;
+        view.layer = 0;
+        view.y = 0;
+        let mut scene = Playfield {
+            assets: &game,
+            pieces: Vec::new(),
+        };
+        let cases = [
+            (&first, BASE, None, None),
+            (&first, BASE, None, Some(255)),
+            (&first, BASE, Some(LOCAL), None),
+            (&first, BASE, Some(LOCAL), Some(255)),
+            (&first, BASE, Some(LOCAL), Some(128)),
+            (&second, BASE, Some(LOCAL), None),
+            (&first, LOCAL, Some(BASE), None),
+            (&first, BASE, Some(LOCAL), Some(0)),
+        ];
+        for (x, (level, id, mask, opacity)) in cases.into_iter().enumerate() {
+            view.x = x as i32;
+            view.resources = vec![id];
+            view.mask = mask;
+            view.opacity = opacity;
+            scene.level_view(Some(level), &view);
+        }
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, cases.len() as i32, 1, Color::WHITE);
+        scene.paint(&mut canvas);
+        Ok(canvas)
+    }
+
+    #[test]
+    fn image_and_mask_use_their_own_archives_and_share_the_override_texture() -> anyhow::Result<()>
+    {
+        let canvas = masked_views()?;
+        let layers: Vec<_> = canvas.batches[1..]
+            .iter()
+            .map(|batch| (batch.texture.0.rgba[3], batch.range.len()))
+            .collect();
+        assert_eq!(
+            layers,
+            [(190, 1), (255, 1), (138, 1), (203, 2), (55, 1), (125, 1)]
+        );
+        assert_eq!(canvas.quads[4].tint.a, 255);
+        assert_eq!(canvas.quads[5].tint.a, 128);
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
+    fn masked_level_pixels_apply_the_selected_opacity_once() -> anyhow::Result<()> {
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        renderer.draw(&masked_views()?)?;
+        let output = renderer.capture()?;
+        let alphas = [190, 255, 138, 203, 76, 55, 125, 0];
+        for (x, alpha) in alphas.into_iter().enumerate() {
+            let expected = [248, 252, 248].map(|dst| {
+                if alpha == 0 {
+                    255
+                } else {
+                    (dst - dst * alpha / 255) as u8
+                }
+            });
+            assert_eq!(output.get_pixel(x as u32, 0).0[..3], expected, "pixel {x}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn player_fade_and_invisibility_override_both_sprite_opacities() -> anyhow::Result<()> {
+        let mut simulation = EngineSimulation::new();
+        simulation.add_player(0, 0, 100, 100);
+        let actor = simulation.player_mut(0).unwrap();
+        actor.facing_dir = bulanci_core::DOWN;
+        let assets = indexed_images(&[
+            (actor.body_track(), 1, 70),
+            (actor.weapon.track(actor.facing_dir), 1, 90),
+        ])?;
+        let parts = |player: &Player, locals: &[u8]| {
+            let mut scene = Playfield {
+                assets: &assets,
+                pieces: Vec::new(),
+            };
+            scene.player(player, locals);
+            scene
+                .pieces
+                .into_iter()
+                .map(|part| (part.texture.0.rgba[3], part.opacity))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(parts(actor, &[0]), [(70, 255), (90, 255)]);
+        actor.opacity = 50;
+        assert_eq!(parts(actor, &[0]), [(255, 127); 2]);
+        actor.opacity = 0;
+        assert!(parts(actor, &[0]).is_empty());
+        actor.invisible = true;
+        assert_eq!(parts(actor, &[0]), [(255, 48); 2]);
+        assert!(parts(actor, &[]).is_empty());
+        Ok(())
+    }
 
     #[test]
     fn mine_and_weapon_keep_their_relative_order_at_equal_depth() -> anyhow::Result<()> {
