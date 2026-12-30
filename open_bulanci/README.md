@@ -64,7 +64,17 @@ bulanci_client --replay steel.obr
 bulanci_client --verify-replay steel.obr
 ```
 
-Space pauses, resumes or restarts a finished replay. The left and right arrows seek five seconds, Home returns to the start, and the up and down arrows change speed from 1× to 8×. Press the period key to step one tick while paused. Verification runs without opening a window or an audio device.
+Drag the replay bar with a mouse or finger to jump anywhere in the match. The white marker shows your destination and the gold line shows how far playback has verified. You can change the destination while it catches up.
+
+| Key | Replay control |
+| --- | --- |
+| Space | Pause, resume or restart a finished match |
+| Left and right | Skip back or forward five seconds |
+| Home and End | Jump to the start or finish |
+| Comma and period | Step back or forward one tick while paused |
+| Up and down | Change playback speed from 1× to 8× |
+
+Verification runs without opening a window or an audio device.
 
 ## Package the game
 

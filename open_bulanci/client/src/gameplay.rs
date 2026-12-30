@@ -1,4 +1,5 @@
 pub(crate) mod ending;
+mod scrubber;
 mod session;
 
 use crate::app::ClientApp;
@@ -827,6 +828,16 @@ impl ClientApp {
                 Some(input) => session.playback_keys(input)?,
                 None => false,
             };
+            if session.scrubber.active() {
+                if let Some(audio) = &self.audio {
+                    game.audio_state.set_replay_transport(audio, true, false);
+                }
+                if !session.complete() {
+                    game.score_shown = false;
+                    game.ending = None;
+                }
+                return Ok(());
+            }
             if let Some(audio) = &self.audio {
                 let (_, _, paused, _) = session.replay_status().unwrap();
                 game.audio_state
@@ -1011,28 +1022,10 @@ impl ClientApp {
                     .draw_text(canvas, &status, 18., 26., 14, Color::WHITE, 0);
             }
         }
-        if let Some((now, end, paused, speed)) = session.replay_status() {
-            let status = if now == end {
-                "Konec"
-            } else if paused {
-                "Pauza"
-            } else {
-                "Záznam"
-            };
-            let stamp = |tick: u64| {
-                let seconds = tick / bulanci_core::engine::TICK_RATE;
-                format!("{}:{:02}", seconds / 60, seconds % 60)
-            };
-            let text = format!("{status}   {} / {}   {speed}×", stamp(now), stamp(end));
-            canvas.draw_rectangle(
-                10,
-                9,
-                self.fonts.pick(14).measure(&text, 0) as i32 + 16,
-                23,
-                Color::new(0, 0, 0, 160),
-            );
-            self.fonts
-                .draw_text(canvas, &text, 18., 26., 14, Color::WHITE, 0);
+        if let Some(status) = session.replay_status() {
+            session
+                .scrubber
+                .draw(canvas, &self.fonts, session.first_tick, status);
         }
     }
 }

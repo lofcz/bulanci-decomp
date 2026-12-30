@@ -207,6 +207,13 @@ impl Input {
         if self.touch.mode == mode {
             return;
         }
+        if matches!(
+            (self.touch.mode, mode),
+            (TouchMode::Replay { .. }, TouchMode::Replay { .. })
+        ) {
+            self.touch.mode = mode;
+            return;
+        }
         if self.touch.primary.is_some() {
             self.cancel_pointer();
         }
@@ -243,7 +250,17 @@ impl Input {
         if phase == Started {
             self.touch.visible = true;
         }
-        if self.touch.mode == TouchMode::Pointer {
+        let point = viewport.logical(location.0, location.1);
+        let replay = matches!(self.touch.mode, TouchMode::Replay { .. });
+        if replay && phase == Started {
+            if let Some(key) = self.touch.start(id, point) {
+                self.touch.shortcuts.push((Some(id), key));
+                return;
+            }
+        }
+        if self.touch.mode == TouchMode::Pointer
+            || (replay && (phase == Started || self.touch.primary == Some(id)))
+        {
             if phase == Started && self.touch.primary.is_none() {
                 self.touch.primary = Some(id);
             }
@@ -252,7 +269,7 @@ impl Input {
             }
             self.pointer_moved |= phase == Moved;
             self.pointer = None;
-            self.mouse = viewport.logical(location.0, location.1);
+            self.mouse = point;
             self.inside = phase != Cancelled;
             if phase == Started {
                 self.button(true);
@@ -267,7 +284,6 @@ impl Input {
             }
             return;
         }
-        let point = viewport.logical(location.0, location.1);
         match phase {
             Started => {
                 if let Some(key) = self.touch.start(id, point) {

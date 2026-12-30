@@ -47,6 +47,17 @@ impl Player {
         })
     }
 
+    fn system_cursor(&self) -> bool {
+        self.app.menus.showing_scores()
+            || (!self.app.menus.active()
+                && self
+                    .app
+                    .game
+                    .session
+                    .as_ref()
+                    .is_some_and(|session| session.playback_active()))
+    }
+
     fn elapsed(&self) -> Duration {
         if self.options.headless && !self.options.network() {
             use bulanci_core::engine::TICK_RATE;
@@ -175,7 +186,7 @@ impl Desktop {
                     .with_prevent_default(true)
             };
             let window = Arc::new(event_loop.create_window(attr)?);
-            window.set_cursor_visible(false);
+            window.set_cursor_visible(self.player.system_cursor());
             self.window = Some(window.clone());
             window
         };
@@ -256,13 +267,12 @@ impl Desktop {
                         let _ = window.dispatch_event(&event);
                     }
                 }
-                let was_showing_scores = self.player.app.menus.showing_scores();
+                let cursor_visible = self.player.system_cursor();
                 if self.player.frame(renderer)? {
                     return Ok(true);
                 }
-                let showing_scores = self.player.app.menus.showing_scores();
-                if showing_scores != was_showing_scores {
-                    window.set_cursor_visible(showing_scores);
+                if self.player.system_cursor() != cursor_visible {
+                    window.set_cursor_visible(!cursor_visible);
                 }
                 let mode = self.player.app.menus.text_input_mode();
                 #[cfg(not(target_arch = "wasm32"))]

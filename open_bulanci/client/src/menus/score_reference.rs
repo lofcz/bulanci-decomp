@@ -622,6 +622,29 @@ fn tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator() -
     assert!(!client.app.game.session.as_ref().unwrap().complete());
     let restarted = client.capture("spectator-restarted")?;
     assert!(restarted == playback[0].1);
+    client.key(KeyCode::Space)?;
+    client.click(441, 20)?;
+    let middle = client.app.game.session.as_ref().unwrap().confirmed();
+    let frame = client.capture("spectator-middle")?;
+    client.key(KeyCode::Comma)?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed().0,
+        middle.0 - 1
+    );
+    client.key(KeyCode::Period)?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        middle
+    );
+    assert!(frame == client.capture("spectator-forward")?);
+    client.key(KeyCode::End)?;
+    client.advance_until(|app| app.game.session.as_ref().unwrap().complete())?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        playback.last().unwrap().0
+    );
+    client.click(441, 20)?;
+    assert!(frame == client.capture("spectator-from-end")?);
     client.leave()?;
     Ok(())
 }

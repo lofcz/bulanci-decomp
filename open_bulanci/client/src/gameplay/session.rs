@@ -17,7 +17,7 @@ use winit::keyboard::KeyCode;
 
 const SECOND: u64 = 1_000_000_000;
 const LONG_FRAME: Duration = Duration::from_millis(250);
-const SEEK_SECONDS: u64 = 5;
+const SEEK_BUDGET: Duration = Duration::from_millis(6);
 
 #[derive(Default)]
 struct Ticker {
@@ -163,9 +163,10 @@ pub struct Session {
     recording: Option<Replay>,
     controls: Controls,
     ticker: Ticker,
+    pub(super) scrubber: super::scrubber::Scrubber,
     replay_paused: bool,
     replay_speed: u64,
-    first_tick: u64,
+    pub(super) first_tick: u64,
     awaiting_snapshot: bool,
 }
 
@@ -244,6 +245,7 @@ impl Session {
             recording,
             controls,
             ticker: Ticker::default(),
+            scrubber: Default::default(),
             replay_paused: false,
             replay_speed: 1,
             first_tick,
@@ -422,37 +424,31 @@ impl Session {
         Ok(())
     }
     pub(super) fn playback_keys(&mut self, input: &Input) -> Result<bool> {
-        let mut seek = false;
+        let mut seek = self.scrubber.active();
         if let Timeline::Playback(player) = &mut self.timeline {
             let now = player.snapshot().tick;
-            let skip = TICK_RATE * SEEK_SECONDS;
-            let mut target = now;
-            if input.just_pressed(KeyCode::Space) {
-                if player.finished() {
-                    target = self.first_tick;
-                    self.replay_paused = false;
-                } else {
-                    self.replay_paused = !self.replay_paused;
-                }
-            }
-            if input.just_pressed(KeyCode::ArrowRight) {
-                target = now.saturating_add(skip).min(player.last_tick());
-            }
-            if input.just_pressed(KeyCode::ArrowLeft) {
-                target = now.saturating_sub(skip).max(self.first_tick);
-            }
-            if input.just_pressed(KeyCode::Home) {
-                target = self.first_tick;
-            }
-            if target != now {
+            if let Some(target) = self.scrubber.request(
+                input,
+                self.first_tick,
+                now,
+                player.last_tick(),
+                &mut self.replay_paused,
+            ) {
                 if target < now {
                     self.hud.rewind_scores();
                 }
-                player.seek_with(target, |snapshot| {
-                    record_replay_scores(snapshot, &mut self.hud)
-                })?;
-                self.ticker = Ticker::default();
+                let started = web_time::Instant::now();
+                if player.seek_while(target, |snapshot| {
+                    record_replay_scores(snapshot, &mut self.hud);
+                    started.elapsed() < SEEK_BUDGET
+                })? {
+                    self.scrubber.arrive();
+                }
                 seek = true;
+            }
+            seek |= self.scrubber.active();
+            if seek {
+                self.ticker = Ticker::default();
             }
             if input.just_pressed(KeyCode::ArrowUp) {
                 self.replay_speed = (self.replay_speed * 2).min(8);
@@ -460,7 +456,7 @@ impl Session {
             if input.just_pressed(KeyCode::ArrowDown) {
                 self.replay_speed = (self.replay_speed / 2).max(1);
             }
-            if self.replay_paused && input.just_pressed(KeyCode::Period) {
+            if self.replay_paused && !seek && input.just_pressed(KeyCode::Period) {
                 player.advance()?;
                 record_replay_scores(player.snapshot(), &mut self.hud);
             }
@@ -517,7 +513,11 @@ impl Session {
             self.bonus_keys(input, network.as_deref_mut())?;
         }
         self.controls.latch(input);
-        if (menu_open && network.is_none()) || self.replay_paused || self.awaiting_snapshot {
+        if (menu_open && network.is_none())
+            || self.replay_paused
+            || self.scrubber.active()
+            || self.awaiting_snapshot
+        {
             return Ok(());
         }
         let steps = self.ticker.accumulate(delta, self.replay_speed);
