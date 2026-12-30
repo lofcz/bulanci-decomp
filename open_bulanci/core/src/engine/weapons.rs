@@ -158,7 +158,10 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn advance_weapon(&mut self, i: usize) {
+    pub(super) fn advance_reload(&mut self, i: usize) {
+        let Some(start) = self.state.players[i].reload_started_ms else {
+            return;
+        };
         let now = self.elapsed_ms();
         let step_ms = if self.state.round.rules.training
             || self.state.players.iter().filter(|p| !p.is_bot()).count() == 1
@@ -168,14 +171,17 @@ impl EngineSimulation {
             500
         };
         let p = &mut self.state.players[i];
-        if let Some(start) = p.reload_started_ms {
-            p.reload_progress = (now.saturating_sub(start) / step_ms).min(16) as u8;
-            if p.reload_progress == 16 {
-                p.ammo[0] = Weapon::Pistol.capacity();
-                p.reload_started_ms = None;
-                self.state.events.push(GameEvent::Reloaded { player: p.id });
-            }
+        p.reload_progress = (now.saturating_sub(start) / step_ms).min(16) as u8;
+        if p.reload_progress == 16 {
+            p.ammo[0] = Weapon::Pistol.capacity();
+            p.reload_started_ms = None;
+            self.state.events.push(GameEvent::Reloaded { player: p.id });
         }
+    }
+
+    pub(super) fn advance_weapon(&mut self, i: usize) {
+        let now = self.elapsed_ms();
+        let p = &mut self.state.players[i];
         let Some(start) = p.firing_since_ms else {
             return;
         };

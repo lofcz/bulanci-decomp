@@ -152,6 +152,14 @@ impl EngineSimulation {
         })
     }
 
+    fn advance_actions(&mut self, index: usize) {
+        if self.state.players[index].is_bot() {
+            self.advance_bot(index);
+        } else {
+            self.advance_reload(index);
+        }
+    }
+
     fn poll_player_controls<E>(
         &mut self,
         inputs: &[Option<FrameInputs>],
@@ -220,7 +228,7 @@ impl EngineSimulation {
                 continue;
             };
             match timer {
-                ActorTimer::Actions(_) => self.advance_bot(index),
+                ActorTimer::Actions(_) => self.advance_actions(index),
                 ActorTimer::Movement(_) => self.advance_walk(index),
                 ActorTimer::Weapon(_) => self.advance_weapon(index),
             }
@@ -241,13 +249,13 @@ impl EngineSimulation {
             let Some(index) = self.player_index(id) else {
                 continue;
             };
-            if self.state.players[index].is_bot() {
-                if !self.timers.before_level.contains(&ActorTimer::Movement(id)) {
-                    self.advance_walk(index);
-                }
-                if !self.timers.before_level.contains(&ActorTimer::Actions(id)) {
-                    self.advance_bot(index);
-                }
+            if self.state.players[index].is_bot()
+                && !self.timers.before_level.contains(&ActorTimer::Movement(id))
+            {
+                self.advance_walk(index);
+            }
+            if !self.timers.before_level.contains(&ActorTimer::Actions(id)) {
+                self.advance_actions(index);
             }
             if !self.timers.before_level.contains(&ActorTimer::Weapon(id)) {
                 self.advance_weapon(index);

@@ -113,6 +113,44 @@ fn held_fire_and_cycle_are_edges_and_cannot_interrupt_a_shot() {
 }
 
 #[test]
+fn cycling_weapons_cannot_move_the_reload_deadline_ahead_of_keyboard_input() {
+    let mut original = arena();
+    original.add_player(1, 1, 500, 300);
+    for shot in 0..5 {
+        if shot != 0 {
+            steps(&mut original, 15);
+        }
+        original.fire_bullet(0);
+    }
+    let deadline = original.elapsed_ms() + 8_000;
+    steps(&mut original, 15);
+    let mut cycled = original.clone();
+    cycled.give_weapon(0, Weapon::Shotgun);
+    cycled.cycle_weapon(0);
+    for sim in [&mut original, &mut cycled] {
+        assert_eq!(sim.player(0).unwrap().weapon, Weapon::Pistol);
+        while sim.elapsed_ms() + u64::from(sim.next_tick_ms()) < deadline {
+            sim.tick(&[]);
+        }
+        assert_eq!(sim.player(0).unwrap().reload_progress, 15);
+        sim.tick(&[Some(FrameInputs {
+            shoot: true,
+            ..Default::default()
+        })]);
+        assert_eq!(sim.elapsed_ms(), deadline);
+        assert_eq!(
+            sim.state.events,
+            [
+                GameEvent::Empty { player: 0 },
+                GameEvent::Reloaded { player: 0 }
+            ]
+        );
+        assert_eq!(sim.player(0).unwrap().ammo[0], 5);
+        assert!(sim.state.bullets.is_empty());
+    }
+}
+
+#[test]
 fn pistol_reload_has_sixteen_steps_and_respects_player_count() {
     for (count, ticks_per_step) in [(1, 9), (2, 30)] {
         let mut s = arena();
