@@ -66,7 +66,7 @@ impl Game {
             let assets = if options.files.executable.is_empty() {
                 None
             } else {
-                Some(RetailAssets::from_bytes(&options.files.executable)?)
+                Some(RetailAssets::from_shared(&options.files.executable)?)
             };
             let replay = if options.files.replay.is_empty() {
                 options

@@ -1,5 +1,17 @@
 use super::attenuation;
 use crate::arena::RetailAssets;
+use bulanci_core::eap::MAX_ARCHIVE;
+
+const PCM_SOURCE: u32 = 43;
+const MP3_SOURCE: u32 = 48;
+const AUDIO_BANK: u32 = 67;
+
+fn audio_resource(assets: &RetailAssets, id: u32, class: u32) -> Option<&[u8]> {
+    if assets.class(id)? != class {
+        return None;
+    }
+    assets.resource(id)
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Pcm<'a> {
@@ -59,8 +71,8 @@ impl<'a> Pcm<'a> {
     }
 
     pub fn bank(assets: &'a RetailAssets, id: u32, index: usize) -> Option<Self> {
-        let directory = assets.resource(id)?;
-        let source = assets.resource(int(directory, 0)? as u32)?;
+        let directory = audio_resource(assets, id, AUDIO_BANK)?;
+        let source = audio_resource(assets, int(directory, 0)? as u32, PCM_SOURCE)?;
         Self::sample(directory, source, index)
     }
 
@@ -69,15 +81,27 @@ impl<'a> Pcm<'a> {
         if index >= count || count > table.len().saturating_sub(12) / 4 {
             return None;
         }
+        let data = source.get(12..)?.get(..int(source, 0)?)?;
         let rate = int(source, 8)? as u32;
+        if !(8000..=192000).contains(&rate) {
+            return None;
+        }
         let scaled = |size: usize| usize::try_from(size as u64 * rate as u64 / 22050).ok();
         let mut start = scaled(int(table, 4)?)?;
         for i in 0..index {
             start = start.checked_add(scaled(int(table, 12 + i * 4)?)?)?;
+            if start >= data.len() {
+                return None;
+            }
         }
         let end = start.checked_add(scaled(int(table, 12 + index * 4)?)?)?;
-        let data = source.get(12..)?.get(..int(source, 0)?)?.get(start..end)?;
-        Self::new(data, word(source, 4)?, word(source, 6)?, rate)
+        let clip = Self::new(
+            data.get(start..end)?,
+            word(source, 4)?,
+            word(source, 6)?,
+            rate,
+        )?;
+        (clip.frames() <= MAX_ARCHIVE / size_of::<[f32; 2]>()).then_some(clip)
     }
 
     pub fn duration_ms(self) -> u64 {
@@ -113,13 +137,34 @@ impl<'a> Pcm<'a> {
     }
 }
 
-pub(super) fn music(bytes: &[u8]) -> Option<&[u8]> {
-    bytes.get(16..)?.get(..int(bytes, 0)?)
+pub(super) fn music(assets: &RetailAssets, id: u32) -> Option<&[u8]> {
+    mp3(audio_resource(assets, id, MP3_SOURCE)?)
+}
+
+fn mp3(bytes: &[u8]) -> Option<&[u8]> {
+    let length = int(bytes, 0)?;
+    if length == 0 || int(bytes, 4)? > MAX_ARCHIVE {
+        return None;
+    }
+    bytes.get(16..)?.get(..length)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_requires_a_nonempty_payload_and_a_bounded_decoded_size() {
+        let mut bytes = vec![0; 16];
+        assert!(mp3(&bytes).is_none());
+        bytes[..4].copy_from_slice(&2u32.to_le_bytes());
+        assert!(mp3(&bytes).is_none());
+        bytes.extend([1, 2]);
+        bytes[4..8].copy_from_slice(&4096u32.to_le_bytes());
+        assert_eq!(mp3(&bytes), Some([1, 2].as_slice()));
+        bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(mp3(&bytes).is_none());
+    }
 
     #[test]
     fn bank_offsets_and_lengths_scale_at_the_source_rate() {
@@ -221,6 +266,7 @@ mod tests {
         .unwrap();
         for (i, count) in [5, 5, 3, 8, 41].into_iter().enumerate() {
             let id = 0x10000 + i as u32;
+            assert!(music(&retail, id).is_none());
             let table = retail.resource(id).unwrap();
             let source = retail.resource(int(table, 0).unwrap() as u32).unwrap();
             let mut used = 0;
@@ -234,8 +280,9 @@ mod tests {
             assert_eq!(used, source.len() - 12);
         }
         for id in 65861..=65869 {
+            assert!(Pcm::bank(&retail, id, 0).is_none());
             let raw = retail.resource(id).unwrap();
-            let compressed = music(raw).unwrap();
+            let compressed = music(&retail, id).unwrap();
             assert_eq!(compressed.len() + 16, raw.len());
             let mut decoder = Decoder::new(std::io::Cursor::new(compressed.to_vec())).unwrap();
             assert_eq!((decoder.channels(), decoder.sample_rate()), (2, 44100));

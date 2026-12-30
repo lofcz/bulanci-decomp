@@ -215,10 +215,10 @@ impl MatchAudio {
     ) {
         self.dispatch(world, level, countdown, |cue| {
             match cue {
-                Cue::Pause => audio.pause_match(assets.resource(PAUSE_MUSIC).and_then(music)),
+                Cue::Pause => audio.pause_match(music(assets, PAUSE_MUSIC)),
                 Cue::Resume => audio.resume_match(),
                 Cue::Music(id) => {
-                    if let Some(bytes) = assets.level_owner(pack, id).resource(id).and_then(music) {
+                    if let Some(bytes) = music(assets.level_owner(pack, id), id) {
                         audio.play_bg_music_at_percent(bytes, 100);
                     } else {
                         audio.output.stop_music();

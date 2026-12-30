@@ -11,6 +11,7 @@ use crate::luau_vm::Program;
 use crate::{FrameInputs, GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
 pub use community::translate as translate_level_script;
+pub(crate) use community::MAX_BYTES as MAX_LEVEL_SCRIPT_BYTES;
 pub(crate) use host::{Host, HostNotification};
 pub use model::*;
 use serde::{Deserialize, Serialize};

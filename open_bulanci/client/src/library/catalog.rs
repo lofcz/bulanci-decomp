@@ -1,4 +1,4 @@
-use super::describe_map;
+use super::describe_shared_map;
 use anyhow::{Context, Result};
 use bulanci_core::eap::COMMUNITY_MAP_FLAG;
 use bulanci_core::levels::LevelDescriptor;
@@ -10,7 +10,12 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 const MAX_READERS: usize = 6;
+const FILE_BUDGET: u64 = 32 * 1024 * 1024;
 const INDEX_NAME: &str = "map-catalog-v1.json";
+
+fn reader_limit(size: u64) -> usize {
+    ((FILE_BUDGET / size.max(1)) as usize).clamp(1, MAX_READERS)
+}
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
 struct FileStamp {
@@ -45,8 +50,9 @@ struct CachedLevel {
 type Catalog = BTreeMap<PathBuf, CachedLevel>;
 
 pub(super) fn describe(path: &Path) -> Result<LevelDescriptor> {
-    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-    describe_map(&bytes).with_context(|| format!("describing {}", path.display()))
+    let bytes = bulanci_core::eap::read_pack(path)
+        .with_context(|| format!("reading {}", path.display()))?;
+    describe_shared_map(&bytes).with_context(|| format!("describing {}", path.display()))
 }
 
 fn save(index: &Path, entries: &Catalog) -> Result<()> {
@@ -99,22 +105,24 @@ fn load(paths: Vec<PathBuf>, index: Option<&Path>) -> Vec<(PathBuf, LevelDescrip
     if pending.is_empty() {
         return levels(ready);
     }
-    let readers = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(MAX_READERS);
-    let batch = pending.len().div_ceil(readers);
-    std::thread::scope(|scope| {
-        for files in pending.chunks_mut(batch) {
-            scope.spawn(move || {
-                for (path, _, descriptor) in files {
-                    match describe(path) {
-                        Ok(level) => *descriptor = Some(level),
-                        Err(error) => eprintln!("Skipped map {error:#}"),
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let readers = |stamp: Option<FileStamp>| stamp.map_or(1, |s| reader_limit(s.size).min(cores));
+    pending.sort_unstable_by_key(|(_, stamp, _)| readers(*stamp));
+    for group in pending.chunk_by_mut(|a, b| readers(a.1) == readers(b.1)) {
+        let batch = group.len().div_ceil(readers(group[0].1));
+        std::thread::scope(|scope| {
+            for files in group.chunks_mut(batch) {
+                scope.spawn(move || {
+                    for (path, _, descriptor) in files {
+                        match describe(path) {
+                            Ok(level) => *descriptor = Some(level),
+                            Err(error) => eprintln!("Skipped map {error:#}"),
+                        }
                     }
-                }
-            });
-        }
-    });
+                });
+            }
+        });
+    }
     let mut uncached = Vec::new();
     for (path, stamp, descriptor) in pending {
         let Some(descriptor) = descriptor else {
@@ -140,6 +148,15 @@ fn load(paths: Vec<PathBuf>, index: Option<&Path>) -> Vec<(PathBuf, LevelDescrip
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_maps_bound_parallel_reads_without_serializing_small_maps() {
+        assert_eq!(reader_limit(0), MAX_READERS);
+        assert_eq!(reader_limit(1024 * 1024), MAX_READERS);
+        assert_eq!(reader_limit(FILE_BUDGET / 2), 2);
+        assert_eq!(reader_limit(FILE_BUDGET / 2 + 1), 1);
+        assert_eq!(reader_limit(u64::MAX), 1);
+    }
 
     #[test]
     fn catalog_reloads_changed_maps_and_recovers_from_a_damaged_index() -> Result<()> {

@@ -1,18 +1,32 @@
-use crate::levels::{LevelAssets, LevelDescriptor, LevelRuntime, LevelSource};
+use crate::levels::{
+    LevelAssets, LevelDescriptor, LevelRuntime, LevelSource, MAX_LEVEL_SCRIPT_BYTES,
+};
 use anyhow::{ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
-use flate2::read::ZlibDecoder;
+use flate2::{Decompress, FlushDecompress, Status};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::ops::Range;
-use std::sync::OnceLock;
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
 
 pub mod image;
 
 pub const CHUNK_SIZE: usize = 32768;
 pub const COMMUNITY_MAP_FLAG: u32 = 1 << 31;
 const LEVEL_SCRIPT_CLASS: u32 = 2026;
-const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
+pub const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
+
+pub fn read_pack(path: &Path) -> Result<Arc<Vec<u8>>> {
+    let mut file = std::fs::File::open(path)?;
+    let size = file.metadata()?.len();
+    ensure!(size <= MAX_ARCHIVE as u64, "archive too large");
+    let mut bytes = vec![0; size as usize];
+    file.read_exact(&mut bytes)?;
+    ensure!(file.read(&mut [0])? == 0, "archive grew while reading");
+    Ok(Arc::new(bytes))
+}
 
 #[derive(Clone, Copy)]
 pub struct Reader<'a>(pub &'a [u8]);
@@ -79,15 +93,18 @@ fn overlay_offset(bytes: &[u8]) -> Result<usize> {
 }
 
 fn inflate(chunk: &[u8], expected: usize, output: &mut Vec<u8>) -> Result<()> {
-    let count = ZlibDecoder::new(chunk)
-        .take(expected as u64 + 1)
-        .read_to_end(output)?;
-    ensure!(count == expected, "invalid compressed block length");
+    let start = output.len();
+    output.resize(start + expected, 0);
+    let mut decoder = Decompress::new(true);
+    let status = decoder.decompress(chunk, &mut output[start..], FlushDecompress::Finish)?;
+    ensure!(
+        status == Status::StreamEnd && decoder.total_out() == expected as u64,
+        "invalid compressed block length"
+    );
     Ok(())
 }
 
 struct Blocks {
-    bytes: Vec<u8>,
     positions: Vec<usize>,
     size: usize,
 }
@@ -120,13 +137,12 @@ impl Blocks {
             "invalid stream block directory"
         );
         Ok(Self {
-            bytes: bytes.to_vec(),
             positions,
             size: total,
         })
     }
 
-    fn read(&self, range: Range<usize>) -> Result<Vec<u8>> {
+    fn read(&self, bytes: &[u8], range: Range<usize>) -> Result<Vec<u8>> {
         ensure!(
             range.start <= range.end && range.end <= self.size,
             "invalid EAP range"
@@ -135,7 +151,7 @@ impl Blocks {
         let mut scratch = Vec::new();
         for index in range.start / CHUNK_SIZE..range.end.div_ceil(CHUNK_SIZE) {
             let at = index * CHUNK_SIZE;
-            let block = &self.bytes[self.positions[index]..self.positions[index + 1]];
+            let block = &bytes[self.positions[index]..self.positions[index + 1]];
             let size = CHUNK_SIZE.min(self.size - at);
             let start = range.start.saturating_sub(at);
             let end = size.min(range.end - at);
@@ -156,7 +172,7 @@ impl Blocks {
 pub fn decode_stream(bytes: &[u8], max_size: usize) -> Result<Vec<u8>> {
     let stream = Blocks::open(bytes)?;
     ensure!(stream.size <= max_size, "stream too large");
-    stream.read(0..stream.size)
+    stream.read(bytes, 0..stream.size)
 }
 
 struct Entry {
@@ -166,6 +182,8 @@ struct Entry {
 }
 
 pub struct Archive {
+    image: Arc<Vec<u8>>,
+    offset: usize,
     blocks: Blocks,
     key: OnceLock<u32>,
     entries: BTreeMap<u32, Entry>,
@@ -173,16 +191,26 @@ pub struct Archive {
 
 impl Archive {
     pub fn parse(image: &[u8]) -> Result<(Self, &[u8])> {
+        Self::parse_image(image, None)
+    }
+
+    pub fn parse_shared(image: &Arc<Vec<u8>>) -> Result<(Self, &[u8])> {
+        Self::parse_image(image, Some(image))
+    }
+
+    fn parse_image<'a>(image: &'a [u8], shared: Option<&Arc<Vec<u8>>>) -> Result<(Self, &'a [u8])> {
         let offset = overlay_offset(image)?;
-        let blocks = Blocks::open(&image[offset..])?;
-        let header = blocks.read(0..8)?;
+        let payload = &image[offset..];
+        ensure!(payload.len() <= MAX_ARCHIVE, "archive too large");
+        let blocks = Blocks::open(payload)?;
+        let header = blocks.read(payload, 0..8)?;
         let count = Reader(&header).dword()? as usize;
         ensure!(
             count <= 65536 && count <= (blocks.size - 8) / 24,
             "invalid EAP entry count"
         );
         let data_start = 8 + count * 24;
-        let table = blocks.read(8..data_start)?;
+        let table = blocks.read(payload, 8..data_start)?;
         let mut reader = Reader(&table);
         let mut entries = BTreeMap::new();
         let mut total_size = 0;
@@ -214,6 +242,10 @@ impl Archive {
         }
         Ok((
             Self {
+                image: shared
+                    .cloned()
+                    .unwrap_or_else(|| Arc::new(payload.to_vec())),
+                offset: if shared.is_some() { offset } else { 0 },
                 blocks,
                 entries,
                 key: OnceLock::new(),
@@ -222,14 +254,16 @@ impl Archive {
         ))
     }
 
+    fn read_entry(&self, entry: &Entry, range: Range<usize>) -> Option<Vec<u8>> {
+        let data = self.blocks.read(&self.image[self.offset..], range).ok()?;
+        (data[..4] == entry.class.to_le_bytes()).then_some(data)
+    }
+
     pub fn get(&self, id: u32) -> Option<(u32, &[u8])> {
         let entry = self.entries.get(&id)?;
         let bytes = entry
             .bytes
-            .get_or_init(|| {
-                let data = self.blocks.read(entry.range.clone()).ok()?;
-                (data[..4] == entry.class.to_le_bytes()).then_some(data)
-            })
+            .get_or_init(|| self.read_entry(entry, entry.range.clone()))
             .as_ref()?;
         Some((entry.class, &bytes[4..]))
     }
@@ -248,10 +282,18 @@ impl Archive {
             if !image::is_image(entry.class) {
                 continue;
             }
-            let (class, raw) = self
-                .get(id)
-                .with_context(|| format!("reading level image {id:#x}"))?;
-            if let Some(asset) = image::metadata(class, raw)
+            let data = match entry.bytes.get() {
+                Some(cached) => cached.as_deref().map(Cow::Borrowed),
+                None => {
+                    let mut range = entry.range.clone();
+                    if let Some(header) = image::header_size(entry.class) {
+                        range.end = range.end.min(range.start + 4 + header);
+                    }
+                    self.read_entry(entry, range).map(Cow::Owned)
+                }
+            }
+            .with_context(|| format!("reading level image {id:#x}"))?;
+            if let Some(asset) = image::metadata(entry.class, &data[4..])
                 .with_context(|| format!("reading level asset {id:#x}"))?
             {
                 assets.insert(id, asset);
@@ -261,37 +303,38 @@ impl Archive {
     }
 
     fn map_key(&self) -> u32 {
-        *self.key.get_or_init(|| map_key(&self.blocks.bytes))
+        *self.key.get_or_init(|| map_key(&self.image[self.offset..]))
     }
 
     fn level_script(&self) -> Result<&[u8]> {
-        let id = self
-            .ids()
-            .find(|&id| self.class(id) == Some(LEVEL_SCRIPT_CLASS))
+        let (&id, entry) = self
+            .entries
+            .iter()
+            .find(|(_, entry)| entry.class == LEVEL_SCRIPT_CLASS)
             .context("missing EAP level script")?;
+        ensure!(
+            entry.range.len() <= 4 + MAX_LEVEL_SCRIPT_BYTES,
+            "level script is too large"
+        );
         let (_, script) = self.get(id).context("invalid EAP level script")?;
         Ok(script)
     }
 
-    fn source_with_assets(&self, assets: LevelAssets) -> Result<LevelSource> {
-        LevelSource::community_with_resources(
-            self.map_key(),
-            self.level_script()?,
-            assets,
-            self.ids(),
-        )
+    fn source_with_assets(&self, script: &[u8], assets: LevelAssets) -> Result<LevelSource> {
+        LevelSource::community_with_resources(self.map_key(), script, assets, self.ids())
     }
 
     pub fn describe_level(&self, language: i32) -> Result<LevelDescriptor> {
-        let description = self.source_with_assets(LevelAssets::new())?;
+        let script = self.level_script()?;
+        let description = self.source_with_assets(script, LevelAssets::new())?;
         LevelRuntime::describe(&description, language).or_else(|_| {
-            let full = self.level_source()?;
+            let full = self.source_with_assets(script, self.level_assets()?)?;
             LevelRuntime::describe(&full, language)
         })
     }
 
     pub fn level_source(&self) -> Result<LevelSource> {
-        self.source_with_assets(self.level_assets()?)
+        self.source_with_assets(self.level_script()?, self.level_assets()?)
     }
 }
 
@@ -310,6 +353,76 @@ impl LevelSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
+
+    fn compressed(bytes: &[u8]) -> Result<Vec<u8>> {
+        let mut writer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        writer.write_all(bytes)?;
+        Ok(writer.finish()?)
+    }
+
+    #[test]
+    fn compressed_block_requires_its_checksum_and_exact_length() -> Result<()> {
+        let plain = vec![19; CHUNK_SIZE];
+        let packed = compressed(&plain)?;
+        let mut output = vec![1, 2];
+        inflate(&packed, plain.len(), &mut output)?;
+        assert_eq!(&output[2..], plain);
+        assert!(inflate(&packed[..packed.len() - 1], plain.len(), &mut Vec::new()).is_err());
+        assert!(inflate(&packed, plain.len() - 1, &mut Vec::new()).is_err());
+        assert!(inflate(&packed, plain.len() + 1, &mut Vec::new()).is_err());
+        Ok(())
+    }
+
+    fn single_resource(class: u32, payload: &[u8]) -> Result<Arc<Vec<u8>>> {
+        let data: Vec<u8> = [1, 0, 90, 12, class, 0, 0, payload.len() as u32, class]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .chain(payload.iter().copied())
+            .collect();
+        let directory = 12 + data.len() as u64;
+        let positions: Vec<_> = (12..directory)
+            .step_by(CHUNK_SIZE)
+            .chain([directory])
+            .flat_map(u64::to_le_bytes)
+            .collect();
+        let table = compressed(&positions)?;
+        let mut bytes = b"GZIP".to_vec();
+        bytes.extend(directory.to_le_bytes());
+        bytes.extend(&data);
+        bytes.extend((data.len() as u64).to_le_bytes());
+        bytes.extend((table.len() as u32).to_le_bytes());
+        bytes.extend(table);
+        Ok(Arc::new(bytes))
+    }
+
+    #[test]
+    fn oversized_level_script_is_rejected_before_resource_reads() -> Result<()> {
+        let shared = single_resource(LEVEL_SCRIPT_CLASS, &vec![0; MAX_LEVEL_SCRIPT_BYTES + 1])?;
+        let (archive, _) = Archive::parse_shared(&shared)?;
+        assert!(archive.describe_level(1).is_err());
+        assert!(archive.level_source().is_err());
+        assert!(archive.entries[&12].bytes.get().is_none());
+        assert!(archive.key.get().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn shared_pack_metadata_does_not_cache_bitmap_pixels() -> Result<()> {
+        let pixels = [2u32, 1, 3, 2, u32::MAX]
+            .into_iter()
+            .flat_map(u32::to_le_bytes);
+        let bitmap: Vec<u8> = pixels.chain([255, 0, 0, 0, 0, 0, 7, 8]).collect();
+        let shared = single_resource(image::BITMAP, &bitmap)?;
+        let (archive, _) = Archive::parse_shared(&shared)?;
+        assert!(Arc::ptr_eq(&archive.image, &shared));
+        let assets = archive.level_assets()?;
+        assert_eq!((assets[&12].width, assets[&12].height), (2, 1));
+        assert!(archive.entries[&12].bytes.get().is_none());
+        assert_eq!(archive.get(12), Some((image::BITMAP, bitmap.as_slice())));
+        assert_eq!(archive.level_assets()?, assets);
+        Ok(())
+    }
 
     #[test]
     fn embedded_level_descriptions_match_the_menu_without_reading_images() -> Result<()> {
@@ -342,7 +455,7 @@ mod tests {
             let bytes = std::fs::read(root.join(name))?;
             let (archive, _) = Archive::parse(&bytes)?;
             let descriptor = archive.describe_level(1)?;
-            let index = archive.source_with_assets(LevelAssets::new())?;
+            let index = archive.source_with_assets(archive.level_script()?, LevelAssets::new())?;
             assert!(archive.ids().all(|id| index.has_resource(id)));
             assert!(archive.entries.values().all(|entry| {
                 (entry.class == LEVEL_SCRIPT_CLASS) == entry.bytes.get().is_some()

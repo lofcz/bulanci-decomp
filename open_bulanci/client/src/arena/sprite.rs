@@ -4,6 +4,7 @@ use bulanci_core::eap::{
     image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG},
     Archive, Reader,
 };
+use std::sync::Arc;
 
 pub(super) type Palette = [[u8; 3]; 256];
 
@@ -117,9 +118,9 @@ fn tinted(base: &Palette, tint: u8) -> Palette {
 
 #[derive(Clone)]
 pub(super) struct Frame {
-    pub pixels: Vec<u8>,
-    palette: Option<Box<Palette>>,
-    mask: Vec<u8>,
+    pub pixels: Arc<Vec<u8>>,
+    palette: Option<Arc<Palette>>,
+    mask: Arc<Vec<u8>>,
     pub opacity: u8,
     pub anchor: Option<(i32, i32)>,
 }
@@ -282,9 +283,9 @@ impl Sprite {
                     stride,
                     u32::MAX,
                     Frame {
-                        pixels,
+                        pixels: Arc::new(pixels),
                         palette: None,
-                        mask: Vec::new(),
+                        mask: Arc::default(),
                         opacity: 255,
                         anchor: None,
                     },
@@ -316,9 +317,9 @@ pub(super) fn decode_bmp(raw: &[u8]) -> Result<Sprite> {
     let palette = if bits <= 8 {
         let count = if colors == 0 { 1 << bits } else { colors };
         ensure!(count <= 256, "oversized BMP palette");
-        let mut palette = Box::new([[0; 3]; 256]);
+        let mut palette = [[0; 3]; 256];
         read_palette(r.take(count * 4)?, &mut palette);
-        Some(palette)
+        Some(Arc::new(palette))
     } else {
         None
     };
@@ -348,9 +349,9 @@ pub(super) fn decode_bmp(raw: &[u8]) -> Result<Sprite> {
         stride,
         u32::MAX,
         Frame {
-            pixels,
+            pixels: Arc::new(pixels),
             palette,
-            mask: Vec::new(),
+            mask: Arc::default(),
             opacity: u8::MAX,
             anchor: None,
         },
@@ -374,9 +375,9 @@ fn decode_bitmap(raw: &[u8], base: &Palette) -> Result<Sprite> {
     let has_mask = r.byte()? != 0;
     let palette = if bits <= 8 {
         ensure!(count <= 256, "oversized palette");
-        let mut palette = Box::new(*base);
+        let mut palette = *base;
         read_palette(r.take(count * 4)?, &mut palette);
-        Some(palette)
+        Some(Arc::new(palette))
     } else {
         None
     };
@@ -397,9 +398,9 @@ fn decode_bitmap(raw: &[u8], base: &Palette) -> Result<Sprite> {
         stride,
         key,
         Frame {
-            pixels,
+            pixels: Arc::new(pixels),
             palette,
-            mask,
+            mask: Arc::new(mask),
             opacity,
             anchor: None,
         },
@@ -457,9 +458,9 @@ fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
     let mut track = Flx::open(raw)?;
     let area = track.width * track.height;
     let mut image = Frame {
-        pixels: vec![0; area],
-        palette: Some(Box::new(*base)),
-        mask: Vec::new(),
+        pixels: Arc::new(vec![0; area]),
+        palette: Some(Arc::new(*base)),
+        mask: Arc::default(),
         opacity: 255,
         anchor: None,
     };
@@ -467,21 +468,25 @@ fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
     for _ in 0..track.count {
         track.next(|opcode, mut data| {
             match opcode {
-                0 | 4 => runs(data, &mut image.pixels, opcode == 4)?,
-                8 => image
-                    .pixels
+                0 | 4 => runs(
+                    data,
+                    Arc::make_mut(&mut image.pixels).as_mut_slice(),
+                    opcode == 4,
+                )?,
+                8 => Arc::make_mut(&mut image.pixels)
                     .get_mut(..data.0.len())
                     .context("FLX copy outside image")?
                     .copy_from_slice(data.0),
-                9 => palette_ranges(data, image.palette.as_mut().unwrap())?,
+                9 => palette_ranges(data, Arc::make_mut(image.palette.as_mut().unwrap()))?,
                 11 if !data.0.is_empty() => {
                     data.byte()?;
                     image.anchor = Some(point(&mut data)?);
                 }
                 13 => image.opacity = data.byte()?,
                 14 | 15 => {
-                    image.mask.resize(area, 0);
-                    runs(data, &mut image.mask, opcode == 15)?;
+                    let mask = Arc::make_mut(&mut image.mask);
+                    mask.resize(area, 0);
+                    runs(data, mask, opcode == 15)?;
                 }
                 _ => {}
             }
@@ -498,6 +503,46 @@ fn decode_flx(raw: &[u8], base: &Palette) -> Result<Sprite> {
         duration: track.duration,
         color_key: track.key,
     })
+}
+
+#[test]
+fn flx_frames_share_unmodified_planes_without_overwriting_prior_frames() -> Result<()> {
+    let mut frames = Vec::new();
+    let mut chunk = |opcode, payload: &[u8]| {
+        frames.extend((10 + payload.len() as u32).to_le_bytes());
+        frames.push(1);
+        frames.extend((5 + payload.len() as u32).to_le_bytes());
+        frames.push(opcode);
+        frames.extend_from_slice(payload);
+    };
+    chunk(8, &[1, 2, 3]);
+    chunk(14, &[2, 255]);
+    chunk(9, &[1, 0, 0, 0, 255]);
+    chunk(13, &[180]);
+    let mut bytes = Vec::new();
+    for field in [36 + frames.len() as u32, 13, 0, u32::MAX, 3, 1, 3, 400, 4] {
+        bytes.extend(field.to_le_bytes());
+    }
+    bytes.extend(frames);
+    let sprite = decode_flx(&bytes, &[[0; 3]; 256])?;
+    let frames = &sprite.frames;
+    assert!(Arc::ptr_eq(&frames[0].pixels, &frames[3].pixels));
+    assert!(frames[0].mask.is_empty());
+    assert_eq!(frames[1].mask.as_slice(), [255; 3]);
+    assert!(Arc::ptr_eq(&frames[1].mask, &frames[3].mask));
+    assert_eq!(frames[1].palette.as_ref().unwrap()[1], [0, 0, 0]);
+    assert_eq!(frames[2].palette.as_ref().unwrap()[1], [255, 0, 0]);
+    for (index, expected) in [
+        (1, [0, 0, 0, 255]),
+        (2, [255, 0, 0, 255]),
+        (3, [255, 0, 0, 180]),
+    ] {
+        assert_eq!(
+            sprite.rgba(index, SpriteOptions::default(), None)?[..4],
+            expected
+        );
+    }
+    Ok(())
 }
 
 #[test]
@@ -519,8 +564,8 @@ fn flx_copy_overwrites_only_the_supplied_pixels() -> Result<()> {
         decode_flx(&bytes, &[[0; 3]; 256])
     };
     let sprite = decode(&[7])?;
-    assert_eq!(sprite.frames[0].pixels, [1, 2, 3]);
-    assert_eq!(sprite.frames[1].pixels, [7, 2, 3]);
+    assert_eq!(sprite.frames[0].pixels.as_slice(), [1, 2, 3]);
+    assert_eq!(sprite.frames[1].pixels.as_slice(), [7, 2, 3]);
     assert!(decode(&[7, 8, 9, 10]).is_err());
     Ok(())
 }

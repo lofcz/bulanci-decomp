@@ -13,6 +13,17 @@ const catalog = {
     }
 }
 
+test('oversized maps never reach a reader or the cached picker', async () => {
+    const limited = { ...catalog, max_file_size: () => 10 }
+    let reads = 0
+    const large = { ...file('large.eap', 2), size: 11, arrayBuffer() { reads++; return [2] } }
+    const previous = new Map([[JSON.stringify([large.name, large.size, large.lastModified]), '2']])
+    const entries = await indexMaps(limited, [large, file('ok.eap', 1)], previous, null, () => {})
+    assert.deepEqual(entries.map(([, value]) => value), ['1'])
+    await assert.rejects(indexMaps(limited, [large], previous, 'large.eap', () => {}), /Archive too large/)
+    assert.equal(reads, 0)
+})
+
 test('one broken pack does not hide the rest of the map list', async () => {
     const files = [file('A.eap', 1), file('B.eap', 0), file('C.eap', 3)]
     const entries = await indexMaps(catalog, files, new Map(), null, () => {})

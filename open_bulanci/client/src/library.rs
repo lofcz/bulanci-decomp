@@ -14,11 +14,17 @@ use bulanci_core::lockstep::MatchConfig;
 use std::collections::BTreeMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const CZECH: i32 = 1;
 
 pub fn describe_map(bytes: &[u8]) -> Result<LevelDescriptor> {
     let (archive, _) = Archive::parse(bytes)?;
+    archive.describe_level(CZECH)
+}
+
+pub fn describe_shared_map(bytes: &Arc<Vec<u8>>) -> Result<LevelDescriptor> {
+    let (archive, _) = Archive::parse_shared(bytes)?;
     archive.describe_level(CZECH)
 }
 

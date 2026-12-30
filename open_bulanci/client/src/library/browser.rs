@@ -6,6 +6,7 @@ use js_sys::Uint8Array;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::File;
 
@@ -14,8 +15,8 @@ enum CurrentMap {
     #[default]
     Empty,
     Reading,
-    Loaded(u32, Result<Vec<u8>, String>),
-    Changed(u32, Option<LevelDescriptor>, Vec<u8>),
+    Loaded(u32, Result<Arc<Vec<u8>>, String>),
+    Changed(u32, Option<LevelDescriptor>, Arc<Vec<u8>>),
 }
 
 fn update_index(file: &File, level: Option<&LevelDescriptor>) {
@@ -78,11 +79,11 @@ impl Maps {
         spawn_local(async move {
             let bytes = JsFuture::from(file.array_buffer())
                 .await
-                .map(|buffer| Uint8Array::new(&buffer).to_vec())
+                .map(|buffer| Arc::new(Uint8Array::new(&buffer).to_vec()))
                 .map_err(|error| format!("Could not read {}: {error:?}", file.name()));
             let loaded = match bytes {
                 Ok(bytes) if bulanci_core::eap::map_key(&bytes) != key => {
-                    let level = super::describe_map(&bytes).ok();
+                    let level = super::describe_shared_map(&bytes).ok();
                     update_index(&file, level.as_ref());
                     CurrentMap::Changed(key, level, bytes)
                 }
@@ -101,7 +102,7 @@ impl Maps {
             .context("Select the community map with the game files")?;
         match &*self.current.borrow() {
             CurrentMap::Loaded(id, Ok(bytes)) if *id == key => {
-                RetailAssets::from_bytes(bytes).with_context(|| format!("loading {}", file.name()))
+                RetailAssets::from_shared(bytes).with_context(|| format!("loading {}", file.name()))
             }
             _ => bail!("{} has not finished loading", file.name()),
         }

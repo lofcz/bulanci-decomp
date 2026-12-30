@@ -72,6 +72,10 @@ impl MapCatalog {
         Self::default()
     }
 
+    pub fn max_file_size(&self) -> usize {
+        bulanci_core::eap::MAX_ARCHIVE
+    }
+
     pub fn restore(&mut self, file: web_sys::File, entry: &str) -> bool {
         use bulanci_core::levels::LevelDescriptor;
         let Ok(level) = serde_json::from_str::<LevelDescriptor>(entry) else {
@@ -87,9 +91,9 @@ impl MapCatalog {
     pub fn add(
         &mut self,
         file: web_sys::File,
-        bytes: &[u8],
+        bytes: Vec<u8>,
     ) -> Result<String, wasm_bindgen::JsValue> {
-        let level = bulanci_client::library::describe_map(bytes)
+        let level = bulanci_client::library::describe_shared_map(&std::sync::Arc::new(bytes))
             .map_err(|error| format!("{}: {error:#}", file.name()))?;
         let entry = serde_json::to_string(&level).map_err(|error| error.to_string())?;
         self.0.push((file, level));
@@ -113,7 +117,7 @@ pub fn start_game(
     }
     let random = js_sys::Math::random() * (u64::MAX as f64);
     fastrand::seed(random as u64);
-    options.files.executable = executable;
+    options.files.executable = std::sync::Arc::new(executable);
     options.files.maps = maps.0;
     options.files.replay = replay;
     options.files.previous_match = previous_match;

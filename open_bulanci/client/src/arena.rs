@@ -15,6 +15,7 @@ use std::cell::{OnceCell, RefCell};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::path::Path;
+use std::sync::Arc;
 
 pub use cursor::Cursor;
 pub use hud::Hud;
@@ -145,12 +146,22 @@ impl RetailAssets {
 
     pub fn load(path: &Path) -> Result<Self> {
         let path = Self::game_file(path);
-        let image = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-        Self::from_bytes(&image).with_context(|| format!("loading {}", path.display()))
+        let image = bulanci_core::eap::read_pack(&path)
+            .with_context(|| format!("reading {}", path.display()))?;
+        Self::from_shared(&image).with_context(|| format!("loading {}", path.display()))
     }
 
     pub fn from_bytes(image: &[u8]) -> Result<Self> {
         let (archive, executable) = Archive::parse(image)?;
+        Self::from_archive(archive, executable)
+    }
+
+    pub(crate) fn from_shared(image: &Arc<Vec<u8>>) -> Result<Self> {
+        let (archive, executable) = Archive::parse_shared(image)?;
+        Self::from_archive(archive, executable)
+    }
+
+    fn from_archive(archive: Archive, executable: &[u8]) -> Result<Self> {
         let palette = sprite::player_palette(&archive, executable)?;
         let sprites = archive.ids().map(|id| (id, OnceCell::new())).collect();
         Ok(Self {

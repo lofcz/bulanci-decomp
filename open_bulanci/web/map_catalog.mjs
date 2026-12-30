@@ -26,7 +26,7 @@ function readMap(worker, file, module) {
 }
 
 async function scanMaps(jobs, compiled, progress) {
-    const pending = jobs.filter(job => typeof job.entry !== 'string')
+    const pending = jobs.filter(job => !job.error && typeof job.entry !== 'string')
     if (!compiled || !globalThis.Worker || pending.length < 2) return 0
     const largest = pending.reduce((size, job) => Math.max(size, job.file.size), 1)
     const cores = Math.max(1, (navigator.hardwareConcurrency || 2) - 1)
@@ -58,6 +58,7 @@ async function scanMaps(jobs, compiled, progress) {
 }
 
 export async function indexMaps(catalog, files, previous, requested, progress, compiled) {
+    const maxFileSize = catalog.max_file_size?.() ?? Infinity
     const counts = new Map()
     const stamps = files.map(file => {
         const stamp = fileStamp(file)
@@ -68,6 +69,7 @@ export async function indexMaps(catalog, files, previous, requested, progress, c
         const stamp = stamps[index]
         const unique = counts.get(stamp) === 1
         const explicit = requested?.toLowerCase() === file.name.toLowerCase()
+        if (file.size > maxFileSize) return { file, explicit, error:'Archive too large' }
         const entry = unique && !explicit ? previous.get(stamp) : null
         return { file, stamp, unique, explicit, entry }
     })

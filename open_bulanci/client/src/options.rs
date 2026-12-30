@@ -72,7 +72,7 @@ pub struct Options {
 #[cfg(target_arch = "wasm32")]
 #[derive(Debug, Default)]
 pub struct BrowserFiles {
-    pub executable: Vec<u8>,
+    pub executable: std::sync::Arc<Vec<u8>>,
     pub maps: Vec<(web_sys::File, LevelDescriptor)>,
     pub replay: Vec<u8>,
     pub previous_match: Option<Vec<u8>>,

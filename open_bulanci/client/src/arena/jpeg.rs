@@ -181,7 +181,7 @@ impl Component {
             .as_ref()
             .context("missing JPEG quantization table")?;
         self.samples = vec![0; self.blocks.len() * 64];
-        for (index, coefficients) in self.blocks.drain(..).enumerate() {
+        for (index, coefficients) in std::mem::take(&mut self.blocks).into_iter().enumerate() {
             let x = index % (self.stride / 8);
             let y = index / (self.stride / 8);
             let mut block = [0; 64];
@@ -443,10 +443,12 @@ pub(super) fn decode(bytes: &[u8]) -> Result<image::RgbImage> {
             }
             0xdd => interval = word(&mut segment)?,
             0xda => {
-                let frame = frame.as_mut().context("missing JPEG frame")?;
                 if segment.0.last().is_some_and(|&n| n != 0) {
+                    ensure!(frame.is_some(), "missing JPEG frame");
+                    drop(frame);
                     return Ok(image::load_from_memory(bytes)?.into_rgb8());
                 }
+                let frame = frame.as_mut().context("missing JPEG frame")?;
                 frame.scan(&mut input, segment, &tables, interval)?;
             }
             0xe0..=0xef | 0xfe => {}

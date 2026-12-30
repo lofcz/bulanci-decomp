@@ -12,6 +12,14 @@ pub fn is_image(class: u32) -> bool {
     matches!(class, FLX | BITMAP | FONT | JPEG | BMP)
 }
 
+pub(super) fn header_size(class: u32) -> Option<usize> {
+    match class {
+        BITMAP | FONT => Some(8),
+        BMP => Some(14 + 12),
+        _ => None,
+    }
+}
+
 pub fn dimensions(reader: &mut Reader<'_>) -> Result<(usize, usize)> {
     let width = reader.dword()? as usize;
     let height = reader.dword()? as usize;
@@ -43,7 +51,10 @@ impl<'a> Flx<'a> {
         let duration = header.dword()?;
         let count = header.dword()? as usize;
         ensure!(
-            count > 0 && count <= 65536 && width * height <= 64 * 1024 * 1024 / count,
+            count > 0
+                && count <= 65536
+                && count <= (size - 36) / 5
+                && width * height <= 64 * 1024 * 1024 / count,
             "invalid FLX frame count"
         );
         Ok(Self {
@@ -157,7 +168,9 @@ pub(super) fn metadata(class: u32, raw: &[u8]) -> Result<Option<LevelAsset>> {
         _ => return Ok(None),
     };
     ensure!(
-        (1..=32768).contains(&width) && (1..=32768).contains(&height),
+        (1..=32768).contains(&width)
+            && (1..=32768).contains(&height)
+            && width * height <= 16_777_216,
         "invalid image dimensions"
     );
     Ok(Some(LevelAsset {
@@ -165,4 +178,30 @@ pub(super) fn metadata(class: u32, raw: &[u8]) -> Result<Option<LevelAsset>> {
         height: height as i32,
         frames,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_flx_frame_headers_are_rejected_before_decode() {
+        let data: Vec<_> = [36u32, 0, 0, 0, 4096, 4096, 3, 400, 4]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        assert!(Flx::open(&data).is_err());
+    }
+
+    #[test]
+    fn image_metadata_obeys_the_decoded_pixel_limit() {
+        let mut bmp = b"BM".to_vec();
+        bmp.extend([0; 12]);
+        bmp.extend(40u32.to_le_bytes());
+        bmp.extend(8192u32.to_le_bytes());
+        bmp.extend(8192u32.to_le_bytes());
+        assert!(metadata(BMP, &bmp).is_err());
+        let jpeg = [0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, 32, 0, 32, 0];
+        assert!(metadata(JPEG, &jpeg).is_err());
+    }
 }
