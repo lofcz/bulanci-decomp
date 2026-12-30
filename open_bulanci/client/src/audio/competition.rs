@@ -1,3 +1,8 @@
+mod response;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod material_tests;
+
 use super::{
     output::Voice,
     scene::{Effect, MenuCue, Sample, DEFAULT_BANK, EFFECTS_BANK},
@@ -6,6 +11,7 @@ use super::{
 use crate::arena::RetailAssets;
 use bulanci_core::arena::{
     combat::{aim_at, HEIGHT},
+    map::Material,
     net::{Sound, SoundKind, SNAPSHOT_INTERVAL},
     rules::{ObjectiveEvent, BOMB_TIMER, RADIO_LIFETIME},
     steps::{Step, Surface},
@@ -24,6 +30,7 @@ const BEEP_RANGE: i32 = 896;
 #[derive(Default)]
 pub(super) struct ArenaAudio {
     last: Option<(u64, Mode, u8, u32)>,
+    track: Option<u32>,
     voices: Vec<(Voice, Cue)>,
     pending: Vec<Cue>,
     scratch: Vec<u8>,
@@ -32,6 +39,9 @@ pub(super) struct ArenaAudio {
 impl AudioManager {
     pub(crate) fn stop_arena(&self) {
         let mut audio = self.competition.borrow_mut();
+        if audio.track.take().is_some() {
+            self.output.stop_music();
+        }
         audio.last = None;
         audio.voices.clear();
         audio.pending.clear();
@@ -50,6 +60,15 @@ impl AudioManager {
         let previous = audio
             .last
             .replace((frame.seed, frame.mode, frame.map, frame.tick));
+        let track = frame.map().interactions.music;
+        if track != audio.track {
+            audio.track = track;
+            if let Some(bytes) = track.and_then(|id| super::samples::music(assets, id)) {
+                self.play_bg_music_at_percent(bytes, 100);
+            } else {
+                self.output.stop_music();
+            }
+        }
         if !self.effects_active() || self.match_paused.get() {
             audio.voices.clear();
             return;
@@ -200,6 +219,7 @@ fn effect(index: Effect) -> Cue {
 struct Cue {
     clip: Clip,
     texture: Option<(Clip, f32)>,
+    response: response::Response,
     pitch: u32,
     max_ms: u32,
     gain: f32,
@@ -214,6 +234,7 @@ impl Cue {
         Self {
             clip,
             texture: None,
+            response: response::Response::default(),
             pitch: 100,
             max_ms: 1600,
             gain: 0.6,
@@ -245,7 +266,11 @@ impl Cue {
     }
 
     fn same_sound(self, other: Self) -> bool {
-        self.clip == other.clip && self.texture == other.texture && self.pitch == other.pitch
+        self.clip == other.clip
+            && self.texture == other.texture
+            && self.pitch == other.pitch
+            && self.response == other.response
+            && self.high_pass == other.high_pass
     }
 
     fn pan(mut self, right: f32, volume: f32) -> Self {
@@ -261,28 +286,20 @@ impl Cue {
         output: &'a mut Vec<u8>,
     ) -> Pcm<'a> {
         let rate = (pcm.rate * self.pitch / 100).clamp(8000, 192000);
-        let frames = pcm.frames().min((rate * self.max_ms / 1000) as usize);
+        let layer = texture.map(|track| self.response.mix(track, rate));
+        let duration = pcm
+            .frames()
+            .max(layer.as_ref().map_or(0, response::Layer::len));
+        let frames = duration.min((rate * self.max_ms / 1000) as usize);
         let fade = (rate / 80) as usize;
         output.clear();
         output.reserve(frames * 2);
         let mut bass = 0.;
         let mut low = 0.;
-        let mut layer = texture.map(|(sound, gain)| {
-            (
-                sound.samples.chunks_exact(usize::from(sound.channels) * 2),
-                gain,
-            )
-        });
-        let channels = pcm.samples.chunks_exact(usize::from(pcm.channels) * 2);
-        for (i, data) in channels.take(frames).enumerate() {
-            let mut value = f32::from(i16::from_le_bytes([data[0], data[1]]));
-            if pcm.channels == 2 {
-                value = (value + f32::from(i16::from_le_bytes([data[2], data[3]]))) * 0.5;
-            }
-            if let Some((track, gain)) = &mut layer {
-                if let Some(data) = track.next() {
-                    value += f32::from(i16::from_le_bytes([data[0], data[1]])) * *gain;
-                }
+        for i in 0..frames {
+            let mut value = response::at(pcm, i);
+            if let Some(track) = &layer {
+                value += track.sample(i);
             }
             if self.high_pass {
                 bass += (value - bass) * 0.38;
@@ -294,7 +311,13 @@ impl Cue {
             }
             let remaining = frames - i - 1;
             let ramp = remaining.min(fade) as f32 / fade as f32;
-            let sample = (value * self.gain * ramp) as i16;
+            let level = value * self.gain * ramp;
+            let crest = level.abs() - 26_000.;
+            let sample = if crest > 0. {
+                level.signum() * (26_000. + 6_700. * crest / (6_700. + crest))
+            } else {
+                level
+            } as i16;
             output.extend_from_slice(&sample.to_le_bytes());
         }
         Pcm {
@@ -345,23 +368,83 @@ fn footstep(step: Step) -> Cue {
     cue
 }
 
+fn debris(material: Material) -> Cue {
+    use Material::*;
+    match material {
+        Glass => sample(Sample::Reload)
+            .tune(182, 365)
+            .bright()
+            .texture(sample(Sample::PistolEmpty), 0.62, 16, 167)
+            .scatter(57, 134),
+        Steel => sample(Sample::Reload)
+            .tune(88, 440)
+            .texture(effect(Effect::MachineGunEnd), 0.36, 4, 102)
+            .scatter(26, 74),
+        Tile => sample(Sample::ShotgunPickup)
+            .tune(137, 280)
+            .bright()
+            .texture(sample(Sample::Reload), 0.47, 11, 144)
+            .scatter(51, 101),
+        Stone => {
+            sample(Sample::Death)
+                .tune(68, 238)
+                .texture(effect(Effect::Explosion), 0.31, 2, 103)
+        }
+        Brick => effect(Effect::MachineGunEnd)
+            .tune(81, 360)
+            .texture(sample(Sample::ShotgunPickup), 0.52, 4, 83)
+            .scatter(37, 103),
+        Timber => sample(Sample::ShotgunPickup)
+            .tune(72, 320)
+            .texture(sample(Sample::ShotgunDeath), 0.43, 7, 96)
+            .scatter(41, 118),
+        Canvas => sample(Sample::ShotgunDeath).tune(139, 176).bright(),
+        Carpet => sample(Sample::Death).tune(77, 185),
+        Grass => sample(Sample::Teleport).tune(156, 162).bright(),
+        Sand => effect(Effect::RocketFire).tune(108, 205).bright(),
+    }
+}
+
 fn combat_cue(kind: SoundKind) -> Cue {
     use Weapon::*;
     match kind {
-        SoundKind::Shot(Pistol) => sample(Sample::PistolFire),
-        SoundKind::Shot(Shotgun) => sample(Sample::ShotgunFire),
-        SoundKind::Shot(MachineGun) => effect(Effect::MachineGunFire),
-        SoundKind::Shot(Rocket) => effect(Effect::RocketFire),
+        SoundKind::Shot(Pistol) => {
+            sample(Sample::PistolFire).texture(sample(Sample::PistolEmpty), 0.15, 68, 109)
+        }
+        SoundKind::Shot(Shotgun) => {
+            sample(Sample::ShotgunFire).texture(sample(Sample::ShotgunPickup), 0.32, 164, 87)
+        }
+        SoundKind::Shot(MachineGun) => {
+            effect(Effect::MachineGunFire).texture(sample(Sample::PistolEmpty), 0.14, 42, 137)
+        }
+        SoundKind::Shot(Rocket) => {
+            effect(Effect::RocketFire).texture(sample(Sample::ShotgunFire), 0.27, 0, 68)
+        }
         SoundKind::Shot(Mine) => effect(Effect::MinePickup),
         SoundKind::Shot(Detonator) => sample(Sample::PistolEmpty),
-        SoundKind::Shot(Sniper) => sample(Sample::ShotgunFire).tune(72, 1400),
-        SoundKind::Shot(Flash | Smoke | Explosive) => effect(Effect::RocketPickup).tune(112, 160),
+        SoundKind::Shot(Sniper) => sample(Sample::ShotgunFire).tune(72, 1400).texture(
+            effect(Effect::Explosion),
+            0.33,
+            5,
+            95,
+        ),
+        SoundKind::Shot(Flash) => effect(Effect::RocketPickup).tune(133, 129).bright(),
+        SoundKind::Shot(Smoke) => effect(Effect::RocketPickup).tune(103, 172),
+        SoundKind::Shot(Explosive) => effect(Effect::RocketPickup).tune(90, 187),
         SoundKind::Blast(Flash) => sample(Sample::PistolFire).tune(138, 150).bright(),
         SoundKind::Blast(Smoke) => effect(Effect::RocketFire).tune(83, 1500).bright(),
-        SoundKind::Blast(Explosive) => effect(Effect::Explosion).tune(87, 1300),
+        SoundKind::Blast(Explosive) => effect(Effect::Explosion)
+            .tune(87, 1300)
+            .texture(sample(Sample::ShotgunDeath), 0.28, 24, 80)
+            .scatter(109, 196),
         SoundKind::Blast(_) => effect(Effect::Explosion),
-        SoundKind::Dash => sample(Sample::Teleport).tune(75, 120),
+        SoundKind::Dash => {
+            sample(Sample::Teleport)
+                .tune(75, 165)
+                .texture(sample(Sample::Death), 0.29, 5, 84)
+        }
         SoundKind::Light => sample(Sample::Reload).tune(171, 230).bright(),
+        SoundKind::Break(material) => debris(material),
         SoundKind::Step => footstep(Step {
             surface: Surface::Fabric,
             right: false,
@@ -388,7 +471,7 @@ impl Listener<'_> {
     }
 
     fn spatial(&self, mut cue: Cue, pos: Point, range: i32) -> Option<Cue> {
-        let path = self.frame.map().acoustics(self.ear, pos, range)?;
+        let path = self.frame.terrain().acoustics(self.ear, pos, range)?;
         let distance = path.distance as f32;
         let right = self.direction(pos, distance);
         let fraction = distance / path.range as f32;
@@ -449,15 +532,34 @@ impl Listener<'_> {
             Event::Shot { weapon, from, .. } => (SoundKind::Shot(weapon), from),
             Event::Blast { weapon, pos } => (SoundKind::Blast(weapon), pos),
             Event::Impact(hit) => {
-                if !hit.broken {
+                let kind = SoundKind::Break(hit.material);
+                if hit.broken {
+                    return self.spatial(combat_cue(kind), hit.pos, kind.range());
+                }
+                if hit.energy == 0 {
                     return None;
                 }
-                (SoundKind::Light, hit.pos)
+                let mut cue = debris(hit.material);
+                let energy = (f32::from(hit.energy) / 120.).min(1.).sqrt();
+                cue.max_ms = (62. + 70. * energy) as u32;
+                cue.pitch = cue.pitch * 117 / 100;
+                cue.gain *= 0.21 + energy * 0.39;
+                return self.spatial(cue, hit.pos + hit.normal, kind.range() / 2);
             }
             Event::Dash { player } => (SoundKind::Dash, self.actor(player)?),
             Event::Step { player, step } => {
                 let actor = self.frame.player(player).filter(|p| p.visible)?;
-                return self.spatial(footstep(step), Step::origin(actor), step.range());
+                let mut cue = footstep(step);
+                if actor.motion.landing(self.frame.tick) {
+                    if cue.texture.is_none() {
+                        cue = cue.texture(sample(Sample::ShotgunDeath), 0.28, 7, 82);
+                    }
+                    cue = cue
+                        .tune(cue.pitch * 83 / 100, cue.max_ms + 90)
+                        .scatter(32, 71);
+                    cue.gain *= 1.32;
+                }
+                return self.spatial(cue, Step::origin(actor), step.range());
             }
             Event::Light { index } => (
                 SoundKind::Light,

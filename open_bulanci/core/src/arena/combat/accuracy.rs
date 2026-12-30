@@ -42,6 +42,10 @@ impl super::Motion {
         self.airborne
     }
 
+    pub fn landing(self, tick: u32) -> bool {
+        tick < self.landing
+    }
+
     pub fn last_shot(self, weapon: Weapon) -> Option<u32> {
         (self.fired > 0 && self.last_weapon == weapon).then_some(self.fired)
     }
