@@ -38,6 +38,11 @@ struct Request {
     started: Instant,
 }
 
+struct Kicked {
+    session: Token,
+    nonce: Token,
+}
+
 struct Participant {
     session: Session,
     nonce: Token,
@@ -70,7 +75,7 @@ pub struct Host {
     local: Option<u8>,
     clients: BTreeMap<Endpoint, Participant>,
     pending: HashMap<Endpoint, Request>,
-    kicked: HashMap<Endpoint, Token>,
+    kicked: HashMap<Endpoint, Kicked>,
     spectators: usize,
     sent: u64,
     lost: u64,
@@ -198,7 +203,13 @@ impl Host {
         if let Some(participant) = self.clients.remove(&addr) {
             if let Some(seat) = participant.seat {
                 if self.frame().player(seat).is_some_and(|p| p.kicked) {
-                    self.kicked.insert(addr, participant.nonce);
+                    self.kicked.insert(
+                        addr,
+                        Kicked {
+                            session: participant.session.id,
+                            nonce: participant.nonce,
+                        },
+                    );
                     self.reject(addr, participant.nonce, Refusal::Kicked)?;
                 } else {
                     self.game.assign(Pilot::bot(seat))?;
@@ -391,7 +402,11 @@ impl Host {
                 if build != WIRE_ID {
                     return self.reject(addr, nonce, Refusal::Version);
                 }
-                if self.kicked.contains_key(&addr) || self.kicked.values().any(|key| key == &nonce)
+                if self.kicked.contains_key(&addr)
+                    || self
+                        .kicked
+                        .values()
+                        .any(|k| k.session == nonce || k.nonce == nonce)
                 {
                     return self.reject(addr, nonce, Refusal::Kicked);
                 }
@@ -420,8 +435,8 @@ impl Host {
                 }
             }
             Packet::Input { .. } => {
-                if let Some(&nonce) = self.kicked.get(&addr) {
-                    self.reject(addr, nonce, Refusal::Kicked)?;
+                if let Some(kicked) = self.kicked.get(&addr) {
+                    self.reject(addr, kicked.nonce, Refusal::Kicked)?;
                 }
             }
             _ => {}

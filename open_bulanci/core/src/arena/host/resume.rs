@@ -10,6 +10,15 @@ impl Host {
             .find_map(|(&addr, c)| (c.session.id == session).then_some(addr))
     }
 
+    fn reject_removed(&self, addr: Endpoint, nonce: Token, session: Token) -> Result<()> {
+        let reason = if self.kicked.values().any(|k| k.session == session) {
+            Refusal::Kicked
+        } else {
+            Refusal::Expired
+        };
+        self.reject(addr, nonce, reason)
+    }
+
     pub(super) fn resume(
         &mut self,
         addr: Endpoint,
@@ -19,7 +28,7 @@ impl Host {
         now: Instant,
     ) -> Result<()> {
         let Some(owner) = self.owner(session) else {
-            return self.reject(addr, nonce, Refusal::Expired);
+            return self.reject_removed(addr, nonce, session);
         };
         let c = &self.clients[&owner];
         if nonce == session || !c.session.requested(nonce, tag) {
@@ -69,7 +78,7 @@ impl Host {
             return Ok(());
         };
         let Some(owner) = self.owner(session) else {
-            return self.reject(addr, nonce, Refusal::Expired);
+            return self.reject_removed(addr, nonce, session);
         };
         if (addr != owner && self.clients.contains_key(&addr))
             || self.kicked.contains_key(&addr)

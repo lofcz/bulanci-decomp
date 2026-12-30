@@ -160,6 +160,17 @@ fn reconnect_preserves_the_electorate_and_rebuilds_scoped_state_after_timeout() 
         host.step(Command::default())?;
     }
     let old_world = first.receive()?;
+    let grenade = link.command(
+        host.frame().tick + 1,
+        Command {
+            fire: true,
+            aim: host.frame().players[1].pos,
+            weapon: Some(crate::arena::Weapon::Explosive),
+            ..Default::default()
+        },
+    )?;
+    first.send(&mut host, &grenade, now)?;
+    host.step(Command::default())?;
     let late = now + SESSION_TIMEOUT;
     host.poll_at(late)?;
     assert_eq!(host.active(), 1);
@@ -187,6 +198,8 @@ fn reconnect_preserves_the_electorate_and_rebuilds_scoped_state_after_timeout() 
     })?;
     let before = host.frame().clone();
     assert!(before.objectives.vote.unwrap().eligible(1));
+    assert_ne!(before.players[1].score, 0);
+    assert_eq!(before.players[1].deaths, 1);
     let next = Path::open(&host)?;
     link.reconnect([4; 16])?;
     next.join(&mut host, &mut link, late)?;
@@ -253,5 +266,47 @@ fn reconnect_expires_unanswered_challenges_and_releases_abandoned_seats() -> Res
     first.send(&mut host, &expired, end)?;
     assert_eq!(host.frame().players[1].name, "Charlie");
     assert_eq!(host.active(), 2);
+    Ok(())
+}
+
+#[test]
+fn reconnect_cannot_overturn_a_kick_after_the_challenge() -> Result<()> {
+    let now = Instant::now();
+    let mut settings = Settings::new(Mode::Lives);
+    settings.seats = 3;
+    let mut host = Host::bind(LOCAL, settings, Some("Alpha"), true)?;
+    let voter = Path::open(&host)?;
+    let mut voter_link = Link::new([1; 16], "Bravo", false);
+    voter.join(&mut host, &mut voter_link, now)?;
+    let old = Path::open(&host)?;
+    let mut target = Link::new([2; 16], "Charlie", false);
+    old.join(&mut host, &mut target, now)?;
+    host.step(Command {
+        vote: VoteCommand::Kick(2),
+        ..Command::default()
+    })?;
+    assert!(host.frame().objectives.vote.unwrap().eligible(2));
+    let next = Path::open(&host)?;
+    next.send(&mut host, &target.reconnect([3; 16])?, now)?;
+    assert_eq!(target.receive(&next.receive()?)?, Update::Challenge);
+    let approve = voter_link.command(
+        2,
+        Command {
+            vote: VoteCommand::Yes,
+            ..Command::default()
+        },
+    )?;
+    voter.send(&mut host, &approve, now)?;
+    host.step(Command::default())?;
+    assert!(host.frame().players[2].kicked);
+    next.send(&mut host, &target.join()?, now)?;
+    assert_eq!(
+        target.receive(&next.receive()?)?,
+        Update::Rejected(Refusal::Kicked)
+    );
+    assert_eq!(host.active(), 2);
+    assert_eq!(host.connections(), 1);
+    assert!(!host.frame().players[2].connected);
+    assert_eq!(&host.finish()?.unwrap().verify()?, host.frame());
     Ok(())
 }
