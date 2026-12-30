@@ -1,4 +1,4 @@
-use super::HZ;
+use super::{HZ, SNAPSHOT_INTERVAL};
 use bulanci_core::transport::DATAGRAM_LIMIT;
 use std::time::Duration;
 
@@ -20,13 +20,15 @@ impl Samples {
         }
         self.0.sort_unstable();
         let n = self.0.len();
-        let q = |p: usize| self.0[(n * p).div_ceil(100) - 1];
+        let mean = self.0.iter().map(|&v| u64::from(v)).sum::<u64>() as f64 / n as f64;
+        let q = |p: usize| self.0[(n * p).div_ceil(1000) - 1];
         println!(
-            "{name:28} n {n:7} p50 {:6} p95 {:6} p99 {:6} max {:6}",
-            q(50),
-            q(95),
-            q(99),
-            q(100)
+            "{name:28} n {n:7} mean {mean:8.1} p50 {:6} p95 {:6} p99 {:6} p99.9 {:6} max {:6}",
+            q(500),
+            q(950),
+            q(990),
+            q(999),
+            q(1000)
         );
     }
 }
@@ -50,7 +52,8 @@ impl Traffic {
         self.sizes.report(&format!("{name} packet bytes"));
         let packets = self.sizes.0.len() as u64;
         let ip = self.bytes + packets * 28;
-        println!("{name} {} bytes, {} lost, {} reordered, {:.2} KiB/s per client, {:.2} Mbit/s incl. IPv4 + UDP", self.bytes,self.dropped,self.reordered,self.bytes as f64 / client_seconds / 1024.,ip as f64 * 8. / seconds / 1e6);
+        println!("{name} {} bytes, {} injected losses, {} reordered, {:.0} packets/s, {:.2} KiB/s per client, {:.2} Mbit/s incl. IPv4 + UDP",
+            self.bytes, self.dropped, self.reordered, packets as f64 / seconds, self.bytes as f64 / client_seconds / 1024., ip as f64 * 8. / seconds / 1e6);
     }
 }
 
@@ -60,6 +63,8 @@ pub struct Report {
     pub down: Traffic,
     pub client_ticks: u64,
     pub frames: u64,
+    pub datagrams: u64,
+    pub schedule: Samples,
     pub skipped: u64,
     pub clients: Samples,
     pub published: Samples,
@@ -88,15 +93,19 @@ pub struct Report {
 }
 
 impl Report {
-    pub fn print(&mut self, ticks: u32) {
+    pub fn print(&mut self, ticks: u32, wall: Duration) {
         let seconds = f64::from(ticks) / f64::from(HZ);
         let online = self.client_ticks as f64 / f64::from(HZ);
         let over = self.host.0.iter().filter(|&&t| t > 1_000_000 / HZ).count();
-        let bandwidth = |bytes: u64, count: u64| bytes as f64 * 20. / count.max(1) as f64 / 1024.;
+        let frequency = f64::from(HZ) / f64::from(SNAPSHOT_INTERVAL);
+        let bandwidth =
+            |bytes: u64, count: u64| bytes as f64 * frequency / count.max(1) as f64 / 1024.;
+        println!("{ticks} ticks, {seconds:.3} s game time in {:.3} s wall time excluding lobby, {:.1} ticks/s",
+            wall.as_secs_f64(), f64::from(ticks) / wall.as_secs_f64());
         println!("{} ticks with all seats and observer, {} controls, {} shots and {} hits, {over} host ticks over budget",self.full,self.spoke.count_ones(),self.shots,self.hits);
         println!(
-            "{} snapshots, {} skipped, {} cues, {} replicated actors checked",
-            self.frames, self.skipped, self.sounds, self.actor_checks
+            "{} world datagrams, {} snapshots, {} skipped, {} cues, {} replicated actors checked",
+            self.datagrams, self.frames, self.skipped, self.sounds, self.actor_checks
         );
         println!(
             "{} live frames ({:.2} KiB/s), {} delayed ({:.2} KiB/s)",
@@ -112,6 +121,7 @@ impl Report {
         self.published.report("Host publish tick (us)");
         self.hotspot.report("Publish, 80+ alive (us)");
         self.clients.report("Tick incl. all clients (us)");
+        self.schedule.report("Host finish lag (us)");
         self.visible.report("Visible rivals");
         self.rtt.report("Client RTT (ticks)");
         self.late.report("Late join (us)");

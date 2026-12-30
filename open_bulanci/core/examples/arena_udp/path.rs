@@ -12,7 +12,16 @@ pub struct Route {
 }
 
 impl Route {
-    pub fn new(id: u32) -> Self {
+    pub fn lan() -> Self {
+        Self {
+            latency: 0,
+            jitter: 0,
+            loss: 0,
+            stall_at: None,
+        }
+    }
+
+    pub fn wan(id: u32) -> Self {
         let (rtt, jitter, loss) = match id % 20 {
             0..=6 => (20 + id % 24, 4, 2),
             7..=14 => (45 + id % 39, 9, 10),
@@ -65,6 +74,10 @@ impl Queue {
     ) {
         self.seq += 1;
         traffic.add(packet.len());
+        if route.latency == 0 {
+            self.packets.push(Reverse((now, self.seq, packet)));
+            return;
+        }
         if route.blackout(tick).is_some() || self.random(1000) < route.loss {
             traffic.dropped += 1;
             return;

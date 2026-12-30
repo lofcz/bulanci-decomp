@@ -59,23 +59,33 @@ struct Seat {
 }
 
 impl Seat {
-    fn new(index: u32, seed: u32, addr: SocketAddr, hotspot: Option<Point>) -> Result<Self> {
+    fn new(
+        index: u32,
+        seed: u32,
+        addr: SocketAddr,
+        hotspot: Option<Point>,
+        lan: bool,
+    ) -> Result<Self> {
         let socket = bind_udp(BIND)?;
         socket.connect(addr)?;
         let watch = index == MAX_PLAYERS as u32;
         let name = format!("Pilot {index}");
-        let join = match index {
-            98 => LOBBY + HZ,
-            99 => LOBBY + 4 * HZ,
-            _ if watch => LOBBY + 6 * HZ,
-            _ => 0,
+        let join = if lan {
+            0
+        } else {
+            match (MAX_PLAYERS as u32) - index {
+                2 => LOBBY + HZ,
+                1 => LOBBY + 4 * HZ,
+                0 => LOBBY + 6 * HZ,
+                _ => 0,
+            }
         };
         let seed = seed.wrapping_add(index.wrapping_mul(0x9e3779b9));
         Ok(Self {
             socket,
             link: Link::new([index as u8; 16], &name, watch),
             clock: CommandClock::default(),
-            route: Route::new(index),
+            route: if lan { Route::lan() } else { Route::wan(index) },
             phase: Duration::from_nanos(u64::from(seed % (1_000_000_000 / HZ))),
             join,
             retry: Duration::ZERO,
@@ -108,6 +118,7 @@ impl Seat {
                 Err(e) => return Err(e.into()),
             };
             if let Some(Packet::World { .. }) = Packet::decode(&buf[..n]) {
+                report.datagrams += 1;
                 bytes += n as u64;
             }
             self.down
@@ -354,32 +365,48 @@ fn main() -> Result<()> {
     let limit = args.next().as_deref().unwrap_or("36000").parse::<u32>()?;
     settings.seed = args.next().as_deref().unwrap_or("1").parse()?;
     let pace = args.next().unwrap_or_else(|| "fast".into());
+    let profile = args.next().unwrap_or_else(|| "wan".into());
+    let lan = profile == "lan";
     ensure!(
         matches!(scenario.as_str(), "normal" | "crowd")
             && matches!(pace.as_str(), "fast" | "realtime")
+            && matches!(profile.as_str(), "lan" | "wan")
             && limit > 8 * HZ
             && args.next().is_none(),
-        "usage: arena_udp [map] [normal|crowd] [ticks] [seed] [fast|realtime]"
+        "usage: arena_udp [map] [normal|crowd] [ticks] [seed] [fast|realtime] [wan|lan]"
     );
     let mut host = Host::bind(BIND, settings, None, true)?;
     let map = host.frame().map();
     let center = Point::new(map.width / 2, map.height / 2, 0);
-    let hotspot = (scenario == "crowd").then(|| {
-        *map.drops
-            .iter()
-            .min_by_key(|p| p.distance_squared(center))
-            .unwrap()
-    });
+    let hotspot = if scenario == "crowd" {
+        Some(
+            *map.drops
+                .iter()
+                .min_by_key(|p| p.distance_squared(center))
+                .context("crowd scenario requires a drop point")?,
+        )
+    } else {
+        None
+    };
     println!(
-        "{} {scenario} seed {} at {HZ} Hz, {pace}, {limit} ticks max",
+        "{} {scenario} seed {} at {HZ} Hz, {pace}, {profile} loopback, {limit} ticks max",
         map.name, settings.seed
     );
     let mut seats = (0..=MAX_PLAYERS as u32)
-        .map(|index| Seat::new(index, settings.seed as u32, host.local_addr()?, hotspot))
+        .map(|index| {
+            Seat::new(
+                index,
+                settings.seed as u32,
+                host.local_addr()?,
+                hotspot,
+                lan,
+            )
+        })
         .collect::<Result<Vec<_>>>()?;
     let mut report = Report::default();
     let mut history = VecDeque::new();
     let start = Instant::now();
+    let mut game_start = start;
     for step in 0..=LOBBY + limit {
         let now = elapsed(step);
         if pace == "realtime" {
@@ -395,6 +422,9 @@ fn main() -> Result<()> {
         if step > LOBBY {
             let frame = host.step(Command::default())?;
             let elapsed = server.elapsed();
+            if pace == "realtime" {
+                report.schedule.time(start.elapsed().saturating_sub(now));
+            }
             report.poll.time(polled);
             report.host.time(elapsed);
             let alive = frame.players.iter().filter(|p| p.alive()).count();
@@ -434,6 +464,8 @@ fn main() -> Result<()> {
         }
         if step > LOBBY {
             report.clients.time(whole.elapsed());
+        } else if step == LOBBY {
+            game_start = Instant::now();
         }
         if host.frame().phase == Phase::Finished {
             break;
@@ -446,11 +478,23 @@ fn main() -> Result<()> {
         frame.players.iter().filter(|p| p.alive()).count(),
         frame.phase
     );
-    report.print(frame.tick);
+    report.print(frame.tick, game_start.elapsed());
+    let (sent, failed) = host.counts();
+    ensure!(
+        failed == 0 && sent == report.datagrams,
+        "UDP delivery mismatch before path simulation: {sent} sent, {failed} failed, {} received",
+        report.datagrams
+    );
+    if lan {
+        let expected = u64::from(frame.tick / SNAPSHOT_INTERVAL) * seats.len() as u64;
+        ensure!(
+            report.frames == expected && report.skipped == 0 && report.full == frame.tick,
+            "clean loopback must deliver all {expected} snapshots with every seat active"
+        );
+    }
     ensure!(
         host.active() == MAX_PLAYERS
             && host.observers() == 1
-            && host.counts().1 == 0
             && report.spoke.count_ones() == MAX_PLAYERS as u32
     );
     ensure!(seats
