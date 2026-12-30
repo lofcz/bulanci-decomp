@@ -21,13 +21,20 @@ struct Admission {
     opened: Instant,
 }
 
+struct PendingChunk {
+    index: usize,
+    sent: Instant,
+    retry_after: Duration,
+    via_relay: bool,
+}
+
 struct Transfer {
     id: u32,
     tick: u64,
     bytes: Arc<[u8]>,
     count: usize,
     next: usize,
-    in_flight: VecDeque<(usize, Instant)>,
+    in_flight: Vec<PendingChunk>,
     progress: Instant,
     path: TransferRoute,
 }
@@ -49,14 +56,14 @@ impl Transfer {
             bytes,
             count: chunks,
             next: 0,
-            in_flight: VecDeque::with_capacity(chunks.min(TRANSFER_WINDOW)),
+            in_flight: Vec::with_capacity(chunks.min(TRANSFER_WINDOW)),
             progress: now,
             path: TransferRoute::default(),
         })
     }
 
     fn acknowledge(&mut self, index: usize, now: Instant) -> bool {
-        if let Some(position) = self.in_flight.iter().position(|&(id, _)| id == index) {
+        if let Some(position) = self.in_flight.iter().position(|chunk| chunk.index == index) {
             self.in_flight.remove(position);
             self.progress = now;
             self.path.progress(now);
@@ -64,21 +71,34 @@ impl Transfer {
         self.next == self.count && self.in_flight.is_empty()
     }
 
-    fn next_chunk(&mut self, now: Instant) -> Option<usize> {
-        let index = if self
-            .in_flight
-            .front()
-            .is_some_and(|&(_, retry)| now >= retry)
-        {
-            self.in_flight.pop_front()?.0
-        } else if self.next < self.count && self.in_flight.len() < TRANSFER_WINDOW {
-            let index = self.next;
-            self.next += 1;
-            index
-        } else {
+    fn next_chunk(&mut self, now: Instant, route: Route) -> Option<usize> {
+        let via_relay = route == Route::Relay;
+        for chunk in &mut self.in_flight {
+            let same_path = via_relay == chunk.via_relay;
+            let delay = if same_path { chunk.retry_after } else { RETRY };
+            if now < chunk.sent + delay {
+                continue;
+            }
+            chunk.sent = now;
+            chunk.via_relay = via_relay;
+            chunk.retry_after = if same_path {
+                (delay * 2).min(KEEPALIVE)
+            } else {
+                RETRY
+            };
+            return Some(chunk.index);
+        }
+        if self.next == self.count || self.in_flight.len() == TRANSFER_WINDOW {
             return None;
-        };
-        self.in_flight.push_back((index, now + RETRY));
+        }
+        let index = self.next;
+        self.next += 1;
+        self.in_flight.push(PendingChunk {
+            index,
+            sent: now,
+            retry_after: RETRY,
+            via_relay,
+        });
         Some(index)
     }
 
@@ -89,7 +109,8 @@ impl Transfer {
         slot: u8,
         now: Instant,
     ) -> io::Result<()> {
-        while let Some(index) = self.next_chunk(now) {
+        let route = self.path.route(link, now);
+        while let Some(index) = self.next_chunk(now, route) {
             let begin = index * CHUNK_BYTES;
             let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
             let index = index as u32;
@@ -112,7 +133,7 @@ impl Transfer {
                     data,
                 }
             };
-            let (to, packet) = self.path.packet(link, now, message);
+            let (to, packet) = link.packet_on(route, message);
             send(socket, to, &packet)?;
         }
         Ok(())
@@ -1416,7 +1437,7 @@ mod tests {
     use std::net::Ipv4Addr;
 
     fn pending(transfer: &mut Transfer, now: Instant) -> Vec<usize> {
-        std::iter::from_fn(|| transfer.next_chunk(now))
+        std::iter::from_fn(|| transfer.next_chunk(now, Route::Direct))
             .take(TRANSFER_WINDOW + 1)
             .collect()
     }
@@ -1484,7 +1505,29 @@ mod tests {
         finish_snapshot(&mut host, 0, now);
         host.advance(now).unwrap();
         assert!(host.next_tick.is_none());
-        let ready = now + KEEPALIVE;
+        let joiner = host.clients[1].transfer.as_mut().unwrap();
+        let id = joiner.id;
+        let initial = pending(joiner, now);
+        assert!(!initial.is_empty());
+        let ready = now + Duration::from_millis(600);
+        let mut retries = 0;
+        let mut poll = now + RETRY;
+        while poll < ready {
+            retries += pending(joiner, poll).len();
+            poll += RETRY;
+        }
+        assert_eq!(retries, 2 * initial.len());
+        for index in initial.into_iter().rev() {
+            host.client_message(
+                1,
+                Message::ChunkAck {
+                    id,
+                    index: index as u32,
+                },
+                ready,
+            )
+            .unwrap();
+        }
         finish_snapshot(&mut host, 1, ready);
         host.advance(ready).unwrap();
         let cue_end = ready + MATCH_START_CUE;
@@ -1862,12 +1905,15 @@ mod tests {
         transfer.send_pending(&sender, &link, 0, fallback).unwrap();
         assert_eq!(receive_indices(&relay, true, 2), [0, 2]);
         assert!(!transfer.acknowledge(0, fallback));
-        confirm_route(&mut link, fallback);
         transfer
             .send_pending(&sender, &link, 0, fallback + RETRY)
             .unwrap();
+        assert_eq!(receive_indices(&relay, true, 1), [2]);
+        let restored = fallback + RETRY * 2;
+        confirm_route(&mut link, restored);
+        transfer.send_pending(&sender, &link, 0, restored).unwrap();
         assert_eq!(receive_indices(&peer, false, 1), [2]);
-        assert!(transfer.acknowledge(2, fallback + RETRY));
+        assert!(transfer.acknowledge(2, restored));
     }
 
     #[test]
@@ -1894,8 +1940,10 @@ mod tests {
             };
             link.observe(now, &Message::ProbeAck(id), false);
             assert_eq!(link.route(now), Route::Direct);
-            assert_eq!(transfer.path.route(&link, now), expected);
-            assert_eq!(pending(&mut transfer, now), [0]);
+            let route = transfer.path.route(&link, now);
+            assert_eq!(route, expected);
+            assert_eq!(transfer.next_chunk(now, route), Some(0));
+            assert_eq!(transfer.next_chunk(now, route), None);
             assert_eq!(transfer.progress, start);
         }
         assert!(transfer.acknowledge(0, start + DIRECT_TIMEOUT * 2));
@@ -1940,12 +1988,32 @@ mod tests {
     }
 
     #[test]
+    fn a_stalled_chunk_never_delays_the_first_retry_for_a_new_slot() {
+        let start = Instant::now();
+        let bytes = vec![0; CHUNK_BYTES * (TRANSFER_WINDOW + 1)].into();
+        let mut transfer = Transfer::new(1, 200, bytes, start).unwrap();
+        assert_eq!(pending(&mut transfer, start).len(), TRANSFER_WINDOW);
+        let first_retry = start + RETRY;
+        assert_eq!(pending(&mut transfer, first_retry).len(), TRANSFER_WINDOW);
+        for index in 1..TRANSFER_WINDOW {
+            assert!(!transfer.acknowledge(index, first_retry));
+        }
+        assert_eq!(pending(&mut transfer, first_retry), [TRANSFER_WINDOW]);
+        let second_retry = first_retry + RETRY;
+        assert_eq!(pending(&mut transfer, second_retry), [TRANSFER_WINDOW]);
+        assert!(!transfer.acknowledge(TRANSFER_WINDOW, second_retry));
+        assert_eq!(pending(&mut transfer, second_retry + RETRY), [0]);
+        assert!(transfer.acknowledge(0, second_retry + RETRY));
+    }
+
+    #[test]
     fn a_large_snapshot_keeps_sending_during_bursts_of_lost_and_reordered_acks() {
         let start = Instant::now();
         let count = 2049;
         let bytes = vec![0; count * CHUNK_BYTES - 17].into();
         let mut transfer = Transfer::new(7, 42_000, bytes, start).unwrap();
-        let mut attempts = vec![0; count];
+        let outage = Duration::from_secs(6);
+        let mut attempts = vec![0u32; count];
         let mut complete = false;
         for step in 0..800 {
             let now = start + Duration::from_millis(step * 10);
@@ -1953,7 +2021,8 @@ mod tests {
             assert!(transfer.in_flight.len() <= TRANSFER_WINDOW);
             for index in batch.into_iter().rev() {
                 attempts[index] += 1;
-                if (index == 0 && step < 600) || (index % 7 == 0 && attempts[index] == 1) {
+                if (index == 0 && now < start + outage) || (index % 7 == 0 && attempts[index] == 1)
+                {
                     continue;
                 }
                 complete = transfer.acknowledge(index, now);
@@ -1964,10 +2033,12 @@ mod tests {
                 assert!(!complete);
             }
             if complete {
+                assert!(now <= start + outage + KEEPALIVE);
                 break;
             }
         }
         assert!(complete);
+        assert!(RETRY * attempts[0] * 2 < outage);
         for (index, attempts) in attempts.into_iter().enumerate().skip(1) {
             assert_eq!(attempts, if index % 7 == 0 { 2 } else { 1 });
         }
