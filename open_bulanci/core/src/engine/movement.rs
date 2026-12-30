@@ -1,4 +1,4 @@
-use super::{EngineSimulation, PLAYER_SPEED};
+use super::{ActorMessage, EngineSimulation, PLAYER_SPEED};
 use crate::{
     FrameInputs, GameEvent, MapObstacle, Player, Position, Teleport, DOWN, LEFT, NO_OWNER, RIGHT,
     UP,
@@ -338,7 +338,8 @@ impl EngineSimulation {
             self.collect_items(index);
         }
         if blocked {
-            self.wander(index);
+            self.posted
+                .push((self.state.players[index].id, ActorMessage::BotBlocked));
         }
     }
 }

@@ -63,17 +63,24 @@ impl EngineSimulation {
         let Some(i) = self.player_index(id) else {
             return;
         };
-        if id >= 125 {
-            self.state.players[i].bot.teleport_ms = now + self.rand_range(5, 15) as u64 * 1000;
+        let seconds = if id >= 125 {
+            self.rand_range(5, 15)
         } else {
-            self.state.players[i].bot.aim_ms = now + 2000;
-            self.state.players[i].bot.wander_ms = now + self.rand_range(1, 10) as u64 * 1000;
+            self.rand_range(1, 10)
+        };
+        let bot = &mut self.state.players[i].bot;
+        bot.movement_interval_ms = seconds as u64 * 1000;
+        if id >= 125 {
+            bot.teleport_ms = now + bot.movement_interval_ms;
+        } else {
+            bot.aim_ms = now + 2000;
+            bot.wander_ms = now + bot.movement_interval_ms;
         }
     }
 
     pub(super) fn wander(&mut self, i: usize) {
         let p = &self.state.players[i];
-        if !p.is_alive || p.firing_since_ms.is_some() {
+        if p.firing_since_ms.is_some() {
             return;
         }
         if self.rand_range(0, 12) == 0 && self.state.players[i].walking {
@@ -81,7 +88,9 @@ impl EngineSimulation {
             return;
         }
         let dir = self.rand_range(0, 3) as u8;
-        self.face(i, dir, true);
+        if self.state.players[i].is_alive {
+            self.face(i, dir, true);
+        }
     }
 
     fn line_of_fire(&self, actor: MapObstacle, victim: MapObstacle, dir: u8) -> bool {
@@ -214,27 +223,38 @@ impl EngineSimulation {
     pub(super) fn advance_bot(&mut self, i: usize) {
         let now = self.elapsed_ms();
         let p = &self.state.players[i];
-        if !p.is_alive || !p.is_bot() {
+        if !p.is_bot() || (!p.is_alive && !p.is_roaming()) {
             return;
         }
         let id = p.id;
         let roaming = p.is_roaming();
-        self.refresh_aim_zones(i);
+        let visible = p.is_alive;
+        if visible {
+            self.refresh_aim_zones(i);
+        }
         if roaming && now >= self.state.players[i].bot.aim_ms {
             self.state.players[i].bot.aim_ms += 2000;
-            for dir in [LEFT, RIGHT, UP, DOWN] {
-                if self.aim_at_zone(i, dir) {
-                    break;
+            if visible {
+                for dir in [LEFT, RIGHT, UP, DOWN] {
+                    if self.aim_at_zone(i, dir) {
+                        break;
+                    }
                 }
             }
         }
-        let p = &self.state.players[i];
+        let p = &mut self.state.players[i];
         let idle = p.firing_since_ms.is_none();
-        if idle && roaming && now >= p.bot.wander_ms {
-            self.wander(i);
-            self.arm_bot_timers(id);
-        } else if idle && !roaming && now >= p.bot.teleport_ms {
-            self.teleport(id, -1, -1, false);
+        if roaming && now >= p.bot.wander_ms {
+            p.bot.wander_ms = p.bot.wander_ms.saturating_add(p.bot.movement_interval_ms);
+            if idle {
+                self.wander(i);
+                self.arm_bot_timers(id);
+            }
+        } else if !roaming && now >= p.bot.teleport_ms {
+            p.bot.teleport_ms = p.bot.teleport_ms.saturating_add(p.bot.movement_interval_ms);
+            if idle {
+                self.teleport(id, -1, -1, false);
+            }
         }
         if self.state.players[i]
             .bot

@@ -1,5 +1,5 @@
 use bulanci_core::engine::EngineSimulation;
-use bulanci_core::{Position, Weapon, LEFT, RIGHT};
+use bulanci_core::{Position, Weapon, LEFT, NO_OWNER, RIGHT, UP};
 
 fn covered_target(bot: u8) -> EngineSimulation {
     let mut sim = EngineSimulation::new();
@@ -52,4 +52,74 @@ fn roaming_opponents_recheck_occupied_zones_only_on_the_periodic_aim_timer() {
     sim.player_mut(0).unwrap().pos = Position::new(100, 200);
     sim.tick(&[]);
     assert!(sim.player(36).unwrap().bot.fire_ms.is_none());
+}
+
+#[test]
+fn a_blocked_walk_posts_a_turn_for_the_following_poll() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(36, 1, 774, 100);
+    sim.player_mut(36).unwrap().walking = true;
+    sim.set_seed(6592);
+    sim.tick_with_elapsed(&[], 48);
+    let actor = sim.player(36).unwrap();
+    assert_eq!(actor.hitbox().x2, 800);
+    assert_eq!(actor.facing_dir, RIGHT);
+    assert_eq!(sim.state.rng_state, 6592);
+    sim.tick(&[]);
+    let actor = sim.player(36).unwrap();
+    assert_eq!(actor.facing_dir, UP);
+    assert_eq!(actor.walk_frame, 0);
+    assert_eq!(sim.state.rng_state, 0x419e763a);
+}
+
+#[test]
+fn a_busy_training_bot_skips_its_periodic_teleport_attempt() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(125, 1, 500, 300);
+    let period = sim.player(125).unwrap().bot.teleport_ms;
+    sim.player_mut(125).unwrap().bot.teleport_ms = 80;
+    sim.set_seed(6592);
+    sim.fire_bullet(125);
+    for _ in 0..15 {
+        sim.tick(&[]);
+    }
+    let actor = sim.player(125).unwrap();
+    assert!(actor.firing_since_ms.is_none());
+    assert!(sim.state.teleports.is_empty());
+    assert_eq!(actor.bot.teleport_ms, 80 + period);
+}
+
+#[test]
+fn hidden_vampires_keep_wander_timers_running_without_moving() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(33, 1, 400, 200);
+    let p = sim.player_mut(33).unwrap();
+    p.is_alive = false;
+    p.bot.wander_ms = 16;
+    sim.set_seed(6592);
+    sim.tick(&[]);
+    let p = sim.player(33).unwrap();
+    assert!(!p.walking);
+    assert_eq!(p.pos, Position::new(400, 200));
+    assert_eq!(p.bot.wander_ms, 5016);
+    assert_eq!(p.bot.aim_ms, 2016);
+    assert_eq!(sim.state.rng_state, 0xb560a415);
+}
+
+#[test]
+fn roaming_respawn_rolls_before_placement_but_keeps_weapon_and_timer() {
+    for id in [32, 36] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(id, 1, 350, 240);
+        sim.player_mut(id).unwrap().weapon = Weapon::MachineGun;
+        let timer = sim.player(id).unwrap().bot.wander_ms;
+        assert!(sim.hit(id, NO_OWNER, UP));
+        sim.set_seed(6592);
+        assert!(sim.respawn(id));
+        let p = sim.player(id).unwrap();
+        assert_eq!(p.weapon, Weapon::MachineGun);
+        assert_eq!(p.pos, Position::new(727, 205));
+        assert_eq!(p.bot.wander_ms, timer);
+        assert_eq!(sim.state.rng_state, 0x77d94684);
+    }
 }

@@ -234,6 +234,7 @@ pub struct BotState {
     pub active_zone: Option<u8>,
     pub target_dir: Option<u8>,
     pub fire_ms: Option<u64>,
+    pub movement_interval_ms: u64,
     pub wander_ms: u64,
     pub aim_ms: u64,
     pub teleport_ms: u64,

@@ -451,6 +451,10 @@ impl EngineSimulation {
                 || p.deaths < 0
                 || p.kills < 0
                 || p.reload_progress > 16
+                || p.bot.aim_zones.iter().any(|&mask| mask > 0x0f)
+                || p.bot.active_zone.is_some_and(|dir| dir > 3)
+                || p.bot.target_dir.is_some_and(|dir| dir > 3)
+                || p.bot.movement_interval_ms > 15000
                 || p.color > 7
                 || p.ammo.iter().zip(Weapon::MAX_AMMO).any(|(&n, max)| n > max)
             {

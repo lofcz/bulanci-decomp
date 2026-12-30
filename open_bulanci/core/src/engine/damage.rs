@@ -158,7 +158,7 @@ impl EngineSimulation {
             return false;
         }
         let facing = self.rand_range(0, 3) as u8;
-        let weapon = if id >= 125 && self.rand_range(0, 100) < 10 {
+        let weapon = if self.state.players[index].is_bot() && self.rand_range(0, 100) < 10 {
             Weapon::Shotgun
         } else {
             Weapon::Pistol
@@ -180,13 +180,13 @@ impl EngineSimulation {
             p.opacity = 0;
             p.fade_started_ms = Some(now);
         }
+        self.state.deaths.retain(|d| d.player_id != id);
         if id >= 125 {
             p.weapon = weapon;
             p.ammo = Weapon::MAX_AMMO;
+            p.bot = Default::default();
+            self.arm_bot_timers(id);
         }
-        self.state.deaths.retain(|d| d.player_id != id);
-        p.bot = Default::default();
-        self.arm_bot_timers(id);
         self.collect_items(index);
         self.state.events.push(GameEvent::Respawn { player: id });
         true
@@ -231,7 +231,7 @@ impl EngineSimulation {
             && self.state.level_id == 0x10144
             && now >= self.state.round.next_vampire_ms
         {
-            self.state.round.next_vampire_ms = now + 7000;
+            self.state.round.next_vampire_ms += 7000;
             revive = self
                 .state
                 .players

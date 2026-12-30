@@ -47,6 +47,7 @@ impl Default for SimTunables {
 enum ActorMessage {
     WeaponEmpty,
     Respawn,
+    BotBlocked,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -80,6 +81,11 @@ impl EngineSimulation {
             match message {
                 ActorMessage::WeaponEmpty => self.equip_best_available(id),
                 ActorMessage::Respawn => self.respawn_actor(id),
+                ActorMessage::BotBlocked => {
+                    if let Some(i) = self.player_index(id) {
+                        self.wander(i);
+                    }
+                }
             }
         }
         self.advance_deaths();
