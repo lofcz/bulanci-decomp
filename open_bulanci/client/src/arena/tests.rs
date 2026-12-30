@@ -1,0 +1,87 @@
+use super::*;
+
+fn asset_directory() -> Result<std::path::PathBuf> {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .map(|dir| dir.join("orig"))
+        .find(|path| path.join("bulanci.exe").is_file())
+        .context("missing original Bulánci assets")
+}
+
+fn supplied_game() -> Result<RetailAssets> {
+    RetailAssets::load(&asset_directory()?)
+}
+
+#[test]
+fn rejects_broken_archives() {
+    for bytes in [&b"MZ"[..], b"GZIP", b"GZIP\xff\xff\xff\xff\xff\xff\xff\xff"] {
+        assert!(RetailAssets::from_bytes(bytes).is_err());
+    }
+}
+
+#[test]
+fn retail_animation_timing_and_palette() -> Result<()> {
+    let assets = supplied_game()?;
+    let metadata = assets.level_assets()?;
+    let left = &metadata[&0x100c6];
+    assert_eq!((left.width, left.height), (55, 62));
+    assert_eq!(left.frames.len(), 8);
+    assert_eq!(left.frames.iter().map(|f| f.duration_ms).sum::<u32>(), 378);
+    assert_eq!(left.frames[1].offset, (-6, 0));
+    assert_eq!(assets.frame_at(0x100c6, 46), 0);
+    assert_eq!(assets.frame_at(0x100c6, 47), 1);
+    assert_eq!(assets.frame_at(0x100c6, 377), 7);
+    assert_eq!(assets.frame_at(0x100c6, 378), 0);
+    let sprite = assets.sprite(0x100c6).unwrap();
+    assert_eq!(sprite.frames[0].anchor, Some((28, 49)));
+    let green = sprite.rgba(0, Some(0), None)?;
+    let red = sprite.rgba(0, Some(3), None)?;
+    assert_ne!(green, red);
+    assert!(green.chunks_exact(4).any(|p| p[3] == 0));
+    assert!(green.chunks_exact(4).any(|p| p[3] > 0 && p[3] < 255));
+    assert!(green
+        .chunks_exact(4)
+        .zip(red.chunks_exact(4))
+        .all(|(g, r)| g[3] == r[3]));
+    Ok(())
+}
+
+#[test]
+fn retail_images_decode_at_their_declared_sizes() -> Result<()> {
+    let assets = supplied_game()?;
+    check_images(&assets)
+}
+
+#[test]
+fn supplied_levels_decode_independently() -> Result<()> {
+    for file in std::fs::read_dir(asset_directory()?)? {
+        let path = file?.path();
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("eap"))
+        {
+            let assets = RetailAssets::load(&path)?;
+            check_images(&assets).with_context(|| format!("checking {}", path.display()))?;
+            assert!(assets.ids().any(|id| assets.class(id) == Some(2026)));
+        }
+    }
+    Ok(())
+}
+
+fn check_images(assets: &RetailAssets) -> Result<()> {
+    for (id, info) in assets.level_assets()? {
+        let (class, raw) = assets.archive.get(id).unwrap();
+        let image = Sprite::decode(class, raw, &assets.palette)
+            .with_context(|| format!("decoding {id:#x}"))?;
+        assert_eq!(
+            (image.width as i32, image.height as i32),
+            (info.width, info.height)
+        );
+        assert_eq!(image.frames.len(), info.frames.len().max(1));
+        assert_eq!(
+            image.rgba(image.frames.len() - 1, None, None)?.len(),
+            image.width * image.height * 4
+        );
+    }
+    Ok(())
+}

@@ -1,0 +1,146 @@
+mod archive;
+mod sprite;
+#[cfg(test)]
+mod tests;
+
+use crate::gfx::Texture;
+use anyhow::{Context, Result};
+use archive::Archive;
+use bulanci_core::levels::LevelAssets;
+use sprite::{Palette, Sprite};
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
+use std::path::Path;
+
+pub use sprite::player_color;
+
+#[derive(Clone, Copy, Hash, Eq, PartialEq)]
+struct ImageKey {
+    id: u32,
+    frame: usize,
+    color: Option<u8>,
+    mask: Option<u32>,
+}
+
+pub struct RetailAssets {
+    archive: Archive,
+    palette: Palette,
+    sprites: HashMap<u32, OnceCell<Option<Sprite>>>,
+    textures: RefCell<HashMap<ImageKey, Texture>>,
+}
+
+impl RetailAssets {
+    pub fn load(path: &Path) -> Result<Self> {
+        let path = if path.is_dir() {
+            let direct = path.join("bulanci.exe");
+            if direct.is_file() {
+                direct
+            } else {
+                path.join("orig/bulanci.exe")
+            }
+        } else {
+            path.to_owned()
+        };
+        let image = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+        Self::from_bytes(&image).with_context(|| format!("loading {}", path.display()))
+    }
+
+    pub fn from_bytes(image: &[u8]) -> Result<Self> {
+        let (archive, executable) = Archive::parse(image)?;
+        let palette = sprite::player_palette(executable)?;
+        let sprites = archive.ids().map(|id| (id, OnceCell::new())).collect();
+        Ok(Self {
+            archive,
+            palette,
+            sprites,
+            textures: RefCell::new(HashMap::new()),
+        })
+    }
+
+    pub fn resource(&self, id: u32) -> Option<&[u8]> {
+        self.archive.get(id).map(|(_, raw)| raw)
+    }
+
+    pub fn class(&self, id: u32) -> Option<u32> {
+        self.archive.get(id).map(|(class, _)| class)
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.archive.ids()
+    }
+
+    pub fn level_assets(&self) -> Result<LevelAssets> {
+        let mut assets = LevelAssets::new();
+        for id in self.ids() {
+            let (class, raw) = self.archive.get(id).unwrap();
+            if let Some(asset) = sprite::metadata(class, raw)
+                .with_context(|| format!("reading level asset {id:#x}"))?
+            {
+                assets.insert(id, asset);
+            }
+        }
+        Ok(assets)
+    }
+
+    fn sprite(&self, id: u32) -> Option<&Sprite> {
+        self.sprites
+            .get(&id)?
+            .get_or_init(|| {
+                let (class, raw) = self.archive.get(id)?;
+                match Sprite::decode(class, raw, &self.palette) {
+                    Ok(sprite) => Some(sprite),
+                    Err(error) => {
+                        eprintln!("Cannot decode resource {id:#x}: {error:#}");
+                        None
+                    }
+                }
+            })
+            .as_ref()
+    }
+
+    pub fn frame_at(&self, id: u32, elapsed_ms: u32) -> usize {
+        let Some(track) = self.sprite(id) else {
+            return 0;
+        };
+        if track.duration == 0 {
+            return 0;
+        }
+        let elapsed = (elapsed_ms % track.duration) as u64;
+        (((elapsed + 1) * track.frames.len() as u64 - 1) / track.duration as u64) as usize
+    }
+
+    pub fn texture(&self, id: u32, frame: usize) -> Option<Texture> {
+        self.variant(id, frame, None, None)
+    }
+
+    pub fn tinted(&self, id: u32, frame: usize, color: u8) -> Option<Texture> {
+        self.variant(id, frame, Some(color), None)
+    }
+
+    fn variant(
+        &self,
+        id: u32,
+        frame: usize,
+        color: Option<u8>,
+        mask: Option<u32>,
+    ) -> Option<Texture> {
+        let sprite = self.sprite(id)?;
+        let frame = frame % sprite.frames.len();
+        let key = ImageKey {
+            id,
+            frame,
+            color,
+            mask,
+        };
+        if let Some(texture) = self.textures.borrow().get(&key) {
+            return Some(texture.clone());
+        }
+        let plane = mask
+            .and_then(|key| self.sprite(key))
+            .map(|sprite| sprite.frames[0].pixels.as_slice());
+        let rgba = sprite.rgba(frame, color, plane).ok()?;
+        let texture = Texture::from_rgba(sprite.width as u32, sprite.height as u32, rgba).ok()?;
+        self.textures.borrow_mut().insert(key, texture.clone());
+        Some(texture)
+    }
+}
