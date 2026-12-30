@@ -10,6 +10,7 @@ import re
 import struct
 import sys
 from dataclasses import dataclass, field
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Optional, Union
 
@@ -287,6 +288,7 @@ class Function:
     doc: str                 # docstring (from .asm comment)
     var_count: int
     instrs: list = field(default_factory=list)  # list[Instr], offset-sorted
+    slot_names: dict = field(default_factory=dict)
 
 
 _HDR_RE = re.compile(
@@ -811,6 +813,197 @@ def recover_portals(graphs):
     return Portals(teleport, routes, fallback, rotations)
 
 
+ARGUMENT_ROLES = {
+    "CreateImage": ("x", "y"),
+    "SetPosition": ("view", "x", "y"),
+    "DefineSimpleTraceArea": ("zoneId", "left", "top", "right", "bottom"),
+    "DefineTraceArea": ("zoneId", "left", "top", "right", "bottom", "flags"),
+    "TeleportPlayerTo": ("actorSlot", "x", "y", "allowOccupied"),
+    "GetSlot": ("slot",),
+    "PlaySlotSound": ("sound", "slot"),
+    "SetAnim": ("animation", "track", "flags"),
+    "SeekAnim": ("animation", "frame"),
+    "SetTimerData": ("timer", "timerData"),
+    "FireShot": ("x", "y", "direction", "shooterSlot", "flags"),
+    "FireShotEx": ("x", "y", "direction", "shooterSlot", "flags", "frames"),
+}
+
+
+def _slot(node):
+    if isinstance(node, Op) and node.name == "GetLocalVar":
+        return node.args[0].value
+
+
+def _available_name(stem, used):
+    name = stem
+    suffix = 2
+    while name in used:
+        name = f"{stem}{suffix}"
+        suffix += 1
+    used.add(name)
+    return name
+
+
+def _helper_role(ops):
+    names = {node.name for node in ops if isinstance(node, Op)}
+    if "InsertView" in names:
+        if any(isinstance(node, Anim) for node in ops):
+            for node in ops:
+                if isinstance(node, Op) and node.name == "BindToSlot":
+                    view, slot = node.args
+                    index = _literal(slot)
+                    if index is not None and 0 <= index < 255 and not any(
+                        isinstance(arg, Op) and arg.name == "CreateObstacle" for arg in expressions(view)
+                    ):
+                        return f"placeSceneryAtSlot{index}"
+            return "placeAnimatedScenery"
+        return "placeScenery" if "CreateImage" in names else "placeObstacles"
+    for action, role in (
+        ("TeleportPlayerTo", "teleportActor"), ("FireShot", "fireShot"),
+        ("FireShotEx", "fireShot"), ("SetTimerData", "scheduleEvent"),
+        ("SeekAnim", "advanceAnimation"), ("SetAnim", "changeTrack"),
+        ("PlayAnim", "playAnimation"), ("SetPosition", "positionView"),
+        ("ResumeTimer", "restartTimer"), ("PlaySlotSound", "playSound"),
+        ("StrmSend", "sendMessage"),
+    ):
+        if action in names:
+            return role
+    if "Call" in names:
+        return "dispatchEvent" if any(isinstance(node, Sw) for node in ops) else "tryAction"
+    if "GetGlobalVar" in names:
+        return "checkState"
+
+
+def _propagate_roles(links):
+    changed = True
+    while changed:
+        changed = False
+        for caller, src, callee, dst in links:
+            if src >= caller.var_count and src in caller.slot_names and dst not in callee.slot_names:
+                callee.slot_names[dst] = caller.slot_names[src]
+                changed = True
+            elif dst in callee.slot_names and src not in caller.slot_names:
+                caller.slot_names[src] = callee.slot_names[dst]
+                changed = True
+
+
+def recover_names(graphs):
+    funcs = [cfg.func for cfg in graphs]
+    helpers = {fn.start: fn for fn in funcs if not fn.is_export}
+    reserved = {fn.name for fn in funcs} | {name for fn in funcs for name in fn.params}
+    links = []
+    comparisons = []
+    fallbacks = []
+    stems = {}
+    reads = set()
+    for fn in funcs:
+        roles = fn.slot_names
+        roles.update(enumerate(fn.params, fn.var_count))
+        nodes = [node for ins in fn.instrs for node in expressions(ins.node)]
+        if fn.name == f"fn_0x{fn.start:04x}":
+            stems[fn.start] = _helper_role(nodes)
+        for node in nodes:
+            if isinstance(node, Anim):
+                args = (node.x, node.y)
+                labels = ("x", "y")
+            elif isinstance(node, Sw):
+                if _slot(node.scrut) is not None:
+                    label = "exitIndex" if stems.get(fn.start) == "teleportActor" else "choice"
+                    roles.setdefault(_slot(node.scrut), label)
+                continue
+            elif isinstance(node, Op):
+                args = node.args
+                labels = ARGUMENT_ROLES.get(node.name, ())
+                if node.name == "Call" and args and isinstance(args[0], FnRef):
+                    target = helpers.get(args[0].addr)
+                    if target:
+                        for pos, arg in enumerate(args[1:], target.var_count):
+                            if _slot(arg) is not None:
+                                links.append((fn, _slot(arg), target, pos))
+                            elif isinstance(arg, Op) and arg.name == "GetTimerData":
+                                target.slot_names.setdefault(pos, "timerData")
+                if node.name in ("IfEqual", "IfNotEqual"):
+                    comparisons.append((fn, args[0], args[1]))
+                if node.name in ("SetTimerData", "StrmWrite"):
+                    payload = args[1]
+                    if isinstance(payload, Op) and payload.name == "Add":
+                        payload = payload.args[0]
+                    if _slot(payload) is not None:
+                        hint = "payload" if node.name == "StrmWrite" and payload is args[1] else "eventId"
+                        fallbacks.append((fn, _slot(payload), hint))
+                if node.name == "SetLocalVar":
+                    index, value = args
+                    if isinstance(value, Anim):
+                        roles.setdefault(index.value, "animation")
+                    elif isinstance(value, Op) and value.name in ("CreateImage", "SetOrderAxis"):
+                        roles.setdefault(index.value, "view")
+                    elif isinstance(value, Op) and value.name == "StrmRead" and fn.name == "Receive":
+                        reads.add(index.value)
+            else:
+                continue
+            for arg, label in zip(args, labels):
+                if (label in ("x", "y") and isinstance(arg, Op) and arg.name in ("Add", "Sub")
+                        and _literal(arg.args[1]) is not None):
+                    arg = arg.args[0]
+                index = _slot(arg)
+                if index is not None:
+                    if label in ("x", "y") and roles.get(index) in ("left", "right", "top", "bottom"):
+                        roles[index] = label
+                    else:
+                        roles.setdefault(index, label)
+
+    for caller, src, callee, dst in links:
+        if stems.get(callee.start) == "teleportActor" and stems.get(caller.start) == "sendMessage":
+            stems[caller.start] = "tryTeleport"
+        if caller.name == "Hit" and caller.slot_names.get(src) == "victim" and dst == callee.var_count:
+            stems[callee.start] = "handleHit"
+            if not callee.params:
+                callee.slot_names[dst] = "victim"
+    _propagate_roles(links)
+    for fn, a, b in comparisons:
+        left, right = _slot(a), _slot(b)
+        if left is None:
+            continue
+        if right is not None:
+            label = fn.slot_names.setdefault(left, "value")
+            prefix = "other" if right < fn.var_count else "expected"
+            fn.slot_names.setdefault(right, prefix + label[0].upper() + label[1:])
+        elif fn.name == "Receive" and left in reads:
+            fn.slot_names.setdefault(left, "message")
+        elif left >= fn.var_count and _literal(b) in (0, 1):
+            fn.slot_names.setdefault(left, "mode")
+    _propagate_roles(links)
+    for fn, index, hint in fallbacks:
+        fn.slot_names.setdefault(index, hint)
+    for fn in funcs:
+        if fn.name == f"fn_0x{fn.start:04x}" and stems.get(fn.start):
+            fn.name = _available_name(stems[fn.start], reserved)
+    function_names = {fn.name for fn in funcs}
+    for fn in funcs:
+        used = set(fn.params) | function_names
+        for index, stem in sorted(fn.slot_names.items()):
+            if not fn.var_count <= index < fn.var_count + len(fn.params):
+                fn.slot_names[index] = _available_name(stem, used)
+
+
+def order_helpers(graphs):
+    helpers = {cfg.func.start: cfg for cfg in graphs if not cfg.func.is_export}
+    if len(helpers) != sum(not cfg.func.is_export for cfg in graphs):
+        return graphs, [cfg.func.name for cfg in graphs if not cfg.func.is_export]
+    calls = {
+        start: [
+            node.addr for ins in cfg.func.instrs for node in expressions(ins.node)
+            if isinstance(node, FnRef) and node.addr in helpers and node.addr != start
+        ]
+        for start, cfg in helpers.items()
+    }
+    try:
+        ordered = [helpers[start] for start in TopologicalSorter(calls).static_order()]
+    except CycleError:
+        return graphs, [cfg.func.name for cfg in helpers.values()]
+    return ordered + [cfg for cfg in graphs if cfg.func.is_export], []
+
+
 PLACEMENTS = {
     "CreateObstacle": ("block", ["left", "top", "right", "bottom"]),
     "CreateMine": ("placeMine", ["x", "y"]),
@@ -825,6 +1018,44 @@ def _placement(node):
             _, params = PLACEMENTS[view.name]
             if len(view.args) == len(params) and all(_literal(arg) is not None for arg in view.args):
                 return view
+
+
+def _packet_fields(stmts, slot):
+    if len(stmts) < 4 or not isinstance(stmts[0], Op) or stmts[0].name != "StrmSetSize":
+        return None
+    stream = Op("GetGlobalVar", [Num(slot)])
+    if stmts[0].args != [stream, _integer(0)] or stmts[3] != Op("StrmSend", [stream]):
+        return None
+    fields = []
+    for write in stmts[1:3]:
+        if not isinstance(write, Op) or write.name != "StrmWrite" or len(write.args) != 3:
+            return None
+        if write.args[0] != stream or write.args[2] != _integer(1):
+            return None
+        value = write.args[1]
+        terms = value.args if isinstance(value, Op) and value.name == "Add" else [value]
+        if not all(_literal(term) is not None or _slot(term) is not None for term in terms):
+            return None
+        fields.append(value)
+    return fields
+
+
+def _nonnegative_bound(node):
+    value = _literal(node)
+    if value is not None and 0 <= value <= 2147483647:
+        return value
+    if not isinstance(node, Op) or len(node.args) != 2:
+        return None
+    if node.name == "Rand":
+        low, high = map(_literal, node.args)
+        if low is not None and high is not None and 0 <= low <= high < 2147483647:
+            return high
+    if node.name in ("Mul", "Add"):
+        left, right = map(_nonnegative_bound, node.args)
+        if left is not None and right is not None:
+            bound = left * right if node.name == "Mul" else left + right
+            if bound <= 2147483647:
+                return bound
 
 
 class Emitter:
@@ -848,6 +1079,19 @@ class Emitter:
                         streams.add(_literal(stream.args[0]))
         self.reserved = set(self.fn_names.values()) | {p for fn in funcs for p in fn.params}
         self.stream = streams.pop() if len(streams) == 1 and "NETWORK_STREAM" not in self.reserved else None
+        self.packets = {}
+
+    def find_packets(self, graphs):
+        if self.stream is None or "sendByteMessage" in self.reserved:
+            return
+        for cfg in graphs:
+            for block in cfg.blocks.values():
+                for i, stmt in enumerate(block.stmts):
+                    fields = _packet_fields(block.stmts[i:i + 4], self.stream)
+                    if fields:
+                        self.packets[id(stmt)] = fields
+        if len(self.packets) < 2:
+            self.packets.clear()
 
     def fname(self, addr: int) -> str:
         n = self.fn_names.get(addr)
@@ -892,6 +1136,9 @@ class Emitter:
             return "{" + ", ".join(E(a) for a in args) + "}"
         if name == "Rand":
             return f"engine.rand({E(args[0])}, {E(args[1])})"
+        if name in ("Mul", "Add") and _nonnegative_bound(node) is not None:
+            left, right = map(E, args)
+            return f"{left} * {right}" if name == "Mul" else f"({left} + {right})"
         if name in ("Add", "Sub"):
             self.helpers.add("signed")
             op = "+" if name == "Add" else "-"
@@ -920,11 +1167,18 @@ class Emitter:
             return f"signed(bit32.bnot({E(args[0])}))"
         if name in ("And", "Or", "ShiftLeft", "ShiftRight"):
             fnmap = {"And": "band", "Or": "bor", "ShiftLeft": "lshift", "ShiftRight": "rshift"}
-            self.helpers.add("signed")
             rhs = E(args[1])
+            literal = _literal(args[1])
             if name.startswith("Shift"):
-                rhs = f"({rhs} % 32)"
-            return f"signed(bit32.{fnmap[name]}({E(args[0])}, {rhs}))"
+                rhs = str(literal % 32) if literal is not None else f"({rhs} % 32)"
+            result = f"bit32.{fnmap[name]}({E(args[0])}, {rhs})"
+            if literal is not None and (
+                (name == "And" and 0 <= literal < 1 << 31)
+                or (name == "ShiftRight" and literal % 32 != 0)
+            ):
+                return result
+            self.helpers.add("signed")
+            return f"signed({result})"
         if name == "SetInsertMode" and len(args) == 1:
             layer = _literal(args[0])
             if layer in (0, 1, 2) and self.reserved.isdisjoint({"BACKGROUND", "DEPTH", "FOREGROUND"}):
@@ -974,6 +1228,8 @@ class Emitter:
             prefix = "local " if fn.inline.get(index) is node else ""
             return f"{prefix}{fn.local_ref(index)} = {self.expr(node.args[1], fn)}"
         result = self.expr(node, fn)
+        if isinstance(node, Op) and node.name == "Mul" and _nonnegative_bound(node) is not None:
+            return "local _ = " + result
         if not re.match(r"^[A-Za-z_]\w*(?:\.\w+)?\(", result):
             return "local _ = " + result
         return result
@@ -999,7 +1255,7 @@ class FnEmit:
     def __init__(self, cfg: CFG, param_names: list):
         self.var_count = cfg.func.var_count
         self.param_names = param_names
-        self.names = {}
+        self.names = dict(cfg.func.slot_names)
         self.inline = {}
         if not self.var_count:
             return
@@ -1017,28 +1273,6 @@ class FnEmit:
                     and first < len(block.stmts) and block.stmts[first] is node
                     and all(b == off and i > first for b, i, _ in sites[1:])):
                 self.inline[index] = node
-        if cfg.func.name == "Receive":
-            self.names = self.stream_fields(cfg)
-
-    def stream_fields(self, cfg):
-        fields = {}
-        for block in cfg.blocks.values():
-            if block.term[:2] in (("if", "IfEqual"), ("if", "IfNotEqual")):
-                fields["message"] = block.term[2]
-            for stmt in block.stmts:
-                if isinstance(stmt, Op) and stmt.name == "TeleportPlayerTo":
-                    fields.update(zip(("actorSlot", "x", "y"), stmt.args[:3]))
-        names = {}
-        for name, value in fields.items():
-            if not isinstance(value, Op) or value.name != "GetLocalVar":
-                continue
-            index = value.args[0].value
-            assignment = self.inline.get(index)
-            if not assignment or name in self.param_names:
-                continue
-            if isinstance(assignment.args[1], Op) and assignment.args[1].name == "StrmRead":
-                names[index] = name
-        return names
 
     def local_ref(self, idx: int) -> str:
         if idx < self.var_count:
@@ -1051,6 +1285,13 @@ class FnEmit:
 
 def _is_return_block(blk: Block) -> bool:
     return blk.term[0] == "return"
+
+
+def _common_return(bodies):
+    if not bodies or not bodies[0] or not re.fullmatch(r"return -?\d+", bodies[0][-1]):
+        return None
+    result = bodies[0][-1]
+    return result if all(body and body[-1] == result for body in bodies) else None
 
 
 def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
@@ -1074,7 +1315,14 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
 
     def stmts(blk):
         out = []
-        for s in blk.stmts:
+        remaining = iter(blk.stmts)
+        for s in remaining:
+            fields = em.packets.get(id(s))
+            if fields:
+                out.append("sendByteMessage(" + ", ".join(em.expr(field, fnem) for field in fields) + ")")
+                for _ in range(3):
+                    next(remaining)
+                continue
             if isinstance(s, Op) and s.name == "SetInsertMode" and out and not out[-1].startswith("engine.set_insert_mode("):
                 out.append("")
             out.append(em.expr_stmt(s, fnem))
@@ -1113,6 +1361,14 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                 joinp = continuation(off, loopctx)
                 then_lines, then_fell = emit_region(then_off, joinp, loopctx)
                 else_lines, else_fell = emit_region(else_off, joinp, loopctx)
+                result = _common_return([then_lines, else_lines])
+                if result and len(then_lines) > 1 and len(else_lines) > 1:
+                    lines.append(f"if {em.cond(opname, a, b, fnem)} then")
+                    lines += _indent(then_lines[:-1])
+                    lines.append("else")
+                    lines += _indent(else_lines[:-1])
+                    lines += ["end", result]
+                    return lines, False
                 # Guard idiom: a branch that always exits (return/break/continue)
                 # need not nest the other; continue inline.
                 if not then_fell and joinp is None and else_lines:
@@ -1150,8 +1406,11 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                 joinp = continuation(off, loopctx)
                 tmp = em.expr(scrut, fnem)
                 if not tmp.isidentifier():
-                    lines.append(f"local choice = {tmp}")
-                    tmp = "choice"
+                    label = "message" if isinstance(scrut, Op) and scrut.name == "StrmRead" else "choice"
+                    used = em.reserved | set(fnem.names.values()) | set(fnem.param_names)
+                    variable = _available_name(label, used)
+                    lines.append(f"local {variable} = {tmp}")
+                    tmp = variable
                 arms = []
                 seen = set()
                 for val, tgt in cases:
@@ -1162,21 +1421,29 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                         continue
                     arms.append((val, *emit_region(tgt, joinp, loopctx)))
                 default, falls_through = emit_region(nxt, joinp, loopctx)
-                emitted = False
+                groups = {}
+                result = _common_return([default] + [body for _, body, _ in arms])
                 for val, body, fell in arms:
                     falls_through |= fell
                     if body != default:
-                        kw = "elseif" if emitted else "if"
-                        lines.append(f"{kw} {tmp} == {val} then")
-                        lines += _indent(body)
-                        emitted = True
-                if emitted:
+                        groups.setdefault(tuple(body), []).append(val)
+                if result:
+                    default = default[:-1]
+                for index, (body, values) in enumerate(groups.items()):
+                    kw = "elseif" if index else "if"
+                    tests = " or ".join(f"{tmp} == {val}" for val in values)
+                    lines.append(f"{kw} {tests} then")
+                    lines += _indent(body[:-1] if result else body)
+                if groups:
                     if default:
                         lines.append("else")
                         lines += _indent(default)
                     lines.append("end")
                 else:
                     lines += default
+                if result:
+                    lines.append(result)
+                    return lines, False
                 if joinp is None:
                     return lines, falls_through
                 off = joinp
@@ -1247,8 +1514,10 @@ def transpile_asm(text: str, kind=None) -> str:
         portals.teleport.name = "tryTeleport"
         portals.teleport.params = ["actorSlot", "x", "y"]
         graphs = [cfg for cfg in graphs if cfg.func.start not in portals.rotations]
-        graphs.sort(key=lambda cfg: cfg.func is not portals.teleport)
+    recover_names(graphs)
+    graphs, local_names = order_helpers(graphs)
     em = Emitter(funcs)
+    em.find_packets(graphs)
     out = []
     ignored = [
         cfg.func.name for cfg in graphs
@@ -1256,8 +1525,6 @@ def transpile_asm(text: str, kind=None) -> str:
     ]
     if len(ignored) < 2 or "ignore" in em.reserved:
         ignored = []
-    local_names = [cfg.func.name for cfg in graphs if not cfg.func.is_export
-                   and not (portals and cfg.func is portals.teleport)]
     for chunk in _chunk_names(local_names):
         out.append("local " + ", ".join(chunk))
     if local_names:
@@ -1275,7 +1542,7 @@ def transpile_asm(text: str, kind=None) -> str:
             arities.get(fn.start, 0),
             len(fn.params),
         )
-        pnames = [fn.params[i] if i < len(fn.params) else f"arg{i}" for i in range(nparams)]
+        pnames = [fn.slot_names.get(fn.var_count + i, f"arg{i}") for i in range(nparams)]
         varargs = any(re.search(r"\b(?:ArgCount|GetArg)\(", ins.raw) for ins in fn.instrs)
         params = "..." if varargs else ", ".join(pnames)
         decls = []
@@ -1287,7 +1554,7 @@ def transpile_asm(text: str, kind=None) -> str:
         if slots:
             decls.append("local " + ", ".join(slots) + " = " + ", ".join("0" for _ in slots))
         body = decls + structure_function(cfg, em, fnem)
-        scope = "local " if portals and fn is portals.teleport else ""
+        scope = "local " if not fn.is_export and not local_names else ""
         out.append(f"{scope}function {fn.name}({params})")
         out += _indent(body)
         out += ["end", ""]
@@ -1302,6 +1569,15 @@ def transpile_asm(text: str, kind=None) -> str:
     if em.stream is not None:
         header.append(f"local NETWORK_STREAM = {em.stream}")
     header.append("")
+    if em.packets:
+        header += [
+            "local function sendByteMessage(message, value)",
+            "    engine.strm_set_size(engine.get_global(NETWORK_STREAM), 0)",
+            "    engine.strm_write(engine.get_global(NETWORK_STREAM), message, 1)",
+            "    engine.strm_write(engine.get_global(NETWORK_STREAM), value, 1)",
+            "    engine.strm_send(engine.get_global(NETWORK_STREAM))",
+            "end", "",
+        ]
     for operation, (helper, params) in PLACEMENTS.items():
         if operation in em.helpers:
             args = ", ".join(params)

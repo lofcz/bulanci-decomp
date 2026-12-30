@@ -33,6 +33,95 @@ def return_int(value):
 
 
 class LuauGeneration(unittest.TestCase):
+    def test_helpers_follow_call_dependencies_and_argument_roles(self):
+        source = """
+fn export#4 @ 0x0000:
+    @0x0001 Return(Call(fn@0x0010, GetLocalVar(0), GetLocalVar(1), GetLocalVar(2)))
+fn @ 0x0010:
+    @0x0011 PlaySlotSound(IntConst(1), GetLocalVar(0))
+    @0x0012 Return(Call(fn@0x0020, IntConst(22), IntConst(34), GetLocalVar(2), GetLocalVar(1)))
+fn @ 0x0020:
+    @0x0021 Return(FireShot(GetLocalVar(0), GetLocalVar(1), GetLocalVar(2), GetLocalVar(3), IntConst(0)))
+"""
+        output = compiler.transpile_asm(source)
+        shot = output.index("local function fireShot(x, y, direction, shooterSlot)")
+        hit = output.index("local function handleHit(victim, attacker, direction)")
+        self.assertLess(shot, hit)
+        self.assertLess(hit, output.index("function Hit("))
+        self.assertIn("return fireShot(22, 34, direction, attacker)", output)
+        self.assertNotIn("fn_0x", output)
+
+    def test_recursive_helpers_keep_their_lexical_bindings(self):
+        output = compiler.transpile_asm("""
+fn @ 0x0010  ; advance(frame)
+    @0x0011 Return(Call(fn@0x0020, GetLocalVar(0)))
+fn @ 0x0020  ; rewind(frame)
+    @0x0021 Return(Call(fn@0x0010, GetLocalVar(0)))
+""")
+        self.assertIn("local advance, rewind", output)
+        self.assertIn("function rewind(frame)", output)
+        self.assertIn("return advance(frame)", output)
+
+    def test_grouped_cases_read_the_selector_once_and_share_only_constant_returns(self):
+        source = """
+fn export#9 @ 0x0000:
+    @0x0001 Switch(StrmRead(GetLocalVar(0), IntConst(1)); 3=>0x04, 6=>0x06, 3=>0x08)
+    @0x0002 Return(IntConst(0))
+    @0x0004 ResumeTimer(IntConst(2))
+    @0x0005 Return(IntConst(0))
+    @0x0006 ResumeTimer(IntConst(2))
+    @0x0007 Return(IntConst(0))
+    @0x0008 Return(IntConst(33))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("local message = engine.strm_read(stream, 1)", output)
+        self.assertEqual(output.count("engine.strm_read"), 1)
+        self.assertIn("if message == 3 or message == 6 then", output)
+        self.assertEqual(output.count("engine.resume_timer"), 1)
+        self.assertEqual(output.count("return 0"), 1)
+        self.assertNotIn("return 33", output)
+        different = source.replace("@0x0007 Return(IntConst(0))", "@0x0007 Return(IntConst(7))")
+        self.assertIn("return 7", compiler.transpile_asm(different))
+
+    def test_message_extraction_never_hoists_reads_or_random_draws(self):
+        source = """
+fn export#9 @ 0x0000:
+    @0x0001 SetCommStrm(GetGlobalVar(4))
+"""
+        for i, payload in enumerate([
+            "IntConst(1)", "IntConst(2)", "StrmRead(GetLocalVar(0), IntConst(1))",
+            "Rand(IntConst(0), IntConst(1))"
+        ]):
+            start = i * 4 + 2
+            source += f"""
+    @{start:#x} StrmSetSize(GetGlobalVar(4), IntConst(0))
+    @{start + 1:#x} StrmWrite(GetGlobalVar(4), IntConst(8), IntConst(1))
+    @{start + 2:#x} StrmWrite(GetGlobalVar(4), {payload}, IntConst(1))
+    @{start + 3:#x} StrmSend(GetGlobalVar(4))
+"""
+        output = compiler.transpile_asm(source + "    @0x20 Return(IntConst(0))")
+        self.assertIn("sendByteMessage(8, 1)", output)
+        self.assertIn("sendByteMessage(8, 2)", output)
+        self.assertIn("engine.strm_write(engine.get_global(NETWORK_STREAM), engine.strm_read(stream, 1), 1)", output)
+        self.assertIn("engine.strm_write(engine.get_global(NETWORK_STREAM), engine.rand(0, 1), 1)", output)
+
+    def test_bounds_allow_direct_timer_math_but_keep_wrapping_and_signed_shifts(self):
+        source = """
+fn export#6 @ 0x0000:
+    @0x0001 SetTimerDelay(GetLocalVar(0), Mul(Rand(IntConst(3), IntConst(15)), IntConst(1000)))
+    @0x0002 Return(ShiftRight(GetLocalVar(0), IntConst(40)))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("engine.set_timer_delay(index, engine.rand(3, 15) * 1000)", output)
+        self.assertIn("return bit32.rshift(index, 8)", output)
+        self.assertNotIn("function signed", output)
+        discarded = source.replace("@0x0002", "@0x0002 Mul(Rand(IntConst(0), IntConst(3)), IntConst(2))\n    @0x0003")
+        self.assertIn("local _ = engine.rand(0, 3) * 2", compiler.transpile_asm(discarded))
+        overflow = source.replace("IntConst(15)", "IntConst(4000000)").replace("IntConst(40)", "IntConst(32)")
+        output = compiler.transpile_asm(overflow)
+        self.assertIn("multiply(engine.rand(3, 4000000), 1000)", output)
+        self.assertIn("return signed(bit32.rshift(index, 0))", output)
+
     def test_opcode_tables_match_cpp_dispatch_order(self):
         for owner, table in (
             ("CDSScript", unpack._BASE_OPCODES),
@@ -192,14 +281,14 @@ fn export#7 @ 0x0040:
         fallback = compiler.transpile_asm(dynamic)
         self.assertNotIn("portalExits", fallback)
         self.assertIn("while true do", fallback)
-        self.assertIn("fn_0x0010(arg0, engine.rand(-12, 24), 50)", fallback)
-        self.assertIn("signed(local1 + 1)", fallback)
+        self.assertIn("teleportActor(actorSlot, engine.rand(-12, 24), 50)", fallback)
+        self.assertIn("signed(choice + 1)", fallback)
 
         shared = source + """
 fn export#6 @ 0x0050:
     @0x0051 Return(Call(fn@0x0020, GetLocalVar(0)))
 """
-        self.assertIn("return fn_0x0020(index)", compiler.transpile_asm(shared))
+        self.assertIn("return dispatchEvent(index)", compiler.transpile_asm(shared))
 
     def test_stream_field_roles_follow_reads_and_teleport_arguments(self):
         source = """
