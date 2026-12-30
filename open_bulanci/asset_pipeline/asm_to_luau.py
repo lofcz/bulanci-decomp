@@ -1177,7 +1177,7 @@ class Emitter:
             if not node.cases:
                 return self.expr(node.scrut, fn)
         if isinstance(node, Anim):
-            tracks = "{" + ", ".join(map(str, node.tracks)) + "}"
+            tracks = "{" + ", ".join(str(track & 0xffffffff) for track in node.tracks) + "}"
             return (f"engine.create_anim({self.expr(node.x, fn)}, "
                     f"{self.expr(node.y, fn)}, {node.flags}, {tracks})")
         if isinstance(node, Op):
@@ -1607,6 +1607,10 @@ def transpile_asm(text: str, kind=None) -> str:
     ]
     if len(ignored) < 2 or "ignore" in em.reserved:
         ignored = []
+    if kind == "level_script" and em.exports and set(em.exports) == set(range(len(em.exports))):
+        for index, (signature, _) in unpack._LEVEL_SCRIPT_EXPORTS.items():
+            if index not in em.exports:
+                ignored.append(_SIG_RE.fullmatch(signature)["name"])
     for chunk in _chunk_names(local_names):
         out.append("local " + ", ".join(chunk))
     if local_names:
@@ -1652,8 +1656,9 @@ def transpile_asm(text: str, kind=None) -> str:
         out += ["end", ""]
 
     if ignored:
-        out += ["local function ignore()", "    return 0", "end", ""]
-        out += [name + " = ignore" for name in ignored] + [""]
+        fallback = _available_name("ignore", em.reserved)
+        out += [f"local function {fallback}()", "    return 0", "end", ""]
+        out += [f"{name} = {fallback}" for name in ignored] + [""]
 
     header = ['local engine = require("@engine")']
     if "layers" in em.helpers:

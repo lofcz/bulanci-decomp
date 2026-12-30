@@ -145,6 +145,15 @@ fn export#6 @ 0x0000:
         self.assertIn("function Shutdown()\n    return 37", output)
         page = compiler.transpile_resource(resource(return_int(1), 0), "help_script")
         self.assertIn("function BuildPage(language)", page)
+        self.assertIn("ImageNotify = ignore", output)
+        self.assertIn("Start = ignore", output)
+        self.assertNotIn("Initialize = ignore", output)
+        self.assertNotIn("Start = ignore", page)
+
+    def test_animation_tracks_are_unsigned_resource_ids(self):
+        body = struct.pack("<BBBBiBiBBII", 0, 17, 45, 0, 2, 0, 3, 1, 2, 65555, 0x80000001)
+        output = compiler.transpile_resource(resource(body, 0))
+        self.assertIn("return engine.create_anim(2, 3, 1, {65555, 2147483649})", output)
 
     def test_strings_animation_and_integer_operations(self):
         output = compiler.transpile_asm(r"""

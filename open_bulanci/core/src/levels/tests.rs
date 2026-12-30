@@ -81,6 +81,49 @@ fn view_order_tracks_insertion_reinsertion_and_movement_through_equal_depth() ->
 }
 
 #[test]
+fn animation_creation_resolves_every_unsigned_track_before_registration() -> Result<()> {
+    let high_id = 0x8000_0001u32;
+    for (second, valid) in [(high_id, true), (high_id + 1, false), (0x10013, false)] {
+        let mut body = vec![0, 17, 45];
+        for coordinate in [12i32, 34] {
+            body.push(0);
+            body.extend(coordinate.to_le_bytes());
+        }
+        body.extend([1, 2]);
+        body.extend(0x100c4u32.to_le_bytes());
+        body.extend(second.to_le_bytes());
+        let mut script = Vec::new();
+        for field in [body.len() as u32, 1, 3] {
+            script.extend(field.to_le_bytes());
+        }
+        script.extend(body);
+        script.extend(0u32.to_le_bytes());
+        let animation = LevelAsset {
+            width: 18,
+            height: 24,
+            frames: vec![LevelFrame {
+                duration_ms: 20,
+                ..Default::default()
+            }],
+        };
+        let source = LevelSource::community(100006, &script, [(high_id, animation)].into())?;
+        let runtime = LevelRuntime::open(&source)?;
+        let mut state = LevelState::new(source, LevelRole::Host);
+        let mut sim = EngineSimulation::new();
+        let result = runtime.call(&mut state, &mut sim, "Describe", &[]);
+        if valid {
+            assert_eq!(result?, 1);
+            assert_eq!(state.views[0].resources, [0x100c4, high_id]);
+        } else {
+            assert!(result.is_err());
+            assert!(state.views.is_empty());
+        }
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn animated_view_reaches_an_equal_depth_from_above() -> Result<()> {
     let script = r#"
         function Initialize()

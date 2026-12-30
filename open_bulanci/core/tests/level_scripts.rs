@@ -195,6 +195,55 @@ fn releasing_an_absent_timer_returns_zero() {
 }
 
 #[test]
+fn omitted_callbacks_and_shared_empty_entries_return_zero() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let body = [
+        0, 17, 0, 42, 0, 0, 0, 0, 11, 1, 0, 23, 0, 0, 0, 17, 0, 0, 0, 0, 0, 0, 17, 0, 0, 0, 0, 0,
+    ];
+    let mut resource = script_resource(&body);
+    resource.truncate(12 + body.len());
+    resource[4..8].copy_from_slice(&4u32.to_le_bytes());
+    for offset in [0u32, 7, 21, 21] {
+        resource.extend(offset.to_le_bytes());
+    }
+    let code = translate_level_script(&resource).unwrap();
+    vm.load_level_script(&format!(
+        r#"
+        {code}
+        assert(Describe(0) == 42)
+        assert(Initialize() == 0 and engine.get_global(1) == 23)
+        assert(Shutdown() == 0 and ImageNotify(5, 1) == 0)
+        assert(Hit(7, 1, 3) == 0 and Timer(0) == 0 and Start() == 0)
+        "#
+    ))
+    .unwrap();
+    resource.pop();
+    assert!(translate_level_script(&resource).is_err());
+}
+
+#[test]
+fn animation_queries_reject_non_animations_without_losing_argument_effects() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let body = [0, 17, 88, 3, 0, 11, 1, 3, 1];
+    let code = translate_level_script(&script_resource(&body)).unwrap();
+    vm.load_level_script(&format!(
+        r#"
+        {code}
+        local image = engine.create_image(0, 0, 0x10013)
+        local obstacle = engine.create_obstacle(0, 0, 3, 4)
+        for index, view in ipairs({{0, image, obstacle}}) do
+            assert(Describe(view, index) == 0)
+            assert(engine.get_global(1) == index)
+            assert(engine.is_animation_playing(view) == 0)
+        end
+        assert(not pcall(engine.play_anim, image, 1))
+        assert(engine.is_animation_playing(image) == 0)
+        "#
+    ))
+    .unwrap();
+}
+
+#[test]
 fn nested_calls_support_the_full_argument_count_byte() {
     let count = u8::MAX;
     let mut body = vec![0, 17, 14];

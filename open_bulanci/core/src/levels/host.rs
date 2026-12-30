@@ -89,9 +89,6 @@ impl<'a> Host<'a> {
             .source
             .asset(*key)
             .ok_or_else(|| invalid("missing level image"))?;
-        if view.kind == ViewKind::Animation && asset.frames.is_empty() {
-            return Err(invalid("animation has no frames"));
-        }
         let previous = view.depth();
         view.width = asset.width;
         view.height = asset.height;
@@ -153,7 +150,7 @@ impl<'a> Host<'a> {
         }
     }
 
-    pub fn dispatch(&mut self, lua: &Lua, op: &str, args: MultiValue) -> Result<Value> {
+    pub fn dispatch(&mut self, lua: &Lua, op: &str, args: &MultiValue) -> Result<Value> {
         let arg = |i: usize| {
             args.get(i)
                 .cloned()
@@ -257,14 +254,31 @@ impl<'a> Host<'a> {
                 }
                 if kind == ViewKind::Animation {
                     view.resources = Vec::<u32>::from_lua(arg(3)?, lua)?;
+                    if view.resources.is_empty() {
+                        return Err(invalid("animation has no tracks"));
+                    }
                 }
+                for &resource in &view.resources {
+                    let asset = self
+                        .state
+                        .source
+                        .asset(resource)
+                        .ok_or_else(|| invalid("missing level image"))?;
+                    if (kind == ViewKind::Animation) == asset.frames.is_empty() {
+                        return Err(invalid("wrong view resource type"));
+                    }
+                }
+                let flags = if kind == ViewKind::Animation {
+                    int(2)?
+                } else {
+                    0
+                };
                 self.state.views.push(view);
-                if kind == ViewKind::Animation {
-                    self.track(index, 0, int(2)?)?;
-                    self.sim.register_animation_timer();
+                if matches!(kind, ViewKind::Image | ViewKind::Animation) {
+                    self.track(index, 0, flags)?;
                 }
-                if kind == ViewKind::Image {
-                    self.track(index, 0, 0)?;
+                if kind == ViewKind::Animation {
+                    self.sim.register_animation_timer();
                 }
                 id as i32
             }
@@ -295,6 +309,15 @@ impl<'a> Host<'a> {
                 let index = self.view_index(id)?;
                 let data = &mut self.state.data;
                 let view = &mut data.views[index];
+                if view.kind != ViewKind::Animation {
+                    match op {
+                        "seek_anim" | "is_animation_playing" => return Ok(Value::Integer(0)),
+                        "play_anim" | "set_anim" | "pause_anim" | "set_anim_stop_frame" => {
+                            return Err(invalid("expected a level animation"));
+                        }
+                        _ => {}
+                    }
+                }
                 match op {
                     "insert_view" => {
                         view.layer = data.layer;

@@ -61,32 +61,34 @@ impl Program {
         self.budget.set(250_000);
         let host = RefCell::new(host);
         self.lua.scope(|scope| {
-            let dispatch = scope.create_function(|lua, (name, args): (String, MultiValue)| {
-                let perform = |op: &str, args| -> Result<Value> {
-                    let (result, notifications) = {
-                        let mut host = host.borrow_mut();
-                        let result = host.dispatch(lua, op, args)?;
-                        (result, std::mem::take(&mut host.notifications))
-                    };
-                    for event in notifications {
-                        let (name, args) = match event {
-                            HostNotification::Image(slot, marker) => {
-                                ("ImageNotify", (i32::from(slot), i32::from(marker)))
-                            }
-                            HostNotification::EnterZone(id, slot) => {
-                                ("EnterZone", (id, i32::from(slot)))
-                            }
+            let dispatch =
+                scope.create_function(|lua, (name, args): (mlua::LuaString, MultiValue)| {
+                    let name = name.to_str()?;
+                    let perform = |op: &str| -> Result<Value> {
+                        let (result, notifications) = {
+                            let mut host = host.borrow_mut();
+                            let result = host.dispatch(lua, op, &args)?;
+                            (result, std::mem::take(&mut host.notifications))
                         };
-                        let notify: Function = lua.globals().get(name)?;
-                        notify.call::<()>(args)?;
+                        for event in notifications {
+                            let (name, args) = match event {
+                                HostNotification::Image(slot, marker) => {
+                                    ("ImageNotify", (i32::from(slot), i32::from(marker)))
+                                }
+                                HostNotification::EnterZone(id, slot) => {
+                                    ("EnterZone", (id, i32::from(slot)))
+                                }
+                            };
+                            let notify: Function = lua.globals().get(name)?;
+                            notify.call::<()>(args)?;
+                        }
+                        Ok(result)
+                    };
+                    if matches!(&*name, "play_anim" | "set_anim") {
+                        perform("pause_anim")?;
                     }
-                    Ok(result)
-                };
-                if matches!(name.as_str(), "play_anim" | "set_anim") {
-                    perform("pause_anim", args.clone())?;
-                }
-                perform(&name, args)
-            })?;
+                    perform(&name)
+                })?;
             self.engine.raw_set("dispatch", dispatch)?;
             let result = f(&self.lua);
             self.engine.raw_set("dispatch", Value::Nil)?;

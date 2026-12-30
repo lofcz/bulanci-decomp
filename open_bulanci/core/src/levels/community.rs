@@ -3,6 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 pub const MAX_BYTES: usize = 1024 * 1024;
+const INT_CONST: u8 = 0;
+const RETURN: u8 = 17;
 const EXPORTS: [&str; 11] = [
     "Describe",
     "Initialize",
@@ -88,7 +90,7 @@ impl Reader<'_> {
         let flags = self.byte()?;
         let mut tracks = Vec::new();
         for _ in 0..self.byte()? {
-            tracks.push(self.int()?.to_string());
+            tracks.push((self.int()? as u32).to_string());
         }
         Ok(format!(
             "engine.create_anim({position}, {flags}, {{{}}})",
@@ -113,7 +115,7 @@ impl Reader<'_> {
         ensure!(depth < 64, "level expression nesting exceeds limit");
         let op = self.byte()?;
         let (name, count) = match op {
-            0 => return Ok(self.int()?.to_string()),
+            INT_CONST => return Ok(self.int()?.to_string()),
             1 => ("rand", 2),
             2 | 11 => {
                 let slot = self.byte()?;
@@ -280,7 +282,7 @@ impl Reader<'_> {
         let op = self.byte()?;
         match op {
             13 => Ok((format!("return {}", self.branch()?), true)),
-            17 => Ok((format!("return nil, {}", self.expr(0)?), true)),
+            RETURN => Ok((format!("return nil, {}", self.expr(0)?), true)),
             18..=23 => {
                 let comparison = ["==", "<", ">", "<=", ">=", "~="][(op - 18) as usize];
                 let lhs = self.expr(0)?;
@@ -333,7 +335,7 @@ pub fn translate(bytes: &[u8]) -> Result<String> {
     let exports = reader.int()? as usize;
     reader.globals = reader.int()? as usize;
     ensure!(
-        exports == EXPORTS.len() && (3..=256).contains(&reader.globals),
+        (1..=EXPORTS.len()).contains(&exports) && (3..=256).contains(&reader.globals),
         "invalid level script header"
     );
     ensure!(
@@ -341,8 +343,8 @@ pub fn translate(bytes: &[u8]) -> Result<String> {
         "invalid level script size"
     );
     reader.pos = 12 + length;
-    let mut entries = Vec::new();
-    for _ in EXPORTS {
+    let mut entries = Vec::with_capacity(exports);
+    for _ in 0..exports {
         let entry = reader.int()? as usize;
         ensure!(entry < length, "export address outside script");
         reader.functions.insert(entry);
@@ -486,11 +488,22 @@ end
             in_block = false;
         }
     }
-    for (name, entry) in EXPORTS.iter().zip(entries) {
-        writeln!(
-            output,
-            "\nfunction {name}(...)\n    return call({entry}, {{...}})\nend"
-        )?;
+    for (index, name) in EXPORTS.iter().enumerate() {
+        let Some(&entry) = entries.get(index) else {
+            writeln!(output, "{name} = discard")?;
+            continue;
+        };
+        match &reader.bytes[entry + 1..] {
+            [RETURN, INT_CONST, 0, 0, 0, 0, ..] => writeln!(output, "{name} = discard")?,
+            [RETURN, INT_CONST, a, b, c, d, ..] => {
+                let value = i32::from_le_bytes([*a, *b, *c, *d]);
+                writeln!(output, "\nfunction {name}()\n    return {value}\nend")?;
+            }
+            _ => writeln!(
+                output,
+                "\nfunction {name}(...)\n    return call({entry}, {{...}})\nend"
+            )?,
+        }
     }
     Ok(output)
 }
