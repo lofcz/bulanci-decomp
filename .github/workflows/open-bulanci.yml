@@ -1,0 +1,183 @@
+name: Open Bulánci
+
+on:
+  push:
+    branches: [master]
+    paths: &inputs
+      - .gitattributes
+      - .github/workflows/open-bulanci.yml
+      - open_bulanci/**
+      - orig/bulanci.exe
+      - orig/*.eap
+      - orig/versions/bulanci_v1.82.exe
+      - src/bulanci/*Script.cpp
+      - tools/bulanci_unpack/**
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-bulanci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: open_bulanci
+
+env:
+  RUSTUP_TOOLCHAIN: "1.100.0"
+  BULANCI_MUTE: "1"
+  CARGO_BUILD_JOBS: "2"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  native:
+    name: ${{ matrix.host }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    outputs:
+      linux_x64: ${{ steps.tests.outputs.linux_x64 }}
+      linux_arm64: ${{ steps.tests.outputs.linux_arm64 }}
+      macos_arm64: ${{ steps.tests.outputs.macos_arm64 }}
+      windows_x64: ${{ steps.tests.outputs.windows_x64 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            host: x86_64-unknown-linux-gnu
+            trace: linux_x64
+          - runner: ubuntu-24.04-arm
+            host: aarch64-unknown-linux-gnu
+            trace: linux_arm64
+          - runner: macos-15
+            host: aarch64-apple-darwin
+            trace: macos_arm64
+          - runner: windows-2025
+            host: x86_64-pc-windows-msvc
+            trace: windows_x64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /open_bulanci/
+            /orig/bulanci.exe
+            /orig/*.eap
+            /orig/versions/bulanci_v1.82.exe
+            /src/bulanci/*Script.cpp
+            /tools/bulanci_unpack/
+      - name: Install Rust and verify native architecture
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          rustc -vV
+          test "$(rustc --print host-tuple | tr -d '\r')" = "${{ matrix.host }}"
+      - name: Install Linux build and rendering dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config libvulkan1 mesa-vulkan-drivers
+      - name: Build client, dedicated server and tools
+        run: cargo build --locked --workspace
+      - name: Run unit and integration tests
+        id: tests
+        env:
+          BULANCI_CROSSPLAY_TRACE: ${{ runner.temp }}/crossplay.txt
+        run: |
+          cargo test --locked --workspace --all-targets --no-fail-fast
+          trace=$(cat "$BULANCI_CROSSPLAY_TRACE")
+          [[ "$trace" =~ ^[0-9a-f]{64}:[0-9a-f]{64}$ ]]
+          echo "${{ matrix.trace }}=$trace" >> "$GITHUB_OUTPUT"
+      - name: Exercise the client and offscreen rendering with software Vulkan
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        env:
+          ALSA_CONFIG_PATH: /dev/null
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: ${{ runner.temp }}/xdg-runtime
+        run: |
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          shopt -s failglob
+          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          export VK_DRIVER_FILES="${drivers[0]}"
+          cargo test --locked -p bulanci_client --lib --test guard_reference -- --ignored --test-threads=1
+          replay="$RUNNER_TEMP/training.obreplay"
+          target/debug/bulanci_client --mute --headless --level 2 --players 1 --seed 7240 --ticks 600 --record "$replay"
+          target/debug/bulanci_client --mute --verify-replay "$replay" | grep '^Verified 600 frames through tick 600 '
+      - name: Compare handwritten levels and exercise fresh community scripts
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: |
+          python3 -B -m unittest discover -s asset_pipeline -p test_asm_to_luau.py
+          export BULANCI_MAP_SCRIPTS="$RUNNER_TEMP/level-scripts"
+          python3 -B asset_pipeline/asm_to_luau.py --maps ../orig "$BULANCI_MAP_SCRIPTS"
+          cargo test --locked --workspace --test level_scripts -- --include-ignored --nocapture
+      - name: Check standalone archives against both retail versions
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: python3 -B -m unittest discover -s scripts -p test_package.py
+
+  browser:
+    name: wasm32-unknown-unknown
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      simulation: ${{ steps.smoke.outputs.simulation }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout: open_bulanci
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "22.23.2"
+          package-manager-cache: false
+      - name: Build the release browser bundle
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown --no-self-update
+          python3 web/build_wasm.py
+      - name: Instantiate the shipped module and call its Rust API
+        id: smoke
+        run: |
+          cmp web/index.html ../build/rust/wasm/site/index.html
+          cmp assets/images/bg_start.jpg ../build/rust/wasm/site/bg_start.jpg
+          cd ../build/rust/wasm/site
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { appendFileSync, readFileSync } from "node:fs";
+          import init, { start_game, last_replay, simulation_id } from "./bulanci_client.js";
+          const wasm = await init({module_or_path: readFileSync("bulanci_client_bg.wasm")});
+          assert(wasm.memory instanceof WebAssembly.Memory);
+          assert.equal(typeof start_game, "function");
+          assert.deepEqual(last_replay(), new Uint8Array());
+          const id = Buffer.from(simulation_id());
+          assert.equal(id.length, 32);
+          appendFileSync(process.env.GITHUB_OUTPUT, `simulation=${id.toString("hex")}\n`);
+          JS
+
+  crossplay:
+    name: Compare native replay traces and browser identity
+    needs: [native, browser]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check all hosts against Linux x64
+        working-directory: .
+        env:
+          LINUX_X64: ${{ needs.native.outputs.linux_x64 }}
+          LINUX_ARM64: ${{ needs.native.outputs.linux_arm64 }}
+          MACOS_ARM64: ${{ needs.native.outputs.macos_arm64 }}
+          WINDOWS_X64: ${{ needs.native.outputs.windows_x64 }}
+          WASM: ${{ needs.browser.outputs.simulation }}
+        run: |
+          [[ "$LINUX_X64" =~ ^[0-9a-f]{64}:[0-9a-f]{64}$ ]]
+          for host in LINUX_ARM64 MACOS_ARM64 WINDOWS_X64; do
+            echo "Comparing $host replay and simulation"
+            test "${!host}" = "$LINUX_X64"
+          done
+          echo "Comparing browser simulation"
+          test "$WASM" = "${LINUX_X64%%:*}"

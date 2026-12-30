@@ -1,0 +1,58 @@
+# Platform checks
+
+The [Open Bulánci workflow](../../.github/workflows/open-bulanci.yml) builds from the committed Cargo lockfile with Rust 1.100.0. Native jobs check the Rust host before building, so an Intel macOS job cannot stand in for Apple Silicon. The runner architectures follow [GitHub's hosted runner table](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
+| Runner | Rust target | Checks |
+| --- | --- | --- |
+| Ubuntu 24.04 | `x86_64-unknown-linux-gnu` | Workspace, replay traces, software Vulkan, script comparison |
+| Ubuntu 24.04 Arm | `aarch64-unknown-linux-gnu` | Workspace and replay traces |
+| macOS 15 | `aarch64-apple-darwin` | Workspace and replay traces |
+| Windows 2025 | `x86_64-pc-windows-msvc` | Workspace and replay traces |
+| Ubuntu 24.04 | `wasm32-unknown-unknown` | Release bundle, module initialization and simulation identity |
+
+## Native builds
+
+Run these commands from `open_bulanci` with the platform C and C++ toolchain installed. Use Apple Command Line Tools on macOS, Visual Studio C++ Build Tools on Windows, or a Linux compiler with `pkg-config` and ALSA development headers. Set `BULANCI_MUTE=1` for silent tests.
+
+```sh
+cargo build --locked --workspace
+cargo test --locked --workspace --all-targets --no-fail-fast
+```
+
+The tests read the tracked `orig/bulanci.exe` and `orig/*.eap` as data. The Linux x64 job also runs the client library's ignored tests and `guard_reference` serially using Mesa's Lavapipe Vulkan driver. These cover rendering, playback, media decoding and the 8-bit guard encounter. The job records a 600-tick training session with the headless client and verifies it with the same executable. The separate `arena_reference` integration tests and `levels_corpus` scan need local captures or community archives outside the repository.
+
+The packaging tests rebuild `bulanci.dat` from versions 1.80 and 1.82. They decompress every resource, check that only the embedded program was replaced with `PLAYER.PAL`, and verify desktop and browser ZIP contents. Run them with `python3 -B -m unittest discover -s scripts -p test_package.py`.
+
+## Cross-play checks
+
+The `crossplay` test runs a two-player timed network match on every built-in level. The same inputs drive movement, shooting, weapon changes, a pause and a resume. Each host saves and decodes each replay in memory and verifies the state at every tick through the end of the round.
+
+To compare two builds locally, run this on each host and compare the two lines of output.
+
+```sh
+export BULANCI_CROSSPLAY_TRACE="$(mktemp)"
+cargo test --locked --workspace --test crossplay
+cat "$BULANCI_CROSSPLAY_TRACE"
+```
+
+Each line contains the simulation identifier and a digest of the decoded replays, separated by a colon. CI requires an exact match across all native hosts. It also compares the identifier returned by the browser module's `simulation_id()` export with the native identifier. This checks version compatibility. The browser does not run the native replay test.
+
+## Script comparisons
+
+Python reads the CDSScript resources directly from the executable. No unpacked directory is required. The following commands generate community scripts in a temporary directory, exercise them in each network role, and compare the six handwritten levels against the original callback traces.
+
+```sh
+python3 -B -m unittest discover -s asset_pipeline -p test_asm_to_luau.py
+export BULANCI_MAP_SCRIPTS="$(mktemp -d)"
+python3 -B asset_pipeline/asm_to_luau.py --maps ../orig "$BULANCI_MAP_SCRIPTS"
+cargo test --locked --workspace --test level_scripts -- --include-ignored --nocapture
+```
+
+## Browser build
+
+```sh
+rustup target add wasm32-unknown-unknown
+python3 web/build_wasm.py
+```
+
+The builder uses Python 3.12 or later and caches its pinned WASI SDK and wasm-bindgen tools under `../build/rust/wasm`. The output is in `../build/rust/wasm/site`. The CI smoke test loads the emitted JavaScript and WebAssembly together in Node and reads the initial replay buffer through Rust. Interactive rendering and audio still require a browser with WebGPU.
