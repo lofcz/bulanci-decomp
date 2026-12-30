@@ -1,8 +1,8 @@
 use anyhow::Result;
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{
-    GlobalVarValue, LevelAsset, LevelAssets, LevelEffect, LevelRole, LevelRuntime, LevelSource,
-    LevelState, ViewKind, STOCK_LEVELS,
+    GlobalVarValue, LevelAsset, LevelAssets, LevelEffect, LevelIntro, LevelRole, LevelRuntime,
+    LevelSource, LevelState, ViewKind, STOCK_LEVELS,
 };
 use bulanci_core::{FrameInputs, GameEvent, Position, RoundRules, RIGHT};
 
@@ -235,7 +235,7 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     let timer = state.timers[0].as_ref().unwrap();
     assert!(!timer.suspended());
     assert!((30_000..=60_000).contains(&timer.delay_ms));
-    let remaining = timer.last_fire_ms + timer.delay_ms as u64 - state.now_ms;
+    let remaining = timer.next_fire_ms() as u64 - state.now_ms;
     advance(
         &mut runtime,
         &mut state,
@@ -244,6 +244,76 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     )?;
     let furnace = state.view_at_slot(6).unwrap();
     assert_eq!((furnace.frame, furnace.y, furnace.playing), (0, -347, true));
+    Ok(())
+}
+
+#[test]
+fn malaria_foliage_keeps_the_frames_played_under_the_loading_screen() -> Result<()> {
+    for (interval, elapsed_ms, next_fire_ms, samples) in [
+        (
+            17,
+            8908,
+            1092,
+            [
+                (1, [45, 45, 44, 44, 53, 51, 45, 54]),
+                (91, [62, 62, 4, 4, 5, 20, 62, 75]),
+                (633, [53, 53, 48, 48, 55, 51, 53, 63]),
+            ],
+        ),
+        (
+            20,
+            9580,
+            420,
+            [
+                (1, [53, 53, 48, 48, 55, 51, 53, 63]),
+                (47, [63, 63, 9, 9, 11, 11, 63, 75]),
+                (543, [61, 61, 4, 4, 5, 5, 61, 74]),
+            ],
+        ),
+        (
+            24,
+            10536,
+            4464,
+            [
+                (1, [63, 63, 5, 5, 6, 6, 63, 76]),
+                (91, [81, 67, 30, 30, 36, 36, 81, 94]),
+                (631, [6, 6, 6, 6, 8, 8, 6, 8]),
+            ],
+        ),
+    ] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 124, 235);
+        let seed = 17;
+        let intro = LevelIntro {
+            elapsed_ms,
+            frame_interval_ms: Some(interval),
+            ..LevelIntro::default()
+        };
+        sim.start_round(RoundRules::training(), seed);
+        let (mut runtime, mut level) = LevelRuntime::load_with_intro(
+            LevelSource::stock(65858)?,
+            seed,
+            &mut sim,
+            LevelRole::Offline,
+            intro,
+        )?;
+        sim.advance_level_intro(intro.elapsed_ms);
+        assert_eq!(level.now_ms, 0);
+        assert_eq!(
+            level.timers[0].as_ref().unwrap().next_fire_ms(),
+            next_fire_ms
+        );
+        let mut polls = 0;
+        for (sample, expected) in samples {
+            while polls < sample {
+                runtime.step(&mut level, &mut sim, &[], interval)?;
+                polls += 1;
+            }
+            let foliage =
+                [6, 7, 8, 9, 10, 11, 12, 13].map(|slot| level.view_at_slot(slot).unwrap().frame);
+            assert_eq!(foliage, expected, "{interval} ms, poll {polls}");
+        }
+    }
     Ok(())
 }
 

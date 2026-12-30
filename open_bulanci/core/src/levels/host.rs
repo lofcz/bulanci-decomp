@@ -82,9 +82,8 @@ impl<'a> Host<'a> {
         if flags >= 0 {
             view.playback_flags = flags as u8;
         }
-        if view.is_visible() && view.playback_flags & 1 != 0 {
-            let repeat = view.playback_flags & 2 != 0;
-            self.play(index, repeat);
+        if !self.state.data.stopped {
+            view.play_on_show(self.state.data.now_ms);
         }
         Ok(())
     }
@@ -227,6 +226,7 @@ impl<'a> Host<'a> {
                 self.state.views.push(view);
                 if kind == ViewKind::Animation {
                     self.track(index, 0, int(2)?)?;
+                    self.sim.register_animation_timer();
                 }
                 if kind == ViewKind::Image {
                     self.track(index, 0, 0)?;
@@ -267,9 +267,8 @@ impl<'a> Host<'a> {
                         if view.kind == ViewKind::Mine {
                             self.sim.place_mine(view.x, view.y);
                         }
-                        if view.visible && view.playback_flags & 1 != 0 {
-                            let repeat = view.playback_flags & 2 != 0;
-                            self.play(index, repeat);
+                        if !data.stopped {
+                            view.play_on_show(data.now_ms);
                         }
                     }
                     "remove_view" => {
@@ -312,9 +311,8 @@ impl<'a> Host<'a> {
                     "show_view" => {
                         let hidden = !view.visible;
                         view.visible = true;
-                        if hidden && view.inserted && view.playback_flags & 1 != 0 {
-                            let repeat = view.playback_flags & 2 != 0;
-                            self.play(index, repeat);
+                        if hidden && !data.stopped {
+                            view.play_on_show(data.now_ms);
                         }
                     }
                     "hide_view" => {
@@ -326,8 +324,11 @@ impl<'a> Host<'a> {
                     "pause_anim" => self.pause(index),
                     "play_anim" => {
                         let repeat = int(1)? != 0;
-                        view.playback_flags =
-                            (view.playback_flags & 2) | 1 | (u8::from(repeat) << 1);
+                        view.playback_flags &= LevelView::REPEAT;
+                        view.playback_flags |= LevelView::PLAY_ON_SHOW;
+                        if repeat {
+                            view.playback_flags |= LevelView::REPEAT;
+                        }
                         self.play(index, repeat);
                     }
                     "set_anim_stop_frame" => view.stop_frame = int(1)? as u32,

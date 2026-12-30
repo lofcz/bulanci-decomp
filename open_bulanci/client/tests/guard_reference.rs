@@ -5,7 +5,7 @@ mod support;
 use anyhow::Result;
 use bulanci_client::arena::{self, Hud};
 use bulanci_core::engine::EngineSimulation;
-use bulanci_core::levels::{LevelRole, LevelRuntime, LevelSource, LevelState};
+use bulanci_core::levels::{LevelIntro, LevelRole, LevelRuntime, LevelSource, LevelState};
 use bulanci_core::{GameEvent, Position, RoundRules, Weapon, RIGHT};
 use flate2::Crc;
 use support::Reference;
@@ -111,13 +111,16 @@ fn eight_bit_guard_score_and_respawn_match_both_retail_versions() -> Result<()> 
         },
         seed,
     );
-    let cursor_track_ended = true;
-    let (mut runtime, mut level) = LevelRuntime::load_with_cursor(
+    let (mut runtime, mut level) = LevelRuntime::load_with_intro(
         LevelSource::stock(65859)?,
         seed,
         &mut sim,
         LevelRole::Host,
-        cursor_track_ended,
+        LevelIntro {
+            elapsed_ms: 7824,
+            frame_interval_ms: Some(16),
+            cursor_track_ended: true,
+        },
     )?;
     let hud = Hud::default();
     let mut impacts = Vec::new();

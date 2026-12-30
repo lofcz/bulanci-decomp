@@ -3,7 +3,7 @@ mod host;
 mod model;
 mod source;
 
-use crate::engine::{EngineSimulation, LevelEvent};
+use crate::engine::{EngineSimulation, LevelEvent, TICK_RATE};
 use crate::luau_vm::Program;
 use crate::{FrameInputs, GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 pub use source::{content_hash, LevelSource, STOCK_LEVELS};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
+
+const MAX_DISPATCHES: u32 = 65_536;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct ZoneActor {
@@ -173,6 +175,11 @@ impl LevelState {
         }
         for timer in self.timers.iter().flatten() {
             ensure!(
+                timer.last_fire_ms >= -i64::from(u32::MAX)
+                    && timer.last_fire_ms <= self.now_ms as i64,
+                "invalid timer anchor"
+            );
+            ensure!(
                 timer.suspended() == (timer.flags & LevelTimer::SUSPENDED != 0),
                 "invalid timer suspension"
             );
@@ -204,6 +211,13 @@ impl LevelState {
 pub struct LevelRuntime {
     program: Program,
     source: LevelSource,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct LevelIntro {
+    pub elapsed_ms: u32,
+    pub frame_interval_ms: Option<u32>,
+    pub cursor_track_ended: bool,
 }
 
 fn script_error(error: mlua::Error) -> anyhow::Error {
@@ -294,15 +308,15 @@ impl LevelRuntime {
         simulation: &mut EngineSimulation,
         role: LevelRole,
     ) -> Result<(Self, LevelState)> {
-        Self::load_with_cursor(source, seed, simulation, role, false)
+        Self::load_with_intro(source, seed, simulation, role, LevelIntro::default())
     }
 
-    pub fn load_with_cursor(
+    pub fn load_with_intro(
         source: LevelSource,
         seed: u32,
         simulation: &mut EngineSimulation,
         role: LevelRole,
-        cursor_track_ended: bool,
+        intro: LevelIntro,
     ) -> Result<(Self, LevelState)> {
         let runtime = Self::open(&source)?;
         let mut state = LevelState::new(source, role);
@@ -311,12 +325,56 @@ impl LevelRuntime {
         simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
         runtime.call(&mut state, simulation, "Initialize", &[])?;
-        simulation.prepare_level_start(cursor_track_ended);
+        simulation.prepare_level_start(intro.cursor_track_ended);
+        runtime.advance_intro(&mut state, simulation, intro)?;
         runtime.call(&mut state, simulation, "Start", &[])?;
         simulation.finish_level_setup();
         runtime.update_zones(&mut state, simulation)?;
         state.stopped = false;
+        let now = state.now_ms;
+        for view in &mut state.views {
+            view.play_on_show(now);
+        }
         Ok((runtime, state))
+    }
+
+    fn advance_intro(
+        &self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+        intro: LevelIntro,
+    ) -> Result<()> {
+        if intro.elapsed_ms == 0
+            || (!state.timers.iter().flatten().any(|t| !t.suspended())
+                && !state.views.iter().any(|view| view.playing))
+        {
+            return Ok(());
+        }
+        ensure!(
+            intro.frame_interval_ms != Some(0),
+            "invalid intro frame interval"
+        );
+        let start = state.now_ms;
+        let end = start + u64::from(intro.elapsed_ms);
+        let mut frame = 0;
+        while state.now_ms < end {
+            frame += 1;
+            ensure!(frame <= MAX_DISPATCHES, "too many level intro frames");
+            let elapsed = match intro.frame_interval_ms {
+                Some(interval) => u64::from(frame) * u64::from(interval),
+                None => u64::from(frame) * 1000 / TICK_RATE,
+            };
+            state.now_ms = end.min(start + elapsed);
+            self.advance_scene_timers(state, simulation)?;
+        }
+        state.now_ms = start;
+        for timer in state.timers.iter_mut().flatten() {
+            timer.last_fire_ms -= i64::from(intro.elapsed_ms);
+        }
+        for view in &mut state.views {
+            view.last_frame_ms = start;
+        }
+        Ok(())
     }
 
     pub fn restore(state: &LevelState) -> Result<Self> {
@@ -536,12 +594,15 @@ impl LevelRuntime {
         for index in (0..state.timers.len()).rev() {
             let mut fired = 0;
             while let Some(timer) = state.timers[index].as_mut() {
-                let next = timer.last_fire_ms.saturating_add(timer.delay_ms as u64);
-                if timer.suspended() || next > now {
+                let next = timer.next_fire_ms();
+                if timer.suspended() || next > now as i64 {
                     break;
                 }
                 fired += 1;
-                ensure!(fired <= 65536, "level timer {index} did not advance");
+                ensure!(
+                    fired <= MAX_DISPATCHES,
+                    "level timer {index} did not advance"
+                );
                 timer.last_fire_ms = next;
                 self.call(state, simulation, "Timer", &[index as i32])?;
                 let Some(timer) = state.timers[index].as_ref() else {
@@ -579,7 +640,7 @@ impl LevelRuntime {
                     break;
                 }
                 advances += 1;
-                ensure!(advances <= 65536, "animation did not advance");
+                ensure!(advances <= MAX_DISPATCHES, "animation did not advance");
                 let (slot, markers, finished) = {
                     let mut host = Host::new(state, simulation);
                     host.advance_frame(index, next).map_err(script_error)?

@@ -84,7 +84,7 @@ fn confirmed_hits_end_score_and_death_limited_rounds_on_the_same_tick_as_replay(
 }
 
 #[test]
-fn countdown_ages_the_training_bonus_but_freezes_inputs_and_level_scripts() -> Result<()> {
+fn countdown_ages_the_training_bonus_but_freezes_inputs_and_gameplay() -> Result<()> {
     let config = MatchConfig {
         countdown: true,
         rules: RoundRules {
@@ -139,6 +139,59 @@ fn countdown_ages_the_training_bonus_but_freezes_inputs_and_level_scripts() -> R
     assert_eq!(player.snapshot().countdown(), Some(4));
     player.advance()?;
     assert_eq!(*player.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn countdown_ages_running_level_timers_across_pause_recovery_and_replay() -> Result<()> {
+    let mut host = room(MatchConfig {
+        countdown: true,
+        networked: true,
+        seed: 1024,
+        ..MatchConfig::for_map(65858)?
+    })?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    host.schedule(32, Command::Pause(true))?;
+    host.schedule(40, Command::Pause(false))?;
+    let go = 1 + 5 * TICK_RATE + 8;
+    let first_animation = go + TICK_RATE - 1;
+    for tick in 1..=first_animation + 6 {
+        let frame = host.advance()?;
+        peer.receive(frame.clone())?;
+        replay.record(frame)?;
+        if tick == 34 || tick == go + 10 {
+            peer.sync(Snapshot::decode(&host.snapshot().encode()?)?)?;
+        }
+        let level = host.level().unwrap();
+        let timer = level.timers[0].as_ref().unwrap();
+        assert_eq!(timer.delay_ms, 6000);
+        assert_eq!(
+            timer.next_fire_ms(),
+            if tick < first_animation { 1000 } else { 7000 }
+        );
+        assert_eq!(
+            level.view_at_slot(6).unwrap().playing,
+            tick >= first_animation
+        );
+        assert_eq!(peer.snapshot(), host.snapshot());
+    }
+    assert_eq!(host.level().unwrap().view_at_slot(6).unwrap().frame, 1);
+    let mut playback = replay.into_player()?;
+    playback.seek(first_animation - 1)?;
+    assert!(
+        !playback
+            .snapshot()
+            .level
+            .as_ref()
+            .unwrap()
+            .view_at_slot(6)
+            .unwrap()
+            .playing
+    );
+    playback.seek(host.tick())?;
+    assert_eq!(*playback.snapshot(), host.snapshot());
     Ok(())
 }
 

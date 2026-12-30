@@ -1,5 +1,5 @@
 use crate::engine::{EngineSimulation, TICK_RATE};
-use crate::levels::{self, LevelRole, LevelRuntime, LevelSource, LevelState};
+use crate::levels::{self, LevelIntro, LevelRole, LevelRuntime, LevelSource, LevelState};
 use crate::{FrameInputs, RoundRules, WorldState};
 use anyhow::{ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
@@ -620,11 +620,19 @@ impl Timeline {
                         Some(source) => source,
                         None => LevelSource::stock(config.map_key)?,
                     };
-                    let (runtime, level) = LevelRuntime::load_with_role(
+                    let (runtime, level) = LevelRuntime::load_with_intro(
                         source,
                         config.seed,
                         sim,
                         config.level_role(),
+                        LevelIntro {
+                            elapsed_ms: if config.countdown {
+                                COUNTDOWN_SECONDS * 1000
+                            } else {
+                                0
+                            },
+                            ..LevelIntro::default()
+                        },
                     )?;
                     self.runtime = Some(runtime);
                     state.level = Some(level);

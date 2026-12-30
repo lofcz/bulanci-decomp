@@ -64,6 +64,9 @@ pub struct LevelView {
 }
 
 impl LevelView {
+    pub(super) const PLAY_ON_SHOW: u8 = 1;
+    pub(super) const REPEAT: u8 = 2;
+
     pub(super) fn new(id: u32, kind: ViewKind, x: i32, y: i32) -> Self {
         Self {
             id,
@@ -100,6 +103,14 @@ impl LevelView {
 
     pub fn is_visible(&self) -> bool {
         self.inserted && self.visible
+    }
+
+    pub(super) fn play_on_show(&mut self, now_ms: u64) {
+        if self.is_visible() && self.playback_flags & Self::PLAY_ON_SHOW != 0 {
+            self.playing = true;
+            self.repeat = self.playback_flags & Self::REPEAT != 0;
+            self.last_frame_ms = now_ms;
+        }
     }
 
     pub fn depth(&self) -> i32 {
@@ -144,7 +155,7 @@ impl LevelZone {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LevelTimer {
-    pub last_fire_ms: u64,
+    pub last_fire_ms: i64,
     pub delay_ms: u32,
     pub flags: u32,
     pub suspend_depth: u32,
@@ -160,10 +171,14 @@ impl LevelTimer {
         self.suspend_depth > 0
     }
 
+    pub fn next_fire_ms(&self) -> i64 {
+        self.last_fire_ms.saturating_add(i64::from(self.delay_ms))
+    }
+
     pub(super) fn new(now_ms: u64, delay_ms: u32, flags: u32) -> Self {
         Self {
             last_fire_ms: if flags & Self::TRACK_TIME != 0 {
-                now_ms
+                now_ms as i64
             } else {
                 0
             },
@@ -185,7 +200,7 @@ impl LevelTimer {
             if !self.suspended() {
                 self.flags &= !Self::SUSPENDED;
                 if self.flags & Self::TRACK_TIME != 0 {
-                    self.last_fire_ms = now_ms;
+                    self.last_fire_ms = now_ms as i64;
                 }
             }
         }
