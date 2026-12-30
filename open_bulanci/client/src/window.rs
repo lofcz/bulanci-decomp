@@ -229,9 +229,21 @@ fn headless_and_slow_display_capture_the_same_tick_limit() -> Result<()> {
         let session = player.app.game.session.as_mut().unwrap();
         let (tick, hash) = session.confirmed();
         assert_eq!(tick, 11);
-        assert_eq!(session.take_recording().unwrap().verify()?.hash, hash);
+        let tape = session.take_recording().unwrap();
+        assert_eq!(tape.verify()?.hash, hash);
         let image = renderer.capture()?;
         assert!(first.is_none_or(|frame| frame != image));
+        let mut replay = ClientApp::isolated(&player.options)?;
+        replay.play_replay(tape.into())?;
+        replay.update(&Input::default(), Duration::from_secs(1))?;
+        assert_eq!(
+            replay.game.session.as_ref().unwrap().confirmed(),
+            (tick, hash)
+        );
+        replay.draw(&mut player.canvas);
+        renderer.draw(&player.canvas)?;
+        let playback = renderer.capture()?;
+        assert_eq!(playback == image, headless);
         Ok((hash, image))
     };
     let (hash, image) = capture(true)?;

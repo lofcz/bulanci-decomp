@@ -58,6 +58,7 @@ pub struct Game {
     score_shown: bool,
     ending: Option<ending::Ending>,
     loading: Option<arena::Loading>,
+    show_overlays: bool,
     net_graph: Option<netgraph::NetGraph>,
     audio_state: crate::audio::MatchAudio,
 }
@@ -134,6 +135,7 @@ impl Game {
             score_shown: false,
             ending: None,
             loading: None,
+            show_overlays: !options.headless,
             net_graph: None,
             audio_state: Default::default(),
         }
@@ -1280,7 +1282,7 @@ impl ClientApp {
                 );
             }
         }
-        if self.menus.active() {
+        if !self.game.show_overlays || self.menus.active() {
             return;
         }
         if let Some(graph) = &self.game.net_graph {

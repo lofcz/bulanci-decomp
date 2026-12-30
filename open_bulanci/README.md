@@ -84,6 +84,8 @@ Drag the replay bar with a mouse or finger to jump anywhere in the match. The wh
 
 Verification runs without opening a window or an audio device. For batch recordings, `--headless --ticks 600` and headless network matches also work without a graphics adapter. Add `--capture end.png` to render the final frame with wgpu.
 
+To export a frame with the game HUD and no playback controls, run `bulanci_client --headless --replay steel.obr --ticks 600 --capture steel.png`. The client stops at the requested tick or the end of the recording, whichever comes first.
+
 ## Package the game
 
 The packaging script extracts the game resources and player palette from the supplied Windows executable. The resulting `bulanci.dat` works with both native and browser builds.
