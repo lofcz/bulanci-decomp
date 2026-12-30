@@ -87,6 +87,7 @@ pub(super) fn enqueue(queue: &mut VecDeque<Vec<u8>>, bytes: Vec<u8>) {
                 Message::ReplayChunk { .. }
                     | Message::SnapshotChunk { .. }
                     | Message::Frame(_)
+                    | Message::Frames(_)
                     | Message::Live { .. }
             ) {
                 return;

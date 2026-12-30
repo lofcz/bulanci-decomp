@@ -14,6 +14,8 @@ use std::sync::Arc;
 const ADMISSION_LIMIT: usize = 32;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_TICKS_PER_POLL: usize = 8;
+const FRAME_BACKUPS: u64 = 2;
+const FRAME_BACKUP_DURATION: Duration = Duration::from_secs(5);
 
 struct Admission {
     link: Link,
@@ -152,6 +154,7 @@ struct Participant {
     through: u64,
     catching_up: bool,
     recovery_window: Option<(u64, Instant)>,
+    backup_until: Option<Instant>,
     history: Option<Transfer>,
     last_history: Option<Instant>,
     chat_sequence: u32,
@@ -177,6 +180,45 @@ impl Participant {
     fn send(&self, socket: &UdpSocket, now: Instant, message: Message) -> io::Result<()> {
         let (to, packet) = self.link.packet(now, message);
         send(socket, to, &packet)
+    }
+
+    fn send_frames(
+        &self,
+        socket: &UdpSocket,
+        now: Instant,
+        frames: &[AuthoritativeFrame],
+    ) -> io::Result<()> {
+        match frames {
+            [] => Ok(()),
+            [frame] => self.send(socket, now, Message::Frame(frame.clone())),
+            _ => {
+                let (to, packet) = self.link.packet(now, Message::Frames(frames.to_vec()));
+                if let Ok(bytes) = packet.encode() {
+                    return send_bytes(socket, to, &bytes);
+                }
+                let (first, rest) = frames.split_at(frames.len() / 2);
+                self.send_frames(socket, now, first)?;
+                self.send_frames(socket, now, rest)
+            }
+        }
+    }
+
+    fn send_live(
+        &self,
+        socket: &UdpSocket,
+        now: Instant,
+        host: &Authority,
+        frame: &AuthoritativeFrame,
+    ) -> io::Result<()> {
+        if self.backup_until.is_some_and(|until| now < until) && frame.tick > 1 {
+            let from = frame.tick.saturating_sub(1 + FRAME_BACKUPS);
+            let frames = host.frames_since(from).cloned().collect();
+            let (to, packet) = self.link.packet(now, Message::Frames(frames));
+            if let Ok(bytes) = packet.encode() {
+                return send_bytes(socket, to, &bytes);
+            }
+        }
+        self.send(socket, now, Message::Frame(frame.clone()))
     }
 
     fn close(&self, socket: &UdpSocket, reason: &str) {
@@ -492,6 +534,7 @@ impl GameHost {
             through: 0,
             catching_up: false,
             recovery_window: None,
+            backup_until: None,
             history: None,
             last_history: None,
             chat_sequence: 0,
@@ -553,6 +596,7 @@ impl GameHost {
                 client.through = 0;
                 client.catching_up = false;
                 client.recovery_window = None;
+                client.backup_until = None;
             }
             self.replay_round = self.clients[0].link.round;
             self.input_grace = InputGrace::default();
@@ -649,6 +693,7 @@ impl GameHost {
                 participant.through = 0;
                 participant.catching_up = false;
                 participant.recovery_window = None;
+                participant.backup_until = None;
                 participant.slot = slot;
                 slot += participant.players.len() as u8;
             }
@@ -754,6 +799,49 @@ impl GameHost {
             .then_some(frames)
     }
 
+    fn repair(
+        &mut self,
+        index: usize,
+        through: u64,
+        missing: &[u8],
+        now: Instant,
+    ) -> io::Result<()> {
+        let Some(authority) = &self.authority else {
+            return Ok(());
+        };
+        let client = &mut self.clients[index];
+        if client.transfer.is_some()
+            || self.next_tick.is_none()
+            || through < client.through
+            || missing.is_empty()
+            || missing.len() > FRAME_WINDOW as usize
+            || missing[0] == 0
+            || !missing.windows(2).all(|pair| pair[0] < pair[1])
+        {
+            return Ok(());
+        }
+        let last = *missing.last().unwrap();
+        let lag = authority.tick().saturating_sub(through);
+        if last as usize > HISTORY_TICKS || u64::from(last) > lag {
+            return Ok(());
+        }
+        if lag > HISTORY_TICKS as u64 {
+            return self.catch_up(index, through, now);
+        }
+        let Some(frames) = missing
+            .iter()
+            .map(|&offset| authority.frame(through + u64::from(offset)).cloned())
+            .collect::<Option<Vec<_>>>()
+        else {
+            return self.sync(index, through, now);
+        };
+        client.through = through;
+        client.catching_up = false;
+        client.recovery_window = None;
+        client.backup_until = Some(now + FRAME_BACKUP_DURATION);
+        client.send_frames(&self.socket, now, &frames)
+    }
+
     fn catch_up(&mut self, index: usize, through: u64, now: Instant) -> io::Result<()> {
         let Some(authority) = &self.authority else {
             return Ok(());
@@ -773,8 +861,14 @@ impl GameHost {
             client.recovery_window = None;
             return Ok(());
         }
-        if !client.catching_up && lag > HISTORY_TICKS as u64 {
-            return self.sync(index, through, now);
+        if !client.catching_up {
+            if lag > HISTORY_TICKS as u64 {
+                return self.sync(index, through, now);
+            }
+            if let Some(frame) = authority.frame(authority.tick()) {
+                return client.send(&self.socket, now, Message::Frame(frame.clone()));
+            }
+            return Ok(());
         }
         if client
             .recovery_window
@@ -782,30 +876,28 @@ impl GameHost {
         {
             return Ok(());
         }
-        let count = if client.catching_up || lag >= TICK_RATE {
-            let count = lag.min(TICK_RATE);
-            client.recovery_window = Some((through + count, now + RETRY));
-            client.catching_up &= lag > count;
-            count
-        } else {
-            client.recovery_window = None;
-            lag.min(FRAME_WINDOW)
-        } as usize;
+        let count = lag.min(TICK_RATE);
+        client.recovery_window = Some((through + count, now + RETRY));
+        client.catching_up = lag > count;
+        let count = count as usize;
         let round = client.link.round;
-        if authority
+        let recovery = if authority
             .frames_since(through)
             .next()
             .is_some_and(|f| f.tick == through + 1)
         {
-            for frame in authority.frames_since(through).take(count) {
-                client.send(&self.socket, now, Message::Frame(frame.clone()))?;
-            }
+            authority
+                .frames_since(through)
+                .take(count)
+                .cloned()
+                .collect::<Vec<_>>()
         } else if let Some(frames) = self.recorded_window(round, through, count) {
-            for frame in frames {
-                self.clients[index].send(&self.socket, now, Message::Frame(frame.to_frame()))?;
-            }
+            frames.iter().map(|frame| frame.to_frame()).collect()
         } else {
             return self.sync(index, through, now);
+        };
+        for group in recovery.chunks(FRAME_WINDOW as usize) {
+            self.clients[index].send_frames(&self.socket, now, group)?;
         }
         Ok(())
     }
@@ -870,6 +962,9 @@ impl GameHost {
                 }
             }
             Message::Progress { through } => self.catch_up(index, through, now)?,
+            Message::MissingFrames { through, missing } => {
+                self.repair(index, through, &missing, now)?
+            }
             Message::BonusKeys { first, keys }
                 if keys.len() <= EngineSimulation::BONUS_KEY_CAPACITY
                     && keys.iter().all(|&key| key < 4)
@@ -1297,7 +1392,7 @@ impl GameHost {
                 if !client.catching_up
                     || frame.tick.saturating_sub(client.through) <= HISTORY_TICKS as u64
                 {
-                    client.send(&self.socket, now, Message::Frame(frame.clone()))?;
+                    client.send_live(&self.socket, now, authority, &frame)?;
                 }
             }
         }
@@ -1588,6 +1683,121 @@ mod tests {
         (host, sockets, predictor)
     }
 
+    fn receive_group(socket: &UdpSocket, expected_round: u32) -> Vec<AuthoritativeFrame> {
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let (size, _) = socket.recv_from(&mut bytes).unwrap();
+        assert!(size <= DATAGRAM_LIMIT);
+        let Some(Packet::Direct { round, message, .. }) = Packet::decode(&bytes[..size]) else {
+            panic!("expected direct delivery")
+        };
+        assert_eq!(round, expected_round);
+        match message {
+            Message::Frame(frame) => vec![frame],
+            Message::Frames(frames) => {
+                assert!((2..=FRAME_WINDOW as usize).contains(&frames.len()));
+                frames
+            }
+            _ => panic!("expected gameplay frames"),
+        }
+    }
+
+    #[test]
+    fn only_the_lossy_connection_receives_backups_and_only_requested_ticks_are_repaired() {
+        let (mut host, [slow, fast], _) = late_snapshot(80);
+        let round = host.clients[0].link.round;
+        let now = host.next_tick.unwrap();
+        let through = 2;
+        for missing in [
+            vec![],
+            vec![0],
+            vec![1, 1],
+            vec![2, 1],
+            vec![80],
+            (1..=FRAME_WINDOW as u8 + 1).collect(),
+        ] {
+            host.client_message(0, Message::MissingFrames { through, missing }, now)
+                .unwrap();
+        }
+        assert_eq!(host.clients[0].through, 1);
+        assert!(host.clients[0].backup_until.is_none());
+        let missing = vec![1, 9, 68, 79];
+        host.client_message(
+            0,
+            Message::MissingFrames {
+                through,
+                missing: missing.clone(),
+            },
+            now,
+        )
+        .unwrap();
+        let expected = missing
+            .iter()
+            .map(|&offset| {
+                host.authority()
+                    .unwrap()
+                    .frame(through + u64::from(offset))
+                    .unwrap()
+                    .clone()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(receive_group(&slow, round), expected);
+        host.advance(now).unwrap();
+        let latest = host.authority().unwrap().tick();
+        let repeated = receive_group(&slow, round);
+        assert_eq!(
+            repeated,
+            host.authority()
+                .unwrap()
+                .frames_since(latest - FRAME_BACKUPS - 1)
+                .cloned()
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(receive_group(&fast, round), &repeated[repeated.len() - 1..]);
+        let resumed = now + FRAME_BACKUP_DURATION;
+        host.next_tick = Some(resumed);
+        host.advance(resumed).unwrap();
+        assert_eq!(receive_group(&slow, round), receive_group(&fast, round));
+        host.client_message(0, Message::Progress { through }, resumed)
+            .unwrap();
+        let tail = host.authority().unwrap().tick();
+        assert_eq!(
+            receive_group(&slow, round),
+            [host.authority().unwrap().frame(tail).unwrap().clone()]
+        );
+        slow.set_nonblocking(true).unwrap();
+        assert!(receive(&slow, &mut [0; DATAGRAM_LIMIT + 1])
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn recovery_packets_split_at_the_wire_limit_and_preserve_every_command() {
+        let (host, [slow, _], _) = late_snapshot(FRAME_WINDOW as usize);
+        let round = host.clients[0].link.round;
+        let mut frames = host
+            .authority()
+            .unwrap()
+            .frames_since(1)
+            .cloned()
+            .collect::<Vec<_>>();
+        for frame in &mut frames {
+            frame.commands.push(Command::Join(RosterEntry {
+                id: 1,
+                name: "X".repeat(MAX_NAME),
+                team: 1,
+            }));
+        }
+        host.clients[0]
+            .send_frames(&host.socket, host.next_tick.unwrap(), &frames)
+            .unwrap();
+        let mut delivered = receive_group(&slow, round);
+        assert!(delivered.len() < frames.len());
+        while delivered.len() < frames.len() {
+            delivered.extend(receive_group(&slow, round));
+        }
+        assert_eq!(delivered, frames);
+    }
+
     #[test]
     fn stalled_split_snapshot_releases_both_slots_and_retries_the_close_on_renewal() {
         let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
@@ -1739,11 +1949,16 @@ mod tests {
                 host.client_message(0, Message::Progress { through }, completed)
                     .unwrap();
                 assert!(host.clients[0].transfer.is_none());
-                for tick in through + 1..=current.min(through + TICK_RATE) {
-                    let frame = read_frame(&sockets[0], round);
-                    assert_eq!(frame.tick, tick);
-                    predictor.receive(frame).unwrap();
+                let until = current.min(through + TICK_RATE);
+                let mut next = through + 1;
+                while next <= until {
+                    for frame in receive_group(&sockets[0], round) {
+                        assert_eq!(frame.tick, next);
+                        predictor.receive(frame).unwrap();
+                        next += 1;
+                    }
                 }
+                assert_eq!(predictor.confirmed_tick(), until);
             }
             assert_eq!(predictor.confirmed_hash(), host.authority().unwrap().hash());
             assert!(!host.clients[0].catching_up);
@@ -1790,21 +2005,22 @@ mod tests {
             let mut sent = 0;
             let mut bytes = [0; DATAGRAM_LIMIT + 1];
             while let Some((n, _)) = receive(&slow, &mut bytes).unwrap() {
-                let Some(Packet::Direct {
-                    message: Message::Frame(frame),
-                    ..
-                }) = Packet::decode(&bytes[..n])
-                else {
+                let Some(Packet::Direct { message, .. }) = Packet::decode(&bytes[..n]) else {
                     panic!("unexpected recovery packet");
                 };
+                let group = match message {
+                    Message::Frame(frame) => vec![frame],
+                    Message::Frames(frames) => frames,
+                    _ => panic!("unexpected recovery content"),
+                };
                 sent += 1;
-                if lost < 3 && frame.tick > FRAME_WINDOW {
+                if lost < 3 && group[0].tick > FRAME_WINDOW {
                     lost += 1;
                 } else {
-                    replies.push_back((step + one_way, frame));
+                    replies.extend(group.into_iter().map(|frame| (step + one_way, frame)));
                 }
             }
-            assert!(sent <= TICK_RATE + 1);
+            assert!(sent <= TICK_RATE.div_ceil(FRAME_WINDOW) + 1);
             while replies.front().is_some_and(|(due, _)| step == *due) {
                 let (_, frame) = replies.pop_front().unwrap();
                 predictor.receive(frame).unwrap();

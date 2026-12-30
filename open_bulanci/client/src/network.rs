@@ -765,7 +765,7 @@ pub struct NetworkClient {
     opened: Instant,
     next_send: Instant,
     report_progress_through_tick: u64,
-    requested_frames: Option<(u64, Instant)>,
+    frame_retries: BTreeMap<u64, Instant>,
     next_sync: Option<Instant>,
     closed: bool,
     playing: bool,
@@ -827,7 +827,7 @@ impl NetworkClient {
             opened: now,
             next_send: now,
             report_progress_through_tick: 0,
-            requested_frames: None,
+            frame_retries: BTreeMap::new(),
             next_sync: None,
             closed: false,
             playing: false,
@@ -1678,6 +1678,7 @@ impl NetworkClient {
             }
         }
         self.recovering = true;
+        self.frame_retries.clear();
         self.next_send = now;
         self.latency.pending.clear();
         if let Some(broker) = &mut self.rendezvous {
@@ -1710,6 +1711,54 @@ impl NetworkClient {
             host.shutdown();
         }
         self.closed = true;
+    }
+
+    fn report_progress(&mut self, now: Instant) -> io::Result<()> {
+        let through = self.through;
+        let behind = self.playing
+            && through < self.high_water
+            && self.next_sync.is_none()
+            && self.incoming.is_none();
+        if !behind {
+            self.frame_retries.clear();
+            if now >= self.next_send {
+                self.next_send = now + KEEPALIVE;
+                self.send(Message::Progress { through })?;
+            }
+            return Ok(());
+        }
+        let frames = &self.frames;
+        self.frame_retries
+            .retain(|tick, _| *tick > through && !frames.contains_key(tick));
+        let transit = self.latency.worst_rtt_ms() + self.latency.jitter_ms;
+        let retry = now + RETRY.max(Duration::from_millis(u64::from(transit)));
+        if self.high_water - through > HISTORY_TICKS as u64 {
+            let first = through + 1;
+            if self.frame_retries.get(&first).is_none_or(|&due| now >= due) {
+                self.frame_retries.insert(first, retry);
+                self.next_send = now + KEEPALIVE;
+                self.send(Message::Progress { through })?;
+            }
+            return Ok(());
+        }
+        let mut missing = Vec::new();
+        for tick in through + 1..=self.high_water {
+            if frames.contains_key(&tick)
+                || self.frame_retries.get(&tick).is_some_and(|&due| now < due)
+            {
+                continue;
+            }
+            missing.push((tick - through) as u8);
+            self.frame_retries.insert(tick, retry);
+            if missing.len() == FRAME_WINDOW as usize {
+                break;
+            }
+        }
+        if !missing.is_empty() {
+            self.next_send = now + KEEPALIVE;
+            self.send(Message::MissingFrames { through, missing })?;
+        }
+        Ok(())
     }
 
     fn drive(&mut self, now: Instant) -> io::Result<()> {
@@ -1770,27 +1819,7 @@ impl NetworkClient {
                 self.send(Message::Join)?;
             }
         } else {
-            let behind = self.playing
-                && self.through < self.high_water
-                && self.next_sync.is_none()
-                && self.incoming.is_none();
-            if !behind {
-                self.requested_frames = None;
-            }
-            let request = behind
-                && self
-                    .requested_frames
-                    .is_none_or(|(end, retry)| self.through >= end || now >= retry);
-            if request || now >= self.next_send {
-                if behind {
-                    self.requested_frames =
-                        Some((self.through.saturating_add(FRAME_WINDOW), now + RETRY));
-                }
-                self.next_send = now + KEEPALIVE;
-                self.send(Message::Progress {
-                    through: self.through,
-                })?;
-            }
+            self.report_progress(now)?;
         }
         if !self.recovering {
             if let Some(ping) = self.latency.poll_ping(now) {
@@ -1831,6 +1860,19 @@ impl NetworkClient {
             return Err(invalid("invalid slot assignment"));
         }
         self.slots = (first..end).collect();
+        Ok(())
+    }
+
+    fn buffer_frame(&mut self, frame: AuthoritativeFrame) -> io::Result<()> {
+        if frame.tick > self.through {
+            self.live = true;
+            self.observe_tick(frame.tick, Some(&frame.inputs));
+            if frame.tick - self.through <= HISTORY_TICKS as u64 {
+                self.frames.entry(frame.tick).or_insert(frame);
+            } else if self.next_sync.is_none() {
+                self.request_snapshot()?;
+            }
+        }
         Ok(())
     }
 
@@ -1981,6 +2023,7 @@ impl NetworkClient {
             }
             self.inputs.retain(|input| input.tick > tick);
             self.frames.retain(|&t, _| t > tick);
+            self.frame_retries.clear();
             if self.playing {
                 self.report_progress_through_tick = tick.saturating_add(HISTORY_TICKS as u64);
                 events.push(NetworkEvent::Snapshot(snapshot));
@@ -2142,13 +2185,10 @@ impl NetworkClient {
                 self.observe_tick(tick, None);
                 self.confirm_round_end();
             }
-            Message::Frame(frame) if frame.tick > self.through => {
-                self.live = true;
-                self.observe_tick(frame.tick, Some(&frame.inputs));
-                if frame.tick - self.through <= HISTORY_TICKS as u64 {
-                    self.frames.entry(frame.tick).or_insert(frame);
-                } else if self.next_sync.is_none() {
-                    self.request_snapshot()?;
+            Message::Frame(frame) => self.buffer_frame(frame)?,
+            Message::Frames(frames) if frames.len() <= FRAME_WINDOW as usize => {
+                for frame in frames {
+                    self.buffer_frame(frame)?;
                 }
             }
             Message::ChatLine(line)
@@ -2334,7 +2374,7 @@ impl NetworkClient {
             self.high_water = 0;
             self.clock = clock::ServerClock::default();
             self.deadlines = clock::InputDeadlines::default();
-            self.requested_frames = None;
+            self.frame_retries.clear();
             self.frames.clear();
             self.inputs.clear();
             self.last_input_tick = 0;
@@ -2361,6 +2401,10 @@ impl NetworkClient {
                 Message::Lobby { .. } => !self.playing,
                 Message::Live { tick } | Message::RoundEnded { tick } => *tick >= latest,
                 Message::Frame(frame) => frame.tick > latest,
+                Message::Frames(frames) => {
+                    frames.len() <= FRAME_WINDOW as usize
+                        && frames.iter().any(|frame| frame.tick > latest)
+                }
                 Message::SnapshotChunk { id, tick, .. } => *id > self.completed && *tick >= latest,
                 _ => false,
             };
@@ -3464,7 +3508,7 @@ fn progress_packets(socket: &UdpSocket) -> Vec<u64> {
     let mut requests = Vec::new();
     while let Some((n, _)) = receive(socket, &mut bytes).unwrap() {
         if let Some(Packet::Direct {
-            message: Message::Progress { through },
+            message: Message::Progress { through } | Message::MissingFrames { through, .. },
             ..
         }) = Packet::decode(&bytes[..n])
         {
@@ -3495,6 +3539,96 @@ fn snapshot_progress_covers_the_history_window() -> Result<(), Box<dyn std::erro
     assert!(reports.len() > 1);
     assert!((horizon - TICK_RATE..=horizon).contains(reports.last().unwrap()));
     Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn selective_repairs_track_new_holes_across_long_reordered_round_trips(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (mut guest, server, mut host) = sparse_guest()?;
+    server.set_nonblocking(true)?;
+    let start = host.tick();
+    let mut tape = Replay::new(host.snapshot());
+    guest.latency.samples.push_back(1_260);
+    let now = Instant::now();
+    let mut events = Vec::new();
+    let requests = || -> io::Result<Vec<(u64, Vec<u8>)>> {
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let mut requests = Vec::new();
+        while let Some((n, _)) = receive(&server, &mut bytes)? {
+            if let Some(Packet::Direct {
+                message: Message::MissingFrames { through, missing },
+                ..
+            }) = Packet::decode(&bytes[..n])
+            {
+                requests.push((through, missing));
+            }
+        }
+        Ok(requests)
+    };
+    let mut lost = Vec::new();
+    for offset in 1..=97 {
+        let frame = host.advance()?;
+        if matches!(offset, 1 | 3 | 72 | 92) {
+            lost.push(frame);
+        } else {
+            guest.handle(Message::Frame(frame), now, &mut events)?;
+        }
+        if offset == 76 {
+            guest.drive(now)?;
+            assert_eq!(requests()?, [(start, vec![1, 3, 72])]);
+        }
+    }
+    assert!(events.is_empty());
+    guest.drive(now + RETRY)?;
+    assert_eq!(requests()?, [(start, vec![92])]);
+    let first = lost.remove(0);
+    lost.reverse();
+    guest.handle(Message::Frames(lost.clone()), now + RETRY, &mut events)?;
+    guest.handle(Message::Frames(lost), now + RETRY, &mut events)?;
+    assert!(events.is_empty());
+    guest.handle(Message::Frame(first), now + RETRY, &mut events)?;
+    guest.drive(now + RETRY)?;
+    assert!(requests()?.is_empty());
+    assert_eq!(guest.through, host.tick());
+    assert_eq!(events.len(), 97);
+    for event in events {
+        let NetworkEvent::Frame(frame) = event else {
+            panic!("unexpected event")
+        };
+        tape.record(frame)?;
+    }
+    assert_eq!(tape.verify()?.hash, host.hash());
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn missing_frames_wait_for_the_measured_round_trip_before_retrying() {
+    let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    host.set_nonblocking(true).unwrap();
+    let mut guest = NetworkClient::join(host.local_addr().unwrap(), "Guest").unwrap();
+    guest.slots.push(0);
+    guest.playing = true;
+    guest.latency.samples.push_back(1_260);
+    guest.latency.jitter_ms = 24;
+    let now = Instant::now();
+    let mut events = Vec::new();
+    let mut probe = |time| {
+        let frame = Message::Live { tick: 1 };
+        guest.link.as_mut().unwrap().observe(time, &frame, false);
+        guest.handle(frame, time, &mut events).unwrap();
+        guest.drive(time).unwrap();
+        progress_packets(&host)
+    };
+    assert_eq!(probe(now), [0]);
+    for elapsed in [RETRY, KEEPALIVE, KEEPALIVE * 2, Duration::from_millis(1260)] {
+        assert!(
+            probe(now + elapsed).is_empty(),
+            "duplicate after {elapsed:?}"
+        );
+    }
+    assert_eq!(probe(now + Duration::from_millis(1300)), [0]);
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
