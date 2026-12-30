@@ -114,8 +114,13 @@ impl Playfield<'_> {
     }
 
     fn actors(&mut self, world: &WorldState, locals: &[u8]) {
+        let visible_slots: &[u8] = if world.round.rules.training {
+            &[0]
+        } else {
+            locals
+        };
         for player in &world.players {
-            self.player(player, locals);
+            self.player(player, visible_slots);
         }
         for mine in &world.mines {
             self.object(MINE, mine.frame as usize, mine.pos, -14, mine.depth_order);
@@ -299,13 +304,16 @@ fn playfield<'a>(
         if let Some(texture) = assets.texture(PORTAL, teleport.frame as usize) {
             let dx = (texture.width() as i32 - PLAYER_WIDTH) / 2;
             let dy = (texture.height() as i32 - PLAYER_HEIGHT) / 2;
-            for corner in [teleport.source, teleport.destination] {
-                let origin = corner.offset(-dx, -dy);
+            let source = teleport.source.offset(-dx, -dy);
+            let destination = teleport.destination.offset(-dx, -dy);
+            let order = teleport.depth_order;
+            let moved_order = if destination.y > 0 { -order } else { order };
+            for (origin, depth_order) in [(source, order), (destination, moved_order)] {
                 scene.image(
                     &texture,
                     origin,
                     origin.y + texture.height() as i32 - 11,
-                    teleport.depth_order,
+                    depth_order,
                 );
             }
         }
@@ -599,6 +607,41 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn teleport_destination_moves_into_equal_depth_scenery() -> anyhow::Result<()> {
+        let assets = super::super::tests::supplied_game()?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.clear();
+        let mut simulation = EngineSimulation::new();
+        let cases = [(0, 100, 160), (1, 300, 12), (2, 500, 4)];
+        for (id, x, y) in cases {
+            simulation.add_player(id, id, x, 100);
+            assert!(simulation.teleport(id, x - 25, y, true));
+        }
+        let mut scene = playfield(&assets, None, &simulation.state, &level, 0, &[0, 1, 2]);
+        let cover = Texture::from_rgba(1, 1, vec![0, 0, 0, 255])?;
+        for (_, x, y) in cases {
+            scene.image(&cover, Position::new(x, 126), 132, 0);
+            scene.image(&cover, Position::new(x, y + 32), y + 38, 0);
+        }
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 800, 600, Color::WHITE);
+        scene.paint(&mut canvas);
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        renderer.draw(&canvas)?;
+        let frame = renderer.capture()?;
+        let portal = [223, 223, 243, 255];
+        for (_, x, _) in cases {
+            assert_eq!(frame[(x as u32, 126)].0, portal);
+        }
+        assert_eq!(frame[(100, 192)].0, [0, 0, 0, 255]);
+        assert_eq!(frame[(300, 44)].0, portal);
+        assert_eq!(frame[(500, 36)].0, portal);
+        Ok(())
+    }
+
+    #[test]
     fn player_fade_and_invisibility_override_both_sprite_opacities() -> anyhow::Result<()> {
         let mut simulation = EngineSimulation::new();
         simulation.add_player(0, 0, 100, 100);
@@ -628,6 +671,69 @@ mod tests {
         actor.invisible = true;
         assert_eq!(parts(actor, &[0]), [(255, 48); 2]);
         assert!(parts(actor, &[]).is_empty());
+        simulation.state.round.rules = bulanci_core::RoundRules::training();
+        simulation.add_player(125, 1, 300, 100);
+        let bot = simulation.player_mut(125).unwrap();
+        bot.facing_dir = bulanci_core::DOWN;
+        bot.invisible = true;
+        for slots in [&[0][..], &[], &[0, 125]] {
+            let mut field = Playfield {
+                assets: &assets,
+                pieces: Vec::new(),
+            };
+            field.actors(&simulation.state, slots);
+            assert_eq!(field.pieces.len(), 2);
+            for part in field.pieces {
+                assert_eq!(part.depth_order, simulation.player(0).unwrap().depth_order);
+                assert_eq!(part.opacity, 48);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn training_replays_keep_the_invisible_player_and_weapon_on_screen() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+        use bulanci_core::{BonusKind, RoundRules, Weapon};
+        let assets = super::super::tests::supplied_game()?;
+        let mut simulation = EngineSimulation::new();
+        simulation.state.round.rules = RoundRules::training();
+        for (id, x) in [(0, 100), (125, 300)] {
+            simulation.add_player(id, 0, x, 100);
+            simulation.give_bonus(id, BonusKind::Invisibility);
+            let actor = simulation.player_mut(id).unwrap();
+            actor.weapon = Weapon::Shotgun;
+            actor.walk_frame = 3;
+            actor.weapon_frame = 1;
+        }
+        let render = |renderer: &mut Renderer, slots: &[u8]| -> anyhow::Result<_> {
+            let mut field = Playfield {
+                assets: &assets,
+                pieces: Vec::new(),
+            };
+            field.actors(&simulation.state, slots);
+            let mut canvas = Canvas::new();
+            canvas.draw_rectangle(0, 0, 800, 600, Color::BLACK);
+            field.paint(&mut canvas);
+            renderer.draw(&canvas)?;
+            renderer.capture()
+        };
+        for (depth, body, shotgun) in [
+            (ColorDepth::TrueColor, [1, 26, 0], [29, 29, 29]),
+            (ColorDepth::Rgb565, [0, 24, 0], [24, 28, 24]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            let live = render(&mut renderer, &[0])?;
+            let replay = render(&mut renderer, &[])?;
+            assert!(replay == live, "{depth:?}");
+            assert_eq!(replay[(86, 86)].0[..3], body);
+            assert_eq!(replay[(130, 101)].0[..3], shotgun);
+            assert_eq!(replay[(286, 86)].0[..3], [0; 3]);
+            assert_eq!(replay[(330, 101)].0[..3], [0; 3]);
+        }
         Ok(())
     }
 
