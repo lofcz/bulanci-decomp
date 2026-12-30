@@ -1,5 +1,6 @@
 mod dashboard;
 mod director;
+mod recording;
 #[cfg(test)]
 mod tests;
 mod timeline;
@@ -38,19 +39,10 @@ pub(super) struct Observer {
     page: usize,
     drag: Option<Drag>,
     hidden: bool,
-    recording: Option<u32>,
-    seek: Option<u32>,
+    recording: Option<recording::Recording>,
 }
 
 impl Observer {
-    pub fn set_recording(&mut self, total: u32) {
-        self.recording = Some(total);
-    }
-
-    pub fn take_seek(&mut self) -> Option<u32> {
-        self.seek.take()
-    }
-
     pub fn reviewing(&self) -> bool {
         self.timeline.rate().is_some()
     }
@@ -92,11 +84,11 @@ impl Observer {
                 || last.seed != frame.seed
                 || last.mode != frame.mode
         }) {
-            *self = Self {
-                recording: self.recording,
-                drag: self.recording.and(self.drag),
-                ..Self::default()
-            };
+            if self.recording.is_some() {
+                self.reset_timeline();
+            } else {
+                *self = Self::default();
+            }
         }
         self.timeline.push(frame, sounds);
     }
@@ -172,23 +164,8 @@ impl Observer {
         if !pressed {
             return false;
         }
-        if let Some(total) = self.recording {
-            let current = self
-                .seek
-                .or_else(|| self.frame().map(|frame| frame.tick))
-                .unwrap_or_default();
-            let skip = 3 * bulanci_core::arena::HZ;
-            let target = match key {
-                Home => Some(0),
-                End => Some(total),
-                ArrowLeft => Some(current.saturating_sub(skip)),
-                ArrowRight => Some(current.saturating_add(skip).min(total)),
-                _ => None,
-            };
-            if target.is_some() {
-                self.seek = target;
-                return true;
-            }
+        if self.recording_key(key) {
+            return true;
         }
         match key {
             Digit1 => self.select(View::Auto),

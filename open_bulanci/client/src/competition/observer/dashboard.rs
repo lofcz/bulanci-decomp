@@ -24,8 +24,8 @@ impl Observer {
 
     pub(super) fn scrub(&mut self, x: i32) {
         let fraction = ((f64::from(x) - f64::from(LEFT)) / f64::from(TRACK)).clamp(0., 1.);
-        if let Some(total) = self.recording {
-            self.seek = Some((fraction * f64::from(total)).round() as u32);
+        if let Some(tape) = self.recording {
+            self.request_seek((fraction * f64::from(tape.total)).round() as u32);
         } else {
             self.timeline.scrub(fraction);
         }
@@ -135,6 +135,10 @@ impl Deck<'_> {
             ("PAUSED", GOLD)
         } else if playing {
             ("REPLAY", GOLD)
+        } else if o.at_end() {
+            ("END", BLUE)
+        } else if o.recording.is_some_and(|r| r.paused) {
+            ("PAUSED", GOLD)
         } else if o.recording.is_some() {
             ("TAPE", BLUE)
         } else {
@@ -181,7 +185,7 @@ impl Deck<'_> {
         let log = &o.timeline;
         let rate = log.rate();
         self.panel(12, 544, 776, 44, INK);
-        if log.paused() {
+        if log.paused() || (rate.is_none() && o.playback_speed() == 0) {
             self.triangle(34, BAR, 1);
         } else {
             self.fill(29, BAR - 6, 3, 12, WHITE);
@@ -191,7 +195,8 @@ impl Deck<'_> {
             self.triangle(x, BAR, dir);
             self.fill(x + dir * 6, BAR - 6, 2, 13, PALE);
         }
-        let (first, last) = if let Some(total) = o.recording {
+        let (first, last) = if let Some(tape) = o.recording {
+            let total = tape.total;
             self.center(143, BAR - 9, &stamp(f.tick / HZ), WHITE);
             self.center(143, BAR + 10, &stamp(total / HZ), BLUE);
             (0, u64::from(total))
@@ -203,7 +208,7 @@ impl Deck<'_> {
             LEFT + (tick.min(last).saturating_sub(first) * TRACK as u64 / (last - first).max(1))
                 as i32
         };
-        let head = place(o.seek.unwrap_or(f.tick).into());
+        let head = place(o.recording.and_then(|t| t.seek).unwrap_or(f.tick).into());
         let accent = if rate.is_some() {
             GOLD
         } else if o.recording.is_some() {
@@ -226,7 +231,8 @@ impl Deck<'_> {
             self.fill(place(cue.tick) - 1, BAR - 10, 3, 5, color);
         }
         self.canvas.draw_circle(head, BAR, 5., WHITE);
-        self.center(605, BAR, &format!("{}x", rate.unwrap_or(1.)), PALE);
+        let speed = rate.unwrap_or_else(|| o.recording.map_or(1., |t| f64::from(t.quarters) / 4.));
+        self.center(605, BAR, &format!("{speed}x"), PALE);
         self.center(
             675,
             BAR,

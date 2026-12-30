@@ -503,3 +503,78 @@ fn tight_cameras_avoid_empty_ground_without_hiding_a_subject_near_the_edge() {
         );
     }
 }
+
+#[test]
+fn full_tape_pause_speed_scrub_and_step_survive_the_history_reset() {
+    let mut observer = Observer::default();
+    let mut f = match_frame(2);
+    f.tick = 600;
+    observer.set_recording(1200);
+    observer.push(&f);
+    observer.key(Digit5, true);
+    observer.update(Duration::ZERO);
+    let subject_before = subject(&observer);
+    assert_eq!(observer.playback_speed(), 4);
+    observer.key(BracketLeft, true);
+    assert_eq!(observer.playback_speed(), 2);
+    observer.key(Space, true);
+    assert_eq!(observer.playback_speed(), 0);
+    assert!(!observer.reviewing());
+    observer.key(Period, true);
+    observer.key(Period, true);
+    assert_eq!(observer.take_seek(), Some(602));
+    observer.click(278, 566);
+    assert_eq!(observer.take_seek(), Some(300));
+    observer.reset_timeline();
+    assert!(observer.frame().is_none());
+    f.tick = 300;
+    observer.push(&f);
+    observer.update(Duration::ZERO);
+    assert_eq!(subject(&observer), subject_before);
+    assert_eq!(observer.director.view(), View::Macro);
+    assert_eq!(observer.playback_speed(), 0);
+    observer.drag(466, 566);
+    assert_eq!(observer.take_seek(), Some(900));
+    observer.release();
+    observer.key(Space, true);
+    assert_eq!(observer.playback_speed(), 2);
+    observer.key(Comma, true);
+    assert_eq!(observer.take_seek(), Some(299));
+    assert_eq!(observer.playback_speed(), 0);
+    f.tick = 1200;
+    observer.push(&f);
+    assert!(observer.at_end());
+    observer.click(30, 566);
+    assert_eq!(observer.take_seek(), Some(0));
+    observer.reset_timeline();
+    f.tick = 0;
+    observer.push(&f);
+    assert_eq!(observer.playback_speed(), 2);
+}
+
+#[test]
+fn replay_freezes_the_underlying_tape_and_absolute_seek_restores_the_original_camera() {
+    let mut o = Observer::default();
+    let mut f = match_frame(3);
+    o.set_recording(600);
+    o.push(&f);
+    o.key(Digit3, true);
+    o.key(BracketRight, true);
+    f.tick = 4 * HZ;
+    f.events.push(elimination(2, 1));
+    o.push(&f);
+    o.update(Duration::ZERO);
+    assert_eq!(o.playback_speed(), 8);
+    o.key(KeyR, true);
+    assert_eq!(o.playback_speed(), 0);
+    o.key(BracketRight, true);
+    assert_eq!(o.timeline.rate(), Some(1.));
+    o.key(Space, true);
+    assert!(o.review_paused());
+    o.key(Home, true);
+    assert_eq!(o.take_seek(), Some(0));
+    assert!(!o.reviewing());
+    assert_eq!(o.director.view(), View::Overview);
+    assert_eq!(o.playback_speed(), 8);
+    assert!(!o.review_paused());
+}
