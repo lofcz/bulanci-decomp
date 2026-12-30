@@ -394,6 +394,49 @@ fn settled_result_discards_predictions_and_unreachable_future_frames() -> Result
 }
 
 #[test]
+fn late_replay_transfer_fills_long_gaps_without_recording_future_ticks() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut complete = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for tick in 1..=RECOVERY_TICKS as u64 + 10 {
+        host.submit(controls(tick, 1))?;
+        complete.record(host.advance()?)?;
+    }
+    let mut peer = Predictor::new(host.sync_snapshot())?;
+    let mut local = Replay::new(peer.confirmed_snapshot().clone());
+    for _ in 0..10 {
+        let frame = host.advance()?;
+        peer.receive(frame.clone())?;
+        complete.record(frame)?;
+    }
+    local.record_confirmed(&peer)?;
+    let history_in_transit = complete.encode()?;
+    let mut earlier_client = local.clone();
+    for _ in 0..30 {
+        let frame = host.advance()?;
+        peer.receive(frame.clone())?;
+        complete.record(frame)?;
+    }
+    local.record_confirmed(&peer)?;
+    let mut wrong = complete.clone();
+    wrong.frames[local.initial.tick as usize - 1].hash[0] ^= 1;
+    let before = local.clone();
+    assert!(local.merge_history(wrong).is_err());
+    let mut incomplete = complete.clone();
+    incomplete.frames.truncate(local.initial.tick as usize - 1);
+    assert!(local.merge_history(incomplete).is_err());
+    assert_eq!(local, before);
+    local.merge_history(Replay::decode(&history_in_transit)?)?;
+    assert_eq!(local, complete);
+    earlier_client.merge_history(complete.clone())?;
+    assert_eq!(earlier_client, Replay::decode(&history_in_transit)?);
+    assert_eq!(earlier_client.record_confirmed(&peer)?, 30);
+    assert_eq!(earlier_client, complete);
+    assert_eq!(local.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let mut replay = Replay::new(host.snapshot());

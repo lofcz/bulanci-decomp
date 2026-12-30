@@ -135,6 +135,42 @@ impl Replay {
         self.append(host.tick(), host.hash(), |tick| host.frames_since(tick))
     }
 
+    pub fn merge_history(&mut self, mut earlier: Replay) -> Result<()> {
+        ensure!(
+            earlier.initial.config == self.initial.config,
+            "different replay configuration"
+        );
+        earlier.validate()?;
+        self.validate()?;
+        ensure!(
+            (earlier.initial.tick..=earlier.last_tick()).contains(&self.initial.tick),
+            "replay history does not cover local checkpoint"
+        );
+        let prefix = (self.initial.tick - earlier.initial.tick) as usize;
+        ensure!(
+            prefix + self.len() <= MAX_FRAMES,
+            "replay exceeds duration limit"
+        );
+        let checkpoint = earlier.frames[..prefix]
+            .last()
+            .map_or(earlier.initial.hash, |frame| frame.hash);
+        ensure!(
+            checkpoint == self.initial.hash,
+            "replay checkpoint mismatch"
+        );
+        let overlap = (earlier.len() - prefix).min(self.len());
+        if overlap != 0 {
+            ensure!(
+                earlier.frames[prefix + overlap - 1].hash == self.frames[overlap - 1].hash,
+                "replay history disagrees with confirmed match"
+            );
+        }
+        earlier.frames.truncate(prefix + overlap);
+        earlier.frames.extend(self.frames.drain(overlap..));
+        *self = earlier;
+        Ok(())
+    }
+
     pub fn verify(&self) -> Result<Snapshot> {
         ensure!(
             self.frames.len() <= MAX_FRAMES,
