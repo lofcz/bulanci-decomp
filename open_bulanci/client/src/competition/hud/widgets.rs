@@ -195,7 +195,7 @@ impl Deck<'_> {
             let mode = if f.mode == Mode::BattleRoyale {
                 format!("Zone {}", f.objectives.zone.stage + 1)
             } else {
-                "Lives".into()
+                format!("{} each", f.limit)
             };
             self.center(504, 29, &mode, GOLD);
         }

@@ -1,6 +1,32 @@
 use super::*;
 use bulanci_core::arena::{Arena, Mode, Settings};
 
+#[test]
+fn scoped_touch_players_stay_clear_of_both_sticks_at_every_map_edge() -> anyhow::Result<()> {
+    let frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    let mut actor = frame.players[0].clone();
+    actor.weapon = Weapon::Sniper;
+    actor.ammo[Weapon::Sniper as usize] = 2;
+    for x in [RADIUS, frame.map().width / 2, frame.map().width - RADIUS] {
+        for dir in [-1, 1] {
+            actor.pos = Point::new(x, frame.map().height / 2, 0);
+            let eye = aim_at(&actor);
+            let mut view = Controls::new(Some(3.));
+            view.touch_pad = true;
+            view.focus(&frame, &actor, Duration::ZERO);
+            view.scoped = true;
+            view.command.aim = eye + Point::new(dir * SNIPER_RANGE, 0, 0);
+            for _ in 0..60 {
+                view.focus(&frame, &actor, Duration::from_secs_f32(1. / 60.));
+                let [px, _] = view.camera.project(eye);
+                let radius = RADIUS as f32 * view.camera.zoom;
+                assert!(px - radius >= 238. && px + radius <= WIDTH as f32 - 238.);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn exercise(turns: u32, dt: Duration) -> anyhow::Result<()> {
     let frame = Arena::new(Settings::new(Mode::BattleRoyale))?.frame;
     let mut actor = frame.players[0].clone();

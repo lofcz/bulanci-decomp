@@ -14,7 +14,7 @@ pub const HELP: &str = "Open Bulánci
   --level 1..6|ID|TITLE|EAP   start a match on this level
   --arena MODE                tdm, ctf, competitive, lives or royale
   --arenas                    open the arena lobby (F4 from the menu)
-  --map mill|grove|fair       choose a 3D arena
+  --map mill|grove|fair|castle  choose a 3D arena
   --observer                  join the delayed spectator feed or watch bots
   --camera MODE               auto, follow, overview, free or macro
   --zoom SCALE                player view scale

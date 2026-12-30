@@ -9,7 +9,7 @@ use bulanci_core::arena::{
 use winit::keyboard::KeyCode::*;
 
 const ITEMS: usize = 7;
-const START: i32 = 180;
+pub(super) const START: i32 = 180;
 const LINE_HEIGHT: i32 = 32;
 
 pub(super) fn label(frame: &Frame, issue: VoteCommand) -> String {
@@ -110,7 +110,7 @@ fn cooldown(f: &Frame, local: u8, proposal: VoteCommand) -> u32 {
 }
 
 impl Ballot {
-    fn row_height(&self, choices: usize) -> i32 {
+    pub(super) fn row_height(&self, choices: usize) -> i32 {
         if self.kick {
             LINE_HEIGHT
         } else {

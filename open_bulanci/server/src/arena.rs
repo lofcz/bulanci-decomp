@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const TAIL_TICKS: u32 = SPECTATOR_DELAY + HZ;
 const POLL: Duration = Duration::from_millis(1);
 pub const HELP: &str = "  Arena            --arena tdm|ctf|competitive|lives|royale
-                   [--players N] [--map mill|grove|fair] [--wait N]
+                   [--players N] [--map mill|grove|fair|castle] [--wait N]
                    [--seed N] [--limit N] [--once] [--ticks N]
                    [--bind IP:PORT] [--ws IP:PORT | --no-ws] [--record-dir DIR]
                    [--name NAME] [--no-lan] [--rendezvous IP:PORT --room CODE]

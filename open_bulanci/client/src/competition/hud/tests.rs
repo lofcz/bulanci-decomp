@@ -194,7 +194,9 @@ fn map_preview_selection_drives_the_vote_and_the_authoritative_map_change() {
     let original = game.frame().map;
     key(&mut h, game.frame(), KeyB);
     let mut touch = Input::default();
-    touch.mouse = (231., 350.);
+    let rows = usize::from(bulanci_core::arena::map::MAP_COUNT) - 1;
+    let row = h.ballot.row_height(rows);
+    touch.mouse = (231., (ballot::START + row + row / 2) as f32);
     touch.button(true);
     touch.button(false);
     assert_eq!(h.update(game.frame(), 0, &touch), VoteCommand::None);
