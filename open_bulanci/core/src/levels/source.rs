@@ -106,6 +106,15 @@ pub fn content_hash(map_key: u32) -> Result<[u8; 32]> {
     LevelSource::stock(map_key)?.content_hash()
 }
 
+fn hash_text(hash: &mut Blake2s256, text: &str) {
+    let mut segments = text.split("\r\n");
+    hash.update(segments.next().unwrap());
+    for segment in segments {
+        hash.update(b"\n");
+        hash.update(segment);
+    }
+}
+
 impl LevelSource {
     pub fn stock(key: u32) -> Result<Self> {
         stock_script(key)?;
@@ -145,8 +154,8 @@ impl LevelSource {
         if let Some(level) = self.community.as_deref() {
             hash.update(postcard::to_allocvec(level)?);
         } else {
-            hash.update(stock_script(self.key)?);
-            hash.update(STOCK_METADATA);
+            hash_text(&mut hash, stock_script(self.key)?);
+            hash_text(&mut hash, STOCK_METADATA);
         }
         Ok(hash.finalize().into())
     }
@@ -186,5 +195,22 @@ impl LevelSource {
             Some(level) => &level.assets,
             None => stock_assets(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stock_text_digest_is_independent_of_checkout_line_endings() {
+        let mut unix = Blake2s256::new();
+        let mut windows = Blake2s256::new();
+        for text in SCRIPTS.into_iter().chain([STOCK_METADATA]) {
+            let lf = text.replace("\r\n", "\n");
+            unix.update(&lf);
+            hash_text(&mut windows, &lf.replace('\n', "\r\n"));
+        }
+        assert_eq!(unix.finalize(), windows.finalize());
     }
 }
