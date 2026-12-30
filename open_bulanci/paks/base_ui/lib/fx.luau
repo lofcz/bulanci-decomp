@@ -38,7 +38,8 @@ function M.ruch(opts)
   -- at 1ms — visually identical to the original's [0,4000] roll.
   local function hidden_delay() return math.max(1, b.rand(0, 4000)) end
 
-  for _ = 1, count do
+  local pending = {}
+  for i = 1, count do
     local line = b.quad(parent, 1, height, color)
     if state then b.set_state_mask(line, b.state_bit(state)) end
     b.set_pos(line, b.rand(0, width - 1), 0)
@@ -58,8 +59,15 @@ function M.ruch(opts)
       end
     end
 
-    b.after(hidden_delay(), tick)
+    pending[i] = {delay = hidden_delay(), tick = tick}
   end
+  b.subscribe("update", function()
+    if not pending then return end
+    for _, line in ipairs(pending) do
+      b.after(line.delay, line.tick)
+    end
+    pending = nil
+  end)
 end
 
 return M

@@ -18,6 +18,7 @@ use layout::{Control, Field, Target};
 use model::Lobby;
 pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
 pub use movie::{MovieAudio, MovieEvent};
+pub(crate) use render::draw_poem_line;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
@@ -41,6 +42,12 @@ enum PauseOwner {
     Remote,
 }
 
+struct Rematch {
+    ready: u8,
+    total: u8,
+    requested: bool,
+}
+
 pub struct Menus {
     pub settings: Settings,
     levels: Vec<LevelDescriptor>,
@@ -58,8 +65,10 @@ pub struct Menus {
     scores: Vec<ScoreRow>,
     score_level: String,
     new_record: bool,
+    rematch: Option<Rematch>,
     actor_tracks: [usize; 4],
     animation_start: std::cell::Cell<Option<u64>>,
+    exit_start: std::cell::Cell<Option<u64>>,
     games: Vec<LanGame>,
     roster: Vec<String>,
     capacity: u8,
@@ -111,8 +120,10 @@ impl Menus {
             scores: Vec::new(),
             score_level: String::new(),
             new_record: false,
+            rematch: None,
             actor_tracks: [0; 4],
             animation_start: std::cell::Cell::new(None),
+            exit_start: std::cell::Cell::new(None),
             games: Vec::new(),
             roster: Vec::new(),
             capacity: 0,
@@ -170,6 +181,7 @@ impl Menus {
             self.settings = saved;
         }
         self.pages.clear();
+        self.rematch = None;
         self.pause_owner = PauseOwner::Offline;
         self.paused_for_settings = false;
         self.reset_focus();
@@ -234,6 +246,16 @@ impl Menus {
 
     pub fn set_replay_available(&mut self, available: bool) {
         self.replay = available;
+    }
+
+    pub fn set_rematch_status(&mut self, ready: u8, total: u8, requested: bool) {
+        self.rematch =
+            (self.pages.first() == Some(&Page::Scores) && total > 0 && (ready > 0 || requested))
+                .then_some(Rematch {
+                    ready: ready.min(total),
+                    total,
+                    requested,
+                });
     }
 
     pub fn requested_preview(&self) -> Option<u32> {
@@ -328,7 +350,9 @@ impl Menus {
     }
 
     fn pop(&mut self) {
-        self.pages.pop();
+        if self.pages.pop() == Some(Page::Scores) {
+            self.rematch = None;
+        }
         self.reset_focus();
     }
 
@@ -525,6 +549,9 @@ impl Menus {
     }
 
     fn activate(&mut self, target: Target) -> Option<MenuAction> {
+        if !self.enabled(target) {
+            return None;
+        }
         self.editing = None;
         self.message.clear();
         match target {

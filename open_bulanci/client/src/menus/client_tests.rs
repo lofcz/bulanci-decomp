@@ -204,6 +204,49 @@ fn splash_and_main_menu_controls() -> Result<()> {
     assert!(button.view(270, 516, 82, 25).to_image() != down.view(270, 516, 82, 25).to_image());
     assert!(initial.view(378, 520, 66, 15).to_image() == menu.view(378, 520, 66, 15).to_image());
     assert!(join.view(280, 308, 15, 15).to_image() == menu.view(280, 308, 15, 15).to_image());
+    client.input.mouse = (728., 319.);
+    let poem_rows = |client: &Client| {
+        use bulanci_core::scene::{NodeKind, TextAnchor};
+        client
+            .app
+            .surfaces
+            .base()
+            .unwrap()
+            .draw_list()
+            .into_iter()
+            .filter(|item| {
+                matches!(
+                    item.kind,
+                    NodeKind::Text {
+                        anchor: TextAnchor::Poem,
+                        ..
+                    }
+                )
+            })
+            .map(|item| item.world.y as i32)
+            .collect::<Vec<_>>()
+    };
+    client.frame(7119 - client.app.clock.elapsed_ms)?;
+    assert!(poem_rows(&client).is_empty());
+    client.frame(1)?;
+    assert_eq!(poem_rows(&client), [549]);
+    client.frame(25 * 120)?;
+    assert_eq!(poem_rows(&client), [524, 538]);
+    let brightest = |frame: &RgbaImage, y| {
+        frame
+            .view(10, y, 205, 13)
+            .pixels()
+            .map(|(_, _, pixel)| pixel[1])
+            .max()
+            .unwrap()
+    };
+    let entering = brightest(&client.capture("poem-enter")?, 524);
+    client.frame(80 * 120)?;
+    let middle = brightest(&client.capture("poem-middle")?, 444);
+    client.frame(50 * 120)?;
+    let leaving = brightest(&client.capture("poem-leave")?, 394);
+    assert_eq!(middle, 176);
+    assert!(entering < middle && leaving < middle);
     client.app = ClientApp::new(&Options::parse(["--mute".into()])?)?;
     client.app.preferences = Box::<Preferences>::default();
     client.input.mouse = (290., 529.);
@@ -398,9 +441,36 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.key(Escape)?;
     client.key(Escape)?;
     assert!(!client.app.menus.active());
+    client.input.mouse = (215., 491.);
+    client.frame(16)?;
     let exit = client.capture("exit")?;
+    let brightest = |frame: &RgbaImage, x, y, w, h| {
+        frame
+            .view(x, y, w, h)
+            .pixels()
+            .map(|(_, _, pixel)| pixel[1])
+            .max()
+            .unwrap()
+    };
+    let upper = |frame: &RgbaImage| brightest(frame, 415, 46, 122, 13);
+    let lower = |frame: &RgbaImage| brightest(frame, 534, 306, 95, 11);
+    client.frame(1700)?;
+    let running = client.capture("exit-running")?;
+    assert!(upper(&running) < upper(&exit));
+    assert!(lower(&running) > lower(&exit));
+    client.frame(2100)?;
+    assert!(lower(&client.capture("exit-lower-loop")?) == lower(&exit));
+    client.frame(673)?;
+    assert!(upper(&client.capture("exit-upper-loop")?) == upper(&exit));
     client.click(400, 530)?;
     assert!(client.app.exit_at_ms.is_none());
     assert!(exit != client.capture("cancel-exit")?);
+    client.key(KeyK)?;
+    let reopened = client.capture("exit-reopened")?;
+    assert!(upper(&reopened) == upper(&exit));
+    assert!(lower(&reopened) == lower(&exit));
+    client.key(Tab)?;
+    client.key(Enter)?;
+    assert!(client.app.exit_at_ms.is_none());
     Ok(())
 }

@@ -590,16 +590,12 @@
           "handle": "menu/backgrounds/bg_quit"
         },
         {
-          "kind": "text",
-          "name": "exit_title",
+          "kind": "group",
+          "name": "exit_about",
           "layout": {
-            "x": 270,
-            "y": 110
-          },
-          "tint": "cececeff",
-          "text": "Opravdu chcete skončit?",
-          "size": 16,
-          "spacing": 1
+            "x": 261,
+            "y": 96
+          }
         },
         {
           "kind": "sprite",

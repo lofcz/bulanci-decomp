@@ -129,6 +129,7 @@ impl Menus {
     pub(super) fn enabled(&self, target: Target) -> bool {
         match target {
             Target::History(button) => self.destination(button) != self.settings.history_page,
+            Target::Restart => !self.rematch.as_ref().is_some_and(|vote| vote.requested),
             _ => true,
         }
     }

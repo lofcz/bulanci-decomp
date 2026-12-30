@@ -512,6 +512,32 @@ fn podium_tallies_follow_victim_ids_while_places_follow_elimination_order() {
 }
 
 #[test]
+fn rematch_votes_stay_on_the_podium_until_the_server_starts_the_next_round() {
+    let mut menu = menus();
+    menu.score(scores(3));
+    menu.set_rematch_status(0, 3, false);
+    assert!(menu.rematch.is_none());
+    menu.set_rematch_status(1, 3, false);
+    assert!(matches!(
+        click(&mut menu, 347, 554),
+        Some(MenuAction::Restart)
+    ));
+    menu.set_rematch_status(2, 3, true);
+    assert!(press(&mut menu, KeyCode::Enter).is_none());
+    assert!(click(&mut menu, 347, 554).is_none());
+    assert_eq!(menu.page(), Some(Page::Scores));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::LeaveMatch)
+    ));
+    assert!(menu.rematch.is_none());
+    menu.score(scores(2));
+    menu.set_rematch_status(1, 2, true);
+    menu.close();
+    assert!(menu.rematch.is_none());
+}
+
+#[test]
 fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
     let mut menu = menus();
     menu.score(scores(1));
@@ -738,6 +764,18 @@ fn render_menu_pages() -> anyhow::Result<()> {
             assert_eq!(marker(459), [8, 141, 0, 255]);
             assert_eq!(marker(445), [47, 47, 47, 255]);
             assert_eq!(marker(431), [179, 169, 0, 255]);
+            menu.set_rematch_status(1, 4, false);
+            let vote = capture(&menu, "rematch")?;
+            menu.set_rematch_status(3, 4, true);
+            let waiting = capture(&menu, "rematch-waiting")?;
+            assert!(
+                vote.view(260, 510, 279, 22).to_image()
+                    != podium.view(260, 510, 279, 22).to_image()
+            );
+            assert!(
+                vote.view(259, 540, 82, 25).to_image() != waiting.view(259, 540, 82, 25).to_image()
+            );
+            menu.set_rematch_status(0, 4, false);
         }
         assert!(
             first.view(120, 50, 450, 130).to_image() != podium.view(120, 50, 450, 130).to_image()

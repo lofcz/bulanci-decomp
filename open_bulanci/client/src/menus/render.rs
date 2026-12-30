@@ -2,7 +2,7 @@ use super::history::Item;
 use super::layout::{Control, Field, PageButton, Target, ACTIONS};
 use super::{Lobby, Menus, Mode, Network, Page};
 use crate::arena::{player_color, RetailAssets};
-use crate::font::BitmapFontProvider;
+use crate::font::{utf32_to_cp1250, BitmapFont, BitmapFontProvider};
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use winit::keyboard::KeyCode;
 
@@ -17,6 +17,51 @@ const SELECTED: Color = Color::new(100, 100, 100, 218);
 const WARNING: Color = Color::new(255, 202, 143, 255);
 const GLYPH: Color = Color::new(206, 206, 206, 255);
 const STATIC_TEXT: Color = Color::new(206, 206, 206, 144);
+
+pub(crate) fn draw_poem_line(
+    canvas: &mut Canvas,
+    font: &BitmapFont,
+    text: &str,
+    x: f32,
+    y: f32,
+    tint: Color,
+    spacing: i32,
+) {
+    const TOP: i32 = 384;
+    const BOTTOM: i32 = 550;
+    const FADE: i32 = 40;
+    const STEP: i32 = 256 / FADE;
+    let top = y.round() as i32;
+    if top >= TOP + FADE && top + font.line_height as i32 <= BOTTOM - FADE {
+        font.draw_cell_top(canvas, text, x, y, tint, spacing);
+        return;
+    }
+    let mut left = x.round();
+    let advances = font.advances();
+    for character in text.chars() {
+        let index = utf32_to_cp1250(character as u32) as usize;
+        let glyph = font.glyphs[index];
+        let width = glyph.width as f32;
+        for row in glyph.offset_y..glyph.height {
+            let screen_y = top + row as i32;
+            if !(TOP..BOTTOM).contains(&screen_y) {
+                continue;
+            }
+            let opacity = if screen_y < TOP + FADE {
+                (screen_y - TOP + 1) * STEP
+            } else if screen_y >= BOTTOM - FADE {
+                256 - (screen_y - (BOTTOM - FADE) + 1) * STEP
+            } else {
+                255
+            };
+            let source = Rect::new(glyph.offset_x as f32, row as f32, width, 1.);
+            let area = Rect::new(left, screen_y as f32, width, 1.);
+            let alpha = (opacity * tint.a as i32 / 255) as u8;
+            canvas.sprite(&font.atlas, Some(source), area, Color { a: alpha, ..tint });
+        }
+        left += (advances[index] + spacing) as f32;
+    }
+}
 
 pub(super) struct Art {
     start: Texture,
@@ -72,12 +117,12 @@ fn key_label(code: KeyCode) -> String {
     }
 }
 
-struct Painter<'a> {
-    canvas: &'a mut Canvas,
-    fonts: &'a BitmapFontProvider,
-    retail: Option<&'a RetailAssets>,
+pub(super) struct Painter<'a> {
+    pub(super) canvas: &'a mut Canvas,
+    pub(super) fonts: &'a BitmapFontProvider,
+    pub(super) retail: Option<&'a RetailAssets>,
     actor_tracks: [usize; 4],
-    now: u32,
+    pub(super) now: u32,
 }
 
 impl Painter<'_> {
@@ -177,6 +222,22 @@ impl Painter<'_> {
 }
 
 impl Menus {
+    pub fn draw_exit(&self, canvas: &mut Canvas, assets: Option<&RetailAssets>, now: u64) {
+        let Some(assets) = assets else {
+            self.exit_start.set(None);
+            return;
+        };
+        let start = self.exit_start.get().unwrap_or(now);
+        self.exit_start.set(Some(start));
+        let elapsed = now.saturating_sub(start) as u32;
+        for (track, x, y) in [(0x10131, 415., 46.), (0x10132, 534., 306.)] {
+            if let Some(frame) = assets.texture(track, assets.frame_at(track, elapsed)) {
+                let area = Rect::new(x, y, frame.width() as f32, frame.height() as f32);
+                canvas.sprite(&frame, None, area, Color::WHITE);
+            }
+        }
+    }
+
     fn paint_control(&self, p: &mut Painter, control: Control, active: bool) {
         let Control {
             target,
@@ -388,7 +449,13 @@ impl Menus {
                 } else {
                     0
                 };
-                let opacity = if hot { 255 } else { 133 };
+                let opacity = if !enabled {
+                    48
+                } else if hot {
+                    255
+                } else {
+                    133
+                };
                 p.image(&self.art.buttons[state], x, y, opacity);
                 let size = if p.fonts.pick(16).measure(label, 1) <= w as f32 - 6. {
                     16
@@ -638,6 +705,10 @@ impl Menus {
                 14,
                 GLYPH,
             );
+        }
+        if let Some(vote) = &self.rematch {
+            let count = format!("Připraveno k odvetě: {} / {}", vote.ready, vote.total);
+            p.center(400, 514, &count, 14, LIGHT);
         }
         if let [player] = &self.scores[..] {
             let Some(board) = self.settings.records.get(&self.score_level) else {
