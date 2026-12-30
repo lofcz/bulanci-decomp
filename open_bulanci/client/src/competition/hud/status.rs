@@ -328,7 +328,11 @@ impl Deck<'_> {
             ("Mouse   /   left click", "Aim and fire"),
             ("Right click   /   wheel", "Toggle scope or zoom"),
             ("Sniper scope", "Aim at the screen edge to pan"),
-            ("Shift   /   Space", "Quiet walk   /   Dash"),
+            (
+                "Shift   /   Space   /   V",
+                "Quiet walk   /   Dash   /   Jump",
+            ),
+            ("F   /   X", "Team marker   /   Danger"),
             ("Hold E", "Plant or defuse while still"),
             ("G   or tap Drop bomb", "Drop the bomb for a teammate"),
             ("Q   or   C", "Cycle weapons"),
@@ -344,7 +348,7 @@ impl Deck<'_> {
         .into_iter()
         .enumerate()
         {
-            let y = 146 + i as i32 * 23;
+            let y = 146 + i as i32 * 22;
             self.text(182, y, keys, AQUA);
             self.text(353, y, action, WHITE);
         }

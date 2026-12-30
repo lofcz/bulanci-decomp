@@ -375,6 +375,51 @@ fn touch_drop_accepts_a_stationary_tap_and_ignores_cancelled_or_covered_buttons(
 }
 
 #[test]
+fn marker_and_jump_taps_survive_render_frames_and_release_at_the_command_tick() {
+    use super::super::controls::Controls;
+    use bulanci_core::arena::{Point, Radio};
+    let mut frame = match_frame(4);
+    frame.players[0].spawn(Point::new(80, 260, 0), 0);
+    let actor = &frame.players[0];
+    let mut controls = Controls::new(None);
+    controls.focus(&frame, actor, std::time::Duration::ZERO);
+    let mut input = Input::default();
+    input.mouse = (496., 272.);
+    input.inside = true;
+    for (key, kind) in [(KeyF, Radio::Mark), (KeyX, Radio::Danger)] {
+        input.key(key, true);
+        input.key(KeyV, true);
+        for sample in 0..4 {
+            if sample == 3 {
+                controls.consume();
+            }
+            controls.sample(&frame, actor, &input, false, VoteCommand::None);
+            let cmd = controls.pending();
+            assert_eq!(cmd.radio, (sample < 3).then_some(kind));
+            assert_eq!(cmd.jump, sample < 3);
+            assert!(!cmd.fire && !cmd.dash);
+            let [x, y] = controls.camera.project(cmd.aim);
+            assert!((x - input.mouse.0).abs() <= 1. && (y - input.mouse.1).abs() <= 1.);
+            input.reset();
+            input.key(key, true);
+        }
+        input.key(key, false);
+        input.key(KeyV, false);
+    }
+    input.key(KeyX, true);
+    controls.sample(&frame, actor, &input, true, VoteCommand::None);
+    assert!(controls.pending().radio.is_none());
+    frame.mode = Mode::BattleRoyale;
+    controls.sample(&frame, actor, &input, false, VoteCommand::None);
+    assert!(controls.pending().radio.is_none());
+    frame.mode = Mode::Competitive;
+    controls.sample(&frame, actor, &input, false, VoteCommand::None);
+    assert_eq!(controls.pending().radio, Some(Radio::Danger));
+    controls.watch(VoteCommand::Yes);
+    assert!(controls.pending().radio.is_none());
+}
+
+#[test]
 fn pending_drop_survives_render_frames_until_a_single_command_consumes_it() {
     use super::super::controls::Controls;
     use crate::gfx::Rect;

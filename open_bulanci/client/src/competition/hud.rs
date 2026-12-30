@@ -1,5 +1,6 @@
 pub(crate) mod ballot;
-mod radar;
+mod callouts;
+pub(super) mod radar;
 mod status;
 #[cfg(test)]
 mod tests;
@@ -10,6 +11,7 @@ use crate::gfx::Canvas;
 use crate::input::Input;
 use ballot::Ballot;
 use bulanci_core::arena::{net, rules::ObjectiveEvent, Event, Frame, Mode, Phase, VoteCommand, HZ};
+pub(crate) use callouts::callouts;
 use radar::Radar;
 use std::collections::VecDeque;
 use widgets::*;
@@ -274,6 +276,9 @@ impl Hud {
             return;
         };
         let mut d = Deck { canvas, font };
+        if self.panel == Panel::Play {
+            callouts(&mut d, frame, camera, Some(local));
+        }
         d.header(frame, self.panel == Panel::Play);
         for (x, w, panel, label) in [
             (170, 54, Panel::Help, "Help"),
