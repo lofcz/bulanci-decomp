@@ -282,6 +282,10 @@ impl EngineSimulation {
             {
                 let item = self.state.bonuses.remove(index);
                 self.give_bonus(id, item.kind);
+                self.state.events.push(GameEvent::BonusPickup {
+                    player: id,
+                    kind: item.kind,
+                });
                 self.state.round.next_bonus_ms = self.elapsed_ms() + 25000;
             }
         }

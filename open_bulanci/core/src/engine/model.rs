@@ -303,4 +303,8 @@ pub enum GameEvent {
     Countdown {
         seconds: u32,
     },
+    BonusPickup {
+        player: u8,
+        kind: BonusKind,
+    },
 }

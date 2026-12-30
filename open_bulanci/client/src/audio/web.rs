@@ -16,6 +16,27 @@ struct Track {
     pcm_start: Option<(f64, u32)>,
 }
 
+pub(super) struct Voice {
+    source: AudioBufferSourceNode,
+    ended: Rc<Cell<bool>>,
+    _on_end: Closure<dyn Fn()>,
+}
+
+impl Voice {
+    pub fn finished(&self) -> bool {
+        self.ended.get()
+    }
+}
+
+impl Drop for Voice {
+    fn drop(&mut self) {
+        AudioScheduledSourceNode::set_onended(&self.source, None);
+        if !self.finished() {
+            let _ = AudioScheduledSourceNode::stop(&self.source);
+        }
+    }
+}
+
 pub(super) struct Output {
     context: AudioContext,
     music: GainNode,
@@ -160,6 +181,19 @@ impl Output {
         if let Ok(buffer) = self.pcm(pcm, pan) {
             let _ = play(&self.context, &buffer, &self.effects, false, 0.0);
         }
+    }
+    pub fn play_voice(&self, pcm: Pcm<'_>, pan: i32) -> Option<Voice> {
+        let buffer = self.pcm(pcm, pan).ok()?;
+        let source = play(&self.context, &buffer, &self.effects, false, 0.0).ok()?;
+        let ended = Rc::new(Cell::new(false));
+        let signal = ended.clone();
+        let on_end = Closure::wrap(Box::new(move || signal.set(true)) as Box<dyn Fn()>);
+        AudioScheduledSourceNode::set_onended(&source, Some(on_end.as_ref().unchecked_ref()));
+        Some(Voice {
+            source,
+            ended,
+            _on_end: on_end,
+        })
     }
     pub fn stop_preview(&self) {
         if let Some(source) = self.preview.take() {

@@ -364,7 +364,7 @@ impl Session {
         }
         Ok(())
     }
-    fn playback_keys(&mut self, input: &Input) -> Result<()> {
+    pub(super) fn playback_keys(&mut self, input: &Input) -> Result<()> {
         if let Timeline::Playback(player) = &mut self.timeline {
             let now = player.snapshot().tick;
             let skip = TICK_RATE * SEEK_SECONDS;

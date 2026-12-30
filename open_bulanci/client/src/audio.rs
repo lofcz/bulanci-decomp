@@ -296,6 +296,13 @@ impl AudioManager {
                 .play_sfx(sample, pan);
         }
     }
+
+    fn play_voice(&self, sample: Pcm<'_>, pan: i32) -> Option<output::Voice> {
+        if !self.focused.get() || self.effects.get() == 0 {
+            return None;
+        }
+        self.output.play_voice(sample, pan)
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

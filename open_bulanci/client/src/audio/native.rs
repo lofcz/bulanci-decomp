@@ -36,11 +36,25 @@ impl PcmCursor {
     }
 }
 
+pub(super) struct Voice(pub(super) Arc<Sink>);
+
+impl Voice {
+    pub fn finished(&self) -> bool {
+        self.0.empty()
+    }
+}
+
+impl Drop for Voice {
+    fn drop(&mut self) {
+        self.0.stop();
+    }
+}
+
 pub(super) struct Output {
     track: RefCell<Option<Sink>>,
     cursor: RefCell<Option<PcmCursor>>,
     preview: RefCell<Option<Sink>>,
-    sounds: RefCell<Vec<Sink>>,
+    sounds: RefCell<Vec<Arc<Sink>>>,
     music: Cell<f32>,
     effects: Cell<f32>,
     focused: Cell<bool>,
@@ -78,6 +92,7 @@ impl Output {
             .sounds
             .borrow()
             .iter()
+            .map(Arc::as_ref)
             .chain(self.preview.borrow().iter())
         {
             sink.set_volume(effects);
@@ -90,7 +105,7 @@ impl Output {
             .borrow()
             .iter()
             .chain(self.preview.borrow().iter())
-            .chain(self.sounds.borrow().iter())
+            .chain(self.sounds.borrow().iter().map(Arc::as_ref))
         {
             if focused {
                 sink.play()
@@ -133,12 +148,17 @@ impl Output {
         }
         Some(sink)
     }
-    pub fn play_sfx(&self, pcm: Pcm<'_>, pan: i32) {
-        let Some(sink) = self.effect_sink() else {
-            return;
-        };
+    fn start_effect(&self, pcm: Pcm<'_>, pan: i32) -> Option<Arc<Sink>> {
+        let sink = Arc::new(self.effect_sink()?);
         sink.append(SamplesBuffer::new(2, pcm.rate, pcm.stereo(pan)));
-        self.sounds.borrow_mut().push(sink);
+        self.sounds.borrow_mut().push(sink.clone());
+        Some(sink)
+    }
+    pub fn play_sfx(&self, pcm: Pcm<'_>, pan: i32) {
+        let _ = self.start_effect(pcm, pan);
+    }
+    pub fn play_voice(&self, pcm: Pcm<'_>, pan: i32) -> Option<Voice> {
+        self.start_effect(pcm, pan).map(Voice)
     }
     pub fn stop_preview(&self) {
         if let Some(sink) = self.preview.take() {

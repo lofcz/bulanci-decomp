@@ -6,6 +6,7 @@ use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{LevelIntro, LevelRole, LevelRuntime, LevelSource};
 use bulanci_core::{FrameInputs, RoundRules, DOWN, LEFT, RIGHT, UP};
 use flate2::Crc;
+use image::GenericImageView;
 use std::time::Duration;
 
 const FIRE: u8 = 4;
@@ -106,21 +107,24 @@ fn replay_training(expected: TrainingResult) -> Result<()> {
         }
     }
     assert!(sim.state.round.finished);
-    let player = sim.player(0).unwrap();
-    assert_eq!((player.kills, player.deaths), expected.stats);
-    let mut ending = Ending::new(&sim, &level, expected.closing_ms)?;
-    assert!(ending.advance(Duration::from_millis(expected.closing_ms))?);
+    let mut ending = Ending::with_duration(&sim, &level, expected.closing_ms)?;
+    assert!(ending.advance(Duration::from_millis(expected.closing_ms), |_, _| {})?);
     let random_state = ending.simulation.state.rng_state;
     assert_eq!(
         ending.simulation.rand_range(0, i16::MAX as i32),
         expected.portrait_roll
     );
+    let player = ending.simulation.player(0).unwrap();
+    assert_eq!((player.kills, player.deaths), expected.stats);
     client.app.menus.settings.records.clear();
     client.app.menus.settings.level = map;
     client.input.mouse = (304.0, 529.0);
     client.frame(0)?;
     client.app.menus.set_random_source_state(random_state);
-    client.app.menus.score(ScoreRow::from_world(&sim.state));
+    client
+        .app
+        .menus
+        .score(ScoreRow::from_world(&ending.simulation.state));
     client.frame(0)?;
     client.capture(&format!("score-{map}-start"))?;
     assert_eq!(client.app.menus.new_record, expected.new_record);
@@ -226,9 +230,6 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     let world = game.world();
     assert!(world.round.rules.training);
     assert_eq!(world.round.remaining_seconds, 0);
-    let player = world.players.iter().find(|p| p.id == 0).unwrap();
-    let row = &client.app.menus.scores[0];
-    assert_eq!((row.kills, row.deaths), (player.kills, player.deaths));
     let key = &client.app.menus.score_level;
     let board = &client.app.menus.settings.records[key];
     let saved =
@@ -247,6 +248,11 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     while playback.advance()? {}
     let result = playback.snapshot();
     assert_eq!((result.tick, result.hash), game.confirmed());
+    let mut ending = Ending::new(&result.simulation, result.level.as_ref().unwrap())?;
+    assert!(ending.advance(Duration::from_secs(1), |_, _| {})?);
+    let player = ending.simulation.player(0).unwrap();
+    let row = &client.app.menus.scores[0];
+    assert_eq!((row.kills, row.deaths), (player.kills, player.deaths));
     let score = client.capture("training-score")?;
     assert_ne!(score, lobby);
     client.frame(1500)?;
@@ -296,6 +302,73 @@ fn tied_round(players: usize) -> Result<Client> {
     assert_eq!(client.app.menus.scores.len(), players);
     client.capture(&format!("tie-{players}-start"))?;
     Ok(client)
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
+    use crate::menus::{MatchSetup, MenuAction, Mode, Network};
+    let mut client = Client::with_seed(true, 280743)?;
+    let players = client.app.menus.settings.players(2).to_vec();
+    let shoot = players[0].keys[4];
+    let victim = players[1].color;
+    client.app.direct = true;
+    client.app.perform(MenuAction::StartLocal(MatchSetup {
+        level: 65856,
+        players,
+        total: 2,
+        mode: Mode::Time,
+        limit: 1,
+        network: Network::Local,
+        address: String::new(),
+        room: String::new(),
+    }))?;
+    for ms in [250, 250, 250, 216] {
+        client.frame(ms)?;
+    }
+    client.input.key(shoot, true);
+    client.frame(20)?;
+    client.input.key(shoot, false);
+    let game = client.app.game.session.as_ref().unwrap();
+    assert!(game.complete());
+    assert_eq!(game.world().round.winner, None);
+    assert_eq!(game.world().bullets.len(), 1);
+    let confirmed = game.confirmed();
+    let impact_ms = 250;
+    client.frame(impact_ms)?;
+    let hit = client.capture("closing-hit")?;
+    client.frame(bulanci_core::engine::ROUND_END_SOUND_MS - impact_ms - 1)?;
+    assert!(!client.app.menus.showing_scores());
+    client.frame(1)?;
+    assert!(client.app.menus.showing_scores());
+    let rows = &client.app.menus.scores;
+    assert_eq!((rows[0].kills, rows[1].deaths), (1, 1));
+    assert_eq!((rows[0].score, rows[1].score), (1, -1));
+    assert_eq!(rows[0].tallies, [(victim, 1)]);
+    let podium = client.capture("closing-score")?;
+    let tally = image::imageops::crop_imm(&podium, 172, 452, 16, 18);
+    let marker = arena::player_color(victim);
+    assert!(tally.pixels().any(|(_, _, pixel)| pixel.0[..3] == marker));
+    client.app.perform(MenuAction::Replay)?;
+    for _ in 0..4 {
+        client.frame(250)?;
+    }
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        confirmed
+    );
+    client.frame(impact_ms)?;
+    let replay = client.capture("closing-hit-replay")?;
+    let status = 32 * replay.width() as usize * 4;
+    assert!(hit.as_raw()[status..] == replay.as_raw()[status..]);
+    client.frame(500)?;
+    assert!(!client.app.menus.showing_scores());
+    client.key(KeyCode::Escape)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Pause));
+    client.key(KeyCode::Enter)?;
+    client.key(KeyCode::Space)?;
+    assert!(!client.app.game.session.as_ref().unwrap().complete());
+    Ok(())
 }
 
 #[test]

@@ -7,7 +7,7 @@ fn lights_pause_return_and_score_are_edge_triggered() {
     let mut sim = EngineSimulation::new();
     let (_, level) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
     let mut cues =
-        |world: &WorldState, lights| scene.schedule(world, Some(&level), lights, |_| 350);
+        |world: &WorldState, lights| scene.schedule(world, Some(&level), lights, |_, _| None);
     let world = &mut sim.state;
     assert!(cues(world, Some(0)).is_empty());
     for lights in 1..=4 {
@@ -31,11 +31,28 @@ fn lights_pause_return_and_score_are_edge_triggered() {
     world.tick += 1;
     world.events.clear();
     world.round.finished = true;
+    assert_eq!(cues(world, None), [sample(Sample::StartStop, 0)]);
+    assert!(cues(world, None).is_empty());
+    world.tick += 1;
+    world.events.push(GameEvent::Teleport { player: 125 });
     assert_eq!(
         cues(world, None),
-        [Cue::Music(0), sample(Sample::StartStop, 0), Cue::Score(350)]
+        [sample(Sample::Teleport, actor_pan(world, 125))]
     );
-    assert!(cues(world, None).is_empty());
+    assert_eq!(scene.track, level.music);
+    assert!(scene.close());
+    assert!(!scene.close());
+    assert_eq!(scene.track, 0);
+    assert!(scene
+        .schedule(world, Some(&level), None, |_, _| None)
+        .is_empty());
+    world.round.finished = false;
+    world.events.clear();
+    world.tick = 0;
+    assert_eq!(
+        scene.schedule(world, Some(&level), None, |_, _| None),
+        [Cue::Music(level.music)]
+    );
 }
 
 #[test]
@@ -73,17 +90,17 @@ fn weapon_markers_pickups_and_bonuses_use_their_own_banks_and_spatial_bounds() {
             player: 0,
             weapon: Weapon::Mine,
         },
-        GameEvent::Bonus {
+        GameEvent::BonusPickup {
             player: 0,
             kind: BonusKind::Invulnerability,
         },
-        GameEvent::Bonus {
+        GameEvent::BonusPickup {
             player: 1,
             kind: BonusKind::UnlimitedAmmo,
         },
     ]);
     assert_eq!(
-        scene.schedule(world, None, None, |_| 0),
+        scene.schedule(world, None, None, |_, _| None),
         [
             effect(Effect::MachineGunFire, left),
             effect(Effect::MachineGunEnd, left),
@@ -94,102 +111,143 @@ fn weapon_markers_pickups_and_bonuses_use_their_own_banks_and_spatial_bounds() {
         ]
     );
     world.tick = 22;
-    assert!(scene.schedule(world, None, None, |_| 0).is_empty());
+    assert!(scene.schedule(world, None, None, |_, _| None).is_empty());
     world.tick = 25;
-    assert!(scene.schedule(world, None, None, |_| 0).is_empty());
+    assert!(scene.schedule(world, None, None, |_, _| None).is_empty());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn silent_voice() -> (Voice, impl Iterator) {
+    let (sink, queue) = rodio::Sink::new_idle();
+    sink.append(rodio::buffer::SamplesBuffer::new(
+        1,
+        8000,
+        vec![0.0f32; 8000],
+    ));
+    (Voice(std::sync::Arc::new(sink)), queue)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn shotgun_death_precedes_victim_then_attacker_and_blast_skips_victim() {
+fn death_and_quips_follow_voice_completion_across_pause() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 150, 110);
     sim.add_player(1, 1, 650, 110);
-    sim.add_player(32, 7, 500, 110);
     let mut scene = MatchAudio::default();
     let world = &mut sim.state;
     let left = actor_pan(world, 0);
     let right = actor_pan(world, 1);
+    let lines = std::cell::RefCell::new(Vec::new());
+    let queues = std::cell::RefCell::new(Vec::new());
+    let play = |index, pan| {
+        let (voice, queue) = silent_voice();
+        queues.borrow_mut().push(queue);
+        lines.borrow_mut().push((index, pan));
+        Some(voice)
+    };
     world.events.push(GameEvent::Death {
         victim: 0,
         attacker: 1,
         flags: 0,
         weapon: Some(Weapon::Shotgun),
     });
-    assert_eq!(
-        scene.schedule(world, None, None, |_| 100),
-        [sample(Sample::ShotgunDeath, left)]
-    );
+    scene.schedule(world, None, None, play);
     world.events.clear();
-    world.tick = 5;
-    assert!(scene.schedule(world, None, None, |_| 100).is_empty());
-    world.tick = 6;
-    assert_eq!(
-        scene.schedule(world, None, None, |_| 100),
-        [Cue::Sample {
-            bank: DEFAULT_BANK,
-            index: 3,
-            pan: left
-        }]
-    );
-    world.tick = 12;
-    assert_eq!(
-        scene.schedule(world, None, None, |_| 100),
-        [Cue::Sample {
-            bank: DEFAULT_BANK,
-            index: 5,
-            pan: right
-        }]
-    );
-    world.tick = 13;
+    world.tick += 600;
+    scene.schedule(world, None, None, play);
+    assert_eq!(*lines.borrow(), [(Sample::ShotgunDeath as usize, left)]);
+    queues.borrow_mut()[0].by_ref().take(8100).for_each(drop);
+    scene.schedule(world, None, None, play);
+    assert_eq!(lines.borrow()[1], (3, left));
+    world.round.paused = true;
+    queues.borrow_mut()[1].by_ref().take(8100).for_each(drop);
+    assert_eq!(scene.schedule(world, None, None, play), [Cue::Pause]);
+    assert_eq!(lines.borrow().len(), 2);
+    world.round.paused = false;
+    assert_eq!(scene.schedule(world, None, None, play), [Cue::Resume]);
+    assert_eq!(lines.borrow()[2], (5, right));
+    scene.schedule(world, None, None, play);
+    assert_eq!(lines.borrow().len(), 3);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn blast_replies_do_not_overlap_and_death_cancels_only_the_attackers_voice() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 150, 110);
+    sim.add_player(1, 1, 650, 110);
+    sim.add_player(32, 7, 500, 110);
+    let mut scene = MatchAudio::default();
+    let world = &mut sim.state;
+    let lines = std::cell::RefCell::new(Vec::new());
+    let play = |index, _| {
+        let (voice, queue) = silent_voice();
+        lines.borrow_mut().push((index, voice.0.clone(), queue));
+        Some(voice)
+    };
+    for (victim, attacker) in [(0, 1), (2, 1), (3, 32)] {
+        world.events.push(GameEvent::Death {
+            victim,
+            attacker,
+            flags: BLAST,
+            weapon: None,
+        });
+    }
+    scene.schedule(world, None, None, play);
+    assert_eq!(lines.borrow().len(), 2);
+    assert_eq!(lines.borrow()[0].0, 5);
+    assert_eq!(lines.borrow()[1].0, 39);
+    world.tick += 1;
+    world.events.clear();
     world.events.push(GameEvent::Death {
-        victim: 0,
-        attacker: 32,
-        flags: BLAST,
-        weapon: None,
+        victim: 1,
+        attacker: 0,
+        flags: 0,
+        weapon: Some(Weapon::Pistol),
     });
-    assert_eq!(
-        scene.schedule(world, None, None, |_| 100),
-        [Cue::Sample {
-            bank: DEFAULT_BANK,
-            index: 39,
-            pan: actor_pan(world, 32)
-        }]
-    );
+    scene.schedule(world, None, None, play);
+    let mut lines = lines.borrow_mut();
+    for (_, _, queue) in lines.iter_mut() {
+        queue.by_ref().take(1000).for_each(drop);
+    }
+    assert!(lines[0].1.empty());
+    assert!(!lines[1].1.empty());
+    assert_eq!(lines[2].0, Sample::Death as usize);
+    assert!(!lines[2].1.empty());
 }
 
 #[test]
-fn delayed_voice_uses_the_same_clock_as_the_level_animation() {
-    let mut scene = MatchAudio::default();
+fn bonus_keys_are_silent_and_collecting_an_active_bonus_still_plays_once() {
+    use bulanci_core::{FrameInputs, Position, RoundRules};
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);
-    let (mut runtime, mut level) = LevelRuntime::load(65856, 6592, &mut sim).unwrap();
-    sim.state.events.push(GameEvent::Death {
-        victim: 0,
-        attacker: u8::MAX,
-        flags: 0,
-        weapon: None,
-    });
-    let pan = actor_pan(&sim.state, 0);
-    assert_eq!(
-        scene.schedule(&sim.state, Some(&level), None, |_| 100),
-        [Cue::Music(level.music), sample(Sample::Death, pan)]
-    );
-    for frame in 1..=7 {
-        runtime.step(&mut level, &mut sim, &[], 16).unwrap();
-        let cues = scene.schedule(&sim.state, Some(&level), None, |_| 100);
-        if frame <= 6 {
-            assert!(cues.is_empty(), "at {} ms", level.now_ms);
-        } else {
-            assert_eq!(
-                cues,
-                [Cue::Sample {
-                    bank: DEFAULT_BANK,
-                    index: 3,
-                    pan
-                }]
-            );
-        }
+    sim.add_player(1, 1, 650, 400);
+    sim.start_round(RoundRules::default(), 7240);
+    let mut scene = MatchAudio::default();
+    for key in [0, 3, 3, 1] {
+        assert!(sim.press_bonus_key(0, key));
     }
+    sim.tick_with_elapsed(&[], 400);
+    assert!(sim.player(0).unwrap().invisible);
+    assert!(scene
+        .schedule(&sim.state, None, None, |_, _| None)
+        .is_empty());
+    sim.place_bonus(BonusKind::Invisibility, Position::new(100, 100));
+    let right = [Some(FrameInputs {
+        right: true,
+        ..Default::default()
+    })];
+    let mut cues = Vec::new();
+    for _ in 0..10 {
+        sim.tick(&right);
+        cues.extend(scene.schedule(&sim.state, None, None, |_, _| None));
+    }
+    assert!(sim.state.bonuses.is_empty());
+    assert_eq!(cues.len(), 1);
+    assert!(matches!(
+        cues[0],
+        Cue::Sample { bank: DEFAULT_BANK, index, .. } if index == Sample::Invisibility as usize
+    ));
 }
 
 #[test]
@@ -199,7 +257,7 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
     let (runtime, mut stage) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
     runtime.hit(&mut stage, &mut sim, 10, 0, 2).unwrap();
     assert_eq!(
-        scene.schedule(&sim.state, Some(&stage), None, |_| 0),
+        scene.schedule(&sim.state, Some(&stage), None, |_, _| None),
         [
             Cue::Music(65863),
             Cue::Sample {

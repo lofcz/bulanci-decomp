@@ -1,7 +1,7 @@
 use anyhow::Result;
-use bulanci_core::engine::EngineSimulation;
+use bulanci_core::engine::{EngineSimulation, ROUND_END_SOUND_MS};
 use bulanci_core::levels::{LevelRuntime, LevelState};
-use bulanci_core::FrameInputs;
+use bulanci_core::{FrameInputs, WorldState};
 use std::time::Duration;
 
 pub(crate) struct Ending {
@@ -14,7 +14,15 @@ pub(crate) struct Ending {
 }
 
 impl Ending {
-    pub fn new(simulation: &EngineSimulation, level: &LevelState, delay_ms: u64) -> Result<Self> {
+    pub fn new(simulation: &EngineSimulation, level: &LevelState) -> Result<Self> {
+        Self::with_duration(simulation, level, ROUND_END_SOUND_MS)
+    }
+
+    pub fn with_duration(
+        simulation: &EngineSimulation,
+        level: &LevelState,
+        delay_ms: u64,
+    ) -> Result<Self> {
         let held = std::array::from_fn(|i| simulation.player(i as u8).map(|p| p.previous_input));
         Ok(Self {
             simulation: simulation.closing_animation(),
@@ -26,7 +34,19 @@ impl Ending {
         })
     }
 
-    pub fn advance(&mut self, delta: Duration) -> Result<bool> {
+    pub fn next_step(&self) -> Duration {
+        Duration::from_millis(u64::from(self.simulation.next_tick_ms()))
+            .saturating_sub(self.pending)
+    }
+
+    pub fn advance(
+        &mut self,
+        delta: Duration,
+        mut on_tick: impl FnMut(&WorldState, &LevelState),
+    ) -> Result<bool> {
+        if self.remaining.is_zero() {
+            return Ok(false);
+        }
         self.pending += delta.min(self.remaining);
         self.remaining = self.remaining.saturating_sub(delta);
         loop {
@@ -38,6 +58,7 @@ impl Ending {
             self.pending -= step;
             self.runtime
                 .step(&mut self.level, &mut self.simulation, &self.held, frame)?;
+            on_tick(&self.simulation.state, &self.level);
         }
         Ok(self.remaining.is_zero())
     }
@@ -57,8 +78,8 @@ mod tests {
         simulation.state.round.next_bonus_ms = 25;
         simulation.end_round();
         let recording = simulation.clone();
-        let mut ending = Ending::new(&simulation, &level, 100)?;
-        assert!(!ending.advance(Duration::from_millis(50))?);
+        let mut ending = Ending::new(&simulation, &level)?;
+        assert!(!ending.advance(Duration::from_millis(50), |_, _| {})?);
         assert!(ending
             .simulation
             .state
@@ -67,9 +88,16 @@ mod tests {
             .any(|t| t.player_id == 125));
         assert_eq!(ending.simulation.state.bonuses.len(), 1);
         assert!(ending.simulation.state.round.finished);
-        assert!(ending.advance(Duration::from_millis(50))?);
-        let mut delayed = Ending::new(&simulation, &level, 100)?;
-        assert!(delayed.advance(Duration::from_millis(600))?);
+        assert!(!ending.advance(Duration::from_millis(670), |_, _| {})?);
+        assert!(ending.advance(Duration::from_millis(1), |_, _| {})?);
+        let mut delayed = Ending::new(&simulation, &level)?;
+        let mut frames = Vec::new();
+        assert!(delayed.advance(Duration::from_secs(2), |world, level| {
+            frames.push((world.tick, level.now_ms));
+        })?);
+        assert_eq!(frames.len(), 43);
+        assert_eq!(frames.last(), Some(&(43, 716)));
+        assert!(!delayed.advance(Duration::from_secs(1), |_, _| unreachable!())?);
         assert_eq!(delayed.simulation, ending.simulation);
         assert_eq!(simulation, recording);
         Ok(())

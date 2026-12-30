@@ -330,6 +330,7 @@ impl ClientApp {
         self.finish_recording()?;
         self.game.disconnect();
         self.menus.set_network_chat(None);
+        self.game.ending = None;
         self.game.session = None;
         self.game.discovery = None;
         self.game.replay_path = None;
@@ -550,6 +551,7 @@ impl ClientApp {
     pub fn leave_match(&mut self) -> Result<()> {
         self.finish()?;
         self.game.ending = None;
+        self.game.audio_state = Default::default();
         self.game.session = None;
         self.game.pack = None;
         self.game.setup = None;
@@ -738,20 +740,25 @@ impl ClientApp {
         Ok(())
     }
     pub fn update_game(&mut self, input: &Input, delta: Duration, blocked: bool) -> Result<()> {
-        if let Some(ending) = &mut self.game.ending {
-            if ending.advance(delta)? {
-                let seed = ending.simulation.state.rng_state;
-                self.game.ending = None;
-                self.show_result(seed);
-            }
-            return Ok(());
+        let controls = (!blocked && self.focused).then_some(input);
+        let playback = self
+            .game
+            .session
+            .as_ref()
+            .is_some_and(Session::playback_active);
+        if !blocked
+            && (self.game.ending.is_none() || playback)
+            && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause))
+        {
+            return self.open_pause();
         }
-        if !blocked && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause)) {
-            self.open_pause()?;
-            return Ok(());
+        if self.game.ending.is_some() {
+            if blocked && playback {
+                return Ok(());
+            }
+            return self.update_ending(controls, delta);
         }
         let game = self.game.session.as_mut().context("missing game state")?;
-        let controls = (!blocked && self.focused).then_some(input);
         if controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3)) {
             self.game.show_stats = !self.game.show_stats;
         }
@@ -784,28 +791,72 @@ impl ClientApp {
         }
         if session.complete() && !self.game.score_shown {
             self.game.score_shown = true;
-            let playback = session.playback_active();
             self.finish_recording()?;
-            if !playback {
-                let session = self.game.session.as_ref().unwrap();
-                let delay = self
-                    .game
-                    .retail
-                    .as_ref()
-                    .map_or(0, crate::audio::MatchAudio::score_delay_ms);
-                if let Some(level) = session.level().filter(|_| delay > 0) {
-                    self.game.ending =
-                        Some(ending::Ending::new(session.simulation(), level, delay)?);
-                } else {
-                    self.show_result(session.world().rng_state);
-                }
+            let session = self.game.session.as_ref().unwrap();
+            if let Some(level) = session.level().filter(|_| session.world().round.finished) {
+                self.game.ending = Some(ending::Ending::new(session.simulation(), level)?);
+            } else {
+                self.show_result();
             }
         }
         Ok(())
     }
-    fn show_result(&mut self, random_state: u32) {
-        let world = self.game.session.as_ref().unwrap().world();
-        self.menus.set_random_source_state(random_state);
+
+    fn update_ending(&mut self, input: Option<&Input>, mut delta: Duration) -> Result<()> {
+        let game = &mut self.game;
+        let session = game.session.as_mut().context("missing game state")?;
+        if session.playback_active() {
+            if let Some(input) = input {
+                session.playback_keys(input)?;
+            }
+            if !session.complete() {
+                game.ending = None;
+                game.score_shown = false;
+                game.audio_state = Default::default();
+                self.update_game_audio();
+                return Ok(());
+            }
+        }
+        let ending = game.ending.as_mut().unwrap();
+        if let Some((_, _, paused, speed)) = session.replay_status() {
+            delta = if !paused {
+                delta.saturating_mul(speed as u32)
+            } else if input.is_some_and(|keys| keys.just_pressed(KeyCode::Period)) {
+                ending.next_step()
+            } else {
+                Duration::ZERO
+            };
+        }
+        let audio = self.audio.as_ref().zip(game.retail.as_ref());
+        let pack = game.pack.as_ref();
+        let state = &mut game.audio_state;
+        if ending.advance(delta, |world, level| {
+            if let Some((audio, assets)) = audio {
+                state.update_closing(audio, assets, pack, world, level);
+            }
+        })? {
+            self.show_result();
+        }
+        Ok(())
+    }
+
+    fn show_result(&mut self) {
+        let session = self.game.session.as_ref().unwrap();
+        if session.playback_active() {
+            if let Some(audio) = self.audio.as_ref() {
+                self.game.audio_state.finish_playback(audio);
+            }
+            return;
+        }
+        if let Some((audio, assets)) = self.audio.as_ref().zip(self.game.retail.as_ref()) {
+            self.game.audio_state.show_score(audio, assets);
+        }
+        let world = self
+            .game
+            .ending
+            .as_ref()
+            .map_or_else(|| session.world(), |ending| &ending.simulation.state);
+        self.menus.set_random_source_state(world.rng_state);
         self.menus.score(ScoreRow::from_world(world));
         if !self.direct {
             self.save_preferences();
