@@ -23,7 +23,7 @@ const SLEEP_SPEED: i32 = SUBPIXEL;
 const MAX_BOUNCES_PER_TICK: usize = 3;
 const SNIPER_DAMAGE: i16 = 120;
 
-pub(super) fn armed(mine: &Projectile, tick: u32) -> bool {
+pub fn armed(mine: &Projectile, tick: u32) -> bool {
     tick >= mine.expires.saturating_sub(MINE_LIFETIME) + MINE_ARM_TICKS
 }
 
