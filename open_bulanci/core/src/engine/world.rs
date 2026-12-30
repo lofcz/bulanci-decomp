@@ -549,7 +549,7 @@ impl EngineSimulation {
             || world
                 .pickups
                 .iter()
-                .any(|p| !valid_object(p.pos, p.depth_order))
+                .any(|p| !valid_moving(p.pos, p.depth_order))
             || world
                 .bonuses
                 .iter()
@@ -637,6 +637,29 @@ fn horizontal_shots_keep_their_order_and_vertical_shots_rejoin_from_each_side() 
     assert_eq!(shots[0].depth_order, original);
     assert!(shots[1].depth_order < original);
     assert!(shots[2].depth_order > original);
+}
+
+#[test]
+fn spawned_pickups_rejoin_the_depth_list_when_placed_below_the_top() -> anyhow::Result<()> {
+    let mut sim = EngineSimulation::new();
+    sim.set_seed(0);
+    assert!(sim.spawn_pickup(Weapon::MachineGun));
+    sim.set_seed(991);
+    assert!(sim.spawn_pickup(Weapon::MachineGun));
+    let top = sim.state.pickups[0];
+    let moved = sim.state.pickups[1];
+    assert_eq!(top.pos.y, 0);
+    assert!(top.depth_order > 0);
+    assert!(moved.pos.y > 0);
+    assert!(moved.depth_order < 0);
+    assert!(sim.place_pickup(Weapon::MachineGun, moved.pos));
+    assert!(sim.state.pickups[2].depth_order > top.depth_order);
+    let mut restored: EngineSimulation = postcard::from_bytes(&postcard::to_allocvec(&sim)?)?;
+    assert!(restored.validate().is_ok());
+    assert_eq!(restored.state.pickups[1], moved);
+    restored.state.pickups[1].depth_order = i64::MIN;
+    assert!(restored.validate().is_err());
+    Ok(())
 }
 
 #[test]

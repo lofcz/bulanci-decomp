@@ -148,8 +148,7 @@ impl EngineSimulation {
         slots.find(|&slot| !self.state.pickups.iter().any(|p| p.slot == slot))
     }
 
-    fn insert_pickup(&mut self, slot: u8, weapon: Weapon, pos: Position) {
-        let depth_order = self.next_depth_order();
+    fn insert_pickup(&mut self, slot: u8, weapon: Weapon, pos: Position, depth_order: i64) {
         self.state.pickups.push(Pickup {
             depth_order,
             weapon,
@@ -164,7 +163,8 @@ impl EngineSimulation {
         let Some(slot) = self.pickup_slot(weapon) else {
             return false;
         };
-        self.insert_pickup(slot, weapon, pos);
+        let order = self.next_depth_order();
+        self.insert_pickup(slot, weapon, pos, order);
         true
     }
 
@@ -176,7 +176,9 @@ impl EngineSimulation {
         let Some(pos) = self.safe_position(w, h) else {
             return false;
         };
-        self.insert_pickup(slot, weapon, pos);
+        let inserted = self.next_depth_order();
+        let order = self.moved_depth_order(inserted, 0, pos.y);
+        self.insert_pickup(slot, weapon, pos, order);
         true
     }
 

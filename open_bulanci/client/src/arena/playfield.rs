@@ -563,6 +563,10 @@ mod tests {
         sim.explode(pickup.rect(101, 84), NO_OWNER);
         sim.explode(bonus.rect(101, 84), NO_OWNER);
         assert!(sim.place_pickup(Weapon::Shotgun, pickup));
+        sim.set_seed(991);
+        assert!(sim.spawn_pickup(Weapon::MachineGun));
+        let moved = sim.state.pickups[1].pos;
+        assert!(moved.y > 0);
         sim.place_bonus(BonusKind::Time, bonus);
         for (x, y, direction, resource) in [
             (120, 160, RIGHT, WHITE),
@@ -589,15 +593,19 @@ mod tests {
             (WHITE, 1, 255),
             (sim.state.explosions[0].track, 0, 255),
             (Weapon::Shotgun.pickup_track(), 1, 255),
+            (Weapon::MachineGun.pickup_track(), 1, 255),
             (BonusKind::Time.track(), 1, 255),
         ])?;
         let mut canvas = Canvas::new();
         canvas.draw_rectangle(0, 0, 300, 240, Color::new(0, 255, 0, 255));
-        playfield(&assets, None, &sim.state, &level, 50, &[]).paint(&mut canvas);
+        let mut scene = playfield(&assets, None, &sim.state, &level, 50, &[]);
+        scene.image(&assets.texture(BLACK, 0).unwrap(), moved, moved.y + 1, 0);
+        scene.paint(&mut canvas);
         let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
         renderer.draw(&canvas)?;
         let frame = renderer.capture()?;
         assert_eq!(frame[(50, 20)].0, [255; 4]);
+        assert_eq!(frame[(moved.x as u32, moved.y as u32)].0, [0, 0, 0, 255]);
         assert_eq!(frame[(200, 0)].0, [255; 4]);
         assert_eq!(frame[(160, 160)].0, [255; 4]);
         assert_eq!(frame[(280, 160)].0, [0, 0, 0, 255]);
