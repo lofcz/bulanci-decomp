@@ -646,7 +646,7 @@ impl GameHost {
         round: u32,
         through: u64,
         count: usize,
-    ) -> Option<&[AuthoritativeFrame]> {
+    ) -> Option<&[crate::replay::RecordedFrame]> {
         let replay = self.replay.as_ref()?;
         let authority = self.authority.as_ref()?;
         if round != self.replay_round
@@ -698,7 +698,7 @@ impl GameHost {
             }
         } else if let Some(frames) = self.recorded_window(round, through, count) {
             for frame in frames {
-                self.clients[index].send(&self.socket, now, Message::Frame(frame.clone()))?;
+                self.clients[index].send(&self.socket, now, Message::Frame(frame.to_frame()))?;
             }
         } else {
             return self.sync(index, through, now);

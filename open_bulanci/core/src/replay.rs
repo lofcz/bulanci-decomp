@@ -18,15 +18,80 @@ const MAX_FRAMES: usize = TICK_RATE as usize * 60 * 60 * 4;
 const CHECKPOINT_INTERVAL: usize = 5 * TICK_RATE as usize;
 const CHECKPOINT_BUDGET: usize = 8 * 1024 * 1024;
 
-#[derive(Clone, Copy, Serialize, Deserialize)]
-struct RecordedButtons(#[serde(with = "lockstep::buttons")] crate::FrameInputs);
+type RecordedInputs = [Option<lockstep::buttons::Buttons>; MAX_PLAYERS as usize];
 
-type RecordedInputs = [Option<RecordedButtons>; MAX_PLAYERS as usize];
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RecordedFrame {
+    pub tick: u64,
+    pub hash: StateHash,
+    inputs: RecordedInputs,
+    pub commands: Box<[Command]>,
+}
+
+impl RecordedFrame {
+    fn capture(frame: &AuthoritativeFrame) -> Self {
+        let mut inputs = [None; MAX_PLAYERS as usize];
+        for input in &frame.inputs {
+            inputs[input.player as usize] = Some(input.inputs.into());
+        }
+        Self {
+            tick: frame.tick,
+            hash: frame.hash,
+            inputs,
+            commands: frame.commands.as_slice().into(),
+        }
+    }
+
+    pub fn controls(&self, player: u8) -> Option<crate::FrameInputs> {
+        self.inputs
+            .get(player as usize)
+            .copied()
+            .flatten()
+            .map(Into::into)
+    }
+
+    pub fn to_frame(&self) -> AuthoritativeFrame {
+        let inputs = (0..MAX_PLAYERS)
+            .filter_map(|player| {
+                self.controls(player).map(|inputs| InputFrame {
+                    player,
+                    inputs,
+                    tick: self.tick,
+                })
+            })
+            .collect();
+        AuthoritativeFrame {
+            tick: self.tick,
+            inputs,
+            hash: self.hash,
+            commands: self.commands.to_vec(),
+        }
+    }
+
+    fn validate(&self, capacity: u8) -> Result<()> {
+        Command::validate_batch(&self.commands, capacity)?;
+        ensure!(
+            self.inputs[capacity as usize..].iter().all(Option::is_none),
+            "invalid input slot"
+        );
+        Ok(())
+    }
+
+    fn play(&self, game: &mut Timeline) -> Result<()> {
+        ensure!(
+            game.snapshot.tick.checked_add(1) == Some(self.tick),
+            "nonconsecutive frame"
+        );
+        self.validate(game.snapshot.config.capacity)?;
+        let inputs = self.inputs.map(|v| v.map(Into::into));
+        game.play_controls(&self.commands, &inputs, &self.hash)
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Replay {
     pub initial: Snapshot,
-    pub frames: Vec<AuthoritativeFrame>,
+    pub frames: Vec<RecordedFrame>,
 }
 
 impl Replay {
@@ -60,7 +125,7 @@ impl Replay {
             "nonconsecutive replay frame"
         );
         frame.validate(self.initial.config.capacity)?;
-        self.frames.push(frame);
+        self.frames.push(RecordedFrame::capture(&frame));
         Ok(())
     }
 
@@ -97,7 +162,7 @@ impl Replay {
             let keep = (first - 1 - self.initial.tick) as usize;
             let mut game = Timeline::new(self.initial.clone())?;
             for frame in &self.frames[..keep] {
-                game.play_recorded(frame)?;
+                frame.play(&mut game)?;
             }
             for frame in recent {
                 game.play_recorded(frame)?;
@@ -107,7 +172,8 @@ impl Replay {
                 "replay correction did not reach confirmed state"
             );
             self.frames.truncate(keep);
-            self.frames.extend(since(self.initial.tick).cloned());
+            self.frames
+                .extend(since(self.initial.tick).map(RecordedFrame::capture));
             return Ok(self.len() - keep);
         }
         let mut next = cursor;
@@ -125,7 +191,8 @@ impl Replay {
             next == through && tail == hash,
             "missing replay history through tick {through}"
         );
-        self.frames.extend(since(cursor).cloned());
+        self.frames
+            .extend(since(cursor).map(RecordedFrame::capture));
         Ok((through - cursor) as usize)
     }
 
@@ -190,7 +257,8 @@ impl Replay {
         );
         let mut game = Timeline::new(self.initial.clone())?;
         for frame in &self.frames {
-            game.play_recorded(frame)
+            frame
+                .play(&mut game)
                 .with_context(|| format!("replay failed at tick {}", frame.tick))?;
         }
         Ok(game.snapshot)
@@ -218,11 +286,7 @@ impl Replay {
         self.validate()?;
         let mut raw = postcard::to_allocvec(&(&self.initial, self.len()))?;
         for frame in &self.frames {
-            let mut keys: RecordedInputs = [None; MAX_PLAYERS as usize];
-            for input in &frame.inputs {
-                keys[input.player as usize] = Some(RecordedButtons(input.inputs));
-            }
-            raw = postcard::to_extend(&(keys, &frame.commands), raw)?;
+            raw = postcard::to_extend(&(&frame.inputs, &frame.commands), raw)?;
         }
         raw.reserve_exact(self.len() * size_of::<StateHash>());
         for frame in &self.frames {
@@ -248,29 +312,20 @@ impl Replay {
         };
         for digest in hashes.chunks_exact(HASH_BYTES) {
             let ((keys, commands), rest) =
-                postcard::take_from_bytes::<(RecordedInputs, Vec<Command>)>(actions)?;
+                postcard::take_from_bytes::<(RecordedInputs, Box<[Command]>)>(actions)?;
             actions = rest;
             let tick = replay
                 .last_tick()
                 .checked_add(1)
                 .context("invalid replay tick")?;
-            let inputs = keys
-                .into_iter()
-                .enumerate()
-                .filter_map(|(slot, entry)| {
-                    entry.map(|buttons| InputFrame {
-                        tick,
-                        player: slot as u8,
-                        inputs: buttons.0,
-                    })
-                })
-                .collect();
-            replay.record(AuthoritativeFrame {
+            let frame = RecordedFrame {
                 tick,
-                inputs,
+                inputs: keys,
                 commands,
                 hash: digest.try_into().unwrap(),
-            })?;
+            };
+            frame.validate(replay.initial.config.capacity)?;
+            replay.frames.push(frame);
         }
         ensure!(actions.is_empty(), "trailing replay actions");
         Ok(replay)
@@ -372,12 +427,11 @@ impl ReplayPlayer {
         let Some(frame) = self.replay.frames.get(self.position) else {
             return Ok(false);
         };
-        if let Err(error) = self.game.play_recorded(frame) {
+        if let Err(error) = frame.play(&mut self.game) {
             let verified = self.position;
             self.restore_before(verified)?;
             while self.position < verified {
-                self.game
-                    .play_recorded(&self.replay.frames[self.position])?;
+                self.replay.frames[self.position].play(&mut self.game)?;
                 self.position += 1;
             }
             return Err(error);
@@ -491,7 +545,7 @@ mod tests {
         let restored = Replay::decode(&bytes)?;
         assert_eq!(restored, replay);
         assert_eq!(restored.verify()?, host.snapshot());
-        let keys = &restored.frames[0].inputs;
+        let keys = restored.frames[0].to_frame().inputs;
         assert_eq!(
             keys.iter().map(|key| key.player).collect::<Vec<_>>(),
             [0, 2, 3]

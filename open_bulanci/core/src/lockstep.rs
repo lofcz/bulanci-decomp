@@ -221,7 +221,7 @@ pub struct InputFrame {
 
 pub(crate) mod buttons {
     use crate::FrameInputs;
-    use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     const UP: u8 = 1 << 0;
     const DOWN: u8 = 1 << 1;
@@ -231,19 +231,60 @@ pub(crate) mod buttons {
     const NEXT_WEAPON: u8 = 1 << 5;
     const ALL: u8 = UP | DOWN | LEFT | RIGHT | SHOOT | NEXT_WEAPON;
 
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(try_from = "u8", into = "u8")]
+    pub(crate) struct Buttons(u8);
+
+    impl TryFrom<u8> for Buttons {
+        type Error = &'static str;
+
+        fn try_from(mask: u8) -> Result<Self, Self::Error> {
+            if mask & !ALL == 0 {
+                Ok(Self(mask))
+            } else {
+                Err("invalid input buttons")
+            }
+        }
+    }
+
+    impl From<Buttons> for u8 {
+        fn from(keys: Buttons) -> Self {
+            keys.0
+        }
+    }
+
+    impl From<FrameInputs> for Buttons {
+        fn from(keys: FrameInputs) -> Self {
+            let held = |pressed, button| if pressed { button } else { 0 };
+            Self(
+                held(keys.up, UP)
+                    | held(keys.down, DOWN)
+                    | held(keys.left, LEFT)
+                    | held(keys.right, RIGHT)
+                    | held(keys.shoot, SHOOT)
+                    | held(keys.next_weapon, NEXT_WEAPON),
+            )
+        }
+    }
+
+    impl From<Buttons> for FrameInputs {
+        fn from(Buttons(mask): Buttons) -> Self {
+            Self {
+                up: mask & UP != 0,
+                down: mask & DOWN != 0,
+                left: mask & LEFT != 0,
+                right: mask & RIGHT != 0,
+                shoot: mask & SHOOT != 0,
+                next_weapon: mask & NEXT_WEAPON != 0,
+            }
+        }
+    }
+
     pub fn serialize<S: Serializer>(keys: &FrameInputs, serializer: S) -> Result<S::Ok, S::Error> {
         if serializer.is_human_readable() {
             return keys.serialize(serializer);
         }
-        let held = |pressed, button| if pressed { button } else { 0 };
-        serializer.serialize_u8(
-            held(keys.up, UP)
-                | held(keys.down, DOWN)
-                | held(keys.left, LEFT)
-                | held(keys.right, RIGHT)
-                | held(keys.shoot, SHOOT)
-                | held(keys.next_weapon, NEXT_WEAPON),
-        )
+        Buttons::from(*keys).serialize(serializer)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(
@@ -252,18 +293,7 @@ pub(crate) mod buttons {
         if deserializer.is_human_readable() {
             return FrameInputs::deserialize(deserializer);
         }
-        let mask = u8::deserialize(deserializer)?;
-        if mask & !ALL != 0 {
-            return Err(D::Error::custom("invalid input buttons"));
-        }
-        Ok(FrameInputs {
-            up: mask & UP != 0,
-            down: mask & DOWN != 0,
-            left: mask & LEFT != 0,
-            right: mask & RIGHT != 0,
-            shoot: mask & SHOOT != 0,
-            next_weapon: mask & NEXT_WEAPON != 0,
-        })
+        Buttons::deserialize(deserializer).map(Into::into)
     }
 }
 
@@ -582,7 +612,7 @@ fn validate_pause_slots(mask: u8, roster: &[RosterEntry]) -> Result<()> {
 }
 
 impl Command {
-    fn validate_batch(commands: &[Self], capacity: u8) -> Result<()> {
+    pub(crate) fn validate_batch(commands: &[Self], capacity: u8) -> Result<()> {
         ensure!(capacity <= MAX_PLAYERS, "invalid room capacity");
         let mut keys = [0; MAX_PLAYERS as usize];
         let mut controls = 0;
@@ -879,20 +909,28 @@ impl Timeline {
         for input in &frame.inputs {
             inputs[input.player as usize] = Some(input.inputs);
         }
-        self.step(&frame.commands, &inputs)?;
+        self.play_controls(&frame.commands, &inputs, &frame.hash)
+    }
+
+    pub(crate) fn play_controls(
+        &mut self,
+        commands: &[Command],
+        inputs: &InputSlots,
+        hash: &StateHash,
+    ) -> Result<()> {
+        self.step(commands, inputs)?;
         ensure!(
-            self.snapshot
-                .roster
+            self.snapshot.roster.iter().map(|p| p.id).eq(inputs
                 .iter()
-                .map(|p| p.id)
-                .eq(frame.inputs.iter().map(|i| i.player)),
+                .enumerate()
+                .filter_map(|(id, keys)| keys.as_ref().map(|_| id as u8))),
             "frame input roster mismatch at tick {}",
-            frame.tick
+            self.snapshot.tick
         );
         ensure!(
-            self.snapshot.hash == frame.hash,
+            self.snapshot.hash == *hash,
             "state hash mismatch at tick {}",
-            frame.tick
+            self.snapshot.tick
         );
         Ok(())
     }

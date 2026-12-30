@@ -109,10 +109,17 @@ impl Player {
         let mut recording = Replay::new(self.initial.take().unwrap());
         let peer = self.predictor.take().unwrap();
         recording.record_confirmed(&peer).unwrap();
-        assert_eq!(recording.frames, std::mem::take(&mut self.frames));
+        assert_eq!(
+            recorded_frames(&recording),
+            std::mem::take(&mut self.frames)
+        );
         assert_eq!(recording.verify().unwrap(), *peer.confirmed_snapshot());
         recording
     }
+}
+
+fn recorded_frames(replay: &Replay) -> Vec<AuthoritativeFrame> {
+    replay.frames.iter().map(|f| f.to_frame()).collect()
 }
 
 fn input(player: u8, tick: u64) -> InputFrame {
@@ -332,7 +339,7 @@ fn a_paused_split_pair_leaving_preserves_the_other_peers_slots_and_history() {
         !last.history.is_empty()
     });
     let replay = &last.history[0];
-    assert_eq!(replay.frames, host.frames[..replay.frames.len()]);
+    assert_eq!(recorded_frames(replay), host.frames[..replay.len()]);
 }
 
 #[test]
@@ -1338,7 +1345,10 @@ fn paused_round_end_recovers_lost_requests_and_final_frames_without_ending_the_r
     assert_eq!(guest.predictor.as_ref().unwrap().pause_mask(), 0);
     let tape = host.finish_round();
     assert_eq!(guest.finish_round(), tape);
-    assert_eq!(tape.frames.last().unwrap().commands, [Command::End]);
+    assert_eq!(
+        tape.frames.last().unwrap().commands.as_ref(),
+        [Command::End]
+    );
     guest.client.request_replay().unwrap();
     host.client.rematch().unwrap();
     guest.client.rematch().unwrap();
@@ -1437,7 +1447,7 @@ fn brokered_round_end_follows_departing_seats_even_when_the_last_opponent_leaves
         });
         let tape = host.finish_round();
         assert_eq!(
-            tape.frames.last().unwrap().commands,
+            tape.frames.last().unwrap().commands.as_ref(),
             [Command::Leave(1), Command::Leave(2), Command::End]
         );
         if let Some(mut other) = other {
@@ -3109,7 +3119,7 @@ fn live_replay_transfer_repairs_a_gap_beyond_snapshot_history() {
     assert_eq!(guest.history.len(), 1);
     tail.merge_history(guest.history.pop().unwrap()).unwrap();
     assert_eq!(tail.initial.tick, 0);
-    assert_eq!(tail.frames, host.frames[..guest.tick() as usize]);
+    assert_eq!(recorded_frames(&tail), host.frames[..guest.tick() as usize]);
     assert_eq!(
         tail.verify().unwrap().hash,
         guest.predictor.unwrap().confirmed_hash()

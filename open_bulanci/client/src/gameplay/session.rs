@@ -678,8 +678,11 @@ mod tests {
         session.update(Duration::from_millis(17), Some(&input), None, false, |_| {})?;
         let replay = session.recording.as_ref().unwrap();
         let frame = replay.frames.last().unwrap();
-        assert_eq!(frame.commands, [Command::BonusKey { source: 0, key: 1 }]);
-        assert!(frame.inputs.iter().any(|f| f.player == 1 && f.inputs.shoot));
+        assert_eq!(
+            frame.commands.as_ref(),
+            [Command::BonusKey { source: 0, key: 1 }]
+        );
+        assert!(frame.controls(1).unwrap().shoot);
         assert_eq!(replay.verify()?.hash, session.confirmed().1);
         Ok(())
     }
@@ -820,7 +823,7 @@ mod tests {
         game.update(Duration::from_millis(9), Some(&input), None, false, |_| {})?;
         let frame = game.recording.as_ref().unwrap().frames.last().unwrap();
         assert_eq!(
-            frame.inputs[0].inputs,
+            frame.controls(0).unwrap(),
             FrameInputs {
                 right: true,
                 shoot: true,
@@ -829,7 +832,7 @@ mod tests {
             }
         );
         assert_eq!(
-            frame.inputs[1].inputs,
+            frame.controls(1).unwrap(),
             FrameInputs {
                 left: true,
                 shoot: true,
