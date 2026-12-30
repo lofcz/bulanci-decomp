@@ -1148,10 +1148,17 @@ impl Authority {
     }
 }
 
+pub struct PredictedScores {
+    tick: u64,
+    pub elapsed_ms: u32,
+    pub values: [Option<i32>; MAX_PLAYERS as usize],
+}
+
 pub struct Predictor {
     confirmed: Timeline,
     prediction: Option<Timeline>,
     checkpoints: BTreeMap<u64, StateHash>,
+    predicted_scores: VecDeque<PredictedScores>,
     inputs: Inputs,
     buffered: BTreeMap<u64, AuthoritativeFrame>,
     history: VecDeque<AuthoritativeFrame>,
@@ -1166,6 +1173,7 @@ impl Predictor {
             confirmed,
             prediction: None,
             checkpoints: BTreeMap::new(),
+            predicted_scores: VecDeque::new(),
             inputs: Inputs::default(),
             buffered: BTreeMap::new(),
             history,
@@ -1222,6 +1230,9 @@ impl Predictor {
     }
     pub fn confirmed_snapshot(&self) -> &Snapshot {
         &self.confirmed.snapshot
+    }
+    pub fn predicted_scores(&self) -> impl Iterator<Item = &PredictedScores> {
+        self.predicted_scores.iter()
     }
     pub fn rollbacks(&self) -> u64 {
         self.rollbacks
@@ -1292,11 +1303,31 @@ impl Predictor {
         match prediction.step(&[], &inputs) {
             Ok(()) => {
                 self.checkpoints.insert(tick, prediction.snapshot.hash);
+                let sim = &prediction.snapshot.simulation;
+                if sim
+                    .state
+                    .events
+                    .iter()
+                    .any(|e| matches!(e, crate::GameEvent::Death { .. }))
+                {
+                    let mut values = [None; MAX_PLAYERS as usize];
+                    for player in &sim.state.players {
+                        if let Some(value) = values.get_mut(player.id as usize) {
+                            *value = Some(player.score);
+                        }
+                    }
+                    self.predicted_scores.push_back(PredictedScores {
+                        tick,
+                        elapsed_ms: sim.elapsed_ms() as u32,
+                        values,
+                    });
+                }
                 Ok(())
             }
             Err(error) => {
                 self.prediction = None;
                 self.checkpoints.clear();
+                self.predicted_scores.clear();
                 Err(error)
             }
         }
@@ -1320,6 +1351,7 @@ impl Predictor {
 
     fn reset_prediction(&mut self) {
         self.checkpoints.clear();
+        self.predicted_scores.clear();
         if let Some(prediction) = self.prediction.as_mut() {
             let confirmed = &self.confirmed.snapshot;
             match (&prediction.snapshot.level, &confirmed.level) {
@@ -1375,6 +1407,13 @@ impl Predictor {
                 return Err(error);
             }
             self.inputs.0.remove(&tick);
+            if self
+                .predicted_scores
+                .front()
+                .is_some_and(|sample| sample.tick == tick)
+            {
+                self.predicted_scores.pop_front();
+            }
             diverged |= self
                 .checkpoints
                 .remove(&tick)
@@ -1395,6 +1434,7 @@ impl Predictor {
             self.buffered.clear();
             self.inputs.0.clear();
             self.checkpoints.clear();
+            self.predicted_scores.clear();
             self.prediction = None;
         } else if diverged {
             self.rewind(target)?;

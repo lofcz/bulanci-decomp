@@ -237,7 +237,7 @@ impl Session {
                 }
             }
             Timeline::Playback(player) => record_replay_scores(player.snapshot(), &mut hud),
-            Timeline::Connected(_) => {}
+            Timeline::Connected(peer) => hud.record_network_scores(peer),
         }
         Self {
             hud,
@@ -324,8 +324,11 @@ impl Session {
                 eprintln!("Requesting synchronized state after {e:#}");
                 network.request_snapshot()?;
                 self.awaiting_snapshot = true;
-            } else if let Some(replay) = &mut self.recording {
-                replay.record_confirmed(peer)?;
+            } else {
+                self.hud.record_network_scores(peer);
+                if let Some(replay) = &mut self.recording {
+                    replay.record_confirmed(peer)?;
+                }
             }
         }
         Ok(())
@@ -363,7 +366,21 @@ impl Session {
     }
     pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
         if let Timeline::Connected(peer) = &mut self.timeline {
+            let before = peer.confirmed_snapshot();
+            let catch_up = (snapshot.tick > before.tick.saturating_add(1)
+                && snapshot.simulation.state.players.iter().any(|player| {
+                    !player.is_bot()
+                        && before
+                            .simulation
+                            .player(player.id)
+                            .is_some_and(|p| p.deaths != player.deaths || p.kills != player.kills)
+                }))
+            .then(|| before.clone());
             peer.sync(snapshot)?;
+            if let Some(initial) = catch_up {
+                self.hud.recover_scores(initial, peer);
+            }
+            self.hud.record_network_scores(peer);
             self.awaiting_snapshot = false;
             if let Some(replay) = &mut self.recording {
                 if let Err(reason) = replay.record_confirmed(peer) {
@@ -554,6 +571,7 @@ impl Session {
                         endpoint.submit_predicted(peer, frame)?;
                     }
                     peer.advance_to(tick)?;
+                    self.hud.record_network_scores(peer);
                 }
                 Timeline::Playback(player) => {
                     player.advance()?;

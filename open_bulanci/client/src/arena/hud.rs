@@ -1,6 +1,8 @@
 use super::RetailAssets;
 use crate::font::{utf32_to_cp1250, BitmapFont, BitmapFontProvider};
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT};
+use bulanci_core::lockstep::{Phase, Predictor, Snapshot};
+use bulanci_core::replay::Replay;
 use bulanci_core::{Player, RoundMode, Weapon, WorldState};
 use std::cell::{Cell, OnceCell};
 
@@ -27,6 +29,8 @@ pub struct Hud {
 #[derive(Default)]
 struct ScoreTrack {
     changes: Vec<(u32, i32)>,
+    predicted: Vec<(u32, i32)>,
+    projecting: bool,
     rendered: Cell<Option<(usize, Counter)>>,
 }
 
@@ -46,6 +50,58 @@ impl Hud {
         }
     }
 
+    pub(crate) fn record_network_scores(&mut self, peer: &Predictor) {
+        let confirmed = peer.confirmed_snapshot();
+        if confirmed.phase != Phase::Lobby {
+            let sim = &confirmed.simulation;
+            self.record_scores(&sim.state, sim.elapsed_ms() as u32);
+        }
+        for track in &mut self.scores {
+            track.projecting = peer.tick() > confirmed.tick;
+            track.predicted.clear();
+        }
+        for sample in peer.predicted_scores() {
+            for (track, value) in self.scores.iter_mut().zip(sample.values) {
+                let Some(value) = value else { continue };
+                let previous = track.predicted.last().or_else(|| track.changes.last());
+                if previous.is_none_or(|&(_, old)| old != value) {
+                    track.predicted.push((sample.elapsed_ms, value));
+                }
+            }
+        }
+    }
+
+    pub(crate) fn recover_scores(&mut self, initial: Snapshot, peer: &Predictor) {
+        if self.replay_scores(initial, peer).is_err() {
+            let sim = &peer.confirmed_snapshot().simulation;
+            for player in &sim.state.players {
+                if let Some(track) = self.scores.get_mut(player.id as usize) {
+                    if track
+                        .changes
+                        .last()
+                        .is_some_and(|&(_, old)| old != player.score)
+                    {
+                        *track = ScoreTrack::default();
+                    }
+                }
+            }
+        }
+    }
+
+    fn replay_scores(&mut self, initial: Snapshot, peer: &Predictor) -> anyhow::Result<()> {
+        let mut tail = Replay::new(initial);
+        tail.record_confirmed(peer)?;
+        let mut player = tail.into_player()?;
+        while player.advance()? {
+            let snapshot = player.snapshot();
+            if snapshot.phase != Phase::Lobby {
+                let sim = &snapshot.simulation;
+                self.record_scores(&sim.state, sim.elapsed_ms() as u32);
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn rewind_scores(&mut self) {
         for track in &mut self.scores {
             track.rendered.set(None);
@@ -63,8 +119,18 @@ impl ScoreTrack {
         for &(time, target) in &self.changes[seen..end] {
             counter.update(target, time, height, strip);
         }
+        let confirmed = counter;
+        for &(time, target) in &self.predicted {
+            if time > now {
+                break;
+            }
+            counter.update(target, time, height, strip);
+        }
         counter.update(value, now, height, strip);
-        self.rendered.set(Some((end, counter)));
+        self.rendered.set(Some((
+            end,
+            if self.projecting { confirmed } else { counter },
+        )));
         counter
     }
 }
@@ -420,6 +486,222 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bulanci_core::lockstep::{Authority, Command, InputFrame, MatchConfig, RosterEntry};
+
+    fn score_duels(capacity: u8, mode: RoundMode) -> anyhow::Result<Authority> {
+        let config = MatchConfig {
+            capacity,
+            rules: bulanci_core::RoundRules {
+                mode,
+                limit: 3,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let roster = (0..capacity)
+            .map(|id| RosterEntry {
+                id,
+                name: format!("Player {id}"),
+                team: id,
+            })
+            .collect();
+        let sim = config.simulation()?;
+        let mut host = Authority::new(config, sim, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let mut start = host.snapshot();
+        for id in (1..capacity).step_by(2) {
+            let x = start.simulation.player(id - 1).unwrap().pos.x;
+            start.simulation.player_mut(id).unwrap().pos.x = x + 75;
+        }
+        start.hash = start.state_hash()?;
+        Authority::from_snapshot(start)
+    }
+
+    fn shot(tick: u64) -> InputFrame {
+        InputFrame {
+            tick,
+            player: 0,
+            inputs: bulanci_core::FrameInputs {
+                shoot: true,
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn rejected_predicted_kill_restores_the_score_and_catchup_uses_the_host_hit_time(
+    ) -> anyhow::Result<()> {
+        let mut host = score_duels(2, RoundMode::TimeLimit)?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut hud = Hud::default();
+        hud.record_network_scores(&peer);
+        let sample = |hud: &Hud, peer: &Predictor| {
+            let sim = peer.simulation();
+            hud.scores[1].sample(
+                sim.player(1).unwrap().score,
+                sim.elapsed_ms() as u32,
+                13,
+                130,
+            )
+        };
+        assert_eq!(sample(&hud, &peer).offsets, [0; 3]);
+        peer.predict(shot(2))?;
+        peer.advance_to(21)?;
+        hud.record_network_scores(&peer);
+        let predicted = sample(&hud, &peer);
+        assert!(predicted.negative);
+        assert!(predicted.scrolling);
+        assert!(predicted.offsets[2] > 0);
+
+        peer.receive(host.advance()?)?;
+        assert!(peer.rollbacks() > 0);
+        hud.record_network_scores(&peer);
+        let restored = sample(&hud, &peer);
+        assert_eq!(restored.offsets, [0; 3]);
+        assert!(!restored.scrolling);
+        assert!(!restored.negative);
+
+        let initial = host.snapshot();
+        let mut late = Predictor::new(initial.clone())?;
+        let mut recovered = Hud::default();
+        recovered.record_network_scores(&late);
+        host.submit(shot(8))?;
+        while host.tick() < 21 {
+            peer.receive(host.advance()?)?;
+            hud.record_network_scores(&peer);
+        }
+        let age = host.simulation().elapsed_ms() - host.world().deaths[0].started_ms;
+        let confirmed = sample(&hud, &peer);
+        assert_eq!(confirmed.offsets, [0, 0, (age / 100) as u32]);
+        assert!(confirmed.negative);
+        assert!(confirmed.offsets[2] < predicted.offsets[2]);
+        assert!(peer.predicted_scores().next().is_none());
+        late.sync(host.sync_snapshot_since(initial.tick))?;
+        recovered.recover_scores(initial, &late);
+        recovered.record_network_scores(&late);
+        assert_eq!(sample(&recovered, &late).offsets, confirmed.offsets);
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn connected_score_pixels_revert_and_match_local_through_the_last_scroll_row(
+    ) -> anyhow::Result<()> {
+        use crate::gpu::Renderer;
+        use image::GenericImageView;
+
+        let assets = super::super::tests::supplied_game()?;
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let mut render =
+            |hud: &Hud, sim: &bulanci_core::engine::EngineSimulation| -> anyhow::Result<_> {
+                let mut canvas = Canvas::new();
+                score(
+                    &mut canvas,
+                    &assets,
+                    hud,
+                    sim.player(1).unwrap(),
+                    sim.elapsed_ms() as u32,
+                    0,
+                    0,
+                );
+                renderer.draw(&canvas)?;
+                Ok(renderer.capture()?.view(0, 0, 31, 13).to_image())
+            };
+        let mut host = score_duels(2, RoundMode::TimeLimit)?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut hud = Hud::default();
+        let mut local = Hud::default();
+        local.record_scores(host.world(), host.simulation().elapsed_ms() as u32);
+        hud.record_network_scores(&peer);
+        let clean = render(&hud, peer.simulation())?;
+        peer.predict(shot(2))?;
+        peer.advance_to(21)?;
+        hud.record_network_scores(&peer);
+        assert_ne!(render(&hud, peer.simulation())?, clean);
+        peer.receive(host.advance()?)?;
+        hud.record_network_scores(&peer);
+        assert_eq!(render(&hud, peer.simulation())?, clean);
+        host.submit(shot(8))?;
+        while host.tick() < 100 {
+            peer.receive(host.advance()?)?;
+            hud.record_network_scores(&peer);
+            local.record_scores(host.world(), host.simulation().elapsed_ms() as u32);
+            if matches!(host.tick(), 21 | 26 | 52 | 85 | 86 | 100) {
+                let expected = render(&local, host.simulation())?;
+                assert_ne!(expected, clean);
+                assert_eq!(render(&hud, peer.simulation())?, expected);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn score_recovery_without_history_snaps_to_confirmed_digits() -> anyhow::Result<()> {
+        let mut host = score_duels(2, RoundMode::TimeLimit)?;
+        let initial = host.snapshot();
+        let mut peer = Predictor::new(initial.clone())?;
+        let mut hud = Hud::default();
+        hud.record_network_scores(&peer);
+        host.submit(shot(2))?;
+        while host.tick() < 100 {
+            host.advance()?;
+        }
+        peer.sync(host.snapshot())?;
+        hud.recover_scores(initial, &peer);
+        hud.record_network_scores(&peer);
+        let now = peer.simulation().elapsed_ms() as u32;
+        for id in 0..2 {
+            let score = peer.simulation().player(id).unwrap().score;
+            let digits = hud.scores[id as usize].sample(score, now, 13, 130);
+            assert_eq!(digits.offsets, [0, 0, 13]);
+            assert_eq!(digits.negative, id == 1);
+            assert!(!digits.scrolling);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn confirming_simultaneous_kills_keeps_all_four_score_displays_in_phase() -> anyhow::Result<()>
+    {
+        for (mode, scrolling) in [
+            (RoundMode::TimeLimit, [true; 4]),
+            (RoundMode::ScoreLimit, [true, false, true, false]),
+            (RoundMode::DeathLimit, [false, true, false, true]),
+        ] {
+            let mut host = score_duels(4, mode)?;
+            let mut peer = Predictor::new(host.snapshot())?;
+            let mut hud = Hud::default();
+            hud.record_network_scores(&peer);
+            for player in [0, 2] {
+                let fire = InputFrame { player, ..shot(2) };
+                peer.predict(fire.clone())?;
+                host.submit(fire)?;
+            }
+            peer.advance_to(21)?;
+            hud.record_network_scores(&peer);
+            let sample = |hud: &Hud, peer: &Predictor| {
+                let sim = peer.simulation();
+                [0, 1, 2, 3].map(|id| {
+                    let value = sim.player(id).unwrap().score;
+                    let digits =
+                        hud.scores[id as usize].sample(value, sim.elapsed_ms() as u32, 13, 130);
+                    (digits.offsets, digits.negative, digits.scrolling)
+                })
+            };
+            let predicted = sample(&hud, &peer);
+            assert_eq!(predicted.map(|(_, _, moving)| moving), scrolling);
+            while host.tick() < peer.tick() {
+                peer.receive(host.advance()?)?;
+                hud.record_network_scores(&peer);
+                assert_eq!(sample(&hud, &peer), predicted);
+            }
+            assert!(peer.predicted_scores().next().is_none());
+            assert_eq!(peer.confirmed_hash(), host.hash());
+        }
+        Ok(())
+    }
 
     #[test]
     fn score_scrolls_one_row_per_timer_and_wraps_the_strip() {
