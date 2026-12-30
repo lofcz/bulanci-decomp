@@ -31,6 +31,7 @@ The six competitive layouts use fixed cover, team starts, sites and 100 landing 
 - `interactions.animations` uses frames of the form `[end_ms, left_px, top_px, [dx, dy, dz]]`. Offsets are in world units. The anchor is the bottom center of the image. A scale of 1000 means one world unit per pixel. `pauses_ms` supplies the sequence of idle times, with the match seed choosing the first.
 - A part can have an intact animation and a second track with `on_break`. For staged damage, `stages` gives the cumulative damage required for each intact frame, starting at zero. Breaking the part plays the remaining frames once. `hold_last` leaves the final frame visible.
 - `interactions.sentries` link a target part, optional shield and firing lanes. Their clocks use 60 ticks per second. A clip's `trigger` is the pair of sentry and lane indices. Both are zero based. [Eight Bit](../../content/maps/retail_eight_bit.json) shows a guard behind a two-hit screen and the damage stages for its wireframe walls.
+- A sentry normally finishes a shot even if the player leaves its firing lane. Set `retreat_if_empty` to skip straight to the retraction animation when nobody is in sight at the end of the windup. The second tick in `exposure` marks the first frame of retraction.
 
 The GPU checks compare editor and live output and measure each track's contribution to the rendered frame.
 

@@ -15,6 +15,8 @@ pub struct Sentry {
     pub duration: u32,
     #[serde(default)]
     pub exposure: Option<[u32; 2]>,
+    #[serde(default)]
+    pub retreat_if_empty: bool,
     pub lanes: Vec<Lane>,
 }
 
@@ -49,6 +51,7 @@ impl Sentry {
                     && self.windup < end
                     && end <= self.duration)
                 && (self.shield.is_none() || self.exposure.is_some())
+                && (!self.retreat_if_empty || self.exposure.is_some())
                 && matches!(self.weapon, Weapon::Pistol | Weapon::Shotgun),
             "invalid sentry settings"
         );
@@ -112,7 +115,7 @@ pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {
     let sentries = &map.interactions.sentries;
     let now = frame.tick;
     let mut watches = std::mem::take(&mut frame.interactions.watches);
-    watches.retain(|watch| {
+    watches.retain_mut(|watch| {
         let Some(sentry) = sentries.get(usize::from(watch.index)) else {
             return false;
         };
@@ -123,13 +126,20 @@ pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {
         if !sentry.active(frame) || age >= sentry.duration {
             return false;
         }
-        if age == sentry.windup && sentry.populated(frame, lane) {
+        if age == sentry.windup {
+            if let Some([_, retract]) = sentry.exposure {
+                if sentry.retreat_if_empty && !sentry.populated(frame, lane) {
+                    watch.start = now.saturating_sub(retract);
+                    return retract < sentry.duration;
+                }
+            }
             launch(frame, slot, WORLD, lane.muzzle, lane.facing, sentry.weapon);
         }
         true
     });
     for (i, sentry) in sentries.iter().enumerate() {
-        if !now.is_multiple_of(sentry.interval)
+        if now == 0
+            || !now.is_multiple_of(sentry.interval)
             || !sentry.active(frame)
             || watches.iter().any(|w| usize::from(w.index) == i)
         {

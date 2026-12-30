@@ -588,6 +588,7 @@
         "windup": 26,
         "duration": 90,
         "exposure": [26, 64],
+        "retreat_if_empty": true,
         "lanes": [
           {"min": [656, 274, 0], "max": [1792, 355, 30], "muzzle": [657, 309, 16], "facing": [1, 0, 0]},
           {"min": [0, 274, 0], "max": [508, 355, 30], "muzzle": [486, 309, 16], "facing": [-1, 0, 0]}

@@ -269,6 +269,52 @@ fn sentry_target(frame: &mut Frame, lane: &Lane) {
 }
 
 #[test]
+fn an_empty_lane_sends_the_mouse_back_under_cover_but_cannot_cancel_guard_buckshot() {
+    for (slug, retreat) in [("retail_bedtime_story", true), ("retail_eight_bit", false)] {
+        let start = scene(slug);
+        let map = start.level();
+        let sentry = &map.interactions.sentries[0];
+        for (i, lane) in sentry.lanes.iter().enumerate() {
+            let mut frame = start.clone();
+            if let Some(shield) = sentry.shield {
+                assert!(frame.destruction.harm(&map, shield, u16::MAX));
+            }
+            sentry_target(&mut frame, lane);
+            frame.tick = sentry.interval;
+            tick(&mut frame);
+            assert_eq!(frame.interactions.watches[0].lane, i as u16);
+            frame.players[0].pos = Point::new(72, 686, 0);
+            assert!(frame.terrain().fits(frame.players[0].pos));
+            frame.tick += sentry.windup;
+            tick(&mut frame);
+            assert_eq!(frame.ordnance.is_empty(), retreat);
+            assert_eq!(can_damage(&frame, sentry.body), !retreat);
+            let track = map
+                .interactions
+                .animations
+                .iter()
+                .find(|a| !a.on_break && a.trigger == Some([0, i as u16]))
+                .unwrap();
+            let sample = |f: &Frame| track.sample(f.tick, f.seed, &f.interactions, &f.destruction);
+            let marker = if retreat { 15 } else { 10 };
+            assert_eq!(sample(&frame), track.frames.get(marker));
+            let bytes = postcard::to_allocvec(&frame).unwrap();
+            let mut replay: Frame = postcard::from_bytes(&bytes).unwrap();
+            assert_eq!(sample(&replay), sample(&frame));
+            replay.tick += sentry.duration
+                - if retreat {
+                    sentry.exposure.unwrap()[1]
+                } else {
+                    sentry.windup
+                };
+            tick(&mut replay);
+            assert!(replay.interactions.watches.is_empty());
+            assert!(sample(&replay).is_none());
+        }
+    }
+}
+
+#[test]
 fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
     for slug in ["retail_bedtime_story", "retail_eight_bit"] {
         let start = scene(slug);

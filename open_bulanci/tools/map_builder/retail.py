@@ -253,7 +253,8 @@ def bedtime_story():
     meadow.animation("bird_fall", 236, 307, 83, part=bird, on_break=True)
     mouse = meadow.part(18, 9, 1, 1, 42, "Stone", "mouse burrow", health=34)
     meadow.interactions["sentries"] = [
-        dict(body=mouse, weapon="Pistol", interval=180, windup=26, duration=90, exposure=[26, 64], lanes=[
+        dict(body=mouse, weapon="Pistol", interval=180, windup=26, duration=90, exposure=[26, 64],
+             retreat_if_empty=True, lanes=[
             dict(min=[656, 274, 0], max=[1792, 355, 30], muzzle=[657, 309, 16], facing=[1, 0, 0]),
             dict(min=[0, 274, 0], max=[508, 355, 30], muzzle=[486, 309, 16], facing=[-1, 0, 0]),
         ])
