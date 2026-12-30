@@ -343,6 +343,38 @@ fn complete_matches_contest_objectives_and_finish() {
 }
 
 #[test]
+fn flag_carrier_commits_to_the_return_route_while_crossing_back_around_a_ramp() {
+    use crate::arena::{combat, map_id};
+    let mut frame = encounter();
+    frame.players.truncate(1);
+    frame.seed = 4;
+    frame.tick = 780;
+    frame.bot_skill = 300;
+    frame.map = map_id("retail_eight_bit").unwrap();
+    frame.mode = Mode::Ctf;
+    let home = frame.map().flags[0];
+    frame.players[0].pos = Point::new(599, 1156, 0);
+    frame.players[0].dash_ready = frame.tick + HZ;
+    frame.objectives.flags[0].pos = home;
+    frame.objectives.flags[1].carrier = Some(0);
+    let mut commands = [Command::default(); 1];
+    let mut combat = combat::Combat::default();
+    let mut squad = Squad::default();
+    for _ in 0..12 * HZ {
+        let pos = frame.players[0].pos;
+        frame.objectives.flags[1].pos = pos;
+        squad.command(&frame, &mut commands);
+
+        if pos.distance_squared(home) <= 20 * 20 {
+            return;
+        }
+        frame.tick += 1;
+        combat.step(&mut frame, &commands);
+    }
+    panic!("carrier stalled at {:?}", frame.players[0].pos);
+}
+
+#[test]
 fn tight_turns_use_the_clearance_remaining_on_the_short_axis() {
     let mut frame = encounter();
     frame.players.truncate(1);
