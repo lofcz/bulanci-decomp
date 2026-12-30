@@ -1211,10 +1211,15 @@ pub struct PredictedScores {
     pub values: [Option<i32>; MAX_PLAYERS as usize],
 }
 
+struct PredictedTick {
+    hash: StateHash,
+    inputs: InputSlots,
+}
+
 pub struct Predictor {
     confirmed: Timeline,
     prediction: Option<Timeline>,
-    checkpoints: BTreeMap<u64, StateHash>,
+    checkpoints: BTreeMap<u64, PredictedTick>,
     predicted_scores: VecDeque<PredictedScores>,
     inputs: Inputs,
     buffered: BTreeMap<u64, AuthoritativeFrame>,
@@ -1332,10 +1337,16 @@ impl Predictor {
             "input for inactive player"
         );
         let tick = input.tick;
+        let player = input.player as usize;
+        let controls = input.inputs;
         if self
             .inputs
             .submit(self.confirmed_tick(), self.config().capacity, input)?
             && tick <= self.tick()
+            && self
+                .checkpoints
+                .get(&tick)
+                .is_none_or(|step| step.inputs[player] != Some(controls))
         {
             self.rewind(self.tick())?;
         }
@@ -1359,7 +1370,13 @@ impl Predictor {
         let prediction = self.prediction.as_mut().context("missing prediction")?;
         match prediction.step(&[], &inputs) {
             Ok(()) => {
-                self.checkpoints.insert(tick, prediction.snapshot.hash);
+                self.checkpoints.insert(
+                    tick,
+                    PredictedTick {
+                        hash: prediction.snapshot.hash,
+                        inputs,
+                    },
+                );
                 let sim = &prediction.snapshot.simulation;
                 if sim
                     .state
@@ -1451,7 +1468,7 @@ impl Predictor {
             return Ok(());
         }
         self.buffered.insert(frame.tick, frame);
-        self.confirm_frames()
+        self.confirm_frames(self.tick(), false)
     }
 
     fn release_player(&mut self, id: u8) {
@@ -1461,9 +1478,7 @@ impl Predictor {
         self.inputs.remove_player_from(id, self.confirmed_tick());
     }
 
-    fn confirm_frames(&mut self) -> Result<()> {
-        let target = self.tick();
-        let mut diverged = false;
+    fn confirm_frames(&mut self, target: u64, mut diverged: bool) -> Result<()> {
         while self.confirmed.snapshot.phase != Phase::Ended {
             let Some(tick) = self.confirmed_tick().checked_add(1) else {
                 break;
@@ -1486,10 +1501,11 @@ impl Predictor {
             diverged |= self
                 .checkpoints
                 .remove(&tick)
-                .is_some_and(|hash| hash != frame.hash);
+                .is_some_and(|step| step.hash != frame.hash);
             for command in &frame.commands {
                 if let Command::Leave(id) = command {
                     self.release_player(*id);
+                    diverged |= tick < target;
                 }
             }
             remember(&mut self.history, frame);
@@ -1520,7 +1536,14 @@ impl Predictor {
         let target = self.tick();
         let (confirmed, history) = Timeline::with_history(snapshot)?;
         let through = self.confirmed_tick();
-        if tick == through && confirmed.snapshot.hash == self.confirmed_hash() {
+        let unchanged = tick == through && confirmed.snapshot.hash == self.confirmed_hash();
+        let mut diverged = !unchanged
+            && tick <= target
+            && self
+                .checkpoints
+                .get(&tick)
+                .is_none_or(|step| step.hash != confirmed.snapshot.hash);
+        if unchanged {
             if history.len() > self.history.len() {
                 self.history = history;
             }
@@ -1541,15 +1564,17 @@ impl Predictor {
         let previous = std::mem::replace(&mut self.confirmed, confirmed);
         self.buffered.retain(|&t, _| t > tick);
         self.inputs.0.retain(|&t, _| t > tick);
+        self.checkpoints.retain(|&t, _| t > tick);
+        self.predicted_scores.retain(|sample| sample.tick > tick);
         for owner in &previous.snapshot.roster {
             let rejoined = after(&self.history, through)
                 .flat_map(|frame| &frame.commands)
                 .any(|command| matches!(command, Command::Join(player) if player.id == owner.id));
             if rejoined || !self.confirmed.snapshot.roster.contains(owner) {
                 self.release_player(owner.id);
+                diverged |= tick < target;
             }
         }
-        self.rewind(target)?;
-        self.confirm_frames()
+        self.confirm_frames(target, diverged)
     }
 }

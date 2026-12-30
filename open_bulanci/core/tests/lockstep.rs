@@ -337,6 +337,169 @@ fn delayed_local_fire_is_visible_immediately_and_retracted_if_the_packet_is_lost
 }
 
 #[test]
+fn held_input_bridges_survive_an_earlier_correction_without_replaying_each_tick() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    let walk = |tick, right| InputFrame {
+        tick,
+        player: 0,
+        inputs: FrameInputs {
+            right,
+            ..Default::default()
+        },
+    };
+    peer.predict(walk(2, true))?;
+    peer.predict(walk(17, false))?;
+    peer.advance_to(24)?;
+    let projected = peer.snapshot();
+    for tick in (3..17).rev() {
+        peer.predict(walk(tick, true))?;
+        host.submit(walk(tick, true))?;
+    }
+    assert_eq!(peer.snapshot(), projected);
+    assert_eq!(peer.rollbacks(), 0);
+
+    let turn = InputFrame {
+        tick: 10,
+        player: 1,
+        inputs: FrameInputs {
+            down: true,
+            ..Default::default()
+        },
+    };
+    peer.predict(turn.clone())?;
+    peer.predict(turn.clone())?;
+    assert_eq!(peer.rollbacks(), 1);
+    for tick in 10..=24 {
+        host.submit(InputFrame {
+            tick,
+            ..turn.clone()
+        })?;
+    }
+
+    peer.receive(host.advance()?)?;
+    assert_eq!(peer.rollbacks(), 2);
+    let corrected = peer.snapshot();
+    while host.tick() < corrected.tick {
+        peer.receive(host.advance()?)?;
+    }
+    assert_eq!(peer.rollbacks(), 2);
+    assert_eq!(host.snapshot(), corrected);
+    assert_eq!(peer.snapshot(), corrected);
+    replay.record_confirmed(&peer)?;
+    assert_eq!(replay.verify()?, corrected);
+    Ok(())
+}
+
+#[test]
+fn matching_snapshots_retire_only_acknowledged_predicted_scores() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    let shot = InputFrame {
+        tick: 2,
+        player: 0,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    peer.predict(shot.clone())?;
+    peer.predict(InputFrame {
+        tick: 3,
+        player: 0,
+        inputs: FrameInputs::default(),
+    })?;
+    peer.advance_to(72)?;
+    let projected = peer.snapshot();
+    assert_eq!(peer.predicted_scores().count(), 1);
+    host.submit(shot)?;
+    host.advance()?;
+    peer.sync(host.snapshot())?;
+    peer.sync(host.sync_snapshot())?;
+    assert_eq!(peer.rollbacks(), 0);
+    assert_eq!(peer.predicted_scores().count(), 1);
+    assert_eq!(peer.snapshot(), projected);
+    assert_eq!(replay.record_confirmed(&peer)?, 1);
+    while host.tick() < TICK_RATE {
+        host.advance()?;
+    }
+    peer.sync(host.sync_snapshot_since(2))?;
+    assert_eq!(peer.predicted_scores().count(), 0);
+    assert_eq!(peer.snapshot(), projected);
+    while host.tick() < projected.tick {
+        peer.receive(host.advance()?)?;
+    }
+    assert_eq!(peer.rollbacks(), 0);
+    assert_eq!(host.snapshot(), projected);
+    replay.record_confirmed(&peer)?;
+    assert_eq!(replay.verify()?, projected);
+    Ok(())
+}
+
+#[test]
+fn resync_drains_buffered_frames_before_rebuilding_the_prediction_once() -> Result<()> {
+    for corrupt in [false, true] {
+        let mut host = room(MatchConfig {
+            networked: true,
+            ..MatchConfig::for_map(65858)?
+        })?;
+        host.schedule(1, Command::Start)?;
+        host.schedule(2, Command::Pause(true))?;
+        host.schedule(3, Command::Pause(false))?;
+        host.advance()?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut replay = Replay::new(host.snapshot());
+        let movement = controls(8, 0);
+        host.submit(movement.clone())?;
+        peer.predict(movement)?;
+        peer.predict(InputFrame {
+            tick: 9,
+            player: 0,
+            inputs: FrameInputs::default(),
+        })?;
+        peer.advance_to(12)?;
+        host.advance()?;
+        let checkpoint = host.sync_snapshot();
+        while host.tick() < 6 {
+            let mut frame = host.advance()?;
+            if corrupt && frame.tick == 5 {
+                frame.hash[0] ^= 1;
+            }
+            peer.receive(frame)?;
+        }
+        assert_eq!(peer.confirmed_tick(), 1);
+        let result = peer.sync(checkpoint);
+        if corrupt {
+            assert!(result.is_err());
+            assert_eq!(peer.confirmed_tick(), 4);
+            assert_eq!(peer.confirmed_hash(), host.frame(4).unwrap().hash);
+            assert_eq!(replay.record_confirmed(&peer)?, 3);
+            peer.receive(host.frame(5).unwrap().clone())?;
+        } else {
+            result?;
+        }
+        assert_eq!(peer.confirmed_snapshot(), &host.snapshot());
+        assert_eq!(peer.rollbacks(), 1);
+        assert_eq!(peer.tick(), 12);
+        let corrected = peer.snapshot();
+        while host.tick() < corrected.tick {
+            peer.receive(host.advance()?)?;
+        }
+        assert_eq!(host.snapshot(), corrected);
+        assert_eq!(peer.rollbacks(), 1);
+        replay.record_confirmed(&peer)?;
+        assert_eq!(replay.verify()?, corrected);
+    }
+    Ok(())
+}
+
+#[test]
 fn delayed_inputs_reordered_delivery_and_resends_converge() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let initial = host.snapshot();
