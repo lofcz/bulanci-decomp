@@ -1,0 +1,459 @@
+use super::geometry::{Chunk, Geometry, Vertex};
+use super::lighting::{self, Uniforms};
+use super::textures::{self, descriptor, Key, Sheets};
+use super::{dot, vector, Scene, Vec3, HEIGHT, WIDTH};
+use crate::gfx::{Color, Rect};
+use anyhow::Result;
+use bulanci_core::arena::map::Map;
+use bytemuck::{Pod, Zeroable};
+use std::ops::Range;
+use wgpu::{self as gpu, util::DeviceExt};
+
+const DEPTH: gpu::TextureFormat = gpu::TextureFormat::Depth24Plus;
+const MASK: gpu::TextureFormat = gpu::TextureFormat::R8Unorm;
+const COLOR: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
+const SHADOW_SIDE: u32 = 2048;
+const CONTACT: u32 = 2;
+const GLOW: u32 = 3;
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Billboard {
+    area: [f32; 4],
+    source: [f32; 4],
+    feet: Vec3,
+    tint: Color,
+    kind: u32,
+}
+
+impl Billboard {
+    fn format() -> gpu::VertexBufferLayout<'static> {
+        const ATTRIBUTES: [gpu::VertexAttribute; 5] = gpu::vertex_attr_array![
+            0=>Float32x4,1=>Float32x4,2=>Float32x3,3=>Unorm8x4,4=>Uint32
+        ];
+        gpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Self>() as _,
+            step_mode: gpu::VertexStepMode::Instance,
+            attributes: &ATTRIBUTES,
+        }
+    }
+}
+
+struct Pipelines {
+    terrain: gpu::RenderPipeline,
+    shadow: gpu::RenderPipeline,
+    sky: gpu::RenderPipeline,
+    sprites: gpu::RenderPipeline,
+}
+
+impl Pipelines {
+    fn new(device: &gpu::Device) -> Self {
+        let shader = device.create_shader_module(gpu::ShaderModuleDescriptor {
+            label: Some("Arena lighting"),
+            source: gpu::ShaderSource::Wgsl(include_str!("world.wgsl").into()),
+        });
+        let max = gpu::BlendComponent {
+            src_factor: gpu::BlendFactor::One,
+            dst_factor: gpu::BlendFactor::One,
+            operation: gpu::BlendOperation::Max,
+        };
+        let build = |vertex: &'static str,
+                     fragment: &'static str,
+                     layout: Option<gpu::VertexBufferLayout>,
+                     format,
+                     blend,
+                     depth| {
+            let buffers = layout.map(|l| [Some(l)]);
+            device.create_render_pipeline(&gpu::RenderPipelineDescriptor {
+                label: Some(fragment),
+                layout: None,
+                vertex: gpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(vertex),
+                    buffers: buffers.as_ref().map_or(&[], |b| b.as_slice()),
+                    compilation_options: Default::default(),
+                },
+                primitive: gpu::PrimitiveState {
+                    topology: if vertex == "billboard" {
+                        gpu::PrimitiveTopology::TriangleStrip
+                    } else {
+                        gpu::PrimitiveTopology::TriangleList
+                    },
+                    front_face: gpu::FrontFace::Cw,
+                    cull_mode: (vertex == "mesh").then_some(gpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: depth,
+                multisample: Default::default(),
+                fragment: Some(gpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(fragment),
+                    targets: &[Some(gpu::ColorTargetState {
+                        format,
+                        blend,
+                        write_mask: gpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let depth = |write| {
+            Some(gpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(write),
+                depth_compare: Some(gpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            })
+        };
+        Self {
+            terrain: build(
+                "mesh",
+                "surface",
+                Some(Vertex::format()),
+                COLOR,
+                None,
+                depth(true),
+            ),
+            shadow: build(
+                "sun_projection",
+                "altitude",
+                Some(Vertex::format()),
+                MASK,
+                Some(gpu::BlendState {
+                    color: max,
+                    alpha: max,
+                }),
+                None,
+            ),
+            sky: build("backdrop", "sky", None, COLOR, None, depth(false)),
+            sprites: build(
+                "billboard",
+                "figure",
+                Some(Billboard::format()),
+                COLOR,
+                Some(gpu::BlendState::ALPHA_BLENDING),
+                depth(false),
+            ),
+        }
+    }
+}
+
+fn bind(
+    device: &gpu::Device,
+    pipeline: &gpu::RenderPipeline,
+    uniforms: &gpu::Buffer,
+    masks: &[&gpu::TextureView],
+) -> gpu::BindGroup {
+    let mut entries = vec![gpu::BindGroupEntry {
+        binding: 0,
+        resource: uniforms.as_entire_binding(),
+    }];
+    entries.extend(
+        masks
+            .iter()
+            .enumerate()
+            .map(|(i, view)| gpu::BindGroupEntry {
+                binding: i as u32 + 1,
+                resource: gpu::BindingResource::TextureView(view),
+            }),
+    );
+    device.create_bind_group(&gpu::BindGroupDescriptor {
+        label: Some("Arena illumination"),
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &entries,
+    })
+}
+
+struct Level {
+    id: u8,
+    uniforms: Uniforms,
+    vertex: gpu::Buffer,
+    index: gpu::Buffer,
+    chunks: Vec<Chunk>,
+    surface: gpu::BindGroup,
+    actors: gpu::BindGroup,
+}
+
+impl Level {
+    fn new(
+        device: &gpu::Device,
+        queue: &gpu::Queue,
+        commands: &mut gpu::CommandEncoder,
+        map: &Map,
+        pipelines: &Pipelines,
+        uniforms: &gpu::Buffer,
+    ) -> Self {
+        let geometry = Geometry::new(map);
+        let vertex = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
+            label: Some("Arena geometry"),
+            contents: bytemuck::cast_slice(&geometry.vertices),
+            usage: gpu::BufferUsages::VERTEX,
+        });
+        let index = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
+            label: Some("Arena indices"),
+            contents: bytemuck::cast_slice(&geometry.indices),
+            usage: gpu::BufferUsages::INDEX,
+        });
+        let shadow = device
+            .create_texture(&descriptor(
+                "Sunlight",
+                SHADOW_SIDE,
+                SHADOW_SIDE,
+                MASK,
+                gpu::TextureUsages::TEXTURE_BINDING | gpu::TextureUsages::RENDER_ATTACHMENT,
+            ))
+            .create_view(&Default::default());
+        let camera = bind(device, &pipelines.shadow, uniforms, &[]);
+        {
+            let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
+                label: Some("Bake sunlight"),
+                color_attachments: &[Some(attachment(&shadow))],
+                ..Default::default()
+            });
+            pass.set_pipeline(&pipelines.shadow);
+            pass.set_bind_group(0, &camera, &[]);
+            pass.set_vertex_buffer(0, vertex.slice(..));
+            pass.set_index_buffer(index.slice(..), gpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..geometry.indices.len() as u32, 0, 0..1);
+        }
+        let side = lighting::ATLAS_SIDE as u32;
+        let lamps = textures::image(
+            device,
+            queue,
+            &descriptor(
+                "Lamplight occlusion",
+                side,
+                side,
+                MASK,
+                gpu::TextureUsages::TEXTURE_BINDING,
+            ),
+            &lighting::visibility(map),
+        );
+        let masks = [&shadow, &lamps];
+        Self {
+            id: map.id,
+            uniforms: Uniforms::new(map),
+            vertex,
+            index,
+            chunks: geometry.chunks,
+            surface: bind(device, &pipelines.terrain, uniforms, &masks),
+            actors: bind(device, &pipelines.sprites, uniforms, &masks),
+        }
+    }
+}
+
+fn attachment(view: &gpu::TextureView) -> gpu::RenderPassColorAttachment<'_> {
+    gpu::RenderPassColorAttachment {
+        view,
+        resolve_target: None,
+        depth_slice: None,
+        ops: gpu::Operations {
+            load: gpu::LoadOp::Clear(gpu::Color::BLACK),
+            store: gpu::StoreOp::Store,
+        },
+    }
+}
+
+fn stream(device: &gpu::Device, count: usize) -> gpu::Buffer {
+    device.create_buffer(&gpu::BufferDescriptor {
+        label: Some("Arena billboards"),
+        size: (count * std::mem::size_of::<Billboard>()) as u64,
+        usage: gpu::BufferUsages::VERTEX | gpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+pub(crate) struct Renderer {
+    pipelines: Pipelines,
+    depth: gpu::TextureView,
+    uniforms: gpu::Buffer,
+    sky: gpu::BindGroup,
+    level: Option<Level>,
+    materials: gpu::BindGroup,
+    sheets: Sheets,
+    sprites: Vec<Billboard>,
+    batches: Vec<(Key, Range<u32>)>,
+    order: Vec<(usize, f32)>,
+    stream: gpu::Buffer,
+}
+
+impl Renderer {
+    pub fn new(device: &gpu::Device, queue: &gpu::Queue) -> Result<Self> {
+        let pipelines = Pipelines::new(device);
+        let materials = textures::materials(device, queue, &pipelines.terrain)?;
+        let sheets = Sheets::new(device, queue, &pipelines.sprites);
+        let depth = device
+            .create_texture(&descriptor(
+                "Scene depth",
+                WIDTH,
+                HEIGHT,
+                DEPTH,
+                gpu::TextureUsages::RENDER_ATTACHMENT,
+            ))
+            .create_view(&Default::default());
+        let uniforms = device.create_buffer(&gpu::BufferDescriptor {
+            label: Some("Arena camera and lights"),
+            size: std::mem::size_of::<Uniforms>() as _,
+            usage: gpu::BufferUsages::UNIFORM | gpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let sky = bind(device, &pipelines.sky, &uniforms, &[]);
+        Ok(Self {
+            materials,
+            pipelines,
+            depth,
+            uniforms,
+            sky,
+            sheets,
+            level: None,
+            sprites: Vec::new(),
+            batches: Vec::new(),
+            order: Vec::new(),
+            stream: stream(device, 512),
+        })
+    }
+
+    fn prepare(
+        &mut self,
+        device: &gpu::Device,
+        queue: &gpu::Queue,
+        scene: &Scene,
+        map: &Map,
+    ) -> u32 {
+        self.sprites.clear();
+        self.batches.clear();
+        self.order.clear();
+        self.sheets.prune();
+        for &(foot, radius) in &scene.shadows {
+            self.sprites.push(Billboard {
+                area: [radius, radius * 0.78, 0., 0.],
+                source: [0.; 4],
+                feet: vector(foot),
+                tint: Color::new(21, 13, 22, 141),
+                kind: CONTACT,
+            });
+        }
+        for (index, lamp) in map.lights.iter().enumerate() {
+            if scene.broken_lights & (1u64 << index) != 0 {
+                continue;
+            }
+            let [r, g, b] = lamp.color;
+            let size = lamp.radius as f32 * 0.19;
+            self.sprites.push(Billboard {
+                area: [size, size, 0., 0.],
+                source: [0.; 4],
+                feet: vector(lamp.pos),
+                tint: Color::new(r, g, b, 180),
+                kind: GLOW,
+            });
+        }
+        let count = self.sprites.len() as u32;
+        let [_, _, front] = scene.camera.axes();
+        self.order.extend(
+            scene
+                .sprites
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (i, dot(vector(s.feet), front))),
+        );
+        self.order.sort_by(|a, b| a.1.total_cmp(&b.1));
+        for &(i, _) in &self.order {
+            let item = &scene.sprites[i];
+            let key = self.sheets.prepare(device, queue, item);
+            let area = |r: Rect| [r.x, r.y, r.width, r.height];
+            let at = self.sprites.len() as u32;
+            self.sprites.push(Billboard {
+                area: area(item.screen),
+                source: area(item.source),
+                feet: vector(item.feet),
+                tint: item.tint,
+                kind: u32::from(item.relief.is_some()),
+            });
+            if let Some((_, range)) = self.batches.last_mut().filter(|(k, _)| *k == key) {
+                range.end += 1;
+            } else {
+                self.batches.push((key, at..at + 1));
+            }
+        }
+        let bytes = bytemuck::cast_slice(&self.sprites);
+        if bytes.len() as u64 > self.stream.size() {
+            self.stream = stream(device, self.sprites.len().next_power_of_two());
+        }
+        if !bytes.is_empty() {
+            queue.write_buffer(&self.stream, 0, bytes);
+        }
+        count
+    }
+
+    pub fn draw(
+        &mut self,
+        device: &gpu::Device,
+        queue: &gpu::Queue,
+        commands: &mut gpu::CommandEncoder,
+        target: &gpu::TextureView,
+        scene: &Scene,
+    ) {
+        let map = Map::get(scene.map);
+        let count = self.prepare(device, queue, scene, map);
+        if self
+            .level
+            .as_ref()
+            .is_none_or(|level| level.id != scene.map)
+        {
+            self.level = Some(Level::new(
+                device,
+                queue,
+                commands,
+                map,
+                &self.pipelines,
+                &self.uniforms,
+            ));
+        }
+        let level = self.level.as_mut().unwrap();
+        level.uniforms.update(scene, map);
+        queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&level.uniforms));
+        let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
+            label: Some("Arena depth and lighting"),
+            color_attachments: &[Some(attachment(target))],
+            depth_stencil_attachment: Some(gpu::RenderPassDepthStencilAttachment {
+                view: &self.depth,
+                depth_ops: Some(gpu::Operations {
+                    load: gpu::LoadOp::Clear(1.),
+                    store: gpu::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.pipelines.terrain);
+        pass.set_bind_group(0, &level.surface, &[]);
+        pass.set_bind_group(1, &self.materials, &[]);
+        pass.set_vertex_buffer(0, level.vertex.slice(..));
+        pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
+        for chunk in level
+            .chunks
+            .iter()
+            .rev()
+            .filter(|c| c.visible(scene.camera))
+        {
+            pass.draw_indexed(chunk.indices.clone(), 0, 0..1);
+        }
+        pass.set_pipeline(&self.pipelines.sky);
+        pass.set_bind_group(0, &self.sky, &[]);
+        pass.draw(0..3, 0..1);
+        pass.set_pipeline(&self.pipelines.sprites);
+        pass.set_bind_group(0, &level.actors, &[]);
+        pass.set_vertex_buffer(0, self.stream.slice(..));
+        if count > 0 {
+            pass.set_bind_group(1, &self.sheets.blank, &[]);
+            pass.draw(0..4, 0..count);
+        }
+        for (key, range) in &self.batches {
+            pass.set_bind_group(1, self.sheets.get(*key), &[]);
+            pass.draw(0..4, range.clone());
+        }
+    }
+}

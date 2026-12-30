@@ -1,0 +1,321 @@
+use super::{delta, dot, unit, vector, Camera, Vec3, HEIGHT, WIDTH};
+use bulanci_core::arena::map::{Map, Material, Ramp, Solid};
+use bytemuck::{Pod, Zeroable};
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+mod props;
+
+const CELL: i32 = 768;
+const PAINT: u32 = 10;
+const ENAMEL: u32 = 11;
+const LANTERN: u32 = 16;
+const UP: Vec3 = [0., 0., 1.];
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Vertex {
+    pos: Vec3,
+    normal: Vec3,
+    uv: [f32; 2],
+    tint: [u8; 4],
+    surface: u32,
+}
+
+impl Vertex {
+    pub fn format() -> wgpu::VertexBufferLayout<'static> {
+        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Unorm8x4, 4 => Uint32
+        ];
+        wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Self>() as _,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &ATTRIBUTES,
+        }
+    }
+}
+
+pub(super) struct Chunk {
+    center: Vec3,
+    radius: f32,
+    pub indices: Range<u32>,
+}
+
+impl Chunk {
+    pub fn visible(&self, camera: Camera) -> bool {
+        let [x, y] = camera.project_f32(self.center);
+        let r = self.radius * camera.zoom;
+        x >= -r && y >= -r && x <= WIDTH as f32 + r && y <= HEIGHT as f32 + r
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Geometry {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub chunks: Vec<Chunk>,
+}
+
+impl Geometry {
+    pub fn new(map: &Map) -> Self {
+        let mut mesh = Builder::default();
+        mesh.add((-1, -1), |m| {
+            m.block(
+                [0., 0., -48.],
+                [map.width as f32, map.height as f32, 0.],
+                Paint::tile(map.ground),
+                1.,
+            );
+        });
+        for solid in &map.solids {
+            mesh.add(
+                (
+                    (solid.min.x + solid.max.x) / 2 / CELL,
+                    (solid.min.y + solid.max.y) / 2 / CELL,
+                ),
+                |m| m.solid(solid),
+            );
+        }
+        for prop in &map.props {
+            mesh.add((prop.pos.x / CELL, prop.pos.y / CELL), |m| m.prop(prop));
+        }
+        for (index, lamp) in map.lights.iter().enumerate() {
+            mesh.add((lamp.pos.x / CELL, lamp.pos.y / CELL), |m| {
+                m.lantern(
+                    vector(lamp.pos),
+                    map.floor(lamp.pos) as f32,
+                    index as u32,
+                    lamp.color,
+                );
+            });
+        }
+        mesh.finish()
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Paint {
+    surface: u32,
+    color: [u8; 3],
+    period: f32,
+}
+
+impl Paint {
+    fn tile(mat: Material) -> Self {
+        use Material::*;
+        let (surface, period) = match mat {
+            Brick => (0, 144.),
+            Timber => (1, 120.),
+            Tile => (2, 176.),
+            Steel => (3, 144.),
+            Canvas => (4, 112.),
+            Grass => (5, 194.),
+            Stone => (6, 160.),
+            Glass => (7, 96.),
+            Sand => (8, 216.),
+            Carpet => (9, 144.),
+        };
+        Self {
+            surface,
+            period,
+            color: [255; 3],
+        }
+    }
+
+    const fn solid(color: [u8; 3]) -> Self {
+        Self {
+            surface: PAINT,
+            color,
+            period: 1.,
+        }
+    }
+
+    fn shade(mut self, amount: f32) -> Self {
+        self.color = self.color.map(|c| (c as f32 * amount).round() as u8);
+        self
+    }
+}
+
+struct Cell {
+    lo: Vec3,
+    hi: Vec3,
+    indices: Vec<u32>,
+}
+
+impl Default for Cell {
+    fn default() -> Self {
+        Self {
+            lo: [f32::MAX; 3],
+            hi: [f32::MIN; 3],
+            indices: Vec::new(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Builder {
+    vertices: Vec<Vertex>,
+    indices: Vec<u32>,
+    cells: BTreeMap<(i32, i32), Cell>,
+}
+
+fn cross([ax, ay, az]: Vec3, [bx, by, bz]: Vec3) -> Vec3 {
+    [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
+}
+
+fn offset(p: Vec3, d: Vec3) -> Vec3 {
+    std::array::from_fn(|i| p[i] + d[i])
+}
+
+impl Builder {
+    fn add(&mut self, sector: (i32, i32), build: impl FnOnce(&mut Self)) {
+        let start = self.vertices.len();
+        build(self);
+        if self.indices.is_empty() {
+            return;
+        }
+        let cell = self.cells.entry(sector).or_default();
+        for v in &self.vertices[start..] {
+            for axis in 0..3 {
+                cell.lo[axis] = cell.lo[axis].min(v.pos[axis]);
+                cell.hi[axis] = cell.hi[axis].max(v.pos[axis]);
+            }
+        }
+        cell.indices.append(&mut self.indices);
+    }
+
+    fn finish(mut self) -> Geometry {
+        let mut chunks = Vec::new();
+        for mut cell in self.cells.into_values() {
+            let start = self.indices.len() as u32;
+            self.indices.append(&mut cell.indices);
+            let center = offset(cell.lo, cell.hi).map(|p| p * 0.5);
+            let half = delta(cell.hi, center);
+            chunks.push(Chunk {
+                center,
+                radius: dot(half, half).sqrt(),
+                indices: start..self.indices.len() as u32,
+            });
+        }
+        Geometry {
+            vertices: self.vertices,
+            indices: self.indices,
+            chunks,
+        }
+    }
+
+    fn vertex(&mut self, pos: Vec3, normal: Vec3, paint: Paint) {
+        let tangent = if normal[2].abs() > 0.75 {
+            unit(cross([0., normal[2].signum(), 0.], normal))
+        } else {
+            unit(cross(normal, UP))
+        };
+        let down = cross(normal, tangent);
+        let [r, g, b] = paint.color;
+        self.vertices.push(Vertex {
+            pos,
+            normal,
+            uv: [
+                dot(pos, tangent) / paint.period,
+                dot(pos, down) / paint.period,
+            ],
+            tint: [r, g, b, 255],
+            surface: paint.surface,
+        });
+    }
+
+    fn face(&mut self, points: [Vec3; 4], paint: Paint, shade: f32) {
+        let normal = unit(cross(
+            delta(points[2], points[0]),
+            delta(points[3], points[1]),
+        ));
+        if dot(normal, normal) < 0.5 {
+            return;
+        }
+        let i = self.vertices.len() as u32;
+        for (j, point) in points.into_iter().enumerate() {
+            self.vertex(
+                point,
+                normal,
+                if j < 2 { paint.shade(shade) } else { paint },
+            );
+        }
+        self.indices.extend([i, i + 1, i + 2, i, i + 2, i + 3]);
+    }
+
+    fn cap(&mut self, points: &[Vec3], normal: Vec3, paint: Paint) {
+        let start = self.vertices.len() as u32;
+        for &p in points {
+            self.vertex(p, normal, paint);
+        }
+        for i in 1..points.len() as u32 - 1 {
+            if normal[2] > 0. {
+                self.indices.extend([start, start + i, start + i + 1]);
+            } else {
+                self.indices.extend([start, start + i + 1, start + i]);
+            }
+        }
+    }
+
+    fn block(&mut self, lo: Vec3, hi: Vec3, paint: Paint, edge: f32) {
+        let [x, y, z] = lo;
+        let [w, h, height] = delta(hi, lo);
+        let r = edge.min(w * 0.2).min(h * 0.2).min(height * 0.33);
+        let ring = |inset: f32, level| {
+            let a = r + inset;
+            [
+                [x + a, y + inset, level],
+                [x + w - a, y + inset, level],
+                [x + w - inset, y + a, level],
+                [x + w - inset, y + h - a, level],
+                [x + w - a, y + h - inset, level],
+                [x + a, y + h - inset, level],
+                [x + inset, y + h - a, level],
+                [x + inset, y + a, level],
+            ]
+        };
+        let bottom = ring(0., z);
+        let rim = ring(0., hi[2] - r);
+        let top = ring(r, hi[2]);
+        let side = if z < 0. {
+            Paint::solid([107, 71, 54])
+        } else {
+            paint
+        };
+        self.cap(&top, UP, paint);
+        for i in 0..8 {
+            let j = (i + 1) % 8;
+            self.face([bottom[i], bottom[j], rim[j], rim[i]], side, 0.66);
+            self.face([rim[i], rim[j], top[j], top[i]], paint, 1.);
+        }
+        if z > 0. {
+            self.cap(&bottom, [0., 0., -1.], paint.shade(0.55));
+        }
+    }
+
+    fn solid(&mut self, solid: &Solid) {
+        let lo = vector(solid.min);
+        let hi = vector(solid.max);
+        let hash = (solid.min.x * 17 + solid.min.y * 43 + solid.max.z * 3).unsigned_abs();
+        let paint = Paint::tile(solid.material).shade(1. - (hash % 11) as f32 * 0.01);
+        if matches!(solid.ramp, Ramp::Flat) {
+            self.block(lo, hi, paint, 2.5);
+            return;
+        }
+        let bottom = [
+            [lo[0], lo[1], lo[2]],
+            [hi[0], lo[1], lo[2]],
+            [hi[0], hi[1], lo[2]],
+            [lo[0], hi[1], lo[2]],
+        ];
+        let top = bottom.map(|[x, y, _]| [x, y, solid.top(x as i32, y as i32) as f32]);
+        self.face(top, paint, 1.);
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            self.face([bottom[i], bottom[j], top[j], top[i]], paint, 0.52);
+        }
+        if lo[2] > 0. {
+            self.cap(&bottom, [0., 0., -1.], paint.shade(0.55));
+        }
+    }
+}

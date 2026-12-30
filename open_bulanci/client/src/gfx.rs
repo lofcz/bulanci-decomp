@@ -172,6 +172,7 @@ pub(crate) struct Batch {
 }
 
 pub struct Canvas {
+    pub(crate) world: Option<crate::competition::world::Scene>,
     pub(crate) quads: Vec<Quad>,
     pub(crate) batches: Vec<Batch>,
     white: Texture,
@@ -180,6 +181,7 @@ pub struct Canvas {
 impl Canvas {
     pub fn new() -> Self {
         Self {
+            world: None,
             quads: Vec::with_capacity(1024),
             batches: Vec::with_capacity(128),
             white: Texture::from_rgba(1, 1, vec![255; 4]).unwrap(),
@@ -187,6 +189,7 @@ impl Canvas {
     }
 
     pub fn clear(&mut self) {
+        self.world = None;
         self.quads.clear();
         self.batches.clear();
     }

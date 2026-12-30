@@ -342,6 +342,7 @@ struct Display {
 }
 
 pub struct Renderer {
+    world: Option<crate::competition::world::Renderer>,
     device: gpu::Device,
     lost: Arc<AtomicBool>,
     queue: gpu::Queue,
@@ -615,6 +616,7 @@ impl Renderer {
         };
         let instance_buffer = vertex_buffer(&device, INITIAL_INSTANCE_BYTES);
         Ok(Self {
+            world: None,
             device,
             lost,
             queue,
@@ -634,6 +636,9 @@ impl Renderer {
     }
 
     fn prepare_canvas(&mut self, canvas: &Canvas) -> Result<bool> {
+        if canvas.world.is_some() {
+            self.previous = None;
+        }
         let reuse = self
             .previous
             .as_ref()
@@ -678,19 +683,24 @@ impl Renderer {
         if !bytes.is_empty() && (reuse != Reuse::Instances || !complete_upload) {
             self.queue.write_buffer(&self.instance_buffer, 0, bytes);
         }
-        if std::mem::size_of_val(canvas.quads.as_slice()) as u64 <= INITIAL_INSTANCE_BYTES {
+        if canvas.world.is_none()
+            && std::mem::size_of_val(canvas.quads.as_slice()) as u64 <= INITIAL_INSTANCE_BYTES
+        {
             previous.record(canvas, complete_upload);
             self.previous = Some(previous);
         }
         Ok(true)
     }
 
-    fn render_canvas(&self, commands: &mut gpu::CommandEncoder) {
+    fn render_canvas(&self, commands: &mut gpu::CommandEncoder, clear: bool) {
         for layer in &self.plan.layers {
+            if layer.draws.is_empty() && !clear {
+                continue;
+            }
             if let Some(area) = layer.background {
                 area.copy(commands, &self.logical, &self.background);
             }
-            let mut pass = pass(commands, &self.target, layer.background.is_none());
+            let mut pass = pass(commands, &self.target, clear && layer.background.is_none());
             pass.set_pipeline(&self.sprites);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
             pass.set_bind_group(1, &self.background_binding, &[]);
@@ -725,7 +735,24 @@ impl Renderer {
         }
         let mut commands = self.device.create_command_encoder(&Default::default());
         if redraw {
-            self.render_canvas(&mut commands);
+            if let Some(scene) = &canvas.world {
+                if self.world.is_none() {
+                    self.world = Some(crate::competition::world::Renderer::new(
+                        &self.device,
+                        &self.queue,
+                    )?);
+                }
+                self.world.as_mut().unwrap().draw(
+                    &self.device,
+                    &self.queue,
+                    &mut commands,
+                    &self.target,
+                    scene,
+                );
+            } else {
+                self.world = None;
+            }
+            self.render_canvas(&mut commands, canvas.world.is_none());
         }
         if let (Some(frame), Some(display)) = (frame.as_ref(), self.display.as_ref()) {
             let backbuffer = frame.texture.create_view(&Default::default());

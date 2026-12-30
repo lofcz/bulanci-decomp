@@ -1,0 +1,283 @@
+use super::{delta, dot, unit, vector, Camera, Scene, Vec3, HEIGHT, WIDTH};
+use bulanci_core::arena::{
+    map::{Map, Theme},
+    Point,
+};
+use bytemuck::{Pod, Zeroable};
+
+const LAMPS: usize = 64;
+const FLASHES: usize = 32;
+const COLUMNS: usize = 10;
+const ROWS: usize = 8;
+const LIGHTS_PER_TILE: usize = 8;
+const TILE_COUNT: usize = COLUMNS * ROWS;
+const SUN_SLOPE: f32 = 432.;
+const OCTANT: usize = 48;
+pub(super) const ATLAS_SIDE: usize = 8 * OCTANT;
+
+type Vector = [f32; 4];
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+struct Light {
+    origin: Vector,
+    color: Vector,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Uniforms {
+    center: Vector,
+    right: Vector,
+    down: Vector,
+    eye: Vector,
+    focus: Vector,
+    ambient: Vector,
+    sun: Vector,
+    daylight: Vector,
+    sky: Vector,
+    haze: Vector,
+    shadow_uv: Vector,
+    lights: [Light; LAMPS + FLASHES],
+    tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
+}
+
+fn extend([x, y, z]: Vec3, w: f32) -> Vector {
+    [x, y, z, w]
+}
+
+fn rgb(color: [u8; 3], intensity: f32) -> Vector {
+    extend(color.map(|c| f32::from(c) / 255.), intensity)
+}
+
+impl Uniforms {
+    pub fn new(map: &Map) -> Self {
+        let mut frame = Self::zeroed();
+        let direction = match map.theme {
+            Theme::Mill => {
+                frame.ambient = [0.37, 0.40, 0.53, 1.];
+                frame.daylight = [0.37, 0.42, 0.51, 1.];
+                frame.sky = [0.09, 0.105, 0.20, 1.];
+                frame.haze = [0.32, 0.27, 0.45, 1.];
+                [-0.62, -0.5, 1.]
+            }
+            Theme::Grove => {
+                frame.ambient = [0.52, 0.61, 0.62, 1.];
+                frame.daylight = [0.69, 0.66, 0.57, 1.];
+                frame.sky = [0.115, 0.32, 0.47, 1.];
+                frame.haze = [0.57, 0.81, 0.83, 1.];
+                [-0.48, -0.43, 1.]
+            }
+            Theme::Fair => {
+                frame.ambient = [0.58, 0.48, 0.53, 1.];
+                frame.daylight = [0.85, 0.71, 0.59, 1.];
+                frame.sky = [0.26, 0.17, 0.32, 1.];
+                frame.haze = [0.90, 0.55, 0.42, 1.];
+                [-0.78, -0.28, 1.]
+            }
+        };
+        frame.sun = extend(unit(direction), 0.);
+        let w = map.width as f32 + direction[0].abs() * SUN_SLOPE;
+        let h = map.height as f32 + direction[1].abs() * SUN_SLOPE;
+        frame.shadow_uv = [
+            1. / w,
+            1. / h,
+            direction[0].max(0.) * SUN_SLOPE / w,
+            direction[1].max(0.) * SUN_SLOPE / h,
+        ];
+        frame
+    }
+
+    pub fn update(&mut self, scene: &Scene, map: &Map) {
+        let cam = scene.camera;
+        let [right, down, eye] = cam.axes();
+        self.center = extend(cam.center, cam.zoom);
+        self.right = extend(right, 0.);
+        self.down = extend(down, 0.);
+        self.eye = extend(eye, 0.);
+        self.focus = scene.cutaway(map);
+        self.tiles.fill([0; LIGHTS_PER_TILE]);
+        let mut tiles = Tiles::default();
+        for (i, lamp) in map.lights.iter().enumerate() {
+            let enabled = scene.broken_lights & (1u64 << i) == 0;
+            let intensity = if enabled {
+                match map.theme {
+                    Theme::Mill => 1.30,
+                    Theme::Grove => 0.60,
+                    Theme::Fair => 0.92,
+                }
+            } else {
+                0.
+            };
+            let light = Light {
+                origin: extend(vector(lamp.pos), lamp.radius as f32),
+                color: rgb(lamp.color, intensity),
+            };
+            self.lights[i] = light;
+            if enabled {
+                tiles.assign(&mut self.tiles, cam, light, i);
+            }
+        }
+        let mut visible = 0;
+        for flash in scene.flashes.iter().rev() {
+            let light = Light {
+                origin: extend(vector(flash.pos), flash.radius),
+                color: rgb(flash.color, flash.intensity),
+            };
+            if tiles.assign(&mut self.tiles, cam, light, LAMPS + visible) {
+                self.lights[LAMPS + visible] = light;
+                visible += 1;
+                if visible == FLASHES {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+struct Tiles {
+    weights: [[f32; LIGHTS_PER_TILE]; TILE_COUNT],
+}
+
+impl Default for Tiles {
+    fn default() -> Self {
+        Self {
+            weights: [[0.; LIGHTS_PER_TILE]; TILE_COUNT],
+        }
+    }
+}
+
+impl Tiles {
+    fn assign(
+        &mut self,
+        slots: &mut [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
+        camera: Camera,
+        light: Light,
+        index: usize,
+    ) -> bool {
+        const W: f32 = WIDTH as f32 / COLUMNS as f32;
+        const H: f32 = HEIGHT as f32 / ROWS as f32;
+        let [x, y, z, radius] = light.origin;
+        let [u, v] = camera.project_f32([x, y, z]);
+        let r = radius * camera.zoom;
+        let left = ((u - r) / W).floor() as usize;
+        let right = (((u + r) / W).ceil() as usize).min(COLUMNS);
+        let top = ((v - r) / H).floor() as usize;
+        let bottom = (((v + r) / H).ceil() as usize).min(ROWS);
+        let mut visible = false;
+        for row in top..bottom {
+            for col in left..right {
+                let x = u - W * (col as f32 + 0.5);
+                let y = v - H * (row as f32 + 0.5);
+                let dx = (x.abs() - W * 0.5).max(0.);
+                let dy = (y.abs() - H * 0.5).max(0.);
+                if dx * dx + dy * dy >= r * r {
+                    continue;
+                }
+                let weight = light.color[3] * r * r / (x * x + y * y + r * r);
+                let i = col + row * COLUMNS;
+                let weights = &mut self.weights[i];
+                let lane = &mut slots[i];
+                let position = weights.partition_point(|&w| w >= weight);
+                if position < LIGHTS_PER_TILE {
+                    weights[position..].rotate_right(1);
+                    lane[position..].rotate_right(1);
+                    weights[position] = weight;
+                    lane[position] = (index + 1) as u32;
+                    visible = true;
+                }
+            }
+        }
+        visible
+    }
+}
+
+impl Scene {
+    fn cutaway(&self, map: &Map) -> Vector {
+        let camera = self.camera;
+        if camera.zoom < 0.28 {
+            return [0.; 4];
+        }
+        let [_, _, eye] = camera.axes();
+        let mut nearest = 88. * 88.;
+        let mut focus = [0.; 4];
+        for &(foot, _) in &self.shadows {
+            let d = delta(vector(foot), camera.center);
+            let separation = dot(d, d);
+            if separation >= nearest {
+                continue;
+            }
+            let [x, y, z] = eye.map(|c| (c * 768.) as i32);
+            let blocked = [4, 18, 29].into_iter().any(|h| {
+                let p = foot + Point::new(0, 0, h);
+                map.trace(p, p + Point::new(x, y, z)).is_some_and(|hit| {
+                    hit.pos.x > 0
+                        && hit.pos.y > 0
+                        && hit.pos.x < map.width
+                        && hit.pos.y < map.height
+                })
+            });
+            if blocked {
+                nearest = separation;
+                focus = extend(vector(foot), (camera.zoom * 66.).min(178.));
+            }
+        }
+        focus
+    }
+}
+
+fn ray(x: usize, y: usize) -> Vec3 {
+    let coordinate = |n: usize| (2. * n as f32 + 1.) / OCTANT as f32 - 1.;
+    let x = coordinate(x);
+    let y = coordinate(y);
+    let z = x.abs() + y.abs() - 1.;
+    let fold = z.max(0.);
+    unit([x - x.signum() * fold, y - y.signum() * fold, z])
+}
+
+pub(super) fn visibility(map: &Map) -> Vec<u8> {
+    let mut atlas = vec![255; ATLAS_SIDE * ATLAS_SIDE];
+    let rays: Vec<_> = (0..OCTANT * OCTANT)
+        .map(|p| ray(p % OCTANT, p / OCTANT))
+        .collect();
+    for (i, light) in map.lights.iter().enumerate() {
+        let start = (i / 8 * ATLAS_SIDE + i % 8) * OCTANT;
+        let radius = light.radius as f32;
+        for (j, &dir) in rays.iter().enumerate() {
+            let [x, y, z] = dir.map(|n| (n * radius).round() as i32);
+            let end = light.pos + Point::new(x, y, z);
+            if let Some(hit) = map.trace(light.pos, end) {
+                let p = delta(vector(hit.pos), vector(light.pos));
+                let dist = dot(p, p).sqrt();
+                atlas[start + (j / OCTANT) * ATLAS_SIDE + j % OCTANT] =
+                    (dist * 255. / radius).round() as u8;
+            }
+        }
+    }
+    atlas
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_strongest_lights_reach_the_tile_and_none_spill_into_others() {
+        let mut tiles = Tiles::default();
+        let mut slots = [[0; LIGHTS_PER_TILE]; TILE_COUNT];
+        let camera = Camera::default();
+        let center = 4 * COLUMNS + 5;
+        for i in 0..15 {
+            let light = Light {
+                origin: [36., 36., 0., 12.],
+                color: [1., 1., 1., (i + 1) as f32],
+            };
+            assert!(tiles.assign(&mut slots, camera, light, i));
+        }
+        assert_eq!(slots[center], [15, 14, 13, 12, 11, 10, 9, 8]);
+        assert_eq!(
+            slots.iter().flatten().filter(|&&i| i != 0).count(),
+            LIGHTS_PER_TILE
+        );
+    }
+}

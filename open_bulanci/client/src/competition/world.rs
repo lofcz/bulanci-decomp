@@ -1,0 +1,236 @@
+use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
+use bulanci_core::arena::{Frame, Point};
+
+mod geometry;
+mod lighting;
+mod renderer;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests_gpu;
+mod textures;
+
+pub(crate) use renderer::Renderer;
+
+type Vec3 = [f32; 3];
+
+fn vector(p: Point) -> Vec3 {
+    [p.x as f32, p.y as f32, p.z as f32]
+}
+
+fn dot(a: Vec3, b: Vec3) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn delta(a: Vec3, b: Vec3) -> Vec3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn unit(v: Vec3) -> Vec3 {
+    let length = dot(v, v).sqrt().max(f32::EPSILON);
+    v.map(|c| c / length)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Camera {
+    pub center: Vec3,
+    pub zoom: f32,
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self {
+            center: [0.; 3],
+            zoom: 1.,
+            yaw: 0.,
+            pitch: 55_f32.to_radians(),
+        }
+    }
+}
+
+impl Camera {
+    fn axes(self) -> [Vec3; 3] {
+        let (s, c) = self.yaw.sin_cos();
+        let (tilt, rise) = self.pitch.sin_cos();
+        [
+            [c, s, 0.],
+            [-s * tilt, c * tilt, -rise],
+            [-s * rise, c * rise, tilt],
+        ]
+    }
+
+    pub fn project(self, point: Point) -> [f32; 2] {
+        self.project_f32(vector(point))
+    }
+
+    pub fn project_f32(self, point: Vec3) -> [f32; 2] {
+        let p = delta(point, self.center);
+        let [right, down, _] = self.axes();
+        [
+            WIDTH as f32 * 0.5 + dot(right, p) * self.zoom,
+            HEIGHT as f32 * 0.5 + dot(down, p) * self.zoom,
+        ]
+    }
+
+    pub fn unproject(self, [x, y]: [f32; 2], z: f32) -> [f32; 2] {
+        let (s, c) = self.yaw.sin_cos();
+        let (tilt, rise) = self.pitch.sin_cos();
+        let scale = self.zoom.max(f32::EPSILON);
+        let u = (x - WIDTH as f32 * 0.5) / scale;
+        let v = ((y - HEIGHT as f32 * 0.5) / scale + (z - self.center[2]) * rise)
+            / tilt.max(f32::EPSILON);
+        [
+            self.center[0] + u * c - v * s,
+            self.center[1] + v * c + u * s,
+        ]
+    }
+}
+
+struct Sprite {
+    base: Texture,
+    relief: Option<(Texture, Texture)>,
+    source: Rect,
+    screen: Rect,
+    tint: Color,
+    feet: Point,
+}
+
+struct Flash {
+    pos: Point,
+    color: [u8; 3],
+    radius: f32,
+    intensity: f32,
+}
+
+pub struct Scene {
+    camera: Camera,
+    map: u8,
+    broken_lights: u64,
+    sprites: Vec<Sprite>,
+    shadows: Vec<(Point, f32)>,
+    flashes: Vec<Flash>,
+}
+
+impl Scene {
+    pub fn new(camera: Camera, frame: &Frame) -> Self {
+        Self::from_map(camera, frame.map, frame.broken_lights)
+    }
+
+    fn from_map(camera: Camera, map: u8, broken_lights: u64) -> Self {
+        Self {
+            camera,
+            map,
+            broken_lights,
+            sprites: Vec::new(),
+            shadows: Vec::new(),
+            flashes: Vec::new(),
+        }
+    }
+
+    pub fn billboard(
+        &mut self,
+        texture: &Texture,
+        source: Option<Rect>,
+        screen: Rect,
+        tint: Color,
+        feet: Point,
+    ) {
+        self.push_sprite(texture, None, source, screen, tint, feet);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn relief(
+        &mut self,
+        texture: &Texture,
+        normals: &Texture,
+        depth: &Texture,
+        source: Option<Rect>,
+        screen: Rect,
+        tint: Color,
+        feet: Point,
+    ) {
+        self.push_sprite(
+            texture,
+            Some((normals.clone(), depth.clone())),
+            source,
+            screen,
+            tint,
+            feet,
+        );
+    }
+
+    fn push_sprite(
+        &mut self,
+        texture: &Texture,
+        relief: Option<(Texture, Texture)>,
+        source: Option<Rect>,
+        screen: Rect,
+        tint: Color,
+        feet: Point,
+    ) {
+        if tint.a == 0
+            || screen.width == 0.
+            || screen.height == 0.
+            || screen.x + screen.width.max(0.) <= 0.
+            || screen.y + screen.height.max(0.) <= 0.
+            || screen.x + screen.width.min(0.) >= WIDTH as f32
+            || screen.y + screen.height.min(0.) >= HEIGHT as f32
+        {
+            return;
+        }
+        let source = source
+            .unwrap_or_else(|| Rect::new(0., 0., texture.width() as f32, texture.height() as f32));
+        self.sprites.push(Sprite {
+            base: texture.clone(),
+            relief,
+            source,
+            screen,
+            tint,
+            feet,
+        });
+    }
+
+    pub fn shadow(&mut self, feet: Point, radius: f32) {
+        if radius > 0. {
+            self.shadows.push((feet, radius));
+        }
+    }
+
+    pub fn light(&mut self, pos: Point, color: [u8; 3], radius: f32, intensity: f32) {
+        if radius > 0. && intensity > 0. {
+            self.flashes.push(Flash {
+                pos,
+                color,
+                radius,
+                intensity,
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inclined_camera_projects_the_same_aim_across_floors_and_zoom_levels() {
+        for pitch in [25., 55., 90.] {
+            for yaw in [0., 97., 215., 340.] {
+                for zoom in [0.06, 1., 3.5] {
+                    let camera = Camera {
+                        center: [512.5, 800., 83.],
+                        zoom,
+                        yaw: f32::to_radians(yaw),
+                        pitch: f32::to_radians(pitch),
+                    };
+                    for z in [0., 50., 147.] {
+                        let point = [232.5, 760., z];
+                        let [x, y] = camera.unproject(camera.project_f32(point), z);
+                        assert!((x - point[0]).abs() < 0.002);
+                        assert!((y - point[1]).abs() < 0.002);
+                    }
+                }
+            }
+        }
+    }
+}
