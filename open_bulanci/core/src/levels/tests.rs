@@ -241,6 +241,27 @@ fn animation_markers_follow_rebinding_and_stop_after_the_emitter_is_released() -
 }
 
 #[test]
+fn changing_the_level_track_keeps_the_previous_sound_bank_until_replaced() -> Result<()> {
+    let script = r#"
+        function Select(track, bank)
+            engine.set_music(track, bank)
+        end
+    "#;
+    let (runtime, mut stage) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    for (track, bank, expected) in [
+        (0, 0, 0),
+        (65863, 65538, 65538),
+        (0, 0, 65538),
+        (0, 65539, 65539),
+    ] {
+        runtime.call(&mut stage, &mut sim, "Select", &[track, bank])?;
+        assert_eq!((stage.music, stage.sound_bank), (track as u32, expected));
+    }
+    Ok(())
+}
+
+#[test]
 fn raster_operands_resolve_before_replacing_the_view_or_loading_image() -> Result<()> {
     let script = r#"
         function Initialize()

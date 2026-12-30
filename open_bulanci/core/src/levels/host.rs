@@ -266,7 +266,10 @@ impl<'a> Host<'a> {
             }
             "set_music" => {
                 self.state.music = int(0)? as u32;
-                self.state.sound_bank = int(1)? as u32;
+                let bank = int(1)? as u32;
+                if bank != 0 {
+                    self.state.sound_bank = bank;
+                }
                 0
             }
             "play_slot_sound" => {
