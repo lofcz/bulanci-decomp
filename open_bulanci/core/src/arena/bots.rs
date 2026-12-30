@@ -341,7 +341,10 @@ impl Mind {
         if !at(actor.pos, destination, WAYPOINT) {
             self.navigate(frame, actor, destination, &mut cmd);
         } else {
-            cmd.aim = self.watch(frame, actor, style);
+            cmd.aim = self
+                .sweep
+                .watch(frame, actor, style)
+                .unwrap_or_else(|| self.watch(frame, actor, style));
         }
         if frame.mode == Mode::BattleRoyale
             && frame.objectives.zone.contains(actor.pos)

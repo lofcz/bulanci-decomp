@@ -39,6 +39,17 @@ fn post(frame: &Frame, actor: &Actor, anchor: Point, style: Style) -> Point {
 }
 
 impl Sweep {
+    pub(super) fn watch(&self, frame: &Frame, actor: &Actor, style: Style) -> Option<Point> {
+        let (spot, until) = self.hold?;
+        let bomb = frame.objectives.bomb;
+        if actor.team == bomb.attackers || bomb.planted() || style.roll(frame.tick / HZ, 100) >= 80
+        {
+            return None;
+        }
+        (frame.tick < until && at(actor.pos, spot, RADIUS))
+            .then_some(frame.map().spawns[0][0] + EYES)
+    }
+
     fn guard(&mut self, frame: &Frame, actor: &Actor, anchor: Point, style: Style) -> Point {
         if let Some((_, pos, _)) = self
             .post
@@ -89,7 +100,13 @@ impl Sweep {
             self.visited[area] = frame.tick;
             self.target = None;
             if cleared {
-                let seconds = if attacking || solo { 1 } else { 3 };
+                let seconds = if attacking || solo {
+                    1
+                } else if chase {
+                    3
+                } else {
+                    7 + style.roll(frame.tick + 1, 3)
+                };
                 let until = frame.tick + seconds * HZ + style.roll(frame.tick, 2 * HZ);
                 let spot = post(frame, actor, destination, style);
                 self.hold = Some((spot, until));
@@ -174,8 +191,7 @@ impl Mind {
             }
             return self.sweep.guard(frame, actor, bomb.pos, style);
         }
-        let mut primary = role % 2;
-        if attacking {
+        let primary = if attacking {
             let Some(carrier) = bomb.carrier else {
                 return bomb.pos;
             };
@@ -189,8 +205,14 @@ impl Mind {
             {
                 return self.sweep.guard(frame, actor, site, style);
             }
-            primary = plan ^ usize::from(role % 4 == 1);
-        }
+            plan ^ usize::from(role % 4 == 1)
+        } else {
+            let spawns = &frame.map().spawns[1];
+            let offset = spawns[role] - spawns[0];
+            let axis = sites[1] - sites[0];
+            let lane = offset.x * axis.x + offset.y * axis.y;
+            usize::from(lane > 0 || lane == 0 && style.roll(0, 2) != 0)
+        };
         if let Some((seen, _)) = self.last_known.filter(|&(p, t)| {
             frame.tick - t < 2 * HZ && within(p, actor.pos, 400) && !at(p, actor.pos, 64)
         }) {

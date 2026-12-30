@@ -308,7 +308,7 @@ fn tight_turns_use_the_clearance_remaining_on_the_short_axis() {
 
 #[test]
 fn teams_keep_searching_when_a_human_holds_the_charge_at_spawn() {
-    for map in [0, 2] {
+    for map in (0..MAP_COUNT).filter(|&map| map != Mode::BattleRoyale.default_map()) {
         let mut game = Arena::new(Settings {
             map,
             seed: 1,
@@ -646,4 +646,39 @@ fn listening_reacts_to_direction_after_a_delay_and_never_aims_at_hidden_coordina
     frame.players[1].pos.x = 240;
     frame.players[1].team = frame.players[0].team;
     assert!(listen(frame).iter().all(|c| *c == Command::default()));
+}
+
+#[test]
+fn defenders_split_to_both_sites_without_crossing_the_spawn_exit() {
+    for map in (0..MAP_COUNT).filter(|&map| map != Mode::BattleRoyale.default_map()) {
+        for seed in 1..=4 {
+            let mut game = Arena::new(Settings {
+                map,
+                seed,
+                ..Settings::new(Mode::Competitive)
+            })
+            .unwrap();
+            let attacking = game.frame.objectives.bomb.attackers;
+            for player in &mut game.frame.players {
+                player.bot = player.team != attacking;
+            }
+            let mut squad = Squad::default();
+            let mut commands = vec![Command::default(); game.frame.players.len()];
+            let mut arrived = [0u128; 2];
+            for _ in 0..10 * HZ {
+                advance(&mut game, &mut squad, &mut commands);
+                for defender in game.frame.players.iter().filter(|p| p.bot) {
+                    for (i, &site) in game.frame.map().sites.iter().enumerate() {
+                        if at(defender.pos, site, CLOSE_QUARTERS) {
+                            arrived[i] |= 1u128 << defender.id;
+                        }
+                    }
+                }
+            }
+            assert!(
+                arrived.iter().all(|players| players.count_ones() >= 2),
+                "map {map} seed {seed} arrivals {arrived:?}"
+            );
+        }
+    }
 }
