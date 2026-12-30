@@ -27,6 +27,7 @@ SPECIAL = ("sniper", "explosive", "smoke", "flash")
 CLASSIC = ("pistol", "shotgun", "machine", "rocket", "mine", "detonator")
 PAYLOAD = ("explosive", "smoke", "flash", "missile", "mine")
 MOTION = {"idle": ("Idle", 0), "walk_a": ("Walk", 1), "walk_b": ("Walk", 3), "dash": ("Dash", 1)}
+JUMP = {"rise": ("Jump", 1), "tuck": ("Jump", 2), "brace": ("Jump", 3)}
 SOCKET = [0, 0.015, 0.045]
 FLIGHT_SCALE = 218
 
@@ -59,6 +60,7 @@ def draw_assets(directory):
     source = directory / "models"
     player = load(source / "pillow.glb")
     poses = [actor_frame(player, clip, key) for clip, key in MOTION.values()]
+    jump = [actor_frame(player, clip, key) for clip, key in JUMP.values()]
     items = {name: actor_frame(load(source / f"{name}.glb")) for name in collection()}
     grip = poses[0].anchors["RightHand"] + SOCKET
     held = {name: replace(item, vertices=item.vertices + grip) for name, item in items.items()}
@@ -74,13 +76,14 @@ def draw_assets(directory):
     atlas(directory / "gear", [held[name] for name in SPECIAL])
     atlas(directory / "weapons", [held[name] for name in CLASSIC])
     atlas(directory / "actors", poses)
+    atlas(directory / "jump", jump)
     objectives.draw_props(directory)
-    write_layout(directory, poses)
+    write_layout(directory, poses[:len(MOTION)] + jump)
 
 
 def write_layout(directory, poses):
     def sockets(joint):
-        anchors = [pose.anchors[joint] + SOCKET for pose in poses[:len(MOTION)]]
+        anchors = [pose.anchors[joint] + SOCKET for pose in poses]
         return [[project(hand, camera(i))[:2].round().astype(int).tolist() for i in range(VIEWS)]
                 for hand in anchors]
 
@@ -88,7 +91,7 @@ def write_layout(directory, poses):
     manifest = {
         "cell": CELL, "feet": FOOT.tolist(), "elevation": ELEVATION,
         "views": ["east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east"],
-        "actors": [*MOTION, *SPECIAL], "gear": SPECIAL, "weapons": CLASSIC, "payload": PAYLOAD,
+        "actors": [*MOTION, *SPECIAL], "jump": [*JUMP], "gear": SPECIAL, "weapons": CLASSIC, "payload": PAYLOAD,
         "actor_scale": UNIT, "payload_scale": FLIGHT_SCALE,
         "right_hand": sockets("RightHand"), "left_hand": sockets("LeftHand"),
         "objectives": objectives.ROWS, "flag_socket": ring[:2].round(2).tolist()

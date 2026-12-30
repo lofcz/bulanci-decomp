@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from bake import ART, INPUT, MOTION, SOCKET
+from bake import ART, INPUT, JUMP, MOTION, SOCKET
 from geometry import read
 from objectives import ROWS
 from raster import render
@@ -52,7 +52,7 @@ class Studio(unittest.TestCase):
 
     def test_all_angles_are_in_bounds(self):
         layout = json.loads((ART / "atlas.json").read_text())
-        for name in ("actors", "gear", "weapons", "payload", "objectives"):
+        for name in ("actors", "jump", "gear", "weapons", "payload", "objectives"):
             layers = [np.asarray(Image.open(ART / f"{name}{suffix}.png")) for suffix in PASSES]
             height = CELL * len(layout[name])
             width = CELL * len(layout["views"])
@@ -102,7 +102,7 @@ class Studio(unittest.TestCase):
     def test_hand_sockets_track_the_rig(self):
         layout = json.loads((ART / "atlas.json").read_text())
         model = load(ART / "models/pillow.glb")
-        for index, (clip, key) in enumerate(MOTION.values()):
+        for index, (clip, key) in enumerate((MOTION | JUMP).values()):
             pose = actor_frame(model, clip, key)
             for joint, name in (("RightHand", "right_hand"), ("LeftHand", "left_hand")):
                 for heading, expected in enumerate(layout[name][index]):
@@ -115,6 +115,20 @@ class Studio(unittest.TestCase):
         for suffix, actual in zip(PASSES, bake(pose, 2)):
             saved = np.asarray(Image.open(ART / f"actors{suffix}.png"))
             np.testing.assert_allclose(saved[CELL:2*CELL, 2*CELL:3*CELL], actual, atol=1)
+
+    def test_jump_passes_follow_rig_and_tuck_clear_of_the_floor(self):
+        model = load(ART / "models/pillow.glb")
+        tracks = [np.asarray(Image.open(ART / f"jump{suffix}.png")) for suffix in PASSES]
+        clearance = {}
+        for row, (name, (clip, key)) in enumerate(JUMP.items()):
+            pose = actor_frame(model, clip, key)
+            clearance[name] = pose.vertices[:, 1].min()
+            x, y = row + 1, row
+            for layer, actual in zip(tracks, bake(pose, x)):
+                expected = layer[y*CELL:(y+1)*CELL, x*CELL:(x+1)*CELL]
+                np.testing.assert_allclose(actual, expected, atol=1)
+        self.assertGreater(min(clearance.values()), 0)
+        self.assertGreater(clearance["tuck"], max(clearance["rise"], clearance["brace"]))
 
     def test_profile_eye_is_visible_through_team_tint(self):
         body = np.asarray(Image.open(ART / "actors.png"))

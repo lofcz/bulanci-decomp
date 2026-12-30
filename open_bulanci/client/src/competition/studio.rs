@@ -1,6 +1,7 @@
 use super::world::{Camera, Scene};
 use crate::gfx::{Color, Rect, Texture};
 use anyhow::{ensure, Result};
+use bulanci_core::arena::combat::{HEIGHT, RADIUS, SUBPIXEL};
 use bulanci_core::arena::{Actor, Frame, Mode, Point, Weapon, HZ};
 
 const CELL: f32 = 128.;
@@ -10,7 +11,53 @@ const ANCHOR: [f32; 2] = [64., 96.];
 const ACTOR_SCALE: f32 = 78. / CELL;
 const WALK_FRAME: u32 = HZ / 7;
 
-type HandSockets = [[[f32; 2]; VIEWS]; 4];
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Motion {
+    Idle,
+    Left,
+    Right,
+    Dash,
+    Rise,
+    Tuck,
+    Brace,
+}
+
+impl Motion {
+    fn select(frame: &Frame, actor: &Actor, ground: Point) -> Self {
+        if actor.dash_until > frame.tick {
+            return Self::Dash;
+        }
+        if actor.pos.z > ground.z {
+            let standing_on_player = actor.velocity.z == 0
+                && actor.pos.z - ground.z >= HEIGHT
+                && frame.players.iter().any(|other| {
+                    let top = other.pos + Point::new(0, 0, HEIGHT);
+                    top.z == actor.pos.z
+                        && other.visible
+                        && other.alive()
+                        && top.distance_squared(actor.pos) < i64::from(2 * RADIUS).pow(2)
+                });
+            if !standing_on_player {
+                return if actor.velocity.z > SUBPIXEL {
+                    Self::Rise
+                } else if actor.velocity.z < -SUBPIXEL {
+                    Self::Brace
+                } else {
+                    Self::Tuck
+                };
+            }
+        }
+        if actor.velocity.x == 0 && actor.velocity.y == 0 {
+            Self::Idle
+        } else if (frame.tick / WALK_FRAME + u32::from(actor.id)) & 1 == 0 {
+            Self::Left
+        } else {
+            Self::Right
+        }
+    }
+}
+
+type HandSockets = [[[f32; 2]; VIEWS]; Motion::Brace as usize + 1];
 
 #[derive(serde::Deserialize)]
 struct Sockets {
@@ -156,6 +203,7 @@ impl Pose {
 pub(super) struct Cast {
     sockets: Sockets,
     body: Sheet,
+    jump: Sheet,
     weapons: Sheet,
     gear: Sheet,
     objectives: Sheet,
@@ -188,6 +236,7 @@ impl Cast {
         Ok(Self {
             sockets: Sockets::load()?,
             body: sheet!("actors", 8),
+            jump: sheet!("jump", 3),
             weapons: sheet!("weapons", 6),
             gear: sheet!("gear", 4),
             objectives: sheet!("objectives", 9),
@@ -266,13 +315,9 @@ impl Cast {
             (v.y as f32).atan2(v.x as f32),
             ACTOR_SCALE,
         );
-        let motion = if actor.dash_until > frame.tick {
-            3
-        } else if actor.velocity.x != 0 || actor.velocity.y != 0 {
-            1 + ((frame.tick / WALK_FRAME + u32::from(actor.id)) & 1) as usize
-        } else {
-            0
-        };
+        let mut floor = actor.pos;
+        floor.z = frame.map().support(floor);
+        let motion = Motion::select(frame, actor, floor);
         let primary = actor.weapon as usize;
         let special = match actor.weapon {
             Weapon::Sniper => Some(0),
@@ -286,13 +331,11 @@ impl Cast {
         } else {
             usize::from(actor.id)
         });
-        let mut floor = actor.pos;
-        floor.z = frame.map().support(floor);
         scene.shadow(floor, 21.);
         if local {
             scene.light(actor.pos + Point::new(0, 0, 26), [255, 236, 176], 52., 0.22);
         }
-        if let (0, Some(index)) = (motion, special) {
+        if let (Motion::Idle, Some(index)) = (motion, special) {
             let pose = if pose.faces_left() {
                 pose.mirror()
             } else {
@@ -307,12 +350,18 @@ impl Cast {
         } else {
             (&self.weapons, primary)
         };
-        let grip = self.sockets.grip(pose, motion);
+        let grip = self.sockets.grip(pose, motion as usize);
         let behind = (5..=7).contains(&pose.column);
         if behind {
             sheet.emit(scene, grip, row, Color::WHITE);
         }
-        self.body.emit(scene, pose, motion, tint);
+        match motion {
+            Motion::Rise | Motion::Tuck | Motion::Brace => {
+                self.jump
+                    .emit(scene, pose, motion as usize - Motion::Rise as usize, tint)
+            }
+            _ => self.body.emit(scene, pose, motion as usize, tint),
+        }
         if !behind {
             sheet.emit(scene, grip, row, Color::WHITE);
         }
@@ -335,6 +384,134 @@ mod tests {
             (a[0] - b[0]).abs() < 0.001 && (a[1] - b[1]).abs() < 0.001,
             "{a:?} vs {b:?}"
         );
+    }
+
+    #[test]
+    fn jump_motion_tracks_ascent_apex_and_impact_on_each_storey() {
+        use bulanci_core::arena::{combat::Combat, Command, Phase};
+        for z in [0, 64, 128] {
+            let feet = Point::new(1456, 1200, z);
+            let mut actor = Actor {
+                connected: true,
+                ..Default::default()
+            };
+            actor.spawn(feet, 0);
+            let mut frame = Frame {
+                map: 3,
+                mode: Mode::Tdm,
+                phase: Phase::Live,
+                players: vec![actor],
+                ..Default::default()
+            };
+            let mut combat = Combat::default();
+            let mut poses = vec![Motion::Idle];
+            for tick in 1..HZ {
+                frame.tick = tick;
+                combat.step(
+                    &mut frame,
+                    &[Command {
+                        jump: tick == 1,
+                        ..Default::default()
+                    }],
+                );
+                let player = &frame.players[0];
+                let pose = Motion::select(&frame, player, feet);
+                if poses.last() != Some(&pose) {
+                    poses.push(pose);
+                }
+                if player.pos == feet {
+                    break;
+                }
+            }
+            assert_eq!(
+                poses,
+                [
+                    Motion::Idle,
+                    Motion::Rise,
+                    Motion::Tuck,
+                    Motion::Brace,
+                    Motion::Idle
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn standing_on_a_teammate_is_not_the_apex_of_a_jump() {
+        let feet = Point::new(1456, 1200, 0);
+        let mut support = Actor {
+            connected: true,
+            ..Default::default()
+        };
+        support.spawn(feet, 0);
+        let mut actor = Actor {
+            id: 1,
+            connected: true,
+            ..Default::default()
+        };
+        actor.spawn(feet + Point::new(0, 0, HEIGHT), 0);
+        let mut frame = Frame {
+            map: 3,
+            players: vec![support],
+            ..Default::default()
+        };
+        assert_eq!(Motion::select(&frame, &actor, feet), Motion::Idle);
+        frame.players[0].visible = false;
+        assert_eq!(Motion::select(&frame, &actor, feet), Motion::Tuck);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
+    fn jumping_actor_leaves_its_shadow_on_the_bridge() -> anyhow::Result<()> {
+        use crate::{gfx::Canvas, gpu::Renderer};
+        use bulanci_core::arena::Phase;
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let mut canvas = Canvas::new();
+        let mut capture = |scene: Scene| {
+            canvas.clear();
+            canvas.world = Some(scene);
+            renderer.draw(&canvas)?;
+            renderer.capture()
+        };
+        let floor = Point::new(1456, 1200, 128);
+        let mut hero = Actor {
+            connected: true,
+            ..Default::default()
+        };
+        hero.spawn(floor + Point::new(0, 0, 25), 0);
+        hero.aim = hero.pos + Point::new(80, 80, 12);
+        hero.weapon = Weapon::Sniper;
+        let frame = Frame {
+            map: 3,
+            phase: Phase::Live,
+            mode: Mode::Tdm,
+            tick: HZ,
+            players: vec![hero],
+            ..Default::default()
+        };
+        let camera = Camera {
+            center: [floor.x as f32, floor.y as f32, floor.z as f32],
+            zoom: 3.,
+            pitch: 40_f32.to_radians(),
+            yaw: 0.11,
+        };
+        let stage = || Scene::new(camera, &frame);
+        let clean = capture(stage())?;
+        let mut shadow = stage();
+        shadow.shadow(floor, 21.);
+        let reference = capture(shadow)?;
+        let mut jumping = stage();
+        Cast::load()?.scene(&mut jumping, camera, &frame, None);
+        let jump = capture(jumping)?;
+        assert_ne!(clean.get_pixel(400, 300), reference.get_pixel(400, 300));
+        for x in 380..420 {
+            for y in 292..308 {
+                assert_eq!(jump.get_pixel(x, y), reference.get_pixel(x, y));
+            }
+        }
+        assert_ne!(jump.get_pixel(400, 220), reference.get_pixel(400, 220));
+        Ok(())
     }
 
     #[test]

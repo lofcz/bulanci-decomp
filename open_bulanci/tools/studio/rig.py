@@ -201,3 +201,25 @@ def animate_player(out):
     animate(out, "Throw", [{}, {"RightHand": {"translation": [-0.145, 0.32, 0.04]},
                                 "Brow": {"rotation": [-6, -8, 0]}},
                            {"RightHand": {"translation": [0, 0.1, 0.25]}}, {}], 0.12)
+    animate(out, "Jump", [{}, {
+        "Waist": {"rotation": [-9, 0, 5], "translation": [0, 0.085, 0]},
+        "Brow": {"rotation": [-8, -3, -6], "translation": [0, 0.048, 0]},
+        "LeftFoot": {"rotation": [-21, 0, -7], "translation": [0, 0.058, 0.196]},
+        "RightFoot": {"rotation": [28, 0, 5], "translation": [0, 0.022, -0.151]},
+        "LeftHand": {"translation": [0.049, 0.121, 0.036]},
+        "RightHand": {"translation": [-0.063, 0.064, 0.079]}
+    }, {
+        "Waist": {"rotation": [-14, 0, -3], "translation": [0, 0.127, -0.021]},
+        "Brow": {"rotation": [3, 0, 5], "translation": [0, -0.035, 0.023]},
+        "LeftFoot": {"rotation": [-27, 14, -9], "translation": [0.049, 0.146, 0.223]},
+        "RightFoot": {"rotation": [-21, -17, 7], "translation": [-0.033, 0.097, 0.167]},
+        "LeftHand": {"translation": [0.108, 0.086, 0.093]},
+        "RightHand": {"translation": [-0.113, 0.103, 0.084]}
+    }, {
+        "Waist": {"rotation": [9, 0, -4], "translation": [0, 0.044, 0]},
+        "Brow": {"rotation": [1, 0, 6], "translation": [0, -0.008, 0.012]},
+        "LeftFoot": {"rotation": [14, 0, 5], "translation": [0.065, 0.036, -0.086]},
+        "RightFoot": {"rotation": [-11, -7, 0], "translation": [-0.036, -0.022, 0.118]},
+        "LeftHand": {"translation": [0.124, 0.17, 0.042]},
+        "RightHand": {"translation": [-0.126, 0.116, 0.066]}
+    }, {}], 1 / 12)
