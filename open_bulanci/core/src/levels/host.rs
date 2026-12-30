@@ -295,7 +295,10 @@ impl<'a> Host<'a> {
                             }
                         }
                     }
-                    "set_obstacle_bounds" => view.collision = Some(rect(1)?),
+                    "set_obstacle_bounds" => {
+                        view.collision = Some(rect(1)?);
+                        view.active = true;
+                    }
                     "set_position" => {
                         view.x = int(1)?;
                         view.y = int(2)?;
@@ -365,20 +368,7 @@ impl<'a> Host<'a> {
             }
             "insert_bulanci" => {
                 self.state.layer = 1;
-                let ids: Vec<_> = self
-                    .sim
-                    .state
-                    .players
-                    .iter()
-                    .filter(|p| p.id < 4 || p.id >= 125)
-                    .map(|p| p.id)
-                    .collect();
-                for id in ids {
-                    self.sim.place_player(id);
-                }
-                if self.sim.state.round.rules.training {
-                    self.sim.add_training_bots();
-                }
+                self.sim.insert_players();
                 0
             }
             "insert_vampires" => {

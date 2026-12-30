@@ -106,6 +106,7 @@ impl LevelState {
             "level capacity exceeded"
         );
         ensure!(self.layer <= 2, "invalid scene layer");
+        let assets = self.source.assets();
         for (index, view) in self.views.iter().enumerate() {
             ensure!(
                 view.id as usize == index + 1 && view.layer <= 2,
@@ -117,17 +118,32 @@ impl LevelState {
                     "invalid view binding"
                 );
             }
-            if view.kind == ViewKind::Animation {
-                let key = view.resource().context("missing animation resource")?;
-                let asset = self
-                    .source
-                    .assets()
-                    .get(&key)
-                    .context("invalid animation resource")?;
+            let animated = view.kind == ViewKind::Animation;
+            ensure!(!view.playing || animated, "animation on a static view");
+            if matches!(view.kind, ViewKind::Image | ViewKind::Animation) {
+                for resource in &view.resources {
+                    let asset = assets.get(resource).context("invalid view resource")?;
+                    ensure!(
+                        animated != asset.frames.is_empty(),
+                        "wrong view resource type"
+                    );
+                }
+                let key = view.resource().context("invalid view track")?;
+                let asset = &assets[&key];
                 ensure!(
-                    view.frame < asset.frames.len() && view.next_frame < asset.frames.len(),
-                    "invalid animation frame"
+                    view.width == asset.width && view.height == asset.height,
+                    "view dimensions disagree with its resource"
                 );
+                if animated {
+                    ensure!(
+                        view.frame < asset.frames.len()
+                            && view.next_frame == (view.frame + 1) % asset.frames.len()
+                            && view.last_frame_ms <= self.now_ms,
+                        "invalid animation frame"
+                    );
+                }
+            } else {
+                ensure!(view.resources.is_empty(), "resource on a nonvisual view");
             }
         }
         for (&slot, &id) in &self.slots {
@@ -272,7 +288,9 @@ impl LevelRuntime {
         simulation.state.script_obstacles.clear();
         state.now_ms = simulation.elapsed_ms();
         runtime.call(&mut state, simulation, "Initialize", &[])?;
+        simulation.finish_level_setup();
         runtime.call(&mut state, simulation, "Start", &[])?;
+        runtime.update_zones(&mut state, simulation)?;
         Ok((runtime, state))
     }
 
@@ -399,22 +417,21 @@ impl LevelRuntime {
         if state.zones.is_empty() {
             return Ok(());
         }
-        for slot in (0u8..4).rev().chain((125..128).rev()) {
-            let Some(actor) = simulation.player(slot) else {
-                continue;
-            };
-            let visible = actor.is_alive;
-            let invisible = actor.invisible;
-            let area = actor.hitbox();
+        for slot in (0u8..4).rev().chain(125..128) {
+            let actor = simulation
+                .player(slot)
+                .filter(|actor| actor.is_alive)
+                .map(|actor| (actor.hitbox_with(simulation.tunables), actor.invisible));
             let bit = if slot < 4 { slot } else { 9 + (127 - slot) };
             for i in (0..state.zones.len()).rev() {
                 let zone = &mut state.zones[i];
                 if slot >= 125 && zone.flags & LevelZone::INCLUDE_BOTS == 0 {
                     continue;
                 }
-                let inside = visible
-                    && (!invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
-                    && zone.contains(&area);
+                let inside = actor.is_some_and(|(area, invisible)| {
+                    (!invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
+                        && zone.contains(area)
+                });
                 let mask = 1 << bit;
                 if (zone.occupants & mask != 0) != inside {
                     zone.occupants ^= mask;

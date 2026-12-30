@@ -1,8 +1,8 @@
 use anyhow::Result;
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{
-    LevelAsset, LevelAssets, LevelEffect, LevelRole, LevelRuntime, LevelSource, LevelState,
-    STOCK_LEVELS,
+    GlobalVarValue, LevelAsset, LevelAssets, LevelEffect, LevelRole, LevelRuntime, LevelSource,
+    LevelState, ViewKind, STOCK_LEVELS,
 };
 use bulanci_core::Position;
 
@@ -61,6 +61,45 @@ fn authored_scenes_initialize_and_replay_from_mid_animation() -> Result<()> {
         runtime.shutdown(&mut state, &mut sim)?;
         assert!(state.stopped && state.views.is_empty() && sim.state.script_obstacles.is_empty());
     }
+    Ok(())
+}
+
+#[test]
+fn scenery_bounds_activate_collision_in_both_bedtime_layouts() -> Result<()> {
+    let mut layouts = std::collections::BTreeSet::new();
+    for seed in [17, 10000] {
+        let mut sim = EngineSimulation::new();
+        let (_, state) = LevelRuntime::load(65856, seed, &mut sim)?;
+        let house = state
+            .views
+            .iter()
+            .find(|view| view.resource() == Some(65642))
+            .unwrap();
+        layouts.insert((house.x, house.y));
+        let bounds = sim
+            .state
+            .script_obstacles
+            .iter()
+            .find(|item| item.id == house.id)
+            .unwrap()
+            .bounds;
+        assert_eq!((bounds.x1, bounds.y1), (house.x + 27, house.y + 180));
+        assert_eq!((bounds.x2, bounds.y2), (house.x + 180, house.y + 216));
+    }
+    assert_eq!(layouts.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn restore_rejects_animation_state_attached_to_a_still_image() -> Result<()> {
+    let (_, mut state, _) = start(65857, LevelRole::Offline)?;
+    let image = state
+        .views
+        .iter_mut()
+        .find(|view| view.kind == ViewKind::Image)
+        .unwrap();
+    image.playing = true;
+    assert!(LevelRuntime::restore(&state).is_err());
     Ok(())
 }
 
@@ -227,17 +266,30 @@ fn editor_script() -> Vec<u8> {
         code.push(0);
         code.extend(value.to_le_bytes());
     }
+    code.push(83);
+    for value in [19i32, 0, 0, 800, 515, 4] {
+        code.push(0);
+        code.extend(value.to_le_bytes());
+    }
     code.push(50);
     code.extend(ret);
     let empty = code.len() as u32;
     code.push(0);
     code.extend(ret);
+    let enter = code.len() as u32;
+    code.extend([0, 11, 3, 3, 0]);
+    code.extend(ret);
+    let leave = code.len() as u32;
+    code.extend([0, 11, 3, 0, 0, 0, 0, 0]);
+    code.extend(ret);
     let mut bytes = Vec::new();
-    for field in [code.len() as u32, 11, 3] {
+    for field in [code.len() as u32, 11, 4] {
         bytes.extend(field.to_le_bytes());
     }
     bytes.extend(code);
-    for addr in [0, init].into_iter().chain([empty; 9]) {
+    for addr in [
+        0, init, empty, empty, empty, empty, empty, enter, leave, empty, empty,
+    ] {
         bytes.extend(addr.to_le_bytes());
     }
     bytes
@@ -257,11 +309,22 @@ fn editor_bytecode_supplies_metadata_assets_and_collision_shapes() -> Result<()>
     let bytes = editor_script();
     let level = LevelSource::community(100006, &bytes, assets.clone())?;
     let mut sim = EngineSimulation::new();
-    let (_, state) = LevelRuntime::load_source(level, 4, &mut sim)?;
+    sim.add_player(0, 0, 10, 10);
+    let (mut runtime, mut state) = LevelRuntime::load_source(level, 4, &mut sim)?;
     assert_eq!(state.descriptor.title, "Příliš žluťoučký");
     assert_eq!(state.preface, 100001);
     assert_eq!(state.views[0].resource(), Some(100002));
     assert_eq!(sim.state.script_obstacles[0].bounds.x2, 121);
+    assert_eq!(state.globals.get(&3), Some(&GlobalVarValue::Integer(19)));
+    sim.player_mut(0).unwrap().invisible = true;
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    assert_eq!(state.globals[&3], GlobalVarValue::Integer(0));
+    sim.player_mut(0).unwrap().invisible = false;
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    assert_eq!(state.globals[&3], GlobalVarValue::Integer(19));
+    sim.remove_player(0);
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    assert_eq!(state.globals[&3], GlobalVarValue::Integer(0));
     let saved = postcard::to_allocvec(&state)?;
     let restored: LevelState = postcard::from_bytes(&saved)?;
     assert_eq!(state.content_hash()?, restored.content_hash()?);

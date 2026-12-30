@@ -133,15 +133,11 @@ impl LevelZone {
     pub const CONTAIN: u32 = 4;
     pub const INCLUDE_BOTS: u32 = 8;
 
-    pub(super) fn contains(&self, area: &MapObstacle) -> bool {
-        let bounds = &self.bounds;
+    pub(super) fn contains(&self, area: MapObstacle) -> bool {
         if self.flags & Self::CONTAIN != 0 {
-            area.x1 >= bounds.x1
-                && area.y1 >= bounds.y1
-                && area.x2 <= bounds.x2
-                && area.y2 <= bounds.y2
+            self.bounds.contains(area)
         } else {
-            area.x1 < bounds.x2 && area.x2 > bounds.x1 && area.y1 < bounds.y2 && area.y2 > bounds.y1
+            self.bounds.overlaps(area)
         }
     }
 }
