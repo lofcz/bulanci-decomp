@@ -1,4 +1,4 @@
-use super::browser_flow;
+use super::browser_flow::{self, SocketState};
 use bulanci_core::transport::Packet;
 use std::{
     cell::RefCell,
@@ -81,8 +81,15 @@ impl BrowserSocket {
         Ok((Ipv4Addr::UNSPECIFIED, 0).into())
     }
 
-    pub fn is_closed(&self) -> bool {
-        self.socket.ready_state() == WebSocket::CLOSED && self.queue.borrow().is_empty()
+    pub fn state(&self) -> SocketState {
+        if !self.queue.borrow().is_empty() {
+            return SocketState::Pending;
+        }
+        match self.socket.ready_state() {
+            WebSocket::OPEN => SocketState::Open,
+            WebSocket::CLOSING | WebSocket::CLOSED => SocketState::Closed,
+            _ => SocketState::Pending,
+        }
     }
 
     pub fn writable(&self) -> bool {

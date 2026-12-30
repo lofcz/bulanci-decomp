@@ -745,7 +745,7 @@ pub struct NetworkClient {
     admission: Option<Token>,
     recovering: bool,
     #[cfg(target_arch = "wasm32")]
-    reopen_after: Instant,
+    socket_recovery: browser_flow::Recovery,
     opened: Instant,
     next_send: Instant,
     report_progress_through_tick: u64,
@@ -807,7 +807,7 @@ impl NetworkClient {
             admission: None,
             recovering: false,
             #[cfg(target_arch = "wasm32")]
-            reopen_after: now,
+            socket_recovery: browser_flow::Recovery::default(),
             opened: now,
             next_send: now,
             report_progress_through_tick: 0,
@@ -1639,7 +1639,7 @@ impl NetworkClient {
         #[cfg(target_arch = "wasm32")]
         {
             self.socket = self.socket.reopen(DATAGRAM_LIMIT)?;
-            self.reopen_after = now + KEEPALIVE;
+            self.socket_recovery.reopened(now);
         }
         if let Some(link) = &mut self.link {
             link.reset_direct_path();
@@ -2396,10 +2396,6 @@ impl NetworkClient {
         if self.playing && !self.recovering && self.next_sync.is_none() && self.incoming.is_none() {
             self.clock.observe(now, self.high_water, self.through);
         }
-        #[cfg(target_arch = "wasm32")]
-        if self.socket.is_closed() && now >= self.reopen_after {
-            self.reconnect()?;
-        }
         let last = self
             .link
             .as_ref()
@@ -2408,6 +2404,15 @@ impl NetworkClient {
             self.disconnect();
             events.push(NetworkEvent::Disconnected("Connection timed out".into()));
         } else {
+            #[cfg(target_arch = "wasm32")]
+            if self.socket_recovery.should_reopen(
+                now,
+                self.socket.state(),
+                self.playing.then_some(last),
+                self.latency.worst_rtt_ms(),
+            ) {
+                self.reconnect()?;
+            }
             self.drive(now)?;
             self.poll_replay_and_rematch(now, &mut events)?;
         }

@@ -1,3 +1,4 @@
+use super::{Duration, Instant, KEEPALIVE, SESSION_TIMEOUT};
 use bulanci_core::lockstep::MAX_PLAYERS;
 use bulanci_core::transport::{Message, Packet, DATAGRAM_LIMIT, TRANSFER_WINDOW};
 use std::collections::VecDeque;
@@ -5,6 +6,56 @@ use std::collections::VecDeque;
 const MAX_BUFFERED_BYTES: u32 = 256 * 1024;
 const MAX_PACKETS: usize = 512;
 const CONTROL_BURST: u32 = 2 * MAX_PLAYERS as u32 * DATAGRAM_LIMIT as u32;
+
+pub(super) enum SocketState {
+    Pending,
+    Open,
+    Closed,
+}
+
+#[derive(Default)]
+pub(super) struct Recovery {
+    last_poll: Option<Instant>,
+    resumed: Option<Instant>,
+    reopened: Option<Instant>,
+}
+
+impl Recovery {
+    pub fn reopened(&mut self, now: Instant) {
+        self.reopened = Some(now);
+    }
+
+    pub fn should_reopen(
+        &mut self,
+        now: Instant,
+        socket: SocketState,
+        last_seen: Option<Instant>,
+        worst_rtt_ms: u32,
+    ) -> bool {
+        let timeout = (KEEPALIVE + Duration::from_millis(u64::from(worst_rtt_ms)) * 2)
+            .clamp(KEEPALIVE * 4, SESSION_TIMEOUT / 2);
+        if self
+            .last_poll
+            .replace(now)
+            .is_none_or(|last| now.duration_since(last) >= timeout)
+        {
+            self.resumed = Some(now);
+        }
+        match socket {
+            SocketState::Pending => false,
+            SocketState::Closed => self
+                .reopened
+                .is_none_or(|at| now.duration_since(at) >= KEEPALIVE),
+            SocketState::Open => last_seen.is_some_and(|seen| {
+                self.reopened.is_none_or(|opened| seen > opened)
+                    && now.duration_since(seen) >= timeout
+                    && self
+                        .resumed
+                        .is_none_or(|at| now.duration_since(at) >= KEEPALIVE)
+            }),
+        }
+    }
+}
 
 pub(super) fn writable(buffered: u32) -> bool {
     buffered <= MAX_BUFFERED_BYTES - CONTROL_BURST
@@ -59,6 +110,78 @@ mod tests {
             round: 0,
             message,
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_silent_open_socket_retries_once_per_outage_and_keeps_split_seats() {
+        use super::super::{split_guest, NetworkClient};
+
+        let (_, mut guest, server) = split_guest(2);
+        let address = server.local_addr().unwrap();
+        let link = guest.link.as_mut().unwrap();
+        link.round = 2;
+        let start = link.last_seen;
+        let ticket = link.ticket;
+        let heartbeat = |round| Packet::Direct {
+            ticket,
+            round,
+            message: Message::Live { tick: 0 },
+        };
+        let mut recovery = Recovery::default();
+        let due = |recovery: &mut Recovery, peer: &NetworkClient, now| {
+            let last = peer.link.as_ref().unwrap().last_seen;
+            recovery.should_reopen(now, SocketState::Open, Some(last), 600)
+        };
+        let mut events = Vec::new();
+        for step in 0..4 {
+            let now = start + KEEPALIVE * step;
+            guest
+                .receive_packet(heartbeat(1), address, now, &mut events)
+                .unwrap();
+            assert!(!due(&mut recovery, &guest, now));
+        }
+        let retry = start + KEEPALIVE * 4;
+        assert!(due(&mut recovery, &guest, retry));
+        recovery.reopened(retry);
+        guest.begin_recovery(retry);
+        assert!(guest.next_input_tick(0, 1).is_none());
+        for step in 1..=8 {
+            assert!(!due(&mut recovery, &guest, retry + KEEPALIVE * step));
+        }
+        assert_eq!(guest.link.as_ref().unwrap().last_seen, start);
+        let resumed = retry + KEEPALIVE * 9;
+        guest
+            .receive_packet(heartbeat(2), address, resumed, &mut events)
+            .unwrap();
+        assert!(guest.next_input_tick(0, 1).is_some());
+        assert_eq!(guest.local_slots(), [1, 2]);
+        assert_eq!(guest.link.as_ref().unwrap().ticket, ticket);
+        for step in 0..4 {
+            assert!(!due(&mut recovery, &guest, resumed + KEEPALIVE * step));
+        }
+        assert!(due(&mut recovery, &guest, resumed + KEEPALIVE * 4));
+    }
+
+    #[test]
+    fn delayed_heartbeats_and_waking_tabs_get_time_to_drain_before_reopening() {
+        use SocketState::*;
+
+        let start = Instant::now();
+        let mut recovery = Recovery::default();
+        for step in 0..=6 {
+            assert!(!recovery.should_reopen(start + KEEPALIVE * step, Open, Some(start), 1400));
+        }
+        let awake = start + KEEPALIVE * 16;
+        assert!(!recovery.should_reopen(awake, Open, Some(start), 1400));
+        assert!(!recovery.should_reopen(awake + KEEPALIVE, Pending, Some(start), 1400));
+        let drained = awake + KEEPALIVE * 2;
+        assert!(!recovery.should_reopen(drained, Open, Some(drained), 1400));
+        assert!(!recovery.should_reopen(drained, Pending, Some(drained), 1400));
+        assert!(recovery.should_reopen(drained, Closed, Some(drained), 1400));
+        recovery.reopened(drained);
+        assert!(!recovery.should_reopen(drained, Closed, Some(drained), 1400));
+        assert!(recovery.should_reopen(drained + KEEPALIVE, Closed, Some(drained), 1400));
     }
 
     #[test]
