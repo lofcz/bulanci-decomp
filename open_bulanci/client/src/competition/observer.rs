@@ -132,6 +132,11 @@ impl Observer {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, font: &Font) {
+        if let Some(scene) = &mut canvas.world {
+            if let Some(point) = self.frame().and_then(|frame| self.director.cutaway(frame)) {
+                scene.focus(point);
+            }
+        }
         if !self.hidden {
             self.dashboard(canvas, font);
         }

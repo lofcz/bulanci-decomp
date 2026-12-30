@@ -144,6 +144,7 @@ struct Rig {
     camera: Camera,
     zoom: f32,
     yaw: f32,
+    anchor: Option<Point>,
     grenade: Option<u32>,
     armed: bool,
 }
@@ -156,6 +157,7 @@ impl Default for Rig {
             camera: Camera::default(),
             zoom: 1.,
             yaw: 0.,
+            anchor: None,
             grenade: None,
             armed: false,
         }
@@ -199,6 +201,7 @@ impl Director {
         self.locked = false;
         self.rig.armed = false;
         self.rig.grenade = None;
+        self.rig.anchor = None;
         self.rig.view = view;
         self.rig.zoom = if view == View::Free {
             self.rig.camera.zoom
@@ -255,8 +258,22 @@ impl Director {
         self.rig.zoom = (self.rig.zoom * 1.2_f32.powf(lines)).clamp(MIN_ZOOM, MAX_ZOOM);
     }
 
+    pub fn cutaway(&self, frame: &Frame) -> Option<Point> {
+        if self.rig.grenade.is_some() {
+            return None;
+        }
+        match self.view() {
+            View::Free => self.rig.anchor,
+            View::Overview => None,
+            View::Follow | View::Macro | View::Auto => {
+                self.subject(frame).filter(|p| p.alive()).map(|p| p.pos)
+            }
+        }
+    }
+
     pub fn relocate(&mut self, point: Point) {
         self.select(View::Free);
+        self.rig.anchor = Some(point);
         self.rig.camera.center = coords(point + EYE);
         self.rig.camera.pitch = Camera::default().pitch;
         self.rig.zoom = self.rig.zoom.max(1.);
@@ -276,6 +293,10 @@ impl Director {
     }
 
     fn shift(&mut self, dx: f32, dy: f32) {
+        if dx == 0. && dy == 0. {
+            return;
+        }
+        self.rig.anchor = None;
         let cam = &mut self.rig.camera;
         let [x, y] = cam.unproject([400. + dx, 300. + dy], cam.center[2]);
         cam.center[0] = x;

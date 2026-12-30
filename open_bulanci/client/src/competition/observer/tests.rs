@@ -794,3 +794,34 @@ fn tactical_controls_change_floor_jump_to_objectives_and_do_not_seek() {
     assert!(o.panel == Panel::None);
     assert!(!o.reviewing());
 }
+
+#[test]
+fn overhead_cutaway_uses_the_selected_deck_or_the_visible_player_until_panning() {
+    let mut frame = match_frame(2);
+    frame.map = bulanci_core::arena::map_id("castle").unwrap();
+    let mut o = Observer::default();
+    o.push(&frame);
+    o.key(Digit3, true);
+    o.update(Duration::ZERO);
+    assert_eq!(o.director.cutaway(&frame), None);
+    for (y, z) in [(183, 0), (227, 64), (270, 128)] {
+        o.key(KeyM, true);
+        o.click(661, y);
+        o.click(282, 293);
+        o.update(Duration::ZERO);
+        let point = o.director.cutaway(&frame).unwrap();
+        assert_eq!(point.z, z);
+        assert!(frame.map().fits(point));
+        let above = point + Point::new(0, 0, 320);
+        assert_eq!(
+            frame.map().clear(point + Point::new(0, 0, 16), above),
+            z == 128
+        );
+    }
+    o.director.pan(16, 0);
+    assert_eq!(o.director.cutaway(&frame), None);
+    o.director.focus(1);
+    assert_eq!(o.director.cutaway(&frame), Some(frame.players[1].pos));
+    frame.players[1].visible = false;
+    assert_eq!(o.director.cutaway(&frame), None);
+}
