@@ -302,6 +302,34 @@ impl Lobby {
 
 fn endpoint(input: &str, port: u16) -> Result<String, String> {
     let address = input.trim();
+    if cfg!(target_arch = "wasm32") && address.contains("://") {
+        return gateway_url(address);
+    }
+    server_address(address, port)
+}
+
+fn gateway_url(address: &str) -> Result<String, String> {
+    let error = "Zadejte adresu brány ve tvaru ws://server nebo wss://server.";
+    let (scheme, rest) = address.split_once("://").ok_or(error)?;
+    if !matches!(scheme, "ws" | "wss")
+        || address.contains('#')
+        || address.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(error.into());
+    }
+    let host = rest.split(['/', '?']).next().unwrap_or_default();
+    if let Some(ip) = host.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        ip.parse::<std::net::Ipv6Addr>().map_err(|_| error)?;
+    } else {
+        if host.parse::<std::net::Ipv6Addr>().is_ok() {
+            return Err(error.into());
+        }
+        server_address(host, if scheme == "ws" { 80 } else { 443 })?;
+    }
+    Ok(address.into())
+}
+
+fn server_address(address: &str, port: u16) -> Result<String, String> {
     if let Ok(ip) = address.parse::<std::net::IpAddr>() {
         return Ok(SocketAddr::new(ip, port).to_string());
     }
@@ -326,4 +354,31 @@ fn endpoint(input: &str, port: u16) -> Result<String, String> {
         return Err("Zadejte název nebo IP adresu počítače a platný port.".into());
     }
     Ok(format!("{host}:{port}"))
+}
+
+#[test]
+fn browser_gateways_preserve_paths_and_explicit_ports() {
+    for url in [
+        "ws://localhost:34569",
+        "wss://games.example/play?room=a-b_2",
+        "wss://[::1]/gateway",
+        "ws://[::1]:34570/test",
+    ] {
+        assert_eq!(gateway_url(url).unwrap(), url);
+        assert_eq!(
+            endpoint(url, BROKER_PORT).is_ok(),
+            cfg!(target_arch = "wasm32")
+        );
+    }
+    for invalid in [
+        "https://host",
+        "ws://",
+        "ws:///?test",
+        "wss://host:0",
+        "wss://host/#bad",
+        "ws://::1",
+        "ws://[host]",
+    ] {
+        assert!(gateway_url(invalid).is_err());
+    }
 }
