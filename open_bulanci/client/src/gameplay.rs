@@ -30,6 +30,8 @@ pub struct Game {
     pub retail: Option<RetailAssets>,
     pub maps: MapLibrary,
     #[cfg(target_arch = "wasm32")]
+    exact_map: Option<u32>,
+    #[cfg(target_arch = "wasm32")]
     pending_action: Option<MenuAction>,
     #[cfg(target_arch = "wasm32")]
     pending_events: Vec<NetworkEvent>,
@@ -78,6 +80,8 @@ impl Game {
         };
         let game = Self {
             retail,
+            #[cfg(target_arch = "wasm32")]
+            exact_map: maps.custom.or_else(|| options.level_id()),
             maps,
             #[cfg(target_arch = "wasm32")]
             pending_action: None,
@@ -630,8 +634,23 @@ impl ClientApp {
 
     pub fn poll_network(&mut self) -> Result<()> {
         #[cfg(target_arch = "wasm32")]
-        if let Some((old, level)) = self.game.maps.take_change() {
-            self.menus.replace_map(old, level);
+        if !self.direct
+            && self
+                .game
+                .pending_action
+                .as_ref()
+                .is_some_and(|action| !self.menus.action_still_selected(action))
+        {
+            self.game.pending_action = None;
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(change) = self.game.maps.take_change() {
+            let pending = if self.direct && self.game.exact_map == Some(change.old) {
+                None
+            } else {
+                self.game.pending_action.as_mut()
+            };
+            self.menus.replace_map(change, pending);
         }
         self.poll_room()?;
         #[cfg(target_arch = "wasm32")]

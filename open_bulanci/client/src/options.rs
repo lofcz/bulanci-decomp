@@ -191,6 +191,14 @@ impl Options {
         self.host.is_some() || self.join.is_some()
     }
 
+    pub(crate) fn level_id(&self) -> Option<u32> {
+        let name = self.level.as_deref()?;
+        match name.strip_prefix("0x").or_else(|| name.strip_prefix("0X")) {
+            Some(hex) => u32::from_str_radix(hex, 16).ok(),
+            None => name.parse().ok(),
+        }
+    }
+
     pub fn map_path(&self) -> Option<PathBuf> {
         let path = PathBuf::from(self.level.as_ref()?);
         if !path.extension()?.eq_ignore_ascii_case("eap") {
@@ -228,10 +236,7 @@ impl Options {
                 .map_or(settings.level, |level| level.key),
             (_, Some(name)) => {
                 let title = name.to_lowercase();
-                let id = match title.strip_prefix("0x") {
-                    Some(hex) => u32::from_str_radix(hex, 16).ok(),
-                    None => title.parse().ok(),
-                };
+                let id = self.level_id();
                 if let Some(key) = id
                     .and_then(|n| n.checked_sub(1))
                     .and_then(|i| STOCK_LEVELS.get(i as usize))

@@ -11,7 +11,6 @@ use anyhow::{ensure, Result};
 use bulanci_core::eap::Archive;
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime, LevelSource, STOCK_LEVELS};
 use bulanci_core::lockstep::MatchConfig;
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::BTreeMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
@@ -44,6 +43,70 @@ pub struct MapLibrary {
     #[cfg(target_arch = "wasm32")]
     browser: browser::Maps,
     pub custom: Option<u32>,
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) struct MapChange {
+    pub old: u32,
+    pub retained: bool,
+    pub replacement: Option<LevelDescriptor>,
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+fn register_file<F>(
+    files: &mut BTreeMap<u32, Vec<F>>,
+    catalog: &mut Vec<LevelDescriptor>,
+    level: &LevelDescriptor,
+    file: F,
+    explicit: bool,
+) {
+    let candidates = files.entry(level.key).or_default();
+    if candidates.is_empty() {
+        catalog.push(level.clone());
+    } else if let Some(existing) = catalog.iter_mut().find(|map| map.key == level.key) {
+        if existing != level {
+            if !explicit {
+                return;
+            }
+            existing.clone_from(level);
+            candidates.clear();
+        }
+    }
+    if explicit {
+        candidates.insert(0, file);
+    } else {
+        candidates.push(file);
+    }
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+fn reassign_file<F>(
+    files: &mut BTreeMap<u32, Vec<F>>,
+    old: u32,
+    replacement: Option<LevelDescriptor>,
+) -> Option<(MapChange, Option<u32>)> {
+    let candidates = files.get_mut(&old)?;
+    let file = candidates.remove(0);
+    let retained = !candidates.is_empty();
+    if !retained {
+        files.remove(&old);
+    }
+    let loaded = replacement.as_ref().and_then(|map| {
+        if let std::collections::btree_map::Entry::Vacant(slot) = files.entry(map.key) {
+            slot.insert(vec![file]);
+            Some(map.key)
+        } else {
+            None
+        }
+    });
+    Some((
+        MapChange {
+            old,
+            retained,
+            replacement,
+        },
+        loaded,
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -82,16 +145,13 @@ impl MapLibrary {
             if explicit {
                 maps.custom = Some(level.key);
             }
-            match maps.browser.files.entry(level.key) {
-                std::collections::btree_map::Entry::Vacant(slot) => {
-                    slot.insert(file.clone());
-                    catalog.push(level.clone());
-                }
-                std::collections::btree_map::Entry::Occupied(mut slot) if explicit => {
-                    slot.insert(file.clone());
-                }
-                _ => {}
-            }
+            register_file(
+                &mut maps.browser.files,
+                &mut catalog,
+                level,
+                file.clone(),
+                explicit,
+            );
         }
         #[cfg(not(target_arch = "wasm32"))]
         maps.scan(options, game, &mut catalog)?;
@@ -179,7 +239,7 @@ impl MapLibrary {
     }
 
     #[cfg(target_arch = "wasm32")]
-    pub(crate) fn take_change(&mut self) -> Option<(u32, Option<LevelDescriptor>)> {
+    pub(crate) fn take_change(&mut self) -> Option<MapChange> {
         self.browser.take_change()
     }
 
@@ -214,5 +274,58 @@ impl MapLibrary {
             "installed map version differs"
         );
         Ok(pack)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map(key: u32, title: &str) -> LevelDescriptor {
+        LevelDescriptor {
+            key,
+            guid: title.into(),
+            version: 1,
+            title: title.into(),
+        }
+    }
+
+    #[test]
+    fn changed_duplicate_preserves_the_original_and_never_reuses_another_files_bytes() {
+        let mut files = BTreeMap::new();
+        let mut catalog = Vec::new();
+        let original = map(1, "Original");
+        let occupied = map(2, "Occupied");
+        register_file(&mut files, &mut catalog, &original, "changed", false);
+        register_file(&mut files, &mut catalog, &original, "backup", false);
+        register_file(&mut files, &mut catalog, &occupied, "existing", false);
+        assert_eq!(catalog.len(), 2);
+        let (change, loaded) = reassign_file(&mut files, 1, Some(occupied)).unwrap();
+        assert!(change.retained);
+        assert_eq!(loaded, None);
+        assert_eq!(files[&1], ["backup"]);
+        assert_eq!(files[&2], ["existing"]);
+        let (change, loaded) = reassign_file(&mut files, 1, Some(map(3, "New"))).unwrap();
+        assert!(!change.retained);
+        assert_eq!(loaded, Some(3));
+        assert!(!files.contains_key(&1));
+        assert_eq!(files[&3], ["backup"]);
+    }
+
+    #[test]
+    fn explicit_map_owns_both_the_file_and_descriptor_after_a_key_collision() {
+        let mut files = BTreeMap::new();
+        let mut catalog = Vec::new();
+        let first = map(1, "First");
+        let selected = map(1, "Selected");
+        register_file(&mut files, &mut catalog, &first, "first", false);
+        register_file(&mut files, &mut catalog, &selected, "selected", true);
+        register_file(&mut files, &mut catalog, &first, "third", false);
+        assert_eq!(catalog, [selected]);
+        assert_eq!(files[&1], ["selected"]);
+        let (change, loaded) = reassign_file(&mut files, 1, None).unwrap();
+        assert!(!change.retained);
+        assert_eq!(loaded, None);
+        assert!(files.is_empty());
     }
 }

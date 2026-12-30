@@ -1,6 +1,7 @@
+use super::{reassign_file, MapChange};
 use crate::arena::RetailAssets;
 use anyhow::{bail, Context, Result};
-use bulanci_core::levels::LevelDescriptor;
+use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use js_sys::Uint8Array;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -31,12 +32,12 @@ fn update_index(file: &File, level: Option<&LevelDescriptor>) {
 
 #[derive(Default)]
 pub(super) struct Maps {
-    pub files: BTreeMap<u32, File>,
+    pub files: BTreeMap<u32, Vec<File>>,
     current: Rc<RefCell<CurrentMap>>,
 }
 
 impl Maps {
-    pub fn take_change(&mut self) -> Option<(u32, Option<LevelDescriptor>)> {
+    pub fn take_change(&mut self) -> Option<MapChange> {
         let mut current = self.current.borrow_mut();
         if !matches!(*current, CurrentMap::Changed(..)) {
             return None;
@@ -44,18 +45,22 @@ impl Maps {
         let CurrentMap::Changed(old, level, bytes) = std::mem::take(&mut *current) else {
             unreachable!()
         };
-        let file = self.files.remove(&old)?;
-        if let Some(new) = &level {
-            self.files.entry(new.key).or_insert(file);
-            *current = CurrentMap::Loaded(new.key, Ok(bytes));
+        let (change, loaded) = reassign_file(&mut self.files, old, level)?;
+        if let Some(key) = loaded {
+            *current = CurrentMap::Loaded(key, Ok(bytes));
         }
-        Some((old, level))
+        Some(change)
     }
 
     pub fn ready(&self, key: u32) -> Result<bool> {
-        let Some(file) = self.files.get(&key) else {
+        if STOCK_LEVELS.contains(&key) {
             return Ok(true);
-        };
+        }
+        let file = self
+            .files
+            .get(&key)
+            .and_then(|files| files.first())
+            .with_context(|| format!("Community map {key:08x} is missing or changed"))?;
         let mut current = self.current.borrow_mut();
         match &*current {
             CurrentMap::Reading | CurrentMap::Changed(..) => return Ok(false),
@@ -92,6 +97,7 @@ impl Maps {
         let file = self
             .files
             .get(&key)
+            .and_then(|files| files.first())
             .context("Select the community map with the game files")?;
         match &*self.current.borrow() {
             CurrentMap::Loaded(id, Ok(bytes)) if *id == key => {

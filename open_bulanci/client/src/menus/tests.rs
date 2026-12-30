@@ -848,7 +848,135 @@ fn disappearing_lan_scrollbar_releases_capture_without_joining() {
 }
 
 #[test]
+fn pending_local_and_hosted_launch_follow_an_updated_map_but_join_and_replay_stay_exact() {
+    let levels = community_catalog(3);
+    let revision = LevelDescriptor {
+        key: 10,
+        version: 2,
+        title: "Lepší aréna".into(),
+        ..levels[0].clone()
+    };
+    let change = || crate::library::MapChange {
+        old: 1,
+        retained: true,
+        replacement: Some(revision.clone()),
+    };
+    for (route, host) in [
+        ("setup/create/1/1/lan", false),
+        ("setup/create/2/1/lan", true),
+    ] {
+        let mut settings = Settings::default();
+        settings.room = "ROOM".into();
+        settings.select_level(&levels[0]);
+        let mut menu = Menus::new(settings, levels.clone());
+        assert!(menu.open(route));
+        let mut start = menu.start().unwrap();
+        assert_eq!(matches!(start, MenuAction::Host(_)), host);
+        assert!(menu.action_still_selected(&start));
+        menu.replace_map(change(), Some(&mut start));
+        assert!(menu.action_still_selected(&start));
+        let (MenuAction::StartLocal(setup) | MenuAction::Host(setup)) = start else {
+            panic!()
+        };
+        assert_eq!(setup.level, 10);
+        assert!(menu.installed_maps().any(|key| key == 1));
+        let mut join = setup;
+        join.level = 1;
+        for mut action in [
+            MenuAction::Join(join),
+            MenuAction::Replay,
+            MenuAction::StartRoom {
+                map_key: 1,
+                revision: 3,
+            },
+        ] {
+            let mut menu = Menus::new(Settings::default(), levels.clone());
+            menu.replace_map(change(), Some(&mut action));
+            match action {
+                MenuAction::Join(setup) => assert_eq!(setup.level, 1),
+                MenuAction::Replay
+                | MenuAction::StartRoom {
+                    map_key: 1,
+                    revision: 3,
+                } => {}
+                _ => panic!(),
+            }
+        }
+    }
+}
+
+#[test]
+fn unrelated_map_downgrade_and_key_collision_cannot_redirect_a_pending_start() {
+    let levels = community_catalog(3);
+    for replacement in [
+        None,
+        Some(levels[1].clone()),
+        Some(LevelDescriptor {
+            key: 4,
+            version: 0,
+            ..levels[0].clone()
+        }),
+        Some(LevelDescriptor {
+            key: 2,
+            version: 2,
+            ..levels[0].clone()
+        }),
+    ] {
+        let mut menu = Menus::new(Settings::default(), levels.clone());
+        assert!(menu.open("setup/create/1/1/lan"));
+        let mut start = menu.start().unwrap();
+        let change = crate::library::MapChange {
+            old: 1,
+            retained: false,
+            replacement,
+        };
+        menu.replace_map(change, Some(&mut start));
+        let MenuAction::StartLocal(setup) = start else {
+            panic!()
+        };
+        assert_eq!(setup.level, 1);
+        assert!(!menu.installed_maps().any(|key| key == 1));
+        assert_eq!(
+            menu.levels.iter().find(|map| map.key == 2),
+            Some(&levels[1])
+        );
+    }
+}
+
+#[test]
+fn delayed_preview_cannot_move_a_new_selection_or_restart_a_cancelled_launch() {
+    let levels = community_catalog(3);
+    let mut menu = Menus::new(Settings::default(), levels.clone());
+    assert!(menu.open("setup/create/1/1/lan"));
+    let start = menu.start().unwrap();
+    menu.select_level(1);
+    assert!(!menu.action_still_selected(&start));
+    let revision = LevelDescriptor {
+        key: 4,
+        version: 2,
+        ..levels[0].clone()
+    };
+    let change = crate::library::MapChange {
+        old: 1,
+        retained: false,
+        replacement: Some(revision),
+    };
+    menu.replace_map(change, None);
+    assert_eq!(menu.requested_preview(), Some(2));
+    let start = menu.start().unwrap();
+    assert!(menu.action_still_selected(&start));
+    menu.close();
+    assert!(!menu.action_still_selected(&start));
+    assert!(!menu.action_still_selected(&MenuAction::Replay));
+}
+
+#[test]
 fn changed_map_replaces_the_selected_preview_and_search_entry_once() {
+    let change = |old, replacement| crate::library::MapChange {
+        old,
+        retained: false,
+        replacement,
+    };
     let levels = community_catalog(760);
     let other = levels[6].clone();
     let mut settings = Settings::default();
@@ -862,7 +990,7 @@ fn changed_map_replaces_the_selected_preview_and_search_entry_once() {
     let mut menu = Menus::new(settings, levels);
     menu.open("setup/create/1/1/lan");
     menu.set_level_preview(760, None);
-    menu.replace_map(760, Some(updated));
+    menu.replace_map(change(760, Some(updated)), None);
     assert_eq!(menu.settings.level, 761);
     assert_eq!(menu.requested_preview(), Some(761));
     assert!(!menu.unavailable_images.contains(&760));
@@ -871,10 +999,10 @@ fn changed_map_replaces_the_selected_preview_and_search_entry_once() {
     assert_eq!(menu.visible_levels.len(), 1);
     assert_eq!(menu.levels[menu.visible_levels[0]].key, 761);
     menu.search.clear();
-    menu.replace_map(761, Some(other));
+    menu.replace_map(change(761, Some(other)), None);
     assert_eq!(menu.requested_preview(), Some(7));
     assert_eq!(menu.visible_levels.len(), 759);
-    menu.replace_map(7, None);
+    menu.replace_map(change(7, None), None);
     assert_eq!(menu.visible_levels.len(), 758);
     assert!(menu
         .installed_maps()

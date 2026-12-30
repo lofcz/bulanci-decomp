@@ -395,17 +395,60 @@ impl Menus {
     }
 
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn replace_map(&mut self, old: u32, replacement: Option<LevelDescriptor>) {
+    pub(crate) fn action_still_selected(&self, action: &MenuAction) -> bool {
+        match action {
+            MenuAction::StartLocal(setup) | MenuAction::Host(setup) => {
+                matches!(self.page(), Some(Page::Lobby(_))) && self.lobby_round.level == setup.level
+            }
+            MenuAction::Replay => matches!(
+                self.page(),
+                Some(Page::Replay | Page::Scores | Page::Lobby(_))
+            ),
+            _ => true,
+        }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn replace_map(
+        &mut self,
+        change: crate::library::MapChange,
+        pending: Option<&mut MenuAction>,
+    ) {
+        let crate::library::MapChange {
+            old,
+            retained,
+            replacement,
+        } = change;
         let Some(index) = self.levels.iter().position(|level| level.key == old) else {
             return;
         };
-        let previous = self.levels.remove(index);
-        self.search_titles.remove(index);
-        self.previews.remove(index);
-        self.map_images.retain(|(key, _)| *key != old);
-        self.unavailable_images.remove(&old);
-        if let Some(level) = replacement {
-            if self.lobby_round.level == old && self.room.is_none() {
+        let previous = if retained {
+            self.levels[index].clone()
+        } else {
+            self.search_titles.remove(index);
+            self.previews.remove(index);
+            self.map_images.retain(|(key, _)| *key != old);
+            self.unavailable_images.remove(&old);
+            self.levels.remove(index)
+        };
+        let room_level = self.room.as_ref().map(|_| self.lobby_round.level);
+        if let Some(level) = replacement.filter(|new| {
+            !self
+                .levels
+                .iter()
+                .any(|entry| entry.key == new.key && entry != new)
+        }) {
+            let update = !previous.guid.is_empty()
+                && previous.guid == level.guid
+                && previous.version <= level.version;
+            if update {
+                if let Some(MenuAction::StartLocal(setup) | MenuAction::Host(setup)) = pending {
+                    if setup.level == old {
+                        setup.level = level.key;
+                    }
+                }
+            }
+            if self.lobby_round.level == old && self.room.is_none() && (!retained || update) {
                 self.lobby_round.level = level.key;
             }
             if !self.levels.iter().any(|entry| entry.key == level.key) {
@@ -424,6 +467,9 @@ impl Menus {
             }
         }
         self.filter_levels();
+        if let Some(key) = room_level {
+            self.lobby_round.level = key;
+        }
     }
 
     pub fn requested_preview(&self) -> Option<u32> {
