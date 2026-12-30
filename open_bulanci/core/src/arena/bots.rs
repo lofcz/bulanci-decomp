@@ -53,6 +53,7 @@ struct Mind {
     path: VecDeque<Point>,
     destination: Option<Point>,
     target: Option<Contact>,
+    noise: Option<super::net::Sound>,
     last_known: Option<(Point, u32)>,
     trigger_at: u32,
     burst: u8,
@@ -363,8 +364,11 @@ impl Mind {
                 cmd.aim = t.pos + EYES;
             }
         }
-        if frame.mode == Mode::Competitive && target.is_none() {
-            self.guard_charge(frame, actor, style, &mut cmd);
+        if target.is_none() {
+            self.listen(frame, actor, style, &mut cmd);
+            if frame.mode == Mode::Competitive {
+                self.guard_charge(frame, actor, style, &mut cmd);
+            }
         }
         if frame.mode.team_play() {
             utility::avoid(frame, actor, style, &mut cmd);

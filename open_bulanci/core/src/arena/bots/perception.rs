@@ -1,4 +1,9 @@
 use super::super::combat::view_range;
+use super::super::{
+    net::{Sound, SoundKind},
+    steps::Step,
+    Event,
+};
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -47,7 +52,80 @@ fn perceivable(frame: &Frame, actor: &Actor, opponent: &Actor) -> bool {
         && visible(frame, aim_at(actor), aim_at(opponent))
 }
 
+fn cue(frame: &Frame, actor: &Actor, event: Event) -> Option<Sound> {
+    let (id, kind, source, range) = match event {
+        Event::Step { player, step } => (
+            player,
+            SoundKind::Step,
+            Step::origin(frame.player(player)?),
+            step.range(),
+        ),
+        Event::Dash { player } => (
+            player,
+            SoundKind::Dash,
+            aim_at(frame.player(player)?),
+            SoundKind::Dash.range(),
+        ),
+        Event::Shot {
+            player,
+            from,
+            weapon,
+            ..
+        } => {
+            let kind = SoundKind::Shot(weapon);
+            (player, kind, from, kind.range())
+        }
+        _ => return None,
+    };
+    if actor.allied(frame.player(id)?) {
+        return None;
+    }
+    let eye = aim_at(actor);
+    let path = frame.map().acoustics(eye, source, range)?;
+    let cue = Sound::from_path(frame.tick, kind, source - eye, path);
+    (cue.bearing != Sound::CENTER).then_some(cue)
+}
+
 impl Mind {
+    pub(super) fn listen(&mut self, frame: &Frame, actor: &Actor, style: Style, cmd: &mut Command) {
+        if self.target.is_some()
+            || actor.flash_until > frame.tick
+            || self
+                .last_known
+                .is_some_and(|(_, seen)| frame.tick - seen < HZ)
+        {
+            self.noise = None;
+            return;
+        }
+        if self.noise.is_none_or(|cue| frame.tick >= cue.tick + HZ) {
+            self.noise = frame
+                .events
+                .iter()
+                .filter_map(|&event| cue(frame, actor, event))
+                .filter(|cue| {
+                    style.roll(cue.tick.wrapping_add(u32::from(cue.bearing)), 100)
+                        < style.skill / 2 + u32::from(cue.strength) / 3
+                })
+                .max_by_key(|cue| (cue.strength, cue.bearing));
+        }
+        let Some(cue) = self.noise else { return };
+        let delay = HZ / 6 + (100 - style.skill) / 6;
+        if frame.tick < cue.tick + delay {
+            return;
+        }
+        let (x, y) = tactics::DIRECTIONS[usize::from(cue.bearing)];
+        cmd.aim = aim_at(actor) + Point::new(x * 20, y * 20, 0);
+        if frame.mode == Mode::Competitive
+            && !tactics::urgent(frame, actor)
+            && !frame.objectives.bomb.planted()
+            && style.aggression < 60
+            && frame.phase_end > frame.tick + 15 * HZ
+        {
+            cmd.dash = false;
+            cmd.walk = true;
+        }
+    }
+
     fn scan(&self, frame: &Frame, actor: &Actor, style: Style) -> Option<Contact> {
         let alert = self.alert_until > frame.tick;
         let mut nearest = None;

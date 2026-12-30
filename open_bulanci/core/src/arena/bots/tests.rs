@@ -595,3 +595,55 @@ fn smoke_coverage_draws_fire_at_the_charge_without_tracking_the_defuser() {
         assert!(!command.fire);
     }
 }
+
+#[test]
+fn listening_reacts_to_direction_after_a_delay_and_never_aims_at_hidden_coordinates() {
+    use super::super::steps::{Step, Surface};
+    let mut frame = encounter();
+    frame.mode = Mode::Competitive;
+    frame.phase_end = HZ * 40;
+    frame.players[0].pos.x = 370;
+    frame.players[1].visible = false;
+    frame.events.push(Event::Step {
+        player: 1,
+        step: Step {
+            surface: Surface::Stone,
+            right: false,
+            light: false,
+        },
+    });
+    let listen = |mut world: Frame| {
+        let style = Style {
+            seed: 1,
+            skill: 100,
+            aggression: 10,
+        };
+        let mut mind = Mind::default();
+        let mut commands = Vec::new();
+        for tick in 0..=HZ {
+            world.tick = tick;
+            let mut cmd = Command::default();
+            mind.listen(&world, &world.players[0], style, &mut cmd);
+            assert!(!cmd.fire && mind.target.is_none() && mind.last_known.is_none());
+            commands.push(cmd);
+            world.events.clear();
+        }
+        commands
+    };
+    frame.players[1].pos.x = 240;
+    let first = listen(frame.clone());
+    frame.players[1].pos = Point::new(225, 59, 0);
+    assert_eq!(first, listen(frame.clone()));
+    assert_eq!(first[0], Command::default());
+    let turn = first[HZ as usize / 2];
+    assert!(turn.walk && turn.aim.x < frame.players[0].pos.x);
+    assert_eq!(turn.aim.y, frame.players[0].pos.y);
+    assert_eq!(first[HZ as usize], Command::default());
+    frame.players[1].pos.x = 900;
+    assert!(listen(frame.clone())
+        .iter()
+        .all(|c| *c == Command::default()));
+    frame.players[1].pos.x = 240;
+    frame.players[1].team = frame.players[0].team;
+    assert!(listen(frame).iter().all(|c| *c == Command::default()));
+}
