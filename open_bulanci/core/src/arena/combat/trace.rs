@@ -24,8 +24,8 @@ struct Segment {
 }
 
 impl Segment {
-    fn new(frame: &Frame, from: Point, to: Point) -> Self {
-        let hit = frame.map().trace(from, to).map(|surface| Hit {
+    fn new<const HULL: i32>(frame: &Frame, from: Point, to: Point) -> Self {
+        let hit = frame.map().trace_box::<HULL>(from, to).map(|surface| Hit {
             pos: surface.pos,
             normal: surface.normal,
             target: Target::Wall,
@@ -38,7 +38,13 @@ impl Segment {
         }
     }
 
-    fn intersect(&mut self, center: Point, radius: i32, half_height: i32, target: Target) {
+    fn intersect<const HULL: i32>(
+        &mut self,
+        center: Point,
+        radius: i32,
+        half_height: i32,
+        target: Target,
+    ) {
         let rel = self.from - center;
         let mut enter = -1;
         let mut exit = SCALE;
@@ -48,6 +54,7 @@ impl Segment {
             (rel.y, self.change.y, radius, Point::new(0, 1, 0)),
             (rel.z, self.change.z, half_height, Point::new(0, 0, 1)),
         ] {
+            let extent = extent + HULL;
             if movement == 0 {
                 if origin.abs() > extent {
                     return;
@@ -66,6 +73,9 @@ impl Segment {
             if enter > exit || enter >= self.fraction || exit < 0 {
                 return;
             }
+        }
+        if HULL > 0 && enter < 0 {
+            return;
         }
         let fraction = enter.max(0);
         if fraction < self.fraction {
@@ -88,7 +98,18 @@ impl Combat {
         to: Point,
         rewind: u8,
     ) -> Option<Hit> {
-        let mut segment = Segment::new(frame, from, to);
+        self.trace::<0>(frame, owner, from, to, rewind)
+    }
+
+    pub(super) fn trace<const HULL: i32>(
+        &self,
+        frame: &Frame,
+        owner: u8,
+        from: Point,
+        to: Point,
+        rewind: u8,
+    ) -> Option<Hit> {
+        let mut segment = Segment::new::<HULL>(frame, from, to);
         let end = segment.from + segment.change;
         let current = self.history.back().unwrap();
         let age = usize::from(rewind.min(MAX_REWIND)).min(self.history.len() - 1);
@@ -116,12 +137,12 @@ impl Combat {
                 continue;
             };
             let center = feet + Point::new(0, 0, HEIGHT / 2);
-            segment.intersect(center, RADIUS, HEIGHT / 2, Target::Player(i));
+            segment.intersect::<HULL>(center, RADIUS, HEIGHT / 2, Target::Player(i));
         }
         let lamps = self.lamps.along(from, end) & !frame.broken_lights;
         for i in indices(lamps.into()) {
             let light = frame.map().lights[i].pos;
-            segment.intersect(light, LIGHT_RADIUS, LIGHT_RADIUS, Target::Light(i));
+            segment.intersect::<HULL>(light, LIGHT_RADIUS, LIGHT_RADIUS, Target::Light(i));
         }
         segment.hit
     }

@@ -86,11 +86,12 @@ impl Solid {
         (origin, normal)
     }
 
-    fn intersect(&self, ray: Ray, closest: Fraction) -> Option<(Fraction, Point)> {
+    fn intersect<const HULL: i32>(&self, ray: Ray, closest: Fraction) -> Option<(Fraction, Point)> {
         let a = ray.from;
         let b = ray.to;
-        let lo = self.min;
-        let hi = self.max;
+        let extent = Point::new(HULL, HULL, HULL);
+        let lo = self.min - extent;
+        let hi = self.max + extent;
         let mut clip = Clip {
             enter: Fraction::ZERO,
             leave: closest,
@@ -104,11 +105,19 @@ impl Solid {
         {
             return None;
         }
+        if HULL > 0
+            && self.ramp != Ramp::Flat
+            && !clip.trim(a.z - hi.z, b.z - hi.z, Point::new(0, 0, 1))
+        {
+            return None;
+        }
         let (origin, normal) = self.top_plane();
+        let support = HULL * (normal.x.abs() + normal.y.abs() + normal.z);
         let distance = |pos: Point| {
             (pos.x - origin.x) * normal.x
                 + (pos.y - origin.y) * normal.y
                 + (pos.z - origin.z) * normal.z
+                - support
         };
         if !clip.trim(distance(a), distance(b), normal) {
             return None;
@@ -188,14 +197,23 @@ impl Map {
     }
 
     pub fn clear(&self, from: Point, to: Point) -> bool {
-        self.cast::<true>(Ray { from, to }).is_none()
+        self.cast::<true, 0>(Ray { from, to }).is_none()
     }
 
     pub fn trace(&self, from: Point, to: Point) -> Option<Hit> {
-        self.cast::<false>(Ray { from, to })
+        self.trace_box::<0>(from, to)
     }
 
-    fn cast<const ANY: bool>(&self, ray: Ray) -> Option<Hit> {
+    pub(in crate::arena) fn trace_box<const HULL: i32>(
+        &self,
+        from: Point,
+        to: Point,
+    ) -> Option<Hit> {
+        const { assert!(HULL >= 0 && HULL <= NAV_INSET) }
+        self.cast::<false, HULL>(Ray { from, to })
+    }
+
+    fn cast<const ANY: bool, const HULL: i32>(&self, ray: Ray) -> Option<Hit> {
         let a = ray.from;
         let b = ray.to;
         let mut nearest = Fraction::NEVER;
@@ -207,6 +225,8 @@ impl Map {
             (self.height - a.y, self.height - b.y, Point::new(0, -1, 0)),
             (a.z, b.z, Point::new(0, 0, 1)),
         ] {
+            let start = start - HULL;
+            let end = end - HULL;
             if start < 0 {
                 return Some(Hit {
                     pos: a,
@@ -226,7 +246,7 @@ impl Map {
         loop {
             let index = col.index + row.index * (self.width / SECTOR);
             for &id in &self.sectors[index as usize].solids {
-                let Some((t, n)) = self.solids[id as usize].intersect(ray, nearest) else {
+                let Some((t, n)) = self.solids[id as usize].intersect::<HULL>(ray, nearest) else {
                     continue;
                 };
                 if t.before(nearest) {

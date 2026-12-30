@@ -1,3 +1,4 @@
+use super::ordnance::GRENADE_RADIUS;
 use super::{
     through_smoke, view_range, Actor, Frame, Map, Point, Smoke, HEIGHT, LIGHT_RADIUS, RADIUS,
 };
@@ -8,7 +9,10 @@ const BUCKETS: usize = 512;
 const TELEPORT_LIMIT: i32 = 64;
 
 #[derive(Clone, Debug)]
-pub(super) struct Partition<T>(Box<[T]>);
+pub(super) struct Partition<T> {
+    buckets: Box<[T]>,
+    top: i32,
+}
 
 fn voxel(p: Point) -> [i32; 3] {
     [p.x, p.y, p.z].map(|v| v.div_euclid(VOXEL))
@@ -32,21 +36,31 @@ fn cells(min: Point, max: Point, mut visit: impl FnMut(usize)) {
 
 impl<T: Copy + Default> Default for Partition<T> {
     fn default() -> Self {
-        Self(vec![T::default(); BUCKETS].into_boxed_slice())
+        Self {
+            buckets: vec![T::default(); BUCKETS].into_boxed_slice(),
+            top: 0,
+        }
     }
 }
 
 impl<T: Copy + Default + BitOrAssign> Partition<T> {
     fn insert(&mut self, bit: T, pos: Point, radius: i32, height: i32) {
-        let min = Point::new(pos.x - radius, pos.y - radius, pos.z - 1);
+        let radius = radius + GRENADE_RADIUS;
+        let height = height + GRENADE_RADIUS;
+        let min = Point::new(
+            pos.x - radius,
+            pos.y - radius,
+            (pos.z - GRENADE_RADIUS).max(0),
+        );
         let max = Point::new(pos.x + radius, pos.y + radius, pos.z + height);
-        cells(min, max, |i| self.0[i] |= bit);
+        self.top = self.top.max(max.z);
+        cells(min, max, |i| self.buckets[i] |= bit);
     }
 
     pub fn along(&self, from: Point, to: Point) -> T {
         let mut cell = voxel(from);
         let end = voxel(to);
-        let mut bits = self.0[hash(cell)];
+        let mut bits = self.buckets[hash(cell)];
         if cell == end {
             return bits;
         }
@@ -69,7 +83,7 @@ impl<T: Copy + Default + BitOrAssign> Partition<T> {
             let axis = first.unwrap();
             cell[axis] += change[axis].signum();
             edges[axis] += VOXEL;
-            bits |= self.0[hash(cell)];
+            bits |= self.buckets[hash(cell)];
         }
         bits
     }
@@ -77,30 +91,76 @@ impl<T: Copy + Default + BitOrAssign> Partition<T> {
 
 impl Partition<u128> {
     pub fn fill(&mut self, actors: &[Actor]) {
-        self.0.fill(0);
+        self.buckets.fill(0);
+        self.top = 0;
         for actor in actors.iter().filter(|a| a.alive()) {
-            self.insert(1 << actor.id, actor.pos, RADIUS + 1, HEIGHT + 1);
+            self.insert(1 << actor.id, actor.pos, RADIUS, HEIGHT);
         }
     }
 
     pub fn nearby(&self, pos: Point, radius: i32) -> u128 {
         let mut bits = 0;
-        let min = Point::new(pos.x - radius, pos.y - radius, pos.z - radius);
-        let max = Point::new(pos.x + radius, pos.y + radius, pos.z + radius);
-        cells(min, max, |i| bits |= self.0[i]);
+        let min = Point::new(pos.x - radius, pos.y - radius, (pos.z - radius).max(0));
+        let max = Point::new(
+            pos.x + radius,
+            pos.y + radius,
+            (pos.z + radius).min(self.top),
+        );
+        cells(min, max, |i| bits |= self.buckets[i]);
         bits
     }
 }
 
 impl Partition<u64> {
     pub fn lamps(&mut self, map: &Map) {
-        self.0.fill(0);
+        self.buckets.fill(0);
+        self.top = 0;
         for (i, light) in map.lights.iter().enumerate() {
             let mut pos = light.pos;
             pos.z -= LIGHT_RADIUS;
-            self.insert(1 << i, pos, LIGHT_RADIUS + 1, 2 * LIGHT_RADIUS + 1);
+            self.insert(1 << i, pos, LIGHT_RADIUS, 2 * LIGHT_RADIUS);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn royale_blast_queries_only_visit_occupied_height_bands_without_dropping_targets() {
+    use super::{aim_at, FLASH_RADIUS};
+    use crate::arena::{map_id, MAX_PLAYERS};
+
+    let map = Map::get(map_id("grove").unwrap());
+    let mut actors = Vec::new();
+    for (i, &pos) in map.drops.iter().take(MAX_PLAYERS).enumerate() {
+        let mut actor = Actor {
+            connected: true,
+            id: i as u8,
+            ..Actor::default()
+        };
+        actor.spawn(pos, 0);
+        actors.push(actor);
+    }
+    let mut grid = Partition::default();
+    grid.fill(&actors);
+    let mut candidates = 0;
+    for player in &actors {
+        let origin = aim_at(player);
+        let nearby = grid.nearby(origin, FLASH_RADIUS);
+        for target in &actors {
+            if origin.distance_squared(aim_at(target)) <= i64::from(FLASH_RADIUS).pow(2) {
+                assert_ne!(nearby & (1 << target.id), 0);
+            }
+        }
+        candidates += nearby.count_ones() as usize;
+    }
+    assert!(candidates < actors.len().pow(2) / 2);
+    let mut high = actors[0].pos;
+    high.z += 2 * VOXEL;
+    actors[0].pos = high;
+    grid.fill(&actors);
+    assert_ne!(grid.nearby(high, 0) & 1, 0);
+    grid.fill(&actors[1..]);
+    assert_eq!(grid.nearby(high, 0), 0);
 }
 
 #[derive(Debug, Clone, Copy, Default)]

@@ -1,5 +1,9 @@
 use super::*;
-use crate::arena::{combat::Combat, map::Ramp, map_id, Phase, SOLO};
+use crate::arena::{
+    combat::{aim_at, ordnance::GRENADE_RADIUS, predict_throw, Combat},
+    map::Ramp,
+    map_id, Phase, Projectile, HZ, SOLO,
+};
 
 fn castle(starts: &[Point]) -> Frame {
     let mut frame = Frame {
@@ -46,6 +50,38 @@ fn step(combat: &mut Combat, frame: &mut Frame, command: Command) -> Point {
         );
     }
     actor.pos
+}
+
+#[test]
+fn air_strafing_and_short_aim_vectors_cannot_exceed_speed_limits() {
+    let start = Point::new(260, 1232, 0);
+    for speed in [WALK_SPEED, SNIPER_SPEED, RUN_SPEED] {
+        let mut frame = castle(&[start + Point::new(0, 0, HEIGHT)]);
+        let top = speed * SUBPIXEL;
+        frame.players[0].velocity = Point::new(top, 2, 0);
+        let strafe = Command {
+            mx: 1,
+            weapon: (speed == SNIPER_SPEED).then_some(Weapon::Sniper),
+            walk: speed == WALK_SPEED,
+            ..Command::default()
+        };
+        step(&mut Combat::default(), &mut frame, strafe);
+        let velocity = frame.players[0].velocity;
+        let horizontal = velocity.x.pow(2) + velocity.y.pow(2);
+        assert!(horizontal <= top.pow(2));
+        assert!(horizontal >= (top - 2).pow(2));
+    }
+
+    let mut frame = castle(&[start]);
+    let dash = Command {
+        aim: start + Point::new(2, 1, HEIGHT / 2),
+        dash: true,
+        ..Command::default()
+    };
+    step(&mut Combat::default(), &mut frame, dash);
+    let velocity = frame.players[0].velocity;
+    assert!(dot(velocity, velocity) >= i64::from(DASH_SPEED * SUBPIXEL - 2).pow(2));
+    assert!((velocity.x - 2 * velocity.y).abs() <= 1);
 }
 
 #[test]
@@ -160,5 +196,108 @@ fn every_castle_ramp_is_traversable_in_both_directions_at_run_and_dash_speeds() 
                 }
             }
         }
+    }
+}
+
+#[test]
+fn grenade_hull_catches_the_post_where_a_round_is_clear() {
+    let mut frame = castle(&[Point::new(128, 1151, 0)]);
+    let mut combat = Combat::default();
+    let from = aim_at(&frame.players[0]);
+    let aim = from + Point::new(300, 0, 0);
+    assert!(frame.map().clear(from, aim));
+    let landing = predict_throw(frame.map(), Weapon::Smoke, from, aim);
+    let throw = Command {
+        fire: true,
+        weapon: Some(Weapon::Smoke),
+        aim,
+        ..Command::default()
+    };
+    step(&mut combat, &mut frame, throw);
+    for _ in 0..2 {
+        step(&mut combat, &mut frame, Command::default());
+    }
+    let bounce = frame.ordnance[0];
+    assert_eq!(bounce.pos.x, 160 - GRENADE_RADIUS);
+    assert!(bounce.velocity.x < 0);
+    for _ in 0..3 * HZ {
+        if frame.ordnance.is_empty() {
+            break;
+        }
+        let p = frame.ordnance[0];
+        assert!(p.pos.x <= bounce.pos.x);
+        assert!(p.pos.z >= GRENADE_RADIUS);
+        step(&mut combat, &mut frame, Command::default());
+    }
+    assert_eq!(frame.smokes[0].pos, landing);
+    assert_eq!(landing.z, GRENADE_RADIUS);
+}
+
+fn grenade(pos: Point, velocity: Point) -> Projectile {
+    Projectile {
+        pos,
+        velocity: scale(velocity, SUBPIXEL.into(), 1),
+        weapon: Weapon::Explosive,
+        expires: HZ,
+        ..Projectile::default()
+    }
+}
+
+#[test]
+fn second_bounce_uses_only_the_time_left_after_both_contacts() {
+    let mut frame = castle(&[Point::new(260, 1232, 0)]);
+    let shot = grenade(Point::new(151, 1168, 9), Point::new(14, 0, -13));
+    frame.ordnance.push(shot);
+    step(&mut Combat::default(), &mut frame, Command::default());
+    let bounced = frame.ordnance[0];
+    assert!(bounced.velocity.x < 0 && bounced.velocity.z > 0);
+    assert_eq!(bounced.pos, Point::new(157, 1168, GRENADE_RADIUS));
+    assert!(bounced.remainder.x < 0 && bounced.remainder.z > 0);
+}
+
+#[test]
+fn a_grazing_grenade_bounces_once_off_a_player_across_a_partition_edge() {
+    let mut frame = castle(&[Point::new(200, 1252, 0), Point::new(270, 1232, 0)]);
+    let shot = grenade(Point::new(255, 1212, 16), Point::new(0, 10, 0));
+    frame.ordnance.push(shot);
+    let mut combat = Combat::default();
+    step(&mut combat, &mut frame, Command::default());
+    let bounced = frame.ordnance[0];
+    assert_eq!(
+        bounced.pos.y,
+        frame.players[1].pos.y - RADIUS - GRENADE_RADIUS
+    );
+    assert!(bounced.velocity.y < 0);
+    step(&mut combat, &mut frame, Command::default());
+    assert!(frame.ordnance[0].pos.y < bounced.pos.y);
+    assert_eq!(frame.ordnance[0].velocity.y, bounced.velocity.y);
+}
+
+#[test]
+fn moving_hull_catches_deck_undersides_and_ramp_lips_in_both_directions() {
+    let map = castle(&[]).map();
+    let up = Point::new(0, 0, 1);
+    for z in [0, 64, 128] {
+        let start = Point::new(1456, 1200, z + HEIGHT);
+        let floor = map
+            .trace_box::<GRENADE_RADIUS>(start, start - Point::new(0, 0, HEIGHT))
+            .unwrap();
+        assert_eq!(floor.pos.z, z + GRENADE_RADIUS);
+        assert_eq!(floor.normal, up);
+        if z < 128 {
+            let ceiling = map
+                .trace_box::<GRENADE_RADIUS>(start, start + Point::new(0, 0, HEIGHT))
+                .unwrap();
+            assert_eq!(ceiling.pos.z, z + 48 - GRENADE_RADIUS);
+            assert_eq!(ceiling.normal, Point::new(0, 0, -1));
+        }
+    }
+    for (x, dx) in [(864, -1), (2208, 1)] {
+        let start = Point::new(x, 1216, 64);
+        let end = Point::new(x, 1216, 0);
+        let point = map.trace(start, end).unwrap();
+        let hull = map.trace_box::<GRENADE_RADIUS>(start, end).unwrap();
+        assert_eq!(hull.normal, Point::new(dx, 0, 3));
+        assert_eq!(hull.pos.z, point.pos.z + GRENADE_RADIUS + 1);
     }
 }

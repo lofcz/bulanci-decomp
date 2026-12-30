@@ -21,6 +21,15 @@ const MAX_CONTACTS: usize = 4;
 #[path = "physics_tests.rs"]
 mod physics_tests;
 
+pub(super) fn limit_speed(velocity: Point, limit: i32) -> Point {
+    let length2 = dot(velocity, velocity);
+    if length2 <= i64::from(limit).pow(2) {
+        return velocity;
+    }
+    let length = (length2 - 1).isqrt() + 1;
+    scale(velocity, limit.into(), length)
+}
+
 fn walk_velocity(actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Point {
     let mut velocity = Point::new(actor.velocity.x, actor.velocity.y, 0);
     let speed = dot(velocity, velocity).isqrt() as i32;
@@ -44,10 +53,7 @@ fn walk_velocity(actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Poin
     };
     let added = (top - forward).clamp(0, acceleration);
     velocity = velocity + scale(direction, added.into(), SUBPIXEL.into());
-    if dot(velocity, velocity) > i64::from(top).pow(2) {
-        velocity = normalized(velocity, top);
-    }
-    velocity
+    limit_speed(velocity, top)
 }
 
 fn horizontal_distance(a: Point, b: Point) -> i32 {
@@ -189,7 +195,8 @@ pub(super) fn advance(
             actor.dash_until = frame.tick + DASH_TICKS;
             dashed = true;
         }
-        normalized(direction, DASH_SPEED * SUBPIXEL)
+        let speed = DASH_SPEED * SUBPIXEL;
+        limit_speed(normalized(direction, speed), speed)
     } else {
         if actor.dash_until == frame.tick {
             actor.velocity.x = 0;

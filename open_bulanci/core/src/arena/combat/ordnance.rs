@@ -1,4 +1,4 @@
-use super::motion::RUN_SPEED;
+use super::motion::{limit_speed, RUN_SPEED};
 use super::trace::{Hit, Target};
 use super::{
     aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Actor, Combat, Event,
@@ -15,10 +15,13 @@ const MINE_LIFETIME: u32 = HZ * 90;
 const MINE_PROXIMITY: i32 = 30;
 const GRENADE_FUSE: u32 = HZ * 3 / 2;
 const SMOKE_FUSE: u32 = HZ * 3;
+pub(super) const GRENADE_RADIUS: i32 = 2;
 const GRENADE_GRAVITY: i32 = SUBPIXEL / 4;
 const THROW_SPEED: i32 = 10;
 const MAX_FLIGHT: i32 = 52;
 const MIN_FLIGHT: i32 = 14;
+const ELASTICITY: i64 = 45;
+const BODY_ELASTICITY: i64 = 30;
 const SLEEP_SPEED: i32 = SUBPIXEL;
 const MAX_BOUNCES_PER_TICK: usize = 3;
 const SNIPER_DAMAGE: i16 = 120;
@@ -38,12 +41,7 @@ fn throw_velocity(target: Point, momentum: Point) -> Point {
     };
     velocity.z = (target.z * SUBPIXEL / ticks + GRENADE_GRAVITY * ticks / 2)
         .clamp(-THROW_SPEED * SUBPIXEL, THROW_SPEED * SUBPIXEL);
-    let limit = RUN_SPEED * SUBPIXEL;
-    let carry = if dot(momentum, momentum) > i64::from(limit).pow(2) {
-        normalized(momentum, limit)
-    } else {
-        momentum
-    };
+    let carry = limit_speed(momentum, RUN_SPEED * SUBPIXEL);
     velocity + scale(carry, 5, 4)
 }
 
@@ -198,11 +196,11 @@ fn rebound(velocity: Point, hit: Hit) -> Point {
         return Point::default();
     }
     let reflected = velocity - scale(normal, 2 * dot(velocity, normal), length2);
-    let elasticity = match hit.target {
-        Target::Player(_) => 15,
-        Target::Wall | Target::Light(_) => 45,
+    let surface = match hit.target {
+        Target::Player(_) => BODY_ELASTICITY,
+        Target::Wall | Target::Light(_) => 100,
     };
-    let after = scale(reflected, elasticity, 100);
+    let after = scale(reflected, surface * ELASTICITY, 100 * 100);
     if normal.z > 0 && dot(after, after) < i64::from(SLEEP_SPEED).pow(2) {
         return Point::default();
     }
@@ -210,13 +208,17 @@ fn rebound(velocity: Point, hit: Hit) -> Point {
 }
 
 fn resting(map: &super::Map, p: &Projectile) -> bool {
-    p.velocity == Point::default() && map.floor(p.pos) + 1 >= p.pos.z
+    p.velocity == Point::default()
+        && map
+            .trace_box::<GRENADE_RADIUS>(p.pos, p.pos - Point::new(0, 0, 2))
+            .is_some_and(|hit| hit.normal.z > 0)
 }
 
 fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<Hit>) {
     p.velocity.z -= GRENADE_GRAVITY / 2;
     let mut delta = integrate(p.velocity, &mut p.remainder);
     p.velocity.z -= GRENADE_GRAVITY / 2;
+    let mut time = i64::from(SUBPIXEL);
     for _ in 0..MAX_BOUNCES_PER_TICK {
         if delta == Point::default() {
             break;
@@ -226,16 +228,19 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<H
             p.pos = to;
             break;
         };
-        p.pos = separate(hit);
+        p.pos = hit.pos;
+        if hit.normal.z > 1 {
+            p.pos.z += 1;
+        }
         p.velocity = rebound(p.velocity, hit);
         p.remainder = Point::default();
-        let remaining = to - hit.pos;
-        let full = dot(delta, delta);
-        delta = scale(
-            p.velocity,
-            dot(remaining, delta).clamp(0, full),
-            full * i64::from(SUBPIXEL),
-        );
+        let approach = -dot(delta, hit.normal);
+        if approach <= 0 {
+            break;
+        }
+        let unused = dot(hit.pos - to, hit.normal).clamp(0, approach);
+        time = time * unused / approach;
+        delta = integrate(scale(p.velocity, time, SUBPIXEL.into()), &mut p.remainder);
     }
 }
 
@@ -256,7 +261,7 @@ pub(crate) fn predict_throw(map: &super::Map, weapon: Weapon, from: Point, aim: 
             break;
         }
         toss_step(&mut p, |a, b| {
-            map.trace(a, b).map(|surface| Hit {
+            map.trace_box::<GRENADE_RADIUS>(a, b).map(|surface| Hit {
                 pos: surface.pos,
                 normal: surface.normal,
                 target: Target::Wall,
@@ -283,7 +288,7 @@ impl Combat {
 
         let owner = p.owner;
         toss_step(p, |from, to| {
-            let hit = self.impact(frame, owner, from, to, 0)?;
+            let hit = self.trace::<GRENADE_RADIUS>(frame, owner, from, to, 0)?;
             if let Target::Light(i) = hit.target {
                 break_light(frame, i);
             }
