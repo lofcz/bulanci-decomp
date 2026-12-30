@@ -249,6 +249,30 @@ fn hold(arena: &mut Arena, id: u8, ticks: u16) {
 }
 
 #[test]
+fn charge_pulses_accelerate_and_leave_room_for_plant_and_blast_sounds() {
+    let start = 17 * HZ;
+    let end = start + BOMB_TIMER;
+    let mut bomb = Bomb {
+        site: Some(0),
+        explodes_at: end,
+        ..Bomb::default()
+    };
+    assert_eq!(bomb.last_pulse(start + HZ - 1), None);
+    let pulses: Vec<_> = (start..end)
+        .filter(|&t| bomb.last_pulse(t) == Some(t))
+        .collect();
+    assert_eq!(pulses[0], start + HZ);
+    let intervals: Vec<_> = pulses.windows(2).map(|p| p[1] - p[0]).collect();
+    assert!(intervals[0] > *intervals.last().unwrap());
+    assert!(intervals.windows(2).all(|pair| pair[0] >= pair[1]));
+    assert!(*intervals.last().unwrap() >= 15 * HZ / 100);
+    assert_eq!(bomb.last_pulse(end - HZ), None);
+    assert_eq!(bomb.last_pulse(end + HZ), None);
+    bomb.site = None;
+    assert_eq!(bomb.last_pulse(start + HZ), None);
+}
+
+#[test]
 fn planting_and_defusing_require_continuous_use_at_the_correct_elevation() {
     for site in 0..2 {
         let mut arena = game(Mode::Competitive, 2);

@@ -8,7 +8,7 @@ mod royale;
 mod spawn;
 mod vote;
 
-pub use bomb::{Bomb, DEFUSE_TICKS, KIT_TICKS, PLANT_TICKS, SITE_RADIUS};
+pub use bomb::{Bomb, BOMB_TIMER, DEFUSE_TICKS, KIT_TICKS, PLANT_TICKS, SITE_RADIUS};
 pub use flags::Flag;
 pub use royale::{Supply, Zone};
 pub use vote::{Cooldown, Vote, VoteCommand};

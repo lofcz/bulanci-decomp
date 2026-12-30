@@ -4,7 +4,8 @@ pub const PLANT_TICKS: u16 = (3 * HZ) as u16;
 pub const DEFUSE_TICKS: u16 = (10 * HZ) as u16;
 pub const KIT_TICKS: u16 = (5 * HZ) as u16;
 pub const SITE_RADIUS: i32 = 84;
-const BOMB_TIMER: u32 = 40 * HZ;
+pub const BOMB_TIMER: u32 = 40 * HZ;
+const MIN_PULSE_INTERVAL: u32 = 15 * HZ / 100;
 const DEFUSE_REACH: i32 = 44;
 const OBJECTIVE_BONUS: i32 = 2;
 
@@ -24,6 +25,23 @@ pub struct Bomb {
 impl Bomb {
     pub fn planted(&self) -> bool {
         self.site.is_some()
+    }
+
+    pub fn last_pulse(&self, tick: u32) -> Option<u32> {
+        let remaining = self.explodes_at.checked_sub(tick)?;
+        if !self.planted() || !(HZ + 1..=BOMB_TIMER - HZ).contains(&remaining) {
+            return None;
+        }
+        let mut pulse = self.explodes_at.checked_sub(BOMB_TIMER - HZ)?;
+        loop {
+            let left = self.explodes_at - pulse;
+            let interval = HZ / 10 + (9 * HZ * left).div_ceil(10 * BOMB_TIMER);
+            let next = pulse + interval.max(MIN_PULSE_INTERVAL);
+            if next > tick {
+                return Some(pulse);
+            }
+            pulse = next;
+        }
     }
 
     fn cancel(&mut self) {
