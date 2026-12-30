@@ -22,7 +22,7 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
     enum LevelGlobal { LevelName, LevelVersion, LevelGuid };
 
     CBulanek* FindPlayer(uchar slot);
-    void ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags);
+    POINT ReadShot(uchar& direction, uchar& slot, uchar& flags);
     void SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
                    const CDSCollection* frames = NULL);
 

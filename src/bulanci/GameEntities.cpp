@@ -124,12 +124,12 @@ int CLevelScript::OpSetInsertMode(CDSScript* script) {
     return layer;
 }
 
-inline void CLevelScript::ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags) {
-    position.x = ReadSubExpr();
-    position.y = ReadSubExpr();
+inline POINT CLevelScript::ReadShot(uchar& direction, uchar& slot, uchar& flags) {
+    POINT position = ReadPosition();
     direction = ReadByteExpr();
     slot = ReadByteExpr();
     flags = ReadByteExpr();
+    return position;
 }
 
 inline void CLevelScript::SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
@@ -140,18 +140,16 @@ inline void CLevelScript::SpawnShot(const POINT& position, uchar direction, ucha
 
 int CLevelScript::OpFireShot(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    POINT position;
     uchar direction, slot, flags;
-    level->ReadShot(position, direction, slot, flags);
+    POINT position = level->ReadShot(direction, slot, flags);
     level->SpawnShot(position, direction, slot, flags);
     return 0;
 }
 
 int CLevelScript::OpFireShotEx(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    POINT position;
     uchar direction, slot, flags;
-    level->ReadShot(position, direction, slot, flags);
+    POINT position = level->ReadShot(direction, slot, flags);
     const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
     level->SpawnShot(position, direction, slot, flags, frames);
     return 0;
