@@ -7,8 +7,8 @@ use bulanci_core::lockstep::{
 use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
     invalid, valid_chat, valid_room, valid_text, validate_players, HostedGame, Link, Message,
-    Packet, Token, CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHUNKS,
-    MAX_INPUTS, MAX_NAME, MAX_REPLAY_CHUNKS, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
+    Packet, Token, CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, FRAME_WINDOW, KEEPALIVE, LEASE_REFRESH,
+    MAX_CHUNKS, MAX_INPUTS, MAX_NAME, MAX_REPLAY_CHUNKS, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use bulanci_core::transport::{random_token, receive, send, GameHost};
@@ -355,7 +355,7 @@ pub struct NetworkClient {
     reopen_after: Instant,
     opened: Instant,
     next_send: Instant,
-    next_gap: Instant,
+    requested_frames: Option<(u64, Instant)>,
     next_sync: Option<Instant>,
     closed: bool,
     playing: bool,
@@ -408,7 +408,7 @@ impl NetworkClient {
             reopen_after: now,
             opened: now,
             next_send: now,
-            next_gap: now,
+            requested_frames: None,
             next_sync: None,
             closed: false,
             playing: false,
@@ -1031,11 +1031,28 @@ impl NetworkClient {
         if let Some((addr, packet)) = link.probe(now) {
             send(&self.socket, addr, &packet)?;
         }
-        if now >= self.next_send {
-            if self.slots.is_empty() || self.recovering {
+        if self.slots.is_empty() || self.recovering {
+            if now >= self.next_send {
                 self.next_send = now + RETRY;
                 self.send(Message::Join)?;
-            } else {
+            }
+        } else {
+            let behind = self.playing
+                && self.through < self.high_water
+                && self.next_sync.is_none()
+                && self.incoming.is_none();
+            if !behind {
+                self.requested_frames = None;
+            }
+            let request = behind
+                && self
+                    .requested_frames
+                    .is_none_or(|(end, retry)| self.through >= end || now >= retry);
+            if request || now >= self.next_send {
+                if behind {
+                    self.requested_frames =
+                        Some((self.through.saturating_add(FRAME_WINDOW), now + RETRY));
+                }
                 self.next_send = now + KEEPALIVE;
                 self.send(Message::Progress {
                     through: self.through,
@@ -1074,12 +1091,6 @@ impl NetworkClient {
         {
             self.next_ready = Some(now + KEEPALIVE);
             self.send(Message::Rematch)?;
-        }
-        if self.playing && self.through < self.high_water && now >= self.next_gap {
-            self.next_gap = now + RETRY;
-            self.send(Message::Progress {
-                through: self.through,
-            })?;
         }
         Ok(())
     }
@@ -1373,12 +1384,6 @@ impl NetworkClient {
             _ => {}
         }
         self.deliver(events);
-        if self.high_water > self.through && now >= self.next_gap {
-            self.next_gap = now + RETRY;
-            self.send(Message::Progress {
-                through: self.through,
-            })?;
-        }
         Ok(())
     }
 
@@ -1494,6 +1499,7 @@ impl NetworkClient {
             self.next_replay = None;
             self.through = 0;
             self.high_water = 0;
+            self.requested_frames = None;
             self.frames.clear();
             self.inputs.clear();
             self.last_input_tick = 0;
@@ -1579,6 +1585,53 @@ impl Drop for NetworkClient {
     fn drop(&mut self) {
         self.disconnect();
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn recovery_advances_on_full_frame_windows_and_retries_only_stalled_gaps() {
+    let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    host.set_nonblocking(true).unwrap();
+    let mut guest = NetworkClient::join(host.local_addr().unwrap(), "Guest").unwrap();
+    guest.slots.push(0);
+    guest.playing = true;
+    let now = Instant::now();
+    let mut events = Vec::new();
+    let mut progress = |guest: &mut NetworkClient, time, messages: Vec<Message>| {
+        for message in messages {
+            guest.handle(message, time, &mut events).unwrap();
+        }
+        guest.drive(time).unwrap();
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let mut requests = Vec::new();
+        while let Some((n, _)) = receive(&host, &mut bytes).unwrap() {
+            if let Some(Packet::Direct {
+                message: Message::Progress { through },
+                ..
+            }) = Packet::decode(&bytes[..n])
+            {
+                requests.push(through);
+            }
+        }
+        requests
+    };
+    let frame = |tick| {
+        Message::Frame(AuthoritativeFrame {
+            tick,
+            inputs: Vec::new(),
+            commands: Vec::new(),
+            hash: [0; 32],
+        })
+    };
+    let end = FRAME_WINDOW * 2;
+    assert_eq!(progress(&mut guest, now, vec![frame(end)]), [0]);
+    let first = (1..=FRAME_WINDOW).map(frame).collect();
+    assert_eq!(progress(&mut guest, now, first), [FRAME_WINDOW]);
+    let partial = (FRAME_WINDOW + 1..end - 1).map(frame).collect();
+    assert!(progress(&mut guest, now, partial).is_empty());
+    assert_eq!(progress(&mut guest, now + RETRY, vec![]), [end - 2]);
+    assert!(progress(&mut guest, now + RETRY, vec![frame(end - 1)]).is_empty());
+    assert_eq!(guest.through, end);
 }
 
 #[cfg(target_arch = "wasm32")]

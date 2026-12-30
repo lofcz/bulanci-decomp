@@ -19,6 +19,7 @@ pub const BROKER_PORT: u16 = 34569;
 pub const DATAGRAM_LIMIT: usize = 1200;
 pub const CHUNK_BYTES: usize = 1024;
 pub const TRANSFER_WINDOW: usize = 24;
+pub const FRAME_WINDOW: u64 = 16;
 const ROOM_LIMIT: usize = 2 * 1024 * 1024;
 pub const MAX_ROOM_CHUNKS: usize = (ROOM_LIMIT + ROOM_LIMIT / 128 + 1024).div_ceil(CHUNK_BYTES);
 pub const MAX_CHUNKS: usize =

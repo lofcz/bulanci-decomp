@@ -589,7 +589,7 @@ impl GameHost {
             if through >= authority.tick() {
                 return Ok(());
             }
-            for tick in through + 1..=authority.tick().min(through + 16) {
+            for tick in through + 1..=authority.tick().min(through.saturating_add(FRAME_WINDOW)) {
                 let Some(frame) = authority.frame(tick) else {
                     return self.sync(index, through, now);
                 };
