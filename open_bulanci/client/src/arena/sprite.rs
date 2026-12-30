@@ -130,7 +130,18 @@ impl Sprite {
             FLX => decode_flx(raw, base),
             BITMAP | FONT => decode_bitmap(raw, base),
             BMP | JPEG => {
-                let rgb = image::load_from_memory(raw)?.into_rgb8();
+                let (w, h) = image::io::Reader::new(std::io::Cursor::new(raw))
+                    .with_guessed_format()?
+                    .into_dimensions()?;
+                ensure!(
+                    w > 0 && h > 0 && u64::from(w) * u64::from(h) <= 16_777_216,
+                    "invalid image dimensions"
+                );
+                let rgb = if class == JPEG {
+                    super::jpeg::decode(raw)?
+                } else {
+                    image::load_from_memory(raw)?.into_rgb8()
+                };
                 let (w, h) = rgb.dimensions();
                 Ok(Self::still(
                     w as usize,

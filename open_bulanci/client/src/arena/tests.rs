@@ -20,6 +20,18 @@ fn rejects_broken_archives() {
 }
 
 #[test]
+fn jpeg_uses_the_games_fast_integer_transform() -> Result<()> {
+    let map = RetailAssets::load(&asset_directory()?.join("myLevel.eap"))?;
+    let raw = map.resource(100001).context("missing level preface")?;
+    let image = jpeg::decode(raw)?;
+    assert_eq!(image.dimensions(), (800, 600));
+    assert_eq!(image[(0, 0)].0, [119, 147, 186]);
+    assert_eq!(image[(799, 599)].0, [55, 76, 33]);
+    assert!(jpeg::decode(&raw[..raw.len() / 2]).is_err());
+    Ok(())
+}
+
+#[test]
 fn retail_animation_timing_and_palette() -> Result<()> {
     let assets = supplied_game()?;
     let metadata = assets.level_assets()?;

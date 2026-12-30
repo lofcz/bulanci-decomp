@@ -1,4 +1,5 @@
 mod hud;
+mod jpeg;
 mod playfield;
 mod sprite;
 #[cfg(test)]
