@@ -261,3 +261,53 @@ fn quiet_walk_survives_multiple_ticks_before_the_next_render_and_replays() -> Re
     assert_eq!(recording.frame(), play.source.frame().unwrap());
     Ok(())
 }
+
+#[test]
+fn a_short_jump_tap_survives_until_the_first_simulation_tick_then_releases() -> Result<()> {
+    let mut play = session(None)?;
+    let pose = |p: &Play| p.source.frame().unwrap().players[0].pos;
+    let start = pose(&play);
+    advance(&mut play, &key(KeyV), 4)?;
+    assert_eq!(pose(&play), start);
+    advance(&mut play, &Input::default(), 160)?;
+    assert!(pose(&play).z > start.z);
+    assert!(!play.feed.controls.pending().jump);
+    advance(&mut play, &Input::default(), 200)?;
+    assert_eq!(pose(&play), start);
+    let at_end = play.source.frame().unwrap().clone();
+    assert_eq!(play.finish()?.unwrap().verify()?, at_end);
+    Ok(())
+}
+
+#[test]
+fn competitive_freeze_allows_aim_and_weapon_changes_without_firing_or_moving() -> Result<()> {
+    use bulanci_core::arena::Weapon;
+    let settings = Settings::new(Mode::Competitive);
+    let source = Source::play(settings, "Linen", false, None, None, None)?;
+    let mut play = Play::new(source, "Linen".to_string(), SILENT, None, None)?;
+    let player = play.source.frame().unwrap().players[0].clone();
+    let mut control = tap(370., 215.);
+    control.inside = true;
+    control.pressed.extend([Digit7, KeyD, Space, KeyV]);
+    advance(&mut play, &control, 120)?;
+    let frame = play.source.frame().unwrap();
+    let equipped = &frame.players[0];
+    assert_eq!(frame.phase, Phase::Warmup);
+    assert_eq!(equipped.weapon, Weapon::Sniper);
+    assert_eq!(equipped.pos, player.pos);
+    assert_eq!(equipped.ammo, player.ammo);
+    assert_ne!(equipped.aim, player.aim);
+    assert_eq!(equipped.dash_ready, 0);
+    for _ in 0..15 {
+        advance(&mut play, &Input::default(), 200)?;
+    }
+    let frame = play.source.frame().unwrap();
+    assert_eq!(frame.phase, Phase::Live);
+    assert_eq!(frame.players[0].weapon, Weapon::Sniper);
+    assert_eq!(frame.players[0].ammo, player.ammo);
+    assert_eq!(
+        play.finish()?.unwrap().verify()?.players[0].weapon,
+        Weapon::Sniper
+    );
+    Ok(())
+}

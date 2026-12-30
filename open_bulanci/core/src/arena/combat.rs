@@ -157,6 +157,14 @@ pub const fn fire_interval(weapon: Weapon) -> u32 {
     }
 }
 
+fn equip(actor: &mut Actor, selected: Option<Weapon>) {
+    if let Some(weapon) = selected {
+        if weapon == Weapon::Pistol || actor.ammo[weapon as usize] > 0 {
+            actor.weapon = weapon;
+        }
+    }
+}
+
 fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> bool {
     if actor.reload_ready > 0 && frame.tick >= actor.reload_ready {
         actor.ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
@@ -164,11 +172,7 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> bool
     }
     let busy = frame.objectives.bomb.user == Some(actor.id);
     if !busy {
-        if let Some(selected) = cmd.weapon {
-            if selected == Weapon::Pistol || actor.ammo[selected as usize] > 0 {
-                actor.weapon = selected;
-            }
-        }
+        equip(actor, cmd.weapon);
         if actor.ammo[actor.weapon as usize] == 0 && frame.tick >= actor.fire_ready {
             actor.weapon = Weapon::Pistol;
         }
@@ -209,6 +213,15 @@ fn trigger(frame: &Frame, actor: &mut Actor, cmd: Command) -> bool {
 }
 
 impl Combat {
+    pub(super) fn ready(frame: &mut Frame, commands: &[Command]) {
+        for (actor, cmd) in frame.players.iter_mut().zip(commands) {
+            if actor.alive() {
+                equip(actor, cmd.weapon);
+                motion::face(actor, cmd.aim);
+            }
+        }
+    }
+
     pub fn predict(frame: &Frame, actor: &mut Actor, cmd: Command) {
         if !actor.alive() {
             return;

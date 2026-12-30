@@ -121,6 +121,16 @@ fn slide(frame: &Frame, nearby: u128, from: Point, movement: Point, grounded: bo
     pos
 }
 
+pub(super) fn face(actor: &mut Actor, aim: Point) {
+    if aim != Point::default() {
+        actor.aim = Point::new(
+            aim.x.clamp(-16_384, 16_384),
+            aim.y.clamp(-16_384, 16_384),
+            aim.z.clamp(-16_384, 16_384),
+        );
+    }
+}
+
 pub(super) fn advance(
     frame: &Frame,
     actor: &mut Actor,
@@ -132,13 +142,7 @@ pub(super) fn advance(
     let from = actor.pos;
     let grounded = from.z <= support(frame, nearby, from);
     let wish = Point::new(cmd.mx.signum().into(), cmd.my.signum().into(), 0);
-    if cmd.aim != Point::default() {
-        actor.aim = Point::new(
-            cmd.aim.x.clamp(-16_384, 16_384),
-            cmd.aim.y.clamp(-16_384, 16_384),
-            cmd.aim.z.clamp(-16_384, 16_384),
-        );
-    }
+    face(actor, cmd.aim);
     let mut dashed = false;
     let horizontal = if busy {
         Point::default()
