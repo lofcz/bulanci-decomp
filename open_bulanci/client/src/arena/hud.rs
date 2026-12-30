@@ -398,14 +398,14 @@ fn timer(
         );
         return;
     }
-    let players = world.players.iter().filter(|p| !p.is_bot());
-    if !players.clone().any(|p| match world.round.rules.mode {
-        RoundMode::ScoreLimit => p.kills > 0,
+    if !world.players.iter().any(|p| match world.round.rules.mode {
+        RoundMode::ScoreLimit => !p.is_bot() && p.kills > 0,
         RoundMode::DeathLimit => p.deaths > 0,
         RoundMode::TimeLimit => false,
     }) {
         return;
     }
+    let players = world.players.iter().filter(|p| !p.is_bot());
     if let Some(leader) = players.max_by_key(|p| (p.score, p.id)) {
         label(
             canvas,
@@ -551,6 +551,97 @@ mod tests {
                         assert_eq!(frame[(edge, line)].0[..3], paper);
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn vampire_death_reveals_the_human_leader_and_reload_survives_respawn() -> anyhow::Result<()> {
+        use crate::asset::AssetServer;
+        use crate::gpu::Renderer;
+        use bulanci_core::assets::AssetFileSystem;
+        use bulanci_core::engine::EngineSimulation;
+        use bulanci_core::{RoundRules, RIGHT};
+        use image::GenericImageView;
+        use std::sync::Arc;
+
+        let assets = super::super::tests::supplied_game()?;
+        let files = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+        let fonts = BitmapFontProvider::from_handles(&files)?;
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let mut render = |sim: &EngineSimulation| -> anyhow::Result<_> {
+            let mut canvas = Canvas::new();
+            draw(
+                &mut canvas,
+                &assets,
+                &fonts,
+                &sim.state,
+                sim.elapsed_ms() as u32,
+                &Hud::default(),
+            );
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            Ok((
+                frame.view(358, 540, 86, 50).to_image(),
+                frame.view(208, 552, 31, 24).to_image(),
+                frame.view(155, 579, 84, 13).to_image(),
+            ))
+        };
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 500, 300);
+        sim.player_mut(0).unwrap().name = "A".into();
+        sim.player_mut(1).unwrap().name = "Bulík".into();
+        sim.start_round(
+            RoundRules {
+                mode: RoundMode::DeathLimit,
+                limit: 3,
+                ..Default::default()
+            },
+            17,
+        );
+        let (blank, pistol, loaded) = render(&sim)?;
+        let mut vampires = sim.clone();
+        vampires.add_player(32, 2, 400, 200);
+        assert_eq!(render(&vampires)?.0, blank);
+        assert!(vampires.hit(32, 0, RIGHT));
+        let leader = render(&vampires)?.0;
+        assert_ne!(leader, blank);
+        let mut duel = sim.clone();
+        assert!(duel.hit(0, 1, RIGHT));
+        assert_eq!(render(&duel)?.0, leader);
+
+        sim.player_mut(1).unwrap().ammo[0] = 1;
+        sim.fire_bullet(1);
+        let empty = render(&sim)?.2;
+        assert_ne!(empty, loaded);
+        sim.give_weapon(1, Weapon::Shotgun);
+        let (_, shotgun, shells) = render(&sim)?;
+        assert_ne!(shotgun, pistol);
+        assert_ne!(shells, empty);
+        assert!(sim.hit(1, 0, RIGHT));
+        let (other, weapon, strip) = render(&sim)?;
+        assert_ne!(other, leader);
+        assert_eq!(weapon, pistol);
+        assert_eq!(strip, empty);
+        let mut steps = Vec::new();
+        for elapsed in [500, 2500, 500, 4000, 500] {
+            sim.tick_with_elapsed(&[], elapsed);
+            let (_, weapon, strip) = render(&sim)?;
+            assert_eq!(weapon, pistol);
+            steps.push(strip);
+        }
+        assert!(sim.player(1).unwrap().is_alive);
+        assert_eq!(steps[4], loaded);
+        let bar = &steps[3];
+        assert_ne!(*bar, empty);
+        for (frame, width) in steps.iter().zip([5, 32, 38]) {
+            for (x, y, pixel) in frame.enumerate_pixels() {
+                let expected = if x <= width { bar } else { &empty };
+                assert_eq!(*pixel, expected[(x, y)], "reload width {width}, ({x}, {y})");
             }
         }
         Ok(())
