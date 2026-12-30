@@ -46,11 +46,12 @@ public:
 private:
     void StartBuffer();
     void RegisterPlayback();
-    void UnregisterPlayback() {
-        int index = activePlayers.IndexOf(this);
+    void RemoveFrom(CDynPtrArray& players) {
+        int index = players.IndexOf(this);
         if (index >= 0)
-            activePlayers.RemoveRange(index, 1);
+            players.RemoveRange(index, 1);
     }
+    void UnregisterPlayback() { RemoveFrom(activePlayers); }
     void PostCompletion();
     bool OnPlaybackTick();
     bool UpdatePlaybackPosition();
@@ -76,7 +77,7 @@ private:
     bool streaming;
     bool looping;
     bool sourceOpen;
-    bool notifyOnCompletion;
+    bool notifyReceiver;
     bool registeredForRefills;
     bool playing;
     volatile uchar active;

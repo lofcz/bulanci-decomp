@@ -50,7 +50,7 @@ void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
     if (event->category != CDSEventRecord::Notify || event->message != CDSEventRecord::SoundEnded)
         return;
     CDSAudioPlayer* player = CDSEventRecord::Sender<CDSAudioPlayer>(event->first);
-    if (player->notifyOnCompletion) {
+    if (player->notifyReceiver) {
         IDSEventHandler* listener = player->receiver;
         if (listener && listener != this)
             listener->SendEvent(CDSEventRecord::Notify, CDSEventRecord::SoundEnded, event->first, 0);

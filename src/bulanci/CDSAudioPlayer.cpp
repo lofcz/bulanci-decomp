@@ -22,7 +22,7 @@ inline void CDSAudioPlayer::StartBuffer() {
 inline void CDSAudioPlayer::RegisterPlayback() {
     activePlayers.Insert(this, 0, true);
     AddRef();
-    notifyOnCompletion = true;
+    notifyReceiver = true;
 }
 
 void CDSAudioPlayer::ResumePlayback() {
@@ -65,7 +65,7 @@ CDSAudioPlayer::CDSAudioPlayer() {
     bytesRead = 0;
     sourceOpen = false;
     active = false;
-    notifyOnCompletion = true;
+    notifyReceiver = true;
     refillPending = false;
     refilling = false;
     registeredForRefills = false;
@@ -85,9 +85,7 @@ CDSAudioPlayer::CDSAudioPlayer() {
 CDSAudioPlayer::~CDSAudioPlayer() {
     if (registeredForRefills) {
         CDSLockGuard guard(&refillLock);
-        int index = streamingPlayers.IndexOf(this);
-        if (index >= 0)
-            streamingPlayers.RemoveRange(index, 1);
+        RemoveFrom(streamingPlayers);
         registeredForRefills = false;
     }
     if (sourceOpen)
@@ -255,7 +253,7 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
 void CDSAudioPlayer::Stop(bool notify) {
     if (active) {
         IDirectSoundBuffer* buffer = soundBuffer;
-        notifyOnCompletion = notify;
+        notifyReceiver = notify;
         if (buffer)
             buffer->Stop();
         playing = false;
