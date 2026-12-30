@@ -156,6 +156,31 @@ jobs:
         if: matrix.host == 'x86_64-unknown-linux-gnu'
         run: python3 -B -m unittest discover -s scripts -p test_package.py
 
+  android:
+    name: Android ARM64 and x86-64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /open_bulanci/
+            /orig/bulanci.exe
+            /tools/bulanci_unpack/
+      - name: Install Android targets and native tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-linux-android,x86_64-linux-android --no-self-update
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+      - name: Check both native clients and the shared game archive in a signed APK
+        env:
+          OPEN_BULANCI_APK: ${{ runner.temp }}/open-bulanci.apk
+        run: |
+          python3 -B scripts/package_android.py --ndk "$ANDROID_HOME/ndk/28.2.13676358" --data ../orig/bulanci.exe --out "$OPEN_BULANCI_APK"
+          python3 -B -m unittest discover -s scripts -p test_android.py
+
   browser:
     name: wasm32-unknown-unknown
     runs-on: ubuntu-24.04

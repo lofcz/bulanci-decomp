@@ -113,7 +113,9 @@ fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        let replay =
+            cfg!(target_os = "android") && path.extension().is_some_and(|ext| ext == "obr");
+        options.mode(if replay { 0o640 } else { 0o600 });
     }
     let mut file = options.open(&tmp)?;
     let result = (|| -> Result<()> {

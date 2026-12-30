@@ -2,6 +2,8 @@
 
 Play Bulánci on a shared keyboard, over a LAN or in an online room. The Rust client renders the original 800 × 600 game with wgpu. The client, dedicated server and replay verifier all run the same 60 Hz simulation. The [six built-in levels](paks/base_levels/levels) are editable Luau scripts.
 
+[Build for Android](docs/platforms.md#android) to play with touch controls, join a LAN or use a brokered room. The Android, desktop and browser builds share the replay format.
+
 ## Play a local match
 
 For a packaged build, keep `bulanci.dat` beside `bulanci_client` and launch the client. Copy any extra `.eap` maps into a `Maps` directory beside the data file. For a source build, run these commands from `open_bulanci` with Rust and the [platform prerequisites](docs/platforms.md) installed.

@@ -9,6 +9,7 @@ The [Open Bulánci workflow](../../.github/workflows/open-bulanci.yml) builds fr
 | macOS 15 | `aarch64-apple-darwin` | Workspace, replay traces and extracted app bundle |
 | Windows 2025 | `x86_64-pc-windows-msvc` | Workspace and replay traces |
 | Ubuntu 24.04 | `wasm32-unknown-unknown` | Extracted browser ZIP, map catalog, native replay verification and simulation identity |
+| Ubuntu 24.04 | `aarch64-linux-android`, `x86_64-linux-android` | APK signature, archive, ABI and 16 KiB native library alignment |
 
 ## Native builds
 
@@ -37,6 +38,27 @@ python3 -B scripts/package.py --data ../orig/bulanci.exe --macos-dir target/rele
 ```
 
 The packager applies an ad hoc signature on macOS and puts the server beside `Open Bulánci.app`. Put community maps in a `Maps` folder next to the app or in `~/Library/Application Support/OpenBulanci/Maps`. The app looks up `bulanci.dat` in its own Resources directory even after a move or rename.
+
+## Android
+
+The APK contains the game archive, a native wgpu client and a small Android activity for the on-screen keyboard. It runs on 64-bit ARM and x86 devices from Android 8 (API 26). Install a JDK, Python 3.11 or newer, and the Android SDK command-line tools. Set `ANDROID_HOME` to the SDK directory.
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+python3 -B scripts/package_android.py --data ../orig/bulanci.exe --out ../build/rust/dist/bulanci.apk
+adb install -r ../build/rust/dist/bulanci.apk
+```
+
+The packager uses the Android debug key for local installation. Use `--unsigned` to sign separately or `--abi arm64-v8a` to build for ARM alone. For silent testing append `--launch --mute` to the packaging command. Arguments following `--launch` are stored in that APK.
+
+Tap a text field to edit it with the Android keyboard. Use the left stick to move, the crosshair to shoot and the arrows to switch weapons. Android Back opens pause during play. The game scans its own `Maps` directory at startup and saves the most recent menu match as `last-match.obr`. After the first launch, you can copy files using ADB.
+
+```sh
+adb push my-level.eap /sdcard/Android/data/org.openbulanci.game/files/Maps/
+adb pull /sdcard/Android/data/org.openbulanci.game/files/last-match.obr
+bulanci_client --verify-replay last-match.obr
+```
 
 ## Cross-play checks
 
