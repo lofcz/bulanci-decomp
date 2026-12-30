@@ -489,44 +489,52 @@ impl Session {
         frame: AuthoritativeFrame,
         network: &mut NetworkClient,
     ) -> Result<()> {
+        self.receive_frames([frame], network, |_| {})
+    }
+
+    pub(super) fn receive_frames(
+        &mut self,
+        frames: impl IntoIterator<Item = AuthoritativeFrame>,
+        network: &mut NetworkClient,
+        mut on_confirmed: impl FnMut(&Snapshot),
+    ) -> Result<()> {
         if self.awaiting_snapshot {
             return Ok(());
         }
         let restoring = self.needs_history();
         let boundary = self.part_end();
-        if let Timeline::Connected(peer) = &mut self.timeline {
-            let before = peer.confirmed_tick();
-            let mut checkpoint = (before == boundary).then(|| peer.confirmed_snapshot().clone());
-            let predicted = Prediction::capture(peer);
-            let motion = &mut self.motion;
-            if let Err(e) = peer.receive_with(frame, |state, frame| {
-                motion.confirm(state, frame);
-                if state.tick == boundary {
-                    checkpoint = Some(state.clone());
-                }
-            }) {
-                eprintln!("Requesting synchronized state after {e:#}");
-                network.request_snapshot()?;
-                self.awaiting_snapshot = true;
-            } else {
-                motion.reconcile(predicted, peer, &self.controls.slots);
-                if peer.confirmed_snapshot().phase == Phase::Ended {
-                    network.confirm_round_end();
-                }
-                Self::remember_seats(
-                    &mut self.seat_colors,
-                    &[],
-                    peer.confirmed_frames_since(before)
-                        .flat_map(|f| &f.commands),
-                );
-                self.hud.record_network_scores(peer);
+        let Timeline::Connected(peer) = &mut self.timeline else {
+            return Ok(());
+        };
+        let before = peer.confirmed_tick();
+        let predicted = Prediction::capture(peer);
+        let mut checkpoint = (before == boundary).then(|| peer.confirmed_snapshot().clone());
+        let result = peer.receive_batch_with(frames, |state, frame| {
+            self.motion.confirm(state, frame);
+            Self::remember_seats(&mut self.seat_colors, &[], frame.commands.iter());
+            record_replay_scores(state, &mut self.hud);
+            if state.tick == boundary {
+                checkpoint = Some(state.clone());
             }
+            on_confirmed(state);
+        });
+        if peer.confirmed_tick() != before {
+            self.motion.reconcile(predicted, peer, &self.controls.slots);
+            if peer.confirmed_snapshot().phase == Phase::Ended {
+                network.confirm_round_end();
+            }
+            self.hud.record_network_scores(peer);
             self.record_received(checkpoint, boundary)?;
             if restoring && !self.needs_history() {
                 network.cancel_replay();
             } else if !restoring && self.needs_history() {
                 network.request_replay()?;
             }
+        }
+        if let Err(e) = result {
+            eprintln!("Requesting synchronized state after {e:#}");
+            network.request_snapshot()?;
+            self.awaiting_snapshot = true;
         }
         Ok(())
     }
@@ -1552,6 +1560,50 @@ mod tests {
         }
 
         #[test]
+        fn damaged_batch_records_the_verified_prefix_before_requesting_a_snapshot() -> Result<()> {
+            let (mut host, mut game, mut client, socket) = score_match()?;
+            game.predict_to(12, |_| {})?;
+            host.schedule(2, Command::PauseSlots(2))?;
+            host.schedule(3, Command::PauseSlots(0))?;
+            let pause = host.advance()?;
+            let resume = host.advance()?;
+            let prefix = host.snapshot();
+            host.submit(InputFrame { tick: 4, ..shot() })?;
+            let valid = host.advance()?;
+            let mut damaged = valid.clone();
+            damaged.hash[0] ^= 1;
+            let mut confirmed = Vec::new();
+            game.receive_frames([pause, resume, damaged], &mut client, |state| {
+                confirmed.push((state.tick, state.phase));
+            })?;
+            assert_eq!(confirmed, [(2, Phase::Paused), (3, Phase::Playing)]);
+            assert_eq!(game.confirmed(), (prefix.tick, prefix.hash));
+            assert_eq!(game.recording.as_ref().unwrap().verify()?, prefix);
+            assert_eq!(game.network_peer().unwrap().rollbacks(), 1);
+            assert!(game.awaiting_snapshot);
+            game.receive_frames([valid], &mut client, |_| panic!("still awaiting snapshot"))?;
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            let mut requests = 0;
+            while let Some((n, _)) = receive(&socket, &mut bytes)? {
+                if matches!(
+                    Packet::decode(&bytes[..n]),
+                    Some(Packet::Direct {
+                        message: Message::RequestSnapshot { .. },
+                        ..
+                    })
+                ) {
+                    requests += 1;
+                }
+            }
+            assert_eq!(requests, 1);
+            game.sync(host.sync_snapshot_since(prefix.tick))?;
+            assert!(!game.awaiting_snapshot);
+            assert_eq!(game.confirmed(), (host.tick(), host.hash()));
+            assert_eq!(game.take_recording().unwrap().verify()?, host.snapshot());
+            Ok(())
+        }
+
+        #[test]
         fn confirmed_score_limit_closes_the_input_queue_without_an_end_command() -> Result<()> {
             let (mut host, mut game, mut client, socket) = score_match()?;
             let pending = InputFrame {
@@ -1560,11 +1612,23 @@ mod tests {
             };
             client.submit(pending.clone())?;
             host.submit(shot())?;
+            let mut frames = Vec::new();
+            let mut expected = Vec::new();
             while host.phase() != Phase::Ended && host.tick() < TICK_RATE {
                 let frame = host.advance()?;
                 assert!(!frame.commands.contains(&Command::End));
-                game.receive(frame, &mut client)?;
+                expected.push((frame.tick, host.world().events.clone()));
+                frames.push(frame);
             }
+            let mut observed = Vec::new();
+            game.receive_frames(frames, &mut client, |snapshot| {
+                let audio = AudioFrame::confirmed(snapshot);
+                observed.push((audio.command_tick, audio.world.events.clone()));
+            })?;
+            assert_eq!(observed, expected);
+            assert!(observed.iter().any(|(_, events)| events
+                .iter()
+                .any(|event| matches!(event, bulanci_core::GameEvent::Fired { .. }))));
             assert!(game.complete());
             let mut bytes = [0; DATAGRAM_LIMIT + 1];
             while receive(&socket, &mut bytes)?.is_some() {}

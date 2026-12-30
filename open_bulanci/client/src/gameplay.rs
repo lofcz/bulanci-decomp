@@ -18,6 +18,7 @@ use crate::state::{AppPhase, SLOT_AUDIO_FADE};
 use crate::surface::{Surface, SurfaceLayer};
 use anyhow::{bail, Context, Result};
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
+use bulanci_core::lockstep::{HISTORY_TICKS, RECOVERY_TICKS};
 use bulanci_core::replay::Replay;
 use session::Session;
 #[cfg(not(target_arch = "wasm32"))]
@@ -849,7 +850,8 @@ impl ClientApp {
             limit_confirmations(&mut events, limit);
         }
         self.menus.set_network_chat(Some(net));
-        for event in events {
+        let mut events = events.into_iter().peekable();
+        while let Some(event) = events.next() {
             let Some(net) = &mut self.game.client else {
                 break;
             };
@@ -887,11 +889,37 @@ impl ClientApp {
                 }
                 NetworkEvent::Frame(frame) => {
                     if let Some(s) = self.game.session.as_mut() {
-                        let before = s.confirmed().0;
-                        s.receive(frame, net)?;
-                        if s.confirmed().0 != before && self.phase == AppPhase::Playing {
-                            self.update_game_audio();
+                        if matches!(self.phase, AppPhase::Starting { .. }) {
+                            s.receive(frame, net)?;
+                            self.update_match_start(self.clock.elapsed_ms);
+                            continue;
                         }
+                        let following = std::iter::from_fn(|| {
+                            match events.next_if(|e| matches!(e, NetworkEvent::Frame(_))) {
+                                Some(NetworkEvent::Frame(frame)) => Some(frame),
+                                _ => None,
+                            }
+                        });
+                        let frames = std::iter::once(frame)
+                            .chain(following)
+                            .take(RECOVERY_TICKS - HISTORY_TICKS);
+                        let sound = self
+                            .audio
+                            .as_ref()
+                            .zip(self.game.retail.as_ref())
+                            .filter(|_| self.phase == AppPhase::Playing);
+                        let pack = self.game.pack.as_ref();
+                        let audio_state = &mut self.game.audio_state;
+                        s.receive_frames(frames, net, |state| {
+                            if let Some((audio, assets)) = sound {
+                                audio_state.update_frame(
+                                    audio,
+                                    assets,
+                                    pack,
+                                    crate::audio::AudioFrame::confirmed(state),
+                                );
+                            }
+                        })?;
                     }
                 }
                 NetworkEvent::Snapshot(snapshot) => {
