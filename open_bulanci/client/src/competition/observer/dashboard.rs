@@ -7,6 +7,10 @@ const LEFT: i32 = 184;
 const RIGHT: i32 = 560;
 const TRACK: i32 = RIGHT - LEFT;
 impl Observer {
+    pub fn exit_hit(&self, x: i32, y: i32) -> bool {
+        !self.hidden && (748..788).contains(&x) && (12..46).contains(&y)
+    }
+
     pub(super) fn turn_page(&mut self, previous: bool) {
         self.hidden = false;
         self.panel = Panel::Scores;
@@ -36,8 +40,9 @@ impl Observer {
                     };
                     return self.key(key, true);
                 }
-                576..=706 => return self.key(Tab, true),
-                712..=788 => return self.key(KeyH, true),
+                576..=669 => return self.key(Tab, true),
+                676..=741 => return self.key(KeyH, true),
+                748..=787 => return self.dismiss(),
                 _ => (),
             }
         }
@@ -131,9 +136,9 @@ impl Deck<'_> {
         self.fill(101, 20, 1, 18, LINE);
         self.center(162, 29, o.director.label(), WHITE);
         self.header(f, o.panel == Panel::None);
-        self.panel(576, 12, 130, 34, INK);
+        self.panel(576, 12, 94, 34, INK);
         self.center(
-            641,
+            623,
             29,
             "TAB   Scores",
             if o.panel == Panel::Scores {
@@ -142,13 +147,18 @@ impl Deck<'_> {
                 WHITE
             },
         );
-        self.panel(712, 12, 76, 34, INK);
+        self.panel(676, 12, 66, 34, INK);
         self.center(
-            750,
+            709,
             29,
             "H   Help",
             if o.panel == Panel::Help { GOLD } else { WHITE },
         );
+        self.panel(748, 12, 40, 34, INK);
+        for dir in [-1., 1.] {
+            self.canvas
+                .line(763., 29. - dir * 5., 10., dir * 10., 2., PALE);
+        }
     }
 
     fn triangle(&mut self, x: i32, y: i32, direction: i32) {

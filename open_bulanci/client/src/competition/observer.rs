@@ -41,6 +41,23 @@ pub(super) struct Observer {
 }
 
 impl Observer {
+    pub fn reviewing(&self) -> bool {
+        self.timeline.rate().is_some()
+    }
+
+    pub fn dismiss(&mut self) -> bool {
+        self.release();
+        if self.hidden || self.panel != Panel::None {
+            self.hidden = false;
+            self.panel = Panel::None;
+            true
+        } else if self.reviewing() {
+            self.key(KeyCode::KeyL, true)
+        } else {
+            false
+        }
+    }
+
     pub fn push(&mut self, frame: &Frame) {
         if self.timeline.latest().is_some_and(|last| {
             last.tick > frame.tick

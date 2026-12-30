@@ -39,6 +39,12 @@ pub(super) struct Hud {
 }
 
 impl Hud {
+    pub fn dismiss(&mut self) -> bool {
+        let open = self.panel != Panel::Play;
+        self.panel = Panel::Play;
+        open
+    }
+
     pub fn modal(&self) -> bool {
         self.panel != Panel::Play || self.capture
     }

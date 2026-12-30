@@ -29,6 +29,19 @@ fn key(hud: &mut Hud, f: &Frame, code: winit::keyboard::KeyCode) -> VoteCommand 
 }
 
 #[test]
+fn dismissing_an_overlay_never_casts_a_vote() {
+    let mut hud = Hud::default();
+    let f = match_frame(10);
+    for panel in [Tab, KeyH, KeyB] {
+        key(&mut hud, &f, panel);
+        assert!(hud.dismiss());
+        assert!(!hud.modal());
+        assert_eq!(key(&mut hud, &f, Enter), VoteCommand::None);
+        assert!(!hud.dismiss());
+    }
+}
+
+#[test]
 fn keyboard_proposals_skip_the_current_map_and_block_actions_only_while_open() {
     let mut hud = Hud::default();
     let f = match_frame(10);

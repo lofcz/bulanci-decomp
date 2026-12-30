@@ -42,6 +42,30 @@ fn tick(o: &Observer) -> u32 {
 }
 
 #[test]
+fn dismiss_reveals_a_clean_feed_then_closes_panels_and_returns_to_live() {
+    let mut o = Observer::default();
+    let mut f = match_frame(2);
+    o.push(&f);
+    o.key(Space, true);
+    o.key(KeyV, true);
+    f.tick = HZ;
+    o.push(&f);
+    assert!(!o.exit_hit(768, 29));
+    assert!(o.dismiss());
+    assert!(o.exit_hit(768, 29));
+    assert!(!o.exit_hit(737, 29));
+    o.click(708, 29);
+    assert!(o.panel == Panel::Help);
+    assert!(o.dismiss());
+    assert!(o.reviewing());
+    assert_eq!(tick(&o), 0);
+    assert!(o.dismiss());
+    assert!(!o.reviewing());
+    assert_eq!(tick(&o), HZ);
+    assert!(!o.dismiss());
+}
+
+#[test]
 fn slow_motion_interpolates_network_samples_without_crossing_visibility_or_spawn_boundaries() {
     let mut o = Observer::default();
     let mut left = match_frame(4);
