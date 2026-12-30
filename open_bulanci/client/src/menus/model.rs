@@ -147,7 +147,7 @@ impl RuleEditor {
 }
 
 #[derive(Default)]
-pub(super) struct LineEdit {
+pub(crate) struct LineEdit {
     pub cursor: usize,
     overwrite: bool,
     pub selected: bool,

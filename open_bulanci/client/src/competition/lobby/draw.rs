@@ -1,0 +1,416 @@
+mod icons;
+
+use super::super::hud::widgets::{Deck, AQUA, BLUE, GOLD, LINE, PALE, RED, WHITE};
+use super::super::world::{Camera, Scene};
+use super::{layout::*, *};
+use crate::font::utf32_to_cp1250;
+use crate::gfx::{Color, Rect};
+use bulanci_core::arena::{
+    map::{Map, Theme},
+    Frame,
+};
+
+const PAPER: Color = Color::new(13, 20, 29, 245);
+const DARK: Color = Color::new(11, 17, 25, 255);
+const REST: Color = Color::new(36, 47, 60, 238);
+const MUTED: Color = Color::new(129, 147, 164, 255);
+const SOFT: Color = Color::new(58, 72, 86, 255);
+
+pub(super) fn wordmark() -> Option<Texture> {
+    let splash =
+        Texture::decode(include_bytes!("../../../../assets/images/intro_splash.jpg")).ok()?;
+    let mut logo = Vec::new();
+    for y in 179..216 {
+        for x in 186..420 {
+            let at = (y * splash.width() as usize + x) * 4;
+            let alpha = splash.0.rgba[at].saturating_sub(96).saturating_mul(2);
+            logo.extend([255, 255, 255, alpha]);
+        }
+    }
+    Texture::from_rgba(234, 37, logo).ok()
+}
+
+fn label(d: &mut Deck, mut x: i32, y: i32, text: &str, color: Color) {
+    let face = d.font.0;
+    for ch in text.chars() {
+        let glyph = face.glyphs[utf32_to_cp1250(ch as u32) as usize];
+        let h = glyph.height.saturating_sub(glyph.offset_y);
+        if glyph.width > 0 && h > 0 {
+            let src = Rect::new(
+                glyph.offset_x as f32,
+                glyph.offset_y as f32,
+                glyph.width as f32,
+                h as f32,
+            );
+            let dst = Rect::new(
+                x as f32,
+                y as f32 + src.y * 2.,
+                src.width * 2.,
+                src.height * 2.,
+            );
+            d.canvas.sprite(&face.atlas, Some(src), dst, color);
+        }
+        x += if glyph.width == 0 {
+            face.default_width as i32 / 2
+        } else {
+            2 * i32::from(glyph.width)
+        };
+    }
+}
+
+fn accent(mode: Mode) -> Color {
+    match mode {
+        Mode::Tdm => BLUE,
+        Mode::Ctf => RED,
+        Mode::Competitive => GOLD,
+        Mode::Lives => Color::new(255, 154, 192, 255),
+        Mode::BattleRoyale => AQUA,
+    }
+}
+
+fn map_style(theme: Theme) -> (Color, &'static str) {
+    match theme {
+        Theme::Mill => (BLUE, "Warehouse"),
+        Theme::Grove => (AQUA, "Grove"),
+        Theme::Fair => (GOLD, "Market"),
+    }
+}
+
+impl Lobby {
+    fn preview(&self) -> Scene {
+        let map = Map::get(self.settings().map);
+        let t = self.clock.as_secs_f32();
+        let (zoom, angle) = match map.theme {
+            Theme::Mill => (0.81, 0.52),
+            Theme::Grove => (0.79, -0.41),
+            Theme::Fair => (0.81, -0.65),
+        };
+        let z = 42.;
+        let mut camera = Camera {
+            center: [
+                map.width as f32 * 0.5 + (t * 0.11).sin() * 82.,
+                map.height as f32 * 0.5 + (t * 0.14).cos() * 64.,
+                z,
+            ],
+            pitch: (43. + 4. * (t * 0.11).cos()).to_radians(),
+            yaw: angle + t * 0.045,
+            zoom: zoom + (t * 0.12).sin() * 0.06,
+        };
+        let [x, y] = camera.unproject([590., 365.], z);
+        camera.center = [x, y, z];
+        Scene::new(
+            camera,
+            &Frame {
+                map: map.id,
+                ..Default::default()
+            },
+        )
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, font: &Font) {
+        canvas.world = Some(self.preview());
+        let mut d = Deck { canvas, font };
+        self.hero(&mut d);
+        d.panel(416, 18, 364, 564, PAPER);
+        for route in TABS {
+            let t = Target::Tab(route);
+            let (a, tint) = self.button(&mut d, t, self.route == route);
+            d.center(
+                a.cx(),
+                a.cy(),
+                match route {
+                    Route::Local => "Local",
+                    Route::Host => "Host LAN",
+                    Route::Join => "Join",
+                },
+                tint,
+            );
+        }
+        self.field(&mut d, Field::Name, "Name");
+        if self.route == Route::Local {
+            d.canvas.draw_circle(448, 152, 4., AQUA);
+            d.text(462, 152, "Offline match   /   Bots fill empty seats", PALE);
+        } else {
+            self.field(
+                &mut d,
+                Field::Address,
+                if self.route == Route::Host {
+                    "Bind to"
+                } else {
+                    "Server"
+                },
+            );
+        }
+        if self.route == Route::Join {
+            self.connect(&mut d);
+        } else {
+            self.modes(&mut d);
+        }
+        self.actions(&mut d);
+        if let Some(message) = &self.error {
+            d.panel(24, 277, 372, 70, PAPER);
+            d.fill(24, 279, 3, 66, RED);
+            d.text(40, 297, "Cannot start match", RED);
+            d.text(40, 324, &d.fit(message, 337), WHITE);
+        }
+    }
+
+    fn highlight(&self, t: Target) -> bool {
+        self.hover.unwrap_or(self.focus) == t
+    }
+
+    fn button(&self, d: &mut Deck, t: Target, active: bool) -> (Area, Color) {
+        let a = t.area();
+        let enabled = self.enabled(t);
+        let hot = enabled && self.highlight(t);
+        let (bg, fg) = if !enabled {
+            (DARK, MUTED)
+        } else if active {
+            (if hot { WHITE } else { GOLD }, DARK)
+        } else if hot {
+            (SOFT, WHITE)
+        } else {
+            (REST, PALE)
+        };
+        d.panel(a.x, a.y, a.w, a.h, bg);
+        if hot {
+            d.fill(
+                a.x + 2,
+                a.y + a.h - 2,
+                a.w - 4,
+                2,
+                if active { GOLD } else { AQUA },
+            );
+        }
+        if self.pressed == Some(t) {
+            d.fill(a.x, a.y, a.w, a.h, Color::new(0, 0, 0, 56));
+        }
+        (a, fg)
+    }
+
+    fn hero(&self, d: &mut Deck) {
+        for i in 0..32 {
+            let dark = |v: i32| Color::new(7, 12, 19, v as u8);
+            d.fill(0, i * 4, 800, 4, dark(211 - i * 6));
+            d.fill(0, 248 + i * 8, 800, 8, dark(21 + i * 7));
+        }
+        d.fill(0, 504, 800, 96, Color::new(7, 12, 19, 244));
+        if let Some(logo) = &self.logo {
+            d.canvas
+                .sprite(logo, None, Rect::new(22., 27., 234., 37.), WHITE);
+        } else {
+            label(d, 24, 28, "BULÁNCI", WHITE);
+        }
+        d.fill(276, 34, 1, 25, Color::new(255, 255, 255, 110));
+        d.text(297, 47, "A R E N A S", GOLD);
+        let map = Map::get(self.settings().map);
+        let (color, _) = map_style(map.theme);
+        d.fill(24, 356, 4, 58, color);
+        label(d, 41, 356, map.name, DARK);
+        label(d, 40, 354, map.name, WHITE);
+        let sub = if self.route == Route::Join {
+            "Preview    /    The host chooses the map".to_owned()
+        } else {
+            format!(
+                "{} x {}    /    {} lights",
+                map.width,
+                map.height,
+                map.lights.len()
+            )
+        };
+        d.text(40, 403, &sub, PALE);
+        if self.route != Route::Join {
+            for id in 0..MAP_COUNT {
+                let t = Target::Map(id);
+                let a = t.area();
+                let (tint, title) = map_style(Map::get(id).theme);
+                let selected = id == map.id;
+                let hot = self.highlight(t);
+                d.panel(a.x, a.y, a.w, a.h, if hot { SOFT } else { REST });
+                let mark = if selected || hot { tint } else { MUTED };
+                icons::map(d.canvas, a.cx(), a.y + 21, Map::get(id).theme, mark);
+                d.center(a.cx(), a.y + 47, title, if selected { WHITE } else { PALE });
+                if selected {
+                    d.fill(a.x + 2, a.y + a.h - 3, a.w - 4, 3, tint);
+                }
+            }
+        }
+        let (a, color) = self.button(d, Target::Back, false);
+        d.center(a.cx(), a.cy(), "Esc   Back", color);
+        let (a, color) = self.button(d, Target::Replay, false);
+        d.center(
+            a.cx(),
+            a.cy(),
+            if self.last_replay {
+                "R   Replay last match"
+            } else {
+                "No saved replay"
+            },
+            color,
+        );
+    }
+
+    fn field(&self, d: &mut Deck, field: Field, title: &str) {
+        let t = Target::Edit(field);
+        let a = t.area();
+        let highlighted = self.highlight(t);
+        d.panel(a.x, a.y, a.w, a.h, if highlighted { SOFT } else { REST });
+        let numeric = matches!(field, Field::Limit | Field::Players);
+        let left = if numeric {
+            a.x + 5
+        } else {
+            d.text(a.x + 14, a.cy(), title, PALE);
+            d.fill(a.x + 80, a.y + 10, 1, a.h - 20, LINE);
+            a.x + 94
+        };
+        let width = a.x + a.w - left - 9;
+        let x = |s: &str| {
+            if numeric {
+                a.cx() - d.font.width(s) / 2
+            } else {
+                left
+            }
+        };
+        if let Some(edit) = self.editing.as_ref().filter(|e| e.field == field) {
+            let mut start = 0;
+            let mut end = edit.draft.len();
+            while start < edit.line.cursor
+                && d.font.width(&edit.draft[start..edit.line.cursor]) > width
+            {
+                start += edit.draft[start..].chars().next().unwrap().len_utf8();
+            }
+            while end > edit.line.cursor && d.font.width(&edit.draft[start..end]) > width {
+                end = edit.draft[..end].char_indices().next_back().unwrap().0;
+            }
+            let display = &edit.draft[start..end];
+            let tx = x(display);
+            if edit.line.selected {
+                d.fill(
+                    tx - 2,
+                    a.cy() - 11,
+                    d.font.width(display) + 4,
+                    22,
+                    Color::new(30, 100, 137, 255),
+                );
+            } else if let Some((caret, over)) = edit.line.caret(self.clock.as_millis() as u64) {
+                let cx = tx + d.font.width(&edit.draft[start..caret]);
+                d.fill(cx, a.cy() - 9, if over { 6 } else { 1 }, 18, GOLD);
+            }
+            d.text(tx, a.cy(), display, WHITE);
+            d.fill(a.x + 2, a.y + a.h - 2, a.w - 4, 2, GOLD);
+        } else {
+            let display = d.fit(&self.value(field), width);
+            d.text(
+                x(&display),
+                a.cy(),
+                &display,
+                if self.enabled(t) { WHITE } else { MUTED },
+            );
+            if highlighted {
+                d.fill(a.x + 2, a.y + a.h - 2, a.w - 4, 2, AQUA);
+            }
+        }
+    }
+
+    fn modes(&self, d: &mut Deck) {
+        let active = self.settings().mode;
+        for (i, mode) in Mode::ALL.into_iter().enumerate() {
+            let t = Target::Mode(mode);
+            let a = t.area();
+            let tint = accent(mode);
+            let selected = mode == active;
+            let hot = self.highlight(t);
+            if selected || hot {
+                d.panel(a.x, a.y, a.w, a.h, if hot { SOFT } else { REST });
+            }
+            if selected {
+                d.fill(a.x, a.y + 2, 3, a.h - 4, tint);
+                d.canvas.draw_circle(a.x + a.w - 18, a.cy(), 4., tint);
+            } else {
+                d.text(a.x + a.w - 22, a.cy(), &(i + 1).to_string(), MUTED);
+            }
+            icons::mode(
+                d.canvas,
+                a.x + 22,
+                a.cy(),
+                mode,
+                if selected || hot { tint } else { MUTED },
+            );
+            d.text(
+                a.x + 48,
+                a.cy(),
+                mode.name(),
+                if selected || hot { WHITE } else { PALE },
+            );
+        }
+        let (goal, unit) = match active {
+            Mode::Tdm => ("Reach the kill target as a team.", "Team kills"),
+            Mode::Ctf => ("Bring the enemy flag back to your base.", "Captures"),
+            Mode::Competitive => ("Plant the bomb or protect both sites.", "Rounds to win"),
+            Mode::Lives => ("Last pillow standing wins.", "Lives each"),
+            Mode::BattleRoyale => ("Stay inside the shrinking safe zone.", "Time in seconds"),
+        };
+        d.text(440, 403, goal, accent(active));
+        for (field, title) in [(Field::Players, "Players"), (Field::Limit, unit)] {
+            let a = Target::Edit(field).area();
+            d.center(a.cx(), 431, title, PALE);
+            self.field(d, field, "");
+            if self.enabled(Target::Edit(field)) {
+                for dir in [-1, 1] {
+                    let (step, tint) = self.button(d, Target::Step(field, dir), false);
+                    d.fill(step.cx() - 6, step.cy() - 1, 12, 2, tint);
+                    if dir > 0 {
+                        d.fill(step.cx() - 1, step.cy() - 6, 2, 12, tint);
+                    }
+                }
+            } else {
+                d.panel(a.x - 44, a.y, 156, a.h, REST);
+                d.center(a.cx(), a.cy(), "5 vs 5", MUTED);
+            }
+        }
+    }
+
+    fn connect(&self, d: &mut Deck) {
+        d.fill(436, 198, 324, 1, LINE);
+        let mut y = 228;
+        let transport = if cfg!(target_arch = "wasm32") {
+            ("WebSocket", "Enter the server's ws:// or wss:// URL.")
+        } else {
+            (
+                "Direct connection",
+                "Enter an IP address or a host and port.",
+            )
+        };
+        d.text(444, y, transport.0, GOLD);
+        d.text(444, y + 26, transport.1, PALE);
+        d.text(444, y + 49, "The server sets the map and rules.", PALE);
+        y += 104;
+        for (watch, heading, message) in [
+            (false, "Join as a player", "Take an open seat in the match."),
+            (
+                true,
+                "Watch the broadcast",
+                "Follow players, rewind and switch cameras.",
+            ),
+        ] {
+            icons::role(d.canvas, 458, y + 10, watch, AQUA);
+            d.text(486, y, heading, WHITE);
+            d.text(486, y + 26, message, PALE);
+            y += 82;
+        }
+    }
+
+    fn actions(&self, d: &mut Deck) {
+        let labels = match self.route {
+            Route::Local => ["Play", "Broadcast"],
+            Route::Host => ["Host & play", "Host & watch"],
+            Route::Join => ["Join match", "Spectate"],
+        };
+        for (i, t) in [Target::Play, Target::Broadcast].into_iter().enumerate() {
+            let (a, tint) = self.button(d, t, i == 0);
+            let x = a.cx() - d.font.width(labels[i]) / 2;
+            icons::role(d.canvas, x - 9, a.cy(), i == 1, tint);
+            d.text(x + 13, a.cy(), labels[i], tint);
+        }
+    }
+}

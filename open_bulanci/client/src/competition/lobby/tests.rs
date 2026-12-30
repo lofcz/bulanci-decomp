@@ -1,0 +1,185 @@
+use super::*;
+use winit::keyboard::KeyCode::{self, *};
+
+fn key(l: &mut Lobby, k: KeyCode) -> Option<Action> {
+    let mut i = Input::default();
+    i.key(k, true);
+    l.update(&i, Duration::ZERO)
+}
+
+#[test]
+fn keyboard_starts_default_offline_match() {
+    let mut l = Lobby::default();
+    let Some(Action::Start {
+        settings,
+        watch: false,
+        host: None,
+        join: None,
+        ..
+    }) = key(&mut l, Enter)
+    else {
+        panic!()
+    };
+    assert_eq!(settings.mode, Mode::Tdm);
+    settings.validate().unwrap();
+}
+
+fn point(t: Target) -> (f32, f32) {
+    let a = t.area();
+    (a.cx() as f32, a.cy() as f32)
+}
+
+fn click(l: &mut Lobby, t: Target) -> Option<Action> {
+    let mut i = Input::default();
+    i.mouse = point(t);
+    i.button(true);
+    i.button(false);
+    l.update(&i, Duration::ZERO)
+}
+
+fn type_in(l: &mut Lobby, field: Field, s: &str) {
+    click(l, Target::Edit(field));
+    let mut i = Input::default();
+    i.text = s.into();
+    l.update(&i, Duration::ZERO);
+    key(l, Enter);
+}
+
+#[test]
+fn direct_and_local_routes_keep_separate_addresses_and_a_shared_name() {
+    let mut l = Lobby::default();
+    type_in(&mut l, Field::Name, "Švanda");
+    click(&mut l, Target::Tab(Route::Join));
+    type_in(&mut l, Field::Address, "[::1]:34571");
+    let Some(Action::Start {
+        watch: true,
+        host: None,
+        join: Some(addr),
+        name,
+        ..
+    }) = click(&mut l, Target::Broadcast)
+    else {
+        panic!()
+    };
+    assert_eq!(addr, "[::1]:34571");
+    assert_eq!(name, "Švanda");
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        click(&mut l, Target::Tab(Route::Host));
+        let Some(Action::Start {
+            watch: false,
+            host: Some(addr),
+            join: None,
+            ..
+        }) = key(&mut l, Enter)
+        else {
+            panic!()
+        };
+        assert_eq!(addr, format!("0.0.0.0:{DEFAULT_PORT}"));
+    }
+    click(&mut l, Target::Tab(Route::Local));
+    assert!(matches!(
+        key(&mut l, KeyP),
+        Some(Action::Start {
+            host: None,
+            join: None,
+            ..
+        })
+    ));
+    click(&mut l, Target::Tab(Route::Join));
+    assert_eq!(l.address(), "[::1]:34571");
+}
+
+#[test]
+fn selecting_modes_restores_their_rules_and_pins_competitive_seats() {
+    let mut l = Lobby::default();
+    for (mode, k) in Mode::ALL
+        .into_iter()
+        .zip([Digit1, Digit2, Digit3, Digit4, Digit5])
+    {
+        key(&mut l, k);
+        let s = l.settings();
+        assert_eq!(s.mode, mode);
+        assert_eq!(s.seats, mode.seats());
+        assert_eq!(s.limit, default_limit(mode));
+        assert_eq!(s.map, mode.default_map());
+        click(&mut l, Target::Step(Field::Players, -1));
+        click(&mut l, Target::Step(Field::Limit, 1));
+        key(&mut l, KeyM);
+        let Some(Action::Start { settings, .. }) = key(&mut l, Enter) else {
+            panic!()
+        };
+        assert_eq!(
+            settings.seats,
+            s.seats - u8::from(mode != Mode::Competitive)
+        );
+        assert_eq!(settings.limit, s.limit + 1);
+        assert_eq!(settings.map, (s.map + 1) % MAP_COUNT);
+        bulanci_core::arena::Arena::new(settings).unwrap();
+    }
+    key(&mut l, Digit1);
+    assert_eq!(l.settings().seats, Mode::Tdm.seats() - 1);
+}
+
+#[test]
+fn valid_edits_survive_blur_and_uncommitted_text_can_be_discarded() {
+    let mut l = Lobby::default();
+    type_in(&mut l, Field::Players, "999");
+    type_in(&mut l, Field::Limit, "0000");
+    assert_eq!(l.settings().seats, MAX_PLAYERS as u8);
+    assert_eq!(l.settings().limit, 1);
+    click(&mut l, Target::Edit(Field::Name));
+    assert_eq!(l.text_input_mode(), Some("text"));
+    let name = "Český hráč".repeat(4);
+    let mut i = Input::default();
+    i.text = name.clone();
+    l.update(&i, Duration::ZERO);
+    let draft = &l.editing.as_ref().unwrap().draft;
+    assert!(name.starts_with(draft) && draft.len() <= NAME_LIMIT);
+    assert!(key(&mut l, Escape).is_none());
+    assert_eq!(l.name, "Bulík");
+    assert!(l.text_input_mode().is_none());
+    assert!(matches!(key(&mut l, Escape), Some(Action::Back)));
+}
+
+#[test]
+fn stale_browser_edits_never_launch_a_match_after_the_keyboard_closes() {
+    use crate::input::keyboard::ob_text_edit;
+    let mut l = Lobby::default();
+    click(&mut l, Target::Edit(Field::Name));
+    ob_text_edit("insert", "Vlna");
+    ob_text_edit("Enter", "");
+    ob_text_edit("Enter", "");
+    assert!(l.update(&Input::default(), Duration::ZERO).is_none());
+    assert_eq!(l.name, "Vlna");
+    ob_text_edit("Enter", "");
+    assert!(l.update(&Input::default(), Duration::ZERO).is_none());
+}
+
+#[test]
+fn touch_release_requires_the_original_target_and_a_saved_tape() {
+    use crate::{gfx::Rect, input::TouchMode};
+    use winit::event::TouchPhase::*;
+    let mut l = Lobby::default();
+    let mut i = Input::default();
+    i.set_touch_mode(TouchMode::Pointer);
+    let mut tap = |l: &mut Lobby, down, up, phase| {
+        let viewport = Rect::viewport(800, 600);
+        i.reset();
+        i.touch(12, Started, point(down), viewport);
+        i.touch(12, phase, point(up), viewport);
+        l.update(&i, Duration::from_millis(16))
+    };
+    assert!(tap(&mut l, Target::Play, Target::Play, Cancelled).is_none());
+    assert!(tap(&mut l, Target::Play, Target::Broadcast, Ended).is_none());
+    assert!(tap(&mut l, Target::Replay, Target::Replay, Ended).is_none());
+    l.last_replay = true;
+    assert!(matches!(
+        tap(&mut l, Target::Replay, Target::Replay, Ended),
+        Some(Action::Replay)
+    ));
+    assert!(matches!(
+        tap(&mut l, Target::Broadcast, Target::Broadcast, Ended),
+        Some(Action::Start { watch: true, .. })
+    ));
+}

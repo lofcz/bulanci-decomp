@@ -1,0 +1,102 @@
+use super::*;
+
+pub(super) const TABS: [Route; 3] = [Route::Local, Route::Host, Route::Join];
+
+#[derive(Clone, Copy)]
+pub(super) struct Area {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Area {
+    pub fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn cx(self) -> i32 {
+        self.x + self.w / 2
+    }
+
+    pub fn cy(self) -> i32 {
+        self.y + self.h / 2
+    }
+
+    fn contains(self, (x, y): (f32, f32)) -> bool {
+        (self.x as f32..(self.x + self.w) as f32).contains(&x)
+            && (self.y as f32..(self.y + self.h) as f32).contains(&y)
+    }
+}
+
+impl Target {
+    pub(super) fn area(self) -> Area {
+        use Target::*;
+        match self {
+            Tab(tab) => {
+                let i = TABS.iter().position(|t| *t == tab).unwrap();
+                Area::new(436 + 110 * i as i32, 38, 104, 40)
+            }
+            Edit(Field::Name) => Area::new(436, 86, 324, 40),
+            Edit(Field::Address) => Area::new(436, 132, 324, 40),
+            Mode(mode) => {
+                let i = bulanci_core::arena::Mode::ALL
+                    .iter()
+                    .position(|m| *m == mode)
+                    .unwrap();
+                Area::new(436, 195 + 39 * i as i32, 324, 36)
+            }
+            Edit(field) | Step(field, _) => {
+                let x = if field == Field::Players { 436 } else { 604 };
+                let (offset, w) = match self {
+                    Step(_, -1) => (0, 44),
+                    Step(_, _) => (112, 44),
+                    _ => (44, 68),
+                };
+                Area::new(x + offset, 446, w, 44)
+            }
+            Play => Area::new(436, 512, 156, 50),
+            Broadcast => Area::new(604, 512, 156, 50),
+            Map(id) => {
+                let step = 378 / i32::from(MAP_COUNT);
+                Area::new(24 + step * i32::from(id), 440, step - 6, 64)
+            }
+            Back => Area::new(24, 534, 110, 44),
+            Replay => Area::new(146, 534, 184, 44),
+        }
+    }
+}
+
+impl Lobby {
+    pub(super) fn enabled(&self, t: Target) -> bool {
+        match t {
+            Target::Tab(Route::Host) => !cfg!(target_arch = "wasm32"),
+            Target::Replay => self.last_replay,
+            Target::Edit(Field::Address) => self.route != Route::Local,
+            Target::Edit(Field::Name) => true,
+            Target::Edit(Field::Players) | Target::Step(Field::Players, _) => {
+                self.route != Route::Join && self.settings().mode != Mode::Competitive
+            }
+            Target::Mode(_) | Target::Step(..) | Target::Edit(Field::Limit) | Target::Map(_) => {
+                self.route != Route::Join
+            }
+            _ => true,
+        }
+    }
+
+    pub(super) fn hit(&self, p: (f32, f32)) -> Option<Target> {
+        use Target::*;
+        TABS.into_iter()
+            .map(Tab)
+            .chain([Edit(Field::Name), Edit(Field::Address)])
+            .chain(bulanci_core::arena::Mode::ALL.into_iter().map(Mode))
+            .chain(
+                [Field::Players, Field::Limit]
+                    .into_iter()
+                    .flat_map(|f| [Step(f, -1), Edit(f), Step(f, 1)]),
+            )
+            .chain((0..MAP_COUNT).map(Map))
+            .chain([Play, Broadcast, Back, Replay])
+            .find(|&t| self.enabled(t) && t.area().contains(p))
+    }
+}

@@ -1,0 +1,178 @@
+mod draw;
+mod input;
+mod layout;
+#[cfg(test)]
+mod tests;
+
+use super::Font;
+use crate::gfx::{Canvas, Texture};
+use crate::input::Input;
+use crate::menus::LineEdit;
+use bulanci_core::arena::{
+    map::MAP_COUNT, rules::default_limit, Mode, Settings, DEFAULT_PORT, MAX_LIMIT, MAX_PLAYERS,
+    NAME_LIMIT,
+};
+use std::time::Duration;
+
+#[derive(Debug)]
+pub(super) enum Action {
+    Back,
+    Start {
+        settings: Settings,
+        name: String,
+        watch: bool,
+        host: Option<String>,
+        join: Option<String>,
+    },
+    Replay,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Route {
+    Local,
+    Host,
+    Join,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Field {
+    Name,
+    Address,
+    Players,
+    Limit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Target {
+    Tab(Route),
+    Edit(Field),
+    Step(Field, i8),
+    Mode(Mode),
+    Map(u8),
+    Play,
+    Broadcast,
+    Back,
+    Replay,
+}
+
+struct Editing {
+    field: Field,
+    draft: String,
+    line: LineEdit,
+}
+
+pub(super) struct Lobby {
+    pub(super) last_replay: bool,
+    pub(super) error: Option<String>,
+    route: Route,
+    name: String,
+    bind: String,
+    server: String,
+    presets: [Settings; Mode::ALL.len()],
+    selected: usize,
+    focus: Target,
+    hover: Option<Target>,
+    pressed: Option<Target>,
+    held: Duration,
+    editing: Option<Editing>,
+    clock: Duration,
+    logo: Option<Texture>,
+}
+
+impl Default for Lobby {
+    fn default() -> Self {
+        Self {
+            last_replay: false,
+            error: None,
+            route: Route::Local,
+            name: "Bulík".to_owned(),
+            bind: format!("0.0.0.0:{DEFAULT_PORT}"),
+            server: if cfg!(target_arch = "wasm32") {
+                format!("ws://127.0.0.1:{}", DEFAULT_PORT + 1)
+            } else {
+                format!("127.0.0.1:{DEFAULT_PORT}")
+            },
+            presets: Mode::ALL.map(|mode| Settings {
+                limit: default_limit(mode),
+                ..Settings::new(mode)
+            }),
+            selected: 0,
+            focus: Target::Play,
+            hover: None,
+            pressed: None,
+            held: Duration::ZERO,
+            editing: None,
+            clock: Duration::ZERO,
+            logo: draw::wordmark(),
+        }
+    }
+}
+
+impl Lobby {
+    fn settings(&self) -> Settings {
+        self.presets[self.selected]
+    }
+
+    fn set_mode(&mut self, mode: Mode) {
+        self.selected = Mode::ALL.iter().position(|&m| m == mode).unwrap();
+    }
+
+    fn address(&self) -> &str {
+        match self.route {
+            Route::Local => "",
+            Route::Host => &self.bind,
+            Route::Join => &self.server,
+        }
+    }
+
+    fn value(&self, field: Field) -> String {
+        match field {
+            Field::Name => self.name.clone(),
+            Field::Address => self.address().to_owned(),
+            Field::Players => self.settings().seats.to_string(),
+            Field::Limit => self.settings().limit.to_string(),
+        }
+    }
+
+    fn start(&mut self, watch: bool) -> Option<Action> {
+        if self.name.trim().is_empty() {
+            self.begin(Field::Name);
+            self.error = Some("Enter your player name.".into());
+            return None;
+        }
+        let address = self.address().trim();
+        if self.route != Route::Local && address.is_empty() {
+            self.begin(Field::Address);
+            self.error = Some("Enter a server address.".into());
+            return None;
+        }
+        let settings = self.settings();
+        if let Err(e) = settings.validate() {
+            self.error = Some(e.to_string());
+            return None;
+        }
+        Some(Action::Start {
+            settings,
+            name: self.name.trim().to_owned(),
+            watch,
+            host: (self.route == Route::Host).then(|| address.to_owned()),
+            join: (self.route == Route::Join).then(|| address.to_owned()),
+        })
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn text_edit(&self) -> Option<(&'static str, String)> {
+        Some((
+            self.text_input_mode()?,
+            self.editing.as_ref()?.draft.clone(),
+        ))
+    }
+
+    pub fn text_input_mode(&self) -> Option<&'static str> {
+        Some(match self.editing.as_ref()?.field {
+            Field::Name => "text",
+            Field::Address => "url",
+            Field::Players | Field::Limit => "numeric",
+        })
+    }
+}
