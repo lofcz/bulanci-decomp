@@ -76,14 +76,35 @@ fn screen(@builtin(vertex_index) vertex: u32) -> Vertex {
     return Vertex(clip(c), c * vec2f(textureDimensions(atlas)), vec4f(1.0), vec2f(0.0), 0u);
 }
 
+fn screen_color(uv: vec2f) -> vec4f {
+    let size = fwidth(uv);
+    if all(size <= vec2f(1.0)) {
+        return textureLoad(atlas, vec2i(uv), 0);
+    }
+    let half_pixel = min(0.5 * size, vec2f(2.0));
+    let first = max(uv - half_pixel, vec2f(0.0));
+    let last = min(uv + half_pixel, vec2f(textureDimensions(atlas)));
+    let end = vec2i(ceil(last));
+    var total = vec4f(0.0);
+    for (var y = i32(first.y); y < end.y; y++) {
+        let height = min(last.y, f32(y + 1)) - max(first.y, f32(y));
+        for (var x = i32(first.x); x < end.x; x++) {
+            let width = min(last.x, f32(x + 1)) - max(first.x, f32(x));
+            total += textureLoad(atlas, vec2i(x, y), 0) * (width * height);
+        }
+    }
+    let area = last - first;
+    return total / (area.x * area.y);
+}
+
 @fragment
 fn present(v: Vertex) -> @location(0) vec4f {
-    return textureLoad(atlas, vec2i(v.uv), 0);
+    return screen_color(v.uv);
 }
 
 @fragment
 fn present_srgb(v: Vertex) -> @location(0) vec4f {
-    let c = textureLoad(atlas, vec2i(v.uv), 0).rgb;
+    let c = screen_color(v.uv).rgb;
     let linear = select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
     return vec4f(linear, 1.0);
 }

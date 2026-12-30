@@ -675,6 +675,62 @@ mod tests {
 
     #[test]
     #[ignore = "requires a wgpu adapter"]
+    fn fitted_display_preserves_thin_strokes_and_expands_whole_pixels() -> Result<()> {
+        let renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let shader = renderer
+            .device
+            .create_shader_module(gpu::ShaderModuleDescriptor {
+                label: None,
+                source: gpu::ShaderSource::Wgsl(include_str!("sprites.wgsl").into()),
+            });
+        let display = pipeline(
+            &renderer.device,
+            &shader,
+            Some(FORMAT),
+            ColorDepth::TrueColor,
+        );
+        let stripes = Texture::from_rgba(
+            4,
+            4,
+            (0..16)
+                .flat_map(|i| {
+                    let red = if i % 4 == 0 { 240 } else { 0 };
+                    let green = if i / 4 == 3 { 240 } else { 0 };
+                    [red, green, 0, 255]
+                })
+                .collect(),
+        )?;
+        let sheet = SpriteSheet::new(&renderer.device, &renderer.queue, &display, &stripes)?;
+        let mut commands = renderer.device.create_command_encoder(&Default::default());
+        {
+            let mut draw = pass(&mut commands, &renderer.target, true);
+            draw.set_pipeline(&display);
+            draw.set_bind_group(0, &sheet.binding, &[]);
+            for size in [2, 3, 4, 8] {
+                draw.set_viewport((size * 8) as f32, 0., size as f32, size as f32, 0., 1.);
+                draw.draw(0..4, 0..1);
+            }
+        }
+        renderer.queue.submit([commands.finish()]);
+        let pixels = renderer.capture()?;
+        for (size, intensity, stroke) in [(2, 120, 1), (3, 180, 1), (4, 240, 1), (8, 240, 2)] {
+            for y in 0..size {
+                for x in 0..size {
+                    let red = if x < stroke { intensity } else { 0 };
+                    let green = if y >= size - stroke { intensity } else { 0 };
+                    assert_eq!(
+                        pixels[(size * 8 + x, y)].0,
+                        [red, green, 0, 255],
+                        "{size} at ({x}, {y})"
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
     fn offscreen_and_idle_sprites_do_not_hold_gpu_textures() -> Result<()> {
         let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
         let mut canvas = Canvas::new();
