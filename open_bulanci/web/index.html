@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Bulánci</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23f9cc58'/%3E%3Cpath d='M18 10h16c18 0 19 17 10 21 13 5 8 23-10 23H18zm10 9v9h6c8 0 8-9 0-9zm0 17v9h7c8 0 8-9 0-9z' fill='%2318191d'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: dark; font: 15px/1.5 system-ui,sans-serif; background:#0b0c0e; color:#f6f5f2; --accent:#f9cc58; }
 * { box-sizing:border-box; }
@@ -52,11 +53,12 @@ footer button:hover { background:#ffdf8a; }
     <p>Play on one keyboard, over LAN or in an online room.</p>
   </header>
   <div class="content">
-    <p>Select the original <strong>bulanci.exe</strong> to load the artwork and sound. Your game files stay on this device.</p>
+    <p>Select the original <strong>bulanci.exe</strong> to load the artwork and sound. The executable stays on this device.</p>
     <div class="field"><label class="file"><input id="exe" type="file" accept=".exe">Choose game</label><span id="exe-name">bulanci.exe</span></div>
     <details id="extras">
       <summary>Community maps and replays</summary>
       <div class="field"><label class="file"><input id="maps" type="file" accept=".eap" multiple>Choose maps</label><span id="maps-name">Optional .eap files</span></div>
+      <p>To play a community map online, everyone needs the same file. Hosting a room shares the level data with the server.</p>
       <div class="field"><label class="file"><input id="replay" type="file" accept=".obr">Watch replay</label><span id="replay-name">Optional .obr file</span></div>
     </details>
     <footer>
@@ -119,12 +121,14 @@ function argumentsForGame() {
     const room = parameters.get('room')
     if (el('mute').checked) result.push('--mute')
     if (parameters.has('skip-intro') || preview) result.push('--skip-intro')
+    const host = parameters.has('host')
+    if (host && !(room && server)) throw new Error('Hosting requires a server and a room.')
     if (server) {
-        result.push('--join')
+        result.push(host ? '--host' : '--join')
         if (room) result.push('--broker', server, '--room', room)
         else result.push(server)
     }
-    for (const name of ['level', 'players', 'name', 'seed', 'mode', 'limit']) {
+    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit']) {
         const value = parameters.get(name)
         if (value) result.push('--' + name, value)
     }
