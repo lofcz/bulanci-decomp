@@ -4,6 +4,7 @@ use crate::lockstep::{
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
@@ -247,8 +248,7 @@ impl Replay {
             replay: self,
             game,
             position: 0,
-            checkpoints: BTreeMap::new(),
-            checkpoint_bytes: 0,
+            checkpoints: Checkpoints::default(),
         })
     }
 }
@@ -257,8 +257,47 @@ pub struct ReplayPlayer {
     replay: Arc<Replay>,
     game: Timeline,
     position: usize,
-    checkpoints: BTreeMap<usize, Box<[u8]>>,
-    checkpoint_bytes: usize,
+    checkpoints: Checkpoints,
+}
+
+#[derive(Default)]
+struct Checkpoints {
+    states: BTreeMap<usize, Box<[u8]>>,
+    bytes: usize,
+}
+
+impl Checkpoints {
+    fn store(&mut self, position: usize, state: Box<[u8]>, budget: usize) {
+        if state.len() > budget {
+            return;
+        }
+        self.bytes += state.len();
+        if let Some(previous) = self.states.insert(position, state) {
+            self.bytes -= previous.len();
+        }
+        while self.bytes > budget {
+            let Some(victim) = self
+                .states
+                .keys()
+                .copied()
+                .filter(|&frame| frame != position)
+                .min_by_key(|&frame| {
+                    let interval = frame / CHECKPOINT_INTERVAL;
+                    (interval.trailing_zeros(), Reverse(position.abs_diff(frame)))
+                })
+            else {
+                break;
+            };
+            self.bytes -= self.states.remove(&victim).unwrap().len();
+        }
+    }
+
+    fn before(&self, target: usize) -> Option<(usize, &[u8])> {
+        self.states
+            .range(..=target)
+            .next_back()
+            .map(|(&position, bytes)| (position, bytes.as_ref()))
+    }
 }
 
 impl ReplayPlayer {
@@ -288,28 +327,19 @@ impl ReplayPlayer {
         }
         self.position += 1;
         if self.position % CHECKPOINT_INTERVAL == 0
-            && !self.checkpoints.contains_key(&self.position)
+            && !self.checkpoints.states.contains_key(&self.position)
         {
             let bytes = self.snapshot().checkpoint()?;
-            if bytes.len() <= CHECKPOINT_BUDGET {
-                self.checkpoint_bytes += bytes.len();
-                self.checkpoints.insert(self.position, bytes);
-                while self.checkpoint_bytes > CHECKPOINT_BUDGET {
-                    let Some((_, oldest)) = self.checkpoints.pop_first() else {
-                        break;
-                    };
-                    self.checkpoint_bytes -= oldest.len();
-                }
-            }
+            self.checkpoints
+                .store(self.position, bytes, CHECKPOINT_BUDGET);
         }
         Ok(true)
     }
 
     fn restore_before(&mut self, target: usize) -> Result<()> {
-        let checkpoint = self.checkpoints.range(..=target).next_back();
-        let (position, state) = if let Some((&position, bytes)) = checkpoint {
+        let (position, state) = if let Some((position, bytes)) = self.checkpoints.before(target) {
             let hash = self.replay.frames[position - 1].hash;
-            (position, Some((bytes.as_ref(), hash)))
+            (position, Some((bytes, hash)))
         } else {
             (0, None)
         };
@@ -330,9 +360,8 @@ impl ReplayPlayer {
         if target < self.position
             || self
                 .checkpoints
-                .range(self.position + 1..=target)
-                .next()
-                .is_some()
+                .before(target)
+                .is_some_and(|(position, _)| position > self.position)
         {
             self.restore_before(target)?;
         }
@@ -340,5 +369,41 @@ impl ReplayPlayer {
             ensure!(self.advance()?, "replay ended before tick {tick}");
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_replays_retain_checkpoints_throughout_the_match_within_the_byte_budget() {
+        let mut checkpoints = Checkpoints::default();
+        let budget = 32;
+        for index in 1..=128 {
+            let position = index * CHECKPOINT_INTERVAL;
+            checkpoints.store(position, Box::new([index as u8; 2]), budget);
+            assert!(checkpoints.bytes <= budget);
+            assert_eq!(checkpoints.before(position).unwrap().0, position);
+        }
+        for index in 16..=128 {
+            let target = index * CHECKPOINT_INTERVAL;
+            let (position, bytes) = checkpoints.before(target).unwrap();
+            assert!(target - position < 16 * CHECKPOINT_INTERVAL);
+            assert_eq!(usize::from(bytes[0]), position / CHECKPOINT_INTERVAL);
+        }
+        let revisited = 9 * CHECKPOINT_INTERVAL;
+        for size in [4, 1, 5] {
+            checkpoints.store(revisited, vec![1; size].into(), budget);
+            assert_eq!(checkpoints.before(revisited).unwrap().0, revisited);
+            assert_eq!(
+                checkpoints.bytes,
+                checkpoints.states.values().map(|x| x.len()).sum::<usize>()
+            );
+            assert!(checkpoints.bytes <= budget);
+        }
+        let used = checkpoints.bytes;
+        checkpoints.store(CHECKPOINT_INTERVAL, vec![0; budget + 1].into(), budget);
+        assert_eq!(checkpoints.bytes, used);
     }
 }
