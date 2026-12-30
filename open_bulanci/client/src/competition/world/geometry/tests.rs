@@ -2,6 +2,33 @@ use super::*;
 use bulanci_core::arena::combat::HEIGHT;
 
 #[test]
+fn clip_brush_keeps_a_painted_barrier_solid_without_drawing_a_second_wall() {
+    use bulanci_core::arena::Point;
+    use serde_json::json;
+    let mut source = Map::source(0);
+    for field in ["cutouts", "scenery", "parts", "lights", "solids", "brushes"] {
+        source[field] = json!([]);
+    }
+    let build = |source: &serde_json::Value| {
+        let map = Map::preview(source).unwrap();
+        let open = map.fits(Point::new(192, 192, 0));
+        let geometry = Geometry::new(&Scenery {
+            preview: Some(std::sync::Arc::new(map)),
+            ..Scenery::default()
+        });
+        (geometry.indices.len(), open)
+    };
+    let floor = build(&source);
+    source["solids"] = json!([[[128, 128, 0], [256, 256, 64], "Flat", "Brick"]]);
+    let visible = build(&source);
+    source["brushes"] = json!([{"shape":"clip","solid":0,"replace":true}]);
+    let painted = build(&source);
+    assert!(floor.1 && !visible.1 && !painted.1);
+    assert!(floor.0 < visible.0);
+    assert_eq!(floor.0, painted.0);
+}
+
+#[test]
 fn gate_windows_never_shine_through_neighboring_masonry() {
     let map = map_by_slug("castle");
     let mut mesh = Builder::default();

@@ -60,7 +60,7 @@ impl Builder {
     pub(super) fn brush(&mut self, brush: &Brush, map: &Map) {
         let solid = brush.solid.and_then(|i| map.solids.get(i as usize));
         let origin = match &brush.shape {
-            Shape::Ground => return,
+            Shape::Ground | Shape::Clip => return,
             Shape::Lathe { origin, .. } => *origin,
             Shape::Runner => match solid {
                 Some(s) => midpoint(s),
@@ -77,7 +77,7 @@ impl Builder {
             brush.part,
             true,
             |m| match &brush.shape {
-                Shape::Ground => (),
+                Shape::Ground | Shape::Clip => (),
                 Shape::Lathe {
                     origin,
                     profile,

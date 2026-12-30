@@ -355,6 +355,7 @@ pub struct Brush {
 #[serde(tag = "shape", rename_all = "snake_case")]
 pub enum Shape {
     Ground,
+    Clip,
     Lathe {
         origin: [f32; 3],
         profile: Vec<[f32; 3]>,
@@ -385,6 +386,10 @@ impl Brush {
             "invalid brush material"
         );
         match &self.shape {
+            Shape::Clip => ensure!(
+                self.replace && self.solid.is_some() && self.part.is_none(),
+                "clip brush requires a collision solid"
+            ),
             Shape::Ground => ensure!(
                 self.solid.is_none() && self.part.is_none(),
                 "ground cannot be bound to a solid or a part"

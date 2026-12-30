@@ -97,22 +97,26 @@ impl Layout {
                     && w <= 4096,
                 "solid {i} outside map bounds"
             );
-            ensure!(
-                [x, y, u, v].iter().all(|n| n % CELL == 0),
-                "solid {i} is off the {CELL} pixel grid"
-            );
+            if walkable.contains(&(i as u16)) || s.2 != "Flat" {
+                ensure!(
+                    [x, y, u, v].iter().all(|n| n % CELL == 0),
+                    "platform {i} is off the {CELL} pixel grid"
+                );
+            }
             ensure!(
                 matches!(s.2.as_str(), "Flat" | "North" | "East" | "South" | "West")
                     && !s.3.is_empty(),
                 "invalid solid {i}"
             );
-            for row in y / CELL..v / CELL {
-                for col in x / CELL..u / CELL {
+            for row in y / CELL..=(v - 1) / CELL {
+                for col in x / CELL..=(u - 1) / CELL {
                     let ids = &mut columns[index(col, row)];
                     for &other in ids.iter() {
                         let block = &self.solids[other as usize];
                         ensure!(
-                            z >= block.1[2] || w <= block.0[2],
+                            (0..3).any(|axis| {
+                                s.0[axis] >= block.1[axis] || s.1[axis] <= block.0[axis]
+                            }),
                             "overlapping solids {i} and {other} at {col}, {row}"
                         );
                     }
@@ -384,4 +388,37 @@ pub fn compile(source: &Value) -> Result<Vec<u8>> {
     let bounds = json!({"width":layout.width,"height":layout.height,"solids":source["solids"],"areas":table["areas"]});
     bytes.extend(visibility::sets(&bounds));
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_collision_footprints_exclude_every_touched_navigation_cell() {
+        let mut layout = Layout {
+            width: 128,
+            height: 128,
+            solids: vec![
+                Solid([31, 33, 0], [42, 48, 64], "Flat".into(), "Timber".into()),
+                Solid([42, 35, 0], [46, 65, 24], "Flat".into(), "Glass".into()),
+            ],
+            walkable: vec![],
+            spawns: [vec![], vec![]],
+            sites: [[16, 16, 0]; 2],
+            flags: [[16, 16, 0]; 2],
+            drops: vec![],
+            loot: vec![],
+        };
+        let floor = layout.floors().unwrap();
+        assert_eq!(floor.len(), 13);
+        assert!(floor
+            .iter()
+            .all(|f| !matches!((f.x, f.y), (0, 1) | (1, 1) | (1, 2))));
+        layout.walkable.push(0);
+        assert!(layout.floors().is_err());
+        layout.walkable.clear();
+        layout.solids[1].0[0] -= 1;
+        assert!(layout.floors().is_err());
+    }
 }
