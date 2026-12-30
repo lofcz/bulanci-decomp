@@ -15,6 +15,11 @@ const JUMP_SPEED: i32 = 5 * SUBPIXEL;
 const TERMINAL_SPEED: i32 = 14 * SUBPIXEL;
 const CONTACT: i32 = 2 * RADIUS;
 const STEP: i32 = RADIUS / 2;
+const MAX_CONTACTS: usize = 4;
+
+#[cfg(test)]
+#[path = "physics_tests.rs"]
+mod physics_tests;
 
 fn walk_velocity(actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Point {
     let mut velocity = Point::new(actor.velocity.x, actor.velocity.y, 0);
@@ -49,14 +54,16 @@ fn horizontal_distance(a: Point, b: Point) -> i32 {
     (a.x - b.x).pow(2) + (a.y - b.y).pow(2)
 }
 
-fn blocked(players: &[Actor], nearby: u128, from: Point, to: Point) -> bool {
-    indices(nearby).any(|i| {
+fn blocker(players: &[Actor], nearby: u128, from: Point, to: Point) -> Option<Point> {
+    indices(nearby).find_map(|i| {
         let other = &players[i];
         if !other.alive() || !other.visible || (other.pos.z - to.z).abs() >= HEIGHT {
-            return false;
+            return None;
         }
         let distance = horizontal_distance(to, other.pos);
-        distance < CONTACT.pow(2) && distance < horizontal_distance(from, other.pos)
+        let stacked = (other.pos.z - from.z).abs() >= HEIGHT;
+        (distance < CONTACT.pow(2) && (stacked || distance < horizontal_distance(from, other.pos)))
+            .then_some(other.pos)
     })
 }
 
@@ -93,30 +100,54 @@ fn ceiling(frame: &Frame, nearby: u128, pos: Point) -> i32 {
     ceiling
 }
 
-fn slide(frame: &Frame, nearby: u128, from: Point, movement: Point, grounded: bool) -> Point {
+fn slide(frame: &Frame, nearby: u128, actor: &mut Actor, movement: Point, grounded: bool) -> Point {
     let map = frame.map();
-    let mut pos = from;
-    let distance = movement.x.abs().max(movement.y.abs());
-    let steps = (distance + STEP - 1) / STEP;
-    let mut previous = Point::default();
-    for step in 1..=steps {
-        let total = scale(movement, step.into(), steps.into());
-        let delta = total - previous;
-        previous = total;
-        let next = map.slide(pos, delta.x, delta.y, grounded);
-        if blocked(&frame.players, nearby, pos, next) {
-            for (dx, dy) in [(delta.x, 0), (0, delta.y)] {
-                if dx == 0 && dy == 0 {
-                    continue;
-                }
-                let alternative = map.slide(pos, dx, dy, grounded);
-                if !blocked(&frame.players, nearby, pos, alternative) {
-                    pos = alternative;
-                }
-            }
-        } else {
-            pos = next;
+    let mut pos = actor.pos;
+    let mut left = Point::new(movement.x, movement.y, 0);
+    let mut contacts = 0;
+    while left != Point::default() && contacts < MAX_CONTACTS {
+        let span = left.x.abs().max(left.y.abs());
+        let parts = (span + STEP - 1) / STEP;
+        let delta = scale(left, 1, parts.into());
+        let next = map.move_hull(pos, delta.x, delta.y, grounded);
+        if next.x - pos.x != delta.x {
+            actor.velocity.x = 0;
+            left.x = next.x - pos.x;
         }
+        if next.y - pos.y != delta.y {
+            actor.velocity.y = 0;
+            left.y = next.y - pos.y;
+        }
+        let Some(other) = blocker(&frame.players, nearby, pos, next) else {
+            left.x -= next.x - pos.x;
+            left.y -= next.y - pos.y;
+            pos = next;
+            continue;
+        };
+        contacts += 1;
+        let length = (next.x - pos.x).abs().max((next.y - pos.y).abs());
+        for i in (1..length).rev() {
+            let partial = scale(next - pos, i.into(), length.into());
+            let safe = map.move_hull(pos, partial.x, partial.y, grounded);
+            if blocker(&frame.players, nearby, pos, safe).is_none() {
+                left.x -= safe.x - pos.x;
+                left.y -= safe.y - pos.y;
+                pos = safe;
+                break;
+            }
+        }
+        let normal = Point::new(pos.x - other.x, pos.y - other.y, 0);
+        if dot(left, normal) >= 0 {
+            actor.velocity.x = 0;
+            actor.velocity.y = 0;
+            break;
+        }
+        let tangent = Point::new(-normal.y, normal.x, 0);
+        let clip = |v| scale(tangent, dot(v, tangent), dot(tangent, tangent));
+        let velocity = clip(actor.velocity);
+        actor.velocity.x = velocity.x;
+        actor.velocity.y = velocity.y;
+        left = clip(left);
     }
     pos
 }
@@ -178,13 +209,11 @@ pub(super) fn advance(
         actor.velocity.z = (actor.velocity.z - GRAVITY / 2).max(-TERMINAL_SPEED);
     }
     let delta = integrate(actor.velocity, &mut actor.remainder);
-    let mut pos = slide(frame, nearby, from, delta, !airborne);
-    if pos.x - from.x != delta.x {
-        actor.velocity.x = 0;
+    let mut pos = slide(frame, nearby, actor, delta, !airborne);
+    if pos.x - from.x != delta.x || actor.velocity.x != horizontal.x {
         actor.remainder.x = 0;
     }
-    if pos.y - from.y != delta.y {
-        actor.velocity.y = 0;
+    if pos.y - from.y != delta.y || actor.velocity.y != horizontal.y {
         actor.remainder.y = 0;
     }
     if airborne {

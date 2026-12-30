@@ -1,4 +1,4 @@
-use super::{Hit, Map, Point, Ramp, Solid, SECTOR};
+use super::{Hit, Map, Point, Ramp, Solid, HEIGHT, NAV_INSET, RADIUS, SECTOR, STEP};
 
 #[derive(Clone, Copy)]
 struct Fraction {
@@ -145,6 +145,48 @@ impl Crossing {
 }
 
 impl Map {
+    pub(in crate::arena) fn move_hull(
+        &self,
+        from: Point,
+        dx: i32,
+        dy: i32,
+        grounded: bool,
+    ) -> Point {
+        let next = self.slide(from, dx, dy, grounded);
+        if dx == 0 || dy == 0 || next.x != from.x + dx || next.y != from.y + dy {
+            return next;
+        }
+        const { assert!(RADIUS + STEP / 2 <= NAV_INSET) }
+        debug_assert!(dx.abs().max(dy.abs()) <= STEP);
+        let midpoint = from + Point::new(dx / 2, dy / 2, 0);
+        let limits = |start, delta: i32, low, high| {
+            if delta > 0 {
+                (low - RADIUS - start, high + RADIUS - start)
+            } else {
+                (start - high - RADIUS, start - low + RADIUS)
+            }
+        };
+        let (x, y) = (dx.abs(), dy.abs());
+        for solid in self.nearby(midpoint) {
+            if solid.min.z >= from.z + HEIGHT || solid.max.z <= from.z {
+                continue;
+            }
+            let (left, right) = limits(from.x, dx, solid.min.x, solid.max.x);
+            let (near, far) = limits(from.y, dy, solid.min.y, solid.max.y);
+            let (mx, my) = if left >= 0 && far <= y && left * y < far * x {
+                (left * dx.signum(), dy)
+            } else if near >= 0 && right <= x && near * x < right * y {
+                (dx, near * dy.signum())
+            } else {
+                continue;
+            };
+            if solid.top(from.x + mx, from.y + my) > from.z + if grounded { STEP } else { 0 } {
+                return self.slide(from, mx, my, grounded);
+            }
+        }
+        next
+    }
+
     pub fn clear(&self, from: Point, to: Point) -> bool {
         self.cast::<true>(Ray { from, to }).is_none()
     }
