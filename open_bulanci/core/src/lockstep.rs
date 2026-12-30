@@ -203,6 +203,7 @@ pub enum Command {
     Start,
     Pause(bool),
     End,
+    PauseSlots(u8),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -265,6 +266,10 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn pause_mask(&self) -> u8 {
+        self.simulation.state.round.paused_slots
+    }
+
     pub fn countdown(&self) -> Option<u8> {
         (self.countdown_ticks != 0)
             .then(|| ((COUNTDOWN_TICKS - self.countdown_ticks) as u64 / TICK_RATE) as u8)
@@ -309,12 +314,10 @@ impl Snapshot {
             world.round.finished == (self.phase == Phase::Ended),
             "invalid round completion"
         );
-        if self.phase != Phase::Ended {
-            ensure!(
-                world.round.paused == (self.phase == Phase::Paused),
-                "invalid pause state"
-            );
-        }
+        ensure!(
+            world.round.paused == (self.phase == Phase::Paused),
+            "invalid pause state"
+        );
         if self.phase != Phase::Lobby {
             ensure!(
                 world.round.rules == self.config.rules,
@@ -340,6 +343,7 @@ impl Snapshot {
                 "roster does not match simulation"
             );
         }
+        validate_pause_slots(self.pause_mask(), &self.roster)?;
         for player in &self.simulation.state.players {
             ensure!(
                 player.id >= MAX_PLAYERS || self.roster.iter().any(|entry| entry.id == player.id),
@@ -451,6 +455,14 @@ pub(crate) fn decode<T: DeserializeOwned>(
 
 type InputSlots = [Option<FrameInputs>; MAX_PLAYERS as usize];
 
+fn validate_pause_slots(mask: u8, roster: &[RosterEntry]) -> Result<()> {
+    let active = roster
+        .iter()
+        .fold(0u8, |slots, entry| slots | (1 << entry.id));
+    ensure!(mask & !active == 0, "pause owner is not in the roster");
+    Ok(())
+}
+
 impl Command {
     fn apply(&self, phase: &mut Phase, roster: &mut Vec<RosterEntry>, capacity: u8) -> Result<()> {
         ensure!(*phase != Phase::Ended, "match has already ended");
@@ -477,12 +489,15 @@ impl Command {
                 );
                 *phase = Phase::Playing;
             }
-            Self::Pause(paused) => {
+            Self::Pause(_) | Self::PauseSlots(_) => {
                 ensure!(*phase != Phase::Lobby, "cannot pause in the lobby");
-                *phase = if *paused {
-                    Phase::Paused
-                } else {
+                if let Self::PauseSlots(mask) = self {
+                    validate_pause_slots(*mask, roster)?;
+                }
+                *phase = if matches!(self, Self::Pause(false) | Self::PauseSlots(0)) {
                     Phase::Playing
+                } else {
+                    Phase::Paused
                 };
             }
             Self::End => {
@@ -551,7 +566,16 @@ impl Timeline {
         let sim = &mut state.simulation;
         match command {
             Command::Join(player) => attach_player(sim, player)?,
-            Command::Leave(id) => sim.remove_player(*id),
+            Command::Leave(id) => {
+                sim.remove_player(*id);
+                let owners = sim.state.round.paused_slots;
+                if owners & (1 << id) != 0 {
+                    sim.set_paused_slots(owners & !(1 << id));
+                    if !sim.state.round.paused {
+                        state.phase = Phase::Playing;
+                    }
+                }
+            }
             Command::Start => {
                 let config = &state.config;
                 if config.countdown {
@@ -575,8 +599,10 @@ impl Timeline {
                 }
             }
             Command::Pause(paused) => sim.set_paused(*paused),
+            Command::PauseSlots(mask) => sim.set_paused_slots(*mask),
             Command::End => {
                 state.countdown_ticks = 0;
+                sim.set_paused(false);
                 sim.end_round();
             }
         }
@@ -797,6 +823,9 @@ impl Authority {
     pub fn phase(&self) -> Phase {
         self.game.snapshot.phase
     }
+    pub fn pause_mask(&self) -> u8 {
+        self.game.snapshot.pause_mask()
+    }
     pub fn countdown(&self) -> Option<u8> {
         self.game.snapshot.countdown()
     }
@@ -957,6 +986,9 @@ impl Predictor {
     }
     pub fn phase(&self) -> Phase {
         self.live().phase
+    }
+    pub fn pause_mask(&self) -> u8 {
+        self.live().pause_mask()
     }
     pub fn countdown(&self) -> Option<u8> {
         self.live().countdown()

@@ -364,6 +364,53 @@ fn resync_repairs_incorrect_recordings_even_at_the_same_tick() -> Result<()> {
 }
 
 #[test]
+fn each_pause_owner_survives_resync_until_resuming_or_leaving() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    assert!(host.schedule(1, Command::PauseSlots(1)).is_err());
+    host.schedule(1, Command::Start)?;
+    assert!(host.schedule(2, Command::PauseSlots(4)).is_err());
+    host.schedule(2, Command::PauseSlots(1))?;
+    host.schedule(3, Command::PauseSlots(3))?;
+    host.schedule(4, Command::PauseSlots(2))?;
+    host.schedule(5, Command::PauseSlots(0))?;
+    host.schedule(6, Command::PauseSlots(3))?;
+    host.schedule(7, Command::Leave(0))?;
+    assert!(host.schedule(7, Command::PauseSlots(1)).is_err());
+    host.schedule(8, Command::Leave(1))?;
+    for (owners, elapsed) in [
+        (0, 1),
+        (1, 1),
+        (3, 1),
+        (2, 1),
+        (0, 2),
+        (3, 2),
+        (2, 2),
+        (0, 3),
+    ] {
+        let frame = host.advance()?;
+        if host.tick() == 3 {
+            peer.sync(Snapshot::decode(&host.sync_snapshot().encode()?)?)?;
+        } else {
+            peer.receive(frame)?;
+        }
+        assert_eq!(host.pause_mask(), owners);
+        assert_eq!(peer.pause_mask(), owners);
+        assert_eq!(peer.world().tick, elapsed);
+        assert_eq!(peer.phase() == Phase::Paused, owners != 0);
+        assert_eq!(peer.snapshot(), host.snapshot());
+        replay.record_confirmed(&peer)?;
+    }
+    let mut player = replay.into_player()?;
+    player.seek(4)?;
+    assert_eq!(player.snapshot().pause_mask(), 2);
+    player.seek(8)?;
+    assert_eq!(player.snapshot(), &host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn settled_result_discards_predictions_and_unreachable_future_frames() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let mut peer = Predictor::new(host.snapshot())?;
