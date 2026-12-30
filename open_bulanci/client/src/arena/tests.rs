@@ -10,30 +10,30 @@ fn cursor_samples_one_position_per_draw_and_resets_on_deactivation() -> Result<(
     let server = AssetServer::new(Arc::new(AssetFileSystem::load()?));
     let tracks = Cursor::load_tracks(&server)?;
     let reticle = Texture::decode(&server.bytes(CURSOR_RETICLE))?;
-    let cursor = Cursor::default();
+    let cursor = Cursor::new(&tracks, 1);
     let mut canvas = Canvas::new();
     for sample in 0..30 {
-        cursor.update(true, sample * 10, (100. + sample as f32, 80.), &tracks);
+        cursor.update(true, sample * 10, (100. + sample as f32, 80.));
     }
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert_eq!(canvas.quads.len(), 5);
     canvas.clear();
-    cursor.update(true, 300, (130., 80.), &tracks);
+    cursor.update(true, 300, (130., 80.));
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert_eq!(canvas.quads.len(), 6);
     assert_eq!(canvas.quads[0].origin, [96., 77.]);
     assert_eq!(canvas.quads[5].origin, [93., 43.]);
     canvas.clear();
-    cursor.update(true, 310, (131., 80.), &tracks);
+    cursor.update(true, 310, (131., 80.));
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert_eq!(canvas.quads[0].origin, [104., 80.]);
 
     canvas.clear();
-    cursor.update(false, 310, (130., 80.), &tracks);
+    cursor.update(false, 310, (130., 80.));
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert!(canvas.quads.is_empty());
-    cursor.update(true, 320, (0., 0.), &tracks);
-    cursor.update(true, 1000, (0., 0.), &tracks);
+    cursor.update(true, 320, (0., 0.));
+    cursor.update(true, 1000, (0., 0.));
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert_eq!(canvas.quads.len(), 3);
     assert_eq!(canvas.quads[2].origin, [-37., -37.]);
@@ -70,7 +70,7 @@ fn menu_and_overlay_cursors_follow_the_same_motion_and_frame_schedule() -> Resul
             },
         )
         .unwrap();
-        app.cursor.update(true, now, (x, y), &app.cursor_atlas);
+        app.cursor.update(true, now, (x, y));
         menu.clear();
         overlay.clear();
         draw_items(&app, &host.draw_list(), &mut menu);

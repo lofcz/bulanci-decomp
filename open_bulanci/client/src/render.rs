@@ -52,7 +52,6 @@ impl ClientApp {
             self.menus.active() || self.phase == AppPhase::Menu,
             self.clock.elapsed_ms,
             self.mouse_logical,
-            &self.cursor_atlas,
         );
         let mut showing_credits = false;
         match self.phase {

@@ -51,6 +51,7 @@ fn stub_services() -> HostServices {
                 motion: vec![(0.0, 0.0); 8],
             })
         })),
+        ..HostServices::default()
     }
 }
 

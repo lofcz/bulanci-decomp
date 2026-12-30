@@ -1,72 +1,70 @@
--- @fx — background effects composed from the scene-engine primitives.
---
--- This is the Luau counterpart of the bespoke Rust effect modules
--- (client/src/ruch.rs, …). The point of porting them here: an effect is
--- "just a scene" — a few nodes plus a behavior closure. Rust only provides
--- the primitives (quad / set_visible / set_pos / after / rand); all of the
--- state machine lives in Luau, so it is moddable and a higher pak can ship
--- its own "@fx".
-
 local b = require("@bulanci")
 
 local M = {}
 
--- CRuch — N independent vertical phosphor scanlines that flash briefly at a
--- random column. Faithful to the retail state machine documented in
--- ruch.rs (CRuch_ctor / CRuch_OnScheduledTick @ 0x00423c20 / 0x00423de0):
---
---   * each line starts HIDDEN with a random initial delay of [0, 4000] ms,
---   * the visible window is 100 ms,
---   * the hidden window is a fresh random [0, 4000] ms,
---   * the column X re-rolls on the visible -> hidden edge (not the reverse),
---   * lines are independent — no spacing constraint, can overlap.
---
--- The 0x3f3f3f solid-gray column is a 1px-wide quad spanning the screen
--- height. Per-line state ("visible") lives in the closure, not in Rust.
---
--- opts: { parent, count, width, height, color, state }
+local FADE_STEP_MS = 120
+local FADED_VOLUME, FULL_VOLUME = 70, 100
+local MAX_PAUSE_MS = 4000
+local FLASH_MS = 100
+
 function M.ruch(opts)
   opts = opts or {}
   local parent = opts.parent or b.ROOT
-  local count  = opts.count or 4
-  local width  = opts.width or 800
+  local width = opts.width or 800
   local height = opts.height or 600
-  local color  = opts.color or 0x3f3f3fff
-  local state  = opts.state
+  local color = opts.color or 0x3f3f3fff
+  local lines = {}
+  for i = 1, opts.count or 4 do
+    local node = b.quad(parent, 1, height, color)
+    if opts.state then b.set_state_mask(node, b.state_bit(opts.state)) end
+    b.set_pos(node, b.rand(0, width - 1), 0)
+    b.set_visible(node, false)
+    lines[i] = {node = node, delay = b.rand(0, MAX_PAUSE_MS), visible = false}
+  end
 
-  -- A 0ms delay is "inactive" to the scheduler, so floor the random delays
-  -- at 1ms — visually identical to the original's [0,4000] roll.
-  local function hidden_delay() return math.max(1, b.rand(0, 4000)) end
+  local volume = FADED_VOLUME
+  local last_step
+  local enabled = false
+  b.subscribe("preupdate", function()
+    local now = b.now()
+    last_step = last_step or now
+    local playing = b.state.active("history_playing")
+    local steps = math.floor((now - last_step) / FADE_STEP_MS)
+    last_step += steps * FADE_STEP_MS
+    if playing then
+      volume = math.max(FADED_VOLUME, volume - steps)
+      if enabled then
+        for _, line in ipairs(lines) do
+          b.set_visible(line.node, false)
+          line.visible = false
+        end
+        enabled = false
+      end
+      return
+    end
 
-  local pending = {}
-  for i = 1, count do
-    local line = b.quad(parent, 1, height, color)
-    if state then b.set_state_mask(line, b.state_bit(state)) end
-    b.set_pos(line, b.rand(0, width - 1), 0)
-    b.set_visible(line, false)
-
-    local visible = false
-    local function tick()
-      if visible then
-        visible = false
-        b.set_visible(line, false)
-        b.set_pos(line, b.rand(0, width - 1), 0)
-        b.after(hidden_delay(), tick)
-      else
-        visible = true
-        b.set_visible(line, true)
-        b.after(100, tick)
+    volume = math.min(FULL_VOLUME, volume + steps)
+    if volume < FULL_VOLUME then return end
+    if not enabled then
+      enabled = true
+      for _, line in ipairs(lines) do
+        line.next_time = now + line.delay
       end
     end
-
-    pending[i] = {delay = hidden_delay(), tick = tick}
-  end
-  b.subscribe("update", function()
-    if not pending then return end
-    for _, line in ipairs(pending) do
-      b.after(line.delay, line.tick)
+    for i = #lines, 1, -1 do
+      local line = lines[i]
+      while now >= line.next_time do
+        if line.visible then
+          line.delay = b.rand(0, MAX_PAUSE_MS)
+          b.set_pos(line.node, b.rand(0, width - 1), 0)
+        else
+          line.delay = FLASH_MS
+        end
+        line.visible = not line.visible
+        b.set_visible(line.node, line.visible)
+        line.next_time += line.delay
+      end
     end
-    pending = nil
   end)
 end
 

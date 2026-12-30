@@ -63,8 +63,11 @@ struct Action {
 
 impl Reference {
     fn check(&mut self, dir: &Path, frame: u32, regions: &[[u32; 4]]) -> Result<()> {
-        let path = dir.join(format!("training-{frame:02}.raw"));
-        let raw = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+        self.check_file(&dir.join(format!("training-{frame:02}.raw")), regions)
+    }
+
+    fn check_file(&mut self, path: &Path, regions: &[[u32; 4]]) -> Result<()> {
+        let raw = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
         ensure!(
             raw.len() == (WIDTH * HEIGHT * 2) as usize,
             "invalid reference frame"
@@ -107,72 +110,171 @@ fn events(dir: &Path) -> Result<Vec<Event>> {
 }
 
 #[test]
+#[ignore = "requires original game, offscreen GPU and local menu captures"]
+fn main_menu_and_cursor_trail_into_player_setup() -> Result<()> {
+    use bulanci_client::app::ClientApp;
+    use bulanci_client::input::Input;
+    use bulanci_client::options::Options;
+    use std::time::Duration;
+
+    const WM_LBUTTONDOWN: u32 = 0x0201;
+    const NOON_MS: u32 = 12 * 60 * 60 * 1000;
+
+    #[derive(Deserialize)]
+    struct MenuCapture {
+        clicks: Vec<(u32, u32)>,
+        interval: u32,
+    }
+
+    let mut capture = Reference::new()?;
+    let dir = capture
+        .root
+        .join("verify/versions9/player_colors-cs-1.80/reference");
+    let controls: MenuCapture = serde_json::from_slice(&fs::read(dir.join("options.json"))?)?;
+    let mut app = ClientApp::new(&Options::parse([
+        "--mute".into(),
+        "--skip-intro".into(),
+        "--seed".into(),
+        NOON_MS.to_string(),
+    ])?)?;
+    let mut input = Input::default();
+    let mut start = None;
+    let mut samples = 0;
+    for event in events(&dir)? {
+        let Some([x, y]) = event.cursor else { continue };
+        let now = event.tick - *start.get_or_insert(event.tick - controls.interval);
+        input.mouse = (x as f32, y as f32);
+        for &(frame, message) in &controls.clicks {
+            if frame + 1 == event.frame {
+                input.button(message == WM_LBUTTONDOWN);
+            }
+        }
+        app.update(&input, Duration::from_millis(now.into()))?;
+        input.reset();
+        let bounds = match event.frame {
+            1..=162 => SCREEN,
+            163..=173 => [258, 185, 290, 217],
+            _ => continue,
+        };
+        app.draw(&mut capture.canvas);
+        let path = dir.join(format!("menu-{:02}.raw", event.frame));
+        capture.check_file(&path, &[bounds])?;
+        samples += 1;
+    }
+    assert_eq!(samples, 173);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires original game, offscreen GPU and local gameplay captures"]
 fn training_weapons_and_blasts() -> Result<()> {
-    let mut capture = Reference::new()?;
     for path in [
         "training-test",
         "versions9/weapon_replay-1.80",
         "versions9/blast-1.80/contact",
         "versions9/blast-1.80/remote",
     ] {
-        let dir = capture.root.join("verify").join(path).join("reference");
-        let options: Options = serde_json::from_slice(&fs::read(dir.join("options.json"))?)?;
-        let keys = options
-            .scan_codes
-            .as_deref()
-            .unwrap_or(&[205, 57, 57, 203, 57, 57, 200, 57, 208, 57]);
-        let trace = events(&dir)?;
-        let seed = trace
-            .iter()
-            .find(|e| e.event == "world")
-            .context("missing world seed")?
-            .seed;
-        let mut sim = training(seed);
-        let (mut runtime, mut level) = LevelRuntime::load(65856, seed, &mut sim)?;
-        let hud = Hud::default();
-        let mut polls = 0;
-        let mut frames = 0;
-        for event in &trace {
-            let Some(game) = event.gameplay.as_ref() else {
-                continue;
-            };
-            while polls < game.polls {
-                let key = keys[(polls / 31) as usize % keys.len()];
-                let held = polls % 31 < 15;
-                let input = FrameInputs {
-                    up: held && key == 200,
-                    left: held && key == 203,
-                    right: held && key == 205,
-                    down: held && key == 208,
-                    shoot: held && key == 57,
-                    ..Default::default()
-                };
-                polls += 1;
-                if polls == game.polls {
-                    for action in event.weapons.actions.iter().filter(|a| a.op == "pickup") {
-                        let kind = action.kind.context("pickup without weapon")?;
-                        sim.give_weapon(0, *Weapon::ALL.get(kind).context("unknown weapon")?);
-                    }
-                }
-                runtime.step(&mut level, &mut sim, &[Some(input)], options.interval)?;
-            }
-            arena::draw(
-                &mut capture.canvas,
-                &capture.assets,
-                None,
-                &capture.fonts,
-                &sim.state,
-                &level,
-                sim.elapsed_ms() as u32,
-                &[0],
-                &hud,
-            );
-            capture.check(&dir, event.frame, &[SCREEN])?;
-            frames += 1;
-        }
-        assert_eq!(frames, options.frames);
+        compare_round(path, 65856)?;
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and local long round captures"]
+fn long_training_round() -> Result<()> {
+    compare_round("rounds/long", 65856)
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and local Steel Works captures"]
+fn steel_works_round() -> Result<()> {
+    compare_round("rounds/steel", 65857)
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and local long Steel Works captures"]
+fn steel_works_long_round() -> Result<()> {
+    compare_round("rounds/steel-long", 65857)
+}
+
+fn compare_round(path: &str, level_id: u32) -> Result<()> {
+    let mut capture = Reference::new()?;
+    let dir = capture.root.join("verify").join(path).join("reference");
+    let options: Options = serde_json::from_slice(&fs::read(dir.join("options.json"))?)?;
+    let keys = options
+        .scan_codes
+        .as_deref()
+        .unwrap_or(&[205, 57, 57, 203, 57, 57, 200, 57, 208, 57]);
+    let trace = events(&dir)?;
+    let world = trace
+        .iter()
+        .find(|e| e.event == "world")
+        .context("missing world seed")?;
+    let playing = trace
+        .iter()
+        .find(|e| e.event == "playing")
+        .context("missing gameplay")?;
+    let mut sim = training(world.seed);
+    let (mut runtime, mut level) = LevelRuntime::load(level_id, world.seed, &mut sim)?;
+    sim.advance_level_intro(playing.tick - world.tick - options.interval);
+    let hud = Hud::default();
+    let mut polls = 0;
+    let mut frames = 0;
+    for event in &trace {
+        let Some(game) = event.gameplay.as_ref() else {
+            continue;
+        };
+        while polls < game.polls {
+            let key = keys[(polls / 31) as usize % keys.len()];
+            let held = polls % 31 < 15;
+            let input = FrameInputs {
+                up: held && key == 200,
+                left: held && key == 203,
+                right: held && key == 205,
+                down: held && key == 208,
+                shoot: held && key == 57,
+                ..Default::default()
+            };
+            polls += 1;
+            if polls == game.polls {
+                for action in event.weapons.actions.iter().filter(|a| a.op == "pickup") {
+                    let kind = action.kind.context("pickup without weapon")?;
+                    sim.give_weapon(0, *Weapon::ALL.get(kind).context("unknown weapon")?);
+                }
+            }
+            runtime.step(&mut level, &mut sim, &[Some(input)], options.interval)?;
+            if polls < game.polls {
+                arena::draw(
+                    &mut capture.canvas,
+                    &capture.assets,
+                    None,
+                    &capture.fonts,
+                    &sim.state,
+                    &level,
+                    sim.elapsed_ms() as u32,
+                    &[0],
+                    &hud,
+                );
+                capture.canvas.clear();
+            }
+        }
+        arena::draw(
+            &mut capture.canvas,
+            &capture.assets,
+            None,
+            &capture.fonts,
+            &sim.state,
+            &level,
+            sim.elapsed_ms() as u32,
+            &[0],
+            &hud,
+        );
+        capture
+            .check(&dir, event.frame, &[SCREEN])
+            .with_context(|| format!("poll {polls}"))?;
+        frames += 1;
+    }
+    assert_eq!(frames, options.frames);
     Ok(())
 }
 
@@ -258,7 +360,7 @@ fn player_panels_during_peer_pause_bonus_and_score_change() -> Result<()> {
     let server = AssetServer::new(Arc::new(AssetFileSystem::load()?));
     let tracks = arena::Cursor::load_tracks(&server)?;
     let reticle = Texture::decode(&server.bytes(CURSOR_RETICLE))?;
-    let cursor = arena::Cursor::default();
+    let cursor = arena::Cursor::new(&tracks, 1);
     let mut frames = 0;
     let mut paused_frames = 0;
     let mut last_stage = String::new();
@@ -317,7 +419,7 @@ fn player_panels_during_peer_pause_bonus_and_score_change() -> Result<()> {
             &hud,
         );
         let [x, y] = event.cursor.context("missing cursor position")?;
-        cursor.update(paused, event.tick.into(), (x as f32, y as f32), &tracks);
+        cursor.update(paused, event.tick.into(), (x as f32, y as f32));
         cursor.draw(&mut capture.canvas, &tracks, &reticle);
         let regions = if paused { &paused_controls } else { &controls };
         capture.check(&dir, event.frame, regions)?;

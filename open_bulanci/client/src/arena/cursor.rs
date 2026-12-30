@@ -2,8 +2,10 @@ use crate::asset::AssetServer;
 use crate::cursor_atlas::{frame_motion, CursorAtlasSet};
 use crate::generated::assets::menu::cursor;
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT, WIDTH};
+use bulanci_core::scene::host::SceneRandom;
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 const TRAIL: usize = 30;
 const SAMPLE_MS: u64 = 10;
@@ -12,9 +14,13 @@ const DOT: Color = Color::new(255, 255, 255, 100);
 const RETICLE: Color = Color::new(255, 255, 255, 128);
 const SIGHT: Color = Color::new(255, 0, 0, 128);
 
-#[derive(Default)]
+type Motion = Vec<(i8, i8)>;
+
+#[derive(Clone)]
 pub struct Cursor {
-    active: RefCell<Option<Animation>>,
+    active: Rc<RefCell<Option<Animation>>>,
+    motions: Rc<RefCell<Vec<Motion>>>,
+    pub(crate) random: SceneRandom,
 }
 
 struct Animation {
@@ -22,12 +28,12 @@ struct Animation {
     trail: VecDeque<(i32, i32)>,
     target: Option<(i32, i32)>,
     sample_ms: u64,
+    last_draw: u64,
     track_start: u64,
     track: usize,
     frame: usize,
     offset: (i32, i32),
     pending: (i32, i32),
-    rng: u32,
 }
 
 impl Animation {
@@ -37,17 +43,21 @@ impl Animation {
             trail: VecDeque::with_capacity(TRAIL),
             target: None,
             sample_ms: now,
+            last_draw: now,
             track_start: now,
             track: 0,
             frame: 0,
             offset: (2, 3),
             pending: (2, 3),
-            rng: 1,
         }
     }
 
-    fn advance(&mut self, now: u64, tracks: &CursorAtlasSet) {
-        self.advance_track(now, tracks);
+    fn advance(&mut self, now: u64, tracks: &[Motion], random: &SceneRandom) {
+        if self.last_draw == now {
+            return;
+        }
+        self.last_draw = now;
+        self.advance_track(now, tracks, random);
         if self.target.is_some() {
             self.offset = self.pending;
         }
@@ -60,25 +70,22 @@ impl Animation {
         }
     }
 
-    fn advance_track(&mut self, now: u64, tracks: &CursorAtlasSet) {
-        let tracks = tracks.atlases();
-        let Some(atlas) = tracks.get(self.track) else {
+    fn advance_track(&mut self, now: u64, tracks: &[Motion], random: &SceneRandom) {
+        let Some(motion) = tracks.get(self.track) else {
             return;
         };
-        let count = atlas.frame_count() as u64;
+        let count = motion.len() as u64;
         let duration = (count + 1) * STORED_FRAME_MS;
-        while let Some(frame) = atlas.frames.get(self.frame) {
+        while let Some(&(dx, dy)) = motion.get(self.frame) {
             let next = (self.frame + 1) as u64 * duration / count;
             if now - self.track_start < next {
                 break;
             }
-            let (dx, dy) = frame_motion(frame);
             self.pending.0 += i32::from(dx);
             self.pending.1 += i32::from(dy);
             self.frame += 1;
-            if self.frame >= atlas.frame_count() {
-                self.rng = self.rng.wrapping_mul(214013).wrapping_add(2531011);
-                self.track = ((self.rng >> 16) & 32767) as usize * tracks.len() / 32768;
+            if self.frame >= motion.len() {
+                self.track = random.range(0, tracks.len() as i64 - 1) as usize;
                 self.frame = 0;
                 self.track_start = now;
                 break;
@@ -107,6 +114,39 @@ impl Animation {
 }
 
 impl Cursor {
+    pub fn new(tracks: &CursorAtlasSet, seed: u32) -> Self {
+        let cursor = Self {
+            active: Rc::default(),
+            motions: Rc::default(),
+            random: SceneRandom::new(seed),
+        };
+        cursor.set_tracks(tracks);
+        cursor
+    }
+
+    pub(crate) fn set_tracks(&self, tracks: &CursorAtlasSet) {
+        *self.motions.borrow_mut() = tracks
+            .atlases()
+            .iter()
+            .map(|atlas| atlas.frames.iter().map(frame_motion).collect())
+            .collect();
+        *self.active.borrow_mut() = None;
+    }
+
+    pub(crate) fn dot(&self, now: u64, mouse: (f32, f32)) -> Option<(usize, usize, i32, i32)> {
+        self.active.borrow().as_ref()?;
+        self.update(true, now, mouse);
+        let current = self.active.borrow();
+        let animation = current.as_ref()?;
+        let (x, y) = animation.target?;
+        Some((
+            animation.track,
+            animation.frame,
+            x + animation.offset.0,
+            y + animation.offset.1,
+        ))
+    }
+
     pub fn load_tracks(assets: &AssetServer) -> anyhow::Result<CursorAtlasSet> {
         CursorAtlasSet::load(
             assets,
@@ -119,20 +159,20 @@ impl Cursor {
         )
     }
 
-    pub fn update(&self, active: bool, now_ms: u64, mouse: (f32, f32), tracks: &CursorAtlasSet) {
+    pub fn update(&self, active: bool, now_ms: u64, mouse: (f32, f32)) {
         let mut current = self.active.borrow_mut();
         if !active {
             *current = None;
             return;
         }
         let animation = current.get_or_insert_with(|| Animation::new(now_ms));
-        if now_ms < animation.sample_ms || now_ms < animation.track_start {
+        if now_ms < animation.last_draw {
             *animation = Animation::new(now_ms);
         }
         let x = mouse.0.round().clamp(0., WIDTH as f32 - 1.) as i32;
         let y = mouse.1.round().clamp(0., HEIGHT as f32 - 1.) as i32;
         animation.pointer = (x, y);
-        animation.advance(now_ms, tracks);
+        animation.advance(now_ms, &self.motions.borrow(), &self.random);
     }
 
     pub fn draw(&self, canvas: &mut Canvas, tracks: &CursorAtlasSet, reticle: &Texture) {

@@ -16,7 +16,7 @@
 //! free to create nodes / register timers re-entrantly without a double
 //! borrow.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -80,6 +80,26 @@ pub struct AtlasInfo {
     pub motion: Vec<(f32, f32)>,
 }
 
+#[derive(Clone, Default)]
+pub struct SceneRandom(Rc<Cell<u32>>);
+
+impl SceneRandom {
+    pub fn new(seed: u32) -> Self {
+        Self(Rc::new(Cell::new(seed)))
+    }
+
+    pub fn range(&self, lo: i64, hi: i64) -> i64 {
+        let state = self.0.get().wrapping_mul(214013).wrapping_add(2531011);
+        self.0.set(state);
+        let sample = i128::from((state >> 16) & 32767);
+        let first = i128::from(lo.min(hi));
+        let count = i128::from(lo.max(hi)) - first + 1;
+        (first + sample * count / 32768) as i64
+    }
+}
+
+pub type CursorDot = Rc<dyn Fn(u64, (f32, f32)) -> Option<(usize, usize, i32, i32)>>;
+
 /// Client-provided services the host exposes to Luau. The engine core has
 /// no fonts/textures/VFS of its own, so the client injects these closures
 /// (built from its asset stack) before loading a scene. All are optional;
@@ -87,6 +107,8 @@ pub struct AtlasInfo {
 /// default (0 / nil).
 #[derive(Default)]
 pub struct HostServices {
+    pub random: SceneRandom,
+    pub cursor_dot: Option<CursorDot>,
     /// Measure a string's pixel width in the bitmap font picked by `size`,
     /// with the given char-spacing (mirrors `ClientApp::measure_t_sp`).
     pub measure: Option<Rc<dyn Fn(&str, f32, i32) -> f32>>,
@@ -198,9 +220,6 @@ struct Inner {
     now_ms: u64,
     /// Frame delta in ms (for `bulanci.dt()`).
     dt_ms: u64,
-    /// Seedable PRNG state (SplitMix64) behind the `bulanci.rand` primitive
-    /// — deterministic so faithful effects (e.g. ruch) and tests reproduce.
-    rng: u64,
     // pointer tracking for click synthesis
     ptr_down: bool,
     press_node: Option<NodeId>,
@@ -253,7 +272,6 @@ impl Inner {
             pointer: (0.0, 0.0),
             now_ms: 0,
             dt_ms: 0,
-            rng: 0x9E37_79B9_7F4A_7C15,
             ptr_down: false,
             press_node: None,
             hover_node: None,
@@ -281,14 +299,6 @@ impl Inner {
         }
     }
 
-    /// One SplitMix64 step → a full 64-bit draw.
-    fn next_rand(&mut self) -> u64 {
-        self.rng = self.rng.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.rng;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
 }
 
 pub struct SceneHost {
@@ -368,14 +378,23 @@ impl SceneHost {
         Ok(())
     }
 
+    fn advance_clock(&self, now_ms: u64) {
+        let mut inner = self.inner.borrow_mut();
+        inner.dt_ms = now_ms.saturating_sub(inner.now_ms);
+        inner.now_ms = now_ms;
+    }
+
+    pub fn tick_background(&self, now_ms: u64) -> LuaResult<()> {
+        self.advance_clock(now_ms);
+        self.run_phase(Phase::PreUpdate)?;
+        self.run_timers(now_ms)?;
+        self.run_fixed(now_ms)
+    }
+
     /// Advance one frame: dispatch input, run Pre/Update phases, fire due
     /// timers, then PostUpdate + Draw. `now_ms` is monotonic wall-clock ms.
     pub fn tick(&self, now_ms: u64, input: FrameInput) -> LuaResult<()> {
-        {
-            let mut inner = self.inner.borrow_mut();
-            inner.dt_ms = now_ms.saturating_sub(inner.now_ms);
-            inner.now_ms = now_ms;
-        }
+        self.advance_clock(now_ms);
         self.dispatch_input(input)?;
         self.run_phase(Phase::PreUpdate)?;
         self.run_phase(Phase::Update)?;
@@ -920,20 +939,14 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
         Ok(s.borrow_mut().scene.state_bit(&name) as i64)
     })?)?;
 
-    // --- deterministic RNG primitive --------------------------------------
-    // Lives in Rust so effects stay reproducible (and one day shareable with
-    // the rollback sim). Luau gets integers in an inclusive [lo, hi] range.
     let s = shared!();
     b.set("srand", lua.create_function(move |_, seed: i64| {
-        s.borrow_mut().rng = seed as u64;
+        s.borrow().services.random.0.set(seed as u32);
         Ok(())
     })?)?;
     let s = shared!();
     b.set("rand", lua.create_function(move |_, (lo, hi): (i64, i64)| {
-        let (lo, hi) = if hi >= lo { (lo, hi) } else { (hi, lo) };
-        let span = (hi - lo) as u64 + 1;
-        let z = s.borrow_mut().next_rand();
-        Ok(lo + (z % span) as i64)
+        Ok(s.borrow().services.random.range(lo, hi))
     })?)?;
 
     // --- behaviors: phase subscriptions + timers --------------------------
@@ -1075,6 +1088,16 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
     b.set("pointer", lua.create_function(move |_, ()| {
         let p = s.borrow().pointer;
         Ok((p.0, p.1))
+    })?)?;
+    let s = shared!();
+    b.set("cursor_dot", lua.create_function(move |_, ()| {
+        let inner = s.borrow();
+        let dot = inner.services.cursor_dot.as_ref()
+            .and_then(|sample| sample(inner.now_ms, inner.pointer));
+        Ok(match dot {
+            Some((track, frame, x, y)) => (Some(track + 1), frame, x, y),
+            None => (None, 0, 0, 0),
+        })
     })?)?;
     let s = shared!();
     b.set("now", lua.create_function(move |_, ()| Ok(s.borrow().now_ms as i64))?)?;
@@ -1628,12 +1651,9 @@ mod tests {
             r#"
             local b = require("@bulanci")
             local fx = require("@fx")
-            local function roll_delay()
-                b.rand(0, 799)
-                return math.max(1, b.rand(0, 4000))
-            end
             b.srand(42)
-            local delays = { roll_delay(), roll_delay() }
+            b.rand(0, 799)
+            local delays = { b.rand(0, 4000), b.rand(0, 4000) }
             b.srand(42)
             fx.ruch{ count = 1, width = 800, height = 600 }
             return delays
@@ -1646,6 +1666,8 @@ mod tests {
         assert!(host.draw_list().is_empty());
         let mut hidden_at = 5_000;
         host.tick(hidden_at, FrameInput::default()).unwrap();
+        hidden_at += 30 * 120;
+        host.tick_background(hidden_at).unwrap();
         assert!(host.draw_list().is_empty());
         for delay in delays {
             let visible_at = hidden_at + delay;

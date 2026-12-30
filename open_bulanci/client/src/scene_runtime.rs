@@ -113,7 +113,10 @@ pub(crate) fn build_services(app: &ClientApp) -> HostServices {
     atlases.insert(btn_h::MENU_BUTTON_ON.raw(), atlas_to_info(&app.menu_btn_on));
     let atlas_info = move |handle: u64| -> Option<AtlasInfo> { atlases.get(&handle).cloned() };
 
+    let cursor = app.cursor.clone();
     HostServices {
+        random: cursor.random.clone(),
+        cursor_dot: Some(std::rc::Rc::new(move |now, mouse| cursor.dot(now, mouse))),
         measure: Some(std::rc::Rc::new(measure)),
         read_text: Some(std::rc::Rc::new(read_text)),
         font_metrics: Some(std::rc::Rc::new(font_metrics)),

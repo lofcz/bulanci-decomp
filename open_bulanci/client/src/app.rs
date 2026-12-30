@@ -116,6 +116,11 @@ impl ClientApp {
 
         use crate::generated::assets::menu as menu_h;
         let cursor_atlas = crate::arena::Cursor::load_tracks(&assets)?;
+        let menu_seed = options.seed.unwrap_or_else(|| {
+            let now = chrono::Local::now();
+            now.num_seconds_from_midnight() * 1000 + now.timestamp_subsec_millis()
+        });
+        let cursor = crate::arena::Cursor::new(&cursor_atlas, menu_seed);
         let menu_btn_off = crate::atlas::Atlas::load(
             &assets,
             menu_h::widgets::menu_button::MENU_BUTTON_OFF,
@@ -159,7 +164,7 @@ impl ClientApp {
             menu_btn_off,
             menu_btn_on,
             cursor_atlas,
-            cursor: Default::default(),
+            cursor,
             assets,
         };
 
@@ -256,6 +261,8 @@ impl ClientApp {
         if self.cursor_atlas.touched_by(dirty) {
             if let Err(e) = self.cursor_atlas.reload(&assets) {
                 eprintln!("[asset] cursor atlas reload failed: {e:#}");
+            } else {
+                self.cursor.set_tracks(&self.cursor_atlas);
             }
         }
 
@@ -423,6 +430,26 @@ impl ClientApp {
             let movie = self
                 .menus
                 .update_movie(input, self.game.retail.as_ref(), now_ms);
+            if self.phase == AppPhase::Menu {
+                if let Some(menu) = self
+                    .surfaces
+                    .iter()
+                    .find(|surface| surface.name() == crate::scene_runtime::MENU_SCENE_NAME)
+                    .and_then(Surface::as_scene)
+                {
+                    if let Some(event) = &movie {
+                        menu.host().set_state(
+                            "history_playing",
+                            matches!(event, crate::menus::MovieEvent::Play(_)),
+                        );
+                    }
+                    if self.menus.active() {
+                        menu.host().tick_background(now_ms).map_err(|error| {
+                            anyhow::anyhow!("updating the menu behind a dialog: {error}")
+                        })?;
+                    }
+                }
+            }
             if let (Some(event), Some(audio)) = (movie, &self.audio) {
                 let target = match event {
                     crate::menus::MovieEvent::Play(track) => {
@@ -445,6 +472,10 @@ impl ClientApp {
         match self.phase {
             AppPhase::Intro if !blocked => self.update_intro(input, now_ms),
             AppPhase::Menu if !blocked => self.update_surfaces(input, now_ms),
+            AppPhase::Menu if !self.menus.active() => {
+                self.wait_for_release = std::mem::take(&mut self.mouse_left_down);
+                self.update_surfaces(&Input::default(), now_ms);
+            }
             AppPhase::Playing => self.update_game(input, delta, blocked)?,
             _ => {}
         }
