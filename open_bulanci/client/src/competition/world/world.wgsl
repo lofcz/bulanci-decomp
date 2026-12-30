@@ -16,6 +16,8 @@ struct Scene {
     haze: vec4f,
     shadow_uv: vec4f,
     bounds: vec4f,
+    zone: vec4f,
+    next_zone: vec4f,
     lights: array<Light, 96>,
     tiles: array<vec4u, 160>,
 }
@@ -279,6 +281,42 @@ fn speckles(uv:vec2f)->f32 {
     return 1.-smoothstep(r-0.038,r+0.038,length(d));
 }
 
+fn danger(p:vec2f, lit:vec3f) -> vec3f {
+    if scene.zone.z<0. {
+        return lit;
+    }
+    let pixel = scene.next_zone.w;
+    let width = max(1.9,1.35*pixel);
+    let edge = length(p-scene.zone.xy) - scene.zone.z;
+    let glow = max(16.,width*4.);
+    if edge>glow || scene.zone.z==0. {
+        return lit*vec3f(0.86,0.61,0.69)+vec3f(0.23,0.018,0.032);
+    }
+    var color=lit;
+    if scene.next_zone.z>0. {
+        let delta=p-scene.next_zone.xy;
+        let gap=abs(length(delta)-scene.next_zone.z);
+        if gap<width*2. && dot(delta,delta)>0. {
+            let circumference = 6.2831853 * scene.next_zone.z;
+            let dashes=max(4.,round(circumference / max(43.,20.*pixel)));
+            let turn=atan2(delta.y,delta.x) / 6.2831853;
+            let dash=1.-smoothstep(0.19,0.29,abs(fract(turn*dashes)-0.5));
+            let ink=1.-smoothstep(0.18,0.73,gap/width);
+            color=mix(lit,vec3f(0.06,0.12,0.19),dash*0.52*(1.-smoothstep(0.69,1.4,gap/width)));
+            color=mix(color,vec3f(1.),ink*0.86*dash);
+        }
+    }
+    if edge < -glow {
+        return color;
+    }
+    let hazard=color*vec3f(0.86,0.61,0.69)+vec3f(0.23,0.018,0.032);
+    color=mix(color,hazard,smoothstep(-width,width,edge));
+    let ember=1.-smoothstep(0.,glow,abs(edge));
+    color=mix(color,vec3f(1.,0.22,0.04),ember*(0.39+0.18*scene.zone.w));
+    let core=1.-smoothstep(0.56,1.31,abs(edge)/width);
+    return mix(color,vec3f(1.,0.79,0.38)+scene.zone.w*vec3f(0.,0.09,0.21),core);
+}
+
 @fragment
 fn surface(v:Surface) -> @location(0) vec4f {
     let dx = dpdx(v.uv);
@@ -349,7 +387,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
     let ground=occlusion.r*(1.-smoothstep(0.,18.,v.pos.z));
     let deck=occlusion.g*(1.-smoothstep(0.,6.,abs(occlusion.b*255.-v.pos.z)));
     let contact=max(ground,deck);
-    return vec4f(rgb*(1.-contact*0.49),1.);
+    return vec4f(danger(v.pos.xy,rgb*(1.-contact*0.49)),1.);
 }
 
 fn visible(index:u32, ray:vec3f, distance:f32, radius:f32) -> f32 {

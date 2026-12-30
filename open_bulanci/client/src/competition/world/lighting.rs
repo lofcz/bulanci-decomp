@@ -1,7 +1,7 @@
 use super::{delta, dot, unit, vector, Camera, Scene, Vec3, HEIGHT, WIDTH};
 use bulanci_core::arena::{
     map::{Map, Theme},
-    Point,
+    Point, HZ,
 };
 use bytemuck::{Pod, Zeroable};
 
@@ -41,6 +41,8 @@ pub(super) struct Uniforms {
     haze: Vector,
     shadow_uv: Vector,
     bounds: Vector,
+    zone: Vector,
+    next_zone: Vector,
     lights: [Light; LAMPS + FLASHES],
     tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
 }
@@ -100,6 +102,22 @@ impl Uniforms {
         self.down = extend(down, 0.);
         self.eye = extend(eye, 0.);
         self.focus = scene.cutaway(map);
+        self.zone = [0., 0., -1., 0.];
+        if let Some((zone, tick)) = scene.zone {
+            let phase = (tick % HZ) as f32 * std::f32::consts::TAU / HZ as f32;
+            self.zone = [
+                zone.center.x as f32,
+                zone.center.y as f32,
+                zone.radius as f32,
+                0.5 + 0.5 * phase.cos(),
+            ];
+            self.next_zone = [
+                zone.next_center.x as f32,
+                zone.next_center.y as f32,
+                zone.next_radius as f32,
+                1. / cam.zoom,
+            ];
+        }
         self.tiles.fill([0; LIGHTS_PER_TILE]);
         let mut tiles = Tiles::default();
         for (i, lamp) in map.lights.iter().enumerate() {

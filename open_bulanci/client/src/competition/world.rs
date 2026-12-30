@@ -1,5 +1,5 @@
 use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
-use bulanci_core::arena::{Frame, Point};
+use bulanci_core::arena::{rules::Zone, Frame, Mode, Point};
 
 mod geometry;
 mod lighting;
@@ -106,6 +106,7 @@ pub struct Scene {
     camera: Camera,
     map: u8,
     broken_lights: u64,
+    zone: Option<(Zone, u32)>,
     sprites: Vec<Sprite>,
     shadows: Vec<(Point, f32)>,
     streaks: Vec<(Point, Point, f32, Color)>,
@@ -114,7 +115,12 @@ pub struct Scene {
 
 impl Scene {
     pub fn new(camera: Camera, frame: &Frame) -> Self {
-        Self::from_map(camera, frame.map, frame.broken_lights)
+        let mut scene = Self::from_map(camera, frame.map, frame.broken_lights);
+        let zone = frame.objectives.zone;
+        if frame.mode == Mode::BattleRoyale && (zone.radius > 0 || zone.deadline != 0) {
+            scene.zone = Some((zone, frame.tick));
+        }
+        scene
     }
 
     fn from_map(camera: Camera, map: u8, broken_lights: u64) -> Self {
@@ -122,6 +128,7 @@ impl Scene {
             camera,
             map,
             broken_lights,
+            zone: None,
             sprites: Vec::new(),
             shadows: Vec::new(),
             streaks: Vec::new(),

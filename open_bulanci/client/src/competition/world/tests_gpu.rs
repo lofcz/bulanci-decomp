@@ -133,3 +133,51 @@ fn relief_tints_only_cloth_and_follows_depth_and_colored_flash() -> anyhow::Resu
     assert!(lit[2] > floor[2].saturating_add(12), "{floor:?} {lit:?}");
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn royale_boundary_crosses_each_floor_and_disappears_when_switching_modes() -> anyhow::Result<()> {
+    use bulanci_core::arena::map::Ramp;
+
+    let mut frame = Frame::default();
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let map = frame.map();
+    let ramp = map.solids.iter().find(|s| s.ramp == Ramp::East).unwrap();
+    let x = (ramp.min.x + ramp.max.x) / 2;
+    let y = (ramp.min.y + ramp.max.y) / 2;
+    let slope = Point::new(x, y, ramp.top(x, y));
+    let deck = map
+        .solids
+        .iter()
+        .find(|s| s.min.z > 64 && (s.max.x - s.min.x) > 128)
+        .unwrap();
+    let span = Point::new(
+        (deck.min.x + deck.max.x) / 2,
+        (deck.min.y + deck.max.y) / 2,
+        deck.max.z,
+    );
+    for foot in [slope, span, map.spawns[0][0]] {
+        let camera = Camera {
+            center: vector(foot),
+            ..Camera::default()
+        };
+        frame.mode = Mode::Tdm;
+        frame.objectives.zone.center = foot - Point::new(130, 0, 0);
+        frame.objectives.zone.radius = 130;
+        let baseline = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        frame.mode = Mode::BattleRoyale;
+        let ring = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        let [r, g, b, _] = ring.get_pixel(400, 300).0;
+        assert!(r > 246 && g > 191 && b < 163, "{foot:?} {r}/{g}/{b}");
+        assert_eq!(baseline.get_pixel(366, 300), ring.get_pixel(366, 300));
+        assert_ne!(baseline.get_pixel(434, 300), ring.get_pixel(434, 300));
+        frame.objectives.zone.radius = 86;
+        let smaller = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        assert_ne!(ring.get_pixel(400, 300), smaller.get_pixel(400, 300));
+        frame.mode = Mode::Tdm;
+        let clear = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        assert!(baseline == clear);
+    }
+    Ok(())
+}
