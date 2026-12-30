@@ -73,8 +73,7 @@ impl<'a> Host<'a> {
         let asset = self
             .state
             .source
-            .assets()
-            .get(key)
+            .asset(*key)
             .ok_or_else(|| invalid("missing level image"))?;
         if view.kind == ViewKind::Animation && asset.frames.is_empty() {
             return Err(invalid("animation has no frames"));
@@ -98,7 +97,12 @@ impl<'a> Host<'a> {
         let key = view
             .resource()
             .ok_or_else(|| invalid("missing animation"))?;
-        let frames = &self.state.source.assets()[&key].frames;
+        let frames = &self
+            .state
+            .source
+            .asset(key)
+            .ok_or_else(|| invalid("missing animation resource"))?
+            .frames;
         let frame = &frames[view.next_frame];
         view.frame = view.next_frame;
         view.next_frame = (view.frame + 1) % frames.len();
@@ -347,7 +351,13 @@ impl<'a> Host<'a> {
                     "set_anim_stop_frame" => view.stop_frame = int(1)? as u32,
                     "seek_anim" => {
                         let key = view.resource().ok_or_else(|| invalid("no track to seek"))?;
-                        let count = self.state.source.assets()[&key].frames.len();
+                        let count = self
+                            .state
+                            .source
+                            .asset(key)
+                            .ok_or_else(|| invalid("missing animation resource"))?
+                            .frames
+                            .len();
                         let target = int(1)? as usize;
                         if target >= count {
                             return Err(invalid("frame outside animation"));
@@ -433,8 +443,7 @@ impl<'a> Host<'a> {
                     let asset = self
                         .state
                         .source
-                        .assets()
-                        .get(&resource)
+                        .asset(resource)
                         .ok_or_else(|| invalid("missing shot sprite"))?;
                     Some(crate::ShotSprite {
                         resource,

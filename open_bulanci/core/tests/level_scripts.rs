@@ -390,7 +390,9 @@ fn built_in_animation_tracks_match_the_game_archive() -> anyhow::Result<()> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
     let (archive, _) = Archive::parse(&fs::read(path)?)?;
     let tracks = archive.level_assets()?;
-    for (id, asset) in LevelSource::stock(STOCK_LEVELS[0])?.assets() {
+    let game = LevelSource::stock(STOCK_LEVELS[0])?;
+    assert_eq!(game.assets().len(), tracks.len());
+    for (id, asset) in game.assets() {
         let expected = &tracks[id];
         assert_eq!(
             (asset.width, asset.height),
@@ -413,7 +415,7 @@ fn authored_levels_match_original_simulations() -> anyhow::Result<()> {
     for key in STOCK_LEVELS {
         let (_, bytes) = archive.get(key).unwrap();
         let authored = LevelSource::stock(key)?;
-        let original = LevelSource::community(map_key(bytes), bytes, authored.assets().clone())?;
+        let original = LevelSource::community(map_key(bytes), bytes, Default::default())?;
         for seed in [17, 6592, 10000] {
             let mut packets = vec![Vec::<Vec<u8>>::new(); 960];
             for role in [LevelRole::Offline, LevelRole::Host, LevelRole::Client] {

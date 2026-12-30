@@ -145,14 +145,13 @@ impl MatchAudio {
         level: Option<&LevelState>,
         countdown: Option<u8>,
     ) {
-        let lookup = |id: u32| pack.filter(|p| p.class(id).is_some()).unwrap_or(assets);
         let duration = |index| Pcm::bank(assets, DEFAULT_BANK, index).map_or(0, Pcm::duration_ms);
         for cue in self.schedule(world, level, countdown, duration) {
             match cue {
                 Cue::Pause => audio.pause_match(assets.resource(PAUSE_MUSIC).and_then(music)),
                 Cue::Resume => audio.resume_match(),
                 Cue::Music(id) => {
-                    if let Some(bytes) = lookup(id).resource(id).and_then(music) {
+                    if let Some(bytes) = assets.level_owner(pack, id).resource(id).and_then(music) {
                         audio.play_bg_music_at_percent(bytes, 100);
                     } else {
                         audio.stop_music();
@@ -164,11 +163,7 @@ impl MatchAudio {
                     }
                 }
                 Cue::Sample { bank, index, pan } => {
-                    let owner = if bank == DEFAULT_BANK || bank == EFFECTS_BANK {
-                        assets
-                    } else {
-                        lookup(bank)
-                    };
+                    let owner = assets.level_owner(pack, bank);
                     if let Some(pcm) = Pcm::bank(owner, bank, index) {
                         audio.play_sample(pcm, pan);
                     }

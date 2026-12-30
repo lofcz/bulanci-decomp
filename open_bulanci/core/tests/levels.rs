@@ -217,10 +217,7 @@ fn crane_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     assert!(state.view_at_slot(6).unwrap().playing);
     advance(&mut runtime, &mut state, &mut sim, 258)?;
     let crane = state.view_at_slot(6).unwrap();
-    assert_eq!(
-        (crane.frame, crane.y, crane.playing),
-        (60, -100, false)
-    );
+    assert_eq!((crane.frame, crane.y, crane.playing), (60, -100, false));
     let timer = state.timers[0].as_ref().unwrap();
     assert!(!timer.suspended());
     assert_eq!(timer.delay_ms, 10_000);
@@ -228,10 +225,7 @@ fn crane_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     assert!(state.view_at_slot(6).unwrap().playing);
     advance(&mut runtime, &mut state, &mut sim, 260)?;
     let crane = state.view_at_slot(6).unwrap();
-    assert_eq!(
-        (crane.frame, crane.y, crane.playing),
-        (119, -364, false)
-    );
+    assert_eq!((crane.frame, crane.y, crane.playing), (119, -364, false));
     let timer = state.timers[0].as_ref().unwrap();
     assert!(!timer.suspended());
     assert!((30_000..=60_000).contains(&timer.delay_ms));
@@ -462,6 +456,10 @@ fn cover_markers_remove_the_collision_shape_and_portals_move_the_actor() -> Resu
 }
 
 fn editor_script(opponent: bool) -> Vec<u8> {
+    editor_script_with_background(opponent, 100002)
+}
+
+fn editor_script_with_background(opponent: bool, background: u32) -> Vec<u8> {
     let mut code = vec![0, 11, 1, 0];
     code.extend_from_slice(&1000i32.to_le_bytes());
     for (slot, text) in [
@@ -479,7 +477,7 @@ fn editor_script(opponent: bool) -> Vec<u8> {
     code.extend([0, 53]);
     code.extend(100001u32.to_le_bytes());
     code.extend([52, 0, 0, 0, 0, 0, 51, 46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    code.extend(100002u32.to_le_bytes());
+    code.extend(background.to_le_bytes());
     code.extend([51, 47]);
     for value in [13i32, 24, 121, 99] {
         code.push(0);
@@ -565,6 +563,37 @@ fn roaming_opponents_only_retest_zones_after_a_change() -> Result<()> {
     sim.player_mut(1).unwrap().pos.x += 1;
     runtime.tick(&mut state, &mut sim, &[])?;
     assert_eq!(state.zones[0].occupants, (1 << 4) | (1 << 1));
+    Ok(())
+}
+
+#[test]
+fn editor_maps_resolve_shared_images_from_the_game_even_with_conflicting_entries() -> Result<()> {
+    let stock = LevelSource::stock(STOCK_LEVELS[0])?;
+    let (&background, image) = stock
+        .assets()
+        .iter()
+        .find(|(_, a)| a.frames.is_empty() && (a.width, a.height) == (800, 515))
+        .unwrap();
+    let script = editor_script_with_background(false, background);
+    let mut local = LevelAssets::new();
+    local.insert(
+        background,
+        LevelAsset {
+            width: 1,
+            height: 1,
+            ..Default::default()
+        },
+    );
+    for supplied in [LevelAssets::new(), local] {
+        let map = LevelSource::community(100006, &script, supplied)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 10, 10);
+        let (_, state) = LevelRuntime::load_source(map, 4, &mut sim)?;
+        let view = &state.views[0];
+        assert_eq!(view.resource(), Some(background));
+        assert_eq!((view.width, view.height), (image.width, image.height));
+        state.validate()?;
+    }
     Ok(())
 }
 

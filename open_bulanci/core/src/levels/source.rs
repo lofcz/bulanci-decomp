@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
+pub const FIRST_LEVEL_RESOURCE: u32 = 100_000;
 pub const STOCK_LEVELS: [u32; 6] = [65855, 65856, 65857, 65858, 65859, 65860];
 
 const SCRIPTS: [&str; STOCK_LEVELS.len()] = [
@@ -155,8 +156,8 @@ impl LevelSource {
             hash.update(postcard::to_allocvec(level)?);
         } else {
             hash_text(&mut hash, stock_script(self.key)?);
-            hash_text(&mut hash, STOCK_METADATA);
         }
+        hash_text(&mut hash, STOCK_METADATA);
         Ok(hash.finalize().into())
     }
 
@@ -187,6 +188,14 @@ impl LevelSource {
         match self.community.as_deref() {
             Some(level) => community::translate(&level.bytecode).map(Cow::Owned),
             None => Ok(Cow::Borrowed(stock_script(self.key)?)),
+        }
+    }
+
+    pub fn asset(&self, id: u32) -> Option<&LevelAsset> {
+        if id < FIRST_LEVEL_RESOURCE {
+            stock_assets().get(&id)
+        } else {
+            self.community.as_deref()?.assets.get(&id)
         }
     }
 

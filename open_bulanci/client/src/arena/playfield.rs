@@ -10,19 +10,6 @@ const PREFACE_READY: u32 = 0x10023;
 const PREFACE_START: u32 = 0x10024;
 const PORTAL: u32 = 0x10130;
 const MINE: u32 = 0x100b1;
-const LEVEL_RESOURCE: u32 = 100000;
-
-fn owner<'a>(
-    assets: &'a RetailAssets,
-    pack: Option<&'a RetailAssets>,
-    id: u32,
-) -> &'a RetailAssets {
-    if id >= LEVEL_RESOURCE {
-        pack.unwrap_or(assets)
-    } else {
-        assets
-    }
-}
 
 pub fn draw_loading(
     canvas: &mut Canvas,
@@ -31,7 +18,7 @@ pub fn draw_loading(
     preface: u32,
     lights: u8,
 ) {
-    if let Some(texture) = owner(assets, pack, preface).texture(preface, 0) {
+    if let Some(texture) = assets.level_owner(pack, preface).texture(preface, 0) {
         hud::blit(canvas, &texture, 0, 0);
     }
     for i in 0..4 {
@@ -199,7 +186,7 @@ pub fn draw(
     };
     for view in level.views.iter().filter(|v| v.is_visible()) {
         let Some(id) = view.resource() else { continue };
-        let pack = owner(assets, level_pack, id);
+        let pack = assets.level_owner(level_pack, id);
         if let Some(texture) = pack.variant(id, view.frame, None, view.mask) {
             let depth = if view.layer == 1 { view.depth() } else { 0 };
             scene.strip(
@@ -236,7 +223,7 @@ pub fn draw(
     }
     for shot in world.bullets.iter().filter(|b| b.is_active) {
         if let Some(sprite) = shot.sprite {
-            let pack = owner(assets, level_pack, sprite.resource);
+            let pack = assets.level_owner(level_pack, sprite.resource);
             if let Some(texture) = pack.texture(sprite.resource, 0) {
                 scene.image(&texture, shot.pos, shot.pos.y + sprite.height + 15);
             }

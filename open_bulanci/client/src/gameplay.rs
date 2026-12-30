@@ -569,9 +569,12 @@ impl ClientApp {
             let image = self.game.maps.open(key).ok().and_then(|(source, pack)| {
                 let mut sim = bulanci_core::engine::EngineSimulation::new();
                 let (_, level) = LevelRuntime::load_source(source, 0, &mut sim).ok()?;
-                pack.as_ref()
-                    .and_then(|assets| assets.texture(level.preface, 0))
-                    .or_else(|| self.game.retail.as_ref()?.texture(level.preface, 0))
+                self.game
+                    .retail
+                    .as_ref()
+                    .or(pack.as_ref())?
+                    .level_owner(pack.as_ref(), level.preface)
+                    .texture(level.preface, 0)
             });
             self.menus.set_level_preview(key, image);
         }

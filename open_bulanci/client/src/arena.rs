@@ -9,7 +9,7 @@ mod tests;
 use crate::gfx::Texture;
 use anyhow::{Context, Result};
 use bulanci_core::eap::Archive;
-use bulanci_core::levels::{LevelAssets, LevelSource};
+use bulanci_core::levels::{LevelAssets, LevelSource, FIRST_LEVEL_RESOURCE};
 use sprite::{Palette, Sprite};
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
@@ -100,6 +100,14 @@ pub struct RetailAssets {
 }
 
 impl RetailAssets {
+    pub(crate) fn level_owner<'a>(&'a self, level: Option<&'a Self>, id: u32) -> &'a Self {
+        if id >= FIRST_LEVEL_RESOURCE {
+            level.unwrap_or(self)
+        } else {
+            self
+        }
+    }
+
     pub(crate) fn game_file(path: &Path) -> std::path::PathBuf {
         if !path.is_dir() {
             return path.to_owned();

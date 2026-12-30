@@ -11,7 +11,7 @@ pub use community::translate as translate_level_script;
 pub(crate) use host::Host;
 pub use model::*;
 use serde::{Deserialize, Serialize};
-pub use source::{content_hash, LevelSource, STOCK_LEVELS};
+pub use source::{content_hash, LevelSource, FIRST_LEVEL_RESOURCE, STOCK_LEVELS};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 
@@ -123,7 +123,6 @@ impl LevelState {
                 .all(|slot| matches!(slot, 0..=3 | 32..=39 | 125..=127)),
             "invalid trace area actor"
         );
-        let assets = self.source.assets();
         for (index, view) in self.views.iter().enumerate() {
             ensure!(
                 view.id as usize == index + 1 && view.layer <= 2,
@@ -139,14 +138,17 @@ impl LevelState {
             ensure!(!view.playing || animated, "animation on a static view");
             if matches!(view.kind, ViewKind::Image | ViewKind::Animation) {
                 for resource in &view.resources {
-                    let asset = assets.get(resource).context("invalid view resource")?;
+                    let asset = self
+                        .source
+                        .asset(*resource)
+                        .context("invalid view resource")?;
                     ensure!(
                         animated != asset.frames.is_empty(),
                         "wrong view resource type"
                     );
                 }
                 let key = view.resource().context("invalid view track")?;
-                let asset = &assets[&key];
+                let asset = self.source.asset(key).context("missing view asset")?;
                 ensure!(
                     view.width == asset.width && view.height == asset.height,
                     "view dimensions disagree with its resource"
@@ -651,8 +653,10 @@ impl LevelRuntime {
                 if !view.playing || !view.is_visible() {
                     break;
                 }
-                let track =
-                    &state.source.assets()[&view.resource().context("animation has no track")?];
+                let track = state
+                    .source
+                    .asset(view.resource().context("animation has no track")?)
+                    .context("missing animation resource")?;
                 let delay = track.frames[view.frame].duration_ms.max(1);
                 let next = view.last_frame_ms.saturating_add(delay.into());
                 if next > state.now_ms {
