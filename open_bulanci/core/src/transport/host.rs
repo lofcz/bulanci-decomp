@@ -1,6 +1,7 @@
 use super::*;
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
+use crate::replay::{Replay, REPLAY_MAGIC};
 use std::collections::{HashMap, VecDeque};
 use std::net::UdpSocket;
 use std::sync::Arc;
@@ -29,8 +30,13 @@ struct Transfer {
 impl Transfer {
     fn new(id: u32, tick: u64, bytes: Arc<[u8]>, now: Instant) -> io::Result<Self> {
         let chunks = bytes.len().div_ceil(CHUNK_BYTES);
-        if !(1..=MAX_CHUNKS).contains(&chunks) {
-            return Err(invalid("snapshot size outside protocol limits"));
+        let limit = if bytes.starts_with(REPLAY_MAGIC) {
+            MAX_REPLAY_CHUNKS
+        } else {
+            MAX_CHUNKS
+        };
+        if !(1..=limit).contains(&chunks) {
+            return Err(invalid("transfer size outside protocol limits"));
         }
         Ok(Self {
             id,
@@ -75,17 +81,27 @@ impl Transfer {
             }
             let begin = index * CHUNK_BYTES;
             let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
-            let (to, packet) = link.packet(
-                now,
+            let index = index as u32;
+            let count = self.pending.len() as u32;
+            let message = if self.bytes.starts_with(REPLAY_MAGIC) {
+                Message::ReplayChunk {
+                    id: self.id,
+                    tick: self.tick,
+                    index,
+                    count,
+                    data,
+                }
+            } else {
                 Message::SnapshotChunk {
                     id: self.id,
                     slot,
                     tick: self.tick,
-                    index: index as u16,
-                    count: self.pending.len() as u16,
+                    index,
+                    count,
                     data,
-                },
-            );
+                }
+            };
+            let (to, packet) = link.packet(now, message);
             send(socket, to, &packet)?;
         }
         self.sent = end;
@@ -99,6 +115,8 @@ struct Participant {
     players: Vec<LocalPlayer>,
     transfer: Option<Transfer>,
     last_snapshot: Option<Instant>,
+    history: Option<Transfer>,
+    last_history: Option<Instant>,
     chat_sequence: u32,
     pending_chat: VecDeque<(u32, u8, String)>,
     retry_chat: Instant,
@@ -136,6 +154,7 @@ pub struct GameHost {
     pending: HashMap<Token, Admission>,
     clients: Vec<Participant>,
     authority: Option<Authority>,
+    replay: Option<Replay>,
     next_tick: Option<Instant>,
     next_heartbeat: Instant,
     next_snapshot: u32,
@@ -191,6 +210,7 @@ impl GameHost {
             pending: HashMap::new(),
             clients: Vec::new(),
             authority: None,
+            replay: None,
             next_tick: None,
             next_heartbeat: Instant::now(),
             next_snapshot: 0,
@@ -338,6 +358,8 @@ impl GameHost {
             players,
             transfer: None,
             last_snapshot: None,
+            history: None,
+            last_history: None,
             chat_sequence: 0,
             pending_chat: VecDeque::new(),
             retry_chat: now,
@@ -365,7 +387,9 @@ impl GameHost {
             }
             .map_err(invalid)?;
             authority.schedule(1, Command::Start).map_err(invalid)?;
-            let bytes: Arc<[u8]> = authority.snapshot().encode().map_err(invalid)?.into();
+            let initial = authority.snapshot();
+            let bytes: Arc<[u8]> = initial.encode().map_err(invalid)?.into();
+            self.replay = Some(Replay::new(initial));
             let id = self.next_id();
             for client in &mut self.clients {
                 client.transfer = Some(Transfer::new(id, 0, bytes.clone(), now)?);
@@ -380,11 +404,13 @@ impl GameHost {
         let leaver = self.clients.remove(index);
         if self.clients.is_empty() {
             self.authority = None;
+            self.replay = None;
             self.next_tick = None;
             return Ok(());
         }
         if self.next_tick.is_none() {
             self.authority = None;
+            self.replay = None;
             let mut slot = 0;
             for participant in &mut self.clients {
                 participant.transfer = None;
@@ -431,6 +457,40 @@ impl GameHost {
         Ok(())
     }
 
+    fn send_history(&mut self, index: usize, now: Instant) -> io::Result<()> {
+        let client = &self.clients[index];
+        if self.next_tick.is_none()
+            || client.history.is_some()
+            || client
+                .last_history
+                .is_some_and(|last| now.duration_since(last) < LEASE_REFRESH)
+        {
+            return Ok(());
+        }
+        let Some(replay) = self.replay.as_ref() else {
+            return client.send(&self.socket, now, Message::ReplayUnavailable);
+        };
+        let tick = replay.last_tick();
+        let shared = self
+            .clients
+            .iter()
+            .filter_map(|peer| peer.history.as_ref())
+            .find(|s| s.tick == tick);
+        let bytes = if let Some(transfer) = shared {
+            transfer.bytes.clone()
+        } else if let Ok(bytes) = replay.encode() {
+            bytes.into()
+        } else {
+            self.replay = None;
+            return client.send(&self.socket, now, Message::ReplayUnavailable);
+        };
+        let id = self.next_id();
+        let client = &mut self.clients[index];
+        client.history = Some(Transfer::new(id, tick, bytes, now)?);
+        client.last_history = Some(now);
+        Ok(())
+    }
+
     fn catch_up(&mut self, index: usize, through: u64, now: Instant) -> io::Result<()> {
         if self.clients[index].transfer.is_some() || self.next_tick.is_none() {
             return Ok(());
@@ -453,11 +513,15 @@ impl GameHost {
         match message {
             Message::Leave => return self.drop_client(index, now),
             Message::Ping(id) => self.clients[index].send(&self.socket, now, Message::Pong(id))?,
+            Message::RequestReplay => self.send_history(index, now)?,
             Message::ChunkAck { id, index: chunk } => {
-                let transfer = &mut self.clients[index].transfer;
-                if let Some(state) = transfer.as_mut().filter(|s| s.id == id) {
-                    if state.acknowledge(chunk as usize, now) {
-                        *transfer = None;
+                let client = &mut self.clients[index];
+                for transfer in [&mut client.transfer, &mut client.history] {
+                    if let Some(state) = transfer.as_mut().filter(|s| s.id == id) {
+                        if state.acknowledge(chunk as usize, now) {
+                            *transfer = None;
+                        }
+                        break;
                     }
                 }
             }
@@ -701,6 +765,13 @@ impl GameHost {
                     .map_err(invalid)?;
             }
             let frame = authority.advance().map_err(invalid)?;
+            if self
+                .replay
+                .as_mut()
+                .is_some_and(|replay| replay.record(frame.clone()).is_err())
+            {
+                self.replay = None;
+            }
             self.next_tick = Some(next + self.config.tick_duration_after(authority.tick()));
             self.broadcast(now, Message::Frame(frame))?;
         }
@@ -754,6 +825,12 @@ impl GameHost {
             }
             if let Some(transfer) = &mut client.transfer {
                 transfer.send_pending(&self.socket, &client.link, client.slot, now)?;
+            } else if let Some(history) = &mut client.history {
+                if now.duration_since(history.progress) >= SESSION_TIMEOUT {
+                    client.history = None;
+                } else {
+                    history.send_pending(&self.socket, &client.link, client.slot, now)?;
+                }
             }
             if now >= client.retry_chat {
                 if let Some(&(sequence, slot, ref text)) = client.pending_chat.front() {

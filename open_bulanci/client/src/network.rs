@@ -4,10 +4,11 @@ use bulanci_core::lockstep::{
     AuthoritativeFrame, InputFrame, MatchConfig, Predictor, Snapshot, HISTORY_TICKS,
     MAX_INPUT_LEAD, MAX_PLAYERS, MAX_PREDICTION,
 };
+use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
     invalid, valid_room, valid_text, validate_players, HostedGame, Link, Message, Packet, Token,
     CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHAT, MAX_CHUNKS,
-    MAX_INPUTS, MAX_NAME, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
+    MAX_INPUTS, MAX_NAME, MAX_REPLAY_CHUNKS, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use bulanci_core::transport::{random_token, receive, send, GameHost};
@@ -47,6 +48,7 @@ pub enum NetworkEvent {
     },
     Frame(AuthoritativeFrame),
     Snapshot(Snapshot),
+    Replay(Replay),
     Chat {
         slot: u8,
         text: String,
@@ -273,7 +275,7 @@ struct Rendezvous {
 struct Incoming {
     id: u32,
     tick: u64,
-    slot: u8,
+    slot: Option<u8>,
     parts: Vec<Option<Vec<u8>>>,
     missing: usize,
 }
@@ -299,6 +301,9 @@ pub struct NetworkClient {
     initial: Option<Snapshot>,
     incoming: Option<Incoming>,
     completed: u32,
+    next_replay: Option<Instant>,
+    history: Option<Incoming>,
+    history_completed: u32,
     through: u64,
     high_water: u64,
     frames: BTreeMap<u64, AuthoritativeFrame>,
@@ -340,6 +345,9 @@ impl NetworkClient {
             initial: None,
             incoming: None,
             completed: 0,
+            next_replay: None,
+            history: None,
+            history_completed: 0,
             through: 0,
             high_water: 0,
             frames: BTreeMap::new(),
@@ -770,6 +778,18 @@ impl NetworkClient {
         })
     }
 
+    pub fn request_replay(&mut self) -> io::Result<()> {
+        if !self.playing {
+            return Err(invalid("match has not started"));
+        }
+        let now = Instant::now();
+        if self.next_replay.is_none_or(|retry| now >= retry) {
+            self.next_replay = Some(now + KEEPALIVE);
+            self.send(Message::RequestReplay)?;
+        }
+        Ok(())
+    }
+
     pub fn disconnect(&mut self) {
         if self.closed {
             return;
@@ -853,6 +873,9 @@ impl NetworkClient {
         if self.next_sync.is_some_and(|retry| now >= retry) {
             self.request_snapshot()?;
         }
+        if self.next_replay.is_some_and(|retry| now >= retry) {
+            self.request_replay()?;
+        }
         if self.playing && self.through < self.high_water && now >= self.next_gap {
             self.next_gap = now + RETRY;
             self.send(Message::Progress {
@@ -874,37 +897,52 @@ impl NetworkClient {
     }
 
     fn accept_chunk(&mut self, message: Message, events: &mut Vec<NetworkEvent>) -> io::Result<()> {
-        let Message::SnapshotChunk {
-            id,
-            slot,
-            tick,
-            index,
-            count,
-            data,
-        } = message
-        else {
-            return Ok(());
+        let (id, slot, tick, index, count, data) = match message {
+            Message::SnapshotChunk {
+                id,
+                slot,
+                tick,
+                index,
+                count,
+                data,
+            } => (id, Some(slot), tick, index, count, data),
+            Message::ReplayChunk {
+                id,
+                tick,
+                index,
+                count,
+                data,
+            } => (id, None, tick, index, count, data),
+            _ => return Ok(()),
+        };
+        let limit = if slot.is_some() {
+            MAX_CHUNKS
+        } else {
+            MAX_REPLAY_CHUNKS
         };
         if id == 0
             || count == 0
-            || count as usize > MAX_CHUNKS
+            || count as usize > limit
             || index >= count
             || data.is_empty()
             || data.len() > CHUNK_BYTES
         {
             return Ok(());
         }
-        if tick < self.through {
-            self.completed = self.completed.max(id);
-            if self.incoming.as_ref().is_some_and(|s| s.id <= id) {
-                self.incoming = None;
+        let incoming = if slot.is_some() {
+            if tick < self.through || id <= self.completed {
+                return self.send(Message::ChunkAck { id, index });
             }
-        }
-        if id <= self.completed {
-            return self.send(Message::ChunkAck { id, index });
-        }
-        if self.incoming.as_ref().is_none_or(|current| current.id < id) {
-            self.incoming = Some(Incoming {
+            &mut self.incoming
+        } else {
+            if self.next_replay.is_none() || id <= self.history_completed {
+                return self.send(Message::ChunkAck { id, index });
+            }
+            self.next_replay = Some(Instant::now() + KEEPALIVE);
+            &mut self.history
+        };
+        if incoming.as_ref().is_none_or(|current| current.id < id) {
+            *incoming = Some(Incoming {
                 id,
                 tick,
                 slot,
@@ -912,7 +950,7 @@ impl NetworkClient {
                 missing: count as usize,
             });
         }
-        let transfer = self.incoming.as_mut().unwrap();
+        let transfer = incoming.as_mut().unwrap();
         if transfer.id != id
             || transfer.tick != tick
             || transfer.slot != slot
@@ -925,8 +963,7 @@ impl NetworkClient {
             transfer.missing -= 1;
         }
         if transfer.missing == 0 {
-            let bytes: Vec<_> = self
-                .incoming
+            let bytes: Vec<_> = incoming
                 .take()
                 .unwrap()
                 .parts
@@ -934,6 +971,18 @@ impl NetworkClient {
                 .flatten()
                 .flatten()
                 .collect();
+            let Some(slot) = slot else {
+                let replay = Replay::decode(&bytes).map_err(invalid)?;
+                if replay.last_tick() != tick
+                    || self.config.as_ref() != Some(&replay.initial.config)
+                {
+                    return Err(invalid("inconsistent game history"));
+                }
+                self.history_completed = id;
+                self.next_replay = None;
+                events.push(NetworkEvent::Replay(replay));
+                return self.send(Message::ChunkAck { id, index });
+            };
             let snapshot = Snapshot::decode(&bytes).map_err(invalid)?;
             self.validate_config(&snapshot.config)?;
             if snapshot.tick != tick
@@ -947,14 +996,16 @@ impl NetworkClient {
             self.set_slots(slot, snapshot.config.capacity)?;
             self.completed = id;
             self.config = Some(snapshot.config.clone());
-            self.roster = snapshot
-                .roster
-                .iter()
-                .map(|p| LocalPlayer {
-                    name: p.name.clone(),
-                    color: p.team,
-                })
-                .collect();
+            if !self.playing {
+                self.roster = snapshot
+                    .roster
+                    .iter()
+                    .map(|p| LocalPlayer {
+                        name: p.name.clone(),
+                        color: p.team,
+                    })
+                    .collect();
+            }
             self.next_sync = None;
             self.through = tick;
             self.inputs.retain(|input| input.tick > tick);
@@ -1034,7 +1085,16 @@ impl NetworkClient {
                     });
                 }
             }
-            part @ Message::SnapshotChunk { .. } => self.accept_chunk(part, events)?,
+            part @ (Message::SnapshotChunk { .. } | Message::ReplayChunk { .. }) => {
+                self.accept_chunk(part, events)?
+            }
+            Message::ReplayUnavailable if self.next_replay.is_some() => {
+                self.next_replay = None;
+                self.history = None;
+                return Err(invalid(
+                    "the server can no longer provide a complete replay",
+                ));
+            }
             Message::Live { tick } => {
                 self.live = true;
                 self.high_water = self.high_water.max(tick);

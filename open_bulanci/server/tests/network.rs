@@ -35,6 +35,7 @@ struct Player {
     predictor: Option<Predictor>,
     chats: Vec<(u8, String)>,
     syncs: usize,
+    history: Vec<Replay>,
     closed: Option<String>,
 }
 
@@ -47,6 +48,7 @@ impl Player {
             predictor: None,
             chats: Vec::new(),
             syncs: 0,
+            history: Vec::new(),
             closed: None,
         }
     }
@@ -80,6 +82,7 @@ impl Player {
                     self.predictor.as_mut().unwrap().sync(snapshot).unwrap();
                     self.syncs += 1;
                 }
+                NetworkEvent::Replay(replay) => self.history.push(replay),
                 NetworkEvent::Lobby { players, capacity } => {
                     assert!(players.len() <= capacity as usize);
                 }
@@ -877,9 +880,16 @@ fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
         shooter.phase() == Phase::Ended && target.phase() == Phase::Ended
     });
     assert_eq!(target.frames, shooter.frames);
+    target.client.request_replay().unwrap();
+    wait(|| {
+        shooter.poll();
+        target.poll();
+        !target.history.is_empty()
+    });
     let mut tape = Replay::new(target.initial.unwrap());
     tape.record_confirmed(target.predictor.as_ref().unwrap())
         .unwrap();
+    assert_eq!(target.history, [tape.clone()]);
     let result = Replay::decode(&tape.encode().unwrap())
         .unwrap()
         .verify()
@@ -1297,4 +1307,85 @@ fn disabled_and_wrong_gateways_reject_room_creation() {
     }
     assert!(server.roster().is_empty());
     assert_eq!(broker.room_count(), 0);
+}
+
+#[test]
+fn live_replay_transfer_repairs_a_gap_beyond_snapshot_history() {
+    use bulanci_core::lockstep::RECOVERY_TICKS;
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick() > 0
+    });
+    let mut recording = Replay::new(guest.initial.clone().unwrap());
+    recording
+        .record_confirmed(guest.predictor.as_ref().unwrap())
+        .unwrap();
+    let resume = guest.tick() + RECOVERY_TICKS as u64 + 12;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while host.tick() < resume {
+        host.poll();
+        proxy.forward(|packet| {
+            !matches!(
+                packet,
+                Packet::Direct {
+                    message: Message::Frame(_) | Message::Live { .. } | Message::Progress { .. },
+                    ..
+                }
+            )
+        });
+        guest.poll();
+        assert!(Instant::now() < deadline && guest.closed.is_none());
+        thread::sleep(Duration::from_millis(4));
+    }
+    assert!(guest.tick() + (RECOVERY_TICKS as u64) < host.tick());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.syncs > 0
+    });
+    let peer = guest.predictor.as_ref().unwrap();
+    assert!(recording.record_confirmed(peer).is_err());
+    let mut tail = Replay::new(peer.confirmed_snapshot().clone());
+    guest.client.request_replay().unwrap();
+    let mut lost = [false; 3];
+    wait(|| {
+        host.poll();
+        proxy.forward(|packet| {
+            let Packet::Direct { message, .. } = packet else {
+                return true;
+            };
+            let index = match message {
+                Message::RequestReplay => 0,
+                Message::ReplayChunk {
+                    index: 0, count, ..
+                } if *count > 24 => 1,
+                Message::ChunkAck { index: 1, .. } => 2,
+                _ => return true,
+            };
+            std::mem::replace(&mut lost[index], true)
+        });
+        guest.poll();
+        tail.record_confirmed(guest.predictor.as_ref().unwrap())
+            .unwrap();
+        guest
+            .history
+            .first()
+            .is_some_and(|earlier| guest.tick() > earlier.last_tick() + 2)
+    });
+    assert_eq!(lost, [true; 3]);
+    assert_eq!(guest.history.len(), 1);
+    tail.merge_history(guest.history.pop().unwrap()).unwrap();
+    assert_eq!(tail.initial.tick, 0);
+    assert_eq!(tail.frames, host.frames[..guest.tick() as usize]);
+    assert_eq!(
+        tail.verify().unwrap().hash,
+        guest.predictor.unwrap().confirmed_hash()
+    );
 }

@@ -24,6 +24,9 @@ pub const MAX_ROOM_CHUNKS: usize = (ROOM_LIMIT + ROOM_LIMIT / 128 + 1024).div_ce
 pub const MAX_CHUNKS: usize =
     (crate::lockstep::MAX_SNAPSHOT_BYTES + crate::lockstep::MAX_SNAPSHOT_BYTES / 128 + 1024)
         .div_ceil(CHUNK_BYTES);
+pub const MAX_REPLAY_CHUNKS: usize =
+    (crate::replay::MAX_REPLAY_BYTES + crate::replay::MAX_REPLAY_BYTES / 128 + 1024)
+        .div_ceil(CHUNK_BYTES);
 pub const SESSION_TIMEOUT: Duration = Duration::from_secs(12);
 pub const KEEPALIVE: Duration = Duration::from_millis(500);
 pub const RETRY: Duration = Duration::from_millis(120);
@@ -197,13 +200,13 @@ pub enum Message {
         id: u32,
         slot: u8,
         tick: u64,
-        index: u16,
-        count: u16,
+        index: u32,
+        count: u32,
         data: Vec<u8>,
     },
     ChunkAck {
         id: u32,
-        index: u16,
+        index: u32,
     },
     RequestSnapshot {
         through: u64,
@@ -239,6 +242,15 @@ pub enum Message {
     Closed(String),
     Ping(u32),
     Pong(u32),
+    RequestReplay,
+    ReplayChunk {
+        id: u32,
+        tick: u64,
+        index: u32,
+        count: u32,
+        data: Vec<u8>,
+    },
+    ReplayUnavailable,
 }
 
 struct Envelope<'a> {
