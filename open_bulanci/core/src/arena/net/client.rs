@@ -22,7 +22,7 @@ pub struct Client {
     frames: VecDeque<Received>,
     pending: VecDeque<(u32, Command)>,
     sounds: Vec<Sound>,
-    needs_full: bool,
+    missing: Option<u32>,
     correction: Point,
 }
 
@@ -34,7 +34,7 @@ impl Client {
             frames: VecDeque::new(),
             pending: VecDeque::new(),
             sounds: Vec::new(),
-            needs_full: false,
+            missing: None,
             correction: Point::default(),
         }
     }
@@ -66,11 +66,13 @@ impl Client {
     }
 
     pub fn command(&mut self, tick: u32, mut input: Command) -> Vec<u8> {
-        let ack = self
-            .frames
-            .back()
-            .filter(|_| !self.needs_full)
-            .map(|f| f.stamp.tick);
+        let ack = if let Some(tick) = self.missing {
+            peer::Ack::Missing(tick)
+        } else if let Some(last) = self.frames.back() {
+            peer::Ack::Received(last.stamp.tick)
+        } else {
+            peer::Ack::Waiting
+        };
         if self.seat.is_none() {
             input = Command::default();
         } else {
@@ -105,7 +107,7 @@ impl Client {
                 .rev()
                 .find(|f| f.stamp.tick == stamp.tick - age)
             else {
-                self.needs_full = true;
+                self.missing = Some(stamp.tick);
                 return Ok(false);
             };
             Some(&frame.frame)
@@ -118,11 +120,19 @@ impl Client {
             mut sounds,
         } = Snapshot::decode(&data, prior)?;
         ensure!(state.tick <= stamp.tick, "future frame");
+        let changed = self
+            .latest()
+            .is_some_and(|prev| prev.seed != state.seed || prev.mode != state.mode);
+        ensure!(!changed || age == 0, "delta belongs to another match");
         if let Some(id) = self.seat {
             ensure!(
                 state.tick == stamp.tick && state.player(id).is_some(),
                 "unassigned player"
             );
+        }
+        if changed {
+            self.pending.clear();
+            self.frames.clear();
         }
         let last = self
             .frames
@@ -158,7 +168,7 @@ impl Client {
         {
             self.frames.pop_front();
         }
-        self.needs_full = false;
+        self.missing = None;
         Ok(true)
     }
 

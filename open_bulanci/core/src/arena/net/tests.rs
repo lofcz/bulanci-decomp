@@ -257,7 +257,7 @@ fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
 fn malformed_commands_do_not_get_acknowledged_or_queued() {
     let mut player = Peer::new(Some(2));
     let mut observer = Peer::new(None);
-    let packet = |tick, cmd| peer::transmit(None, tick, cmd, &VecDeque::new());
+    let packet = |tick, cmd| peer::transmit(peer::Ack::Waiting, tick, cmd, &VecDeque::new());
     let fire = Command {
         fire: true,
         ..Command::default()
@@ -726,5 +726,62 @@ fn changing_seed_replaces_the_scene_and_breaks_an_interpolation_chain() -> Resul
         client.view(f64::from(scene.tick)).unwrap().players[1].pos,
         scene.players[1].pos
     );
+    Ok(())
+}
+#[test]
+fn old_commands_and_recovery_requests_do_not_drop_a_newer_baseline() -> Result<()> {
+    let mut scene = mill();
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    let boot = client.command(1, Command::default());
+    peer.accept(&boot, scene.tick)?;
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    peer.accept(&boot, scene.tick)?;
+    assert_eq!(peer.stamp(scene.tick + 1).0.baseline_age, 1);
+    let stale = client.command(scene.tick + 2, Command::default());
+    scene.tick += 1;
+    publisher.begin_tick(&scene);
+    let mut fresh = Client::new(Some(0));
+    for part in publisher.try_packets(&mut peer)? {
+        assert!(!fresh.receive(&part)?);
+    }
+    let request = fresh.command(1, Command::default());
+    peer.accept(&request, scene.tick)?;
+    peer.accept(&stale, scene.tick)?;
+    assert_eq!(peer.stamp(scene.tick + 1).0.baseline_age, 0);
+    scene.tick += 1;
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut fresh)?;
+    peer.accept(&request, scene.tick)?;
+    assert_eq!(peer.stamp(scene.tick + 1).0.baseline_age, 1);
+    Ok(())
+}
+
+#[test]
+fn a_new_match_at_the_same_tick_cannot_reuse_the_old_seed_or_queued_input() -> Result<()> {
+    let mut scene = mill();
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut client)?;
+    let fire = Command {
+        fire: true,
+        ..Command::default()
+    };
+    peer.accept(&client.command(scene.tick + 3, fire), scene.tick)?;
+    scene.seed += 1;
+    scene.players[0].pos.x += 8;
+    let mut next = Replicator::default();
+    next.begin_tick(&scene);
+    scene.tick += 1;
+    next.begin_tick(&scene);
+    let mut fresh = Client::new(Some(0));
+    exchange(&next, &mut peer, &mut fresh)?;
+    assert_eq!(fresh.latest().unwrap().seed, scene.seed);
+    assert_eq!(fresh.latest().unwrap().players[0], scene.players[0]);
+    assert!(!peer.command(scene.tick + 2).fire);
     Ok(())
 }

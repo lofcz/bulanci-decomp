@@ -137,6 +137,7 @@ impl Replicator {
             observer || peer.seat.and_then(|id| current.frame.player(id)).is_some(),
             "unassigned seat"
         );
+        peer.begin(tick, &current.frame);
         let (mut stamp, sent) = peer.stamp(tick);
         let baseline = sent
             .and_then(|base| self.source(base.stamp.tick, observer))
