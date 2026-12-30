@@ -1713,6 +1713,149 @@ fn typed_ipv6_joins_the_menu_lan_host_with_both_split_teams() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn split_guest_scores_open_before_history_and_offer_only_a_matching_replay() -> Result<()> {
+    use crate::gameplay::LAST_REPLAY;
+    use crate::menus::{MatchSetup, MenuAction};
+    use bulanci_core::levels::STOCK_LEVELS;
+    use bulanci_core::lockstep::{Authority, Command, InputFrame, MatchConfig, RosterEntry};
+    use bulanci_core::replay::Replay;
+    use bulanci_core::transport::{send, Message, Packet, CHUNK_BYTES, DATAGRAM_LIMIT};
+    use std::net::UdpSocket;
+
+    let config = MatchConfig {
+        capacity: 4,
+        networked: true,
+        seed: 280743,
+        ..MatchConfig::for_map(STOCK_LEVELS[1])?
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            team: id,
+            name: format!("P{id}"),
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for tick in 1..=105 {
+        if tick == 60 {
+            host.submit(InputFrame {
+                tick,
+                player: 0,
+                inputs: bulanci_core::FrameInputs {
+                    shoot: true,
+                    ..Default::default()
+                },
+            })?;
+        }
+        replay.record(host.advance()?)?;
+    }
+    assert_eq!(host.simulation().player(0).unwrap().kills_by_victim[1], 1);
+    for command in [Command::Leave(1), Command::End] {
+        host.schedule(host.tick() + 1, command)?;
+        replay.record(host.advance()?)?;
+    }
+    let tick = host.tick();
+    let snapshot = host.snapshot().encode()?;
+    for valid in [false, true] {
+        let mut client = Client::new(true)?;
+        client.frame(0)?;
+        let socket = UdpSocket::bind("127.0.0.1:0")?;
+        socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+        client.app.perform(MenuAction::Join(MatchSetup {
+            level: config.map_key,
+            players: client.app.menus.settings.players(2).to_owned(),
+            total: config.capacity,
+            mode: Mode::Time,
+            weapon_mode: config.rules.weapon_mode,
+            limit: config.rules.limit,
+            network: Network::Lan,
+            address: socket.local_addr()?.to_string(),
+            room: String::new(),
+        }))?;
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let (n, to) = socket.recv_from(&mut bytes)?;
+        let Some(Packet::Direct { ticket, round, .. }) = Packet::decode(&bytes[..n]) else {
+            panic!("expected direct LAN join");
+        };
+        let deliver = |message| {
+            send(
+                &socket,
+                to,
+                &Packet::Direct {
+                    ticket,
+                    round,
+                    message,
+                },
+            )
+        };
+        deliver(Message::Live { tick })?;
+        for (index, data) in snapshot.chunks(CHUNK_BYTES).enumerate() {
+            deliver(Message::SnapshotChunk {
+                id: 1,
+                slot: 2,
+                tick,
+                index: index as u32,
+                count: snapshot.len().div_ceil(CHUNK_BYTES) as u32,
+                data: data.to_vec(),
+            })?;
+        }
+        client.advance_until(|app| app.menus.showing_scores())?;
+        let game = client.app.game.session.as_ref().unwrap();
+        assert_eq!(game.locals(), [2, 3]);
+        assert!(game.needs_history());
+        assert_eq!(client.app.menus.scores.len(), 3);
+        assert!(client.app.preferences.get_bytes(LAST_REPLAY).is_none());
+        client.frame(500)?;
+        let before = client.capture("split-guest-waiting-for-history")?;
+        let mut history = replay.clone();
+        if !valid {
+            history.frames.last_mut().unwrap().hash[0] ^= 1;
+        }
+        let bytes = history.encode()?;
+        for (index, data) in bytes.chunks(CHUNK_BYTES).enumerate() {
+            deliver(Message::ReplayChunk {
+                id: 2,
+                tick,
+                index: index as u32,
+                count: bytes.len().div_ceil(CHUNK_BYTES) as u32,
+                data: data.to_vec(),
+            })?;
+        }
+        client.app.poll_network()?;
+        assert!(client.app.menus.showing_scores());
+        assert!(client.app.game.session.as_ref().unwrap().complete());
+        let after = client.capture("split-guest-after-history")?;
+        let buttons = |frame: &RgbaImage| frame.view(259, 540, 300, 30).to_image();
+        assert_eq!(buttons(&before) != buttons(&after), valid);
+        let portraits = |frame: &RgbaImage| frame.view(136, 230, 550, 170).to_image();
+        assert!(portraits(&before) == portraits(&after));
+        let marker = |frame: &RgbaImage| {
+            frame
+                .view(172, 452, 16, 18)
+                .pixels()
+                .any(|(_, _, pixel)| pixel.0[..3] == crate::arena::player_color(1))
+        };
+        assert!(!marker(&before));
+        assert_eq!(marker(&after), valid);
+        let saved = client.app.preferences.get_bytes(LAST_REPLAY);
+        if valid {
+            assert_eq!(Replay::decode(&saved.unwrap())?.verify()?, host.snapshot());
+            client.click(490, 556)?;
+            assert!(client.app.game.session.as_ref().unwrap().playback_active());
+        } else {
+            assert!(saved.is_none());
+            client.app.perform(MenuAction::Restart)?;
+            client.app.poll_network()?;
+            assert!(client.app.menus.rematch.is_some());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> Result<()> {
     use crate::menus::{Field, MatchSetup, MenuAction, Target};
     use bulanci_core::levels::STOCK_LEVELS;

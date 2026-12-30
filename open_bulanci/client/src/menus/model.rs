@@ -468,6 +468,8 @@ pub struct ScoreRow {
     pub deaths: i32,
     pub score: i32,
     #[serde(skip)]
+    victim_counts: [u32; bulanci_core::lockstep::MAX_PLAYERS as usize],
+    #[serde(skip)]
     pub(super) tallies: Vec<(u8, u32)>,
 }
 
@@ -505,6 +507,7 @@ impl ScoreRow {
             kills,
             deaths,
             score: kills.saturating_sub(deaths),
+            victim_counts: Default::default(),
             tallies: Vec::new(),
         }
     }
@@ -533,23 +536,31 @@ impl ScoreRow {
         players
             .into_iter()
             .map(|player| {
-                let tallies = player
-                    .kills_by_victim
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, count)| **count != 0)
-                    .filter_map(|(id, count)| Some((seat_colors[id]?, *count)))
-                    .collect();
-                Self {
+                let mut row = Self {
                     name: player.name.clone(),
                     color: player.color,
                     kills: player.kills,
                     deaths: player.deaths,
                     score: world.round.ranking_score(player),
-                    tallies,
-                }
+                    victim_counts: player.kills_by_victim,
+                    tallies: Vec::new(),
+                };
+                row.update_tallies(seat_colors);
+                row
             })
             .collect()
+    }
+
+    pub(super) fn update_tallies(
+        &mut self,
+        seat_colors: [Option<u8>; bulanci_core::lockstep::MAX_PLAYERS as usize],
+    ) {
+        self.tallies.clear();
+        for (color, count) in seat_colors.into_iter().zip(self.victim_counts) {
+            if let Some(color) = color.filter(|_| count != 0) {
+                self.tallies.push((color, count));
+            }
+        }
     }
 
     pub(crate) fn difference(&self) -> i32 {

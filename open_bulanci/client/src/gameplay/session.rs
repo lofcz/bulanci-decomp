@@ -326,9 +326,10 @@ impl Session {
         }
     }
     pub fn complete(&self) -> bool {
-        if self.needs_history() {
-            return false;
-        }
+        self.round_over() && !self.needs_history()
+    }
+
+    pub(super) fn round_over(&self) -> bool {
         match &self.timeline {
             Timeline::Local(h) => h.phase() == Phase::Ended,
             Timeline::Connected(p) => p.confirmed_snapshot().phase == Phase::Ended,
@@ -355,14 +356,16 @@ impl Session {
     }
     fn begin_next_part(&mut self, checkpoint: Snapshot) -> Result<()> {
         let complete = !self.needs_history();
+        let tick = checkpoint.tick;
         if let Some(recording) = &mut self.recording {
-            let tick = checkpoint.tick;
             let part = recording.continue_from(checkpoint)?;
             if complete {
                 self.finished_part = Some(part);
             }
-            self.first_tick = tick;
+        } else {
+            self.recording = Some(Replay::new(checkpoint));
         }
+        self.first_tick = tick;
         Ok(())
     }
 
@@ -371,7 +374,7 @@ impl Session {
     }
 
     fn prepare_recording(&mut self) -> Result<()> {
-        if self.recording.is_some() && self.confirmed().0 == self.part_end() {
+        if self.confirmed().0 == self.part_end() {
             let checkpoint = match &self.timeline {
                 Timeline::Local(host) => host.snapshot(),
                 Timeline::Connected(peer) => peer.confirmed_snapshot().clone(),
@@ -394,7 +397,11 @@ impl Session {
         if self.awaiting_snapshot {
             return Ok(());
         }
+        let restoring = self.needs_history();
         self.prepare_recording()?;
+        if restoring && !self.needs_history() {
+            network.cancel_replay();
+        }
         if let Timeline::Connected(peer) = &mut self.timeline {
             let before = peer.confirmed_tick();
             if let Err(e) = peer.receive(frame) {
@@ -472,8 +479,7 @@ impl Session {
         if let Timeline::Connected(peer) = &mut self.timeline {
             let before = peer.confirmed_snapshot();
             let through = before.tick;
-            let crossing =
-                (snapshot.tick > boundary && self.recording.is_some()).then(|| before.clone());
+            let crossing = (snapshot.tick > boundary).then(|| before.clone());
             let catch_up = (snapshot.tick > before.tick.saturating_add(1)
                 && snapshot.simulation.state.players.iter().any(|player| {
                     !player.is_bot()
@@ -510,7 +516,9 @@ impl Session {
                     tail.frames
                         .truncate((boundary - tail.initial.tick) as usize);
                     let checkpoint = tail.verify()?;
-                    self.recording.as_mut().unwrap().frames.extend(tail.frames);
+                    if let Some(recording) = &mut self.recording {
+                        recording.frames.extend(tail.frames);
+                    }
                     checkpoint
                 };
                 self.begin_next_part(checkpoint)?;
@@ -542,7 +550,7 @@ impl Session {
     }
 
     pub fn end_round(&mut self, network: Option<&mut NetworkClient>) -> Result<()> {
-        if self.complete() {
+        if self.round_over() {
             return Ok(());
         }
         self.prepare_recording()?;
@@ -555,7 +563,7 @@ impl Session {
     }
 
     pub fn pause(&mut self, network: Option<&mut NetworkClient>, paused: bool) -> Result<()> {
-        if self.complete() {
+        if self.round_over() {
             return Ok(());
         }
         self.controls.latch(None);
@@ -676,7 +684,7 @@ impl Session {
         menu_open: bool,
         mut after_tick: impl FnMut(&Self),
     ) -> Result<()> {
-        if self.complete() {
+        if self.round_over() {
             return Ok(());
         }
         let blocked = menu_open || self.world().round.paused;
@@ -748,7 +756,7 @@ impl Session {
                 }
             }
             after_tick(self);
-            if self.complete() || (paused_local && !self.simulation().pause_timers_pending()) {
+            if self.round_over() || (paused_local && !self.simulation().pause_timers_pending()) {
                 break;
             }
         }
@@ -1185,6 +1193,8 @@ mod tests {
         guest.sync(host.sync_snapshot())?;
         let mut late = Session::online(host.snapshot(), &[0], &setup.players[..1])?;
         let mut missing = Session::online(host.snapshot(), &[0], &setup.players[..1])?;
+        let mut rejected = Session::online(host.snapshot(), &[0], &setup.players[..1])?;
+        rejected.history_unavailable();
         assert!(late.needs_history() && missing.needs_history());
         game.update(Duration::from_millis(100), None, None, false, |_| {})?;
         game.pause(None, true)?;
@@ -1207,6 +1217,7 @@ mod tests {
         };
         guest.sync_through(host.sync_snapshot(), cut)?;
         late.sync_through(host.sync_snapshot(), cut)?;
+        rejected.sync_through(host.sync_snapshot(), cut)?;
         missing.sync_through(host.snapshot(), cut)?;
         at_cut.sync_through(host.snapshot(), cut)?;
         assert!(guest.complete());
@@ -1215,6 +1226,9 @@ mod tests {
         assert!(at_cut.needs_history());
         let head = game.take_finished_part().unwrap();
         let tail = game.take_recording().unwrap();
+        assert!(rejected.complete());
+        assert!(rejected.take_finished_part().is_none());
+        assert_eq!(rejected.take_recording().as_ref(), Some(&tail));
         assert!(late.take_finished_part().is_none());
         assert_eq!(late.take_recording().as_ref(), Some(&tail));
         assert!(missing.take_finished_part().is_none());
@@ -1282,6 +1296,7 @@ mod tests {
             peer.sync(authority.sync_snapshot())?;
         }
         assert!(late.needs_history());
+        assert!(late.round_over());
         assert!(!late.complete());
         assert!(live.complete());
         for peer in [&mut late, &mut live] {

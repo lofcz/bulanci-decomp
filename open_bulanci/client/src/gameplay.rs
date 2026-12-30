@@ -874,14 +874,24 @@ impl ClientApp {
                         }
                         if s.needs_history() {
                             net.request_replay()?;
+                        } else {
+                            net.cancel_replay();
                         }
                     }
                 }
                 NetworkEvent::Replay(history) => {
                     if let Some(s) = self.game.session.as_mut() {
-                        s.receive_history(history)?;
-                        if s.needs_history() {
+                        let before = s.seat_colors;
+                        if let Err(error) = s.receive_history(history) {
+                            eprintln!("Discarding inconsistent replay: {error:#}");
+                            s.history_unavailable();
+                        } else if s.needs_history() {
                             net.request_replay()?;
+                        } else if self.game.score_shown {
+                            if s.seat_colors != before {
+                                self.menus.update_score_colors(s.seat_colors);
+                            }
+                            self.finish_recording()?;
                         }
                     }
                 }
@@ -1040,14 +1050,16 @@ impl ClientApp {
             eprintln!("Could not save this replay part: {error:#}");
         }
         let session = self.game.session.as_ref().unwrap();
-        if self.game.client.is_some() && !session.complete() {
+        if self.game.client.is_some() && !session.round_over() {
             self.menus
                 .sync_network_pause(session.world().round.paused_slots, session.locals());
         }
-        if session.complete() && !self.game.score_shown {
+        if session.round_over() && !self.game.score_shown {
             self.menus.close();
             self.game.score_shown = true;
-            self.finish_recording()?;
+            if !session.needs_history() {
+                self.finish_recording()?;
+            }
             let session = self.game.session.as_ref().unwrap();
             if let Some(level) = session.level().filter(|_| session.world().round.finished) {
                 self.game.ending = Some(ending::Ending::new(session.simulation(), level)?);

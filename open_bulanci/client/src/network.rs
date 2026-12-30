@@ -697,6 +697,20 @@ struct Incoming {
     missing: usize,
 }
 
+struct ReplayRequest {
+    retry: Instant,
+    deadline: Instant,
+}
+
+impl ReplayRequest {
+    fn new(now: Instant) -> Self {
+        Self {
+            retry: now + KEEPALIVE,
+            deadline: now + SESSION_TIMEOUT,
+        }
+    }
+}
+
 #[path = "network/lobby.rs"]
 mod lobby;
 
@@ -736,7 +750,7 @@ pub struct NetworkClient {
     initial: Option<Snapshot>,
     incoming: Option<Incoming>,
     completed: u32,
-    next_replay: Option<Instant>,
+    replay_request: Option<ReplayRequest>,
     history: Option<Incoming>,
     history_completed: u32,
     through: u64,
@@ -795,7 +809,7 @@ impl NetworkClient {
             initial: None,
             incoming: None,
             completed: 0,
-            next_replay: None,
+            replay_request: None,
             history: None,
             history_completed: 0,
             through: 0,
@@ -1483,10 +1497,50 @@ impl NetworkClient {
         if !self.playing {
             return Err(invalid("match has not started"));
         }
-        let now = Instant::now();
-        if self.next_replay.is_none_or(|retry| now >= retry) {
-            self.next_replay = Some(now + KEEPALIVE);
+        if self.replay_request.is_none() {
+            self.replay_request = Some(ReplayRequest::new(Instant::now()));
             self.send(Message::RequestReplay)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn cancel_replay(&mut self) {
+        if let Some(transfer) = self.history.take() {
+            self.history_completed = self.history_completed.max(transfer.id);
+        }
+        self.replay_request = None;
+    }
+
+    fn poll_replay_and_rematch(
+        &mut self,
+        now: Instant,
+        events: &mut Vec<NetworkEvent>,
+    ) -> io::Result<()> {
+        if self.recovering || self.next_sync.is_some() || self.incoming.is_some() {
+            if let Some(request) = &mut self.replay_request {
+                request.deadline = now + SESSION_TIMEOUT;
+            }
+            return Ok(());
+        }
+        if let Some(request) = &mut self.replay_request {
+            if now >= request.deadline {
+                self.cancel_replay();
+                events.push(NetworkEvent::ReplayUnavailable);
+            } else {
+                if now >= request.retry {
+                    request.retry = now + KEEPALIVE;
+                    self.send(Message::RequestReplay)?;
+                }
+                return Ok(());
+            }
+        }
+        if self.next_ready.is_some_and(|retry| now >= retry)
+            && !events
+                .iter()
+                .any(|event| matches!(event, NetworkEvent::Replay(_) | NetworkEvent::Snapshot(_)))
+        {
+            self.next_ready = Some(now + KEEPALIVE);
+            self.send(Message::Rematch)?;
         }
         Ok(())
     }
@@ -1692,17 +1746,6 @@ impl NetworkClient {
         if matches!(self.round_end, RoundEnd::Requested(retry) if now >= retry) {
             self.send_end_round(now)?;
         }
-        if self.next_replay.is_some_and(|retry| now >= retry) {
-            self.request_replay()?;
-        }
-        if self.next_ready.is_some_and(|retry| now >= retry)
-            && self.next_replay.is_none()
-            && self.next_sync.is_none()
-            && self.incoming.is_none()
-        {
-            self.next_ready = Some(now + KEEPALIVE);
-            self.send(Message::Rematch)?;
-        }
         Ok(())
     }
 
@@ -1729,7 +1772,12 @@ impl NetworkClient {
         }
     }
 
-    fn accept_chunk(&mut self, message: Message, events: &mut Vec<NetworkEvent>) -> io::Result<()> {
+    fn accept_chunk(
+        &mut self,
+        message: Message,
+        now: Instant,
+        events: &mut Vec<NetworkEvent>,
+    ) -> io::Result<()> {
         let (id, slot, tick, index, count, data) = match message {
             Message::SnapshotChunk {
                 id,
@@ -1768,10 +1816,9 @@ impl NetworkClient {
             }
             &mut self.incoming
         } else {
-            if self.next_replay.is_none() || id <= self.history_completed {
+            if self.replay_request.is_none() || id <= self.history_completed {
                 return self.send(Message::ChunkAck { id, index });
             }
-            self.next_replay = Some(Instant::now() + KEEPALIVE);
             &mut self.history
         };
         if incoming.as_ref().is_none_or(|current| current.id < id) {
@@ -1794,6 +1841,9 @@ impl NetworkClient {
         if transfer.parts[index as usize].is_none() {
             transfer.parts[index as usize] = Some(data);
             transfer.missing -= 1;
+            if slot.is_none() {
+                self.replay_request = Some(ReplayRequest::new(now));
+            }
         }
         if transfer.missing == 0 {
             let bytes: Vec<_> = incoming
@@ -1805,15 +1855,17 @@ impl NetworkClient {
                 .flatten()
                 .collect();
             let Some(slot) = slot else {
-                let replay = Replay::decode(&bytes).map_err(invalid)?;
-                if replay.last_tick() != tick
-                    || self.config.as_ref() != Some(&replay.initial.config)
-                {
-                    return Err(invalid("inconsistent game history"));
-                }
                 self.history_completed = id;
-                self.next_replay = None;
-                events.push(NetworkEvent::Replay(replay));
+                self.replay_request = None;
+                match Replay::decode(&bytes) {
+                    Ok(replay)
+                        if replay.last_tick() == tick
+                            && self.config.as_ref() == Some(&replay.initial.config) =>
+                    {
+                        events.push(NetworkEvent::Replay(replay));
+                    }
+                    _ => events.push(NetworkEvent::ReplayUnavailable),
+                }
                 return self.send(Message::ChunkAck { id, index });
             };
             let snapshot = Snapshot::decode(&bytes).map_err(invalid)?;
@@ -1992,11 +2044,10 @@ impl NetworkClient {
                 }
             }
             part @ (Message::SnapshotChunk { .. } | Message::ReplayChunk { .. }) => {
-                self.accept_chunk(part, events)?
+                self.accept_chunk(part, now, events)?
             }
-            Message::ReplayUnavailable if self.next_replay.is_some() => {
-                self.next_replay = None;
-                self.history = None;
+            Message::ReplayUnavailable if self.replay_request.is_some() => {
+                self.cancel_replay();
                 events.push(NetworkEvent::ReplayUnavailable);
             }
             Message::Live { tick } => {
@@ -2195,7 +2246,7 @@ impl NetworkClient {
             self.incoming = None;
             self.next_sync = None;
             self.history = None;
-            self.next_replay = None;
+            self.replay_request = None;
             self.through = 0;
             self.high_water = 0;
             self.requested_frames = None;
@@ -2291,6 +2342,7 @@ impl NetworkClient {
             events.push(NetworkEvent::Disconnected("Connection timed out".into()));
         } else {
             self.drive(now)?;
+            self.poll_replay_and_rematch(now, &mut events)?;
         }
         Ok(events)
     }
@@ -2785,13 +2837,209 @@ fn sparse_match_snapshots_validate_both_local_seats() -> Result<(), Box<dyn std:
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
+fn stalled_replay_releases_a_split_guest_rematch_despite_heartbeats() -> io::Result<()> {
+    for partial in [false, true] {
+        let (_, mut guest, socket) = split_guest(2);
+        guest.confirm_round_end();
+        guest.request_replay()?;
+        guest.rematch()?;
+        let start = Instant::now();
+        let ticket = guest.link.as_ref().unwrap().ticket;
+        let mut events = Vec::new();
+        let chunk = || Message::ReplayChunk {
+            id: 1,
+            tick: 20,
+            index: 0,
+            count: 2,
+            data: vec![0; CHUNK_BYTES],
+        };
+        for offset in [
+            Duration::ZERO,
+            KEEPALIVE,
+            SESSION_TIMEOUT - KEEPALIVE,
+            SESSION_TIMEOUT,
+        ] {
+            let now = start + offset;
+            guest.receive_packet(
+                Packet::Direct {
+                    ticket,
+                    round: 0,
+                    message: Message::Live { tick: 0 },
+                },
+                socket.local_addr()?,
+                now,
+                &mut events,
+            )?;
+            if partial {
+                guest.handle(chunk(), now, &mut events)?;
+            }
+            guest.drive(now)?;
+            guest.poll_replay_and_rematch(now, &mut events)?;
+            let mut ready = false;
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            while let Some((n, _)) = receive(&socket, &mut bytes)? {
+                ready |= matches!(
+                    Packet::decode(&bytes[..n]),
+                    Some(Packet::Direct {
+                        message: Message::Rematch,
+                        ..
+                    })
+                );
+            }
+            assert_eq!(ready, offset == SESSION_TIMEOUT);
+        }
+        guest.handle(chunk(), start + SESSION_TIMEOUT, &mut events)?;
+        assert!(matches!(
+            events.as_slice(),
+            [NetworkEvent::ReplayUnavailable]
+        ));
+        assert!(guest.playing && !guest.closed);
+    }
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn a_rematch_waits_for_the_session_to_check_a_late_replay() -> Result<(), Box<dyn std::error::Error>>
+{
+    let (mut host, mut guest, socket) = split_guest(2);
+    let mut earlier = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    earlier.record(host.advance()?)?;
+    host.schedule(2, Command::End)?;
+    host.advance()?;
+    guest.through = host.tick();
+    guest.high_water = host.tick();
+    guest.confirm_round_end();
+    guest.request_replay()?;
+    guest.rematch()?;
+    let ticket = guest.link.as_ref().unwrap().ticket;
+    let to = SocketAddr::from((Ipv4Addr::LOCALHOST, guest.local_addr()?.port()));
+    let deliver = |message| {
+        send(
+            &socket,
+            to,
+            &Packet::Direct {
+                ticket,
+                round: 0,
+                message,
+            },
+        )
+    };
+    let received_ready = || -> io::Result<bool> {
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, _)) = receive(&socket, &mut bytes)? {
+            if matches!(
+                Packet::decode(&bytes[..n]),
+                Some(Packet::Direct {
+                    message: Message::Rematch,
+                    ..
+                })
+            ) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    let bytes = earlier.encode()?;
+    for (index, data) in bytes.chunks(CHUNK_BYTES).enumerate() {
+        deliver(Message::ReplayChunk {
+            id: 1,
+            tick: earlier.last_tick(),
+            count: bytes.len().div_ceil(CHUNK_BYTES) as u32,
+            index: index as u32,
+            data: data.to_vec(),
+        })?;
+    }
+    let events = guest.poll()?;
+    assert!(
+        matches!(events.as_slice(), [NetworkEvent::Replay(history)] if history.last_tick() < guest.through)
+    );
+    assert!(!received_ready()?);
+    guest.request_replay()?;
+    guest.poll()?;
+    assert!(!received_ready()?);
+    deliver(Message::ReplayUnavailable)?;
+    assert!(matches!(
+        guest.poll()?.as_slice(),
+        [NetworkEvent::ReplayUnavailable]
+    ));
+    assert!(received_ready()?);
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn new_replay_chunks_keep_a_long_download_alive() -> Result<(), Box<dyn std::error::Error>> {
+    let (mut host, mut guest, _socket) = split_guest(2);
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for _ in 0..100 {
+        replay.record(host.advance()?)?;
+    }
+    let bytes = replay.encode()?;
+    let count = bytes.len().div_ceil(CHUNK_BYTES) as u32;
+    assert!(count > 2);
+    guest.request_replay()?;
+    let mut events = Vec::new();
+    let start = Instant::now();
+    for (index, data) in bytes.chunks(CHUNK_BYTES).enumerate() {
+        let now = start + (SESSION_TIMEOUT - KEEPALIVE) * (index as u32 + 1);
+        guest.poll_replay_and_rematch(now, &mut events)?;
+        assert!(events.is_empty());
+        guest.handle(
+            Message::ReplayChunk {
+                id: 1,
+                tick: replay.last_tick(),
+                index: index as u32,
+                count,
+                data: data.to_vec(),
+            },
+            now,
+            &mut events,
+        )?;
+    }
+    assert!(matches!(events.as_slice(), [NetworkEvent::Replay(full)] if full == &replay));
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn corrupt_replay_is_rejected_without_disconnecting_local_seats() -> io::Result<()> {
+    let (_, mut guest, _socket) = split_guest(2);
+    guest.request_replay()?;
+    let mut events = Vec::new();
+    for _ in 0..2 {
+        guest.handle(
+            Message::ReplayChunk {
+                id: 1,
+                tick: 20,
+                index: 0,
+                count: 1,
+                data: vec![0],
+            },
+            Instant::now(),
+            &mut events,
+        )?;
+    }
+    assert!(matches!(
+        events.as_slice(),
+        [NetworkEvent::ReplayUnavailable]
+    ));
+    assert!(guest.playing && !guest.closed);
+    assert_eq!(guest.slots, [1, 2]);
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
 fn unavailable_history_ends_only_the_requested_transfer() {
     let broker = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let addr = broker.local_addr().unwrap();
     let mut guest = NetworkClient::broker_join(addr, "room", "Guest").unwrap();
     let now = Instant::now();
     guest.playing = true;
-    guest.next_replay = Some(now + KEEPALIVE);
+    guest.replay_request = Some(ReplayRequest::new(now));
     let mut events = Vec::new();
     for _ in 0..2 {
         guest
@@ -2802,7 +3050,7 @@ fn unavailable_history_ends_only_the_requested_transfer() {
         events.as_slice(),
         [NetworkEvent::ReplayUnavailable]
     ));
-    assert!(guest.next_replay.is_none());
+    assert!(guest.replay_request.is_none());
     assert!(guest.playing && !guest.closed);
     guest
         .handle(Message::Live { tick: 40 }, now, &mut events)

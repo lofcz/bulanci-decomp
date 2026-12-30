@@ -397,6 +397,17 @@ impl Menus {
         self.show_scores(ScoreRow::from_match(world, seat_colors), training_level);
     }
 
+    pub(crate) fn update_score_colors(
+        &mut self,
+        seat_colors: [Option<u8>; bulanci_core::lockstep::MAX_PLAYERS as usize],
+    ) {
+        if self.pages.first() == Some(&Page::Scores) {
+            for row in &mut self.scores {
+                row.update_tallies(seat_colors);
+            }
+        }
+    }
+
     fn show_scores(&mut self, mut rows: Vec<ScoreRow>, training_level: Option<u32>) {
         self.close();
         ScoreRow::rank(&mut rows, |row| row.score);
