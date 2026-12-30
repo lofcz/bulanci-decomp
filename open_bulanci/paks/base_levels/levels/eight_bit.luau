@@ -4,10 +4,11 @@ local get, set = engine.get_global, engine.set_global
 local BACKGROUND, DEPTH, FOREGROUND = 0, 1, 2
 local PLAY_ON_SHOW, PERIODIC = 1, 6
 local INCLUDE_INVISIBLE, REQUIRE_CONTAINMENT, INCLUDE_OPPONENTS = 2, 4, 8
-local RIGHT, DOWN, BUCKSHOT = 1, 3, 2
+local LEFT, RIGHT, UP, DOWN = 0, 1, 2, 3
+local BUCKSHOT, APPEND = 2, -1
 
 local LEFT_WALL_HITS, UPPER_CRATE_HITS, LOWER_CRATE_HITS, COVER_HITS = 3, 4, 5, 6
-local INSIDE, BELOW, BESIDE, TRACK = 7, 8, 9, 10
+local INSIDE, BELOW, BESIDE, GUARD_TRACK = 7, 8, 9, 10
 local NETWORK_STREAM, SHOT_FRAMES, GUARD_HITS, ABOVE = 11, 12, 13, 14
 
 local GUARD, LEFT_WALL, UPPER_CRATE, LOWER_CRATE = 9, 10, 12, 14
@@ -24,14 +25,15 @@ local SHOT_SOUND, HURT_SOUND, FALL_SOUND, CRACK_SOUND, BREAK_SOUND = 0, 1, 2, 3,
 
 local TITLE_CARD, MUSIC, SOUNDS = 65641, 65864, 65536
 local PORTAL_FLOOR, BOX, DOME, PYRAMID, UPRIGHT = 65636, 65631, 65637, 65629, 65630
-local shotSprites = {65633, 65634, 65635, 65632}
+local shotSprites = {[LEFT] = 65633, [RIGHT] = 65634, [UP] = 65635, [DOWN] = 65632}
 local guardTracks = {65795, 65798, 65796, 65799, 65794, 65797}
 local GUARD_FALL = 65800
 
+local LEFT_PORTAL, TOP_PORTAL, RIGHT_PORTAL = 0, 1, 2
 local portals = {
-    {left = 30, top = 185, right = 105, bottom = 243, exits = {1, 2}},
-    {left = 442, top = 67, right = 515, bottom = 131, exits = {0, 2}},
-    {left = 694, top = 377, right = 770, bottom = 440, exits = {0, 1}},
+    {left = 30, top = 185, right = 105, bottom = 243, exits = {TOP_PORTAL, RIGHT_PORTAL}},
+    {left = 442, top = 67, right = 515, bottom = 131, exits = {LEFT_PORTAL, RIGHT_PORTAL}},
+    {left = 694, top = 377, right = 770, bottom = 440, exits = {LEFT_PORTAL, TOP_PORTAL}},
 }
 local LANDING_INSET = 10
 local REQUIRE_FREE_EXIT, ALLOW_OCCUPIED_EXIT = 0, 1
@@ -41,16 +43,20 @@ local shelter = {
     left = 191, top = 73, right = 251, bottom = 123,
     count = INSIDE, flags = INCLUDE_INVISIBLE + INCLUDE_OPPONENTS,
 }
+local downLane = {
+    left = 200, top = 128, right = 243, bottom = 322,
+    count = BELOW, flags = INCLUDE_OPPONENTS, peek = PEEK_DOWN, shoot = SHOOT_DOWN,
+    direction = DOWN, muzzleX = 221, muzzleY = 136,
+}
+local rightLane = {
+    left = 257, top = 80, right = 785, bottom = 116,
+    count = BESIDE, flags = INCLUDE_OPPONENTS, peek = PEEK_RIGHT, shoot = SHOOT_RIGHT,
+    direction = RIGHT, muzzleX = 260, muzzleY = 96,
+}
 local guardZones = {
     shelter,
-    {
-        left = 200, top = 128, right = 243, bottom = 322,
-        count = BELOW, flags = INCLUDE_OPPONENTS, peek = PEEK_DOWN, shoot = SHOOT_DOWN,
-    },
-    {
-        left = 257, top = 80, right = 785, bottom = 116,
-        count = BESIDE, flags = INCLUDE_OPPONENTS, peek = PEEK_RIGHT, shoot = SHOOT_RIGHT,
-    },
+    downLane,
+    rightLane,
     {
         left = 200, top = 9, right = 243, bottom = 50,
         count = ABOVE, flags = INCLUDE_OPPONENTS,
@@ -144,13 +150,13 @@ function Initialize()
         set(zone.count, 0)
     end
     set(GUARD_HITS, 0)
-    set(TRACK, 0)
+    set(GUARD_TRACK, PEEK_RIGHT)
     set(NETWORK_STREAM, 0)
 
     local frames = engine.new_collection()
     set(SHOT_FRAMES, frames)
-    for _, resource in ipairs(shotSprites) do
-        engine.collection_insert(frames, -1, engine.get_resource(resource))
+    for direction = LEFT, DOWN do
+        engine.collection_insert(frames, APPEND, engine.get_resource(shotSprites[direction]))
     end
     if engine.is_net() ~= 0 then
         set(NETWORK_STREAM, engine.strm_create_mem(4096, 4096))
@@ -215,17 +221,13 @@ local function broadcast(message, value)
     end
 end
 
-local function fire(track)
-    if track == SHOOT_RIGHT then
-        engine.fire_shot_ex(260, 96, RIGHT, GUARD, BUCKSHOT, get(SHOT_FRAMES))
-    else
-        engine.fire_shot_ex(221, 136, DOWN, GUARD, BUCKSHOT, get(SHOT_FRAMES))
-    end
+local function fireAlong(lane)
+    engine.fire_shot_ex(lane.muzzleX, lane.muzzleY, lane.direction, GUARD, BUCKSHOT, get(SHOT_FRAMES))
     engine.play_slot_sound(SHOT_SOUND, GUARD)
 end
 
 local function guardMarker(marker)
-    local track = get(TRACK)
+    local track = get(GUARD_TRACK)
     local shooting = track >= SHOOT_RIGHT
     if track < LOOK_RIGHT then
         engine.hide_view(engine.get_slot(BLOCKER))
@@ -233,7 +235,7 @@ local function guardMarker(marker)
         engine.show_view(engine.get_slot(TARGET))
         engine.hide_view(engine.get_slot(BLOCKER))
     elseif shooting and marker == FIRE_MARKER then
-        fire(track)
+        fireAlong(track == SHOOT_RIGHT and rightLane or downLane)
     elseif marker == (shooting and RETRACT_AFTER_SHOT or RETRACT_AFTER_LOOK) then
         engine.hide_view(engine.get_slot(TARGET))
         engine.show_view(engine.get_slot(BLOCKER))
@@ -298,7 +300,7 @@ local function damageGuard()
     engine.show_view(engine.get_slot(BLOCKER))
     engine.show_view(engine.get_slot(FALL))
     engine.play_anim(engine.get_slot(FALL), 0)
-    set(TRACK, DEAD)
+    set(GUARD_TRACK, DEAD)
 end
 
 local function applyHit(victim)
@@ -325,7 +327,7 @@ function HitSuccess(attacker, victim)
 end
 
 local function startGuard(track)
-    set(TRACK, track)
+    set(GUARD_TRACK, track)
     engine.set_anim(engine.get_slot(GUARD), track, PLAY_ON_SHOW)
     engine.play_anim(engine.get_slot(GUARD), 0)
     engine.show_view(engine.get_slot(BLOCKER))
@@ -333,7 +335,7 @@ local function startGuard(track)
 end
 
 local function guardBusy()
-    return get(TRACK) == DEAD or engine.is_animation_playing(engine.get_slot(GUARD)) == 1
+    return get(GUARD_TRACK) == DEAD or engine.is_animation_playing(engine.get_slot(GUARD)) == 1
         or get(INSIDE) ~= 0
 end
 
@@ -341,15 +343,19 @@ local function canExposeGuard()
     return get(ABOVE) <= 0 and (get(BELOW) == 0 or get(BESIDE) == 0)
 end
 
-local function reactToActor(peek, shoot)
+local function reactToActor(lane)
     if engine.rand(0, 1) == 0 and not guardBusy() then
         local canShoot = get(COVER_HITS) >= COVER_LIMIT and canExposeGuard()
-        startGuard(canShoot and shoot or peek)
+        startGuard(canShoot and lane.shoot or lane.peek)
     end
 end
 
+local function watchLane(lane)
+    startGuard(engine.rand(0, 3) == 0 and lane.shoot or lane.peek)
+end
+
 function Timer(index)
-    if engine.rand(0, 2) ~= 0 or get(TRACK) == DEAD or get(COVER_HITS) < COVER_LIMIT then
+    if engine.rand(0, 2) ~= 0 or get(GUARD_TRACK) == DEAD or get(COVER_HITS) < COVER_LIMIT then
         return 0
     end
     if guardBusy() then
@@ -357,10 +363,10 @@ function Timer(index)
     end
     if not canExposeGuard() then
         startGuard(engine.rand(PEEK_RIGHT, PEEK_DOWN))
-    elseif get(BESIDE) ~= 0 then
-        startGuard(engine.rand(0, 3) == 0 and SHOOT_RIGHT or PEEK_RIGHT)
-    elseif get(BELOW) ~= 0 then
-        startGuard(engine.rand(0, 3) == 0 and SHOOT_DOWN or PEEK_DOWN)
+    elseif get(rightLane.count) ~= 0 then
+        watchLane(rightLane)
+    elseif get(downLane.count) ~= 0 then
+        watchLane(downLane)
     else
         startGuard(engine.rand(LOOK_RIGHT, LOOK_DOWN))
     end
@@ -398,7 +404,7 @@ function EnterZone(zoneId, actorSlot)
     if zone then
         set(zone.count, get(zone.count) + 1)
         if zone.peek ~= nil then
-            reactToActor(zone.peek, zone.shoot)
+            reactToActor(zone)
         end
     end
     return 0

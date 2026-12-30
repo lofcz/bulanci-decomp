@@ -6,7 +6,7 @@ local NETWORK_STREAM = 3
 local CRANE, CRANE_TIMER = 6, 0
 local FIRST_PIPE, NO_SLOT, NEW_TIMER = 10, 255, -1
 local CRANE_SOUND, IMPACT_SOUND, SHOT_SOUND = 0, 1, 2
-local START_CRANE, FIRE_PIPE = 0, 1
+local MOVE_CRANE, FIRE_PIPE = 0, 1
 local LEFT, RIGHT, UP, DOWN = 0, 1, 2, 3
 local BULLET = 1
 local TITLE_CARD, MUSIC, SOUNDS = 65624, 65863, 65538
@@ -15,16 +15,32 @@ local TRUSS, SUPPORT, CRATES, LAMP = 65621, 65626, 65620, 65625
 local CRANE_TRACK, UNLOAD_MARKER = 65781, 0
 local CRANE_IDLE_MS, CRANE_STEP_MS = 30000, 5000
 local UNLOAD_MS, PIPE_TRAVEL_MS = 10000, 2000
-local OUTLET_MASK, ATTACKER_SHIFT = 0xff, 8
+local OUTLET_MASK, ATTACKER_SHIFT, PIPE_SHOT_BYTES = 0xff, 8, 2
+local FLOOR_BOTTOM = 515
 
 local TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, LEFT_WALL = 0, 1, 2, 3, 4
 local opposite = {[LEFT] = RIGHT, [RIGHT] = LEFT, [UP] = DOWN, [DOWN] = UP}
 local pipes = {
-    [TOP_LEFT] = {mouth = {136, 17, 168, 27}, x = 150, y = 29, faces = DOWN, outlet = BOTTOM_RIGHT},
-    [TOP_RIGHT] = {mouth = {579, 20, 610, 30}, x = 592, y = 32, faces = DOWN, outlet = LEFT_WALL},
-    [BOTTOM_LEFT] = {mouth = {447, 450, 477, 460}, x = 461, y = 440, faces = UP, outlet = BOTTOM_LEFT},
-    [BOTTOM_RIGHT] = {mouth = {494, 450, 524, 460}, x = 500, y = 440, faces = UP, outlet = TOP_LEFT},
-    [LEFT_WALL] = {mouth = {26, 390, 36, 431}, x = 38, y = 409, faces = RIGHT, outlet = TOP_RIGHT},
+    [TOP_LEFT] = {
+        left = 136, top = 17, right = 168, bottom = 27,
+        exitX = 150, exitY = 29, faces = DOWN, outlet = BOTTOM_RIGHT,
+    },
+    [TOP_RIGHT] = {
+        left = 579, top = 20, right = 610, bottom = 30,
+        exitX = 592, exitY = 32, faces = DOWN, outlet = LEFT_WALL,
+    },
+    [BOTTOM_LEFT] = {
+        left = 447, top = 450, right = 477, bottom = 460,
+        exitX = 461, exitY = 440, faces = UP, outlet = BOTTOM_LEFT,
+    },
+    [BOTTOM_RIGHT] = {
+        left = 494, top = 450, right = 524, bottom = 460,
+        exitX = 500, exitY = 440, faces = UP, outlet = TOP_LEFT,
+    },
+    [LEFT_WALL] = {
+        left = 26, top = 390, right = 36, bottom = 431,
+        exitX = 38, exitY = 409, faces = RIGHT, outlet = TOP_RIGHT,
+    },
 }
 
 local TITLE, VERSION, GUID = 0, 1, 2
@@ -43,6 +59,20 @@ local function block(left, top, right, bottom, slot)
         engine.bind_to_slot(obstacle, slot)
     end
     engine.insert_view(obstacle)
+end
+
+local function installPipes()
+    for id = TOP_LEFT, LEFT_WALL do
+        local mouth = pipes[id]
+        block(mouth.left, mouth.top, mouth.right, mouth.bottom, FIRST_PIPE + id)
+    end
+    for id = TOP_LEFT, TOP_RIGHT do
+        local mouth = pipes[id]
+        block(mouth.left, 0, mouth.right, mouth.top)
+    end
+    block(pipes[BOTTOM_LEFT].left, pipes[BOTTOM_LEFT].bottom, pipes[BOTTOM_RIGHT].right, FLOOR_BOTTOM)
+    local side = pipes[LEFT_WALL]
+    block(0, side.top, side.left, side.bottom)
 end
 
 function Initialize()
@@ -73,19 +103,12 @@ function Initialize()
     block(685, 148, 799, 245)
     block(695, 254, 799, 362)
     block(0, 0, 27, 23)
-    block(0, 496, 447, 515)
-    block(524, 507, 799, 515)
+    block(0, 496, pipes[BOTTOM_LEFT].left, FLOOR_BOTTOM)
+    block(pipes[BOTTOM_RIGHT].right, 507, 799, FLOOR_BOTTOM)
     block(641, 0, 743, 60)
-    block(623, 475, 724, 515)
+    block(623, 475, 724, FLOOR_BOTTOM)
 
-    for id = TOP_LEFT, LEFT_WALL do
-        local mouth = pipes[id].mouth
-        block(mouth[1], mouth[2], mouth[3], mouth[4], FIRST_PIPE + id)
-    end
-    block(136, 0, 168, 17)
-    block(579, 0, 610, 20)
-    block(447, 460, 524, 515)
-    block(0, 390, 26, 431)
+    installPipes()
 
     block(232, 148, 410, 220)
     block(200, 190, 232, 220)
@@ -106,19 +129,19 @@ function Shutdown()
     return 0
 end
 
-local function send(message, shot)
+local function send(message, packedShot)
     if engine.is_net() ~= 0 then
         local stream = engine.get_global(NETWORK_STREAM)
         engine.strm_set_size(stream, 0)
         engine.strm_write(stream, message, 1)
-        if shot then
-            engine.strm_write(stream, shot, 2)
+        if packedShot ~= nil then
+            engine.strm_write(stream, packedShot, PIPE_SHOT_BYTES)
         end
         engine.strm_send(stream)
     end
 end
 
-local function scheduleCrane()
+local function scheduleDelivery()
     if engine.is_server() ~= 0 then
         engine.set_timer_delay(CRANE_TIMER, CRANE_IDLE_MS + engine.rand(0, 6) * CRANE_STEP_MS)
         engine.resume_timer(CRANE_TIMER)
@@ -126,16 +149,16 @@ local function scheduleCrane()
 end
 
 function Start()
-    scheduleCrane()
+    scheduleDelivery()
     return 0
 end
 
-local function startCrane()
+local function moveCrane()
     engine.play_anim(engine.get_slot(CRANE), 0)
     engine.play_slot_sound(CRANE_SOUND, NO_SLOT)
     if engine.is_server() ~= 0 then
         engine.suspend_timer(CRANE_TIMER)
-        send(START_CRANE)
+        send(MOVE_CRANE)
     end
 end
 
@@ -147,7 +170,7 @@ function ImageNotify(slot, marker)
                 engine.set_timer_delay(CRANE_TIMER, UNLOAD_MS)
             end
         else
-            scheduleCrane()
+            scheduleDelivery()
         end
     end
     return 0
@@ -159,26 +182,27 @@ function Hit(victim, attacker, direction)
         engine.play_slot_sound(IMPACT_SOUND, victim)
         if engine.is_server() ~= 0 then
             local timer = engine.register_timer(NEW_TIMER, PIPE_TRAVEL_MS, TRACK_TIME)
-            engine.set_timer_data(timer, pipe.outlet + bit32.lshift(attacker, ATTACKER_SHIFT))
+            local packedShot = pipe.outlet + bit32.lshift(attacker, ATTACKER_SHIFT)
+            engine.set_timer_data(timer, packedShot)
         end
     end
     return 0
 end
 
-local function firePipe(shot)
-    local outlet = pipes[bit32.band(shot, OUTLET_MASK)] or pipes[TOP_LEFT]
-    local attacker = bit32.rshift(shot, ATTACKER_SHIFT)
-    engine.fire_shot(outlet.x, outlet.y, outlet.faces, attacker, BULLET)
+local function firePipe(packedShot)
+    local outlet = pipes[bit32.band(packedShot, OUTLET_MASK)] or pipes[TOP_LEFT]
+    local attacker = bit32.rshift(packedShot, ATTACKER_SHIFT)
+    engine.fire_shot(outlet.exitX, outlet.exitY, outlet.faces, attacker, BULLET)
     engine.play_slot_sound(SHOT_SOUND, FIRST_PIPE + attacker)
     if engine.is_server() ~= 0 then
-        send(FIRE_PIPE, shot)
+        send(FIRE_PIPE, packedShot)
     end
 end
 
 function Timer(index)
     if engine.is_server() ~= 0 then
         if index == CRANE_TIMER then
-            startCrane()
+            moveCrane()
         else
             firePipe(engine.get_timer_data(index))
         end
@@ -189,10 +213,10 @@ end
 function Receive(stream)
     local channel = engine.get_global(NETWORK_STREAM)
     local message = engine.strm_read(channel, 1)
-    if message == START_CRANE then
-        startCrane()
+    if message == MOVE_CRANE then
+        moveCrane()
     elseif message == FIRE_PIPE then
-        firePipe(engine.strm_read(channel, 2))
+        firePipe(engine.strm_read(channel, PIPE_SHOT_BYTES))
     end
     return 0
 end

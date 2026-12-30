@@ -30,10 +30,6 @@ local rabbit = {
 local animalsBySlot = {[bird.slot] = bird, [rabbit.slot] = rabbit}
 local animalsByTarget = {[bird.target] = bird, [rabbit.target] = rabbit}
 local butterflyTracks = {65764, 65765, 65766}
-local mouseTracks = {
-    65767, 65768, 65769, 65770,
-    65771, 65772, 65773, 65774,
-}
 
 local MOUSE_TIMER = 0
 local MIN_HIDE_SECONDS, MAX_HIDE_SECONDS = 3, 15
@@ -41,9 +37,18 @@ local LEFT_ZONE, RIGHT_ZONE = 0, 1
 local FACE_RIGHT, FACE_LEFT, TRACKS_PER_SIDE = 0, 1, 4
 local PEEK, HIDE, SHOOT = 0, 1, 2
 local HIT_ANIMAL, MOUSE_PEEK, MOUSE_SHOOT, MOUSE_HIDE = 0, 1, 2, 3
-local mouseLanes = {
-    [FACE_RIGHT] = {targets = RIGHT_COUNT, spriteY = -25, muzzleX = 65, direction = RIGHT},
-    [FACE_LEFT] = {targets = LEFT_COUNT, spriteY = -30, muzzleX = -10, direction = LEFT},
+local rightLane = {
+    targets = RIGHT_COUNT, spriteY = -25, muzzleX = 65, direction = RIGHT,
+    peek = 65767, hide = 65768, shoot = 65769, death = 65770,
+}
+local leftLane = {
+    targets = LEFT_COUNT, spriteY = -30, muzzleX = -10, direction = LEFT,
+    peek = 65771, hide = 65772, shoot = 65773, death = 65774,
+}
+local mouseLanes = {[FACE_RIGHT] = rightLane, [FACE_LEFT] = leftLane}
+local mouseTracks = {
+    rightLane.peek, rightLane.hide, rightLane.shoot, rightLane.death,
+    leftLane.peek, leftLane.hide, leftLane.shoot, leftLane.death,
 }
 
 local TITLE, VERSION, GUID = 0, 1, 2
@@ -60,8 +65,12 @@ local function obstacle(x, y, left, top, right, bottom)
     return engine.set_position(engine.create_obstacle(left, top, right, bottom), x, y)
 end
 
+local function omitScenery(oneIn)
+    return engine.rand(0, oneIn - 1) == 0
+end
+
 local function placeLog(x, y)
-    if engine.rand(0, 7) == 0 then
+    if omitScenery(8) then
         return
     end
     engine.set_insert_mode(FOREGROUND)
@@ -80,7 +89,7 @@ local function placeLog(x, y)
 end
 
 local function placeRocks(x, y, rightEdge)
-    if engine.rand(0, 9) == 0 then
+    if omitScenery(10) then
         return
     end
     set(ROCK_X, x)
@@ -90,8 +99,9 @@ local function placeRocks(x, y, rightEdge)
     set(RIGHT_COUNT, 0)
     set(MOUSE_HIDDEN, 0)
     if engine.is_server() ~= 0 then
-        engine.define_simple_trace_area(LEFT_ZONE, 0, y - 3, x, y + 27)
-        engine.define_simple_trace_area(RIGHT_ZONE, x + 66, y - 3, rightEdge, y + 27)
+        local laneTop, laneBottom = y - 3, y + 27
+        engine.define_simple_trace_area(LEFT_ZONE, 0, laneTop, x, laneBottom)
+        engine.define_simple_trace_area(RIGHT_ZONE, x + 66, laneTop, rightEdge, laneBottom)
         engine.register_timer(MOUSE_TIMER, 0, PAUSED_PERIODIC)
     end
 
@@ -124,7 +134,7 @@ local function placeHouse(x, y)
 end
 
 local function placeNest(x, y)
-    if engine.rand(0, 7) == 0 then
+    if omitScenery(8) then
         return
     end
     engine.set_insert_mode(FOREGROUND)
@@ -141,11 +151,12 @@ local function placeNest(x, y)
 end
 
 local function placeBush(x, y)
-    if engine.rand(0, 6) ~= 0 then
-        engine.set_insert_mode(DEPTH)
-        local bush = engine.set_order_axis(engine.create_image(x, y, BERRY_BUSH), -40)
-        engine.insert_view(engine.set_obstacle_bounds(bush, 9, 23, 90, 60))
+    if omitScenery(7) then
+        return
     end
+    engine.set_insert_mode(DEPTH)
+    local bush = engine.set_order_axis(engine.create_image(x, y, BERRY_BUSH), -40)
+    engine.insert_view(engine.set_obstacle_bounds(bush, 9, 23, 90, 60))
 end
 
 function Initialize()
@@ -283,8 +294,9 @@ local function hitAnimal(target)
     elseif target == EXPOSED_MOUSE then
         set(DEAD_ANIMALS, bit32.bor(get(DEAD_ANIMALS), MOUSE_DEAD))
         engine.bind_to_slot(get(MOUSE_TARGET), NO_SLOT)
-        set(MOUSE_TRACK, get(MOUSE_TRACK) + 1)
-        engine.set_anim(engine.get_slot(MOUSE), get(MOUSE_TRACK), PLAY_ON_SHOW)
+        local deathTrack = get(MOUSE_TRACK) + 1
+        set(MOUSE_TRACK, deathTrack)
+        engine.set_anim(engine.get_slot(MOUSE), deathTrack, PLAY_ON_SHOW)
         engine.play_slot_sound(MOUSE_HIT_SOUND, MOUSE)
     else
         return
