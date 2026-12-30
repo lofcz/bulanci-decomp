@@ -410,13 +410,25 @@ impl ReplayPlayer {
     }
 
     pub fn seek_with(&mut self, tick: u64, mut on_step: impl FnMut(&Snapshot)) -> Result<()> {
+        self.seek_while(tick, |snapshot| {
+            on_step(snapshot);
+            true
+        })?;
+        Ok(())
+    }
+
+    pub fn seek_while(
+        &mut self,
+        tick: u64,
+        mut after_step: impl FnMut(&Snapshot) -> bool,
+    ) -> Result<bool> {
         ensure!(
             (self.replay.initial.tick..=self.last_tick()).contains(&tick),
             "tick outside replay"
         );
         let target = (tick - self.replay.initial.tick) as usize;
         if target == self.position {
-            return Ok(());
+            return Ok(true);
         }
         if target < self.position
             || self
@@ -428,9 +440,11 @@ impl ReplayPlayer {
         }
         while self.snapshot().tick < tick {
             ensure!(self.advance()?, "replay ended before tick {tick}");
-            on_step(self.snapshot());
+            if !after_step(self.snapshot()) {
+                break;
+            }
         }
-        Ok(())
+        Ok(self.snapshot().tick == tick)
     }
 }
 
@@ -492,6 +506,43 @@ mod tests {
         assert!(Replay::decode(&pack(&raw)?).is_err());
         let short = postcard::to_allocvec(&(&replay.initial, MAX_FRAMES))?;
         assert!(Replay::decode(&pack(&short)?).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn seeking_can_yield_change_direction_and_resume_at_a_verified_checkpoint() -> Result<()> {
+        let config = lockstep::MatchConfig::default();
+        let roster = (0..config.capacity)
+            .map(|id| lockstep::RosterEntry {
+                id,
+                name: format!("Player {id}"),
+                team: id,
+            })
+            .collect();
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let mut replay = Replay::new(host.snapshot());
+        for _ in 0..CHECKPOINT_INTERVAL * 2 {
+            replay.record(host.advance()?)?;
+        }
+        let start = replay.initial.tick;
+        let checkpoint = start + CHECKPOINT_INTERVAL as u64;
+        let end = replay.last_tick();
+        let mut player = replay.into_player()?;
+        let mut visited = Vec::new();
+        assert!(!player.seek_while(end, |snapshot| {
+            visited.push(snapshot.tick);
+            snapshot.tick < checkpoint + 2
+        })?);
+        assert!(visited.into_iter().eq(start + 1..=checkpoint + 2));
+        assert_eq!(player.snapshot().tick, checkpoint + 2);
+        assert!(player.seek_while(start, |_| unreachable!())?);
+        assert!(!player.seek_while(end, |_| false)?);
+        assert_eq!(player.snapshot().tick, checkpoint + 1);
+        assert!(player.seek_while(checkpoint, |_| unreachable!())?);
+        assert!(player.seek_while(end, |s| s.tick != end)?);
+        assert_eq!(player.snapshot(), &host.snapshot());
         Ok(())
     }
 
