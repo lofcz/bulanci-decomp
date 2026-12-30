@@ -95,7 +95,8 @@ pub(super) struct Geometry {
 }
 
 impl Geometry {
-    pub fn new(map: &Map) -> Self {
+    pub fn new(scenery: super::Scenery) -> Self {
+        let map = Map::get(scenery.map);
         let mut mesh = Builder::default();
         mesh.add((-1, -1), |m| {
             m.block(
@@ -119,7 +120,7 @@ impl Geometry {
                 },
             );
         }
-        for prop in &map.props {
+        for prop in scenery.props() {
             mesh.add((prop.pos.x / CELL, prop.pos.y / CELL), |m| m.prop(prop));
         }
         for (index, lamp) in map.lights.iter().enumerate() {

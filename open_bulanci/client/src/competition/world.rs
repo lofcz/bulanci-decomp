@@ -1,5 +1,9 @@
 use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
-use bulanci_core::arena::{rules::Zone, Frame, Mode, Point};
+use bulanci_core::arena::{
+    map::{Map, Prop, PropKind},
+    rules::Zone,
+    Frame, Mode, Point,
+};
 
 mod geometry;
 mod lighting;
@@ -11,6 +15,21 @@ mod textures;
 pub(crate) use renderer::Renderer;
 
 type Vec3 = [f32; 3];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Scenery {
+    map: u8,
+    banners: bool,
+}
+
+impl Scenery {
+    fn props(self) -> impl Iterator<Item = &'static Prop> {
+        Map::get(self.map)
+            .props
+            .iter()
+            .filter(move |p| self.banners || p.kind != PropKind::Banner)
+    }
+}
 
 fn vector(p: Point) -> Vec3 {
     [p.x as f32, p.y as f32, p.z as f32]
@@ -104,7 +123,7 @@ struct Flash {
 
 pub struct Scene {
     camera: Camera,
-    map: u8,
+    scenery: Scenery,
     broken_lights: u64,
     zone: Option<(Zone, u32)>,
     sprites: Vec<Sprite>,
@@ -115,20 +134,16 @@ pub struct Scene {
 
 impl Scene {
     pub fn new(camera: Camera, frame: &Frame) -> Self {
-        let mut scene = Self::from_map(camera, frame.map, frame.broken_lights);
         let zone = frame.objectives.zone;
-        if frame.mode == Mode::BattleRoyale && (zone.radius > 0 || zone.deadline != 0) {
-            scene.zone = Some((zone, frame.tick));
-        }
-        scene
-    }
-
-    fn from_map(camera: Camera, map: u8, broken_lights: u64) -> Self {
+        let royale = frame.mode == Mode::BattleRoyale && (zone.radius > 0 || zone.deadline != 0);
         Self {
             camera,
-            map,
-            broken_lights,
-            zone: None,
+            scenery: Scenery {
+                map: frame.map,
+                banners: frame.mode != Mode::Ctf,
+            },
+            broken_lights: frame.broken_lights,
+            zone: royale.then_some((zone, frame.tick)),
             sprites: Vec::new(),
             shadows: Vec::new(),
             streaks: Vec::new(),
@@ -226,6 +241,26 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_capture_bases_are_clear_of_decorative_banners_on_every_map() {
+        for id in 0..bulanci_core::arena::map::MAP_COUNT {
+            let map = Map::get(id);
+            let mut frame = Frame {
+                map: id,
+                mode: Mode::Ctf,
+                ..Default::default()
+            };
+            let flags = Scene::new(Camera::default(), &frame).scenery;
+            assert!(flags
+                .props()
+                .eq(map.props.iter().filter(|p| p.kind != PropKind::Banner)));
+            frame.mode = Mode::Tdm;
+            let regular = Scene::new(Camera::default(), &frame).scenery;
+            assert!(regular.props().eq(map.props.iter()));
+            assert!(flags != regular);
+        }
+    }
 
     #[test]
     fn inclined_camera_projects_the_same_aim_across_floors_and_zoom_levels() {

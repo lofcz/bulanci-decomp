@@ -1,4 +1,5 @@
 use super::super::textures::{descriptor, image};
+use super::super::Scenery;
 use bulanci_core::arena::map::{Map, PropKind};
 use bulanci_core::arena::Point;
 
@@ -9,7 +10,8 @@ struct Contacts {
 }
 
 impl Contacts {
-    fn new(map: &Map) -> Self {
+    fn new(scenery: Scenery) -> Self {
+        let map = Map::get(scenery.map);
         let scale = ((map.width.max(map.height) + 2047) / 2048).max(2);
         let width = (map.width / scale) as usize;
         let height = (map.height / scale) as usize;
@@ -24,7 +26,7 @@ impl Contacts {
                 contacts.stamp(s.min, s.max, 10 + height / 3, 0.84);
             }
         }
-        for prop in &map.props {
+        for prop in scenery.props() {
             let footprint = match prop.kind {
                 PropKind::Pillow => prop.size * 3 / 10,
                 PropKind::Mushroom => prop.size / 5,
@@ -77,9 +79,9 @@ impl Contacts {
 pub(in super::super) fn bake(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    map: &Map,
+    scenery: Scenery,
 ) -> wgpu::TextureView {
-    let contacts = Contacts::new(map);
+    let contacts = Contacts::new(scenery);
     let [width, height] = contacts.size;
     let desc = descriptor(
         "Floor and platform contacts",

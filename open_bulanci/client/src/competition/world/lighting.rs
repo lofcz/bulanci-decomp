@@ -246,7 +246,7 @@ impl Scene {
                         && hit.pos.y < map.height
                 })
             });
-            let overhang = map.props.iter().any(|prop| {
+            let overhang = self.scenery.props().any(|prop| {
                 let center = prop.pos + Point::new(0, 0, prop.size * 2 / 3);
                 let path = delta(vector(center), vector(foot));
                 let along = dot(path, eye);

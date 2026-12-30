@@ -185,7 +185,7 @@ fn bind(
 }
 
 struct Level {
-    id: u8,
+    scenery: super::Scenery,
     uniforms: Uniforms,
     vertex: gpu::Buffer,
     index: gpu::Buffer,
@@ -201,11 +201,12 @@ impl Level {
         device: &gpu::Device,
         queue: &gpu::Queue,
         commands: &mut gpu::CommandEncoder,
-        map: &Map,
+        scenery: super::Scenery,
         pipelines: &Pipelines,
         uniforms: &gpu::Buffer,
     ) -> Self {
-        let geometry = Geometry::new(map);
+        let map = Map::get(scenery.map);
+        let geometry = Geometry::new(scenery);
         let vertex = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
             label: Some("Arena geometry"),
             contents: bytemuck::cast_slice(&geometry.vertices),
@@ -260,10 +261,10 @@ impl Level {
             ),
             &lighting::visibility(map),
         );
-        let contacts = lighting::contact::bake(device, queue, map);
+        let contacts = lighting::contact::bake(device, queue, scenery);
         let masks = [&shadow, &lamps, &contacts];
         Self {
-            id: map.id,
+            scenery,
             uniforms: Uniforms::new(map),
             vertex,
             index,
@@ -460,18 +461,18 @@ impl Renderer {
         target: &gpu::TextureView,
         scene: &Scene,
     ) {
-        let map = Map::get(scene.map);
+        let map = Map::get(scene.scenery.map);
         let count = self.prepare(device, queue, scene, map);
         if self
             .level
             .as_ref()
-            .is_none_or(|level| level.id != scene.map)
+            .is_none_or(|level| level.scenery != scene.scenery)
         {
             self.level = Some(Level::new(
                 device,
                 queue,
                 commands,
-                map,
+                scene.scenery,
                 &self.pipelines,
                 &self.uniforms,
             ));
