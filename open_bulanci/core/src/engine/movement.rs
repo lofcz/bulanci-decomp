@@ -398,17 +398,19 @@ impl EngineSimulation {
         }
         let p = &self.state.players[index];
         let before = p.bounds();
-        if p.facing_dir != direction && p.firing_since_ms.is_some() {
-            self.finish_weapon(index);
-        }
-        let p = &mut self.state.players[index];
         if p.facing_dir != direction {
+            if p.firing_since_ms.is_some() {
+                self.finish_weapon(index);
+            }
+            let p = &mut self.state.players[index];
+            p.stop_walking();
             p.facing_dir = direction;
             p.bot.fire_ms = None;
             p.bot.target_dir = None;
             p.firing_since_ms = None;
             p.weapon_frame = 0;
         }
+        let p = &mut self.state.players[index];
         if walk {
             p.walking = true;
             p.walk_started_ms = now;

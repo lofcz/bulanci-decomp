@@ -379,6 +379,56 @@ mod tests {
     }
 
     #[test]
+    fn a_turn_during_a_burst_stops_the_walk_started_by_the_weapon_callback() {
+        for victim in [0, 3] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(0, 0, 350, 380);
+            sim.add_player(3, 3, 620, 450);
+            sim.add_player(32, 2, 100, 100);
+            let index = sim.player_index(32).unwrap();
+            assert!(sim.face(index, RIGHT, true));
+            sim.fire_bullet(32);
+            for _ in 0..2 {
+                sim.tick_with_elapsed(&[], 71);
+            }
+            assert!(sim.teleport(victim, 100, 180, false));
+            for delta in [71, 71, 70] {
+                sim.tick_with_elapsed(&[], delta);
+            }
+            let bot = sim.player(32).unwrap();
+            assert_eq!(bot.steps, 3);
+            assert_ne!(bot.sway, 0);
+            let position = bot.pos;
+            let wander_ms = bot.bot.wander_ms;
+            let mut expected = sim.clone();
+            expected.rand_range(0, 12);
+            expected.rand_range(0, 3);
+            sim.tick_with_elapsed(&[], 1);
+            assert_eq!(sim.state.rng_state, expected.state.rng_state);
+            let bot = sim.player(32).unwrap();
+            assert_eq!(bot.facing_dir, DOWN);
+            assert!(!bot.walking);
+            assert_eq!((bot.steps, bot.walk_frame, bot.sway), (0, 0, 0));
+            assert_eq!((bot.velocity_x, bot.velocity_y), (0, 0));
+            assert_eq!(bot.bot.wander_ms, wander_ms);
+            assert_eq!(bot.bot.fire_ms, Some(855));
+            assert_eq!((bot.firing_since_ms, bot.weapon_frame), (None, 0));
+            for _ in 0..10 {
+                sim.tick_with_elapsed(&[], 50);
+                assert_eq!(sim.player(32).unwrap().pos, position);
+            }
+            assert_eq!(sim.state.next_bullet_id, 2);
+            assert_eq!(sim.player(32).unwrap().firing_since_ms, Some(855));
+            sim.tick_with_elapsed(&[], 71);
+            let shot = sim.state.bullets.last().unwrap();
+            assert_eq!((shot.owner_id, shot.facing_dir), (32, DOWN));
+            sim.tick_with_elapsed(&[], 50);
+            assert!(!sim.player(victim).unwrap().is_alive);
+            assert_eq!(sim.player(32).unwrap().kills_by_victim[victim as usize], 1);
+        }
+    }
+
+    #[test]
     fn invisibility_immediately_frees_a_guard_to_target_another_arrival() {
         let mut sim = EngineSimulation::new();
         sim.add_player(0, 0, 100, 100);
