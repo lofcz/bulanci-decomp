@@ -99,7 +99,7 @@ impl Client {
     fn leave(&mut self) -> Result<()> {
         self.key(KeyCode::Escape)?;
         assert_eq!(self.app.menus.page(), Some(Page::Pause));
-        self.click(346, 339)?;
+        self.click(495, 319)?;
         self.frame(20)?;
         assert_eq!(self.app.phase, AppPhase::Menu);
         assert!(!self.app.menus.active());

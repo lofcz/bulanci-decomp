@@ -15,6 +15,8 @@ const FIELD: Color = Color::new(12, 12, 12, 210);
 const HOVER: Color = Color::new(90, 90, 90, 155);
 const SELECTED: Color = Color::new(100, 100, 100, 218);
 const WARNING: Color = Color::new(255, 202, 143, 255);
+const GLYPH: Color = Color::new(206, 206, 206, 255);
+const STATIC_TEXT: Color = Color::new(206, 206, 206, 144);
 
 pub(super) struct Art {
     start: Texture,
@@ -155,6 +157,22 @@ impl Painter<'_> {
         self.canvas
             .draw_rectangle_lines(x + 3, y + 3, w - 6, h - 6, LINE);
         self.center(400, y + 19, title, 16, LIGHT);
+    }
+
+    fn pause_dialog(&mut self) {
+        let edge = Color::new(183, 183, 183, 191);
+        let groove = Color::new(87, 87, 87, 191);
+        self.canvas.draw_rectangle_lines(247, 255, 306, 90, edge);
+        self.canvas.draw_rectangle_lines(248, 256, 304, 88, groove);
+        self.canvas.draw_rectangle_lines(249, 257, 302, 86, edge);
+        self.canvas
+            .draw_rectangle(250, 258, 300, 84, Color::new(0, 0, 0, 191));
+        let title = "Hra je pozastavena";
+        let font = self.fonts.pick(16);
+        let width = font.measure(title, 2) as i32 - 2;
+        let x = (800 - width) / 2;
+        let y = 267 + (23 - font.line_height as i32) / 2;
+        font.draw_cell_top(self.canvas, title, x as f32, y as f32, STATIC_TEXT, 2);
     }
 }
 
@@ -365,12 +383,13 @@ impl Menus {
             _ => {
                 let state = if pressed {
                     2
-                } else if hot {
+                } else if hovered {
                     1
                 } else {
                     0
                 };
-                p.image(&self.art.buttons[state], x, y, if hot { 255 } else { 166 });
+                let opacity = if hot { 255 } else { 133 };
+                p.image(&self.art.buttons[state], x, y, opacity);
                 let size = if p.fonts.pick(16).measure(label, 1) <= w as f32 - 6. {
                     16
                 } else {
@@ -385,7 +404,7 @@ impl Menus {
                     tx as f32,
                     top as f32 + face.baseline,
                     size,
-                    ink,
+                    Color::new(206, 206, 206, opacity),
                     1,
                 );
             }
@@ -550,8 +569,6 @@ impl Menus {
     }
 
     fn paint_scores(&self, p: &mut Painter) {
-        const SCORE_TEXT: Color = Color::new(206, 206, 206, 255);
-        const PREVIOUS_SCORE: Color = Color::new(206, 206, 206, 144);
         let line_height = p.fonts.pick(14).line_height as i32;
         let text_top = |top: i32, height: i32| top + (height - line_height) / 2;
         if !p.resource(0x100a4, 0, 0, 255) {
@@ -595,7 +612,7 @@ impl Menus {
                 text_top(y - 28, 18),
                 p.fit(&row.name, 14, 118, false),
                 14,
-                SCORE_TEXT,
+                GLYPH,
             );
             for (j, &(victim, count)) in row.tallies.iter().enumerate() {
                 let marker = if victim == 7 {
@@ -605,21 +622,21 @@ impl Menus {
                 };
                 let top = text_top(452 - j as i32 * 14, 18);
                 p.center(x + 44, top, "\u{1f}", 14, marker);
-                p.center(x + 64, top, &count.to_string(), 14, SCORE_TEXT);
+                p.center(x + 64, top, &count.to_string(), 14, GLYPH);
             }
             p.center(
                 x + 59,
                 text_top(471, 15),
                 &format!("Zabil: {}x", row.kills),
                 14,
-                SCORE_TEXT,
+                GLYPH,
             );
             p.center(
                 x + 59,
                 text_top(485, 15),
                 &format!("Mrtev: {}x", row.deaths),
                 14,
-                SCORE_TEXT,
+                GLYPH,
             );
         }
         if let [player] = &self.scores[..] {
@@ -634,7 +651,7 @@ impl Menus {
                 .into_iter()
                 .zip(["Pořadí", "Jméno", "Zabil", "Mrtev", "Rozdíl"])
             {
-                p.center(x, text_top(191, 23), title, 14, SCORE_TEXT);
+                p.center(x, text_top(191, 23), title, 14, GLYPH);
             }
             let mut rank = 0;
             let mut previous = None;
@@ -658,7 +675,7 @@ impl Menus {
                     row.deaths.to_string(),
                     diff.to_string(),
                 ];
-                let color = if selected { SCORE_TEXT } else { PREVIOUS_SCORE };
+                let color = if selected { GLYPH } else { STATIC_TEXT };
                 let y = text_top(217 + i as i32 * 26, 23);
                 for (column, (x, text)) in positions.into_iter().zip(values).enumerate() {
                     if column == 1 {
@@ -744,7 +761,7 @@ impl Menus {
                 };
                 p.center(400, 282, info, 14, TEXT);
             }
-            Page::Pause => p.dialog(332, 146, "Hra je pozastavena"),
+            Page::Pause => p.pause_dialog(),
             Page::Settings => {
                 p.dialog(324, 246, "Nastavení");
                 p.label(274, 209, "Hudba", 14, TEXT);

@@ -78,7 +78,6 @@ pub(super) enum Target {
     Restart,
     Replay,
     Leave,
-    Quit,
 }
 
 #[derive(Clone, Copy)]
@@ -173,11 +172,14 @@ impl Menus {
                 "OK",
             )),
             Page::Pause => {
-                controls.push(C::button(Resume, 259, 282, "Pokračuj"));
-                controls.push(C::button(Options, 359, 282, "Nastavení"));
-                controls.push(C::button(Help, 459, 282, "Nápověda"));
-                controls.push(C::button(Leave, 309, 326, "Konec hry"));
-                controls.push(C::button(Quit, 409, 326, "Ukončit"));
+                let caption = if self.pause_owner == super::PauseOwner::Remote {
+                    "Pozastav"
+                } else {
+                    "Pokračuj"
+                };
+                controls.push(C::button(Resume, 262, 305, caption));
+                controls.push(C::button(Options, 359, 305, "Nastavení"));
+                controls.push(C::button(Leave, 456, 305, "Konec hry"));
             }
             Page::Scores => {
                 let x = if self.replay { 259 } else { 309 };

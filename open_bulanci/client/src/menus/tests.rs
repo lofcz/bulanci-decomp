@@ -363,7 +363,7 @@ fn history_settings_and_pause_restore_the_parent_screen() {
     assert_eq!(menu.settings.history_page, 1);
     press(&mut menu, KeyCode::Escape);
     menu.pause();
-    click(&mut menu, 405, 292);
+    click(&mut menu, 405, 319);
     click(&mut menu, 490, 233);
     assert_eq!(menu.settings.music, 95);
     press(&mut menu, KeyCode::Escape);
@@ -373,6 +373,53 @@ fn history_settings_and_pause_restore_the_parent_screen() {
         press(&mut menu, KeyCode::Escape),
         Some(MenuAction::Resume)
     ));
+}
+
+#[test]
+fn remote_pause_survives_local_resume_and_temporarily_holds_settings() {
+    let mut menu = menus();
+    menu.sync_network_pause(1, &[1, 2]);
+    assert_eq!(menu.page(), Some(Page::Pause));
+    assert!(press(&mut menu, KeyCode::Escape).is_none());
+    assert_eq!(menu.page(), Some(Page::Pause));
+    assert!(matches!(
+        click(&mut menu, 305, 316),
+        Some(MenuAction::NetworkPause(true))
+    ));
+    menu.sync_network_pause(0b101, &[1, 2]);
+    assert!(matches!(
+        click(&mut menu, 305, 316),
+        Some(MenuAction::NetworkPause(false))
+    ));
+    assert_eq!(menu.page(), Some(Page::Pause));
+    menu.sync_network_pause(1, &[1, 2]);
+    assert_eq!(menu.page(), Some(Page::Pause));
+    assert!(matches!(
+        click(&mut menu, 405, 319),
+        Some(MenuAction::NetworkPause(true))
+    ));
+    menu.sync_network_pause(0b011, &[1, 2]);
+    assert_eq!(menu.page(), Some(Page::Settings));
+    click(&mut menu, 490, 233);
+    assert_eq!(menu.settings.music, 95);
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::NetworkPause(false))
+    ));
+    assert_eq!(menu.settings.music, 50);
+    assert_eq!(menu.page(), Some(Page::Pause));
+    menu.sync_network_pause(0, &[1, 2]);
+    assert!(!menu.active());
+    menu.pause();
+    menu.sync_network_pause(0, &[0]);
+    assert_eq!(menu.page(), Some(Page::Pause));
+    menu.sync_network_pause(1, &[0]);
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::NetworkPause(false))
+    ));
+    menu.sync_network_pause(0, &[0]);
+    assert!(!menu.active());
 }
 
 fn scores(count: usize) -> Vec<ScoreRow> {
@@ -622,7 +669,16 @@ fn render_menu_pages() -> anyhow::Result<()> {
     menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
     capture(&menu, "waiting")?;
     menu.pause();
-    capture(&menu, "pause")?;
+    let local_pause = capture(&menu, "pause")?;
+    menu.sync_network_pause(1, &[1]);
+    let remote_pause = capture(&menu, "remote-pause")?;
+    assert!(
+        remote_pause.view(262, 305, 82, 25).to_image()
+            != local_pause.view(262, 305, 82, 25).to_image()
+    );
+    menu.sync_network_pause(3, &[1]);
+    assert!(capture(&menu, "both-paused")? == local_pause);
+    menu.sync_network_pause(0, &[1]);
     menu.set_replay_available(true);
     let mut tied = scores(2);
     for (i, player) in tied.iter_mut().enumerate() {

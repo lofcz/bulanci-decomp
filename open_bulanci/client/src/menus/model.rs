@@ -217,6 +217,7 @@ pub enum MenuAction {
     StartLocal(MatchSetup),
     Host(MatchSetup),
     Join(MatchSetup),
+    NetworkPause(bool),
     Resume,
     Restart,
     Replay,

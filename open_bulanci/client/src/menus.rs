@@ -34,6 +34,13 @@ enum Page {
     Message,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PauseOwner {
+    Offline,
+    Local,
+    Remote,
+}
+
 pub struct Menus {
     pub settings: Settings,
     levels: Vec<LevelDescriptor>,
@@ -43,6 +50,8 @@ pub struct Menus {
     map_images: VecDeque<(u32, Texture)>,
     unavailable_images: BTreeSet<u32>,
     pages: Vec<Page>,
+    pause_owner: PauseOwner,
+    paused_for_settings: bool,
     saved: Option<Settings>,
     history: Vec<Vec<history::Item>>,
     movie: Option<movie::Playback>,
@@ -93,6 +102,8 @@ impl Menus {
             unavailable_images: BTreeSet::new(),
             levels,
             pages: Vec::new(),
+            pause_owner: PauseOwner::Offline,
+            paused_for_settings: false,
             saved: None,
             history: Vec::new(),
             movie: None,
@@ -157,12 +168,38 @@ impl Menus {
             self.settings = saved;
         }
         self.pages.clear();
+        self.pause_owner = PauseOwner::Offline;
+        self.paused_for_settings = false;
         self.reset_focus();
     }
 
     pub fn pause(&mut self) {
         self.close();
         self.push(Page::Pause);
+        self.focus = Some(Target::Resume);
+    }
+
+    pub fn sync_network_pause(&mut self, paused_slots: u8, locals: &[u8]) {
+        if paused_slots == 0 {
+            if self.pause_owner != PauseOwner::Offline && !self.paused_for_settings {
+                self.close();
+            }
+            return;
+        }
+        if !self.active() {
+            self.pause();
+        }
+        if self.pages.first() != Some(&Page::Pause) {
+            return;
+        }
+        self.pause_owner = if locals
+            .iter()
+            .any(|&id| id < 8 && paused_slots & (1 << id) != 0)
+        {
+            PauseOwner::Local
+        } else {
+            PauseOwner::Remote
+        };
     }
 
     pub fn score(&mut self, mut rows: Vec<ScoreRow>) {
@@ -286,12 +323,22 @@ impl Menus {
 
     fn back(&mut self) -> Option<MenuAction> {
         let page = self.page()?;
+        if page == Page::Pause {
+            match self.pause_owner {
+                PauseOwner::Local => return Some(MenuAction::NetworkPause(false)),
+                PauseOwner::Remote => return None,
+                PauseOwner::Offline => {}
+            }
+        }
         if matches!(page, Page::Settings | Page::Keys(_) | Page::Rules) {
             if let Some(previous) = self.saved.take() {
                 self.settings = previous;
             }
         }
         self.pop();
+        if page == Page::Settings && std::mem::take(&mut self.paused_for_settings) {
+            return Some(MenuAction::NetworkPause(false));
+        }
         match page {
             Page::Pause => Some(MenuAction::Resume),
             Page::Scores | Page::Waiting => Some(MenuAction::LeaveMatch),
@@ -473,7 +520,13 @@ impl Menus {
             Target::Back => return self.back(),
             Target::Start => return self.start(),
             Target::Help => self.push(Page::Help),
-            Target::Options => self.push(Page::Settings),
+            Target::Options => {
+                self.paused_for_settings = self.pause_owner == PauseOwner::Remote;
+                self.push(Page::Settings);
+                if self.paused_for_settings {
+                    return Some(MenuAction::NetworkPause(true));
+                }
+            }
             Target::Controls(slot) => self.push(Page::Keys(slot)),
             Target::Key(action) => self.capture = Some(action),
             Target::Field(field) => {
@@ -529,9 +582,17 @@ impl Menus {
                 }
                 self.saved = None;
                 self.pop();
+                if std::mem::take(&mut self.paused_for_settings) {
+                    return Some(MenuAction::NetworkPause(false));
+                }
                 return Some(MenuAction::ApplySettings);
             }
             Target::Resume => {
+                if self.pause_owner != PauseOwner::Offline {
+                    return Some(MenuAction::NetworkPause(
+                        self.pause_owner == PauseOwner::Remote,
+                    ));
+                }
                 self.close();
                 return Some(MenuAction::Resume);
             }
@@ -541,7 +602,6 @@ impl Menus {
                 self.close();
                 return Some(MenuAction::LeaveMatch);
             }
-            Target::Quit => return Some(MenuAction::Quit),
         }
         None
     }
