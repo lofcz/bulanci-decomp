@@ -37,14 +37,16 @@ struct RoomUpdate<'a> {
 }
 
 impl Room {
-    pub fn available(&self, key: u32) -> bool {
+    fn can_select(&self, key: u32) -> bool {
         STOCK_LEVELS.contains(&key)
             || self
                 .shared
                 .as_ref()
-                .map_or(key == self.status.choice.map_key, |shared| {
-                    shared.binary_search(&key).is_ok()
-                })
+                .is_some_and(|shared| shared.binary_search(&key).is_ok())
+    }
+
+    pub fn available(&self, key: u32) -> bool {
+        self.can_select(key) || (self.shared.is_none() && key == self.status.choice.map_key)
     }
 
     pub fn ready(&self) -> bool {
@@ -177,8 +179,10 @@ impl Menus {
         let choice_changed = opening || starting || (room.choice != status.choice && !pending);
         if choice_changed {
             let round = &mut self.lobby_round;
-            round.set_rules(status.choice.rules.mode.into(), status.choice.rules.limit);
-            round.weapon_mode = status.choice.rules.weapon_mode;
+            if opening || starting || lobby.join || room.choice.rules != status.choice.rules {
+                round.set_rules(status.choice.rules.mode.into(), status.choice.rules.limit);
+                round.weapon_mode = status.choice.rules.weapon_mode;
+            }
             round.level = status.choice.map_key;
             room.choice = status.choice;
         }
@@ -227,12 +231,10 @@ impl Menus {
         }
         let entries = &self.entries[room.seats.clone()];
         let mut choice = room.choice;
-        let owner = room.seats.start == 0;
-        if owner {
-            let round = self.lobby_round;
-            if room.available(round.level) {
-                choice.map_key = round.level;
-            }
+        let round = self.lobby_round;
+        let publish_round = room.seats.start == 0 && room.can_select(round.level);
+        if publish_round {
+            choice.map_key = round.level;
             choice.rules.limit = round.limit();
             choice.rules.weapon_mode = round.weapon_mode;
             choice.rules.mode = match round.mode {
@@ -258,7 +260,7 @@ impl Menus {
                 color: p.color,
             })
             .collect();
-        net.edit_room(players.clone(), owner.then_some(choice))?;
+        net.edit_room(players.clone(), publish_round.then_some(choice))?;
         room.sent = players;
         room.choice = choice;
         room.pending = true;
@@ -365,6 +367,90 @@ mod tests {
             },
             u64::from(revision) * 100,
         );
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn owner_edits_survive_a_guest_joining_during_community_map_comparison() -> anyhow::Result<()> {
+        use bulanci_core::{levels::LevelDescriptor, lockstep::MatchConfig};
+        use std::time::{Duration, Instant};
+
+        fn wait(mut poll: impl FnMut() -> io::Result<bool>) -> io::Result<()> {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while !poll()? {
+                assert!(Instant::now() < deadline, "lobby update timed out");
+                std::thread::yield_now();
+            }
+            Ok(())
+        }
+
+        fn refresh(menu: &mut Menus, owner: &mut NetworkClient) -> io::Result<()> {
+            menu.send_room_edits(owner)?;
+            owner.poll()?;
+            menu.sync_room(owner, Network::Lan, 0);
+            Ok(())
+        }
+
+        let key = 100006;
+        for shared in [true, false] {
+            let mut menu = menus();
+            menu.insert_level(LevelDescriptor {
+                key,
+                guid: "courtyard".into(),
+                version: 1,
+                title: "Courtyard".into(),
+            });
+            let config = MatchConfig::for_map(STOCK_LEVELS[0])?;
+            let mut owner = NetworkClient::host(([127, 0, 0, 1], 0).into(), "Ada", config)?;
+            owner.set_installed_maps([key])?;
+            owner.open_lobby()?;
+            wait(|| {
+                refresh(&mut menu, &mut owner)?;
+                Ok(owner.shared_maps().is_some())
+            })?;
+            menu.lobby_round.level = key;
+            wait(|| {
+                refresh(&mut menu, &mut owner)?;
+                Ok(owner.room_status().unwrap().choice.map_key == key && !owner.room_pending())
+            })?;
+
+            let mut guest = NetworkClient::join(owner.local_addr()?, "Boris")?;
+            let first = if shared { key } else { key + 1 };
+            guest.set_installed_maps(first..first + 760)?;
+            wait(|| {
+                guest.poll()?;
+                refresh(&mut menu, &mut owner)?;
+                Ok(owner.roster().len() == 2)
+            })?;
+            assert!(owner.shared_maps().is_none());
+            assert_eq!(menu.selected_round().level, key);
+            assert!(!menu.enabled(Target::Start));
+            click(&mut menu, 285, 195);
+            replace_text(&mut menu, "Adéla");
+            menu.lobby_round.set_rules(Mode::Kills, 17);
+            wait(|| {
+                refresh(&mut menu, &mut owner)?;
+                Ok(owner.roster()[0].name == "Adéla" && !owner.room_pending())
+            })?;
+            assert!(owner.shared_maps().is_none());
+            assert!(!menu.enabled(Target::Start));
+            wait(|| {
+                guest.poll()?;
+                refresh(&mut menu, &mut owner)?;
+                Ok(menu.enabled(Target::Start)
+                    && guest.room_status().is_some_and(|status| {
+                        status.choice.rules.limit == 17 && guest.shared_maps().is_some()
+                    }))
+            })?;
+            let expected = if shared { key } else { STOCK_LEVELS[0] };
+            let status = guest.room_status().unwrap();
+            assert_eq!(guest.roster()[0].name, "Adéla");
+            assert_eq!(status.choice.map_key, expected);
+            assert_eq!(status.choice.rules.mode, RoundMode::ScoreLimit);
+            assert_eq!(menu.selected_round().level, expected);
+            assert!(!status.can_start);
+        }
+        Ok(())
     }
 
     #[test]
