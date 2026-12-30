@@ -1,0 +1,430 @@
+use crate::input::Input;
+use crate::menus::{LocalPlayer, MatchSetup, Mode};
+use crate::network::NetworkClient;
+use anyhow::{ensure, Context, Result};
+use bulanci_core::engine::TICK_RATE;
+use bulanci_core::levels::{LevelSource, LevelState};
+use bulanci_core::lockstep::{
+    AuthoritativeFrame, Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry,
+    Snapshot, StateHash, MAX_PREDICTION,
+};
+use bulanci_core::replay::{Replay, ReplayPlayer};
+use bulanci_core::{FrameInputs, RoundMode, RoundRules, WorldState};
+use std::time::Duration;
+use winit::keyboard::KeyCode;
+
+const SECOND: u64 = 1_000_000_000;
+const LONG_FRAME: Duration = Duration::from_millis(250);
+const SEEK_SECONDS: u64 = 5;
+
+#[derive(Default)]
+struct Ticker {
+    credit: u64,
+}
+
+impl Ticker {
+    fn accumulate(&mut self, delta: Duration, speed: u64) -> usize {
+        self.credit += delta.min(LONG_FRAME).as_nanos() as u64 * TICK_RATE * speed;
+        let ticks = self.credit / SECOND;
+        self.credit %= SECOND;
+        ticks as usize
+    }
+}
+
+struct Controls {
+    slots: Vec<u8>,
+    keys: Vec<[KeyCode; 6]>,
+    taps: Vec<[bool; 6]>,
+}
+
+impl Controls {
+    fn new(slots: Vec<u8>, players: &[LocalPlayer]) -> Result<Self> {
+        ensure!(
+            slots.len() == players.len(),
+            "local controls do not match assigned slots"
+        );
+        let keys = players.iter().map(|p| p.keys).collect();
+        Ok(Self {
+            slots,
+            keys,
+            taps: vec![[false; 6]; players.len()],
+        })
+    }
+    fn latch(&mut self, input: Option<&Input>) {
+        for (keys, taps) in self.keys.iter().zip(&mut self.taps) {
+            for (&key, tap) in keys.iter().zip(taps) {
+                if let Some(input) = input {
+                    *tap |= input.just_pressed(key);
+                } else {
+                    *tap = false;
+                }
+            }
+        }
+    }
+    fn frames<'a>(
+        &'a mut self,
+        tick: u64,
+        input: Option<&'a Input>,
+    ) -> impl Iterator<Item = InputFrame> + 'a {
+        self.slots
+            .iter()
+            .zip(&self.keys)
+            .zip(&mut self.taps)
+            .map(move |((&player, keys), taps)| {
+                let mut buttons = keys.map(|key| input.is_some_and(|input| input.down(key)));
+                for (button, tap) in buttons.iter_mut().zip(taps) {
+                    *button |= std::mem::take(tap);
+                }
+                let [left, right, up, down, shoot, next_weapon] = buttons;
+                InputFrame {
+                    tick,
+                    player,
+                    inputs: FrameInputs {
+                        up,
+                        down,
+                        left,
+                        right,
+                        shoot,
+                        next_weapon,
+                    },
+                }
+            })
+    }
+}
+
+pub fn config(
+    setup: &MatchSetup,
+    source: &LevelSource,
+    seed: u32,
+    countdown: bool,
+) -> Result<MatchConfig> {
+    let rules = if setup.total == 1 {
+        RoundRules::training()
+    } else {
+        let mode = match setup.mode {
+            Mode::Kills => RoundMode::ScoreLimit,
+            Mode::Lives => RoundMode::DeathLimit,
+            Mode::Time => RoundMode::TimeLimit,
+        };
+        RoundRules {
+            mode,
+            limit: setup.limit,
+            ..RoundRules::default()
+        }
+    };
+    let config = MatchConfig {
+        capacity: setup.total,
+        seed,
+        rules,
+        countdown,
+        ..MatchConfig::for_source(source)?
+    };
+    config.validate()?;
+    Ok(config)
+}
+
+enum Timeline {
+    Local(Box<Authority>),
+    Connected(Box<Predictor>),
+    Playback(Box<ReplayPlayer>),
+}
+
+pub struct Session {
+    timeline: Timeline,
+    pub recording: Option<Replay>,
+    controls: Controls,
+    ticker: Ticker,
+    replay_paused: bool,
+    replay_speed: u64,
+    first_tick: u64,
+    awaiting_snapshot: bool,
+}
+
+impl Session {
+    pub fn local(settings: &MatchSetup, config: MatchConfig, source: LevelSource) -> Result<Self> {
+        let roster = settings
+            .players
+            .iter()
+            .enumerate()
+            .map(|(slot, player)| RosterEntry {
+                id: slot as u8,
+                name: player.name.clone(),
+                team: player.color,
+            })
+            .collect();
+        let simulation = config.simulation()?;
+        let controls = Controls::new((0..config.capacity).collect(), &settings.players)?;
+        let mut host = Authority::with_source(config, simulation, roster, source)?;
+        let mut recording = Replay::new(host.snapshot());
+        host.schedule(1, Command::Start)?;
+        recording.record(host.advance()?)?;
+        Ok(Self::new(
+            Timeline::Local(Box::new(host)),
+            Some(recording),
+            controls,
+            0,
+        ))
+    }
+
+    pub fn online(snapshot: Snapshot, slots: &[u8], players: &[LocalPlayer]) -> Result<Self> {
+        let controls = Controls::new(slots.to_owned(), players)?;
+        let recording = Replay::new(snapshot.clone());
+        let mut peer = Predictor::new(snapshot)?;
+        peer.set_local_player(*slots.first().context("missing local player slot")?)?;
+        Ok(Self::new(
+            Timeline::Connected(Box::new(peer)),
+            Some(recording),
+            controls,
+            0,
+        ))
+    }
+
+    pub fn playback(replay: Replay) -> Result<Self> {
+        let initial_tick = replay.initial.tick;
+        let mut player = replay.into_player()?;
+        while player.snapshot().phase == Phase::Lobby && player.advance()? {}
+        Ok(Self::new(
+            Timeline::Playback(Box::new(player)),
+            None,
+            Controls::new(vec![], &[])?,
+            initial_tick,
+        ))
+    }
+
+    fn new(
+        timeline: Timeline,
+        recording: Option<Replay>,
+        controls: Controls,
+        first_tick: u64,
+    ) -> Self {
+        Self {
+            timeline,
+            recording,
+            controls,
+            ticker: Ticker::default(),
+            replay_paused: false,
+            replay_speed: 1,
+            first_tick,
+            awaiting_snapshot: false,
+        }
+    }
+
+    pub fn locals(&self) -> &[u8] {
+        &self.controls.slots
+    }
+    pub fn playback_active(&self) -> bool {
+        matches!(self.timeline, Timeline::Playback(_))
+    }
+    pub fn world(&self) -> &WorldState {
+        match &self.timeline {
+            Timeline::Local(h) => h.world(),
+            Timeline::Connected(p) => p.world(),
+            Timeline::Playback(p) => &p.snapshot().simulation.state,
+        }
+    }
+    pub fn level(&self) -> Option<&LevelState> {
+        match &self.timeline {
+            Timeline::Local(h) => h.level(),
+            Timeline::Connected(p) => p.level(),
+            Timeline::Playback(p) => p.snapshot().level.as_ref(),
+        }
+    }
+    pub fn countdown(&self) -> Option<u8> {
+        match &self.timeline {
+            Timeline::Local(h) => h.countdown(),
+            Timeline::Connected(p) => p.countdown(),
+            Timeline::Playback(p) => p.snapshot().countdown(),
+        }
+    }
+    pub fn complete(&self) -> bool {
+        match &self.timeline {
+            Timeline::Local(h) => h.phase() == Phase::Ended,
+            Timeline::Connected(p) => p.confirmed_snapshot().phase == Phase::Ended,
+            Timeline::Playback(p) => p.finished(),
+        }
+    }
+    pub fn confirmed(&self) -> (u64, StateHash) {
+        match &self.timeline {
+            Timeline::Local(h) => (h.tick(), h.hash()),
+            Timeline::Connected(p) => (p.confirmed_tick(), p.confirmed_hash()),
+            Timeline::Playback(p) => (p.snapshot().tick, p.snapshot().hash),
+        }
+    }
+    pub fn replay_status(&self) -> Option<(u64, u64, bool, u64)> {
+        match &self.timeline {
+            Timeline::Playback(p) => Some((
+                p.snapshot().tick,
+                p.last_tick(),
+                self.replay_paused,
+                self.replay_speed,
+            )),
+            _ => None,
+        }
+    }
+    pub fn receive(
+        &mut self,
+        frame: AuthoritativeFrame,
+        network: &mut NetworkClient,
+    ) -> Result<()> {
+        if let Timeline::Connected(peer) = &mut self.timeline {
+            if self.awaiting_snapshot {
+                return Ok(());
+            }
+            if let Err(e) = peer.receive(frame) {
+                eprintln!("Requesting synchronized state after {e:#}");
+                network.request_snapshot()?;
+                self.awaiting_snapshot = true;
+            } else if let Some(replay) = &mut self.recording {
+                replay.record_confirmed(peer)?;
+            }
+        }
+        Ok(())
+    }
+    pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
+        if let Timeline::Connected(peer) = &mut self.timeline {
+            peer.sync(snapshot)?;
+            self.awaiting_snapshot = false;
+            if let Some(replay) = &mut self.recording {
+                replay.record_confirmed(peer)?;
+            }
+        }
+        Ok(())
+    }
+    pub fn pause(&mut self, network: Option<&mut NetworkClient>, paused: bool) -> Result<()> {
+        if self.complete() {
+            return Ok(());
+        }
+        self.controls.latch(None);
+        match &mut self.timeline {
+            Timeline::Local(h) => {
+                if (h.phase() == Phase::Paused) != paused {
+                    h.schedule(h.tick() + 1, Command::Pause(paused))?;
+                    let frame = h.advance()?;
+                    if let Some(replay) = &mut self.recording {
+                        replay.record(frame)?;
+                    }
+                }
+            }
+            Timeline::Connected(_) => network.context("connection lost")?.set_paused(paused)?,
+            Timeline::Playback(_) => {}
+        }
+        Ok(())
+    }
+    fn playback_keys(&mut self, input: &Input) -> Result<()> {
+        if let Timeline::Playback(player) = &mut self.timeline {
+            let now = player.snapshot().tick;
+            let skip = TICK_RATE * SEEK_SECONDS;
+            if input.just_pressed(KeyCode::Space) {
+                self.replay_paused = !self.replay_paused;
+            }
+            if input.just_pressed(KeyCode::ArrowRight) {
+                player.seek((now + skip).min(player.last_tick()))?;
+            }
+            if input.just_pressed(KeyCode::ArrowLeft) {
+                player.seek(now.saturating_sub(skip).max(self.first_tick))?;
+            }
+            if input.just_pressed(KeyCode::Home) {
+                player.seek(self.first_tick)?;
+            }
+            if input.just_pressed(KeyCode::ArrowUp) {
+                self.replay_speed = (self.replay_speed * 2).min(8);
+            }
+            if input.just_pressed(KeyCode::ArrowDown) {
+                self.replay_speed = (self.replay_speed / 2).max(1);
+            }
+            if self.replay_paused && input.just_pressed(KeyCode::Period) {
+                player.advance()?;
+            }
+        }
+        Ok(())
+    }
+    pub fn update(
+        &mut self,
+        delta: Duration,
+        input: Option<&Input>,
+        mut network: Option<&mut NetworkClient>,
+        menu_open: bool,
+    ) -> Result<()> {
+        if self.complete() && !self.playback_active() {
+            return Ok(());
+        }
+        if let Some(input) = input {
+            self.playback_keys(input)?;
+        }
+        self.controls.latch(input);
+        if (menu_open && network.is_none()) || self.replay_paused || self.awaiting_snapshot {
+            return Ok(());
+        }
+        let steps = self.ticker.accumulate(delta, self.replay_speed);
+        for _ in 0..steps {
+            match &mut self.timeline {
+                Timeline::Local(h) => {
+                    for frame in self.controls.frames(h.tick() + 1, input) {
+                        h.submit(frame)?;
+                    }
+                    let frame = h.advance()?;
+                    if let Some(replay) = &mut self.recording {
+                        replay.record(frame)?;
+                    }
+                }
+                Timeline::Connected(peer) => {
+                    if peer.tick() - peer.confirmed_tick() >= MAX_PREDICTION
+                        || peer.phase() == Phase::Ended
+                    {
+                        break;
+                    }
+                    let endpoint = network
+                        .as_deref_mut()
+                        .context("network peer without connection")?;
+                    for frame in self.controls.frames(peer.next_input_tick(), input) {
+                        endpoint.submit(frame.clone())?;
+                        peer.predict(frame)?;
+                    }
+                    peer.advance()?;
+                }
+                Timeline::Playback(player) => {
+                    player.advance()?;
+                }
+            }
+            if self.complete() {
+                break;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exact_fixed_rate_at_low_and_high_refresh() {
+        for hz in [30u64, 60, 75, 120, 144, 240] {
+            let mut ticker = Ticker::default();
+            let mut steps = 0;
+            for i in 1..=hz * 60 {
+                steps += ticker.accumulate(
+                    Duration::from_nanos(i * SECOND / hz - (i - 1) * SECOND / hz),
+                    1,
+                );
+            }
+            assert_eq!(steps, 60 * TICK_RATE as usize);
+        }
+    }
+    #[test]
+    fn short_taps_only_affect_the_next_tick() {
+        let player = crate::menus::Settings::default().profiles[0].clone();
+        let mut c = Controls::new(vec![1], &[player]).unwrap();
+        let mut input = Input::default();
+        input.key(KeyCode::Space, true);
+        input.key(KeyCode::Space, false);
+        c.latch(Some(&input));
+        input.reset();
+        c.latch(Some(&input));
+        for n in 1..=3 {
+            let frame = c.frames(n, Some(&input)).next().unwrap();
+            assert_eq!(frame.player, 1);
+            assert_eq!(frame.inputs.shoot, n == 1);
+        }
+    }
+}

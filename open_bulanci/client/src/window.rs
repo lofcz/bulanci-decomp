@@ -1,0 +1,287 @@
+use crate::app::ClientApp;
+use crate::gfx::{Canvas, Rect, HEIGHT, WIDTH};
+use crate::gpu::Renderer;
+use crate::input::Input;
+use crate::options::Options;
+use anyhow::{Context, Result};
+use std::sync::Arc;
+use std::time::Duration;
+use web_time::Instant;
+use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::keyboard::KeyCode;
+use winit::window::{Fullscreen, Window, WindowId};
+
+struct Player {
+    options: Options,
+    app: ClientApp,
+    input: Input,
+    canvas: Canvas,
+    frames: u64,
+    start: Instant,
+    stopped: bool,
+}
+
+impl Player {
+    fn new(options: Options) -> Result<Self> {
+        let app = ClientApp::new(&options)?;
+        Ok(Self {
+            options,
+            app,
+            input: Input::default(),
+            canvas: Canvas::new(),
+            frames: 0,
+            start: Instant::now(),
+            stopped: false,
+        })
+    }
+
+    fn elapsed(&self) -> Duration {
+        if self.options.headless && !self.options.network() {
+            use bulanci_core::engine::TICK_RATE;
+            let tick = self.frames;
+            Duration::from_secs(tick / TICK_RATE)
+                + Duration::from_nanos(((tick % TICK_RATE) * 1_000_000_000).div_ceil(TICK_RATE))
+        } else {
+            self.start.elapsed()
+        }
+    }
+
+    fn frame(&mut self, renderer: &mut Renderer) -> Result<bool> {
+        let now = self.elapsed();
+        self.app.update(&self.input, now)?;
+        self.input.reset();
+        self.frames += 1;
+        let done = self.options.frames.is_some_and(|n| self.frames >= n)
+            || self
+                .app
+                .exit_at_ms
+                .is_some_and(|end| self.app.clock.elapsed_ms >= end)
+            || self.app.game.session.as_ref().is_some_and(|session| {
+                self.options
+                    .ticks
+                    .is_some_and(|n| session.confirmed().0 >= n || session.complete())
+                    || (self.options.headless && self.options.network() && session.complete())
+            });
+        if !self.options.headless || self.options.ticks.is_none() || done || self.frames == 1 {
+            self.app.draw(&mut self.canvas);
+            renderer.draw(&self.canvas)?;
+        }
+        Ok(done)
+    }
+
+    fn stop(&mut self, renderer: Option<&Renderer>) -> Result<()> {
+        if self.stopped {
+            return Ok(());
+        }
+        self.stopped = true;
+        self.app.finish()?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(renderer), Some(path)) = (renderer, &self.options.capture) {
+            renderer
+                .capture()?
+                .save(path)
+                .with_context(|| format!("writing {}", path.display()))?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn headless(options: Options) -> Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut player = Player::new(options)?;
+    let result = loop {
+        match player.frame(&mut renderer) {
+            Ok(false) => {}
+            Ok(true) => break Ok(()),
+            Err(e) => break Err(e),
+        }
+        if player.options.network() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    player.stop(Some(&renderer))?;
+    result
+}
+
+struct Desktop {
+    player: Player,
+    window: Option<Arc<Window>>,
+    renderer: Option<Renderer>,
+    error: Option<anyhow::Error>,
+    fullscreen: bool,
+    #[cfg(target_arch = "wasm32")]
+    pending: std::rc::Rc<std::cell::RefCell<Option<Result<Renderer>>>>,
+}
+
+impl Desktop {
+    fn start(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
+        let window = if let Some(window) = &self.window {
+            window.clone()
+        } else {
+            let attr = Window::default_attributes()
+                .with_title("Open Bulánci")
+                .with_inner_size(PhysicalSize::new(WIDTH, HEIGHT))
+                .with_min_inner_size(PhysicalSize::new(WIDTH / 2, HEIGHT / 2))
+                .with_resizable(true);
+            #[cfg(target_arch = "wasm32")]
+            let attr = {
+                use wasm_bindgen::JsCast;
+                use winit::platform::web::WindowAttributesExtWebSys;
+                let canvas = web_sys::window()
+                    .and_then(|w| w.document())
+                    .and_then(|d| d.get_element_by_id("canvas"))
+                    .and_then(|element| element.dyn_into::<web_sys::HtmlCanvasElement>().ok());
+                attr.with_canvas(canvas)
+                    .with_append(true)
+                    .with_prevent_default(true)
+            };
+            let window = Arc::new(event_loop.create_window(attr)?);
+            window.set_cursor_visible(false);
+            self.window = Some(window.clone());
+            window
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.renderer = Some(futures_lite::future::block_on(Renderer::new(Some(
+                window.clone(),
+            )))?);
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let pending = self.pending.clone();
+            let web_window = window.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = Renderer::new(Some(web_window.clone())).await;
+                pending.replace(Some(result));
+                web_window.request_redraw();
+            });
+        }
+        self.adjust_screen();
+        if self.player.frames == 0 {
+            self.player.start = Instant::now();
+        }
+        window.request_redraw();
+        Ok(())
+    }
+
+    fn adjust_screen(&mut self) {
+        let Some(window) = &self.window else { return };
+        let fullscreen = self.player.app.menus.settings.fullscreen;
+        if fullscreen != self.fullscreen {
+            self.fullscreen = fullscreen;
+            window.set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+        }
+    }
+
+    fn handle(&mut self, window: &Window, event: WindowEvent) -> Result<bool> {
+        let size = window.inner_size();
+        let viewport = Rect::viewport(size.width, size.height);
+        self.player.input.handle(&event, viewport);
+        match event {
+            WindowEvent::CloseRequested => return Ok(true),
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                self.player.input.remap(viewport);
+                window.request_redraw();
+            }
+            WindowEvent::Focused(focused) => {
+                self.player.app.focused = focused;
+                if !focused && !self.player.app.direct {
+                    self.player.app.open_pause()?;
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                #[cfg(target_arch = "wasm32")]
+                if let Some(ready) = self.pending.take() {
+                    self.renderer = Some(ready?);
+                    self.player.start = Instant::now();
+                }
+                let Some(renderer) = self.renderer.as_mut() else {
+                    return Ok(false);
+                };
+                let input = &mut self.player.input;
+                if input.just_pressed(KeyCode::F11)
+                    || (input.just_pressed(KeyCode::Enter)
+                        && (input.down(KeyCode::AltLeft) || input.down(KeyCode::AltRight)))
+                {
+                    input
+                        .pressed
+                        .retain(|key| !matches!(key, KeyCode::Enter | KeyCode::F11));
+                    let app = &mut self.player.app;
+                    app.menus.settings.fullscreen = !app.menus.settings.fullscreen;
+                    app.save_preferences();
+                }
+                if self.player.frame(renderer)? {
+                    return Ok(true);
+                }
+                self.adjust_screen();
+                window.request_redraw();
+            }
+            _ => {}
+        }
+        Ok(false)
+    }
+
+    fn exit(&mut self, event_loop: &ActiveEventLoop, error: Option<anyhow::Error>) {
+        self.error = error.or(self.player.stop(self.renderer.as_ref()).err());
+        if let Some(e) = &self.error {
+            eprintln!("Game stopped: {e:#}");
+        }
+        event_loop.exit();
+    }
+}
+
+impl ApplicationHandler for Desktop {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if let Err(e) = self.start(event_loop) {
+            self.exit(event_loop, Some(e));
+        }
+    }
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.renderer = None;
+    }
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if let Some(window) = self.window.clone().filter(|w| w.id() == id) {
+            match self.handle(&window, event) {
+                Ok(false) => {}
+                Ok(true) => self.exit(event_loop, None),
+                Err(e) => self.exit(event_loop, Some(e)),
+            }
+        }
+    }
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        if let Err(e) = self.player.stop(self.renderer.as_ref()) {
+            self.error = Some(e);
+        }
+    }
+}
+
+pub fn run(options: Options) -> Result<()> {
+    let event_loop = EventLoop::new()?;
+    let app = Desktop {
+        player: Player::new(options)?,
+        window: None,
+        renderer: None,
+        error: None,
+        fullscreen: false,
+        #[cfg(target_arch = "wasm32")]
+        pending: Default::default(),
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let mut app = app;
+        event_loop.run_app(&mut app)?;
+        if let Some(e) = app.error {
+            return Err(e);
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        use winit::platform::web::EventLoopExtWebSys;
+        event_loop.spawn_app(app);
+    }
+    Ok(())
+}

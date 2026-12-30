@@ -1,104 +1,514 @@
-//! Live match — `SLOT_GAME_TICK` handler + the gameplay-phase render.
-//!
-//! Sim ticks are driven by the scheduler at 17ms cadence with drift-free
-//! catch-up: under a frame stall the simulation will fire many times in
-//! one frame so the predicted world stays clock-locked to the wall clock.
-
-use raylib::prelude::*;
-
-use bulanci_core::gameplay::draw::{
-    bullet_item, obstacle_item, player_items, TEAM0_COLOR, TEAM1_COLOR,
-};
-use bulanci_core::scene::DrawItem;
-use bulanci_core::ClientMessage;
+mod chat;
+mod session;
 
 use crate::app::ClientApp;
+use crate::arena::{self, RetailAssets};
+use crate::gfx::{Canvas, Color};
+use crate::input::Input;
+use crate::library::{find_game, MapLibrary};
+use crate::menus::{self, MatchSetup, MenuAction, Network, ScoreRow};
+use crate::network::{self, LanBrowser, NetworkClient, NetworkEvent, BROKER_PORT, DEFAULT_PORT};
+use crate::options::Options;
+use crate::state::{AppPhase, SLOT_AUDIO_FADE};
+use anyhow::{bail, Context, Result};
+use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
+use bulanci_core::replay::Replay;
+use chat::Chat;
+use session::Session;
+use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
+use std::path::PathBuf;
+use std::time::Duration;
+use winit::keyboard::KeyCode;
+
+pub const LAST_REPLAY: &str = "LastMatch";
+
+pub struct Game {
+    pub retail: Option<RetailAssets>,
+    pub maps: MapLibrary,
+    pack: Option<RetailAssets>,
+    pub session: Option<Session>,
+    setup: Option<MatchSetup>,
+    host: bool,
+    seed: Option<u32>,
+    client: Option<NetworkClient>,
+    discovery: Option<LanBrowser>,
+    chat: Chat,
+    last_replay: Option<Replay>,
+    replay_path: Option<PathBuf>,
+    output: Option<PathBuf>,
+    score_shown: bool,
+    audio_state: crate::audio::MatchAudio,
+}
+
+impl Game {
+    pub fn load(options: &Options) -> Result<(Self, Vec<LevelDescriptor>)> {
+        let path = find_game(options);
+        let retail = path.as_deref().map(RetailAssets::load).transpose()?;
+        let (maps, descriptors) = MapLibrary::load(options, path.as_deref())?;
+        let game = Self {
+            retail,
+            maps,
+            pack: None,
+            session: None,
+            setup: None,
+            host: false,
+            seed: options.seed,
+            client: None,
+            discovery: None,
+            chat: Chat::default(),
+            last_replay: None,
+            replay_path: options.replay.clone(),
+            output: options.record.clone(),
+            score_shown: false,
+            audio_state: Default::default(),
+        };
+        Ok((game, descriptors))
+    }
+    pub fn replay_available(&self) -> bool {
+        self.last_replay.is_some() || self.replay_path.as_ref().is_some_and(|p| p.is_file())
+    }
+    pub fn restore_last(&mut self, bytes: &[u8]) {
+        if self.replay_path.is_none() {
+            self.last_replay = Replay::decode(bytes).ok();
+        }
+    }
+    fn disconnect(&mut self) {
+        if let Some(mut net) = self.client.take() {
+            net.disconnect();
+        }
+        self.chat = Chat::default();
+    }
+}
+
+fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
+    if let Ok(ip) = address.parse::<IpAddr>() {
+        return Ok(SocketAddr::new(ip, port));
+    }
+    if let Ok(socket) = address.parse::<SocketAddr>() {
+        return Ok(socket);
+    }
+    let address = if address.contains(':') {
+        address.to_owned()
+    } else {
+        format!("{address}:{port}")
+    };
+    let addresses = address
+        .to_socket_addrs()
+        .with_context(|| format!("resolving {address}"))?;
+    addresses
+        .min_by_key(|addr| addr.is_ipv6())
+        .with_context(|| format!("no address for {address}"))
+}
 
 impl ClientApp {
-    /// SLOT_GAME_TICK handler — fires drift-free at strict 17ms cadence.
-    /// One call advances the predicted simulation by exactly one tick and
-    /// forwards the freshly-sampled input to the authoritative server.
-    /// During a catch-up burst (e.g. after a long render stall) this can
-    /// be invoked many times within a single frame, keeping the predicted
-    /// world clock-synced to wall-clock time.
-    pub fn on_game_tick(&mut self) {
-        self.client_tick += 1;
-        let input = self.pending_input.clone();
-
-        self.input_history.insert(self.client_tick, input.clone());
-
-        let mut inputs_to_tick = vec![None; 32];
-        if let Some(id) = self.assigned_id {
-            inputs_to_tick[id as usize] = Some(input.clone());
-        }
-        self.predicted_sim.tick(&inputs_to_tick);
-
-        if let Some(socket) = &self.socket {
-            let msg = ClientMessage::Input { tick: self.client_tick, inputs: input };
-            if let Ok(bytes) = postcard::to_allocvec(&msg) {
-                let _ = socket.send_to(&bytes, self.server_addr);
+    pub fn perform(&mut self, action: MenuAction) -> Result<()> {
+        match action {
+            MenuAction::StartLocal(setup) | MenuAction::Host(setup) => {
+                self.start_game(setup, false)?
             }
+            MenuAction::Join(setup) => self.start_game(setup, true)?,
+            MenuAction::LeaveMatch => self.leave_match()?,
+            MenuAction::Resume => {
+                if let Some(session) = self.game.session.as_mut() {
+                    session.pause(self.game.client.as_mut(), false)?;
+                }
+                self.menus.close();
+            }
+            MenuAction::Restart => {
+                if self
+                    .game
+                    .session
+                    .as_ref()
+                    .is_some_and(Session::playback_active)
+                {
+                    self.watch_replay()?;
+                } else if let Some(setup) = self.game.setup.clone() {
+                    let join = !self.game.host && setup.network != Network::Local;
+                    self.start_game(setup, join)?;
+                }
+            }
+            MenuAction::Replay => self.watch_replay()?,
+            MenuAction::ApplySettings => self.save_preferences(),
+            MenuAction::Quit => self.begin_retail_exit(),
         }
-
-        // `shoot` is a press-edge — clear it for the next tick (a held
-        // key only fires on its initial press frame, mirroring the
-        // original game's CBulanci::OnShoot one-shot semantics).
-        self.pending_input.shoot = false;
-
-        // Discard input history older than ~5 seconds of sim time.
-        self.input_history.retain(|&tick, _| tick >= self.client_tick.saturating_sub(300));
+        Ok(())
     }
 
-    pub fn draw_gameplay<D: RaylibDraw>(&self, d: &mut D) {
-        // The match world (obstacles, players, bullets) is built into the same
-        // flat `DrawItem` list scenes produce and blitted through the unified
-        // renderer — so gameplay composes in the surface stack with the menu's
-        // draw path instead of its own bespoke immediate-mode code. The local
-        // predicted player is highlighted green; server-cached peers red.
-        let tunables = self.predicted_sim.tunables;
-        let mut items: Vec<DrawItem> = Vec::new();
-
-        for obs in &self.predicted_sim.state.obstacles {
-            items.push(obstacle_item(obs));
-        }
-        for other in self.players_cache.values() {
-            if other.is_alive {
-                items.extend(player_items(other, TEAM1_COLOR, tunables));
+    fn start_game(&mut self, setup: MatchSetup, join: bool) -> Result<()> {
+        self.game
+            .retail
+            .as_ref()
+            .context("Chybí bulanci.exe. Zkopírujte ho vedle hry nebo použijte --data.")?;
+        self.finish_recording()?;
+        self.game.disconnect();
+        self.game.session = None;
+        self.game.discovery = None;
+        self.game.replay_path = None;
+        self.game.score_shown = false;
+        self.game.audio_state = Default::default();
+        self.game.host = !join;
+        let names: Vec<network::LocalPlayer> = setup
+            .players
+            .iter()
+            .map(|p| network::LocalPlayer {
+                name: p.name.clone(),
+                color: p.color,
+            })
+            .collect();
+        let seed = self.game.seed.unwrap_or_else(|| fastrand::u32(..));
+        let countdown = !self.direct;
+        let endpoint = match setup.network {
+            Network::Local => None,
+            Network::Internet => Some(resolve(&setup.address, BROKER_PORT)?),
+            Network::Lan => {
+                let mut addr = resolve(&setup.address, DEFAULT_PORT)?;
+                if !join && !self.direct {
+                    addr.set_ip(if addr.is_ipv4() {
+                        std::net::Ipv4Addr::UNSPECIFIED.into()
+                    } else {
+                        std::net::Ipv6Addr::UNSPECIFIED.into()
+                    });
+                }
+                Some(addr)
             }
-        }
-        let mut local_is_dead = false;
-        if let Some(id) = self.assigned_id {
-            if let Some(me) = self.predicted_sim.state.players.iter().find(|p| p.id == id) {
-                if me.is_alive {
-                    items.extend(player_items(me, TEAM0_COLOR, tunables));
+        };
+        if let Some(addr) = endpoint {
+            let brokered = setup.network == Network::Internet;
+            let client = if join {
+                let mut client = if brokered {
+                    NetworkClient::broker_join_local(addr, &setup.room, &names)?
                 } else {
-                    local_is_dead = true;
+                    NetworkClient::join_local(addr, &names)?
+                };
+                if self.game.maps.custom.is_some() {
+                    let (source, _) = self.game.maps.open(setup.level)?;
+                    client.require_source(&source)?;
+                }
+                client
+            } else {
+                let (source, _) = self.game.maps.open(setup.level)?;
+                let config = session::config(&setup, &source, seed, countdown)?;
+                if brokered {
+                    NetworkClient::broker_host_source(addr, &setup.room, &names, config, source)?
+                } else {
+                    NetworkClient::host_source(addr, &names, config, source)?
+                }
+            };
+            eprintln!("Connecting to {addr} from {}", client.local_addr()?);
+            self.game.client = Some(client);
+            self.phase = AppPhase::Connecting;
+            self.menus
+                .waiting(names.into_iter().map(|p| p.name).collect(), setup.total);
+        } else {
+            let (source, pack) = self.game.maps.open(setup.level)?;
+            let config = session::config(&setup, &source, seed, countdown)?;
+            let session = Session::local(&setup, config, source)?;
+            self.enter_play(session, pack);
+        }
+        self.game.setup = Some(setup);
+        if !self.direct {
+            self.save_preferences();
+        }
+        Ok(())
+    }
+
+    fn enter_play(&mut self, session: Session, pack: Option<RetailAssets>) {
+        self.game.pack = pack;
+        self.game.score_shown = false;
+        self.game.session = Some(session);
+        self.game.audio_state = Default::default();
+        self.phase = AppPhase::Playing;
+        self.menus.close();
+        self.scheduler.pause(SLOT_AUDIO_FADE);
+        if let Some(audio) = self.audio.as_ref() {
+            audio.stop_music();
+        }
+        self.update_game_audio();
+    }
+
+    fn watch_replay(&mut self) -> Result<()> {
+        self.game
+            .retail
+            .as_ref()
+            .context("Missing bulanci.exe, use --data")?;
+        self.finish_recording()?;
+        let replay = if let Some(path) = &self.game.replay_path {
+            Replay::load(path)?
+        } else {
+            self.game
+                .last_replay
+                .clone()
+                .context("Žádný záznam není k dispozici.")?
+        };
+        let pack = self.game.maps.for_match(&replay.initial.config)?;
+        let session = Session::playback(replay)?;
+        self.game.disconnect();
+        self.enter_play(session, pack);
+        Ok(())
+    }
+
+    fn finish_recording(&mut self) -> Result<()> {
+        let Some(recording) = self.game.session.as_mut().and_then(|s| s.recording.take()) else {
+            return Ok(());
+        };
+        if recording.len() == 0 {
+            return Ok(());
+        }
+        self.game.last_replay = Some(recording);
+        self.menus.set_replay_available(true);
+        let replay = self.game.last_replay.as_ref().unwrap();
+        if let Some(path) = &self.game.output {
+            replay
+                .save(path)
+                .with_context(|| format!("saving {}", path.display()))?;
+        }
+        if !self.direct {
+            self.preferences.set_bytes(LAST_REPLAY, &replay.encode()?);
+        }
+        Ok(())
+    }
+    pub fn finish(&mut self) -> Result<()> {
+        if let Some(s) = self.game.session.as_ref() {
+            let (tick, hash) = s.confirmed();
+            let hash = hash
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            eprintln!("Confirmed tick {tick}   {hash}");
+        }
+        self.game.disconnect();
+        self.finish_recording()
+    }
+    pub fn leave_match(&mut self) -> Result<()> {
+        self.finish()?;
+        self.game.session = None;
+        self.game.pack = None;
+        self.game.setup = None;
+        self.game.discovery = None;
+        self.menus.close();
+        self.phase = AppPhase::Menu;
+        self.direct = false;
+        self.day_night_hour = -1;
+        if let Some(audio) = self.audio.as_ref() {
+            audio.stop_music();
+        }
+        self.on_day_night_tick();
+        Ok(())
+    }
+
+    pub fn update_browser(&mut self) -> Result<()> {
+        if let Some(key) = self.menus.requested_preview() {
+            let image = self.game.maps.open(key).ok().and_then(|(source, pack)| {
+                let mut sim = bulanci_core::engine::EngineSimulation::new();
+                let (_, level) = LevelRuntime::load_source(source, 0, &mut sim).ok()?;
+                pack.as_ref()
+                    .and_then(|assets| assets.texture(level.preface, 0))
+                    .or_else(|| self.game.retail.as_ref()?.texture(level.preface, 0))
+            });
+            self.menus.set_level_preview(key, image);
+        }
+        if self.menus.browsing_lan() {
+            if self.game.discovery.is_none() {
+                self.game.discovery = Some(LanBrowser::new(DEFAULT_PORT)?);
+            }
+            if let Some(browser) = &mut self.game.discovery {
+                let games = browser
+                    .poll()?
+                    .into_iter()
+                    .map(|g| menus::LanGame {
+                        address: g.addr,
+                        name: g.name,
+                        players: g.players,
+                        capacity: g.capacity,
+                    })
+                    .collect();
+                self.menus.set_lan_games(games);
+            }
+        } else {
+            self.game.discovery = None;
+        }
+        Ok(())
+    }
+
+    pub fn poll_network(&mut self) -> Result<()> {
+        let Some(net) = &mut self.game.client else {
+            return Ok(());
+        };
+        let events = net.poll()?;
+        for event in events {
+            let Some(net) = &mut self.game.client else {
+                break;
+            };
+            match event {
+                NetworkEvent::Lobby { players, capacity } => {
+                    if self.phase == AppPhase::Connecting {
+                        self.menus.waiting(players, capacity);
+                    }
+                }
+                NetworkEvent::Started {
+                    snapshot,
+                    config,
+                    slot,
+                    ..
+                } => {
+                    let pack = self.game.maps.for_match(&config)?;
+                    let setup = self.game.setup.as_mut().context("missing network setup")?;
+                    setup.level = config.map_key;
+                    setup.total = config.capacity;
+                    let session = Session::online(snapshot, net.local_slots(), &setup.players)?;
+                    eprintln!(
+                        "Game started on {} as player {} via {:?}",
+                        config.map_key,
+                        slot + 1,
+                        net.route()
+                    );
+                    self.enter_play(session, pack);
+                }
+                NetworkEvent::Frame(frame) => {
+                    if let Some(s) = self.game.session.as_mut() {
+                        s.receive(frame, net)?;
+                    }
+                }
+                NetworkEvent::Snapshot(snapshot) => {
+                    if let Some(s) = self.game.session.as_mut() {
+                        s.sync(snapshot)?;
+                    }
+                }
+                NetworkEvent::Chat { slot, text } => {
+                    let sender = net
+                        .roster()
+                        .get(usize::from(slot))
+                        .map(|p| p.name.as_str())
+                        .unwrap_or("?");
+                    self.game.chat.push(sender, text, self.clock.elapsed_ms);
+                }
+                NetworkEvent::Disconnected(reason) => {
+                    if self.game.session.as_ref().is_some_and(Session::complete) {
+                        self.game.disconnect();
+                        break;
+                    }
+                    bail!("Disconnected: {reason}");
                 }
             }
         }
-        for b in &self.predicted_sim.state.bullets {
-            if b.is_active {
-                items.push(bullet_item(b));
-            }
-        }
-        crate::scene_runtime::draw_items(self, &items, d);
+        Ok(())
+    }
 
-        // ---- HUD (text overlay; a HUD scene surface is the future home). ----
-        if local_is_dead {
-            self.draw_t(d, "Jste mrtvý! Čeká se na respawn…", 230.0, 290.0, 22, Color::RED);
-        }
-        self.draw_t(d, &format!("Tick: {}", self.client_tick), 15.0, 30.0, 18, Color::WHITE);
-        self.draw_t(d, "Skóre:", 15.0, 58.0, 18, Color::new(255, 217, 77, 255));
-        let mut y = 78.0;
-        if let Some(id) = self.assigned_id {
-            if let Some(me) = self.predicted_sim.state.players.iter().find(|p| p.id == id) {
-                self.draw_t(d, &format!("Vy (#{}): {}", id, me.score), 15.0, y, 16, Color::GREEN);
-                y += 18.0;
+    pub fn open_pause(&mut self) -> Result<()> {
+        if self.phase == AppPhase::Playing && !self.menus.active() {
+            if let Some(game) = &mut self.game.session {
+                game.pause(self.game.client.as_mut(), true)?;
+                self.menus.pause();
             }
         }
-        for other in self.players_cache.values() {
-            self.draw_t(d, &format!("#{}: {}", other.id, other.score), 15.0, y, 16, Color::RED);
-            y += 18.0;
+        Ok(())
+    }
+    pub fn update_game(&mut self, input: &Input, delta: Duration, blocked: bool) -> Result<()> {
+        let chatting = if let (false, Some(client)) = (blocked, self.game.client.as_mut()) {
+            self.game.chat.input(input, client)?
+        } else {
+            false
+        };
+        if !blocked
+            && !chatting
+            && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause))
+        {
+            self.open_pause()?;
+            return Ok(());
         }
+        let game = self.game.session.as_mut().context("missing game state")?;
+        let controls = (!blocked && !chatting && self.focused).then_some(input);
+        game.update(delta, controls, self.game.client.as_mut(), blocked)?;
+        self.update_game_audio();
+        let session = self.game.session.as_ref().unwrap();
+        if session.complete() && !self.game.score_shown {
+            self.game.score_shown = true;
+            let world = session.world();
+            let rows = ScoreRow::from_world(world);
+            let playback = session.playback_active();
+            self.finish_recording()?;
+            if !playback {
+                self.menus.score(rows);
+                if !self.direct {
+                    self.save_preferences();
+                }
+            }
+        }
+        Ok(())
+    }
+    fn update_game_audio(&mut self) {
+        if let (Some(audio), Some(assets), Some(session)) =
+            (&self.audio, &self.game.retail, &self.game.session)
+        {
+            self.game.audio_state.update(
+                audio,
+                assets,
+                self.game.pack.as_ref(),
+                session.world(),
+                session.level(),
+                session.countdown(),
+            );
+        }
+    }
+
+    pub fn draw_gameplay(&self, canvas: &mut Canvas) {
+        let Some(session) = &self.game.session else {
+            return;
+        };
+        if let (Some(assets), Some(level)) = (&self.game.retail, session.level()) {
+            if let Some(lights) = session.countdown() {
+                arena::draw_loading(
+                    canvas,
+                    assets,
+                    self.game.pack.as_ref(),
+                    level.preface,
+                    lights,
+                );
+            } else {
+                arena::draw(
+                    canvas,
+                    assets,
+                    self.game.pack.as_ref(),
+                    &self.fonts,
+                    session.world(),
+                    level,
+                    level.now_ms as u32,
+                    session.locals(),
+                );
+            }
+        }
+        if self.menus.active() {
+            return;
+        }
+        if session.world().round.paused && self.game.client.is_some() {
+            self.fonts
+                .draw_text(canvas, "Pauza", 365., 300., 30, Color::WHITE, 0);
+        }
+        if let Some((now, end, paused, speed)) = session.replay_status() {
+            let status = if now == end {
+                "Konec"
+            } else if paused {
+                "Pauza"
+            } else {
+                "Záznam"
+            };
+            let stamp = |tick: u64| {
+                let seconds = tick / bulanci_core::engine::TICK_RATE;
+                format!("{}:{:02}", seconds / 60, seconds % 60)
+            };
+            let text = format!("{status}   {} / {}   {speed}×", stamp(now), stamp(end));
+            canvas.draw_rectangle(
+                10,
+                9,
+                self.fonts.pick(14).measure(&text, 0) as i32 + 16,
+                23,
+                Color::new(0, 0, 0, 160),
+            );
+            self.fonts
+                .draw_text(canvas, &text, 18., 26., 14, Color::WHITE, 0);
+        }
+        self.game
+            .chat
+            .draw(canvas, &self.fonts, self.clock.elapsed_ms);
     }
 }
