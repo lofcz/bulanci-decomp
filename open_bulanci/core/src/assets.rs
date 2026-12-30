@@ -91,7 +91,13 @@ impl AssetFileSystem {
     pub fn load() -> Result<Self> {
         let decompressed = zstd::decode_all(COMPRESSED_PACK)
             .context("failed to decompress embedded assets pack")?;
-        Self::from_bytes(&decompressed)
+        let mut vfs = Self::from_bytes(&decompressed)?;
+        let sources: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/base.rs"));
+        let master = &mut vfs.layers.get_mut().unwrap()[0].map;
+        for (resource, bytes) in sources {
+            master.insert(hash_path(resource), bytes.to_vec());
+        }
+        Ok(vfs)
     }
 
     /// Parse a *decompressed* pack blob into a fresh VFS whose only
@@ -237,7 +243,7 @@ impl AssetFileSystem {
     }
 
     /// Ergonomic path-based read for files that don't have a typed
-    /// handle yet (poems, transpiled Lua level scripts).  The string
+    /// handle yet (poems, built-in Luau level scripts).  The string
     /// is hashed locally with the same blake2b function the packer
     /// used, so there's still no path table in the binary — just the
     /// string literals at each call site (which name engine concepts
@@ -339,10 +345,10 @@ mod tests {
         assert!(!vfs.is_empty(), "VFS should contain transpiled Lua level scripts");
 
         // Lua level scripts are looked up by path (no typed handles).
-        let test_script = vfs.read_to_string("levels/res_0000065855_2026_Script.lua");
-        assert!(test_script.is_some(), "levels/res_0000065855_2026_Script.lua should exist in VFS");
+        let test_script = vfs.read_to_string("levels/dj_slaughter.luau");
+        assert!(test_script.is_some(), "levels/dj_slaughter.luau should exist in VFS");
         let script_code = test_script.unwrap().unwrap();
-        assert!(script_code.contains("OnInit"), "Lua level script should contain 'OnInit'");
+        assert!(script_code.contains("Initialize"), "Lua level script should contain 'Initialize'");
     }
 
     #[test]
@@ -369,11 +375,11 @@ mod tests {
     #[test]
     fn overlay_takes_precedence_over_embedded() {
         let vfs = AssetFileSystem::load().unwrap();
-        let path = "levels/res_0000065855_2026_Script.lua";
+        let path = "levels/dj_slaughter.luau";
         let h    = hash_path(path);
 
         let original = vfs.read_hash(h).expect("script exists in pack");
-        assert!(original.windows(6).any(|w| w == b"OnInit"));
+        assert!(original.windows(10).any(|w| w == b"Initialize"));
         assert!(!vfs.is_overlayed(h));
 
         vfs.set_overlay(h, b"-- modded --".to_vec());
@@ -389,7 +395,7 @@ mod tests {
     #[test]
     fn mod_layer_overrides_master_and_adds_assets() {
         let vfs = AssetFileSystem::load().unwrap();
-        let path = "levels/res_0000065855_2026_Script.lua";
+        let path = "levels/dj_slaughter.luau";
         let h = hash_path(path);
         assert_eq!(vfs.source_of(h).as_deref(), Some("master"));
 
