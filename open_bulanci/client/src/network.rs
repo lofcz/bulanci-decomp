@@ -91,6 +91,8 @@ struct Latency {
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
 const PING_INTERVAL: Duration = Duration::from_millis(250);
+const RTT_WINDOW: usize = 8;
+const FAST_ROUTE_SAMPLES: usize = 3;
 
 impl Latency {
     fn poll_ping(&mut self, now: Instant) -> Option<Message> {
@@ -119,12 +121,26 @@ impl Latency {
             return;
         }
         let ms = now.duration_since(sent).as_millis().min(4000) as u32;
+        let faster =
+            |old: u32, new: u32| old.saturating_sub(new) > PING_INTERVAL.as_millis() as u32;
         if let Some(&last) = self.samples.back() {
-            self.jitter_ms = (self.jitter_ms * 3 + last.abs_diff(ms) + 1) / 4;
+            if self.samples.iter().all(|&old| faster(old, ms)) {
+                self.pending.drain(..index);
+            } else {
+                self.jitter_ms = (self.jitter_ms * 3 + last.abs_diff(ms) + 1) / 4;
+            }
         }
         self.samples.push_back(ms);
-        if self.samples.len() > 8 {
+        if self.samples.len() > RTT_WINDOW {
             self.samples.pop_front();
+        }
+        let split = self.samples.len().saturating_sub(FAST_ROUTE_SAMPLES);
+        if split > 0 {
+            let peak = *self.samples.range(split..).max().unwrap();
+            if self.samples.range(..split).all(|&old| faster(old, peak)) {
+                self.samples.drain(..split);
+                self.jitter_ms = peak - *self.samples.iter().min().unwrap();
+            }
         }
     }
 
@@ -1237,9 +1253,14 @@ impl NetworkClient {
         if tick <= target.saturating_add(1) {
             self.trim_input_at = None;
         } else {
+            let interval = if tick - target > MAX_FRAME_GAP {
+                INPUT_TRIM_INTERVAL / 2
+            } else {
+                INPUT_TRIM_INTERVAL
+            };
             let deadline = self
                 .trim_input_at
-                .get_or_insert(self.through.saturating_add(INPUT_TRIM_INTERVAL));
+                .get_or_insert(self.through.saturating_add(interval));
             if self.through >= *deadline {
                 self.trim_input_at = None;
                 return None;

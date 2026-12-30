@@ -143,6 +143,114 @@ mod tests {
     use bulanci_core::lockstep::Command;
     use std::time::Duration;
 
+    #[derive(Default)]
+    struct Probes(Vec<(u32, Instant)>);
+
+    impl Probes {
+        fn poll(&mut self, latency: &mut Latency, now: Instant, rtt: u64) {
+            self.0.retain(|&(id, arrival)| {
+                if arrival <= now {
+                    latency.pong(id, arrival);
+                }
+                arrival > now
+            });
+            if let Some(Message::Ping(id)) = latency.poll_ping(now) {
+                self.0.push((id, now + Duration::from_millis(rtt)));
+            }
+        }
+    }
+
+    #[test]
+    fn alternating_slow_and_fast_replies_still_protect_against_jitter() {
+        let mut latency = Latency::default();
+        let mut probes = Probes::default();
+        let start = Instant::now();
+        for ms in (0..=5000).step_by(10) {
+            let rtt = if ms / 250 % 2 == 0 { 600 } else { 300 };
+            probes.poll(&mut latency, start + Duration::from_millis(ms), rtt);
+            if ms >= 600 {
+                assert_eq!(latency.worst_rtt_ms(), 600);
+                assert!(latency.jitter_ms > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_faster_route_drains_the_lead_without_gaps_in_split_controls() {
+        let (mut host, mut guest, _socket) = split_guest(2);
+        let mut peer = Predictor::new(host.snapshot()).unwrap();
+        let delay = host.config().input_delay;
+        host.schedule(1, Command::Start).unwrap();
+        guest.latency = Latency::default();
+        let mut probes = Probes::default();
+        let start = Instant::now();
+        for ms in (0..1500).step_by(10) {
+            probes.poll(&mut guest.latency, start + Duration::from_millis(ms), 1260);
+        }
+        let slow = Latency::budget(delay, 1260);
+        assert_eq!(guest.input_lead(delay), slow);
+        let switched = start + Duration::from_millis(1500);
+        let mut last = 0;
+        let mut release = None;
+        let mut skipped = false;
+        for step in 0..7 * TICK_RATE {
+            let elapsed = Duration::from_secs_f64(step as f64 / TICK_RATE as f64);
+            let now = switched + elapsed;
+            probes.poll(&mut guest.latency, now, 20);
+            let frame = host.advance().unwrap();
+            guest
+                .handle(Message::Frame(frame.clone()), now, &mut Vec::new())
+                .unwrap();
+            peer.receive(frame).unwrap();
+            guest.clock.observe(now, guest.high_water, guest.through);
+            assert!(guest.input_lead(delay) <= slow);
+            if elapsed >= Duration::from_millis(20) {
+                assert_eq!(guest.latency.samples.back(), Some(&20));
+            }
+            if elapsed >= Duration::from_millis(520) {
+                assert_eq!(guest.input_lead(delay), u64::from(delay));
+            }
+            let Some(tick) = guest.next_input_tick(peer.tick(), delay) else {
+                assert!(!skipped);
+                skipped = true;
+                release.get_or_insert(last + 1);
+                continue;
+            };
+            skipped = false;
+            if last != 0 {
+                assert_eq!(tick, last + 1);
+            }
+            last = tick;
+            for player in 1..=2 {
+                let input = InputFrame {
+                    player,
+                    tick,
+                    inputs: FrameInputs {
+                        right: player == 1 && release.is_none(),
+                        left: player == 2,
+                        ..Default::default()
+                    },
+                };
+                guest
+                    .queue_predicted(&mut peer, input.clone(), &mut Vec::new())
+                    .unwrap();
+                assert!(host.submit(input).unwrap());
+            }
+            peer.advance_to(tick).unwrap();
+        }
+        assert!(last - host.tick() <= u64::from(delay) + 1);
+        while host.tick() < last {
+            peer.receive(host.advance().unwrap()).unwrap();
+        }
+        let release = release.unwrap();
+        for frame in host.frames_since(slow) {
+            assert_eq!(frame.inputs[1].inputs.right, frame.tick < release);
+            assert!(frame.inputs[2].inputs.left);
+        }
+        assert_eq!(guest.missed_input_deadlines(), 0);
+        assert_eq!(peer.hash(), host.hash());
+    }
+
     #[test]
     fn batched_frames_and_early_bursts_never_add_a_second_latency_budget() {
         let (_, mut guest, _socket) = split_guest(1);
