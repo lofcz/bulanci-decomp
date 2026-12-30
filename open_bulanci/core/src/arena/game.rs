@@ -1,0 +1,188 @@
+use super::combat::Combat;
+use super::map::{Map, MAP_COUNT};
+use super::rules::Rules;
+use super::{Actor, Command, Frame, Mode, Phase, MAX_PLAYERS, NAME_LIMIT};
+use anyhow::{bail, ensure, Result};
+use serde::{Deserialize, Serialize};
+use std::str::FromStr;
+
+pub const MAX_LIMIT: u16 = 9999;
+pub const COMPETITIVE_SEATS: u8 = 10;
+pub const DEFAULT_PORT: u16 = 34571;
+pub const SIMULATION_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/arena.id"));
+
+impl FromStr for Mode {
+    type Err = anyhow::Error;
+    fn from_str(name: &str) -> Result<Self> {
+        match name.to_ascii_lowercase().as_str() {
+            "br" | "royale" | "battle-royale" => Ok(Self::BattleRoyale),
+            "5v5" | "competitive" => Ok(Self::Competitive),
+            "ctf" | "cft" => Ok(Self::Ctf),
+            "tdm" => Ok(Self::Tdm),
+            "lives" => Ok(Self::Lives),
+            _ => bail!("choose tdm, ctf, competitive, lives or royale"),
+        }
+    }
+}
+
+pub fn map_id(label: &str) -> Result<u8> {
+    if let Ok(id) = label.parse::<u8>() {
+        ensure!(id < MAP_COUNT, "arena map number must be 0..{MAP_COUNT}");
+        return Ok(id);
+    }
+    let id = (0..MAP_COUNT).find(|&id| Map::get(id).name.eq_ignore_ascii_case(label));
+    id.ok_or_else(|| anyhow::anyhow!("unknown arena map {label}"))
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Settings {
+    pub mode: Mode,
+    pub map: u8,
+    pub seats: u8,
+    pub limit: u16,
+    pub seed: u64,
+}
+
+impl Settings {
+    pub fn new(mode: Mode) -> Self {
+        Self {
+            mode,
+            map: mode.default_map(),
+            seats: mode.seats(),
+            limit: 0,
+            seed: 1,
+        }
+    }
+
+    pub fn validate(self) -> Result<()> {
+        ensure!(self.map < MAP_COUNT, "no such arena");
+        ensure!(
+            (2..=MAX_PLAYERS).contains(&(self.seats as usize)),
+            "choose 2 to {MAX_PLAYERS} seats"
+        );
+        ensure!(
+            self.mode != Mode::Competitive || self.seats == COMPETITIVE_SEATS,
+            "competitive play requires 5 per team"
+        );
+        ensure!(self.limit <= MAX_LIMIT, "limit cannot exceed {MAX_LIMIT}");
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pilot {
+    pub id: u8,
+    pub name: String,
+    pub bot: bool,
+}
+
+impl Pilot {
+    pub fn human(id: u8, name: &str) -> Self {
+        let mut clean = String::new();
+        for ch in name.trim().chars().filter(|ch| !ch.is_control()) {
+            if clean.len() + ch.len_utf8() > NAME_LIMIT {
+                break;
+            }
+            clean.push(ch);
+        }
+        if clean.is_empty() {
+            clean = format!("Player {}", usize::from(id) + 1);
+        }
+        Self {
+            id,
+            name: clean,
+            bot: false,
+        }
+    }
+
+    pub fn bot(id: u8) -> Self {
+        const NAMES: [&str; 20] = [
+            "Quilt", "Feather", "Duvet", "Button", "Cotton", "Patch", "Puff", "Velvet", "Zipper",
+            "Thread", "Snooze", "Dream", "Linen", "Tassel", "Nap", "Denim", "Down", "Dot", "Fluff",
+            "Satin",
+        ];
+        let i = usize::from(id);
+        let tag = NAMES[i % NAMES.len()];
+        let name = if i < NAMES.len() {
+            tag.to_owned()
+        } else {
+            format!("{} {}", tag, i / NAMES.len() + 1)
+        };
+        Self {
+            id,
+            name,
+            bot: true,
+        }
+    }
+}
+
+pub struct Arena {
+    pub frame: Frame,
+    rules: Rules,
+    combat: Combat,
+}
+
+impl Arena {
+    pub fn new(settings: Settings) -> Result<Self> {
+        settings.validate()?;
+        let mut frame = Frame {
+            seed: settings.seed,
+            mode: settings.mode,
+            map: settings.map,
+            limit: settings.limit,
+            players: (0..settings.seats)
+                .map(|id| Actor {
+                    id,
+                    name: Pilot::bot(id).name,
+                    connected: true,
+                    visible: true,
+                    bot: true,
+                    ..Actor::default()
+                })
+                .collect(),
+            ..Frame::default()
+        };
+        let mut rules = Rules::default();
+        rules.init(&mut frame);
+        Ok(Self {
+            frame,
+            rules,
+            combat: Combat::default(),
+        })
+    }
+
+    pub fn assign(&mut self, pilot: &Pilot) -> Result<()> {
+        ensure!(
+            !pilot.name.trim().is_empty()
+                && pilot.name.len() <= NAME_LIMIT
+                && !pilot.name.chars().any(char::is_control),
+            "invalid player name"
+        );
+        let Some(actor) = self.frame.players.get_mut(usize::from(pilot.id)) else {
+            bail!("no such seat");
+        };
+        ensure!(actor.connected && !actor.kicked, "seat is unavailable");
+        actor.name.clone_from(&pilot.name);
+        actor.bot = pilot.bot;
+        Ok(())
+    }
+
+    pub fn step(&mut self, commands: &[Command]) {
+        let frame = &mut self.frame;
+        assert_eq!(frame.players.len(), commands.len());
+        frame.tick += 1;
+        frame.events.clear();
+        if frame.phase == Phase::Finished {
+            return;
+        }
+        let was = (frame.map, frame.round);
+        self.rules.before(frame, commands);
+        if was != (frame.map, frame.round) {
+            self.combat = Combat::default();
+        }
+        if frame.phase == Phase::Live {
+            self.combat.step(frame, commands);
+        }
+        self.rules.after(frame);
+    }
+}
