@@ -1,5 +1,5 @@
 use super::{Color, Rect, Scene, Texture, HEIGHT, WIDTH};
-use bulanci_core::arena::{content, interactions::State};
+use bulanci_core::arena::{content, destruction, interactions::State};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
@@ -37,10 +37,10 @@ thread_local! {
 }
 
 impl Scene {
-    pub(super) fn landmarks(&mut self, state: &State) {
+    pub(super) fn landmarks(&mut self, state: &State, damage: &destruction::State) {
         for i in 0..self.scenery.level().interactions.animations.len() {
             let clip = &self.scenery.level().interactions.animations[i];
-            let Some(frame) = clip.sample(self.tick, state, &self.scenery.fractures) else {
+            let Some(frame) = clip.sample(self.tick, state, damage) else {
                 continue;
             };
             let feet = clip.anchor + frame.offset;

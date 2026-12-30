@@ -43,7 +43,8 @@ class Retail(Arena):
         self.sheet = json.loads((MAPS / self.slug / "atlas.json").read_text())
         self.interactions["music"] = music
 
-    def animation(self, name, x, y, z, *, part=None, trigger=None, delay_ms=0, hold=None):
+    def animation(self, name, x, y, z, *, part=None, trigger=None, delay_ms=0, hold=None,
+                  on_break=False, stages=()):
         source = json.loads((MAPS / self.slug / "clips.json").read_text())[name]
         w, h = source["width"], source["height"]
         frames = []
@@ -60,6 +61,10 @@ class Retail(Arena):
             clip["trigger"] = trigger
         if delay_ms:
             clip["delay_ms"] = delay_ms
+        if on_break:
+            clip.update(on_break=True, hold_last=True)
+        if stages:
+            clip["stages"] = stages
         self.interactions.setdefault("animations", []).append(clip)
 
     def sprite(self, name, x, y, rise=0, base=0.5, solids=(), part=None, profile=None, grid=(8, 8),
@@ -240,10 +245,12 @@ def bedtime_story():
                   profile=lambda u, v: 66 * dome(u + v, 0.5, 0.89, rx=0.36), grid=(12, 12))
     rabbit = meadow.part(46, 35, 2, 3, 44, "Canvas", "rabbit", health=34)
     meadow.animation("rabbit", 617, 345, 20, part=rabbit)
+    meadow.animation("rabbit_fall", 617, 345, 20, part=rabbit, on_break=True)
     nest = meadow.breakable("Grass", "nest bush", 73, (161, 341, 288, 404), 69)
     meadow.sprite("nest_bush", 154, 306, 73, part=nest, profile=lambda u, v: 76 * dome(u, v))
     bird = meadow.part(18, 28, 1, 1, 64, "Canvas", "nestling", health=34)
     meadow.animation("bird", 236, 307, 83, part=bird)
+    meadow.animation("bird_fall", 236, 307, 83, part=bird, on_break=True)
     mouse = meadow.part(18, 9, 1, 1, 42, "Stone", "mouse burrow", health=34)
     meadow.interactions["sentries"] = [
         dict(body=mouse, weapon="Pistol", interval=180, windup=26, duration=90, exposure=[26, 64], lanes=[
@@ -251,8 +258,9 @@ def bedtime_story():
             dict(min=[0, 274, 0], max=[508, 355, 30], muzzle=[486, 309, 16], facing=[-1, 0, 0]),
         ])
     ]
-    meadow.animation("mouse_right", 240, 78, 73, part=mouse, trigger=[0, 0])
-    meadow.animation("mouse_left", 240, 73, 73, part=mouse, trigger=[0, 1])
+    for lane, (name, y) in enumerate((("mouse_right", 78), ("mouse_left", 73))):
+        meadow.animation(name, 240, y, 73, part=mouse, trigger=[0, lane])
+        meadow.animation(name + "_fall", 240, y, 73, part=mouse, trigger=[0, lane], on_break=True)
     berry = meadow.breakable("Grass", "berry bush", 53, (70, 150, 151, 187), 57)
     meadow.sprite("berry_bush", 61, 127, 53, part=berry, profile=lambda u, v: 61 * dome(u, v))
     meadow.clusters("chanterelle", "mushroom", "Grass", 32,
@@ -381,16 +389,15 @@ def eight_bit():
                 profile=lambda u, v: 144 * max(0, 1 - max(abs(2 * u - 1), v)), grid=(8, 8))
     column = grid.footprint("Steel", 86, (126, 73, 174, 123))
     grid.sprite("upright", 133, 55, 86, solids=column)
-    for name, tag, x, y, bounds, height, hp in (
-        ("left_wall", "guard wall", 54, 49, (58, 73, 110, 123), 88, 189),
-        ("upper_crate", "upper crate", 506, 256, (522, 262, 598, 305), 47, 84),
-        ("lower_crate", "lower crate", 507, 376, (533, 390, 609, 429), 47, 84),
+    for name, tag, x, y, bounds, height, hp, stages in (
+        ("left_wall", "guard wall", 54, 49, (58, 73, 110, 123), 88, 306, [0, 102, 204]),
+        ("upper_crate", "upper crate", 506, 256, (522, 262, 598, 305), 47, 136, [0, 68]),
+        ("lower_crate", "lower crate", 507, 376, (533, 390, 609, 429), 47, 136, [0, 68]),
     ):
         part = grid.breakable("Glass", tag, height, bounds, hp)
-        grid.sprite(name, x, y, height, part=part,
-                    profile=lambda u, v: min(height, 3 * height * (1 - v)), grid=(3, 3))
+        grid.animation(name + "_fall", x, y, 4, part=part, on_break=True, stages=stages)
     shield = grid.breakable("Glass", "guard screen", 91, (191, 116, 251, 127), 68)
-    grid.sprite("screen", 175, 55, 91, part=shield)
+    grid.animation("screen_fall", 175, 55, 6, part=shield, on_break=True, stages=[0, 34])
     guard = grid.part(15, 7, 1, 2, 45, "Steel", "guard post", health=272)
     grid.sprite("hatch", 199, 77, 0, part=guard)
     grid.interactions["sentries"] = [
@@ -401,6 +408,7 @@ def eight_bit():
     ]
     grid.animation("guard_right", 199, 77, 54, part=guard, trigger=[0, 0])
     grid.animation("guard_down", 199, 77, 54, part=guard, trigger=[0, 1])
+    grid.animation("guard_fall", 175, 22, 8, part=guard, on_break=True)
     for x, y, color in ((4, 18, (91, 233, 255)), (33, 8, (254, 121, 177)),
                         (51, 35, (165, 141, 255)), (13, 30, (165, 202, 255)),
                         (15, 8, (255, 75, 96)), (45, 11, (185, 225, 255))):

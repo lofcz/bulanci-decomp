@@ -2,17 +2,18 @@
   "ground": 65636,
   "clips": {
     "guard_right": [65794],
-    "guard_down": [65797]
+    "guard_down": [65797],
+    "guard_fall": [65800],
+    "screen_fall": [65791],
+    "left_wall_fall": [65790],
+    "upper_crate_fall": [65792],
+    "lower_crate_fall": [65793]
   },
   "sprites": {
     "crate": {"resource": 65631},
     "dome": {"resource": 65637},
     "pyramid": {"resource": 65629},
     "upright": {"resource": 65630},
-    "hatch": {"resource": 65794},
-    "screen": {"resource": 65791},
-    "left_wall": {"resource": 65790},
-    "upper_crate": {"resource": 65792},
-    "lower_crate": {"resource": 65793}
+    "hatch": {"resource": 65794}
   }
 }

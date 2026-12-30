@@ -175,7 +175,9 @@ impl Geometry {
             }
         }
         for animation in &map.interactions.animations {
-            cover(None, animation.part);
+            if !animation.on_break || !animation.stages.is_empty() {
+                cover(None, animation.part);
+            }
         }
         if !map.atlas.is_empty() {
             for cutout in &map.cutouts {

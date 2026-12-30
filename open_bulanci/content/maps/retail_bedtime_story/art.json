@@ -2,10 +2,14 @@
   "ground": 65619,
   "clips": {
     "bird": [65775, 65776, 65777, 65779],
+    "bird_fall": [65778],
     "rabbit": [65759, 65760, 65761, 65763],
+    "rabbit_fall": [65762],
     "butterfly": [65764, 65765, 65766],
     "mouse_left": [65771, 65773, 65772],
-    "mouse_right": [65767, 65769, 65768]
+    "mouse_right": [65767, 65769, 65768],
+    "mouse_left_fall": [65774],
+    "mouse_right_fall": [65770]
   },
   "sprites": {
     "fallen_log": {"resource": 65609},
