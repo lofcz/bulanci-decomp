@@ -17,6 +17,50 @@ pub struct Animation {
     pub part: Option<u16>,
     #[serde(default)]
     pub trigger: Option<[u16; 2]>,
+    #[serde(default)]
+    pub on_break: bool,
+    #[serde(default)]
+    pub hold_last: bool,
+    #[serde(default)]
+    pub stages: Vec<u16>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reaction {
+    pub part: u16,
+    pub trigger: Option<[u16; 2]>,
+    pub start: u32,
+}
+
+pub fn on_break(frame: &mut super::Frame, part: u16) {
+    let map = frame.level();
+    for animation in &map.interactions.animations {
+        if !animation.on_break || animation.part != Some(part) {
+            continue;
+        }
+        if let Some([id, lane]) = animation.trigger {
+            if !frame
+                .interactions
+                .watches
+                .iter()
+                .any(|w| w.index == id && w.lane == lane)
+            {
+                continue;
+            }
+        }
+        let records = &mut frame.interactions.reactions;
+        if let Err(at) = records.binary_search_by_key(&part, |r| r.part) {
+            records.insert(
+                at,
+                Reaction {
+                    part,
+                    trigger: animation.trigger,
+                    start: frame.tick,
+                },
+            );
+        }
+        return;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,22 +77,45 @@ impl Animation {
     }
 
     pub fn sample(&self, tick: u32, state: &State, damage: &destruction::State) -> Option<&Cel> {
-        if self.part.is_some_and(|p| damage.broken(usize::from(p))) {
+        let broken = self.part.is_some_and(|p| damage.broken(usize::from(p)));
+        if !broken && !self.stages.is_empty() {
+            let amount = damage.damage(usize::from(self.part?));
+            let stage = self.stages.partition_point(|&s| s <= amount);
+            return self.frames.get(stage.saturating_sub(1));
+        }
+        if self.on_break != broken {
             return None;
         }
-        let start = match self.trigger {
-            Some([index, lane]) => {
-                state
-                    .watches
-                    .iter()
-                    .find(|w| w.index == index && w.lane == lane)?
-                    .start
+        let start = if self.on_break {
+            let id = self.part?;
+            state
+                .reactions
+                .iter()
+                .find(|r| r.part == id && r.trigger == self.trigger)?
+                .start
+        } else {
+            match self.trigger {
+                Some([index, lane]) => {
+                    state
+                        .watches
+                        .iter()
+                        .find(|w| w.index == index && w.lane == lane)?
+                        .start
+                }
+                None => 0,
             }
-            None => 0,
         };
         let duration = u64::from(self.duration());
-        let elapsed = u64::from(tick.checked_sub(start)?) * 1000 / u64::from(HZ);
-        let local = if self.trigger.is_some() {
+        let staged = self
+            .stages
+            .len()
+            .checked_sub(1)
+            .and_then(|i| self.frames.get(i));
+        let elapsed = u64::from(tick.checked_sub(start)?) * 1000 / u64::from(HZ)
+            + staged.map_or(0, |f| u64::from(f.end_ms));
+        let local = if self.hold_last {
+            elapsed.min(duration.saturating_sub(1))
+        } else if self.trigger.is_some() || self.on_break {
             elapsed
         } else {
             let period = duration + u64::from(self.delay_ms);
@@ -72,6 +139,9 @@ impl Animation {
                 && (1..=4096).contains(&self.height)
                 && (1..=4096).contains(&self.frames.len())
                 && self.duration() <= 600_000
+                && (!self.hold_last || self.on_break)
+                && (!self.on_break || self.part.is_some())
+                && (self.delay_ms == 0 || !self.on_break && self.trigger.is_none())
                 && self.delay_ms <= 600_000,
             "invalid animation {}",
             self.texture
@@ -94,6 +164,19 @@ impl Animation {
             world_pos(self.anchor) && self.part.is_none_or(|i| usize::from(i) < map.parts.len()),
             "invalid animation anchor"
         );
+        if !self.stages.is_empty() {
+            ensure!(
+                self.on_break
+                    && self.trigger.is_none()
+                    && self.stages[0] == 0
+                    && self.stages.len() < self.frames.len()
+                    && self.stages.windows(2).all(|s| s[0] < s[1])
+                    && self.stages.last().is_some_and(|&s| self
+                        .part
+                        .is_some_and(|i| s < map.parts[usize::from(i)].hit_points(map))),
+                "invalid damage track"
+            );
+        }
         let mut previous = 0;
         for frame in &self.frames {
             ensure!(

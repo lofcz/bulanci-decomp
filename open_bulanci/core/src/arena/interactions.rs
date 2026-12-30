@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 mod animation;
 mod sentry;
-pub use animation::{Animation, Cel};
+pub use animation::{on_break, Animation, Cel, Reaction};
 pub use sentry::{can_damage, can_damage_at, Lane, Sentry, Watch};
 
 #[cfg(test)]
@@ -60,11 +60,23 @@ pub struct Pipe {
 pub struct State {
     pub shots: Vec<Delivery>,
     pub watches: Vec<Watch>,
+    pub reactions: Vec<Reaction>,
 }
 
 impl State {
     pub(super) fn valid(&self, map: &Map, roster: usize, tick: u32) -> bool {
         let layout = &map.interactions;
+        if self.reactions.len() > layout.animations.len()
+            || self.reactions.windows(2).any(|w| w[0].part >= w[1].part)
+            || self.reactions.iter().any(|r| {
+                r.start > tick
+                    || !layout.animations.iter().any(|clip| {
+                        clip.on_break && clip.part == Some(r.part) && clip.trigger == r.trigger
+                    })
+            })
+        {
+            return false;
+        }
         if self.shots.iter().any(|shot| {
             usize::from(shot.outlet) >= layout.pipes.len()
                 || (usize::from(shot.owner) >= roster && usize::from(shot.owner) != MAX_PLAYERS)
