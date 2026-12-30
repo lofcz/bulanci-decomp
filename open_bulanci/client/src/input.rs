@@ -59,6 +59,17 @@ pub struct Input {
     touch: touch::TouchPad,
 }
 
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(crate) struct ArenaTouch {
+    pub mx: i8,
+    pub my: i8,
+    pub aim: Option<(f32, f32)>,
+    pub fire: bool,
+    pub cycle: bool,
+    pub dash: bool,
+    pub interact: bool,
+}
+
 impl Input {
     pub fn down(&self, key: KeyCode) -> bool {
         self.held.contains(&key)

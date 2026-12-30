@@ -1,13 +1,16 @@
-use super::{commands::Source, Input};
+use super::{commands::Source, ArenaTouch, Input};
 use crate::gfx::{Canvas, Color, Rect};
 use std::collections::BTreeMap;
 use winit::event::TouchPhase;
 use winit::keyboard::KeyCode;
 
+mod arena;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TouchMode {
     #[default]
     Pointer,
+    Arena,
     Play {
         shared: bool,
     },
@@ -60,11 +63,30 @@ const BORDER: Color = Color::new(232, 234, 239, 104);
 const INK: Color = Color::new(255, 255, 255, 206);
 const PRESSED: Color = Color::new(255, 204, 71, 233);
 
+fn arrow(d: &mut Canvas, x: i32, y: i32, dx: i32, dy: i32, color: Color) {
+    for sign in [-1, 1] {
+        let vx = (-dx + dy * sign) as f32;
+        let vy = (-dy - dx * sign) as f32;
+        let half_pixel = 0.5 * std::f32::consts::FRAC_1_SQRT_2;
+        let cap_x = half_pixel.copysign(vx);
+        let cap_y = half_pixel.copysign(vy);
+        d.line(
+            x as f32 - cap_x,
+            y as f32 - cap_y,
+            vx + 2. * cap_x,
+            vy + 2. * cap_y,
+            4.,
+            color,
+        );
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Contact {
     Move((f32, f32)),
     Fire,
     Cycle,
+    Arena(arena::Finger),
 }
 
 #[derive(Debug, Default)]
@@ -76,6 +98,7 @@ pub(super) struct TouchPad {
     contacts: BTreeMap<u64, Contact>,
     held: [bool; 6],
     completed: [bool; 6],
+    taps: ArenaTouch,
     shortcuts: Vec<(Option<u64>, KeyCode)>,
 }
 
@@ -104,6 +127,7 @@ impl TouchPad {
                 }
                 Contact::Fire => held[4] = true,
                 Contact::Cycle => held[5] = true,
+                Contact::Arena(_) => {}
             }
         }
         held
@@ -113,6 +137,7 @@ impl TouchPad {
         match self.contacts.remove(&id) {
             Some(Contact::Fire) if completed => self.completed[4] = true,
             Some(Contact::Cycle) if completed => self.completed[5] = true,
+            Some(Contact::Arena(finger)) if completed => finger.complete(&mut self.taps),
             _ => {}
         }
         self.shortcuts.retain_mut(|(owner, _)| {
@@ -133,6 +158,14 @@ impl TouchPad {
     }
 
     pub(super) fn reset(&mut self) {
+        self.taps = ArenaTouch::default();
+        if self.mode == TouchMode::Arena {
+            for contact in self.contacts.values_mut() {
+                if let Contact::Arena(finger) = contact {
+                    finger.sampled();
+                }
+            }
+        }
         self.shortcuts.clear();
     }
 
@@ -231,6 +264,9 @@ impl Input {
         self.touch.cancel();
         self.changes.clear();
         self.touch.mode = mode;
+        if mode == TouchMode::Arena && cfg!(target_os = "android") {
+            self.touch.visible = true;
+        }
     }
 
     pub(crate) fn touch_button(&self, index: usize) -> bool {
@@ -248,7 +284,10 @@ impl Input {
     ) {
         if changed || matches!(phase, TouchPhase::Moved | TouchPhase::Cancelled) {
             self.touch(id, phase, location, viewport);
-        } else if matches!(self.touch.contacts.get(&id), Some(Contact::Move(_))) {
+        } else if matches!(
+            self.touch.contacts.get(&id),
+            Some(Contact::Move(_) | Contact::Arena(_))
+        ) {
             self.touch(id, TouchPhase::Moved, location, viewport);
         }
     }
@@ -281,6 +320,10 @@ impl Input {
         }
         let point = viewport.logical(location.0, location.1);
         let replay = matches!(self.touch.mode, TouchMode::Replay { .. });
+        let arena = self.touch.mode == TouchMode::Arena;
+        if arena && phase == Started && self.touch.start_arena(id, point) {
+            return;
+        }
         if replay && phase == Started {
             if let Some(key) = self.touch.start(id, point) {
                 self.touch.shortcuts.push((Some(id), key));
@@ -288,7 +331,7 @@ impl Input {
             }
         }
         if self.touch.mode == TouchMode::Pointer
-            || (replay && (phase == Started || self.touch.primary == Some(id)))
+            || ((replay || arena) && (phase == Started || self.touch.primary == Some(id)))
         {
             if phase == Started && self.touch.primary.is_none() {
                 self.touch.primary = Some(id);
@@ -320,6 +363,12 @@ impl Input {
                 }
             }
             Moved | Ended => {
+                if let Some(Contact::Arena(finger)) = self.touch.contacts.get_mut(&id) {
+                    finger.drag(point);
+                    if phase == Ended {
+                        self.wheel += finger.zoom();
+                    }
+                }
                 if let Some(Contact::Move(pos)) = self.touch.contacts.get_mut(&id) {
                     *pos = point;
                     self.refresh_touch(false);
@@ -350,29 +399,16 @@ impl Input {
         if !self.touch.visible || self.touch.mode == TouchMode::Pointer {
             return;
         }
+        if self.touch.mode == TouchMode::Arena {
+            self.touch.draw_arena(canvas);
+            return;
+        }
         let pause = |d: &mut Canvas, button: Button| {
             d.draw_rectangle(button.x - 8, button.y - 10, 5, 20, INK);
             d.draw_rectangle(button.x + 3, button.y - 10, 5, 20, INK);
         };
         MENU.draw(canvas, false);
         pause(canvas, MENU);
-        let arrow = |d: &mut Canvas, x: i32, y: i32, dx: i32, dy: i32, color| {
-            for sign in [-1, 1] {
-                let vx = (-dx + dy * sign) as f32;
-                let vy = (-dy - dx * sign) as f32;
-                let half_pixel = 0.5 * std::f32::consts::FRAC_1_SQRT_2;
-                let cap_x = half_pixel.copysign(vx);
-                let cap_y = half_pixel.copysign(vy);
-                d.line(
-                    x as f32 - cap_x,
-                    y as f32 - cap_y,
-                    vx + 2. * cap_x,
-                    vy + 2. * cap_y,
-                    4.,
-                    color,
-                );
-            }
-        };
         if let TouchMode::Replay { paused, finished } = self.touch.mode {
             for button in [SLOWER, BACK, PLAY, FORWARD, FASTER] {
                 button.draw(canvas, false);

@@ -1,0 +1,239 @@
+use super::*;
+use crate::gfx::Rect;
+use winit::dpi::PhysicalPosition;
+use winit::event::{DeviceId, Touch, TouchPhase::*, WindowEvent};
+
+fn arena() -> Input {
+    let mut input = Input::default();
+    input.set_touch_mode(TouchMode::Arena);
+    input
+}
+
+fn center(button: Button) -> (f32, f32) {
+    (button.x as f32, button.y as f32)
+}
+
+#[test]
+fn web_contacts_move_diagonally_and_aim_continuously_in_a_letterboxed_canvas() {
+    let viewport = Rect::viewport(2048, 1200);
+    let mut input = arena();
+    let send = |input: &mut Input, id, phase, x, y| {
+        input.handle(
+            &WindowEvent::Touch(Touch {
+                device_id: DeviceId::dummy(),
+                phase,
+                location: PhysicalPosition::new(224. + 2. * x, 2. * y),
+                force: None,
+                id,
+            }),
+            viewport,
+        );
+    };
+    send(&mut input, 11, Started, 89., 401.);
+    send(&mut input, 21, Started, 711., 398.);
+    assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
+    send(&mut input, 11, Moved, 129., 361.);
+    send(&mut input, 21, Moved, 741., 438.);
+    let movement = input.arena_touch().unwrap();
+    assert_eq!((movement.mx, movement.my), (1, -1));
+    assert_eq!(movement.aim, Some((0.6, 0.8)));
+    assert!(movement.fire && !input.left_down && input.changes.is_empty());
+    input.reset();
+    send(&mut input, 11, Moved, 400., 402.);
+    send(&mut input, 21, Moved, 300., 398.);
+    let movement = input.arena_touch().unwrap();
+    assert_eq!((movement.mx, movement.my), (1, 0));
+    assert_eq!(movement.aim, Some((-1., 0.)));
+    send(&mut input, 21, Ended, 300., 398.);
+    assert_eq!(
+        input.arena_touch(),
+        Some(ArenaTouch {
+            mx: 1,
+            ..ArenaTouch::default()
+        })
+    );
+    send(&mut input, 11, Cancelled, 400., 402.);
+    assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
+    assert!(!input.left_pressed && !input.left_released);
+}
+
+#[test]
+fn android_pointer_transitions_keep_the_other_thumb_in_control() {
+    let viewport = Rect::viewport(800, 600);
+    let mut input = arena();
+    input.touch_pointer(4, Started, true, (89., 350.), viewport);
+    input.touch_pointer(4, Started, false, (137., 401.), viewport);
+    input.touch_pointer(7, Started, true, (711., 344.), viewport);
+    assert_eq!(
+        input.arena_touch(),
+        Some(ArenaTouch {
+            mx: 1,
+            aim: Some((0., -1.)),
+            fire: true,
+            ..ArenaTouch::default()
+        })
+    );
+    input.reset();
+    input.touch_pointer(4, Ended, true, (137., 401.), viewport);
+    input.touch_pointer(7, Ended, false, (761., 398.), viewport);
+    assert_eq!(
+        input.arena_touch(),
+        Some(ArenaTouch {
+            aim: Some((1., 0.)),
+            fire: true,
+            ..ArenaTouch::default()
+        })
+    );
+    input.touch_pointer(7, Cancelled, false, center(AIM), viewport);
+    assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
+}
+
+#[test]
+fn a_short_press_survives_to_the_next_sample_and_hold_actions_remain_down() {
+    let viewport = Rect::viewport(800, 600);
+    let mut input = arena();
+    input.touch(5, Started, center(AIM), viewport);
+    input.touch(5, Ended, (771., 398.), viewport);
+    for (i, button) in [DASH, SWITCH, USE].into_iter().enumerate() {
+        input.touch(i as u64, Started, center(button), viewport);
+    }
+    let before = input.arena_touch().unwrap();
+    assert!(before.interact && before.fire && before.cycle && before.dash);
+    assert_eq!(before.aim, Some((1., 0.)));
+    input.reset();
+    assert_eq!(
+        input.arena_touch(),
+        Some(ArenaTouch {
+            interact: true,
+            ..ArenaTouch::default()
+        })
+    );
+    for (i, button) in [DASH, SWITCH, USE].into_iter().enumerate() {
+        input.touch(i as u64, Ended, center(button), viewport);
+    }
+    assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
+    input.touch(9, Started, center(DASH), viewport);
+    input.touch(9, Cancelled, center(DASH), viewport);
+    assert!(!input.arena_touch().unwrap().dash);
+    input.touch(9, Started, center(DASH), viewport);
+    input.touch(9, Ended, center(DASH), viewport);
+    assert!(input.arena_touch().unwrap().dash);
+    input.reset();
+    assert!(!input.arena_touch().unwrap().dash);
+}
+
+#[test]
+fn hud_taps_and_zoom_leave_the_control_fingers_alone() {
+    let viewport = Rect::viewport(800, 600);
+    let mut input = arena();
+    input.touch(1, Started, (50., 401.), viewport);
+    input.touch(7, Started, (400., 68.), viewport);
+    input.touch(8, Started, (700., 540.), viewport);
+    input.touch(8, Ended, (700., 540.), viewport);
+    input.touch(2, Started, center(ZOOM_IN), viewport);
+    input.touch(2, Ended, center(ZOOM_IN), viewport);
+    input.touch(3, Started, center(ZOOM_OUT), viewport);
+    input.touch(3, Cancelled, center(ZOOM_OUT), viewport);
+    assert_eq!(input.wheel, 1.);
+    assert!(input.left_pressed && input.left_down);
+    assert_eq!(input.mouse, (400., 68.));
+    assert_eq!(input.arena_touch().unwrap().mx, -1);
+    input.reset();
+    input.touch(3, Started, center(ZOOM_OUT), viewport);
+    input.touch(3, Ended, center(ZOOM_OUT), viewport);
+    assert_eq!(input.wheel, -1.);
+    input.touch(7, Ended, (400., 68.), viewport);
+    assert!(input.left_released && !input.left_down);
+    input.touch(1, Started, center(PAUSE), viewport);
+    assert!(input.just_pressed(KeyCode::Escape));
+    assert_eq!(input.arena_touch().unwrap().mx, 0);
+    input.touch(1, Cancelled, center(PAUSE), viewport);
+    assert!(!input.just_pressed(KeyCode::Escape));
+}
+
+#[test]
+fn changing_viewport_mode_or_focus_aborts_stale_actions() {
+    let mut input = arena();
+    let original = Rect::viewport(800, 600);
+    input.touch(5, Started, (145., 401.), original);
+    input.touch(7, Started, (711., 445.), original);
+    input.touch(9, Started, center(SWITCH), original);
+    input.touch(9, Ended, center(SWITCH), original);
+    input.remap(Rect::viewport(640, 800));
+    assert_eq!(
+        input.arena_touch(),
+        Some(ArenaTouch {
+            cycle: true,
+            ..ArenaTouch::default()
+        })
+    );
+    input.touch(7, Ended, (711., 445.), original);
+    input.touch(5, Started, (142., 401.), original);
+    input.handle(&WindowEvent::Focused(false), original);
+    assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
+    input.handle(&WindowEvent::Focused(true), original);
+    input.touch(2, Started, center(USE), original);
+    input.set_touch_mode(TouchMode::Play { shared: false });
+    assert_eq!(input.arena_touch(), None);
+    input.touch(2, Ended, center(USE), original);
+    assert!(input.changes.is_empty());
+    assert!(!input.touch.held.contains(&true));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires an offscreen GPU"]
+fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> anyhow::Result<()> {
+    use crate::competition::world::{Camera, Scene};
+    use crate::gpu::{ColorDepth, Renderer};
+    use bulanci_core::arena::Frame;
+    let mut input = arena();
+    let viewport = Rect::viewport(800, 600);
+    for (id, point) in [(1, (129., 361.)), (2, (741., 438.)), (3, center(DASH))] {
+        input.touch(id, Started, point, viewport);
+    }
+    input.reset();
+    for depth in [ColorDepth::TrueColor, ColorDepth::Rgb565] {
+        let frame = Frame::default();
+        let mut renderer = futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+        let mut canvas = Canvas::new();
+        canvas.world = Some(Scene::new(
+            Camera {
+                center: [1024., 768., 96.],
+                ..Camera::default()
+            },
+            &frame,
+        ));
+        renderer.draw(&canvas)?;
+        let base = renderer.capture()?;
+        input.draw_touch(&mut canvas);
+        renderer.draw(&canvas)?;
+        let shown = renderer.capture()?;
+        let controls = [PAUSE, MOVE, AIM, SWITCH, USE, DASH, ZOOM_IN, ZOOM_OUT];
+        let mut changed = [0; 8];
+        for (x, y, pixel) in shown.enumerate_pixels() {
+            if *pixel == base[(x, y)] {
+                continue;
+            }
+            let point = (x as f32, y as f32);
+            let owner = controls
+                .iter()
+                .position(|button| button.hit(point))
+                .unwrap_or_else(|| panic!("touch controls outside the reserved area at {x},{y}"));
+            changed[owner] += 1;
+        }
+        assert!(changed.iter().all(|&count| count > 900));
+        for (x, y) in [(121, 369), (741, 438), (590, 396 + 66)] {
+            let [r, g, b, _] = shown[(x, y)].0;
+            assert!(
+                r > 175 && g > 125 && b < 120,
+                "missing held accent at {x},{y} got {r},{g},{b}"
+            );
+        }
+        if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
+            std::fs::create_dir_all(&dir)?;
+            shown.save(std::path::Path::new(&dir).join(format!("arena-controls-{depth:?}.png")))?;
+        }
+    }
+    Ok(())
+}
