@@ -22,6 +22,7 @@ fn main() -> io::Result<()> {
     let mut mode = None;
     let mut weapons = None;
     let mut countdown = true;
+    let mut input_delay = None;
     let mut seed = 1;
     let mut limit = None;
     let mut registration: Option<SocketAddr> = None;
@@ -57,6 +58,7 @@ fn main() -> io::Result<()> {
                 })
             }
             "--no-countdown" => countdown = false,
+            "--input-delay" => input_delay = Some(value()?.parse().map_err(invalid)?),
             "--seed" => seed = value()?.parse().map_err(invalid)?,
             "--limit" => limit = Some(value()?.parse().map_err(invalid)?),
             "--rendezvous" => registration = Some(value()?.parse().map_err(invalid)?),
@@ -65,7 +67,7 @@ fn main() -> io::Result<()> {
                 println!("bulanci_server [--bind IP:PORT] [--ws IP:PORT | --no-ws]
   Dedicated match  [--name NAME] [--players 2..4] [--map KEY | --level FILE.eap]
                    [--seed N] [--mode score|time|deaths] [--limit N]
-                   [--weapons basic|all] [--no-countdown]
+                   [--weapons basic|all] [--no-countdown] [--input-delay TICKS]
                    [--rendezvous IP:PORT --room CODE]
   Rendezvous       --broker [--relay-only]
   Defaults         UDP {DEFAULT_PORT} for matches, UDP {BROKER_PORT} for rendezvous, TCP on UDP port + 1 for WebSockets");
@@ -104,6 +106,7 @@ fn main() -> io::Result<()> {
         config.capacity = players;
         config.seed = seed;
         config.countdown = countdown;
+        config.input_delay = input_delay.unwrap_or(config.input_delay);
         config.rules.mode = mode.unwrap_or(config.rules.mode);
         config.rules.weapon_mode = weapons.unwrap_or(config.rules.weapon_mode);
         if let Some(value) = limit {

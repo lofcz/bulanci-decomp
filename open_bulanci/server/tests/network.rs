@@ -279,6 +279,7 @@ struct PacketProxy {
     service: SocketAddr,
     other: Option<SocketAddr>,
     blocked: UdpSocket,
+    delayed: Vec<(Instant, SocketAddr, Packet)>,
 }
 
 impl PacketProxy {
@@ -290,6 +291,7 @@ impl PacketProxy {
             service,
             other: None,
             blocked: UdpSocket::bind(local()).unwrap(),
+            delayed: Vec::new(),
         }
     }
 
@@ -308,7 +310,12 @@ impl PacketProxy {
     }
 
     fn forward(&mut self, mut deliver: impl FnMut(&mut Packet) -> bool) {
+        self.schedule(|packet| deliver(packet).then_some(Duration::ZERO));
+    }
+
+    fn schedule(&mut self, mut delay: impl FnMut(&mut Packet) -> Option<Duration>) {
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let now = Instant::now();
         while let Some((n, from)) = receive(&self.socket, &mut bytes).unwrap() {
             let mut packet = Packet::decode(&bytes[..n]).unwrap();
             let to = if from == self.service {
@@ -317,10 +324,17 @@ impl PacketProxy {
                 self.other = Some(from);
                 self.service
             };
-            if deliver(&mut packet) {
-                send(&self.socket, to, &packet).unwrap();
+            if let Some(duration) = delay(&mut packet) {
+                self.delayed.push((now + duration, to, packet));
             }
         }
+        self.delayed.retain(|(ready, to, packet)| {
+            if *ready > now {
+                return true;
+            }
+            send(&self.socket, *to, packet).unwrap();
+            false
+        });
     }
 }
 
@@ -450,10 +464,28 @@ fn lobby_releases_seats_and_rejects_overbooking() {
 
 #[test]
 fn websocket_and_native_udp_share_authority_without_cross_slot_inputs() {
+    crossplay(false);
+}
+
+#[test]
+fn websocket_clients_use_broker_relay_and_release_seats_on_close() {
+    crossplay(true);
+}
+
+fn crossplay(relayed: bool) {
     use tungstenite::{client, Message as WsMessage};
     let mut server = GameHost::bind(local(), "Crossplay", MatchConfig::default()).unwrap();
     let udp = server.local_addr().unwrap();
-    let mut gateway = WebSocketGateway::bind(local(), udp).unwrap();
+    let mut broker = Broker::bind(local()).unwrap();
+    let target = if relayed {
+        let endpoint = broker.local_addr().unwrap();
+        server.register(endpoint, "crossplay").unwrap();
+        broker.poll().unwrap();
+        endpoint
+    } else {
+        udp
+    };
+    let mut gateway = WebSocketGateway::bind(local(), target).unwrap();
     let addr = gateway.local_addr().unwrap();
     let mut native = Player::new(NetworkClient::join(udp, "Native").unwrap());
     wait(|| {
@@ -466,21 +498,51 @@ fn websocket_and_native_udp_share_authority_without_cross_slot_inputs() {
         tcp.set_nodelay(true).unwrap();
         tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let (mut socket, _) = client(format!("ws://{addr}"), tcp).unwrap();
-        let ticket = random_token().unwrap();
-        let packet =
-            |message| WsMessage::Binary(Packet::Direct { ticket, message }.encode().unwrap());
+        let ticket = if relayed {
+            let key = random_token().unwrap();
+            let find = Packet::Find {
+                room: "crossplay".into(),
+                key,
+                relay_only: false,
+            };
+            socket
+                .send(WsMessage::Binary(find.encode().unwrap()))
+                .unwrap();
+            let WsMessage::Binary(bytes) = socket.read().unwrap() else {
+                panic!("missing offer")
+            };
+            let Some(Packet::Offer {
+                key: received,
+                ticket,
+                peer,
+            }) = Packet::decode(&bytes)
+            else {
+                panic!("invalid offer")
+            };
+            assert_eq!(received, key);
+            assert!(peer.is_none());
+            ticket
+        } else {
+            random_token().unwrap()
+        };
+        let packet = |message| {
+            let envelope = if relayed {
+                Packet::Relay { ticket, message }
+            } else {
+                Packet::Direct { ticket, message }
+            };
+            WsMessage::Binary(envelope.encode().unwrap())
+        };
         socket.send(packet(Message::Join)).unwrap();
         let mut sent = false;
         loop {
             let WsMessage::Binary(bytes) = socket.read().unwrap() else {
                 continue;
             };
-            let Some(Packet::Direct {
-                ticket: received,
-                message,
-            }) = Packet::decode(&bytes)
-            else {
-                continue;
+            let (received, message) = match Packet::decode(&bytes) {
+                Some(Packet::Direct { ticket, message }) if !relayed => (ticket, message),
+                Some(Packet::Relay { ticket, message }) if relayed => (ticket, message),
+                _ => continue,
             };
             assert_eq!(ticket, received);
             match message {
@@ -515,6 +577,7 @@ fn websocket_and_native_udp_share_authority_without_cross_slot_inputs() {
     });
     wait(|| {
         gateway.poll().unwrap();
+        broker.poll().unwrap();
         server.poll().unwrap();
         native.poll();
         worker.is_finished() && native.tick() >= 10
@@ -523,6 +586,42 @@ fn websocket_and_native_udp_share_authority_without_cross_slot_inputs() {
     assert_eq!(frame, native.frames[9]);
     assert_eq!(frame.inputs[0].inputs, FrameInputs::default());
     assert_eq!(frame.inputs[1], input(1, 10));
+    wait(|| {
+        gateway.poll().unwrap();
+        broker.poll().unwrap();
+        server.poll().unwrap();
+        native.poll();
+        native.phase() == Phase::Ended
+    });
+    assert!(native
+        .frames
+        .last()
+        .unwrap()
+        .commands
+        .contains(&Command::Leave(1)));
+    assert_eq!(broker.relayed_packets() > 0, relayed);
+    native.client.disconnect();
+    wait(|| {
+        broker.poll().unwrap();
+        server.poll().unwrap();
+        server.authority().is_none() && server.roster().is_empty()
+    });
+    let mut again = Player::new(NetworkClient::join(udp, "Native").unwrap());
+    let mut peer = Player::new(if relayed {
+        NetworkClient::rendezvous(target, "crossplay", &[LocalPlayer::new("Browser")], true)
+            .unwrap()
+    } else {
+        NetworkClient::join(udp, "Browser").unwrap()
+    });
+    wait(|| {
+        broker.poll().unwrap();
+        server.poll().unwrap();
+        again.poll();
+        peer.poll();
+        again.tick().min(peer.tick()) > 0
+    });
+    assert_eq!(again.initial, peer.initial);
+    assert_eq!(again.initial.unwrap().tick, 0);
 }
 
 #[test]
@@ -795,4 +894,86 @@ fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
     assert_eq!(state.players[0].score, 1);
     assert_eq!(state.players[0].kills, 1);
     assert_eq!(state.players[1].deaths, 1);
+}
+
+#[test]
+fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_relay_only(true);
+    let addr = broker.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(addr);
+    let config = MatchConfig::default();
+    let mut owner =
+        Player::new(NetworkClient::broker_host(addr, "delay", "Host", config.clone()).unwrap());
+    broker.poll().unwrap();
+    let mut guest =
+        Player::new(NetworkClient::broker_join(proxy.addr(), "delay", "Guest").unwrap());
+    let mut taps = Vec::new();
+    let mut last_input = 0;
+    let mut elapsed_ticks = 0;
+    let mut slowest = 0;
+    let mut max_jitter = 0;
+    let mut max_delay = 0;
+    let mut next = None;
+    let start = Instant::now();
+    wait(|| {
+        let ms = start.elapsed().as_millis();
+        let delay = match ms {
+            0..=1150 => 130,
+            1151..=1950 if ms % 280 < 140 => 8,
+            1151..=1950 => 123,
+            _ => 1,
+        };
+        proxy.schedule(|_| Some(Duration::from_millis(delay)));
+        broker.poll().unwrap();
+        owner.poll();
+        guest.poll();
+        if guest.tick() == 0 {
+            return false;
+        }
+        let latency = guest.client.stats().unwrap();
+        assert_eq!(latency.route, Route::Relay);
+        slowest = slowest.max(latency.rtt_ms);
+        max_jitter = max_jitter.max(latency.jitter_ms);
+        max_delay = max_delay.max(latency.input_delay);
+        let now = Instant::now();
+        let deadline = next.get_or_insert(now);
+        if now >= *deadline && elapsed_ticks < 216 {
+            let prediction = guest.predictor.as_mut().unwrap();
+            let tick = guest
+                .client
+                .next_input_tick(prediction.tick(), config.input_delay);
+            assert!(tick > last_input);
+            last_input = tick;
+            let shoot = elapsed_ticks % 13 == 0;
+            if shoot {
+                taps.push(tick);
+            }
+            let frame = InputFrame {
+                tick,
+                player: 1,
+                inputs: FrameInputs {
+                    shoot,
+                    ..Default::default()
+                },
+            };
+            guest.client.submit(frame.clone()).unwrap();
+            prediction.predict(frame).unwrap();
+            prediction.advance().unwrap();
+            *deadline += config.tick_duration_after(elapsed_ticks);
+            elapsed_ticks += 1;
+        }
+        elapsed_ticks == 216 && guest.tick().min(owner.tick()) >= last_input
+    });
+    let count = last_input as usize;
+    assert!(slowest >= 240 && max_jitter > 0);
+    assert!(max_delay > 12);
+    assert!(guest.client.stats().unwrap().input_delay < max_delay);
+    assert_eq!(owner.frames[..count], guest.frames[..count]);
+    let executed: Vec<_> = owner.frames[..count]
+        .iter()
+        .filter(|f| f.inputs[1].inputs.shoot)
+        .map(|f| f.tick)
+        .collect();
+    assert_eq!(executed, taps);
 }

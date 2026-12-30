@@ -1,15 +1,16 @@
 use std::{
+    cell::RefCell,
     collections::VecDeque,
     io,
     net::{Ipv4Addr, SocketAddr},
+    rc::Rc,
 };
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
+use web_sys::{BinaryType, MessageEvent, WebSocket};
 
 fn invalid(reason: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, reason)
 }
-use std::{cell::RefCell, rc::Rc};
-use wasm_bindgen::{closure::Closure, JsCast, JsValue};
-use web_sys::{BinaryType, MessageEvent, WebSocket};
 
 fn js_error(error: JsValue) -> io::Error {
     io::Error::other(error.as_string().unwrap_or_else(|| format!("{error:?}")))

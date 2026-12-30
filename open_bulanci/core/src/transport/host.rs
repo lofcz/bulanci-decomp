@@ -440,6 +440,7 @@ impl GameHost {
     fn client_message(&mut self, index: usize, message: Message, now: Instant) -> io::Result<()> {
         match message {
             Message::Leave => return self.drop_client(index, now),
+            Message::Ping(id) => self.clients[index].send(&self.socket, now, Message::Pong(id))?,
             Message::ChunkAck { id, index: chunk } => {
                 let transfer = &mut self.clients[index].transfer;
                 if let Some(state) = transfer.as_mut().filter(|s| s.id == id) {
@@ -567,6 +568,10 @@ impl GameHost {
                 let (to, packet) = pending
                     .link
                     .packet(now, Message::Challenge(pending.challenge));
+                send(&self.socket, to, &packet)?;
+            }
+            Message::Ping(id) => {
+                let (to, packet) = pending.link.packet(now, Message::Pong(id));
                 send(&self.socket, to, &packet)?;
             }
             Message::Accept {

@@ -1,6 +1,8 @@
+use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::{
-    AuthoritativeFrame, InputFrame, MatchConfig, Snapshot, HISTORY_TICKS,
+    AuthoritativeFrame, InputFrame, MatchConfig, Snapshot, HISTORY_TICKS, MAX_INPUT_LEAD,
+    MAX_PREDICTION,
 };
 use bulanci_core::transport::{
     invalid, valid_room, valid_text, validate_players, Link, Message, Packet, Token, CHAT_QUEUE,
@@ -12,7 +14,9 @@ use bulanci_core::transport::{random_token, receive, send, GameHost};
 pub use bulanci_core::transport::{LocalPlayer, Route, AUTO_COLOR, BROKER_PORT, DEFAULT_PORT};
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+#[cfg(not(target_arch = "wasm32"))]
+use std::net::{IpAddr, UdpSocket};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -60,6 +64,65 @@ pub struct LanGame {
     pub roster: Vec<LocalPlayer>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct NetworkStats {
+    pub route: Route,
+    pub rtt_ms: u32,
+    pub jitter_ms: u32,
+    pub input_delay: u8,
+}
+
+#[derive(Default)]
+struct Latency {
+    sequence: u32,
+    next_ping: Option<Instant>,
+    pending: VecDeque<(u32, Instant)>,
+    samples: VecDeque<u32>,
+    jitter_ms: u32,
+}
+
+impl Latency {
+    fn ping(&mut self, now: Instant) -> Option<Message> {
+        if self.next_ping.is_some_and(|deadline| now < deadline) {
+            return None;
+        }
+        self.next_ping = Some(now + Duration::from_millis(250));
+        self.sequence = self.sequence.wrapping_add(1);
+        self.pending.push_back((self.sequence, now));
+        if self.pending.len() > 16 {
+            self.pending.pop_front();
+        }
+        Some(Message::Ping(self.sequence))
+    }
+
+    fn pong(&mut self, id: u32, now: Instant) {
+        let Some(index) = self.pending.iter().position(|(seq, _)| *seq == id) else {
+            return;
+        };
+        let (_, sent) = self.pending.remove(index).unwrap();
+        let ms = now.duration_since(sent).as_millis().min(4000) as u32;
+        if let Some(&last) = self.samples.back() {
+            self.jitter_ms = (self.jitter_ms * 3 + last.abs_diff(ms) + 1) / 4;
+        }
+        self.samples.push_back(ms);
+        if self.samples.len() > 8 {
+            self.samples.pop_front();
+        }
+    }
+
+    fn delay(&self, minimum: u8) -> u64 {
+        let worst = self.samples.iter().copied().max().unwrap_or_default();
+        let ticks = (u64::from(worst + self.jitter_ms) * TICK_RATE).div_ceil(1000);
+        (ticks + 1)
+            .max(u64::from(minimum))
+            .min(MAX_INPUT_LEAD - MAX_PREDICTION)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub struct LanBrowser;
+
+#[cfg(not(target_arch = "wasm32"))]
 pub struct LanBrowser {
     socket: UdpSocket,
     destinations: Vec<SocketAddr>,
@@ -76,6 +139,15 @@ impl LanBrowser {
         ])
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn with_destinations(_: Vec<SocketAddr>) -> io::Result<Self> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Use a WebSocket server address in the browser",
+        ))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn with_destinations(destinations: Vec<SocketAddr>) -> io::Result<Self> {
         let first = *destinations
             .first()
@@ -230,6 +302,8 @@ pub struct NetworkClient {
     frames: BTreeMap<u64, AuthoritativeFrame>,
     inputs: VecDeque<InputFrame>,
     retry_inputs: Instant,
+    last_input_tick: u64,
+    latency: Latency,
     chat_sequence: u32,
     pending_chat: VecDeque<(u32, String)>,
     retry_chat: Instant,
@@ -268,6 +342,8 @@ impl NetworkClient {
             frames: BTreeMap::new(),
             inputs: VecDeque::new(),
             retry_inputs: now,
+            last_input_tick: 0,
+            latency: Latency::default(),
             chat_sequence: 0,
             pending_chat: VecDeque::new(),
             retry_chat: now,
@@ -282,15 +358,7 @@ impl NetworkClient {
     }
 
     pub fn join_local(server: SocketAddr, locals: &[LocalPlayer]) -> io::Result<Self> {
-        let mut client = Self::new(connect_socket(server)?, locals)?;
-        client.link = Some(Link::new(
-            random_token()?,
-            Some(server),
-            None,
-            Instant::now(),
-        ));
-        client.drive(Instant::now())?;
-        Ok(client)
+        Self::connect(connect_socket(server)?, server, locals, None, false)
     }
 
     pub fn host(bind: SocketAddr, name: &str, config: MatchConfig) -> io::Result<Self> {
@@ -409,18 +477,39 @@ impl NetworkClient {
         locals: &[LocalPlayer],
         relay_only: bool,
     ) -> io::Result<Self> {
-        if !valid_room(room) {
-            return Err(invalid("room codes use 1–32 letters, digits, - or _"));
-        }
-        let mut client = Self::new(connect_socket(broker)?, locals)?;
-        client.rendezvous = Some(Rendezvous {
-            addr: broker,
-            room: room.into(),
-            key: random_token()?,
-            refresh: Instant::now(),
+        Self::connect(
+            connect_socket(broker)?,
+            broker,
+            locals,
+            Some(room),
             relay_only,
-        });
-        client.drive(Instant::now())?;
+        )
+    }
+
+    fn connect(
+        socket: Socket,
+        server: SocketAddr,
+        locals: &[LocalPlayer],
+        room: Option<&str>,
+        relay_only: bool,
+    ) -> io::Result<Self> {
+        let mut client = Self::new(socket, locals)?;
+        let now = Instant::now();
+        if let Some(room) = room {
+            if !valid_room(room) {
+                return Err(invalid("room codes use 1–32 letters, digits, - or _"));
+            }
+            client.rendezvous = Some(Rendezvous {
+                addr: server,
+                room: room.into(),
+                key: random_token()?,
+                refresh: now,
+                relay_only,
+            });
+        } else {
+            client.link = Some(Link::new(random_token()?, Some(server), None, now));
+        }
+        client.drive(now)?;
         Ok(client)
     }
 
@@ -481,6 +570,26 @@ impl NetworkClient {
         self.link.as_ref().map(|link| link.route(Instant::now()))
     }
 
+    pub fn stats(&self) -> Option<NetworkStats> {
+        let config = self.config.as_ref()?;
+        Some(NetworkStats {
+            route: self.route()?,
+            rtt_ms: self.latency.samples.back().copied().unwrap_or_default(),
+            jitter_ms: self.latency.jitter_ms,
+            input_delay: self.latency.delay(config.input_delay) as u8,
+        })
+    }
+
+    pub fn next_input_tick(&self, predicted_tick: u64, configured_delay: u8) -> u64 {
+        predicted_tick
+            .saturating_add(u64::from(configured_delay.max(1)))
+            .max(
+                self.through
+                    .saturating_add(self.latency.delay(configured_delay)),
+            )
+            .max(self.last_input_tick.saturating_add(1))
+    }
+
     fn send(&self, message: Message) -> io::Result<()> {
         let link = self
             .link
@@ -498,8 +607,18 @@ impl NetworkClient {
         if input.tick <= self.through {
             return Ok(());
         }
-        self.inputs
-            .retain(|old| old.tick != input.tick || old.player != input.player);
+        if let Some(previous) = self
+            .inputs
+            .iter()
+            .find(|old| old.tick == input.tick && old.player == input.player)
+        {
+            return if *previous == input {
+                Ok(())
+            } else {
+                Err(invalid("input already submitted for this tick"))
+            };
+        }
+        self.last_input_tick = self.last_input_tick.max(input.tick);
         self.inputs.push_back(input);
         while self.inputs.len() > MAX_INPUTS {
             self.inputs.pop_front();
@@ -619,6 +738,9 @@ impl NetworkClient {
                     through: self.through,
                 })?;
             }
+        }
+        if let Some(ping) = self.latency.ping(now) {
+            self.send(ping)?;
         }
         self.flush_chat(now)?;
         if !self.inputs.is_empty() && now >= self.retry_inputs {
@@ -773,6 +895,7 @@ impl NetworkClient {
         events: &mut Vec<NetworkEvent>,
     ) -> io::Result<()> {
         match message {
+            Message::Pong(id) => self.latency.pong(id, now),
             Message::Challenge(challenge) if self.slots.is_empty() => {
                 self.send(Message::Accept {
                     challenge,
@@ -968,17 +1091,21 @@ mod browser;
 #[cfg(target_arch = "wasm32")]
 impl NetworkClient {
     pub fn join_websocket(url: &str, name: &str) -> io::Result<Self> {
-        let server = SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT));
-        let mut client = Self::new(
-            Socket::new(server, Some(url), DATAGRAM_LIMIT)?,
-            &[LocalPlayer::new(name)],
-        )?;
-        client.link = Some(Link::new(
-            random_token()?,
-            Some(server),
-            None,
-            Instant::now(),
-        ));
-        Ok(client)
+        Self::join_websocket_local(url, None, &[LocalPlayer::new(name)])
+    }
+
+    pub fn join_websocket_local(
+        url: &str,
+        room: Option<&str>,
+        locals: &[LocalPlayer],
+    ) -> io::Result<Self> {
+        let port = if room.is_some() {
+            BROKER_PORT
+        } else {
+            DEFAULT_PORT
+        };
+        let server = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let socket = Socket::new(server, Some(url), DATAGRAM_LIMIT)?;
+        Self::connect(socket, server, locals, room, true)
     }
 }

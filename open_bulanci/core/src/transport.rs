@@ -188,6 +188,8 @@ pub enum Message {
     },
     Leave,
     Closed(String),
+    Ping(u32),
+    Pong(u32),
 }
 
 impl Packet {
