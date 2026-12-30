@@ -222,6 +222,31 @@ fn omitted_callbacks_and_shared_empty_entries_return_zero() {
 }
 
 #[test]
+fn remove_view_evaluates_its_release_expression_after_detaching() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let body = [0, 17, 86, 62, 3, 0, 11, 1, 62, 3, 1];
+    let code = translate_level_script(&script_resource(&body)).unwrap();
+    vm.load_level_script(&format!(
+        r#"
+        {code}
+        local image = engine.create_image(0, 0, 0x10013)
+        engine.bind_to_slot(image, 11)
+        assert(engine.remove_view(image, 0) == image)
+        assert(engine.get_slot(11) == image)
+        engine.insert_view(image)
+        assert(Describe(11, 11) == image)
+        assert(engine.get_slot(11) == 0 and engine.get_global(1) == 0)
+        local other = engine.bind_to_slot(engine.insert_view(engine.create_image(0, 0, 0x10013)), 12)
+        assert(Describe(11, 12) == 0 and engine.get_global(1) == other)
+        engine.bind_to_slot(engine.insert_view(image), 11)
+        assert(Describe(11, 12) == 0)
+        assert(engine.get_slot(11) == 0 and engine.get_slot(12) == other)
+        "#
+    ))
+    .unwrap();
+}
+
+#[test]
 fn animation_queries_reject_non_animations_without_losing_argument_effects() {
     let vm = LuauScriptEngine::new(Default::default()).unwrap();
     let body = [0, 17, 88, 3, 0, 11, 1, 3, 1];

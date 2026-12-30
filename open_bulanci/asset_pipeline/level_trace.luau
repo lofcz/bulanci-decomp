@@ -1,5 +1,5 @@
 local engine = {}
-local globals, slots, timers, incoming, outgoing, packets, trace
+local globals, slots, inserted, timers, incoming, outgoing, packets, trace
 local seed, network, nextId, nextTimer, active, attempts, zones, blocked
 
 local function record(name, ...)
@@ -42,22 +42,41 @@ function engine.is_server()
     return network == 2 and 0 or 1
 end
 
+local function unbind(view)
+    for key, bound in pairs(slots) do
+        if view == bound then
+            slots[key] = nil
+        end
+    end
+end
+
 function engine.bind_to_slot(view, slot)
     record("bind_to_slot", view, slot)
-    if slot == 255 then
-        for key, bound in pairs(slots) do
-            if view == bound then
-                slots[key] = nil
-            end
-        end
-    else
+    unbind(view)
+    slot = slot % 256
+    if slot < 128 then
         slots[slot] = view
     end
     return view
 end
 
 function engine.get_slot(slot)
-    return slots[slot] or 0
+    return slots[slot % 256] or 0
+end
+
+function engine.insert_view(view)
+    record("insert_view", view)
+    inserted[view] = true
+    return view
+end
+
+function engine.remove_view(view, release)
+    record("remove_view", view, release)
+    if inserted[view] or release ~= 0 then
+        inserted[view] = nil
+        unbind(view)
+    end
+    return if release ~= 0 then 0 else view
 end
 
 function engine.register_timer(index, delay, flags)
@@ -140,9 +159,9 @@ bind("create_anim create_image create_obstacle strm_create_mem new_collection ge
 bind("load_preface set_music insert_bulanci insert_vampires insert_opponent " ..
      "define_simple_trace_area strm_destroy free_object play_slot_sound fire_shot fire_shot_ex",
      function() return 0 end)
-bind("set_insert_mode insert_view set_order_axis set_obstacle_bounds enable_fire_through " ..
+bind("set_insert_mode set_order_axis set_obstacle_bounds enable_fire_through " ..
      "hide_view show_view set_position set_anim pause_anim play_anim set_anim_stop_frame " ..
-     "remove_view seek_anim set_timer_delay suspend_timer resume_timer set_comm_strm collection_insert",
+     "seek_anim set_timer_delay suspend_timer resume_timer set_comm_strm collection_insert",
      function(value) return value end)
 
 local function invoke(name, callback, ...)
@@ -151,7 +170,7 @@ local function invoke(name, callback, ...)
 end
 
 local function start(initialSeed, role)
-    globals, slots, timers, incoming, outgoing = {}, {}, {}, {}, {}
+    globals, slots, inserted, timers, incoming, outgoing = {}, {}, {}, {}, {}, {}
     zones, blocked = {}, false
     seed, network, nextId, nextTimer, active, attempts = initialSeed, role, 0, 0, false, 0
     invoke("Describe", Describe, 1)

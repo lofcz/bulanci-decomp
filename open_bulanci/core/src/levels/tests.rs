@@ -81,6 +81,59 @@ fn view_order_tracks_insertion_reinsertion_and_movement_through_equal_depth() ->
 }
 
 #[test]
+fn only_projectiles_resolve_frame_collections_and_switch_to_depth_sorting() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local function markLayer()
+                engine.insert_view(engine.create_image(0, 0, 0x10013))
+            end
+            local frames = engine.new_collection()
+            engine.set_insert_mode(2)
+            for _, sound in ipairs({0x10, 0x20, 0x40}) do
+                engine.fire_shot_ex(200, 200, 0, 0, sound, frames)
+            end
+            markLayer()
+            engine.fire_shot_ex(200, 200, 0, 0, 1, 0)
+            markLayer()
+            engine.set_insert_mode(0)
+            engine.collection_insert(frames, 0, engine.get_resource(0x10013))
+            engine.fire_shot_ex(200, 200, 0, 0, 1, frames)
+            markLayer()
+            engine.free_object(frames)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    assert_eq!(
+        state
+            .views
+            .iter()
+            .map(|view| view.layer)
+            .collect::<Vec<_>>(),
+        [2, 1, 1]
+    );
+    assert_eq!(sim.state.bullets.len(), 2);
+    assert!(sim.state.bullets[0].sprite.is_none());
+    assert_eq!(sim.state.bullets[1].sprite.unwrap().resource, 0x10013);
+    assert_eq!(state.effects.len(), 5);
+    for (index, flags) in [0x10, 0x20, 0x40, 1, 1].into_iter().enumerate() {
+        assert_eq!(
+            state.effects[index],
+            LevelEffect::Shot {
+                x: 200,
+                y: 200,
+                direction: 0,
+                slot: 0,
+                flags,
+                frames: if index == 4 { vec![0x10013] } else { vec![] },
+            }
+        );
+    }
+    state.validate()
+}
+
+#[test]
 fn animation_creation_resolves_every_unsigned_track_before_registration() -> Result<()> {
     let high_id = 0x8000_0001u32;
     for (second, valid) in [(high_id, true), (high_id + 1, false), (0x10013, false)] {

@@ -332,6 +332,10 @@ impl<'a> Host<'a> {
                         }
                     }
                     "remove_view" => {
+                        let release = int(1)? != 0;
+                        if !view.inserted && !release {
+                            return Ok(Value::Integer(id.into()));
+                        }
                         view.inserted = false;
                         view.depth_order = 0;
                         if view.slot != u8::MAX {
@@ -339,8 +343,8 @@ impl<'a> Host<'a> {
                         }
                         view.slot = u8::MAX;
                         self.pause(index);
-                        self.sync_obstacle(index);
-                        if int(1)? != 0 {
+                        if release {
+                            self.sync_obstacle(index);
                             return Ok(Value::Integer(0));
                         }
                     }
@@ -490,16 +494,14 @@ impl<'a> Host<'a> {
                     int(3)? as u8,
                     int(4)? as u8,
                 );
-                let frames = if op == "fire_shot_ex" {
-                    self.state
+                let has_projectile = flags & 3 != 0;
+                let collection = if op == "fire_shot_ex" { int(5)? } else { 0 };
+                let (frames, sprite) = if has_projectile && collection != 0 {
+                    let frames = self
+                        .state
                         .collections
-                        .get(&int(5)?)
-                        .cloned()
-                        .ok_or_else(|| invalid("unknown shot collection"))?
-                } else {
-                    Vec::new()
-                };
-                let sprite = if op == "fire_shot_ex" {
+                        .get(&collection)
+                        .ok_or_else(|| invalid("unknown shot collection"))?;
                     let resource = *frames
                         .get(direction as usize)
                         .ok_or_else(|| invalid("missing shot direction"))?;
@@ -508,15 +510,19 @@ impl<'a> Host<'a> {
                         .source
                         .asset(resource)
                         .ok_or_else(|| invalid("missing shot sprite"))?;
-                    Some(crate::ShotSprite {
+                    let sprite = crate::ShotSprite {
                         resource,
                         width: asset.width,
                         height: asset.height,
-                    })
+                    };
+                    (frames.clone(), Some(sprite))
                 } else {
-                    None
+                    (Vec::new(), None)
                 };
-                self.sim.spawn_shot_ex(x, y, direction, slot, flags, sprite);
+                if has_projectile {
+                    self.state.layer = 1;
+                    self.sim.spawn_shot_ex(x, y, direction, slot, flags, sprite);
+                }
                 self.state.effects.push(LevelEffect::Shot {
                     x,
                     y,

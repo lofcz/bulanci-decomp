@@ -1140,6 +1140,7 @@ class Emitter:
                     if isinstance(stream, Op) and stream.name == "GetGlobalVar":
                         streams.add(_literal(stream.args[0]))
         self.reserved = set(self.fn_names.values()) | {p for fn in funcs for p in fn.params}
+        self.release_detached = _available_name("releaseDetached", self.reserved)
         self.stream = streams.pop() if len(streams) == 1 and "NETWORK_STREAM" not in self.reserved else None
         self.packets = {}
 
@@ -1198,6 +1199,9 @@ class Emitter:
             return "{" + ", ".join(E(a) for a in args) + "}"
         if name == "Rand":
             return f"engine.rand({E(args[0])}, {E(args[1])})"
+        if name == "RemoveView" and _literal(args[1]) is None:
+            self.helpers.add("releaseDetached")
+            return f"{self.release_detached}(engine.remove_view({E(args[0])}, 0), {E(args[1])})"
         if name in ("Mul", "Add") and _nonnegative_bound(node) is not None:
             left, right = map(E, args)
             return f"{left} * {right}" if name == "Mul" else f"({left} + {right})"
@@ -1683,6 +1687,15 @@ def transpile_asm(text: str, kind=None) -> str:
                 f"    engine.insert_view(engine.{_snake(operation)}({args}))",
                 "end", "",
             ]
+    if "releaseDetached" in em.helpers:
+        header += [
+            f"local function {em.release_detached}(view, release)",
+            "    if view ~= 0 and release ~= 0 then",
+            "        return engine.free_object(view)",
+            "    end",
+            "    return view",
+            "end", "",
+        ]
     if "readArgument" in em.helpers:
         header += [
             "local function readArgument(args, index)",

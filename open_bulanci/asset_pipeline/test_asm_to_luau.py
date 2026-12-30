@@ -155,6 +155,15 @@ fn export#6 @ 0x0000:
         output = compiler.transpile_resource(resource(body, 0))
         self.assertIn("return engine.create_anim(2, 3, 1, {65555, 2147483649})", output)
 
+    def test_dynamic_release_reads_the_detached_slot(self):
+        body = bytes([0, 17, 86, 62, 3, 0])
+        dynamic = compiler.transpile_resource(resource(body + bytes([11, 1, 62, 3, 1]), 0))
+        self.assertIn("return releaseDetached(engine.remove_view(engine.get_slot(language), 0), "
+                      "engine.set_global(1, engine.get_slot(slot)))", dynamic)
+        immediate = compiler.transpile_resource(resource(body + bytes([0, 1, 0, 0, 0]), 0))
+        self.assertIn("return engine.remove_view(engine.get_slot(language), 1)", immediate)
+        self.assertNotIn("releaseDetached", immediate)
+
     def test_strings_animation_and_integer_operations(self):
         output = compiler.transpile_asm(r"""
 fn export#0 @ 0x0:

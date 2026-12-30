@@ -250,7 +250,18 @@ impl Reader<'_> {
             83 => ("define_trace_area", 6),
             84 => ("teleport_player", 1),
             85 => ("teleport_player_to", 4),
-            86 => ("remove_view", 2),
+            86 => {
+                let view = self.expr(depth + 1)?;
+                let constant = self.bytes.get(self.pos) == Some(&INT_CONST);
+                let release = self.expr(depth + 1)?;
+                return if constant {
+                    Ok(format!("engine.remove_view({view}, {release})"))
+                } else {
+                    Ok(format!(
+                        "releaseDetached(engine.remove_view({view}, 0), {release})"
+                    ))
+                };
+            }
             87 => ("is_animation_playing", 1),
             88 => ("seek_anim", 2),
             89 => ("new_collection", 0),
@@ -444,6 +455,13 @@ end
 
 local function discard(value)
     return 0
+end
+
+local function releaseDetached(view, release)
+    if view ~= 0 and release ~= 0 then
+        return engine.free_object(view)
+    end
+    return view
 end
 
 local function call(entry, slots)
