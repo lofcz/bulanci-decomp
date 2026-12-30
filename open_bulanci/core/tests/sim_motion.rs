@@ -99,6 +99,22 @@ fn last_key_edge_wins_and_releasing_an_old_direction_does_not_stop() {
 }
 
 #[test]
+fn simultaneous_movement_collisions_follow_draw_depth_in_either_slot_order() {
+    for upper in [0, 1] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(upper, 0, 157, 170);
+        sim.add_player(1 - upper, 1, 155, 230);
+        sim.add_player(2, 2, 100, 200);
+        let inputs = [None, None, Some(moving(RIGHT))];
+        sim.tick(&inputs);
+        sim.tick_with_elapsed(&inputs, 48);
+        let actor = sim.player(2).unwrap();
+        assert_eq!(actor.pos, Position::new(106, 200));
+        assert_eq!(actor.hitbox().x2, sim.player(upper).unwrap().hitbox().x1);
+    }
+}
+
+#[test]
 fn collision_clips_motion_but_lets_a_player_leave_an_existing_overlap() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);

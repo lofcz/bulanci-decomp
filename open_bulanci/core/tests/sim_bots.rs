@@ -1,5 +1,5 @@
 use bulanci_core::engine::EngineSimulation;
-use bulanci_core::{Position, Weapon, LEFT, NO_OWNER, RIGHT, UP};
+use bulanci_core::{Position, Weapon, DOWN, LEFT, NO_OWNER, RIGHT, UP};
 
 fn covered_target(bot: u8) -> EngineSimulation {
     let mut sim = EngineSimulation::new();
@@ -92,6 +92,39 @@ fn roaming_opponents_recheck_occupied_zones_only_on_the_periodic_aim_timer() {
     sim.player_mut(0).unwrap().pos = Position::new(100, 200);
     sim.tick(&[]);
     assert!(sim.player(36).unwrap().bot.fire_ms.is_none());
+}
+
+#[test]
+fn roaming_zone_swaps_dispatch_each_target_in_descending_slot_order() {
+    for entering in [0, 1] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(1 - entering, 0, 100, 170);
+        sim.add_player(entering, 1, 100, 245);
+        sim.add_player(36, 2, 600, 200);
+        sim.add_obstacle(260, 100, 270, 300);
+        sim.tick(&[]);
+        let bot = sim.player_mut(36).unwrap();
+        assert_eq!(bot.bot.active_zone, Some(LEFT));
+        assert_eq!(bot.bot.fire_ms, None);
+        bot.facing_dir = DOWN;
+        bot.walking = true;
+        sim.state.obstacles.clear();
+        sim.tick_with_elapsed(&[], 48);
+        let bot = sim.player(36).unwrap();
+        assert_eq!(bot.pos, Position::new(600, 211));
+        assert_eq!(bot.bot.aim_zones[LEFT as usize], 1 << entering);
+        if entering == 1 {
+            assert_eq!(bot.bot.active_zone, None);
+            assert_eq!(bot.bot.fire_ms, None);
+            assert_eq!(bot.facing_dir, DOWN);
+            assert!(bot.walking);
+        } else {
+            assert_eq!(bot.bot.active_zone, Some(LEFT));
+            assert_eq!(bot.bot.fire_ms, Some(sim.elapsed_ms() + 200));
+            assert_eq!(bot.facing_dir, LEFT);
+            assert!(!bot.walking);
+        }
+    }
 }
 
 #[test]

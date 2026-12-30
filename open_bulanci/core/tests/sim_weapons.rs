@@ -155,6 +155,20 @@ fn script_shot_sprite_controls_both_spawn_and_swept_hitboxes() {
 }
 
 #[test]
+fn a_shot_straddling_two_players_hits_the_first_at_draw_depth() {
+    for (second_y, victim) in [(190, 2), (200, 2), (210, 1)] {
+        let mut sim = arena();
+        sim.add_player(2, 2, 351, second_y);
+        sim.add_player(1, 1, 300, 200);
+        sim.spawn_shot(325, 210, RIGHT, 0, 1);
+        assert!(sim.state.bullets.is_empty());
+        assert!(!sim.player(victim).unwrap().is_alive);
+        assert!(sim.player(3 - victim).unwrap().is_alive);
+        assert_eq!(sim.player(0).unwrap().kills, 1);
+    }
+}
+
+#[test]
 fn a_thin_script_wall_stops_a_swept_shot_unless_marked_fire_through() {
     for fire_through in [false, true] {
         let mut s = arena();

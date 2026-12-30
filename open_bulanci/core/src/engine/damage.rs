@@ -195,14 +195,14 @@ impl EngineSimulation {
             p.firing_since_ms = None;
             p.weapon_frame = 0;
         }
-        if p.is_bot() {
+        self.collect_items(index);
+        if self.state.players[index].is_bot() {
             self.refresh_aim_zones(index, [LEFT, RIGHT, UP, DOWN]);
         }
         self.face(index, facing, false);
         if id >= 125 {
             self.arm_bot_timers(id);
         }
-        self.collect_items(index);
         if !self.state.players[index].is_bot() {
             self.retest_bot_targets();
         }
@@ -241,8 +241,7 @@ impl EngineSimulation {
         self.state.deaths.retain_mut(|death| {
             if now >= death.ends_at() {
                 if self.state.players.iter().any(|player| {
-                    player.id == death.player_id
-                        && player.respawn_ms == Some(death.ends_at())
+                    player.id == death.player_id && player.respawn_ms == Some(death.ends_at())
                 }) {
                     self.posted.push((death.player_id, ActorMessage::Respawn));
                 }

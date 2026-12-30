@@ -1,6 +1,6 @@
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::{
-    BonusKind, FrameInputs, GameEvent, Position, RoundRules, ShotKind, Weapon, RIGHT,
+    BonusKind, FrameInputs, GameEvent, Position, RoundRules, ShotKind, Weapon, NO_OWNER, RIGHT, UP,
 };
 
 fn two_players() -> EngineSimulation {
@@ -103,6 +103,22 @@ fn saturated_pickup_slots_do_not_advance_the_level_random_sequence() {
     sim.state.pickups.remove(4);
     assert!(sim.spawn_pickup(Weapon::MachineGun));
     assert_eq!(sim.state.pickups[4].slot, 104);
+}
+
+#[test]
+fn respawn_collects_pickups_before_turning_to_the_rolled_direction() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    assert!(sim.hit(0, NO_OWNER, RIGHT));
+    assert!(sim.place_pickup(Weapon::Mine, Position::new(370, 250)));
+    sim.set_seed(6592);
+    assert!(sim.respawn(0));
+    let actor = sim.player(0).unwrap();
+    assert_eq!(actor.pos, Position::new(337, 251));
+    assert_eq!(actor.facing_dir, UP);
+    assert_eq!(actor.weapon, Weapon::Mine);
+    assert_eq!(actor.ammo[Weapon::Mine as usize], 1);
+    assert!(sim.state.pickups.is_empty());
 }
 
 #[test]

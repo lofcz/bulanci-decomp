@@ -1,4 +1,4 @@
-use super::{ActorMessage, EngineSimulation, PLAYER_SPEED};
+use super::{ActorMessage, EngineSimulation, MAX_ACTORS, PLAYER_SPEED};
 use crate::{
     FrameInputs, GameEvent, MapObstacle, Player, Position, Teleport, DOWN, LEFT, NO_OWNER, RIGHT,
     UP,
@@ -8,6 +8,19 @@ const PORTAL_WIDTH: i32 = 78;
 const PORTAL_HEIGHT: i32 = 61;
 
 impl EngineSimulation {
+    fn players_by_depth(&self) -> impl Iterator<Item = &Player> {
+        let players = &self.state.players;
+        let mut order: [usize; MAX_ACTORS] = std::array::from_fn(|i| i);
+        order[..players.len()].sort_unstable_by_key(|&i| {
+            let p = &players[i];
+            (p.hitbox_with(self.tunables).y2, p.depth_order, p.id)
+        });
+        order
+            .into_iter()
+            .take(players.len())
+            .map(move |i| &players[i])
+    }
+
     pub(super) fn colliders(&self, shots: bool) -> impl Iterator<Item = (u8, MapObstacle)> + '_ {
         let t = self.tunables;
         self.state
@@ -22,9 +35,7 @@ impl EngineSimulation {
                     .map(|o| (o.slot, o.bounds)),
             )
             .chain(
-                self.state
-                    .players
-                    .iter()
+                self.players_by_depth()
                     .filter(|p| p.is_alive)
                     .map(move |p| (p.id, p.hitbox_with(t))),
             )

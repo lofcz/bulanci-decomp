@@ -218,22 +218,27 @@ impl EngineSimulation {
     pub(super) fn refresh_aim_zones(&mut self, i: usize, order: [u8; 4]) {
         let visible = self.state.players[i].is_alive;
         let current = self.aim_zones(i);
-        let previous = std::mem::replace(&mut self.state.players[i].bot.aim_zones, current);
+        let previous = self.state.players[i].bot.aim_zones;
         if current == previous {
             return;
         }
         for dir in order {
-            let old = previous[dir as usize];
-            let new = current[dir as usize];
-            let bot = &mut self.state.players[i].bot;
-            if old & !new != 0 && bot.active_zone.is_some() {
-                bot.active_zone = None;
-                bot.target_dir = None;
-                bot.fire_ms = None;
-            }
-            if visible && new & !old != 0 && bot.active_zone.is_none() {
-                bot.active_zone = Some(dir);
-                self.aim_at_zone(i, dir);
+            let zone = dir as usize;
+            let mut changed = previous[zone] ^ current[zone];
+            while changed != 0 {
+                let bit = 1 << changed.ilog2();
+                changed ^= bit;
+                let bot = &mut self.state.players[i].bot;
+                bot.aim_zones[zone] ^= bit;
+                if current[zone] & bit == 0 {
+                    if bot.active_zone.take().is_some() {
+                        bot.target_dir = None;
+                        bot.fire_ms = None;
+                    }
+                } else if visible && bot.active_zone.is_none() {
+                    bot.active_zone = Some(dir);
+                    self.aim_at_zone(i, dir);
+                }
             }
         }
     }
