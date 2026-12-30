@@ -182,6 +182,7 @@ pub struct GameHost {
     lobby: Option<Lobby>,
     pending: HashMap<Token, Admission>,
     clients: Vec<Participant>,
+    close_reason: Option<&'static str>,
     authority: Option<Authority>,
     replay: Option<Replay>,
     replay_round: u32,
@@ -246,6 +247,7 @@ impl GameHost {
             lobby: None,
             pending: HashMap::new(),
             clients: Vec::new(),
+            close_reason: None,
             authority: None,
             replay: None,
             replay_round: 0,
@@ -275,6 +277,10 @@ impl GameHost {
 
     pub fn has_players(&self) -> bool {
         !self.clients.is_empty()
+    }
+
+    pub fn close_reason(&self) -> Option<&'static str> {
+        self.close_reason
     }
 
     pub fn register(&mut self, broker: SocketAddr, room: &str) -> io::Result<()> {
@@ -406,6 +412,7 @@ impl GameHost {
             player.color = used.iter().position(|v| !*v).unwrap() as u8;
             used[player.color as usize] = true;
         }
+        self.close_reason = None;
         self.clients.push(Participant {
             link,
             admission,
@@ -488,7 +495,8 @@ impl GameHost {
         Ok(())
     }
 
-    fn close_clients(&mut self, reason: &str) {
+    fn close_clients(&mut self, reason: &'static str) {
+        self.close_reason = Some(reason);
         for client in self.clients.drain(..) {
             client.close(&self.socket, reason);
         }

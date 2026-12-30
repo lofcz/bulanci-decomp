@@ -1,6 +1,6 @@
 use super::{Broker, GameHost, Member, Room};
 use bulanci_core::transport::{
-    invalid, random_token, send, valid_room, HostedGame, Message, Packet, Token, CHUNK_BYTES,
+    invalid, random_token, send, valid_room, HostedGame, Packet, Token, CHUNK_BYTES,
     MAX_ROOM_CHUNKS, SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
 use std::collections::{hash_map::Entry, HashMap};
@@ -256,9 +256,10 @@ impl Broker {
     pub(super) fn poll_hosted(&mut self, now: Instant) {
         self.uploads
             .retain(|_, upload| now.duration_since(upload.owner.last_seen) < SESSION_TIMEOUT);
-        self.rooms.retain(|_, room| {
+        let mut closed = Vec::new();
+        for (name, room) in &mut self.rooms {
             let Some(host) = &mut room.hosted else {
-                return true;
+                continue;
             };
             let connected = room
                 .guests
@@ -268,24 +269,20 @@ impl Broker {
                 "Host left the room"
             } else if host.game.poll().is_err() {
                 "The broker could not run this match"
+            } else if let Some(reason) = host.game.close_reason() {
+                reason
             } else if now.duration_since(host.owner.last_seen) >= SESSION_TIMEOUT
                 && !host.game.has_players()
             {
                 "Host did not join the room"
             } else {
-                return true;
+                continue;
             };
-            for (&ticket, guest) in &room.guests {
-                let packet = Packet::Relay {
-                    ticket,
-                    round: 0,
-                    message: Message::Closed(reason.into()),
-                };
-                let _ = send(&self.socket, guest.addr, &packet);
-                self.routes.remove(&ticket);
-            }
-            false
-        });
+            closed.push((name.clone(), reason));
+        }
+        for (name, reason) in closed {
+            self.close_room(&name, reason, now);
+        }
     }
 }
 
@@ -293,6 +290,148 @@ impl Broker {
 mod tests {
     use super::*;
     use std::net::UdpSocket;
+
+    #[test]
+    fn late_rematch_cancellation_keeps_the_host_reason_and_releases_the_room() {
+        use bulanci_core::levels::{LevelSource, STOCK_LEVELS};
+        use bulanci_core::lockstep::{Command, MatchConfig};
+        use bulanci_core::transport::{receive, LocalPlayer, Message, DATAGRAM_LIMIT};
+        use std::time::Duration;
+
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let mut broker = Broker::bind(local).unwrap();
+        let clients = [0, 1].map(|_| {
+            let socket = UdpSocket::bind(local).unwrap();
+            socket.set_nonblocking(true).unwrap();
+            socket
+        });
+        let source = LevelSource::stock(STOCK_LEVELS[0]).unwrap();
+        let data = HostedGame {
+            config: MatchConfig::for_source(&source).unwrap(),
+            source,
+            interactive: false,
+        }
+        .encode()
+        .unwrap();
+        let from = clients[0].local_addr().unwrap();
+        let room = "rematch";
+        let now = Instant::now();
+        let key = random_token().unwrap();
+        let chunks = data.len().div_ceil(CHUNK_BYTES) as u16;
+        let open = Packet::Create {
+            room: room.into(),
+            key,
+            chunks,
+        };
+        let find = Packet::Find {
+            room: room.into(),
+            key: random_token().unwrap(),
+            relay_only: true,
+        };
+        broker.handle(open.clone(), from, now).unwrap();
+        let transfer = *broker.uploads.keys().next().unwrap();
+        for (index, data) in data.chunks(CHUNK_BYTES).enumerate() {
+            broker
+                .upload(from, transfer, index as u16, data.to_vec(), now)
+                .unwrap();
+        }
+        let mut joining = false;
+        let mut left = false;
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while now.elapsed() < Duration::from_secs(5) {
+            broker.poll().unwrap();
+            for (slot, socket) in clients.iter().enumerate() {
+                while let Some((n, _)) = receive(socket, &mut bytes).unwrap() {
+                    let (ticket, message) = match Packet::decode(&bytes[..n]).unwrap() {
+                        Packet::Offer { ticket, .. } => (ticket, Message::Join),
+                        Packet::Relay {
+                            ticket, message, ..
+                        } => {
+                            let response = match message {
+                                Message::Challenge(challenge) => Message::Accept {
+                                    challenge,
+                                    instance: None,
+                                    players: vec![LocalPlayer::new(&format!("P{slot}"))],
+                                    expected: None,
+                                },
+                                Message::Lobby { .. } if slot == 0 && !joining => {
+                                    joining = true;
+                                    broker
+                                        .handle(
+                                            find.clone(),
+                                            clients[1].local_addr().unwrap(),
+                                            Instant::now(),
+                                        )
+                                        .unwrap();
+                                    continue;
+                                }
+                                Message::SnapshotChunk { id, index, .. } => {
+                                    Message::ChunkAck { id, index }
+                                }
+                                Message::Frame(frame) if slot == 0 && frame.tick == 1 => {
+                                    Message::EndRound
+                                }
+                                Message::Frame(frame)
+                                    if slot == 0 && frame.commands.contains(&Command::End) =>
+                                {
+                                    Message::Rematch
+                                }
+                                Message::RematchStatus { ready: 1, total: 2 } if slot == 1 => {
+                                    left = true;
+                                    Message::Leave
+                                }
+                                Message::Closed(reason) if slot == 0 => {
+                                    assert!(left);
+                                    assert_eq!(reason, "Rematch canceled because a player left");
+                                    assert!(broker.rooms.is_empty());
+                                    assert!(broker.routes.is_empty());
+                                    let now = Instant::now();
+                                    broker.handle(open, from, now).unwrap();
+                                    assert!(broker.uploads.is_empty());
+                                    broker
+                                        .handle(
+                                            Packet::Register {
+                                                room: room.into(),
+                                                key: random_token().unwrap(),
+                                                sequence: 1,
+                                            },
+                                            from,
+                                            now,
+                                        )
+                                        .unwrap();
+                                    assert_eq!(broker.room_count(), 1);
+                                    broker
+                                        .handle(find, clients[1].local_addr().unwrap(), now)
+                                        .unwrap();
+                                    assert!(broker.routes.is_empty());
+                                    return;
+                                }
+                                _ => continue,
+                            };
+                            (ticket, response)
+                        }
+                        _ => continue,
+                    };
+                    broker
+                        .handle(
+                            Packet::Relay {
+                                ticket,
+                                round: 0,
+                                message,
+                            },
+                            socket.local_addr().unwrap(),
+                            Instant::now(),
+                        )
+                        .unwrap();
+                    if left {
+                        broker.poll_hosted(Instant::now() + SESSION_TIMEOUT);
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("managed host did not receive the rematch cancellation");
+    }
 
     #[test]
     fn reversed_upload_windows_keep_unique_chunks_and_resume_from_the_first_gap() {

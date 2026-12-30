@@ -96,6 +96,31 @@ impl Broker {
         )
     }
 
+    fn cancel(&mut self, cancellation: Cancellation, now: Instant) {
+        if self.cancellations.len() < MAX_CANCELLATIONS {
+            self.cancellations.entry(cancellation).or_insert(now);
+        }
+    }
+
+    fn close_room(&mut self, name: &str, reason: &str, now: Instant) {
+        let Some(room) = self.rooms.remove(name) else {
+            return;
+        };
+        self.cancel(Cancellation::Lease(room.host.key), now);
+        for (ticket, guest) in room.guests {
+            self.cancel(Cancellation::Lease(guest.key), now);
+            self.routes.remove(&ticket);
+            let packet = Packet::Relay {
+                ticket,
+                round: 0,
+                message: Message::Closed(reason.into()),
+            };
+            for _ in 0..3 {
+                let _ = send(&self.socket, guest.addr, &packet);
+            }
+        }
+    }
+
     fn expire(&mut self, now: Instant) {
         self.cancellations
             .retain(|_, canceled| now.duration_since(*canceled) < SESSION_TIMEOUT);
@@ -216,31 +241,17 @@ impl Broker {
                         }
                     }
                 }
-                self.rooms.retain(|_, room| {
-                    let keep = (room.host.addr, room.host.key) != host;
-                    if !keep {
-                        canceled = Cancellation::Lease(key);
-                        for (&ticket, guest) in &room.guests {
-                            let _ = send(
-                                &self.socket,
-                                guest.addr,
-                                &Packet::Relay {
-                                    ticket,
-                                    round: 0,
-                                    message: Message::Closed("Host left the room".into()),
-                                },
-                            );
-                            self.routes.remove(&ticket);
-                        }
-                    }
-                    keep
-                });
-                let managed = (host.1 != key).then_some(Cancellation::Lease(host.1));
-                for cancellation in std::iter::once(canceled).chain(managed) {
-                    if self.cancellations.len() < MAX_CANCELLATIONS {
-                        self.cancellations.entry(cancellation).or_insert(now);
-                    }
+                let closed = self
+                    .rooms
+                    .iter()
+                    .filter(|(_, room)| (room.host.addr, room.host.key) == host)
+                    .map(|(name, _)| name.clone())
+                    .collect::<Vec<_>>();
+                for name in closed {
+                    canceled = Cancellation::Lease(key);
+                    self.close_room(&name, "Host left the room", now);
                 }
+                self.cancel(canceled, now);
             }
             Packet::Refresh {
                 room,
