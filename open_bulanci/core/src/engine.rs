@@ -14,6 +14,7 @@ mod weapons;
 mod world;
 
 const MAX_ACTORS: usize = 15;
+const PLAYER_SLOTS: usize = 4;
 
 pub const TICK_RATE: u64 = 60;
 pub const ROUND_END_SOUND_MS: u64 = 721;
@@ -74,7 +75,7 @@ pub struct EngineSimulation {
     depth_sequence: i64,
     timers: timers::TimerOrder,
     posted: Vec<(u8, ActorMessage)>,
-    bonus_keys: [BonusKeys; 4],
+    bonus_keys: [BonusKeys; PLAYER_SLOTS],
 }
 
 pub(crate) enum LevelEvent {
@@ -151,6 +152,33 @@ impl EngineSimulation {
         })
     }
 
+    fn poll_player_controls<E>(
+        &mut self,
+        inputs: &[Option<FrameInputs>],
+        hits: &mut HitDispatch<'_, E>,
+    ) -> Result<(), E> {
+        for id in 0..PLAYER_SLOTS as u8 {
+            if self.timers.before_level.contains(&ActorTimer::Movement(id)) {
+                continue;
+            }
+            if let Some(index) = self.player_index(id) {
+                self.advance_walk(index);
+            }
+        }
+        for id in 0..PLAYER_SLOTS as u8 {
+            if let Some(index) = self.player_index(id) {
+                let input = inputs
+                    .get(id as usize)
+                    .copied()
+                    .flatten()
+                    .unwrap_or_default();
+                self.controls(index, input);
+                hits.dispatch(self)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn tick_with_level<E>(
         &mut self,
         inputs: &[Option<FrameInputs>],
@@ -203,24 +231,23 @@ impl EngineSimulation {
         hits.dispatch(self)?;
         self.advance_teleports();
         self.advance_bullets(&mut hits)?;
+        let mut pending_controls = Some(inputs);
         for id in self.timers.actor_ids(&self.state.players) {
+            if id < PLAYER_SLOTS as u8 {
+                if let Some(inputs) = pending_controls.take() {
+                    self.poll_player_controls(inputs, &mut hits)?;
+                }
+            }
             let Some(index) = self.player_index(id) else {
                 continue;
             };
-            if !self.timers.before_level.contains(&ActorTimer::Movement(id)) {
-                self.advance_walk(index);
-            }
             if self.state.players[index].is_bot() {
+                if !self.timers.before_level.contains(&ActorTimer::Movement(id)) {
+                    self.advance_walk(index);
+                }
                 if !self.timers.before_level.contains(&ActorTimer::Actions(id)) {
                     self.advance_bot(index);
                 }
-            } else {
-                let input = inputs
-                    .get(id as usize)
-                    .copied()
-                    .flatten()
-                    .unwrap_or_default();
-                self.controls(index, input);
             }
             if !self.timers.before_level.contains(&ActorTimer::Weapon(id)) {
                 self.advance_weapon(index);

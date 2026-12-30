@@ -1,7 +1,7 @@
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::{
     BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, ShotSprite,
-    Weapon, WeaponMode, RIGHT,
+    Weapon, WeaponMode, LEFT, RIGHT,
 };
 
 fn arena() -> EngineSimulation {
@@ -31,6 +31,61 @@ fn newly_equipped_and_repeated_weapon_cycles_start_on_different_frames() {
     assert_eq!(sim.state.next_bullet_id, 4);
     sim.tick(&[]);
     assert_eq!(sim.state.next_bullet_id, 5);
+}
+
+#[test]
+fn all_local_walk_steps_finish_before_the_keyboard_fires_at_a_crossing_target() {
+    for count in 2..=4 {
+        for (shooter, target) in [(0, count - 1), (count - 1, 0)] {
+            let mut sim = EngineSimulation::new();
+            for id in 0..count {
+                let (x, y) = if id == shooter {
+                    (100, 100)
+                } else if id == target {
+                    (185, 100)
+                } else {
+                    (400, 100 * i32::from(id))
+                };
+                sim.add_player(id, id, x, y);
+            }
+            let mut inputs = [None; 4];
+            inputs[target as usize] = Some(FrameInputs {
+                left: true,
+                ..Default::default()
+            });
+            sim.tick(&inputs);
+            inputs[target as usize] = None;
+            inputs[shooter as usize] = Some(FrameInputs {
+                shoot: true,
+                ..Default::default()
+            });
+            sim.tick_with_elapsed(&inputs, 48);
+            let victim = sim.player(target).unwrap();
+            assert_eq!(victim.pos, Position::new(179, 100));
+            assert!(!victim.is_alive);
+            assert!(sim.state.bullets.is_empty());
+            assert_eq!(sim.player(shooter).unwrap().kills, 1);
+        }
+    }
+}
+
+#[test]
+fn simultaneous_point_blank_fire_still_resolves_in_ascending_slot_order() {
+    let shot = Some(FrameInputs {
+        shoot: true,
+        ..Default::default()
+    });
+    for left in [0, 1] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(left, 0, 100, 100);
+        sim.add_player(1 - left, 1, 175, 100);
+        sim.player_mut(1 - left).unwrap().facing_dir = LEFT;
+        sim.tick(&[shot, shot]);
+        assert!(sim.player(0).unwrap().is_alive);
+        assert_eq!(sim.player(0).unwrap().kills, 1);
+        assert!(!sim.player(1).unwrap().is_alive);
+        assert_eq!(sim.player(1).unwrap().ammo[0], 5);
+    }
 }
 
 #[test]
