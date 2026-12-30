@@ -106,3 +106,10 @@ Na Windows 10 s rustc 1.100.0 (stejná verze jako v kolegově CI), kroky podle
   `web/build_wasm.py` stahuje. Naše změny nemají nic závislého na platformě; ověří to CI
   kolegova repa u pull requestu.
 
+## 30. 12. 2026 — Předáno na GitHub
+
+* Hráč potvrdil push („až dokončíš práci, pushni to na ten jeho github …, ale … než to
+  pushneš, opravdu ověř funkčnost“). Po ověření výše je práce ve větvi **`extended-bulanci`**
+  v `lofcz/bulanci-decomp`; kolegův `master` zůstal beze změny. Pull request až po domluvě
+  s kolegou.
+
