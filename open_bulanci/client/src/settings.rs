@@ -40,6 +40,27 @@ pub trait SettingsStore: Send + Sync {
     }
 }
 
+#[derive(Default)]
+pub struct MemoryStore(Mutex<std::collections::BTreeMap<String, Vec<u8>>>);
+
+impl SettingsStore for MemoryStore {
+    fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
+        self.0.lock().unwrap().get(key).cloned()
+    }
+
+    fn set_bytes(&self, key: &str, value: &[u8]) {
+        self.0.lock().unwrap().insert(key.into(), value.to_vec());
+    }
+
+    fn get_u32(&self, key: &str) -> Option<u32> {
+        Some(u32::from_le_bytes(self.get_bytes(key)?.try_into().ok()?))
+    }
+
+    fn set_u32(&self, key: &str, value: u32) {
+        self.set_bytes(key, &value.to_le_bytes());
+    }
+}
+
 pub fn load(store: &dyn SettingsStore) -> Settings {
     load_with_levels(store, &LevelRuntime::catalog(0).unwrap_or_default())
 }

@@ -271,7 +271,7 @@ fn replay_pause_dialog_plays_one_click_and_a_focus_aware_volume_preview() -> any
 
     let options =
         Options::reference(["--level", "1", "--players", "2", "--mute"].map(String::from))?;
-    let mut client = ClientApp::new(&options)?;
+    let mut client = ClientApp::isolated(&options)?;
     client.menus.settings.effects = 50;
     client.menus.settings.music = 50;
     client.audio = Some(super::AudioManager::with_output(Output::idle()));

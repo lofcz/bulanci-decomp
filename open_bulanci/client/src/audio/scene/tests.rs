@@ -255,7 +255,7 @@ fn pause_dialog_controls_effects_immediately_and_respects_replay_pause() -> anyh
 
     let options =
         Options::reference(["--level", "1", "--players", "2", "--mute"].map(String::from))?;
-    let mut client = ClientApp::new(&options)?;
+    let mut client = ClientApp::isolated(&options)?;
     let audio = AudioManager::with_output(crate::audio::output::Output::idle());
     let clip = Pcm::new(&[0, 0], 1, 16, 22050).unwrap();
     let voice = audio.play_voice(clip, 0).unwrap();

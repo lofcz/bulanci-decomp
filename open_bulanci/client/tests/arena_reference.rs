@@ -138,7 +138,9 @@ fn compare_menu(sequence: &str, regions: impl Fn(u32) -> &'static [[u32; 4]]) ->
     if trace.iter().find_map(|e| e.menu_active).unwrap_or(true) {
         args.push("--skip-intro".into());
     }
-    let mut app = ClientApp::new(&Options::parse(args)?)?;
+    let mut options = Options::parse(args)?;
+    options.data = Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe"));
+    let mut app = ClientApp::isolated(&options)?;
     let step = u64::from(controls.interval);
     ensure!(step > 0, "missing capture interval");
     let mut input = Input::default();

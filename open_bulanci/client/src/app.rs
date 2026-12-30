@@ -66,14 +66,28 @@ pub struct ClientApp {
 
 impl ClientApp {
     pub fn new(options: &Options) -> Result<Self> {
+        Self::initialize(options, Game::load(options)?, settings::default_store())
+    }
+
+    pub fn isolated(options: &Options) -> Result<Self> {
+        Self::initialize(
+            options,
+            Game::isolated(options)?,
+            Box::<settings::MemoryStore>::default(),
+        )
+    }
+
+    fn initialize(
+        options: &Options,
+        (mut game, levels): (Game, Vec<bulanci_core::levels::LevelDescriptor>),
+        preferences: Box<dyn SettingsStore>,
+    ) -> Result<Self> {
         let vfs = Arc::new(AssetFileSystem::load()?);
         let audio = if options.muted {
             None
         } else {
             AudioManager::new()
         };
-        let preferences = settings::default_store();
-        let (mut game, levels) = Game::load(options)?;
         let mut settings = settings::load_with_levels(&*preferences, &levels);
         if let Some(full) = options.fullscreen {
             settings.fullscreen = full;

@@ -7,36 +7,13 @@ use crate::gfx::Canvas;
 use crate::gpu::Renderer;
 use crate::input::Input;
 use crate::options::Options;
-use crate::settings::SettingsStore;
+use crate::settings::MemoryStore;
 use crate::state::AppPhase;
 use anyhow::Result;
 use image::{GenericImageView, RgbaImage};
-use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Mutex;
 use std::time::Duration;
 use winit::keyboard::KeyCode;
-
-#[derive(Default)]
-struct Preferences(Mutex<BTreeMap<String, Vec<u8>>>);
-
-impl SettingsStore for Preferences {
-    fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
-        self.0.lock().unwrap().get(key).cloned()
-    }
-
-    fn set_bytes(&self, key: &str, value: &[u8]) {
-        self.0.lock().unwrap().insert(key.into(), value.to_vec());
-    }
-
-    fn get_u32(&self, key: &str) -> Option<u32> {
-        Some(u32::from_le_bytes(self.get_bytes(key)?.try_into().ok()?))
-    }
-
-    fn set_u32(&self, key: &str, value: u32) {
-        self.set_bytes(key, &value.to_le_bytes());
-    }
-}
 
 struct Client {
     app: ClientApp,
@@ -64,8 +41,7 @@ impl Client {
         if skip_intro {
             args.push("--skip-intro".into());
         }
-        let mut app = ClientApp::new(&Options::reference(args)?)?;
-        app.preferences = Box::<Preferences>::default();
+        let app = ClientApp::isolated(&Options::reference(args)?)?;
         assert!(app.audio.is_none());
         Ok(Self {
             app,
@@ -252,7 +228,7 @@ impl Client {
 fn fullscreen_saves_skip_unconfirmed_balance_and_key_changes() {
     use super::tests::{click, menus, press};
     use winit::keyboard::KeyCode::*;
-    let store = Preferences::default();
+    let store = MemoryStore::default();
     let mut menu = menus();
     menu.open("setup/create/1/1/lan");
     let toggle = |menu: &mut super::Menus| {
@@ -702,8 +678,7 @@ fn splash_and_main_menu_controls() -> Result<()> {
     client.frame(50 * 120)?;
     let leaving = client.capture("poem-leave")?;
     assert_eq!(title_ink(&leaving, 394), [64, 68, 64]);
-    client.app = ClientApp::new(&Options::reference([])?)?;
-    client.app.preferences = Box::<Preferences>::default();
+    client.app = ClientApp::isolated(&Options::reference([])?)?;
     client.input.mouse = (290., 529.);
     client.input.button(true);
     client.frame(20)?;

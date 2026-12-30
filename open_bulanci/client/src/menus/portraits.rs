@@ -196,7 +196,7 @@ mod tests {
         use crate::options::Options;
         use std::time::Duration;
 
-        let mut app = ClientApp::new(&Options::reference([
+        let mut app = ClientApp::isolated(&Options::reference([
             "--skip-intro".into(),
             "--seed".into(),
             "42".into(),

@@ -86,7 +86,23 @@ impl Game {
             };
             (assets, MapLibrary::load(options, None)?, replay)
         };
-        let game = Self {
+        Ok((Self::new(options, retail, maps, last_replay), descriptors))
+    }
+
+    pub(crate) fn isolated(options: &Options) -> Result<(Self, Vec<LevelDescriptor>)> {
+        let path = options.data.as_deref().context("missing game data")?;
+        let retail = RetailAssets::load(path)?;
+        let (maps, descriptors) = MapLibrary::load(options, None)?;
+        Ok((Self::new(options, Some(retail), maps, None), descriptors))
+    }
+
+    fn new(
+        options: &Options,
+        retail: Option<RetailAssets>,
+        maps: MapLibrary,
+        last_replay: Option<Replay>,
+    ) -> Self {
+        Self {
             retail,
             #[cfg(target_arch = "wasm32")]
             exact_map: maps.custom.or_else(|| options.level_id()),
@@ -111,8 +127,7 @@ impl Game {
             loading: None,
             show_stats: false,
             audio_state: Default::default(),
-        };
-        Ok((game, descriptors))
+        }
     }
 
     pub(crate) fn saved_replay(&self) -> Result<Arc<Replay>> {
