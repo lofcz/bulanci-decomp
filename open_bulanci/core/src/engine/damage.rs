@@ -96,14 +96,16 @@ impl EngineSimulation {
         let flags = if vampire { flags | BLAST } else { flags };
         let (facing, track) = death_track(p.facing_dir, flags & 3, flags & BLAST != 0, vampire);
         p.stop_walking();
+        if p.facing_dir != facing || (!p.is_bot() && p.weapon != Weapon::Pistol) {
+            p.firing_since_ms = None;
+            p.weapon_frame = 0;
+        }
         p.facing_dir = facing;
         p.hits_remaining = p.max_hits;
         p.deaths = p.deaths.saturating_add(1);
         p.is_alive = false;
         p.fade_started_ms = None;
         p.opacity = 100;
-        p.firing_since_ms = None;
-        p.weapon_frame = 0;
         p.ammo[1..].fill(0);
         let release_shotgun = std::mem::take(&mut p.holds_shotgun);
         let death = Death::new(p, track, now, self.tunables);
@@ -166,6 +168,10 @@ impl EngineSimulation {
         }
         let now = self.elapsed_ms();
         let p = &mut self.state.players[index];
+        if p.facing_dir != facing || id >= 125 {
+            p.firing_since_ms = None;
+            p.weapon_frame = 0;
+        }
         p.facing_dir = facing;
         p.respawn_ms = None;
         p.is_alive = true;

@@ -35,9 +35,7 @@ impl Training {
             shoot: held && action == FIRE,
             ..Default::default()
         };
-        let expired = self
-            .sim
-            .tick_with_elapsed(&[Some(input)], if poll == 0 { 0 } else { 20 });
+        let expired = self.sim.tick_with_elapsed(&[Some(input)], 20);
         self.runtime
             .tick(&mut self.level, &mut self.sim, &expired)?;
         Ok(())
@@ -52,7 +50,7 @@ fn burst_rocket_and_mine_markers_match_recorded_facing_origins_and_depletion() -
     ];
     let mut markers = Vec::new();
     let mut depleted = Vec::new();
-    for poll in 0..=419 {
+    for poll in 0..450 {
         let sim = &mut game.sim;
         match poll {
             93 => sim.give_weapon(0, Weapon::MachineGun),
@@ -65,6 +63,15 @@ fn burst_rocket_and_mine_markers_match_recorded_facing_origins_and_depletion() -
         game.poll(poll, &actions)?;
         let sim = &game.sim;
         let actor = sim.player(0).unwrap();
+        if poll == 399 {
+            assert!(sim.state.teleports.is_empty());
+        }
+        if poll == 449 {
+            let portal = sim.state.teleports.first().unwrap();
+            assert_eq!(portal.player_id, 127);
+            assert_eq!(portal.source, Position::new(109, 212));
+            assert_eq!(portal.destination, Position::new(351, 342));
+        }
         if actor.weapon != weapon {
             depleted.push((poll, weapon, actor.weapon));
         }
@@ -145,7 +152,7 @@ fn contact_and_remote_blast_match_hit_order_death_and_respawn() -> Result<()> {
         let mut deaths = Vec::new();
         let mut respawns = Vec::new();
         let detonation = if remote { 186 } else { 170 };
-        for poll in 0..=detonation + 116 {
+        for poll in 0..320 {
             if poll == 62 {
                 game.sim.give_weapon(0, Weapon::Mine);
             }
@@ -157,7 +164,7 @@ fn contact_and_remote_blast_match_hit_order_death_and_respawn() -> Result<()> {
             if poll == 70 {
                 let mine = sim.state.mines.first().unwrap();
                 assert_eq!(mine.pos, Position::new(658, 438));
-                assert_eq!(mine.placed_ms, 1400);
+                assert_eq!(mine.placed_ms, 1420);
             }
             if poll == 170 && remote {
                 assert!(sim.state.mines[0].armed);
@@ -167,7 +174,16 @@ fn contact_and_remote_blast_match_hit_order_death_and_respawn() -> Result<()> {
                 assert_eq!(sim.state.explosions[0].pos, Position::new(623, 405));
             }
             if poll == detonation + 36 {
+                assert_eq!(sim.state.explosions[0].frame, 10);
+            }
+            if poll == detonation + 37 {
                 assert!(sim.state.explosions.is_empty());
+            }
+            if !remote && matches!(poll, 315 | 317 | 319) {
+                assert_eq!(
+                    sim.player(0).unwrap().weapon_frame,
+                    ((poll - 313) / 2) as u8
+                );
             }
             for event in &sim.state.events {
                 match *event {

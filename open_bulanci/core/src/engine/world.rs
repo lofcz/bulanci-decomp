@@ -225,11 +225,16 @@ impl EngineSimulation {
             self.spawn_pickup(Weapon::Shotgun);
         }
         self.state.round.cursor_track = self.rand_range(0, 2) as u8;
-        for i in 0..self.state.players.len() {
-            let p = &self.state.players[i];
-            if p.is_alive && p.is_bot() {
-                self.arm_bot_timers(p.id);
-            }
+        let mut bots: Vec<_> = self
+            .state
+            .players
+            .iter()
+            .filter(|p| p.is_bot())
+            .map(|p| (p.hitbox_with(self.tunables).y2, p.id))
+            .collect();
+        bots.sort_by_key(|&(depth, _)| depth);
+        for (_, id) in bots {
+            self.arm_bot_timers(id);
         }
     }
 

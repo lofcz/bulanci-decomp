@@ -236,8 +236,8 @@ fn scripted_weapon_and_color_rolls_precede_placement_and_timer_activation() {
         assert_eq!(p.facing_dir, DOWN);
         sim.finish_level_setup();
         assert_eq!(sim.state.round.cursor_track, 0);
-        assert_eq!(sim.player(first).unwrap().bot.wander_ms, 5000);
-        assert_eq!(sim.player(second).unwrap().bot.wander_ms, 8000);
+        assert_eq!(sim.player(first).unwrap().bot.wander_ms, 8000);
+        assert_eq!(sim.player(second).unwrap().bot.wander_ms, 5000);
         let after_setup = sim.clone();
         sim.finish_level_setup();
         assert_eq!(sim, after_setup);

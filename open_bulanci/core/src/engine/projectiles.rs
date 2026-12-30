@@ -238,15 +238,15 @@ impl EngineSimulation {
 
     pub(super) fn advance_explosions(&mut self) {
         let now = self.elapsed_ms();
+        self.state.explosions.retain(|e| e.frame < 10);
         for i in 0..self.state.explosions.len() {
             let e = self.state.explosions[i];
-            let frame = (now.saturating_sub(e.started_ms) / 71).min(11) as u8;
+            let frame = (now.saturating_sub(e.started_ms) / 71).min(10) as u8;
             self.state.explosions[i].frame = frame;
             if e.frame < 2 && frame >= 2 {
                 self.apply_blast(e);
             }
         }
-        self.state.explosions.retain(|e| e.frame < 10);
     }
 
     fn apply_blast(&mut self, e: Explosion) {
