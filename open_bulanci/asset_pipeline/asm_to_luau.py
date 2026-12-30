@@ -20,6 +20,7 @@ import bulanci_unpack as unpack
 
 OPCODES = {name for table in unpack._SCRIPT_OPCODES.values() for name, _ in table.values()}
 SCRIPT_KINDS = {"Script": "level_script", "HelpScript": "help_script", "HistoryScript": "history_script"}
+LUAU_LOCAL_LIMIT = 200
 
 # Comparison opcodes: name -> Lua operator. ``IfX(a, b, target)`` means
 # "if a <op> b then goto target; else fall through".
@@ -323,9 +324,9 @@ def _parse_header(line: str):
 
 def parse_asm(text: str, kind=None) -> list:
     """Parse ``.asm`` text into a list of :class:`Function` (offset-bounded)."""
-    lines = text.splitlines()
+    lines = text.split("\n")
     if kind is None:
-        kind = "help_script" if "BuildPage(" in text else "level_script"
+        kind = "help_script" if any(line.startswith("fn ") and "BuildPage(" in line for line in lines) else "level_script"
     exports = unpack._LEVEL_SCRIPT_EXPORTS if kind == "level_script" else unpack._PAGE_SCRIPT_EXPORTS
 
     # Pass 1: locate every function header (addr + metadata + body line span).
@@ -1192,17 +1193,26 @@ class Emitter:
                 return f"engine.get_global({slot})"
             return f"engine.set_global({slot}, {E(args[1])})"
         if name == "GetLocalVar":
+            if fn.dynamic_argument(args[0].value):
+                self.helpers.add("readArgument")
+                return f"readArgument(args, {args[0].value - fn.var_count})"
             return fn.local_ref(args[0].value)
         if name == "SetLocalVar":
+            if fn.dynamic_argument(args[0].value):
+                self.helpers.add("writeArgument")
+                return f"writeArgument(args, {args[0].value - fn.var_count}, {E(args[1])})"
             local = fn.local_ref(args[0].value)
             return f"(function() {local} = {E(args[1])} return {local} end)()"
         if name == "ArgCount":
             return "argCount"
         if name == "GetArg":
-            return f"args[{E(args[0])} + 1]"
+            self.helpers.add("readArgument")
+            return f"readArgument(args, {E(args[0])})"
         if name == "Call":
             tgt = E(args[0])
             rest = ", ".join(E(a) for a in args[1:])
+            if rest and fn.frame_size + len(args) > LUAU_LOCAL_LIMIT:
+                rest = "table.unpack({" + rest + "})"
             return f"{tgt}({rest})"
         if name == "StrDup":
             return f"({E(args[0])})"
@@ -1225,6 +1235,8 @@ class Emitter:
                 return name + "(" + ", ".join(self.expr(arg, fn) for arg in view.args) + ")"
         if isinstance(node, Op) and node.name == "SetLocalVar":
             index = node.args[0].value
+            if fn.dynamic_argument(index):
+                return self.expr(node, fn)
             prefix = "local " if fn.inline.get(index) is node else ""
             return f"{prefix}{fn.local_ref(index)} = {self.expr(node.args[1], fn)}"
         result = self.expr(node, fn)
@@ -1252,12 +1264,16 @@ def _indent(lines, n=1):
 class FnEmit:
     """Resolves local/parameter references for one function."""
 
-    def __init__(self, cfg: CFG, param_names: list):
+    def __init__(self, cfg: CFG, param_names: list, varargs=False):
         self.var_count = cfg.func.var_count
         self.param_names = param_names
+        self.varargs = varargs
+        arguments = 2 if varargs else len(param_names)
+        self.indexed_locals = self.var_count + arguments >= LUAU_LOCAL_LIMIT
+        self.frame_size = (1 if self.indexed_locals else self.var_count) + arguments
         self.names = dict(cfg.func.slot_names)
         self.inline = {}
-        if not self.var_count:
+        if not self.var_count or self.indexed_locals:
             return
 
         uses = {}
@@ -1274,8 +1290,13 @@ class FnEmit:
                     and all(b == off and i > first for b, i, _ in sites[1:])):
                 self.inline[index] = node
 
+    def dynamic_argument(self, idx: int) -> bool:
+        return self.varargs and idx >= self.var_count
+
     def local_ref(self, idx: int) -> str:
         if idx < self.var_count:
+            if self.indexed_locals:
+                return f"locals[{idx + 1}]"
             return self.names.get(idx, f"local{idx}")
         pos = idx - self.var_count
         if 0 <= pos < len(self.param_names):
@@ -1537,22 +1558,32 @@ def transpile_asm(text: str, kind=None) -> str:
             continue
         if fn.name in ignored:
             continue
+        last_slot = _max_local_index(fn)
         nparams = max(
-            _max_local_index(fn) - fn.var_count + 1,
+            last_slot - fn.var_count + 1,
             arities.get(fn.start, 0),
             len(fn.params),
         )
         pnames = [fn.slot_names.get(fn.var_count + i, f"arg{i}") for i in range(nparams)]
-        varargs = any(re.search(r"\b(?:ArgCount|GetArg)\(", ins.raw) for ins in fn.instrs)
+        operations = {
+            node.name for ins in fn.instrs for node in expressions(ins.node) if isinstance(node, Op)
+        }
+        varargs = bool(operations & {"ArgCount", "GetArg"}) or (
+            nparams > 0 and fn.var_count + nparams >= LUAU_LOCAL_LIMIT
+        )
         params = "..." if varargs else ", ".join(pnames)
         decls = []
-        if varargs:
-            decls += ['local argCount = select("#", ...)', "local args = {...}"]
-            pnames = [f"args[{i + 1}]" for i in range(nparams)]
-        fnem = FnEmit(cfg, pnames)
-        slots = [fnem.local_ref(i) for i in range(fn.var_count) if i not in fnem.inline]
-        if slots:
-            decls.append("local " + ", ".join(slots) + " = " + ", ".join("0" for _ in slots))
+        if "ArgCount" in operations:
+            decls.append('local argCount = select("#", ...)')
+        if varargs and ("GetArg" in operations or last_slot >= fn.var_count):
+            decls.append("local args = {...}")
+        fnem = FnEmit(cfg, pnames, varargs)
+        if fnem.indexed_locals:
+            decls.append(f"local locals = table.create({fn.var_count}, 0)")
+        else:
+            slots = [fnem.local_ref(i) for i in range(fn.var_count) if i not in fnem.inline]
+            if slots:
+                decls.append("local " + ", ".join(slots) + " = " + ", ".join("0" for _ in slots))
         body = decls + structure_function(cfg, em, fnem)
         scope = "local " if not fn.is_export and not local_names else ""
         out.append(f"{scope}function {fn.name}({params})")
@@ -1586,6 +1617,21 @@ def transpile_asm(text: str, kind=None) -> str:
                 f"    engine.insert_view(engine.{_snake(operation)}({args}))",
                 "end", "",
             ]
+    if "readArgument" in em.helpers:
+        header += [
+            "local function readArgument(args, index)",
+            '    assert(index >= 0 and index < #args, "argument outside script frame")',
+            "    return args[index + 1]",
+            "end", "",
+        ]
+    if "writeArgument" in em.helpers:
+        header += [
+            "local function writeArgument(args, index, value)",
+            '    assert(index >= 0 and index < #args, "argument outside script frame")',
+            "    args[index + 1] = value",
+            "    return value",
+            "end", "",
+        ]
     if "signed" in em.helpers:
         header += [
             "local function signed(value)",
@@ -1602,6 +1648,8 @@ def transpile_asm(text: str, kind=None) -> str:
     if "divide" in em.helpers:
         header += [
             "local function divide(dividend, divisor)",
+            '    assert(divisor ~= 0, "integer division by zero")',
+            '    assert(dividend ~= -2147483648 or divisor ~= -1, "integer division overflow")',
             "    local quotient = math.modf(dividend / divisor)",
             "    return quotient",
             "end", "",
@@ -1656,7 +1704,8 @@ def disassemble_resource(raw: bytes, kind="level_script") -> str:
     exports = struct.unpack_from(f"<{count}i", raw, end)
     if any(entry < 0 or entry >= size for entry in exports):
         raise ValueError("Export offset outside CDSScript bytecode")
-    return unpack._disassemble_script(raw[12:end], exports, kind=kind)
+    text = unpack._disassemble_script(raw[12:end], exports, kind=kind)
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
 
 
 def transpile_resource(raw: bytes, kind="level_script") -> str:

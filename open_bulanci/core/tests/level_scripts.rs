@@ -474,6 +474,76 @@ fn authored_script(root: &Path, _: &Path, _: u32, name: &str) -> String {
 }
 
 #[test]
+#[ignore = "requires Python 3"]
+fn generated_functions_match_bytecode_frames_arithmetic_and_utf16() {
+    let count = u8::MAX;
+    let mut wide = vec![0, 17, 14];
+    wide.extend((8 + u32::from(count) * 5).to_le_bytes());
+    wide.push(count);
+    for argument in 0..count {
+        wide.push(0);
+        wide.extend(i32::from(argument).to_le_bytes());
+    }
+    wide.extend([0, 12, 254, 15, 17, 4, 15, 16, 0]);
+    wide.extend(254i32.to_le_bytes());
+    let title = "Příběh 🌙\u{85}ArgCount(\u{2028}GetArg(\u{2029}";
+    let mut text = vec![0, 17, 29, 27];
+    for unit in title.encode_utf16().chain([0]) {
+        text.extend(unit.to_le_bytes());
+    }
+    let cases = [
+        (wide, vec![(0, 0, Some(510))]),
+        (
+            text,
+            vec![(0, 0, Some(title.encode_utf16().count() as i32))],
+        ),
+        (
+            vec![255, 12, 254, 3, 255, 17, 3, 254],
+            vec![(37, 1, Some(37))],
+        ),
+        (
+            vec![0, 17, 16, 3, 0],
+            vec![(1, 23, Some(23)), (-1, 23, None), (2, 23, None)],
+        ),
+        (
+            vec![0, 17, 7, 3, 0, 3, 1],
+            vec![(-9, 2, Some(-4)), (1, 0, None), (i32::MIN, -1, None)],
+        ),
+    ];
+    let mut command = Command::new("python3");
+    command
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../asset_pipeline"))
+        .args(["-B", "-c"])
+        .arg("import asm_to_luau as a, json, sys; print(json.dumps([a.transpile_resource(bytes.fromhex(x)) for x in sys.argv[1:]]))");
+    for (body, _) in &cases {
+        let hex: String = script_resource(body)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        command.arg(hex);
+    }
+    let output = command.output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let generated: Vec<String> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(generated.len(), cases.len());
+    for ((body, inputs), source) in cases.into_iter().zip(generated) {
+        let original = translate_level_script(&script_resource(&body)).unwrap();
+        for (name, code) in [("runtime", original), ("export", source)] {
+            let (lua, _run) = script_vm(name, &code).unwrap();
+            let function = lua.globals().get::<Function>("Describe").unwrap();
+            for &(a, b, expected) in &inputs {
+                let result = function.call::<Option<i32>>((a, b));
+                assert_eq!(result.ok(), expected.map(Some), "{name}({a}, {b})");
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires Python 3 and the supplied 1.80 game executable"]
 fn generated_levels_match_original_callback_traces() {
     compare_stock_scripts("bulanci.exe", |root, path, key, _| {

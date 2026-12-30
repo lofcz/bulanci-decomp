@@ -158,8 +158,38 @@ fn export#0 @ 0x0:
         self.assertIn(r'engine.set_global(0, "Příběh; \"A\"\031")', output)
         self.assertIn("engine.insert_view(engine.create_anim(1, 2, 7, {31, 32}))", output)
         self.assertIn("math.modf(dividend / divisor)", output)
+        self.assertIn("assert(divisor ~= 0", output)
+        self.assertIn("assert(dividend ~= -2147483648 or divisor ~= -1", output)
         self.assertIn("local0 = divide(-7, 2) return local0", output)
         self.assertIn("return clamp(10, -2, local0)", output)
+
+    def test_utf16_literals_do_not_change_source_boundaries_or_calling_conventions(self):
+        text = "Příběh 🌙\u0085BuildPage(\u2028ArgCount(\u2029GetArg("
+        body = bytes([0, 17, 27]) + text.encode("utf-16-le") + bytes(2)
+        listing = compiler.disassemble_resource(resource(body, 0))
+        self.assertIn(text, listing)
+        output = compiler.transpile_asm(listing)
+        self.assertIn("function Describe(language)", output)
+        self.assertIn(f'return "{text}"', output)
+        output.encode("utf-8")
+        for unit in (0xD800, 0xDFFF):
+            with self.subTest(unit=unit), self.assertRaises(ValueError):
+                compiler.transpile_resource(resource(struct.pack("<BBBHH", 0, 17, 27, unit, 0), 0))
+
+    def test_wide_calls_and_locals_fit_the_luau_frame(self):
+        count = 255
+        header = struct.pack("<BBBiB", 0, 17, 14, 8 + count * 5, count)
+        args = b"".join(struct.pack("<Bi", 0, n) for n in range(count))
+        callee = bytes([0, 12, 254, 15, 17, 16, 0]) + struct.pack("<i", 254)
+        output = compiler.transpile_resource(resource(header + args + callee, 0))
+        self.assertIn("table.unpack({0, 1, 2", output)
+        self.assertIn("writeArgument(args, 254, argCount)", output)
+        self.assertIn("return readArgument(args, 254)", output)
+        body = bytes([255, 12, 254, 3, 255, 17, 3, 254])
+        output = compiler.transpile_resource(resource(body, 0))
+        self.assertIn("local locals = table.create(255, 0)", output)
+        self.assertIn("locals[255] = readArgument(args, 0)", output)
+        self.assertIn("return locals[255]", output)
 
     def test_signed_arithmetic_and_negative_literals(self):
         output = compiler.transpile_asm("""
