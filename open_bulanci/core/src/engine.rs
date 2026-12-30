@@ -272,7 +272,7 @@ impl EngineSimulation {
             match timer {
                 ActorTimer::Actions(_) => self.advance_actions(index),
                 ActorTimer::Movement(_) => self.walk_and_trace(index, &mut hits)?,
-                ActorTimer::Weapon(_) => self.advance_weapon(index),
+                ActorTimer::Weapon(_) => self.advance_weapon(index, &mut hits)?,
             }
             hits.dispatch(self)?;
         }
@@ -303,7 +303,7 @@ impl EngineSimulation {
                 self.advance_actions(index);
             }
             if !self.timers.before_level.contains(&ActorTimer::Weapon(id)) {
-                self.advance_weapon(index);
+                self.advance_weapon(index, &mut hits)?;
             }
             hits.dispatch(self)?;
         }

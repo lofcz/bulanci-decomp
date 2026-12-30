@@ -93,26 +93,38 @@ impl EngineSimulation {
         kind: ShotKind,
         sprite: Option<ShotSprite>,
     ) {
+        let Ok(()) = self.launch_with_impact(pos, dir, owner, kind, sprite, |_| {
+            Ok::<_, std::convert::Infallible>(())
+        });
+    }
+
+    pub(super) fn launch_burst<E>(
+        &mut self,
+        pos: Position,
+        dir: u8,
+        owner: u8,
+        hits: &mut HitDispatch<'_, E>,
+    ) -> Result<(), E> {
+        self.launch_with_impact(pos, dir, owner, ShotKind::Burst, None, |sim| {
+            hits.dispatch(sim).map(drop)
+        })
+    }
+
+    fn launch_with_impact<E>(
+        &mut self,
+        pos: Position,
+        dir: u8,
+        owner: u8,
+        kind: ShotKind,
+        sprite: Option<ShotSprite>,
+        on_hit: impl FnOnce(&mut Self) -> Result<(), E>,
+    ) -> Result<(), E> {
         if dir > DOWN || sprite.is_some_and(|s| !s.valid()) {
-            return;
+            return Ok(());
         }
-        let speed = self.tunables.bullet_speed;
-        let drift = if kind == ShotKind::Burst {
-            self.rand_range(-4, 4)
-        } else {
-            0
-        };
-        let (velocity_x, velocity_y) = match dir {
-            LEFT => (-speed, -drift),
-            RIGHT => (speed, drift),
-            UP => (-drift, -speed),
-            _ => (drift, speed),
-        };
         let mut shot = Bullet {
             pos,
             owner_id: owner,
-            velocity_x,
-            velocity_y,
             is_active: true,
             facing_dir: dir,
             kind,
@@ -120,9 +132,25 @@ impl EngineSimulation {
             next_step_ms: self.elapsed_ms() + 50,
             ..Bullet::default()
         };
-        if self.impact(shot, shot.bounds()) {
-            return;
+        let blocked = self.impact(shot, shot.bounds());
+        if blocked {
+            on_hit(self)?;
         }
+        let drift = if kind == ShotKind::Burst {
+            self.rand_range(-4, 4)
+        } else {
+            0
+        };
+        if blocked {
+            return Ok(());
+        }
+        let speed = self.tunables.bullet_speed;
+        (shot.velocity_x, shot.velocity_y) = match dir {
+            LEFT => (-speed, -drift),
+            RIGHT => (speed, drift),
+            UP => (-drift, -speed),
+            _ => (drift, speed),
+        };
         shot.depth_order = self.next_depth_order();
         let count = if kind == ShotKind::Buckshot {
             Bullet::PELLET_COUNT
@@ -135,6 +163,7 @@ impl EngineSimulation {
             shot.pellet = pellet;
             self.state.bullets.push(shot);
         }
+        Ok(())
     }
 
     fn impact(&mut self, shot: Bullet, sweep: MapObstacle) -> bool {

@@ -1,4 +1,4 @@
-use super::{ActorMessage, EngineSimulation};
+use super::{ActorMessage, EngineSimulation, HitDispatch};
 use crate::{GameEvent, Position, ShotKind, Weapon, WeaponMode};
 
 const PISTOL: [(i32, i32); 4] = [(-19, 46), (77, 25), (17, -11), (32, 84)];
@@ -179,11 +179,15 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn advance_weapon(&mut self, i: usize) {
+    pub(super) fn advance_weapon<E>(
+        &mut self,
+        i: usize,
+        hits: &mut HitDispatch<'_, E>,
+    ) -> Result<(), E> {
         let now = self.elapsed_ms();
         let p = &mut self.state.players[i];
         let Some(start) = p.firing_since_ms else {
-            return;
+            return Ok(());
         };
         let id = p.id;
         let dir = p.facing_dir;
@@ -194,21 +198,21 @@ impl EngineSimulation {
                 p.firing_since_ms = Some(start + weapon.frame_ms());
                 p.weapon_frame = 0;
             }
-            return;
+            return Ok(());
         }
         let frame = age / weapon.frame_ms();
         if frame >= u64::from(weapon.last_frame()) {
             self.finish_weapon(i);
-            return;
+            return Ok(());
         }
         let frame = frame as u8;
         if p.weapon_frame == frame {
-            return;
+            return Ok(());
         }
         p.weapon_frame = frame;
         let marker = match (weapon, frame) {
             (Weapon::MachineGun, 1 | 3 | 5 | 7) => {
-                self.launch(self.muzzle(i, &MACHINE_GUN), dir, id, ShotKind::Burst);
+                self.launch_burst(self.muzzle(i, &MACHINE_GUN), dir, id, hits)?;
                 frame / 2
             }
             (Weapon::RocketLauncher, 2) => {
@@ -224,12 +228,72 @@ impl EngineSimulation {
                 }
                 0
             }
-            _ => return,
+            _ => return Ok(()),
         };
         self.state.events.push(GameEvent::WeaponMarker {
             player: id,
             weapon,
             marker,
         });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RIGHT;
+
+    #[test]
+    fn a_point_blank_burst_releases_the_shared_shotgun_before_rolling_drift() {
+        let mut sim = EngineSimulation::new();
+        sim.state.round.rules.weapon_mode = WeaponMode::BasicWeapons;
+        sim.add_player(0, 0, 175, 100);
+        sim.add_player(1, 1, 700, 400);
+        sim.add_player(32, 2, 100, 100);
+        sim.give_weapon(0, Weapon::Shotgun);
+        sim.set_seed(7240);
+        let mut expected = sim.clone();
+        assert!(expected.hit(0, 32, RIGHT));
+        expected.rand_range(-4, 4);
+        sim.fire_bullet(32);
+        sim.tick_with_elapsed(&[], 71);
+        assert!(!sim.player(0).unwrap().is_alive);
+        assert_eq!(sim.player(32).unwrap().kills, 1);
+        assert!(sim.state.bullets.is_empty());
+        assert_eq!(sim.state.pickups.len(), 1);
+        assert_eq!(sim.state.pickups[0].weapon, Weapon::Shotgun);
+        assert_eq!(sim.state.pickups[0].pos, expected.state.pickups[0].pos);
+        assert_eq!(sim.state.rng_state, expected.state.rng_state);
+    }
+
+    #[test]
+    fn a_burst_hitting_script_cover_runs_the_callback_before_rolling_drift() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.give_weapon(0, Weapon::MachineGun);
+        sim.set_script_obstacle(1, 20, Some(Position::new(150, 100).rect(1, 10)), false);
+        sim.set_seed(7240);
+        let mut expected = sim.clone();
+        let script_roll = expected.rand_range(0, 32767);
+        expected.rand_range(-4, 4);
+        let mut rolls = Vec::new();
+        sim.fire_bullet(0);
+        sim.tick_with_hits(&[], 71, |sim, event| {
+            if matches!(event, GameEvent::Hit { victim: 20, .. }) {
+                rolls.push(sim.rand_range(0, 32767));
+                sim.set_script_obstacle(1, 20, None, false);
+            }
+            Ok::<_, ()>(false)
+        })
+        .unwrap();
+        assert_eq!(rolls, [script_roll]);
+        assert_eq!(sim.state.rng_state, expected.state.rng_state);
+        assert!(sim.state.bullets.is_empty());
+        sim.tick_with_elapsed(&[], 71);
+        sim.tick_with_elapsed(&[], 71);
+        assert_eq!(sim.state.bullets.len(), 1);
+        assert_eq!(sim.state.bullets[0].velocity_y, expected.rand_range(-4, 4));
+        assert_eq!(sim.state.rng_state, expected.state.rng_state);
     }
 }
