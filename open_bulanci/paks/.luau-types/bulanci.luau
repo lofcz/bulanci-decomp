@@ -22,9 +22,7 @@ export type Phase = "preupdate" | "update" | "postupdate" | "draw"
 -- Pointer event an `input_region` can listen for via `on_input`.
 export type InputEvent = "hover" | "leave" | "press" | "release" | "click"
 
--- Text vertical anchor: "baseline" (default, draw_t semantics) or "top"
--- (cell-top, what the poem / radio rows use).
-export type TextAnchor = "baseline" | "top"
+export type TextAnchor = "baseline" | "top" | "poem"
 
 -- Atlas frame motion delta (cursor idle-twitch path step).
 export type AtlasMotion = { dx: number, dy: number }
@@ -87,7 +85,6 @@ export type Bulanci = {
 	-- atlas (0 for a plain image).
 	sprite: (parent: Node, path: string, frame: number?) -> Node,
 	-- Bitmap text. The font is picked by `size` exactly like draw_t.
-	-- `spacing` is extra px between glyphs; `anchor` is "baseline"|"top".
 	text: (parent: Node, text: string, size: number?, spacing: number?, anchor: TextAnchor?) -> Node,
 	quad: (parent: Node, w: number, h: number, color: number) -> Node,
 	input_region: (parent: Node, w: number, h: number) -> Node,
@@ -157,6 +154,7 @@ export type Bulanci = {
 	dt: () -> number,
 	-- Is the pointer currently over this input_region?
 	hovered: (id: Node) -> boolean,
+	pressed: (id: Node) -> boolean,
 
 	-- ---- keyboard ----
 	-- Fire `fn(name)` when a named key transitions to down this frame.
