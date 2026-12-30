@@ -5,7 +5,7 @@ use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
 pub(crate) struct Host<'a> {
     state: &'a mut LevelState,
     sim: &'a mut EngineSimulation,
-    pub notifications: VecDeque<(u8, u16)>,
+    pub notifications: Vec<(u8, u16)>,
 }
 
 fn invalid(message: &str) -> Error {
@@ -17,7 +17,7 @@ impl<'a> Host<'a> {
         Self {
             state,
             sim,
-            notifications: VecDeque::new(),
+            notifications: Vec::new(),
         }
     }
 
@@ -46,7 +46,7 @@ impl<'a> Host<'a> {
         if view.playing {
             view.playing = false;
             if view.slot != u8::MAX {
-                self.notifications.push_back((view.slot, u16::MAX));
+                self.notifications.push((view.slot, u16::MAX));
             }
         }
     }
@@ -60,7 +60,6 @@ impl<'a> Host<'a> {
     }
 
     fn track(&mut self, index: usize, track: usize, flags: i32) -> Result<()> {
-        self.pause(index);
         let view = &mut self.state.data.views[index];
         let key = view
             .resources
@@ -105,7 +104,7 @@ impl<'a> Host<'a> {
         let result = (
             view.slot,
             frame.markers.clone(),
-            !view.repeat && view.stop_frame == view.next_frame,
+            !view.repeat && view.stop_frame == view.next_frame as u32,
         );
         self.sync_obstacle(index);
         Ok(result)
@@ -326,10 +325,9 @@ impl<'a> Host<'a> {
                         let repeat = int(1)? != 0;
                         view.playback_flags =
                             (view.playback_flags & 2) | 1 | (u8::from(repeat) << 1);
-                        self.pause(index);
                         self.play(index, repeat);
                     }
-                    "set_anim_stop_frame" => view.stop_frame = int(1)? as usize,
+                    "set_anim_stop_frame" => view.stop_frame = int(1)? as u32,
                     "seek_anim" => {
                         let key = view.resource().ok_or_else(|| invalid("no track to seek"))?;
                         let count = self.state.source.assets()[&key].frames.len();
@@ -424,7 +422,25 @@ impl<'a> Host<'a> {
                 } else {
                     Vec::new()
                 };
-                self.sim.spawn_shot(x, y, direction, slot, flags);
+                let sprite = if op == "fire_shot_ex" {
+                    let resource = *frames
+                        .get(direction as usize)
+                        .ok_or_else(|| invalid("missing shot direction"))?;
+                    let asset = self
+                        .state
+                        .source
+                        .assets()
+                        .get(&resource)
+                        .ok_or_else(|| invalid("missing shot sprite"))?;
+                    Some(crate::ShotSprite {
+                        resource,
+                        width: asset.width,
+                        height: asset.height,
+                    })
+                } else {
+                    None
+                };
+                self.sim.spawn_shot_ex(x, y, direction, slot, flags, sprite);
                 self.state.effects.push(LevelEffect::Shot {
                     x,
                     y,

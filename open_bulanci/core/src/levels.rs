@@ -11,7 +11,7 @@ pub(crate) use host::Host;
 pub use model::*;
 use serde::{Deserialize, Serialize};
 pub use source::{content_hash, LevelSource, STOCK_LEVELS};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,17 +167,7 @@ impl LevelState {
         name: &str,
         args: &[i32],
     ) -> mlua::Result<i32> {
-        let mut host = Host::new(self, simulation);
-        let result = vm.call(&mut host, name, args)?;
-        let mut count = 0;
-        while let Some((slot, marker)) = host.notifications.pop_front() {
-            count += 1;
-            if count > 4096 {
-                return Err(mlua::Error::runtime("recursive level animation markers"));
-            }
-            vm.call(&mut host, "ImageNotify", &[slot as i32, marker as i32])?;
-        }
-        Ok(result)
+        vm.call(&mut Host::new(self, simulation), name, args)
     }
 }
 
@@ -319,12 +309,32 @@ impl LevelRuntime {
         attacker: u8,
         flags: u8,
     ) -> Result<i32> {
-        self.call(
+        if sim.player(victim).is_some() || state.view_at_slot(victim).is_none() {
+            return Ok(0);
+        }
+        let credit = self.call(
             state,
             sim,
             "Hit",
             &[victim.into(), attacker.into(), (flags & 3).into()],
-        )
+        )?;
+        if credit != 0 {
+            self.hit_success(state, sim, attacker, victim)?;
+        }
+        Ok(credit)
+    }
+
+    fn hit_success(
+        &self,
+        state: &mut LevelState,
+        sim: &mut EngineSimulation,
+        attacker: u8,
+        victim: u8,
+    ) -> Result<()> {
+        if sim.player(attacker).is_none() && state.view_at_slot(attacker).is_some() {
+            self.call(state, sim, "HitSuccess", &[attacker.into(), victim.into()])?;
+        }
+        Ok(())
     }
 
     pub fn receive(
@@ -370,12 +380,7 @@ impl LevelRuntime {
                     self.hit(state, simulation, victim, attacker, flags)?;
                 }
                 GameEvent::HitSuccess { attacker, victim } => {
-                    self.call(
-                        state,
-                        simulation,
-                        "HitSuccess",
-                        &[attacker.into(), victim.into()],
-                    )?;
+                    self.hit_success(state, simulation, attacker, victim)?;
                 }
                 _ => {}
             }

@@ -59,11 +59,26 @@ impl Program {
 
     fn with_host<T>(&self, host: &mut Host<'_>, f: impl FnOnce(&Lua) -> Result<T>) -> Result<T> {
         self.budget.set(250_000);
+        let host = RefCell::new(host);
         self.lua.scope(|scope| {
-            let dispatch =
-                scope.create_function_mut(|lua, (name, args): (String, MultiValue)| {
-                    host.dispatch(lua, &name, args)
-                })?;
+            let dispatch = scope.create_function(|lua, (name, args): (String, MultiValue)| {
+                let perform = |op: &str, args| -> Result<Value> {
+                    let (result, markers) = {
+                        let mut host = host.borrow_mut();
+                        let result = host.dispatch(lua, op, args)?;
+                        (result, std::mem::take(&mut host.notifications))
+                    };
+                    for (slot, marker) in markers {
+                        let notify: Function = lua.globals().get("ImageNotify")?;
+                        notify.call::<()>((slot, marker))?;
+                    }
+                    Ok(result)
+                };
+                if matches!(name.as_str(), "play_anim" | "set_anim") {
+                    perform("pause_anim", args.clone())?;
+                }
+                perform(&name, args)
+            })?;
             self.engine.raw_set("dispatch", dispatch)?;
             let result = f(&self.lua);
             self.engine.raw_set("dispatch", Value::Nil)?;

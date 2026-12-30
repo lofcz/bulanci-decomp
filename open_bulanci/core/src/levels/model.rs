@@ -58,7 +58,7 @@ pub struct LevelView {
     pub collision: Option<MapObstacle>,
     pub(super) playback_flags: u8,
     pub(super) repeat: bool,
-    pub(super) stop_frame: usize,
+    pub(super) stop_frame: u32,
     pub(super) last_frame_ms: u64,
     pub(super) next_frame: usize,
 }

@@ -109,6 +109,68 @@ fn a_pipe_hit_schedules_the_exit_shot_and_the_client_reproduces_it() -> Result<(
 }
 
 #[test]
+fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
+    let (mut runtime, mut state, mut sim) = start(65857, LevelRole::Host)?;
+    let first = state.timers[0].as_ref().unwrap().delay_ms;
+    advance(
+        &mut runtime,
+        &mut state,
+        &mut sim,
+        first as usize * 60 / 1000,
+    )?;
+    assert!(state.effects.contains(&LevelEffect::Packet(vec![0])));
+    assert!(state.view_at_slot(6).unwrap().playing);
+    advance(&mut runtime, &mut state, &mut sim, 258)?;
+    let furnace = state.view_at_slot(6).unwrap();
+    assert_eq!(
+        (furnace.frame, furnace.y, furnace.playing),
+        (60, -100, false)
+    );
+    let timer = state.timers[0].as_ref().unwrap();
+    assert!(!timer.suspended());
+    assert_eq!(timer.delay_ms, 10_000);
+    advance(&mut runtime, &mut state, &mut sim, 600)?;
+    assert!(state.view_at_slot(6).unwrap().playing);
+    advance(&mut runtime, &mut state, &mut sim, 260)?;
+    let furnace = state.view_at_slot(6).unwrap();
+    assert_eq!(
+        (furnace.frame, furnace.y, furnace.playing),
+        (119, -364, false)
+    );
+    let timer = state.timers[0].as_ref().unwrap();
+    assert!(!timer.suspended());
+    assert!((30_000..=60_000).contains(&timer.delay_ms));
+    let remaining = timer.last_fire_ms + timer.delay_ms as u64 - state.now_ms;
+    advance(
+        &mut runtime,
+        &mut state,
+        &mut sim,
+        (remaining * 60 / 1000) as usize + 6,
+    )?;
+    let furnace = state.view_at_slot(6).unwrap();
+    assert_eq!((furnace.frame, furnace.y, furnace.playing), (0, -347, true));
+    Ok(())
+}
+
+#[test]
+fn guard_shot_carries_its_directional_sprite_into_the_simulation() -> Result<()> {
+    for (track, resource, w, h) in [(4, 65634, 9, 5), (5, 65632, 5, 9)] {
+        let (mut runtime, mut state, mut sim) = start(65859, LevelRole::Client)?;
+        runtime.receive(&mut state, &mut sim, &[1, track])?;
+        advance(&mut runtime, &mut state, &mut sim, 34)?;
+        assert!(sim.state.bullets.is_empty());
+        advance(&mut runtime, &mut state, &mut sim, 1)?;
+        let shot = sim.state.bullets.first().unwrap();
+        let sprite = shot.sprite.unwrap();
+        assert_eq!(
+            (sprite.resource, sprite.width, sprite.height),
+            (resource, w, h)
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn cover_markers_remove_the_collision_shape_and_portals_move_the_actor() -> Result<()> {
     let (mut runtime, mut state, mut sim) = start(65859, LevelRole::Host)?;
     assert_eq!(state.zones.len(), 7);
