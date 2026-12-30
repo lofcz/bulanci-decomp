@@ -282,6 +282,7 @@ impl LevelRuntime {
     ) -> Result<(Self, LevelState)> {
         let runtime = Self::open(&source)?;
         let mut state = LevelState::new(source, role);
+        state.stopped = true;
         runtime.describe_into(&mut state, 0)?;
         simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
@@ -289,6 +290,7 @@ impl LevelRuntime {
         simulation.finish_level_setup();
         runtime.call(&mut state, simulation, "Start", &[])?;
         runtime.update_zones(&mut state, simulation)?;
+        state.stopped = false;
         Ok((runtime, state))
     }
 

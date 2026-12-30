@@ -331,6 +331,11 @@ fn editor_script() -> Vec<u8> {
     code.extend(ret);
     let enter = code.len() as u32;
     code.extend([0, 11, 3, 3, 0]);
+    code.extend([85, 3, 1]);
+    for value in [460i32, 200, 1] {
+        code.push(0);
+        code.extend(value.to_le_bytes());
+    }
     code.extend(ret);
     let leave = code.len() as u32;
     code.extend([0, 11, 3, 0, 0, 0, 0, 0]);
@@ -369,12 +374,17 @@ fn editor_bytecode_supplies_metadata_assets_and_collision_shapes() -> Result<()>
     assert_eq!(state.views[0].resource(), Some(100002));
     assert_eq!(sim.state.script_obstacles[0].bounds.x2, 121);
     assert_eq!(state.globals.get(&3), Some(&GlobalVarValue::Integer(19)));
+    assert!(sim.state.teleports.is_empty());
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    assert!(sim.state.teleports.is_empty());
     sim.player_mut(0).unwrap().invisible = true;
     advance(&mut runtime, &mut state, &mut sim, 1)?;
     assert_eq!(state.globals[&3], GlobalVarValue::Integer(0));
     sim.player_mut(0).unwrap().invisible = false;
     advance(&mut runtime, &mut state, &mut sim, 1)?;
     assert_eq!(state.globals[&3], GlobalVarValue::Integer(19));
+    assert_eq!(sim.state.teleports.len(), 1);
+    assert_eq!(sim.state.teleports[0].destination, Position::new(460, 200));
     sim.remove_player(0);
     advance(&mut runtime, &mut state, &mut sim, 1)?;
     assert_eq!(state.globals[&3], GlobalVarValue::Integer(0));

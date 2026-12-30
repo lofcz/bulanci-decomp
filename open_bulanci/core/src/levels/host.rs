@@ -387,7 +387,7 @@ impl<'a> Host<'a> {
                 } else {
                     (int(1)?, int(2)?, int(3)? != 0)
                 };
-                let ok = self.sim.teleport(slot, x, y, force);
+                let ok = !self.state.stopped && self.sim.teleport(slot, x, y, force);
                 if ok {
                     self.state
                         .effects
