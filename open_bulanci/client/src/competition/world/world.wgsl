@@ -603,7 +603,7 @@ fn opacity(v:Surface)->f32 {
         }
         let shift=(v.pixel.xy-opening.xy)/opening.w;
         let edge=length(shift)+0.09*(gust-0.5);
-        alpha=min(alpha,0.015+0.96*smoothstep(0.12,1.,edge));
+        alpha=min(alpha,mix(0.015,1.,smoothstep(0.12,1.,edge)));
     }
     return alpha;
 }
