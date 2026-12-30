@@ -1,13 +1,12 @@
 use super::*;
+use crate::asset::AssetServer;
+use crate::generated::assets::menu::cursor::*;
+use crate::gfx::Canvas;
+use bulanci_core::assets::AssetFileSystem;
+use std::sync::Arc;
 
 #[test]
 fn cursor_samples_one_position_per_draw_and_resets_on_deactivation() -> Result<()> {
-    use crate::asset::AssetServer;
-    use crate::generated::assets::menu::cursor::CURSOR_RETICLE;
-    use crate::gfx::Canvas;
-    use bulanci_core::assets::AssetFileSystem;
-    use std::sync::Arc;
-
     let server = AssetServer::new(Arc::new(AssetFileSystem::load()?));
     let tracks = Cursor::load_tracks(&server)?;
     let reticle = Texture::decode(&server.bytes(CURSOR_RETICLE))?;
@@ -22,8 +21,12 @@ fn cursor_samples_one_position_per_draw_and_resets_on_deactivation() -> Result<(
     cursor.update(true, 300, (130., 80.), &tracks);
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert_eq!(canvas.quads.len(), 6);
-    assert_eq!(canvas.quads[0].origin, [103., 80.]);
+    assert_eq!(canvas.quads[0].origin, [96., 77.]);
     assert_eq!(canvas.quads[5].origin, [93., 43.]);
+    canvas.clear();
+    cursor.update(true, 310, (131., 80.), &tracks);
+    cursor.draw(&mut canvas, &tracks, &reticle);
+    assert_eq!(canvas.quads[0].origin, [104., 80.]);
 
     canvas.clear();
     cursor.update(false, 310, (130., 80.), &tracks);
@@ -34,6 +37,57 @@ fn cursor_samples_one_position_per_draw_and_resets_on_deactivation() -> Result<(
     cursor.draw(&mut canvas, &tracks, &reticle);
     assert_eq!(canvas.quads.len(), 3);
     assert_eq!(canvas.quads[2].origin, [-37., -37.]);
+    Ok(())
+}
+
+#[test]
+fn menu_and_overlay_cursors_follow_the_same_motion_and_frame_schedule() -> Result<()> {
+    use crate::app::ClientApp;
+    use crate::options::Options;
+    use crate::scene_runtime::{build_services, draw_items};
+    use bulanci_core::scene::{FrameInput, SceneHost};
+
+    let app = ClientApp::new(&Options::parse(["--mute".into()])?)?;
+    let host = SceneHost::new().unwrap();
+    host.set_services(build_services(&app));
+    host.preload_module(
+        "cursor",
+        include_bytes!("../../../paks/base_ui/lib/cursor.luau"),
+    )
+    .unwrap();
+    host.load_module(br#"require("@cursor").mount()"#).unwrap();
+    let mut menu = Canvas::new();
+    let mut overlay = Canvas::new();
+    for now in (4000..14000).step_by(16) {
+        let x = (now % 900) as f32 - 50.;
+        let y = (now % 700) as f32 - 50.;
+        host.tick(
+            now,
+            FrameInput {
+                x,
+                y,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        app.cursor.update(true, now, (x, y), &app.cursor_atlas);
+        menu.clear();
+        overlay.clear();
+        draw_items(&app, &host.draw_list(), &mut menu);
+        app.cursor
+            .draw(&mut overlay, &app.cursor_atlas, app.texture(CURSOR_RETICLE));
+        assert_eq!(menu.quads.len(), overlay.quads.len(), "at {now}ms");
+        for (a, b) in menu.quads.iter().zip(&overlay.quads) {
+            assert_eq!(bytemuck::bytes_of(a), bytemuck::bytes_of(b), "at {now}ms");
+        }
+        assert_eq!(menu.batches.len(), overlay.batches.len());
+        for (a, b) in menu.batches.iter().zip(&overlay.batches) {
+            assert_eq!(a.range, b.range, "at {now}ms");
+            if a.texture.width() > 1 {
+                assert_eq!(a.texture.key(), b.texture.key(), "at {now}ms");
+            }
+        }
+    }
     Ok(())
 }
 

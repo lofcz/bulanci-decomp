@@ -7,8 +7,9 @@ use std::collections::VecDeque;
 
 const TRAIL: usize = 30;
 const SAMPLE_MS: u64 = 10;
-const FRAME_MS: u64 = 85;
-const DOT: Color = Color::new(255, 255, 255, 128);
+const STORED_FRAME_MS: u64 = 85;
+const DOT: Color = Color::new(255, 255, 255, 100);
+const RETICLE: Color = Color::new(255, 255, 255, 128);
 const SIGHT: Color = Color::new(255, 0, 0, 128);
 
 #[derive(Default)]
@@ -21,7 +22,7 @@ struct Animation {
     trail: VecDeque<(i32, i32)>,
     target: Option<(i32, i32)>,
     sample_ms: u64,
-    frame_ms: u64,
+    track_start: u64,
     track: usize,
     frame: usize,
     offset: (i32, i32),
@@ -36,7 +37,7 @@ impl Animation {
             trail: VecDeque::with_capacity(TRAIL),
             target: None,
             sample_ms: now,
-            frame_ms: now,
+            track_start: now,
             track: 0,
             frame: 0,
             offset: (2, 3),
@@ -46,7 +47,10 @@ impl Animation {
     }
 
     fn advance(&mut self, now: u64, tracks: &CursorAtlasSet) {
-        self.offset = self.pending;
+        self.advance_track(now, tracks);
+        if self.target.is_some() {
+            self.offset = self.pending;
+        }
         if now - self.sample_ms >= SAMPLE_MS {
             self.sample_ms += SAMPLE_MS;
             self.trail.push_back(self.pointer);
@@ -54,15 +58,20 @@ impl Animation {
                 self.target = self.trail.pop_front();
             }
         }
+    }
+
+    fn advance_track(&mut self, now: u64, tracks: &CursorAtlasSet) {
         let tracks = tracks.atlases();
-        while now - self.frame_ms >= FRAME_MS {
-            self.frame_ms += FRAME_MS;
-            let Some(atlas) = tracks.get(self.track) else {
+        let Some(atlas) = tracks.get(self.track) else {
+            return;
+        };
+        let count = atlas.frame_count() as u64;
+        let duration = (count + 1) * STORED_FRAME_MS;
+        while let Some(frame) = atlas.frames.get(self.frame) {
+            let next = (self.frame + 1) as u64 * duration / count;
+            if now - self.track_start < next {
                 break;
-            };
-            let Some(frame) = atlas.frames.get(self.frame) else {
-                break;
-            };
+            }
             let (dx, dy) = frame_motion(frame);
             self.pending.0 += i32::from(dx);
             self.pending.1 += i32::from(dy);
@@ -71,6 +80,8 @@ impl Animation {
                 self.rng = self.rng.wrapping_mul(214013).wrapping_add(2531011);
                 self.track = ((self.rng >> 16) & 32767) as usize * tracks.len() / 32768;
                 self.frame = 0;
+                self.track_start = now;
+                break;
             }
         }
     }
@@ -115,7 +126,7 @@ impl Cursor {
             return;
         }
         let animation = current.get_or_insert_with(|| Animation::new(now_ms));
-        if now_ms < animation.sample_ms || now_ms < animation.frame_ms {
+        if now_ms < animation.sample_ms || now_ms < animation.track_start {
             *animation = Animation::new(now_ms);
         }
         let x = mouse.0.round().clamp(0., WIDTH as f32 - 1.) as i32;
@@ -139,6 +150,6 @@ impl Cursor {
         canvas.draw_rectangle(x, 0, 1, top, SIGHT);
         canvas.draw_rectangle(x, bottom, 1, HEIGHT as i32 - bottom, SIGHT);
         let bounds = Rect::new(left as f32, top as f32, w as f32, h as f32);
-        canvas.sprite(reticle, None, bounds, DOT);
+        canvas.sprite(reticle, None, bounds, RETICLE);
     }
 }

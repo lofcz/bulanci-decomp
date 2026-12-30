@@ -43,7 +43,7 @@ pub fn load_menu(app: &ClientApp) -> Option<SceneManager> {
     load_scene(app, MENU_SCENE_NAME)
 }
 
-fn build_services(app: &ClientApp) -> HostServices {
+pub(crate) fn build_services(app: &ClientApp) -> HostServices {
     let small = app.fonts.small.advances();
     let medium = app.fonts.medium.advances();
     let large = app.fonts.large.advances();
