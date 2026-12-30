@@ -630,6 +630,9 @@ fn overhead_foliage_reveals_the_whole_duel_as_the_spectator_turns() -> anyhow::R
         let mut duel = Scene::new(camera, &frame);
         cast.scene(&mut duel, camera, &frame, None);
         let fight = draw(duel, &mut canvas, &mut renderer)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            fight.save(std::path::PathBuf::from(dir).join(format!("duel_{degrees}.png")))?;
+        }
         let changed = |a: &image::RgbaImage, b: &image::RgbaImage, xy: [f32; 2], span: u32| {
             let [x, y] = xy.map(|p| p.round() as u32);
             (y - span..y + span)
@@ -643,16 +646,14 @@ fn overhead_foliage_reveals_the_whole_duel_as_the_spectator_turns() -> anyhow::R
         };
         for actor in &frame.players {
             let xy = camera.project(actor.pos + Point::new(0, 0, 16));
+            let pixels = changed(&clear, &fight, xy, 28);
             assert!(
-                changed(&clear, &fight, xy, 28) > 450,
-                "hidden actor {} at {degrees} degrees",
+                pixels > 450,
+                "hidden actor {} at {degrees} degrees ({pixels} pixels)",
                 actor.id
             );
         }
         corridor += changed(&hidden, &clear, [400., 300.], 65);
-        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
-            fight.save(std::path::PathBuf::from(dir).join(format!("duel_{degrees}.png")))?;
-        }
     }
     assert!(
         corridor > 1800,
