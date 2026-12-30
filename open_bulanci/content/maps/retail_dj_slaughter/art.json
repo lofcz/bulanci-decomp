@@ -1,9 +1,10 @@
 {
   "ground": 65846,
+  "clips": {
+    "turntable": [65752],
+    "disc_jockey": [65753]
+  },
   "sprites": {
-    "stage": {"resource": 65846, "rect": [0, 0, 800, 182]},
-    "turntable": {"resource": 65752},
-    "disc_jockey": {"resource": 65753},
-    "spotlight": {"resource": 65557}
+    "stage": {"resource": 65846, "rect": [0, 0, 800, 182]}
   }
 }

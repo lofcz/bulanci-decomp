@@ -43,8 +43,27 @@ class Retail(Arena):
         self.sheet = json.loads((MAPS / self.slug / "atlas.json").read_text())
         self.interactions["music"] = music
 
+    def animation(self, name, x, y, z, *, part=None, trigger=None, delay_ms=0, hold=None):
+        source = json.loads((MAPS / self.slug / "clips.json").read_text())[name]
+        w, h = source["width"], source["height"]
+        frames = []
+        for i, (end, left, top, dx, dy) in enumerate(source["frames"]):
+            if hold and i + 1 >= hold[0]:
+                end += hold[1]
+            frames.append([end, left, top, [round(dx * SCALE_X), round(dy * SCALE_Y), 0]])
+        anchor = list(map(round, vertex(x + w * 0.5, y + h, z)))
+        clip = dict(texture=f"maps/{self.slug}/{name}.png", anchor=anchor,
+                    scale=round(SCALE_X * 1000), width=w, height=h, frames=frames)
+        if part is not None:
+            clip["part"] = part
+        if trigger is not None:
+            clip["trigger"] = trigger
+        if delay_ms:
+            clip["delay_ms"] = delay_ms
+        self.interactions.setdefault("animations", []).append(clip)
+
     def sprite(self, name, x, y, rise=0, base=0.5, solids=(), part=None, profile=None, grid=(8, 8),
-               cast_shadow=True, fx=None):
+               cast_shadow=True, fx=None, canopy=False):
         left, top, w, h = self.sheet["sprites"][name]
         sx, sy = self.sheet["width"], self.sheet["height"]
         depth = h * SCALE_Y - rise * TILT
@@ -62,6 +81,8 @@ class Retail(Arena):
             item["cast_shadow"] = False
         if fx:
             item["fx"] = fx
+        if canopy:
+            item["canopy"] = True
         if profile:
             columns, rows = grid
             points = []
@@ -172,8 +193,8 @@ def dj_slaughter():
         return max(0, min(330, (bottom - v) * 470))
 
     club.sprite("stage", 0, 0, 330, solids=stage, profile=speakers, grid=(16, 12), cast_shadow=False)
-    club.sprite("turntable", 448, 81, 52, 153)
-    club.sprite("disc_jockey", 463, 63, 130, 120)
+    club.animation("turntable", 448, 81, 208)
+    club.animation("disc_jockey", 463, 63, 237)
     for section in club.span(16, 16, 24, "Steel"):
         Walkway(club, section).steel(disco=True)
     for x in (16, 27, 39):
@@ -209,18 +230,29 @@ def bedtime_story():
         return stem + cap * 154
 
     meadow.sprite("doorstep", 425, 254)
-    meadow.sprite("toadstool", 417, 113, 250, solids=house, profile=mushroom, grid=(18, 18))
-    meadow.sprite("butterfly", 467, 163, 42, 275)
+    meadow.sprite("toadstool", 417, 113, 250, solids=house, profile=mushroom, grid=(18, 18), canopy=True)
+    meadow.animation("butterfly", 467, 163, 297)
     stones = meadow.footprint("Stone", 67, (232, 103, 263, 161), (263, 117, 286, 161))
     meadow.sprite("rocks", 227, 103, 54, solids=stones, profile=lambda u, v: 66 * dome(u, v))
     log = meadow.footprint("Timber", 55, (570, 418, 591, 468), (591, 404, 610, 468),
                            (610, 388, 634, 451), (634, 374, 655, 429), (655, 360, 702, 402))
     meadow.sprite("fallen_log", 568, 360, 63, solids=log,
                   profile=lambda u, v: 66 * dome(u + v, 0.5, 0.89, rx=0.36), grid=(12, 12))
-    meadow.sprite("rabbit", 617, 345, 122, 8)
+    rabbit = meadow.part(46, 35, 2, 3, 44, "Canvas", "rabbit", health=34)
+    meadow.animation("rabbit", 617, 345, 20, part=rabbit)
     nest = meadow.breakable("Grass", "nest bush", 73, (161, 341, 288, 404), 69)
     meadow.sprite("nest_bush", 154, 306, 73, part=nest, profile=lambda u, v: 76 * dome(u, v))
-    meadow.sprite("bird", 236, 307, 56, 83, part=nest)
+    bird = meadow.part(18, 28, 1, 1, 64, "Canvas", "nestling", health=34)
+    meadow.animation("bird", 236, 307, 83, part=bird)
+    mouse = meadow.part(18, 9, 1, 1, 42, "Stone", "mouse burrow", health=34)
+    meadow.interactions["sentries"] = [
+        dict(body=mouse, weapon="Pistol", interval=180, windup=26, duration=90, exposure=[26, 64], lanes=[
+            dict(min=[656, 274, 0], max=[1792, 355, 30], muzzle=[657, 309, 16], facing=[1, 0, 0]),
+            dict(min=[0, 274, 0], max=[508, 355, 30], muzzle=[486, 309, 16], facing=[-1, 0, 0]),
+        ])
+    ]
+    meadow.animation("mouse_right", 240, 78, 73, part=mouse, trigger=[0, 0])
+    meadow.animation("mouse_left", 240, 73, 73, part=mouse, trigger=[0, 1])
     berry = meadow.breakable("Grass", "berry bush", 53, (70, 150, 151, 187), 57)
     meadow.sprite("berry_bush", 61, 127, 53, part=berry, profile=lambda u, v: 61 * dome(u, v))
     meadow.clusters("chanterelle", "mushroom", "Grass", 32,
@@ -247,9 +279,8 @@ def steel_works():
 
     mill.sprite("steel_drum", 129, 99, 143, solids=drum, profile=cylinder, grid=(20, 20))
     crucibles = mill.footprint("Steel", 89, (685, 148, 799, 245), (695, 254, 799, 362))
-    mill.sprite("crucibles", 675, 143, 89, solids=crucibles, cast_shadow=False,
+    mill.sprite("crucibles", 675, 143, 89, solids=crucibles, cast_shadow=False, fx="Heat",
                 profile=lambda u, v: 89 * dome(u, (v * 2) % 1), grid=(10, 16))
-    mill.sprite("molten_steel", 701, 180, 9, 94, fx="Heat", cast_shadow=False)
     ladle = mill.footprint("Steel", 87, (641, 0, 743, 60))
     mill.sprite("ladle", 635, 0, 87, solids=ladle, profile=lambda u, v: 87 * dome(u, v), cast_shadow=False)
     stacks = mill.footprint("Steel", 63, (447, 450, 524, 515), (136, 0, 168, 27),
@@ -263,7 +294,8 @@ def steel_works():
         dict(min=[1106, 1213, 0], max=[1184, 1219, 41], exit=[1120, 1203, 16], facing=[0, -1, 0], outlet=0, delay=120),
         dict(min=[93, 1056, 0], max=[99, 1184, 41], exit=[106, 1118, 16], facing=[1, 0, 0], outlet=1, delay=120),
     ]
-    mill.sprite("truss", 0, 0, 57, 198)
+    mill.sprite("truss", 0, 0, 57, 198, canopy=True)
+    mill.animation("crane", 538, -347, 220, delay_ms=30000, hold=(60, 2000))
     mill.sprite("lamp", 713, 0, 174, 114)
     mill.sprite("support", 736, 323, 226)
     boxes = mill.breakable("Timber", "foundry boxes", 63, (623, 475, 724, 515), 123)
@@ -307,7 +339,7 @@ def malaria():
         ("lower_fern", 690, 320, 104, 120), ("trunk", 0, 0, 156, 286),
         ("near_leaves", 0, 236, 220, 244),
     ):
-        jungle.sprite(name, x, y, rise, base, fx="Wind" if name != "trunk" else None,
+        jungle.sprite(name, x, y, rise, base, fx="Wind" if name != "trunk" else None, canopy=True,
                       profile=lambda u, v: rise * (1 - v) + 25 * dome(u, v))
     for section in jungle.span(19, 16, 13, "Timber", 96):
         Walkway(jungle, section).planks(moss=True)
@@ -353,11 +385,22 @@ def eight_bit():
         ("left_wall", "guard wall", 54, 49, (58, 73, 110, 123), 88, 189),
         ("upper_crate", "upper crate", 506, 256, (522, 262, 598, 305), 47, 84),
         ("lower_crate", "lower crate", 507, 376, (533, 390, 609, 429), 47, 84),
-        ("screen", "guard screen", 175, 55, (191, 73, 251, 123), 91, 126),
     ):
         part = grid.breakable("Glass", tag, height, bounds, hp)
         grid.sprite(name, x, y, height, part=part,
                     profile=lambda u, v: min(height, 3 * height * (1 - v)), grid=(3, 3))
+    shield = grid.breakable("Glass", "guard screen", 91, (191, 116, 251, 127), 68)
+    grid.sprite("screen", 175, 55, 91, part=shield)
+    guard = grid.part(15, 7, 1, 2, 45, "Steel", "guard post", health=272)
+    grid.sprite("hatch", 199, 77, 0, part=guard)
+    grid.interactions["sentries"] = [
+        dict(body=guard, shield=shield, weapon="Shotgun", interval=180, windup=35, duration=65, exposure=[24, 45], lanes=[
+            dict(min=[576, 219, 0], max=[1758, 317, 31], muzzle=[582, 262, 16], facing=[1, 0, 0]),
+            dict(min=[448, 350, 0], max=[544, 880, 31], muzzle=[495, 372, 16], facing=[0, 1, 0]),
+        ])
+    ]
+    grid.animation("guard_right", 199, 77, 54, part=guard, trigger=[0, 0])
+    grid.animation("guard_down", 199, 77, 54, part=guard, trigger=[0, 1])
     for x, y, color in ((4, 18, (91, 233, 255)), (33, 8, (254, 121, 177)),
                         (51, 35, (165, 141, 255)), (13, 30, (165, 202, 255)),
                         (15, 8, (255, 75, 96)), (45, 11, (185, 225, 255))):

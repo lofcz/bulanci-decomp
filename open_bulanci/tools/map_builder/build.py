@@ -12,8 +12,25 @@ from retail import dj_slaughter, bedtime_story, steel_works, malaria, eight_bit,
 
 
 def readable(data):
+    def nested(value, depth):
+        rendered = json.dumps(value, ensure_ascii=False)
+        if len(rendered) + depth <= 132:
+            return rendered
+        if isinstance(value, dict):
+            left, right = "{", "}"
+            rows = (f'"{key}": {nested(v, depth + 2)}' for key, v in value.items())
+        elif isinstance(value, list):
+            left, right = "[", "]"
+            rows = (nested(v, depth + 2) for v in value)
+        else:
+            return rendered
+        pad = " " * depth
+        return left + "\n" + ",\n".join(pad + "  " + row for row in rows) + "\n" + pad + right
+
     def field(name, value):
-        if isinstance(value, list) and value:
+        if name == "interactions":
+            text = nested(value, 2)
+        elif isinstance(value, list) and value:
             lines = ",\n    ".join(json.dumps(item, ensure_ascii=False) for item in value)
             text = "[\n    " + lines + "\n  ]"
         else:

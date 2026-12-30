@@ -3,6 +3,9 @@ use bulanci_core::arena::{content, interactions::State};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests_gpu;
+
 const CACHE_BYTES: usize = 64 << 20;
 
 #[derive(Default)]

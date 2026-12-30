@@ -1,5 +1,8 @@
 {
   "ground": 65623,
+  "clips": {
+    "crane": [65781]
+  },
   "sprites": {
     "crucibles": {"resource": 65623, "rect": [675, 143, 125, 221]},
     "ladle": {"resource": 65623, "rect": [635, 0, 117, 70]},
@@ -8,8 +11,6 @@
     "truss": {"resource": 65621},
     "support": {"resource": 65626},
     "crates": {"resource": 65620},
-    "lamp": {"resource": 65625},
-    "molten_steel": {"resource": 65780},
-    "crane": {"resource": 65781}
+    "lamp": {"resource": 65625}
   }
 }
