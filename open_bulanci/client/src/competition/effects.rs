@@ -10,7 +10,7 @@ use crate::arena::RetailAssets;
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT, WIDTH};
 use anyhow::Result;
 use brushes::Brush;
-use bulanci_core::arena::{combat, Frame, Point, Projectile, Weapon, HZ};
+use bulanci_core::arena::{combat, Frame, Phase, Point, Projectile, Weapon, HZ};
 use history::{Cue, History, Mark};
 
 const CELL: f32 = 128.;
@@ -19,7 +19,17 @@ const FEET: f32 = 0.75;
 const ACTOR_SIDE: f32 = 78.;
 const EXPLOSION_TRACK: u32 = 0x100b2;
 const FRAY_TRACK: u32 = 0x100cc;
-const DEBRIS_START_MS: u64 = 213;
+const DEBRIS_START_FRAME: usize = 3;
+const PULSE_TICKS: u32 = HZ / 10;
+
+pub(super) fn charge_lit(frame: &Frame) -> bool {
+    frame.phase == Phase::Live
+        && frame
+            .objectives
+            .bomb
+            .last_pulse(frame.tick)
+            .is_some_and(|pulse| frame.tick - pulse < PULSE_TICKS)
+}
 
 fn tint([r, g, b]: [u8; 3], alpha: f32) -> Color {
     Color::new(r, g, b, (alpha.clamp(0., 1.) * 255.).round() as u8)
@@ -68,17 +78,16 @@ impl Effects {
     }
 
     pub fn attach(&mut self, assets: &RetailAssets) {
-        let clip = |track, start| {
-            let duration = assets.last_frame_ms(track).unwrap_or_default();
-            (0..=duration.saturating_sub(start) * u64::from(HZ) / 1000)
-                .filter_map(|t| {
-                    let frame = assets.frame_once(track, (start + t * 1000 / u64::from(HZ)) as u32);
-                    assets.texture(track, frame)
-                })
+        let clip = |track, first| {
+            let duration = assets.last_frame_ms(track).unwrap_or_default().min(2000);
+            (0..=duration * u64::from(HZ) / 1000)
+                .map(|t| assets.frame_once(track, (t * 1000 / u64::from(HZ)) as u32))
+                .skip_while(|&frame| frame < first)
+                .filter_map(|frame| assets.texture(track, frame))
                 .collect()
         };
         self.flames = clip(EXPLOSION_TRACK, 0);
-        self.fray = clip(FRAY_TRACK, DEBRIS_START_MS);
+        self.fray = clip(FRAY_TRACK, DEBRIS_START_FRAME);
     }
 
     pub fn observe(&mut self, frame: &Frame) {
@@ -124,6 +133,11 @@ impl Effects {
             camera,
             art: self,
         };
+        if charge_lit(frame) {
+            let beacon = frame.objectives.bomb.pos + Point::new(0, 0, 17);
+            view.scene.light(beacon, [255, 10, 5], 60., 1.5);
+            view.glow(beacon, 39., [255, 52, 15], 0.65);
+        }
         for projectile in &frame.ordnance {
             if view.near(projectile.pos, 66.) {
                 view.projectile(frame, projectile);

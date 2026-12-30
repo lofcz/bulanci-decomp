@@ -308,3 +308,35 @@ fn payloads_appear_over_their_shadows_and_a_dash_leaves_short_ghosts() -> Result
     assert!(difference(&dash, &still) > 900);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn planted_alarm_flashes_red_in_sync_with_the_fuse() -> Result<()> {
+    use bulanci_core::arena::{rules::BOMB_TIMER, Mode};
+    let mut frame = Frame {
+        mode: Mode::Competitive,
+        phase: Phase::Live,
+        ..Frame::default()
+    };
+    let pos = frame.map().sites[0];
+    frame.objectives.bomb.pos = pos;
+    frame.objectives.bomb.site = Some(0);
+    frame.objectives.bomb.explodes_at = BOMB_TIMER;
+    let mut preview = Preview::new(pos, 2.4)?;
+    frame.tick = HZ - 1;
+    let dark = preview.draw(&frame, None, "charge_dim")?;
+    frame.tick = HZ;
+    let lit = preview.draw(&frame, None, "charge_pulse")?;
+    let red = lit
+        .pixels()
+        .zip(dark.pixels())
+        .filter(|(l, d)| l[0] > d[0].saturating_add(24))
+        .count();
+    assert!(red > 200, "the alarm lit only {red} pixels");
+    frame.phase = Phase::RoundOver;
+    assert!(!charge_lit(&frame));
+    frame.phase = Phase::Live;
+    frame.tick += PULSE_TICKS;
+    assert!(!charge_lit(&frame));
+    Ok(())
+}
