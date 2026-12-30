@@ -1,6 +1,18 @@
 use super::*;
 use bulanci_core::arena::{combat, Actor, Weapon};
 
+fn label_x(width: i32, player: [i32; 2], target: [i32; 2]) -> i32 {
+    let edge = 24 + width / 2;
+    [400, 800 - edge, edge]
+        .into_iter()
+        .find(|&x| {
+            [player, target]
+                .into_iter()
+                .all(|[u, v]| (u - x).abs() > width / 2 + 88 || (v - 493).abs() > 104)
+        })
+        .unwrap_or(400)
+}
+
 pub(super) fn sight(
     canvas: &mut Canvas,
     font: &Font,
@@ -59,6 +71,23 @@ pub(super) fn sight(
     );
     let mut d = Deck { canvas, font };
     let width = font.width(&data) + 28;
-    d.panel(400 - width / 2, 478, width, 30, GLASS);
-    d.center(400, 493, &data, color);
+    let eye = controls.camera.project(from).map(|v| v.round() as i32);
+    let label = label_x(width, eye, [x, y]);
+    d.panel(label - width / 2, 478, width, 30, GLASS);
+    d.center(label, 493, &data, color);
+}
+
+#[test]
+fn magnification_label_keeps_the_shooter_and_scope_clear() {
+    let width = 186;
+    let center = [400, 490];
+    let right = [680, 460];
+    assert_eq!(label_x(width, [400, 300], [400, 110]), 400);
+    for (actor, target) in [(center, right), (right, center)] {
+        let x = label_x(width, actor, target);
+        assert!(x > width / 2 && x + width / 2 < 800);
+        for [u, _] in [actor, target] {
+            assert!((x - u).abs() > width / 2 + 88);
+        }
+    }
 }
