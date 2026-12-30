@@ -856,6 +856,9 @@ impl ClientApp {
             && (self.game.ending.is_none() || playback)
             && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause))
         {
+            if let (Some(keys), Some(session)) = (controls, &mut self.game.session) {
+                session.bonus_keys(keys, self.game.client.as_mut())?;
+            }
             return self.open_pause();
         }
         if playback {

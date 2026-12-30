@@ -46,6 +46,7 @@ pub struct Player {
     pub invulnerable: bool,
     pub unlimited_ammo: bool,
     pub bonus_until_ms: [u64; 3],
+    pub bonus_runs_during_pause: [bool; 3],
     pub respawn_ms: Option<u64>,
     pub fade_started_ms: Option<u64>,
     pub bot: BotState,

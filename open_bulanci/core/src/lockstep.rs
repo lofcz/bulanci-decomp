@@ -860,6 +860,13 @@ impl Timeline {
             if state.simulation.state.round.finished {
                 state.phase = Phase::Ended;
             }
+        } else if state.phase == Phase::Paused
+            && !state.config.networked
+            && state.simulation.pause_timers_pending()
+        {
+            state
+                .simulation
+                .tick_with_elapsed(&[], EngineSimulation::tick_ms_after(state.tick));
         }
         state.tick = next;
         state.hash = state.state_hash()?;

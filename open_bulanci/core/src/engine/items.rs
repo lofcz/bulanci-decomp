@@ -108,6 +108,15 @@ impl Pickup {
 impl EngineSimulation {
     pub const BONUS_KEY_CAPACITY: usize = BonusKeys::CAPACITY;
 
+    pub fn pause_timers_pending(&self) -> bool {
+        self.bonus_keys.iter().any(|keys| !keys.digits.is_empty())
+            || self
+                .state
+                .players
+                .iter()
+                .any(|p| p.bonus_runs_during_pause.contains(&true))
+    }
+
     pub fn press_bonus_key(&mut self, source: u8, key: u8) -> bool {
         if !self.state.game_started
             || self.state.round.finished
@@ -230,6 +239,7 @@ impl EngineSimulation {
             if active {
                 return;
             }
+            p.bonus_runs_during_pause[kind as usize] = self.state.round.paused;
         }
         match kind {
             BonusKind::Invisibility => self.set_invisibility(i, true),
@@ -271,19 +281,41 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn update_items(&mut self) {
-        let now = self.elapsed_ms();
+    fn resolve_bonus_keys(&mut self, now: u64) {
         for i in 0..self.bonus_keys.len() {
             if let Some((id, kind)) = self.bonus_keys[i].take_bonus(now) {
                 self.give_bonus(id, kind);
             }
         }
+    }
+
+    pub(super) fn advance_pause_timers(&mut self, elapsed: u32) {
+        let elapsed = u64::from(elapsed);
+        self.expire_bonuses(elapsed);
+        self.resolve_bonus_keys(self.clock_ms + elapsed);
+        for keys in &mut self.bonus_keys {
+            keys.deadline_ms = keys.deadline_ms.saturating_sub(elapsed);
+        }
+    }
+
+    fn expire_bonuses(&mut self, paused_ms: u64) {
+        let now = self.elapsed_ms();
         for i in 0..self.state.players.len() {
             for kind in BonusKind::TIMED {
                 let p = &mut self.state.players[i];
                 let until = &mut p.bonus_until_ms[kind as usize];
-                if *until != 0 && *until <= now {
+                if *until == 0 {
+                    continue;
+                }
+                if self.state.round.paused {
+                    if !p.bonus_runs_during_pause[kind as usize] {
+                        continue;
+                    }
+                    *until = until.saturating_sub(paused_ms);
+                }
+                if *until <= now {
                     *until = 0;
+                    p.bonus_runs_during_pause[kind as usize] = false;
                     let player = p.id;
                     match kind {
                         BonusKind::Invisibility => self.set_invisibility(i, false),
@@ -297,6 +329,12 @@ impl EngineSimulation {
                 }
             }
         }
+    }
+
+    pub(super) fn update_items(&mut self) {
+        let now = self.elapsed_ms();
+        self.resolve_bonus_keys(now);
+        self.expire_bonuses(0);
         let round = &mut self.state.round;
         self.state.bonuses.retain(|bonus| {
             if now.saturating_sub(bonus.spawned_ms) < Bonus::LIFETIME_MS {

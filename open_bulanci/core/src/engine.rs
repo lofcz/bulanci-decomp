@@ -179,7 +179,11 @@ impl EngineSimulation {
     }
 
     pub fn next_tick_ms(&self) -> u32 {
-        let phase = self.state.tick % TICK_RATE;
+        Self::tick_ms_after(self.state.tick)
+    }
+
+    pub(crate) fn tick_ms_after(tick: u64) -> u32 {
+        let phase = tick % TICK_RATE;
         let elapsed = (phase + 1) * 1000 / TICK_RATE - phase * 1000 / TICK_RATE;
         elapsed as u32
     }
@@ -263,7 +267,11 @@ impl EngineSimulation {
         mut callback: impl FnMut(&mut Self, LevelEvent) -> Result<bool, E>,
     ) -> Result<Vec<i32>, E> {
         self.state.events.clear();
-        if self.state.round.paused || (self.state.round.finished && !self.animating_round_end) {
+        if self.state.round.finished && !self.animating_round_end {
+            return Ok(Vec::new());
+        }
+        if self.state.round.paused {
+            self.advance_pause_timers(delta_ms);
             return Ok(Vec::new());
         }
         let mut hits = HitDispatch {

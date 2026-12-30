@@ -574,6 +574,56 @@ fn numeric_limit_renders_insertion_and_overwrite_carets() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn the_paused_portrait_shows_and_expires_a_bonus_completed_before_escape_in_one_frame() -> Result<()>
+{
+    use KeyCode::*;
+    let mut client = Client::new(true)?;
+    assert!(client.app.menus.open("setup/create/2/2/lan"));
+    client.frame(20)?;
+    client.key(Enter)?;
+    client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
+    let panel = client
+        .app
+        .game
+        .retail
+        .as_ref()
+        .unwrap()
+        .texture(0x10075, 0)
+        .unwrap();
+    let icon = |frame: &RgbaImage| {
+        frame
+            .view(12 + 6 + 25, frame.height() - panel.height() + 41, 11, 14)
+            .to_image()
+    };
+    for key in [F5, F8, F8, F6, Escape, F7] {
+        client.input.key(key, true);
+        client.input.key(key, false);
+    }
+    client.frame(17)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Pause));
+    let before = icon(&client.capture("pause-bonus-before")?);
+    let frozen = client.app.game.session.as_ref().unwrap().world().tick;
+    for _ in 0..2 {
+        client.frame(200)?;
+    }
+    assert!(client.app.game.session.as_ref().unwrap().world().players[0].invisible);
+    let active = icon(&client.capture("pause-bonus-active")?);
+    assert!(before != active);
+    client.advance_until(|app| !app.game.session.as_ref().unwrap().world().players[0].invisible)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Pause));
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().world().tick,
+        frozen
+    );
+    assert!(before == icon(&client.capture("pause-bonus-expired")?));
+    client.key(Escape)?;
+    assert!(!client.app.menus.active());
+    assert!(!client.app.game.session.as_ref().unwrap().world().players[0].invisible);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn ending_a_shared_keyboard_round_from_pause_still_records_the_score() -> Result<()> {
     for players in [2, 3] {
         let mut client = Client::new(true)?;

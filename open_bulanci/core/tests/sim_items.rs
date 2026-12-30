@@ -34,6 +34,47 @@ fn bonus_codes_use_the_target_digit_and_a_separate_input_window_per_keyboard() {
 }
 
 #[test]
+fn pause_resolves_pending_key_windows_without_aging_existing_effects() {
+    let mut sim = two_players();
+    sim.give_bonus(0, BonusKind::UnlimitedAmmo);
+    sim.tick_with_elapsed(&[], 19_800);
+    for key in [1, 3, 3, 1] {
+        assert!(sim.press_bonus_key(0, key));
+    }
+    for key in [0, 1, 2] {
+        assert!(sim.press_bonus_key(1, key));
+    }
+    sim.set_paused_slots(0b11);
+    let frozen = (sim.state.tick, sim.elapsed_ms(), sim.state.round.clone());
+    sim.tick_with_elapsed(&[], 399);
+    assert!(sim.pause_timers_pending());
+    assert!(!sim.player(1).unwrap().invisible);
+    let mut restored: EngineSimulation =
+        postcard::from_bytes(&postcard::to_allocvec(&sim).unwrap()).unwrap();
+    restored.validate().unwrap();
+    sim.tick_with_elapsed(&[], 1);
+    restored.tick_with_elapsed(&[], 1);
+    assert_eq!(sim, restored);
+    assert!(sim.pause_timers_pending());
+    assert!(sim.player(1).unwrap().invisible);
+    assert!(sim.player(0).unwrap().unlimited_ammo);
+    assert_eq!(
+        (sim.state.tick, sim.elapsed_ms(), sim.state.round.clone()),
+        frozen
+    );
+    sim.set_paused_slots(0);
+    assert!(!sim.pause_timers_pending());
+    assert!(sim.press_bonus_key(1, 1));
+    sim.tick_with_elapsed(&[], 199);
+    assert!(sim.player(0).unwrap().unlimited_ammo);
+    sim.tick_with_elapsed(&[], 1);
+    assert!(!sim.player(0).unwrap().unlimited_ammo);
+    sim.tick_with_elapsed(&[], 200);
+    assert!(!sim.player(0).unwrap().invulnerable);
+    assert!(sim.player(1).unwrap().invisible);
+}
+
+#[test]
 fn reentering_a_code_refreshes_the_bonus_without_announcing_it_twice() {
     let mut sim = two_players();
     for first in [true, false] {

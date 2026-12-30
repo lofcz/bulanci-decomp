@@ -600,6 +600,45 @@ fn bonus_sequences_are_ordered_per_owner_and_replay_through_a_pause() -> Result<
 }
 
 #[test]
+fn only_a_bonus_started_inside_local_pause_expires_before_resume() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for (tick, code) in [(2, [0, 1, 2, 1]), (30, [1, 3, 3, 1])] {
+        for key in code {
+            host.schedule(tick, Command::BonusKey { source: 0, key })?;
+        }
+    }
+    host.schedule(31, Command::PauseSlots(3))?;
+    let activation = 30 + TICK_RATE * 400 / 1000 - 1;
+    let expiry = activation + TICK_RATE * 20;
+    for tick in 1..=expiry {
+        replay.record(host.advance()?)?;
+        if tick == activation + 1 {
+            let snapshot = Snapshot::decode(&host.snapshot().encode()?)?;
+            host = Authority::from_snapshot(snapshot)?;
+        }
+        if tick >= 31 {
+            assert_eq!(host.phase(), Phase::Paused);
+            assert_eq!(host.world().tick, 30);
+            assert_eq!(host.simulation().elapsed_ms(), 500);
+            assert!(host.simulation().player(0).unwrap().invulnerable);
+            assert_eq!(
+                host.simulation().player(1).unwrap().invisible,
+                (activation..expiry).contains(&tick)
+            );
+        }
+    }
+    assert!(!host.simulation().pause_timers_pending());
+    assert!(host.world().events.contains(&GameEvent::BonusEnded {
+        player: 1,
+        kind: bulanci_core::BonusKind::Invisibility,
+    }));
+    assert_eq!(replay.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn bonus_keys_respect_seat_lifetime_countdown_and_regular_command_capacity() -> Result<()> {
     let mut host = room(MatchConfig {
         countdown: true,

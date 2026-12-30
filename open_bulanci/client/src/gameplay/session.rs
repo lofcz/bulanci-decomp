@@ -577,14 +577,25 @@ impl Session {
         }
         Ok(seek)
     }
-    fn bonus_keys(&mut self, input: &Input, mut network: Option<&mut NetworkClient>) -> Result<()> {
-        if self.playback_active() || self.countdown().is_some() || self.world().round.paused {
+    pub(super) fn bonus_keys(
+        &mut self,
+        input: &Input,
+        mut network: Option<&mut NetworkClient>,
+    ) -> Result<()> {
+        if self.awaiting_snapshot
+            || self.playback_active()
+            || self.countdown().is_some()
+            || self.world().round.paused
+        {
             return Ok(());
         }
         let Some(&source) = self.controls.slots.first() else {
             return Ok(());
         };
         for &pressed in &input.pressed {
+            if matches!(pressed, KeyCode::Escape | KeyCode::Pause) {
+                break;
+            }
             let Some(key) = crate::input::bonus_key(pressed) else {
                 continue;
             };
@@ -623,11 +634,14 @@ impl Session {
         if self.complete() && !self.playback_active() {
             return Ok(());
         }
-        if let Some(input) = input.filter(|_| !menu_open && !self.awaiting_snapshot) {
+        if let Some(input) = input.filter(|_| !menu_open) {
             self.bonus_keys(input, network.as_deref_mut())?;
         }
         self.controls.latch(input);
-        if (menu_open && network.is_none())
+        let paused_local = menu_open && network.is_none();
+        if (paused_local
+            && !matches!(&self.timeline, Timeline::Local(host)
+            if host.phase() == Phase::Paused && host.simulation().pause_timers_pending()))
             || self.replay_paused
             || self.scrubber.active()
             || self.awaiting_snapshot
@@ -641,8 +655,10 @@ impl Session {
             }
             match &mut self.timeline {
                 Timeline::Local(h) => {
-                    for frame in self.controls.frames(h.tick() + 1, input) {
-                        h.submit(frame)?;
+                    if !paused_local {
+                        for frame in self.controls.frames(h.tick() + 1, input) {
+                            h.submit(frame)?;
+                        }
                     }
                     let frame = h.advance()?;
                     if let Some(level) = h.level() {
@@ -679,7 +695,7 @@ impl Session {
                 }
             }
             after_tick(self);
-            if self.complete() {
+            if self.complete() || (paused_local && !self.simulation().pause_timers_pending()) {
                 break;
             }
         }
@@ -921,6 +937,53 @@ mod tests {
             let replay = session.recording.as_ref().unwrap();
             assert_eq!(replay.verify()?.hash, session.confirmed().1);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_local_bonus_resolves_during_pause_and_replays_with_the_world_frozen() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut game = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let mut keys = Input::default();
+        for key in [KeyCode::F5, KeyCode::F8, KeyCode::F8, KeyCode::F6] {
+            keys.key(key, true);
+            keys.key(key, false);
+        }
+        let before = game.confirmed().0;
+        game.update(Duration::from_millis(17), Some(&keys), None, false, |_| {})?;
+        game.pause(None, true)?;
+        let frozen = (game.world().tick, game.level().unwrap().now_ms);
+        assert!(!game.world().players[0].invisible);
+        let mut activated = None;
+        for _ in 0..2 {
+            game.update(Duration::from_millis(200), None, None, true, |state| {
+                if state.world().players[0].invisible {
+                    activated.get_or_insert(state.confirmed().0);
+                }
+            })?;
+        }
+        assert!(game.world().players[0].invisible);
+        assert_eq!(game.world().round.paused_slots, 0b11);
+        assert_eq!((game.world().tick, game.level().unwrap().now_ms), frozen);
+        let done = game.confirmed();
+        assert_eq!(activated.unwrap() - before, TICK_RATE * 400 / 1000);
+        let replay = game.recording.as_ref().unwrap();
+        let paused = Replay::decode(&replay.encode()?)?.verify()?;
+        assert_eq!(paused.hash, done.1);
+        assert!(paused.simulation.player(0).unwrap().invisible);
+        game.pause(None, false)?;
+        assert_eq!(game.world().round.paused_slots, 0);
+        assert!(game.world().players[0].invisible);
+        game.pause(None, true)?;
+        let paused_again = game.confirmed();
+        game.update(Duration::from_millis(200), None, None, true, |_| {})?;
+        assert_eq!(game.confirmed(), paused_again);
+        game.pause(None, false)?;
+        assert_eq!(
+            game.recording.as_ref().unwrap().verify()?.hash,
+            game.confirmed().1
+        );
         Ok(())
     }
 

@@ -230,14 +230,19 @@ impl EngineSimulation {
     }
 
     pub fn set_paused(&mut self, paused: bool) {
+        if self.state.round.paused && !paused {
+            for player in &mut self.state.players {
+                player.bonus_runs_during_pause.fill(false);
+            }
+        }
         self.state.round.paused = paused;
         self.state.round.paused_slots = 0;
     }
 
     pub fn set_paused_slots(&mut self, mask: u8) {
         let slots = mask & 0x0f;
+        self.set_paused(slots != 0);
         self.state.round.paused_slots = slots;
-        self.state.round.paused = slots != 0;
     }
 
     pub fn begin_level_setup(&mut self, level_id: u32, seed: u32) {
@@ -563,6 +568,9 @@ impl EngineSimulation {
                 || p.bot.target_dir.is_some_and(|dir| dir > 3)
                 || p.bot.movement_interval_ms > 15000
                 || p.color > 7
+                || p.bonus_runs_during_pause.iter().zip(p.bonus_until_ms).any(
+                    |(&running, until)| running && (!world.round.paused || until <= self.clock_ms),
+                )
                 || p.ammo.iter().zip(Weapon::MAX_AMMO).any(|(&n, max)| n > max)
             {
                 return Err("invalid actor".into());
