@@ -137,6 +137,13 @@ fn castle_crossing_has_three_interconnected_but_separately_exposed_lanes() {
     let map = Map::get(super::super::map_id("castle").unwrap());
     let at = |x, y, z| Point::new(x * 32 + 16, y * 32 + 16, z);
     let decks = [0, 64, 128].map(|z| at(45, 37, z));
+    let mut surfaces = map
+        .walkable_surfaces()
+        .filter(|(a, b)| (a.x..=b.x).contains(&decks[0].x) && (a.y..=b.y).contains(&decks[0].y))
+        .map(|(a, b)| (a.z, b.z))
+        .collect::<Vec<_>>();
+    surfaces.sort_unstable();
+    assert_eq!(surfaces, decks.map(|p| (p.z, p.z)));
     for &from in &decks {
         assert!(map.fits(from));
         assert_eq!(map.support(from), from.z);
@@ -154,6 +161,20 @@ fn castle_crossing_has_three_interconnected_but_separately_exposed_lanes() {
         (at(45, 19, 144), at(45, 56, 144)),
     ] {
         assert!(map.clear(from, to) && map.clear(to, from));
+    }
+}
+
+#[test]
+fn routes_from_open_ground_clear_the_corners_of_narrow_passages() {
+    let map = Map::get(super::super::map_id("castle").unwrap());
+    for (from, to) in [
+        (Point::new(2847, 891, 0), map.sites[0]),
+        (Point::new(2050, 467, 128), map.sites[1]),
+        (Point::new(2623, 781, 0), map.sites[0]),
+        (Point::new(1138, 1529, 0), Point::new(1115, 1459, 0)),
+    ] {
+        walk_route(map, from, to);
+        walk_route(map, to, from);
     }
 }
 

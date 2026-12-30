@@ -112,22 +112,32 @@ fn straighten(from: Point, corridor: &[(Point, Point)], to: Point) -> Vec<Point>
 }
 
 impl Map {
-    fn area_near(&self, pos: Point) -> Option<u16> {
+    pub fn walkable_surfaces(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
+        self.areas.iter().map(|area| {
+            (
+                area.project(self, area.left, area.top),
+                area.project(self, area.right, area.bottom),
+            )
+        })
+    }
+
+    fn area_near(&self, pos: Point) -> Option<(u16, Point)> {
         self.bin(pos.x, pos.y)
             .areas
             .iter()
-            .copied()
-            .min_by_key(|&index| {
-                let projected = self.areas[index as usize].project(self, pos.x, pos.y);
-                pos.distance_squared(projected)
+            .map(|&index| {
+                let area = &self.areas[index as usize];
+                (index, area.project(self, pos.x, pos.y))
             })
+            .min_by_key(|&(_, point)| pos.distance_squared(point))
     }
 
     pub fn route(&self, from: Point, to: Point) -> Vec<Point> {
-        let (Some(start), Some(goal)) = (self.area_near(from), self.area_near(to)) else {
+        let (Some((start, entry)), Some((goal, exit))) = (self.area_near(from), self.area_near(to))
+        else {
             return Vec::new();
         };
-        if start == goal {
+        if start == goal && from == entry && to == exit {
             return vec![to];
         }
         let mut corridor = Vec::new();
@@ -139,8 +149,20 @@ impl Map {
             at = portal.neighbor(at);
             corridor.push(portal.endpoints(self, at, forward));
         }
-        corridor.push((to, to));
-        straighten(from, &corridor, to)
+        corridor.push((exit, exit));
+        let mut path = straighten(entry, &corridor, exit);
+        let direct = |a: Point, b: Point| self.walk(a, b.x - a.x, b.y - a.y) == b;
+        if from != entry && !direct(from, path[0]) {
+            path.insert(0, entry);
+        }
+        if to != exit {
+            path.pop();
+            if !direct(path.last().copied().unwrap_or(from), to) {
+                path.push(exit);
+            }
+            path.push(to);
+        }
+        path
     }
 
     pub fn steer(&self, from: Point, to: Point) -> Point {
