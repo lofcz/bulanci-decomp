@@ -1,4 +1,5 @@
-use super::widgets::*;
+use super::{widgets::*, Radar};
+use crate::gfx::{Color, Rect};
 use crate::input::Input;
 use bulanci_core::arena::{
     map::{Map, MAP_COUNT},
@@ -109,6 +110,14 @@ fn cooldown(f: &Frame, local: u8, proposal: VoteCommand) -> u32 {
 }
 
 impl Ballot {
+    fn row_height(&self, choices: usize) -> i32 {
+        if self.kick {
+            LINE_HEIGHT
+        } else {
+            (ITEMS as i32 * LINE_HEIGHT / choices.clamp(1, ITEMS) as i32).min(112)
+        }
+    }
+
     pub fn open(&mut self, frame: &Frame, local: u8) {
         self.tab(frame, local, false);
     }
@@ -164,9 +173,10 @@ impl Ballot {
         } else if key(PageUp) || matches!(click, Some((170..=236, 413..=444))) {
             Some((page + count - 1) % count * ITEMS)
         } else if let Some((170..=630, y)) = click {
+            let row_height = self.row_height(choices.len());
             (START..START + LINE_HEIGHT * ITEMS as i32)
                 .contains(&y)
-                .then(|| page * ITEMS + ((y - START) / LINE_HEIGHT) as usize)
+                .then(|| page * ITEMS + ((y - START) / row_height) as usize)
         } else {
             None
         };
@@ -180,7 +190,7 @@ impl Ballot {
         None
     }
 
-    pub fn draw(&self, d: &mut Deck, f: &Frame, local: u8) {
+    pub fn draw(&self, d: &mut Deck, f: &Frame, local: u8, radar: &Radar) {
         d.panel(154, 80, 492, 432, INK);
         d.text(170, 105, "Call a vote", WHITE);
         d.center(606, 105, "Close", PALE);
@@ -203,41 +213,74 @@ impl Ballot {
             d.center(400, 278, "No eligible teammates", WHITE);
             d.center(400, 304, "Bots cannot vote or be kicked.", PALE);
         }
+        let row_height = self.row_height(choices.len());
         for (i, &item) in choices.iter().skip(page * ITEMS).take(ITEMS).enumerate() {
-            let y = START + i as i32 * LINE_HEIGHT;
-            let name = match item {
-                VoteCommand::Map(id) => Map::get(id).name,
-                VoteCommand::Kick(id) => &f.players[id as usize].name,
-                _ => continue,
-            };
+            let y = START + i as i32 * row_height;
             let selected = Some(item) == self.selected;
+            let color = if selected { WHITE } else { PALE };
             if selected {
-                d.fill(170, y, 460, LINE_HEIGHT - 2, LINE);
-                d.fill(170, y, 3, LINE_HEIGHT - 2, GOLD);
+                d.fill(170, y, 460, row_height - 2, LINE);
+                d.fill(170, y, 3, row_height - 2, GOLD);
             }
-            d.text(186, y + 15, name, if selected { WHITE } else { PALE });
-            let hint = match item {
+            match item {
                 VoteCommand::Map(id) => {
                     let map = Map::get(id);
-                    format!("{} x {}", map.width, map.height)
+                    let h = (row_height - 18) as f32;
+                    let thumbnail = radar.chart(map);
+                    let w = h * thumbnail.width() as f32 / thumbnail.height() as f32;
+                    let area = Rect::new(243. - w * 0.5, (y + 8) as f32, w, h);
+                    d.canvas.sprite(thumbnail, None, area, Color::WHITE);
+                    let center = y + row_height / 2;
+                    let details = format!(
+                        "{} x {}    /    {} lights",
+                        map.width,
+                        map.height,
+                        map.lights.len()
+                    );
+                    if row_height >= 64 {
+                        d.text(321, center - 13, map.name, color);
+                        d.text(321, center + 12, &details, PALE);
+                    } else {
+                        d.text(302, center, map.name, color);
+                        d.text(604 - d.font.width(&details), center, &details, PALE);
+                    }
+                    if selected {
+                        d.canvas.draw_circle(608, center, 4., GOLD);
+                    }
                 }
-                VoteCommand::Kick(id) => format!("{} kills", f.players[id as usize].kills),
-                _ => String::new(),
-            };
-            d.text(612 - d.font.width(&hint), y + 15, &hint, PALE);
+                VoteCommand::Kick(id) => {
+                    if let Some(player) = f.player(id) {
+                        let hint = format!("{} kills", player.kills);
+                        d.text(186, y + 15, &d.fit(&player.name, 324), color);
+                        d.text(612 - d.font.width(&hint), y + 15, &hint, PALE);
+                    }
+                }
+                _ => (),
+            }
         }
         d.fill(170, 410, 460, 1, LINE);
         if count > 1 {
             d.text(176, 429, "< Prev", GOLD);
             d.text(573, 429, "Next >", GOLD);
             d.center(400, 429, &format!("Page {} / {count}", page + 1), WHITE);
+        } else if !self.kick {
+            d.center(
+                400,
+                429,
+                &format!("Current map    /    {}", f.map().name),
+                PALE,
+            );
         } else if !choices.is_empty() {
-            d.center(400, 429, "Select a row, then confirm", PALE);
+            d.center(400, 429, "Only teammates can vote", PALE);
         }
         let proposal = index.and_then(|i| Vote::proposal(f, local, choices[i]));
         let wait = self.selected.map_or(0, |issue| cooldown(f, local, issue));
         let hint = if let Some(vote) = proposal {
-            format!("Needs {} of {} votes", vote.required, vote.count())
+            if vote.count() == 1 {
+                "Your vote decides".into()
+            } else {
+                format!("Needs {} of {} votes", vote.required, vote.count())
+            }
         } else if f.phase != Phase::Live {
             "Only during play".to_owned()
         } else if wait > 0 {

@@ -3,7 +3,7 @@ use super::Camera;
 use crate::gfx::{Color, Rect, Texture};
 use bulanci_core::arena::{
     combat,
-    map::{Map, Ramp},
+    map::{Map, Ramp, MAP_COUNT},
     Actor, Frame, Mode, Point,
 };
 
@@ -14,7 +14,7 @@ const Y: i32 = 18;
 
 #[derive(Default)]
 pub(super) struct Radar {
-    chart: Option<(u8, Texture)>,
+    charts: [std::cell::OnceCell<Texture>; MAP_COUNT as usize],
 }
 
 struct Plot {
@@ -95,26 +95,20 @@ impl Plot {
 }
 
 impl Radar {
-    pub fn prepare(&mut self, map: &Map) {
-        if self.chart.as_ref().is_none_or(|(id, _)| *id != map.id) {
-            self.chart = Some((map.id, Plot::new(map).chart(map)));
-        }
+    pub fn chart(&self, map: &Map) -> &Texture {
+        self.charts[map.id as usize].get_or_init(|| Plot::new(map).chart(map))
     }
 
     pub fn draw(&self, d: &mut Deck, f: &Frame, local: &Actor, camera: Camera) {
         let map = f.map();
         let plot = Plot::new(map);
         d.panel(12, 12, 148, 146, INK);
-        if let Some((id, texture)) = &self.chart {
-            if *id == f.map {
-                d.canvas.sprite(
-                    texture,
-                    None,
-                    Rect::new(X as f32, Y as f32, WIDTH as f32, HEIGHT as f32),
-                    Color::WHITE,
-                );
-            }
-        }
+        d.canvas.sprite(
+            self.chart(map),
+            None,
+            Rect::new(X as f32, Y as f32, WIDTH as f32, HEIGHT as f32),
+            Color::WHITE,
+        );
         d.center(86, 144, &d.fit(map.name, 132), WHITE);
         if f.mode == Mode::BattleRoyale {
             let zone = &f.objectives.zone;

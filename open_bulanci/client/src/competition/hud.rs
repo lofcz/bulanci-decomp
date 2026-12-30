@@ -59,7 +59,6 @@ impl Hud {
             }
         }
         self.seen = Some((frame.seed, frame.map, now));
-        self.radar.prepare(frame.map());
         self.feed.extend(cues(frame));
         while self.feed.len() > 3
             || self
@@ -236,7 +235,7 @@ impl Hud {
         match self.panel {
             Panel::Scores => d.scores(frame, self.page, Some(local), "Tab or tap to close"),
             Panel::Help => d.player_help(),
-            Panel::Vote => self.ballot.draw(&mut d, frame, local),
+            Panel::Vote => self.ballot.draw(&mut d, frame, local, &self.radar),
             Panel::Play => {
                 self.radar.draw(&mut d, frame, player, camera);
                 self.feedback(&mut d, frame, player, camera);

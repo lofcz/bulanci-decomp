@@ -183,3 +183,59 @@ fn multiple_pellets_on_the_same_tick_preserve_the_kill_confirmation() {
     h.observe(&f, 0);
     assert!(h.feed.is_empty());
 }
+
+#[test]
+fn map_preview_selection_drives_the_vote_and_the_authoritative_map_change() {
+    use bulanci_core::arena::{Command, Match, Pilot, Settings};
+    let mut game = Match::new(Settings::new(Mode::Tdm), false).unwrap();
+    game.assign(Pilot::human(0, "Blue")).unwrap();
+    game.assign(Pilot::human(1, "Red")).unwrap();
+    let mut h = Hud::default();
+    let original = game.frame().map;
+    key(&mut h, game.frame(), KeyB);
+    let mut touch = Input::default();
+    touch.mouse = (231., 350.);
+    touch.button(true);
+    touch.button(false);
+    assert_eq!(h.update(game.frame(), 0, &touch), VoteCommand::None);
+    let vote = key(&mut h, game.frame(), Enter);
+    let expected = (0..bulanci_core::arena::map::MAP_COUNT)
+        .filter(|id| *id != original)
+        .nth(1)
+        .unwrap();
+    assert_eq!(vote, VoteCommand::Map(expected));
+    game.set(
+        0,
+        Command {
+            vote,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let proposal = game.step().unwrap();
+    assert!(proposal.objectives.vote.is_some());
+    let mut approve = Input::default();
+    approve.key(KeyY, true);
+    let vote = Hud::default().update(proposal, 1, &approve);
+    assert_eq!(vote, VoteCommand::Yes);
+    game.set(
+        1,
+        Command {
+            vote,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let transition = game.step().unwrap();
+    assert_eq!(transition.objectives.next_map, Some(expected));
+    for _ in 0..4 * HZ {
+        let frame = game.step().unwrap();
+        h.observe(frame, 0);
+        if frame.map == expected {
+            break;
+        }
+    }
+    assert_eq!(game.frame().map, expected);
+    assert_eq!(game.frame().players[0].name, "Blue");
+    assert!(!h.modal());
+}
