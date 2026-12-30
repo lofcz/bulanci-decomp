@@ -410,7 +410,25 @@ impl ClientApp {
         let blocked = self.menus.active();
         if blocked {
             self.update_browser()?;
-            if let Some(action) = self.menus.update(input) {
+            let action = self.menus.update(input);
+            let movie = self
+                .menus
+                .update_movie(input, self.game.retail.as_ref(), now_ms);
+            if let (Some(event), Some(audio)) = (movie, &self.audio) {
+                let target = match event {
+                    crate::menus::MovieEvent::Play(track) => {
+                        audio.play_movie(&track.samples, track.rate, track.channels);
+                        70
+                    }
+                    crate::menus::MovieEvent::Stop => {
+                        audio.stop_movie();
+                        100
+                    }
+                };
+                audio.start_bg_fade(AudioFade::linear_percent(target, 1));
+                self.scheduler.unpause(SLOT_AUDIO_FADE, now_ms);
+            }
+            if let Some(action) = action {
                 self.perform(action)?;
                 return Ok(());
             }
