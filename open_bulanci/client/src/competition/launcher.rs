@@ -7,7 +7,7 @@ use crate::state::AppPhase;
 use winit::keyboard::KeyCode::F4;
 
 const LEFT: i32 = 34;
-const TOP: i32 = 508;
+const TOP: i32 = 304;
 const WIDTH: i32 = 151;
 const HEIGHT: i32 = 42;
 
