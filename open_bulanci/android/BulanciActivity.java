@@ -3,10 +3,13 @@ package org.openbulanci.game;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.os.ParcelFileDescriptor;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowInsets;
@@ -18,11 +21,48 @@ import android.widget.EditText;
 import android.widget.Toast;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class BulanciActivity extends NativeActivity {
     private static final int OPEN_DOCUMENT = 1;
     private static final int SAVE_DOCUMENT = 2;
     private CompletableFuture<ParcelFileDescriptor> pendingFile;
+    private final AtomicReference<Uri> incomingReplay = new AtomicReference<>();
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state == null) receiveReplay(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receiveReplay(intent);
+    }
+
+    private void receiveReplay(Intent intent) {
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        Object stream;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            stream = intent.getData();
+        } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        } else {
+            return;
+        }
+        if (stream instanceof Uri && ContentResolver.SCHEME_CONTENT.equals(((Uri) stream).getScheme())) {
+            incomingReplay.set((Uri) stream);
+        }
+    }
+
+    public CompletableFuture<ParcelFileDescriptor> takeReplay() {
+        Uri uri = incomingReplay.getAndSet(null);
+        if (uri == null) return null;
+        CompletableFuture<ParcelFileDescriptor> result = new CompletableFuture<>();
+        openDocument(uri, false, result);
+        return result;
+    }
 
     public CompletableFuture<ParcelFileDescriptor> chooseDocument(String suggestedName) {
         CompletableFuture<ParcelFileDescriptor> result = new CompletableFuture<>();
@@ -63,10 +103,13 @@ public final class BulanciActivity extends NativeActivity {
             result.complete(null);
             return;
         }
+        openDocument(data.getData(), request == SAVE_DOCUMENT, result);
+    }
+
+    private void openDocument(Uri uri, boolean save, CompletableFuture<ParcelFileDescriptor> result) {
         CompletableFuture.runAsync(() -> {
             try {
-                ParcelFileDescriptor file = getContentResolver().openFileDescriptor(
-                        data.getData(), request == SAVE_DOCUMENT ? "wt" : "r");
+                ParcelFileDescriptor file = getContentResolver().openFileDescriptor(uri, save ? "wt" : "r");
                 if (file == null) {
                     fileError(result);
                 } else if (!result.complete(file)) {

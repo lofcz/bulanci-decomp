@@ -226,6 +226,48 @@ impl Competition {
 }
 
 impl ClientApp {
+    #[cfg(target_os = "android")]
+    pub(crate) fn can_open_recording(&self) -> bool {
+        self.exit_at_ms.is_none()
+            && self.game.session.is_none()
+            && matches!(
+                self.phase,
+                crate::state::AppPhase::Menu | crate::state::AppPhase::Intro
+            )
+            && self
+                .competition
+                .as_ref()
+                .is_none_or(|arena| arena.current.is_none())
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn play_arena_recording(&mut self, tape: Tape) -> Result<()> {
+        let media = Media {
+            audio: self.audio.as_ref(),
+            assets: self.game.retail.as_ref(),
+        };
+        let game = Play::new(Source::replay(tape)?, String::new(), media, None, None)?;
+        if self.competition.is_none() {
+            self.enter_competition(&Options::default())?;
+        }
+        let arena = self.competition.as_mut().unwrap();
+        arena.current = Some(game);
+        arena.lobby.error = None;
+        Ok(())
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn document_error(&mut self, message: String) {
+        if let Some(arena) = self.competition.as_mut() {
+            arena.lobby.error = Some(message);
+        } else {
+            if !self.menu_started {
+                self.enter_menu_from_intro(self.clock.elapsed_ms);
+            }
+            self.menus.show_message(message);
+        }
+    }
+
     pub(crate) fn enter_competition(&mut self, options: &Options) -> Result<()> {
         let media = Media {
             audio: self.audio.as_ref(),

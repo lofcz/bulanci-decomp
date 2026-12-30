@@ -25,6 +25,29 @@ class AndroidPackageTests(unittest.TestCase):
         self.assertEqual(activity.find("meta-data").get(ns + "value"), "bulanci_client")
         self.assertEqual(activity.get(ns + "screenOrientation"), "sensorLandscape")
 
+    def test_activity_accepts_shared_and_opened_recordings(self):
+        manifest = ET.parse(android.ANDROID / "AndroidManifest.xml")
+        activity = manifest.find("application/activity")
+        ns = "{http://schemas.android.com/apk/res/android}"
+        self.assertEqual(activity.get(ns + "launchMode"), "singleTask")
+        by_action = {}
+        for route in activity.findall("intent-filter"):
+            action = route.find("action").get(ns + "name")
+            if action != "android.intent.action.MAIN":
+                self.assertEqual(route.find("category").get(ns + "name"), "android.intent.category.DEFAULT")
+                by_action.setdefault(action, []).extend(route.findall("data"))
+        mime = "application/x-openbulanci-replay"
+        opening = by_action["android.intent.action.VIEW"]
+        self.assertEqual({d.get(ns + "scheme") for d in opening}, {"content"})
+        self.assertEqual({d.get(ns + "mimeType") for d in opening}, {"*/*", mime})
+        for data in opening:
+            if data.get(ns + "mimeType") == "*/*":
+                self.assertEqual(data.get(ns + "host"), "*")
+                self.assertEqual(data.get(ns + "pathSuffix"), ".obr")
+                self.assertEqual(data.get(ns + "pathPattern"), r".*\\.obr")
+        sharing = by_action["android.intent.action.SEND"]
+        self.assertEqual({d.get(ns + "mimeType") for d in sharing}, {"application/octet-stream", mime})
+
     def test_packaged_arguments_are_optional_and_keep_unicode(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

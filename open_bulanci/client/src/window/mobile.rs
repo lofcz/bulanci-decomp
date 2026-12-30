@@ -74,7 +74,10 @@ impl Game {
                 }
             }
             MainEvent::LostFocus => self.set_focus(false)?,
-            MainEvent::Resume { .. } => self.resumed = true,
+            MainEvent::Resume { .. } => {
+                self.resumed = true;
+                self.documents.resumed();
+            }
             MainEvent::Pause => {
                 self.resumed = false;
                 self.set_focus(false)?;
