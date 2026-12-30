@@ -68,6 +68,25 @@ pub(in crate::arena) fn launch_velocity(
     bullet + scale(drift, spread.into(), BULLET_SPEED.into())
 }
 
+impl Projectile {
+    const LOSS_BITS: u32 = u8::BITS - destruction::MAX_PENETRATIONS.next_power_of_two().ilog2();
+    const LOSS_MASK: u8 = (1 << Self::LOSS_BITS) - 1;
+
+    pub fn penetration_loss(&self) -> u8 {
+        self.penetration & Self::LOSS_MASK
+    }
+
+    pub fn layers_crossed(&self) -> usize {
+        usize::from(self.penetration != 0) + usize::from(self.penetration >> Self::LOSS_BITS)
+    }
+
+    fn set_penetration(&mut self, layers: usize, loss: u8) {
+        debug_assert!((1..=destruction::MAX_PENETRATIONS).contains(&layers));
+        debug_assert!((1..=Self::LOSS_MASK).contains(&loss));
+        self.penetration = (((layers - 1) as u8) << Self::LOSS_BITS) | loss;
+    }
+}
+
 impl Combat {
     pub(super) fn shoot(&self, frame: &mut Frame, index: usize, rewind: u8) {
         let actor = &frame.players[index];
@@ -186,6 +205,8 @@ impl Combat {
             Weapon::MachineGun => 24,
             _ => return false,
         };
+        let mut layers = p.layers_crossed();
+        let mut energy = base.saturating_sub(u16::from(p.penetration_loss()));
         for crossing in 0..=destruction::MAX_PENETRATIONS {
             let Some(contact) = hit else {
                 p.pos = to;
@@ -193,7 +214,6 @@ impl Combat {
             };
             let origin = p.pos;
             p.pos = contact.pos;
-            let energy = base.saturating_sub(u16::from(p.penetration));
             match contact.target {
                 Target::Player(i) => {
                     damage(frame, p.owner, i, p.weapon, energy as i16);
@@ -211,16 +231,22 @@ impl Combat {
             if p.weapon != Weapon::Sniper && contact.pos == to {
                 return true;
             }
-            let continuing = crossing == 0 && p.penetration > 0;
+            let continuing = crossing == 0 && layers > 0;
             let Some((exit, remaining)) =
                 destruction::strike(frame, origin, to, p.weapon, energy, continuing)
             else {
                 return false;
             };
-            if crossing == destruction::MAX_PENETRATIONS {
-                return false;
+            if remaining < energy {
+                if layers == destruction::MAX_PENETRATIONS {
+                    return false;
+                }
+                layers += 1;
+                energy = remaining;
+                if p.weapon != Weapon::Sniper {
+                    p.set_penetration(layers, (base - energy) as u8);
+                }
             }
-            p.penetration = (base - remaining) as u8;
             p.pos = exit;
             if p.pos == to {
                 return true;

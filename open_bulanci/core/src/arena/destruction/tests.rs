@@ -576,3 +576,32 @@ fn throw_forecast_uses_sentry_exposure_on_impact() {
         assert_eq!(forecast.y < 124, exposed);
     }
 }
+
+#[test]
+fn thin_pane_limit_is_shared_across_ticks_for_fast_and_slow_rounds() {
+    for layers in [MAX_PENETRATIONS, MAX_PENETRATIONS + 1] {
+        let panels = (0..layers)
+            .map(|i| {
+                let y = 99 + i * 14;
+                serde_json::json!({
+                    "min": [64, y, 0], "max": [192, y + 2, 64],
+                    "material": "Glass", "tag": "slat"
+                })
+            })
+            .collect();
+        let mut pistol = panel_range(serde_json::Value::Array(panels));
+        let mut sniper = pistol.clone();
+        let impacts = pistol_contacts(&mut pistol);
+        fire(&mut Combat::default(), &mut sniper, Weapon::Sniper);
+        assert!(pistol.tick > 1);
+        assert_eq!(impacts.len(), layers);
+        assert_eq!(
+            pistol.players[1].hp < MAX_HEALTH,
+            layers <= MAX_PENETRATIONS
+        );
+        assert_eq!(
+            sniper.players[1].hp < MAX_HEALTH,
+            layers <= MAX_PENETRATIONS
+        );
+    }
+}
