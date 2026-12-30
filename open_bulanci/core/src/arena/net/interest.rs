@@ -180,6 +180,12 @@ impl Scope<'_> {
         self.mask & bit(id) != 0
     }
 
+    fn owns(&self, id: u8) -> bool {
+        self.can_see
+            && self.recipient == Some(id)
+            && self.viewer.is_some_and(|viewer| viewer.id == id)
+    }
+
     fn sees(&self, pos: Point) -> bool {
         if self.mask == u128::MAX {
             return true;
@@ -248,19 +254,20 @@ impl Scope<'_> {
             frame
                 .ordnance
                 .iter()
-                .filter(|shot| self.recipient == Some(shot.owner) || self.sees(shot.pos)),
+                .filter(|shot| self.owns(shot.owner) || self.sees(shot.pos)),
         );
         state.smokes.extend(frame.smokes.iter().filter(|cloud| {
             self.mask == u128::MAX
-                || self.viewer.is_some_and(|viewer| {
-                    let eye = combat::aim_at(viewer);
-                    within(eye, cloud.pos, combat::SMOKE_RADIUS)
-                        || (within(
-                            eye,
-                            cloud.pos,
-                            combat::view_range(viewer.weapon) + combat::SMOKE_RADIUS,
-                        ) && frame.map().clear(eye, cloud.pos + EAR))
-                })
+                || self.can_see
+                    && self.viewer.is_some_and(|viewer| {
+                        let eye = combat::aim_at(viewer);
+                        within(eye, cloud.pos, combat::SMOKE_RADIUS)
+                            || (within(
+                                eye,
+                                cloud.pos,
+                                combat::view_range(viewer.weapon) + combat::SMOKE_RADIUS,
+                            ) && frame.map().clear(eye, cloud.pos + EAR))
+                    })
         }));
         state
     }
@@ -303,11 +310,9 @@ impl Scope<'_> {
                     from,
                     to,
                 } if self.has(player) => {
-                    let end = if (self.recipient == Some(player) && weapon != Weapon::Sniper)
-                        || self.sees(to)
-                    {
+                    let end = if (self.owns(player) && weapon != Weapon::Sniper) || self.sees(to) {
                         to
-                    } else if self.recipient == Some(player) && weapon == Weapon::Sniper {
+                    } else if self.owns(player) && weapon == Weapon::Sniper {
                         self.visible_ray(player, from)
                     } else {
                         from
