@@ -51,6 +51,12 @@ enum ActorMessage {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+struct BonusKeys {
+    digits: Vec<u8>,
+    deadline_ms: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct EngineSimulation {
     pub state: WorldState,
@@ -60,6 +66,7 @@ pub struct EngineSimulation {
     clock_ms: u64,
     depth_sequence: i64,
     posted: Vec<(u8, ActorMessage)>,
+    bonus_keys: [BonusKeys; 4],
 }
 
 struct HitDispatch<'a, E> {

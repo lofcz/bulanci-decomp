@@ -36,6 +36,7 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.bonus_keys = Default::default();
         self.depth_sequence = 0;
         self.posted.clear();
         self.clock_ms = 0;
@@ -119,6 +120,9 @@ impl EngineSimulation {
     }
 
     pub fn remove_player(&mut self, id: u8) {
+        if let Some(keys) = self.bonus_keys.get_mut(id as usize) {
+            *keys = Default::default();
+        }
         self.posted.retain(|(slot, _)| *slot != id);
         self.state.players.retain(|p| p.id != id);
         self.state.deaths.retain(|d| d.player_id != id);
@@ -253,6 +257,7 @@ impl EngineSimulation {
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        self.bonus_keys = Default::default();
         self.depth_sequence = 0;
         self.posted.clear();
         self.clock_ms = 0;
@@ -415,6 +420,10 @@ impl EngineSimulation {
             |r: &MapObstacle| valid_pos(r.origin()) && valid_pos(Position::new(r.x2, r.y2));
         if self.preparing_level
             || self.clock_ms > u64::MAX / 2
+            || self
+                .bonus_keys
+                .iter()
+                .any(|keys| !keys.valid(self.clock_ms))
             || !(0..=i64::MAX / 2).contains(&self.depth_sequence)
             || world.tick > u64::MAX / 2000
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)

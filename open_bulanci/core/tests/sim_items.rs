@@ -3,6 +3,88 @@ use bulanci_core::{
     BonusKind, FrameInputs, GameEvent, Position, RoundRules, ShotKind, Weapon, RIGHT,
 };
 
+fn two_players() -> EngineSimulation {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 150, 100);
+    sim.add_player(1, 1, 650, 400);
+    sim.start_round(RoundRules::default(), 7240);
+    sim
+}
+
+#[test]
+fn bonus_codes_use_the_target_digit_and_a_separate_input_window_per_keyboard() {
+    let mut sim = two_players();
+    for (a, b) in [(1, 0), (3, 1), (3, 2), (1, 1)] {
+        assert!(sim.press_bonus_key(0, a));
+        assert!(sim.press_bonus_key(1, b));
+        sim.tick_with_elapsed(&[], 399);
+        assert!(!sim.player(0).unwrap().invulnerable);
+        assert!(!sim.player(1).unwrap().invisible);
+    }
+    let bytes = serde_json::to_vec(&sim).unwrap();
+    let mut replay: EngineSimulation = serde_json::from_slice(&bytes).unwrap();
+    replay.validate().unwrap();
+    sim.tick_with_elapsed(&[], 1);
+    replay.tick_with_elapsed(&[], 1);
+    assert_eq!(sim, replay);
+    assert!(sim.player(0).unwrap().invulnerable);
+    assert!(sim.player(1).unwrap().invisible);
+    assert!(!sim.player(0).unwrap().invisible);
+    assert!(!sim.player(1).unwrap().invulnerable);
+}
+
+#[test]
+fn reentering_a_code_refreshes_the_bonus_without_announcing_it_twice() {
+    let mut sim = two_players();
+    for first in [true, false] {
+        for key in [0, 2, 1, 3] {
+            assert!(sim.press_bonus_key(0, key));
+        }
+        for _ in 0..24 {
+            sim.tick(&[]);
+        }
+        let bonus = GameEvent::Bonus {
+            player: 0,
+            kind: BonusKind::UnlimitedAmmo,
+        };
+        assert_eq!(sim.state.events.contains(&bonus), first);
+        assert!(sim.player(0).unwrap().unlimited_ammo);
+    }
+    sim.tick_with_elapsed(&[], 19999);
+    assert!(sim.player(0).unwrap().unlimited_ammo);
+    sim.tick_with_elapsed(&[], 1);
+    assert!(!sim.player(0).unwrap().unlimited_ammo);
+}
+
+#[test]
+fn malformed_overlong_and_interrupted_codes_do_not_grant_bonuses() {
+    let mut sim = two_players();
+    assert!(!sim.press_bonus_key(2, 0));
+    assert!(!sim.press_bonus_key(0, 4));
+    for _ in 0..19 {
+        assert!(sim.press_bonus_key(0, 3));
+    }
+    assert!(!sim.press_bonus_key(0, 1));
+    sim.tick_with_elapsed(&[], 400);
+    for key in [0, 3, 3, 1, 0] {
+        assert!(sim.press_bonus_key(0, key));
+    }
+    sim.tick_with_elapsed(&[], 400);
+    assert!(!sim.player(0).unwrap().invisible);
+    for key in [1, 3, 3] {
+        assert!(sim.press_bonus_key(0, key));
+    }
+    sim.remove_player(0);
+    sim.add_player(0, 0, 150, 100);
+    assert!(sim.press_bonus_key(0, 1));
+    sim.tick_with_elapsed(&[], 400);
+    assert!(!sim.player(1).unwrap().invisible);
+    sim.set_paused(true);
+    assert!(!sim.press_bonus_key(0, 1));
+    sim.end_round();
+    assert!(!sim.press_bonus_key(0, 1));
+}
+
 #[test]
 fn saturated_pickup_slots_do_not_advance_the_level_random_sequence() {
     let mut sim = EngineSimulation::new();

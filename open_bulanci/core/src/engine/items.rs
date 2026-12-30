@@ -1,4 +1,4 @@
-use super::EngineSimulation;
+use super::{BonusKeys, EngineSimulation};
 use crate::{Bonus, BonusKind, GameEvent, MapObstacle, Pickup, Position, Weapon, WeaponMode};
 
 impl Weapon {
@@ -21,6 +21,35 @@ impl BonusKind {
     }
 }
 
+impl BonusKeys {
+    const TIMEOUT_MS: u64 = 400;
+    const CAPACITY: usize = 19;
+
+    pub(super) fn valid(&self, now: u64) -> bool {
+        if self.digits.is_empty() {
+            return self.deadline_ms == 0;
+        }
+        self.digits.len() <= Self::CAPACITY
+            && self.digits.iter().all(|d| (1..=4).contains(d))
+            && (now + 1..=now + Self::TIMEOUT_MS).contains(&self.deadline_ms)
+    }
+
+    fn take_bonus(&mut self, now: u64) -> Option<(u8, BonusKind)> {
+        if self.digits.is_empty() || self.deadline_ms > now {
+            return None;
+        }
+        let bonus = match self.digits.as_slice() {
+            [slot, 4, 4, 2] => Some((slot - 1, BonusKind::Invisibility)),
+            [slot, 2, 3, 2] => Some((slot - 1, BonusKind::Invulnerability)),
+            [slot, 3, 2, 4] => Some((slot - 1, BonusKind::UnlimitedAmmo)),
+            _ => None,
+        };
+        self.digits.clear();
+        self.deadline_ms = 0;
+        bonus
+    }
+}
+
 impl Pickup {
     pub fn bounds(self) -> MapObstacle {
         let (w, h) = self.weapon.pickup_size();
@@ -36,6 +65,28 @@ impl Bonus {
 }
 
 impl EngineSimulation {
+    pub const BONUS_KEY_CAPACITY: usize = BonusKeys::CAPACITY;
+
+    pub fn press_bonus_key(&mut self, source: u8, key: u8) -> bool {
+        if !self.state.game_started
+            || self.state.round.finished
+            || self.state.round.paused
+            || key > 3
+            || self.player(source).is_none()
+        {
+            return false;
+        }
+        let Some(keys) = self.bonus_keys.get_mut(source as usize) else {
+            return false;
+        };
+        if keys.digits.len() >= BonusKeys::CAPACITY {
+            return false;
+        }
+        keys.digits.push(key + 1);
+        keys.deadline_ms = self.clock_ms + BonusKeys::TIMEOUT_MS;
+        true
+    }
+
     pub fn give_weapon(&mut self, id: u8, weapon: Weapon) {
         let Some(i) = self.player_index(id) else {
             return;
@@ -115,6 +166,14 @@ impl EngineSimulation {
             return;
         };
         let p = &mut self.state.players[i];
+        if kind != BonusKind::Time {
+            let until = &mut p.bonus_until_ms[kind as usize];
+            let active = *until != 0;
+            *until = now + 20000;
+            if active {
+                return;
+            }
+        }
         match kind {
             BonusKind::Invisibility => p.invisible = true,
             BonusKind::Invulnerability => p.invulnerable = true,
@@ -127,9 +186,6 @@ impl EngineSimulation {
                     remaining.saturating_sub(15).max(1)
                 };
             }
-        }
-        if kind != BonusKind::Time {
-            p.bonus_until_ms[kind as usize] = now + 20000;
         }
         self.state
             .events
@@ -152,6 +208,11 @@ impl EngineSimulation {
 
     pub(super) fn update_items(&mut self) {
         let now = self.elapsed_ms();
+        for i in 0..self.bonus_keys.len() {
+            if let Some((id, kind)) = self.bonus_keys[i].take_bonus(now) {
+                self.give_bonus(id, kind);
+            }
+        }
         for p in &mut self.state.players {
             for (i, until) in p.bonus_until_ms.iter_mut().enumerate() {
                 if *until != 0 && *until <= now {
