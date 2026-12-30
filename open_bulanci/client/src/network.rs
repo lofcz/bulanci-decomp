@@ -1167,7 +1167,7 @@ impl NetworkClient {
         if let Some(link) = &mut self.link {
             link.reset_direct_path();
         }
-        self.latency = Latency::default();
+        self.latency.next_ping = None;
         self.begin_recovery(now);
         self.drive(now)
     }
@@ -1934,6 +1934,55 @@ fn latency_distinguishes_stalled_polling_from_a_slow_connection() {
     }
     latency.pong(slow, after_stall + Duration::from_millis(720));
     assert_eq!(latency.samples, [32, 720]);
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn a_rebound_client_keeps_its_input_lead_until_the_new_route_is_measured() {
+    let server = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let addr = server.local_addr().unwrap();
+    let mut guest = NetworkClient::join(addr, "Guest").unwrap();
+    let config = MatchConfig::default();
+    guest.config = Some(config.clone());
+    guest.playing = true;
+    guest.set_slots(1, config.capacity).unwrap();
+    guest.through = 120;
+    guest.high_water = guest.through;
+    guest.latency.samples.push_back(600);
+    let stale = guest.latency.sequence;
+    guest.reconnect().unwrap();
+    let mut events = Vec::new();
+    let now = Instant::now();
+    let ticket = guest.link.as_ref().unwrap().ticket;
+    let packet = |message| Packet::Direct {
+        ticket,
+        round: 0,
+        message,
+    };
+    let live = packet(Message::Live {
+        tick: guest.through,
+    });
+    let delayed = packet(Message::Pong(stale));
+    guest.receive_packet(live, addr, now, &mut events).unwrap();
+    guest.drive(now).unwrap();
+    guest
+        .receive_packet(delayed, addr, now + Duration::from_millis(5), &mut events)
+        .unwrap();
+    assert_eq!(guest.stats().unwrap().rtt_ms, 600);
+    let tick = guest
+        .next_input_tick(guest.through, config.input_delay)
+        .unwrap();
+    assert!(tick > guest.through + TICK_RATE * 600 / 1000);
+    let mut at = now;
+    for _ in 0..8 {
+        let pong = packet(Message::Pong(guest.latency.sequence));
+        guest
+            .receive_packet(pong, addr, at + Duration::from_millis(20), &mut events)
+            .unwrap();
+        at += PING_INTERVAL;
+        guest.drive(at).unwrap();
+    }
+    assert!(guest.latency.delay(config.input_delay) < tick - guest.through);
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

@@ -1256,6 +1256,121 @@ fn bonus_key_sequences_survive_reordering_and_belong_to_their_peer() {
 }
 
 #[test]
+fn a_pause_overtaking_a_split_bonus_preserves_its_owner_through_rebind_and_rematch() {
+    let mut host = Player::new(
+        NetworkClient::host(
+            local(),
+            "Owner",
+            MatchConfig {
+                capacity: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let mut guest = Player::new(
+        NetworkClient::join_local(
+            host.client.local_addr().unwrap(),
+            &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+        )
+        .unwrap(),
+    );
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.tick().min(guest.tick()) > 0
+    });
+    let keys = |peer: &Player| {
+        peer.frames
+            .iter()
+            .flat_map(|frame| &frame.commands)
+            .filter_map(|command| match command {
+                Command::BonusKey { source, key } => Some((*source, *key)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    for key in [2, 1, 2] {
+        guest.client.send_bonus_key(key).unwrap();
+    }
+    wait(|| {
+        host.poll();
+        guest.poll();
+        keys(&guest).len() == 3
+    });
+    host.client.set_paused(true).unwrap();
+    wait(|| {
+        host.poll();
+        host.phase() == Phase::Paused
+    });
+    assert_eq!(guest.phase(), Phase::Playing);
+    guest.client.send_bonus_key(1).unwrap();
+    let paused = host.tick();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() >= paused + 2
+    });
+    guest.client.reconnect().unwrap();
+    guest.client.set_paused(true).unwrap();
+    let mask = |peer: &Player| peer.predictor.as_ref().unwrap().pause_mask();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        mask(&host) == 0b111 && mask(&guest) == 0b111
+    });
+    host.client.set_paused(false).unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        mask(&host) == 0b110 && mask(&guest) == 0b110
+    });
+    assert_eq!(keys(&guest), [(1, 2), (1, 1), (1, 2)]);
+    guest.client.set_paused(false).unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.phase() == Phase::Playing
+    });
+    let resumed = guest.tick();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() >= resumed + 30
+    });
+    assert_eq!(keys(&guest), [(1, 2), (1, 1), (1, 2), (1, 1)]);
+    let peer = guest.predictor.as_ref().unwrap();
+    assert!(peer.simulation().player(2).unwrap().invulnerable);
+    assert!(!peer.simulation().player(1).unwrap().invulnerable);
+    host.client.set_paused(true).unwrap();
+    wait(|| {
+        host.poll();
+        host.phase() == Phase::Paused
+    });
+    guest.client.send_bonus_key(0).unwrap();
+    host.poll();
+    guest.client.reconnect().unwrap();
+    guest.client.end_round().unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert_eq!(host.finish_round(), guest.finish_round());
+    guest.client.reconnect().unwrap();
+    guest.client.rematch().unwrap();
+    host.client.rematch().unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.tick().min(guest.tick()) > 5
+    });
+    assert_eq!(guest.client.local_slots(), [1, 2]);
+    assert_eq!(mask(&guest), 0);
+    assert!(keys(&guest).is_empty());
+}
+
+#[test]
 fn paused_round_end_recovers_lost_requests_and_final_frames_without_ending_the_rematch() {
     let mut host = Player::new(
         NetworkClient::host(

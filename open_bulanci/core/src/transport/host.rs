@@ -132,6 +132,7 @@ struct Participant {
     pending_chat: VecDeque<ChatLine>,
     retry_chat: Instant,
     bonus_sequence: u32,
+    pending_bonus: Vec<u8>,
     pause_sequence: u32,
     paused: bool,
     ready: bool,
@@ -412,6 +413,7 @@ impl GameHost {
             pending_chat: VecDeque::new(),
             retry_chat: now,
             bonus_sequence: 0,
+            pending_bonus: Vec::new(),
             pause_sequence: 0,
             paused: false,
             ready: false,
@@ -459,6 +461,7 @@ impl GameHost {
                     client.last_history = None;
                     client.pending_chat.clear();
                     client.bonus_sequence = 0;
+                    client.pending_bonus.clear();
                 }
                 client.transfer = Some(Transfer::new(id, 0, bytes.clone(), now)?);
                 client.last_snapshot = Some(now);
@@ -797,17 +800,10 @@ impl GameHost {
                     if first.wrapping_add(offset as u32) != client.bonus_sequence.wrapping_add(1) {
                         continue;
                     }
-                    if let Some(game) = self.authority.as_mut() {
-                        if game.phase() == Phase::Playing && game.countdown().is_none() {
-                            let command = Command::BonusKey {
-                                source: client.slot,
-                                key,
-                            };
-                            if game.schedule(game.tick() + 1, command).is_err() {
-                                break;
-                            }
-                        }
+                    if client.pending_bonus.len() == EngineSimulation::BONUS_KEY_CAPACITY {
+                        break;
                     }
+                    client.pending_bonus.push(key);
                     client.bonus_sequence = client.bonus_sequence.wrapping_add(1);
                 }
                 client.send(
@@ -1142,10 +1138,28 @@ impl GameHost {
                 authority
                     .schedule(authority.tick() + 1, Command::End)
                     .map_err(invalid)?;
-            } else if self.clients.len() > 1 && paused != authority.pause_mask() {
-                authority
-                    .schedule(authority.tick() + 1, Command::PauseSlots(paused))
-                    .map_err(invalid)?;
+            } else {
+                if self.clients.len() > 1 && paused != authority.pause_mask() {
+                    authority
+                        .schedule(authority.tick() + 1, Command::PauseSlots(paused))
+                        .map_err(invalid)?;
+                }
+                if paused == 0
+                    && authority.phase() != Phase::Lobby
+                    && authority.countdown().is_none()
+                {
+                    for client in &mut self.clients {
+                        for key in client.pending_bonus.drain(..) {
+                            let command = Command::BonusKey {
+                                source: client.slot,
+                                key,
+                            };
+                            authority
+                                .schedule(authority.tick() + 1, command)
+                                .map_err(invalid)?;
+                        }
+                    }
+                }
             }
             let frame = authority.advance().map_err(invalid)?;
             if self
