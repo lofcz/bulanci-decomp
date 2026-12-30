@@ -294,6 +294,16 @@ impl LevelRuntime {
         simulation: &mut EngineSimulation,
         role: LevelRole,
     ) -> Result<(Self, LevelState)> {
+        Self::load_with_cursor(source, seed, simulation, role, false)
+    }
+
+    pub fn load_with_cursor(
+        source: LevelSource,
+        seed: u32,
+        simulation: &mut EngineSimulation,
+        role: LevelRole,
+        cursor_track_ended: bool,
+    ) -> Result<(Self, LevelState)> {
         let runtime = Self::open(&source)?;
         let mut state = LevelState::new(source, role);
         state.stopped = true;
@@ -301,8 +311,9 @@ impl LevelRuntime {
         simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
         runtime.call(&mut state, simulation, "Initialize", &[])?;
-        simulation.finish_level_setup();
+        simulation.prepare_level_start(cursor_track_ended);
         runtime.call(&mut state, simulation, "Start", &[])?;
+        simulation.finish_level_setup();
         runtime.update_zones(&mut state, simulation)?;
         state.stopped = false;
         Ok((runtime, state))
