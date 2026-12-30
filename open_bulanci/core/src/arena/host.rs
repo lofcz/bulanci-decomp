@@ -1,7 +1,7 @@
 use super::lan::host::Advertiser;
 use super::net::{Peer, Replicator, SNAPSHOT_INTERVAL};
 use super::tape::Tape;
-use super::wire::{broker::MAX_SPECTATORS, Packet, Refusal};
+use super::wire::{broker::MAX_SPECTATORS, Packet, Refusal, Session, RECONNECT_TIMEOUT};
 use super::{Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS, WIRE_ID};
 use crate::transport::{random_token, receive, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT};
 use anyhow::{ensure, Result};
@@ -12,6 +12,9 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
 mod registration;
+mod resume;
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum Endpoint {
@@ -23,21 +26,38 @@ const MAX_PENDING: usize = 2 * (MAX_PLAYERS + MAX_SPECTATORS);
 const CHALLENGE_TIMEOUT: Duration = Duration::from_secs(3);
 const RECEIVE_BUDGET: usize = 8 * (MAX_PLAYERS + MAX_SPECTATORS);
 
+enum Admission {
+    Join { name: String, watch: bool },
+    Resume { session: Token },
+}
+
 struct Request {
     nonce: Token,
     cookie: Token,
-    name: String,
-    watch: bool,
+    admission: Admission,
     started: Instant,
 }
 
 struct Participant {
+    session: Session,
     nonce: Token,
+    cookie: Token,
     key: Token,
     seat: Option<u8>,
     peer: Peer,
     seen: Instant,
     ready: bool,
+    detached: bool,
+}
+
+impl Participant {
+    fn detach(&mut self) {
+        if !self.detached {
+            self.ready = false;
+            self.detached = true;
+            self.peer = Peer::new(self.seat);
+        }
+    }
 }
 
 pub struct Host {
@@ -155,7 +175,10 @@ impl Host {
             + usize::from(self.local.is_some())
     }
     pub fn observers(&self) -> usize {
-        self.spectators
+        self.clients
+            .values()
+            .filter(|c| c.seat.is_none() && !c.detached)
+            .count()
     }
     pub fn counts(&self) -> (u64, u64) {
         (self.sent, self.lost)
@@ -217,6 +240,8 @@ impl Host {
             addr,
             &Packet::Welcome {
                 nonce: c.nonce,
+                cookie: c.cookie,
+                secret: c.session.secret,
                 key: c.key,
                 seat: c.seat,
                 settings: self.settings,
@@ -226,7 +251,10 @@ impl Host {
     }
 
     fn reserve(&mut self, addr: Endpoint, req: Request, now: Instant) -> Result<()> {
-        let seat = if req.watch {
+        let Admission::Join { name, watch } = req.admission else {
+            return Ok(());
+        };
+        let seat = if watch {
             if self.spectators >= MAX_SPECTATORS {
                 return self.reject(addr, req.nonce, Refusal::Full);
             }
@@ -247,29 +275,97 @@ impl Host {
             Some(actor.id)
         };
         let key = random_token()?;
+        let session = Session {
+            id: req.nonce,
+            secret: random_token()?,
+        };
         if let Some(id) = seat {
-            self.game.assign(Pilot::human(id, &req.name))?;
+            self.game.assign(Pilot::human(id, &name))?;
         } else {
             self.spectators += 1;
         }
         self.clients.insert(
             addr,
             Participant {
+                session,
                 nonce: req.nonce,
+                cookie: req.cookie,
                 key,
                 seen: now,
                 seat,
                 peer: Peer::new(seat),
                 ready: false,
+                detached: false,
             },
         );
         self.welcome(addr)
     }
 
+    fn issue_challenge(
+        &mut self,
+        addr: Endpoint,
+        nonce: Token,
+        admission: Admission,
+        now: Instant,
+    ) -> Result<()> {
+        let full = self.pending.len() >= MAX_PENDING;
+        let request = match self.pending.entry(addr) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(_) if full => return Ok(()),
+            Entry::Vacant(entry) => entry.insert(Request {
+                nonce,
+                cookie: random_token()?,
+                admission,
+                started: now,
+            }),
+        };
+        if request.nonce == nonce {
+            let cookie = request.cookie;
+            self.challenge(addr, nonce, cookie)?;
+        }
+        Ok(())
+    }
+
+    fn challenge(&self, addr: Endpoint, nonce: Token, cookie: Token) -> Result<()> {
+        transmit(
+            &self.socket,
+            self.registration.as_ref(),
+            addr,
+            &Packet::Challenge { nonce, cookie },
+        )?;
+        Ok(())
+    }
+
     fn receive(&mut self, addr: Endpoint, packet: Packet<'_>, now: Instant) -> Result<()> {
+        match packet {
+            Packet::Resume {
+                session,
+                nonce,
+                tag,
+            } => return self.resume(addr, session, nonce, tag, now),
+            Packet::ResumeEnter { nonce, cookie, tag } => {
+                return self.restore(addr, nonce, cookie, tag, now)
+            }
+            _ => {}
+        }
         if let Some(c) = self.clients.get(&addr) {
+            if c.detached {
+                return Ok(());
+            }
             match packet {
-                Packet::Hello { nonce, .. } | Packet::Enter { nonce, .. } if c.nonce == nonce => {
+                Packet::Hello {
+                    nonce,
+                    build: WIRE_ID,
+                    ..
+                } if !c.ready && c.nonce == nonce && c.session.id == nonce => {
+                    return self.challenge(addr, nonce, c.cookie)
+                }
+                Packet::Enter { nonce, cookie }
+                    if !c.ready
+                        && c.nonce == nonce
+                        && c.session.id == nonce
+                        && cookie == c.cookie =>
+                {
                     return self.welcome(addr)
                 }
                 Packet::Input { key, data } if key == c.key => {
@@ -299,35 +395,25 @@ impl Host {
                 {
                     return self.reject(addr, nonce, Refusal::Kicked);
                 }
-                let full = self.pending.len() >= MAX_PENDING;
-                let request = match self.pending.entry(addr) {
-                    Entry::Occupied(entry) => entry.into_mut(),
-                    Entry::Vacant(_) if full => return Ok(()),
-                    Entry::Vacant(entry) => entry.insert(Request {
-                        nonce,
-                        cookie: random_token()?,
+                if self.clients.values().any(|c| c.session.id == nonce) {
+                    return Ok(());
+                }
+                self.issue_challenge(
+                    addr,
+                    nonce,
+                    Admission::Join {
                         name: Pilot::human(0, name).name,
                         watch,
-                        started: now,
-                    }),
-                };
-                if request.nonce == nonce {
-                    transmit(
-                        &self.socket,
-                        self.registration.as_ref(),
-                        addr,
-                        &Packet::Challenge {
-                            nonce,
-                            cookie: request.cookie,
-                        },
-                    )?;
-                }
+                    },
+                    now,
+                )?;
             }
             Packet::Enter { nonce, cookie } => {
-                if self
-                    .pending
-                    .get(&addr)
-                    .is_some_and(|r| r.nonce == nonce && r.cookie == cookie)
+                if self.pending.get(&addr).is_some_and(|r| {
+                    r.nonce == nonce
+                        && r.cookie == cookie
+                        && matches!(r.admission, Admission::Join { .. })
+                }) && !self.clients.values().any(|c| c.session.id == nonce)
                 {
                     let request = self.pending.remove(&addr).unwrap();
                     self.reserve(addr, request, now)?;
@@ -344,7 +430,23 @@ impl Host {
     }
 
     pub fn poll(&mut self) -> Result<()> {
-        let now = Instant::now();
+        self.poll_at(Instant::now())
+    }
+
+    fn poll_at(&mut self, now: Instant) -> Result<()> {
+        let mut expired = Vec::new();
+        for (&addr, c) in &mut self.clients {
+            let age = now.saturating_duration_since(c.seen);
+            if age >= RECONNECT_TIMEOUT {
+                expired.push(addr);
+            } else if age >= SESSION_TIMEOUT {
+                c.detach();
+            }
+        }
+        for addr in expired {
+            self.reject(addr, self.clients[&addr].nonce, Refusal::Expired)?;
+            self.remove(addr)?;
+        }
         self.pending
             .retain(|_, r| now.saturating_duration_since(r.started) < CHALLENGE_TIMEOUT);
         let mut bytes = [0u8; DATAGRAM_LIMIT + 1];
@@ -358,7 +460,9 @@ impl Host {
                     Some(Incoming::Leave(ticket)) => {
                         let endpoint = Endpoint::Guest(ticket);
                         self.pending.remove(&endpoint);
-                        self.remove(endpoint)?;
+                        if let Some(c) = self.clients.get_mut(&endpoint) {
+                            c.detach();
+                        }
                         continue;
                     }
                     None => continue,
@@ -378,16 +482,6 @@ impl Host {
         }
         if let Some(registration) = &mut self.registration {
             registration.poll(&self.socket, now)?;
-        }
-        let mut expired = Vec::new();
-        for (&addr, c) in &self.clients {
-            if now.saturating_duration_since(c.seen) >= SESSION_TIMEOUT {
-                expired.push(addr);
-            }
-        }
-        for addr in expired {
-            self.reject(addr, self.clients[&addr].nonce, Refusal::Expired)?;
-            self.remove(addr)?;
         }
         Ok(())
     }

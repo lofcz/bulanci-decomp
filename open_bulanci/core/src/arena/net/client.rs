@@ -25,6 +25,7 @@ pub struct Client {
     pending: VecDeque<(u32, Command)>,
     sounds: Vec<Sound>,
     missing: Option<u32>,
+    restoring: bool,
     correction: Point,
 }
 
@@ -39,8 +40,19 @@ impl Client {
             pending: VecDeque::new(),
             sounds: Vec::new(),
             missing: None,
+            restoring: false,
             correction: Point::default(),
         }
+    }
+
+    pub(crate) fn reconnect(&mut self) {
+        self.receiver = Receiver::default();
+        self.pending.clear();
+        self.correction = Point::default();
+        self.sounds.clear();
+        self.missing = None;
+        self.restoring = true;
+        self.frames.drain(..self.frames.len().saturating_sub(1));
     }
 
     pub fn feed(&self) -> Feed {
@@ -79,7 +91,9 @@ impl Client {
     }
 
     pub fn command(&mut self, tick: u32, mut input: Command) -> Vec<u8> {
-        let ack = if let Some(tick) = self.missing {
+        let ack = if self.restoring {
+            peer::Ack::Waiting
+        } else if let Some(tick) = self.missing {
             peer::Ack::Missing(tick)
         } else if let Some(last) = self.frames.back() {
             peer::Ack::Received(last.stamp.tick)
@@ -116,6 +130,7 @@ impl Client {
         );
         let age = u32::from(stamp.baseline_age);
         ensure!(age <= HISTORY && age <= stamp.tick, "invalid baseline");
+        ensure!(!self.restoring || age == 0, "missing resume baseline");
         let prior = if age > 0 {
             let Some(frame) = self
                 .frames
@@ -195,6 +210,7 @@ impl Client {
             self.frames.pop_front();
         }
         self.missing = None;
+        self.restoring = false;
         Ok(true)
     }
 

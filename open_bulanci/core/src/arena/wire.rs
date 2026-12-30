@@ -5,6 +5,10 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
 pub mod broker;
+mod resume;
+pub(crate) use resume::Session;
+
+pub const RECONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn bind_udp(addr: std::net::SocketAddr) -> std::io::Result<std::net::UdpSocket> {
@@ -58,6 +62,8 @@ pub enum Packet<'a> {
     },
     Welcome {
         nonce: Token,
+        cookie: Token,
+        secret: Token,
         key: Token,
         seat: Option<u8>,
         settings: Settings,
@@ -81,6 +87,22 @@ pub enum Packet<'a> {
         key: Token,
         players: u8,
         minimum: u8,
+    },
+    Resume {
+        session: Token,
+        nonce: Token,
+        tag: resume::Tag,
+    },
+    ResumeEnter {
+        nonce: Token,
+        cookie: Token,
+        tag: resume::Tag,
+    },
+    Restored {
+        nonce: Token,
+        cookie: Token,
+        key: Token,
+        tag: resume::Tag,
     },
 }
 
@@ -108,6 +130,7 @@ pub struct Link {
     watch: bool,
     cookie: Option<Token>,
     key: Option<Token>,
+    session: Option<Session>,
     pub seat: Option<u8>,
     pub settings: Option<Settings>,
     pub client: Client,
@@ -131,15 +154,33 @@ impl Link {
             watch,
             cookie: None,
             key: None,
+            session: None,
             seat: None,
             settings: None,
             client: Client::new(None),
         }
     }
 
+    pub fn reconnect(&mut self, nonce: Token) -> Result<Vec<u8>> {
+        ensure!(
+            self.session
+                .as_ref()
+                .is_some_and(|s| nonce != s.id && nonce != self.nonce),
+            "reconnecting requires a session and a fresh nonce"
+        );
+        self.nonce = nonce;
+        self.cookie = None;
+        self.key = None;
+        self.client.reconnect();
+        self.hello()
+    }
+
     pub fn join(&self) -> Result<Vec<u8>> {
         let nonce = self.nonce;
         if let Some(cookie) = self.cookie {
+            if let Some(session) = &self.session {
+                return session.enter(nonce, cookie).encode();
+            }
             Packet::Enter { nonce, cookie }.encode()
         } else {
             self.hello()
@@ -147,6 +188,9 @@ impl Link {
     }
 
     pub fn hello(&self) -> Result<Vec<u8>> {
+        if let Some(session) = &self.session {
+            return session.request(self.nonce).encode();
+        }
         Packet::Hello {
             nonce: self.nonce,
             build: WIRE_ID,
@@ -154,6 +198,14 @@ impl Link {
             watch: self.watch,
         }
         .encode()
+    }
+
+    pub fn retry(&mut self) -> Result<Vec<u8>> {
+        if self.key.is_some() {
+            self.command(1, Command::default())
+        } else {
+            self.hello()
+        }
     }
 
     pub fn command(&mut self, tick: u32, input: Command) -> Result<Vec<u8>> {
@@ -188,11 +240,20 @@ impl Link {
                     return Ok(Update::Frame);
                 }
             }
-            Some(Packet::Welcome { nonce, key, .. })
-                if nonce == self.nonce
-                    && self.key == Some(key)
-                    && self.client.latest().is_none() =>
+            Some(Packet::Restored {
+                nonce,
+                cookie,
+                key,
+                tag,
+            }) if nonce == self.nonce
+                && self.cookie == Some(cookie)
+                && self.key.is_none()
+                && self
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| s.confirmed(nonce, cookie, key, tag)) =>
             {
+                self.key = Some(key);
                 return Ok(Update::Accepted);
             }
             Some(Packet::Challenge { nonce, cookie })
@@ -203,16 +264,19 @@ impl Link {
             }
             Some(Packet::Welcome {
                 nonce,
+                cookie,
+                secret,
                 key,
                 seat,
                 settings,
-            }) if nonce == self.nonce && self.key.is_none() => {
+            }) if nonce == self.nonce && self.cookie == Some(cookie) && self.session.is_none() => {
                 settings.validate()?;
                 ensure!(
                     seat.is_none() == self.watch && seat.is_none_or(|id| id < settings.seats),
                     "invalid arena assignment"
                 );
                 self.key = Some(key);
+                self.session = Some(Session { id: nonce, secret });
                 self.settings = Some(settings);
                 self.seat = seat;
                 self.client = Client::new(seat);

@@ -62,7 +62,12 @@ impl ArenaPacket<'_> {
     pub fn from_guest(&self) -> bool {
         matches!(
             self,
-            Self::Hello { .. } | Self::Enter { .. } | Self::Input { .. } | Self::Leave { .. }
+            Self::Hello { .. }
+                | Self::Enter { .. }
+                | Self::Input { .. }
+                | Self::Leave { .. }
+                | Self::Resume { .. }
+                | Self::ResumeEnter { .. }
         )
     }
 }
