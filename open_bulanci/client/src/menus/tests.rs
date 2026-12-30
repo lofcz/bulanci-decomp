@@ -101,10 +101,20 @@ fn luau_routes_the_selected_players_to_local_setup() {
         scene.host().drain_commands()
     };
     tick(0., 0., false);
+    scene.host().drain_audio();
     tick(290., 195., true);
+    assert_eq!(
+        scene.host().drain_audio(),
+        [bulanci_core::assets::hash_path("menu/sfx/sfx_radio_click")]
+    );
     tick(290., 195., false);
     tick(292., 530., true);
+    assert_eq!(
+        scene.host().drain_audio(),
+        [bulanci_core::assets::hash_path("menu/sfx/sfx_icon_click")]
+    );
     let commands = tick(292., 530., false);
+    assert!(scene.host().drain_audio().is_empty());
     let [HostCommand::PushScene(name)] = &commands[..] else {
         panic!("{commands:?}");
     };
@@ -115,6 +125,116 @@ fn luau_routes_the_selected_players_to_local_setup() {
     assert_eq!((setup.total, setup.players.len()), (1, 1));
     assert_eq!(setup.players[0].keys[4], KeyCode::Space);
     assert_eq!(setup.level, 0x10140);
+}
+
+#[test]
+fn continue_click_does_not_repeat_when_enter_is_pressed_during_capture() {
+    let scene = scene();
+    let host = scene.host();
+    host.tick(0, FrameInput::default()).unwrap();
+    host.drain_audio();
+    let next = |time, pressed| {
+        host.tick(
+            time,
+            FrameInput {
+                x: 292.,
+                y: 530.,
+                pressed,
+                keys_pressed: vec!["enter".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    };
+    next(16, true);
+    assert_eq!(
+        host.drain_audio(),
+        [bulanci_core::assets::hash_path("menu/sfx/sfx_icon_click")]
+    );
+    assert!(host.drain_commands().is_empty());
+    next(32, false);
+    assert!(host.drain_audio().is_empty());
+    assert!(matches!(
+        host.drain_commands().as_slice(),
+        [HostCommand::PushScene(_)]
+    ));
+}
+
+#[test]
+fn button_and_radio_sounds_follow_press_and_enabled_default_actions() {
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    let mut input = Input::default();
+    input.mouse = (290., 270.);
+    input.button(true);
+    menu.update(&input);
+    assert_eq!(menu.cue, Some(MenuCue::IconClick));
+    input.reset();
+    input.mouse = (0., 0.);
+    input.button(false);
+    menu.update(&input);
+    assert_eq!(menu.cue, None);
+    assert!(matches!(menu.page(), Some(Page::Lobby(_))));
+    click(&mut menu, 290, 270);
+    assert_eq!(menu.page(), Some(Page::Rules));
+    assert_eq!(menu.cue, None);
+    input.reset();
+    input.mouse = (380., 260.);
+    input.button(true);
+    menu.update(&input);
+    assert_eq!(menu.cue, Some(MenuCue::RadioPress));
+    input.reset();
+    input.button(false);
+    menu.update(&input);
+    assert_eq!(menu.cue, None);
+    press(&mut menu, KeyCode::Enter);
+    assert_eq!(menu.cue, Some(MenuCue::IconClick));
+    assert!(matches!(menu.page(), Some(Page::Lobby(_))));
+    input.reset();
+    input.mouse = (280., 525.);
+    input.button(true);
+    menu.update(&input);
+    assert_eq!(menu.cue, None);
+    input.reset();
+    input.button(false);
+    let action = menu.update(&input);
+    assert!(matches!(action, Some(MenuAction::StartLocal(_))));
+    assert_eq!(menu.cue, None);
+    menu.pause();
+    press(&mut menu, KeyCode::F2);
+    assert_eq!(menu.cue, None);
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!(menu.cue, None);
+    assert!(matches!(
+        press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::Resume)
+    ));
+    assert_eq!(menu.cue, Some(MenuCue::IconClick));
+}
+
+#[test]
+fn history_icon_sounds_only_when_released_inside_an_enabled_arrow() {
+    let mut menu = menus();
+    menu.open("history");
+    press(&mut menu, KeyCode::Home);
+    click(&mut menu, 291, 522);
+    assert_eq!(menu.cue, None);
+    let mut input = Input::default();
+    input.mouse = (310., 522.);
+    input.button(true);
+    menu.update(&input);
+    assert_eq!(menu.cue, None);
+    input.reset();
+    input.mouse = (0., 0.);
+    input.button(false);
+    menu.update(&input);
+    assert_eq!(menu.cue, None);
+    assert_eq!(menu.settings.history_page, 0);
+    click(&mut menu, 310, 522);
+    assert_eq!(menu.cue, Some(MenuCue::IconClick));
+    assert_eq!(menu.settings.history_page, 1);
+    press(&mut menu, KeyCode::ArrowLeft);
+    assert_eq!(menu.cue, None);
 }
 
 #[test]

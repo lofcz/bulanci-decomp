@@ -11,7 +11,8 @@ mod output;
 use output::Output;
 use samples::Pcm;
 pub use scene::MatchAudio;
-use std::cell::{Cell, RefCell};
+pub(crate) use scene::MenuCue;
+use std::cell::{Cell, OnceCell, RefCell};
 
 #[cfg(target_arch = "wasm32")]
 thread_local! {
@@ -85,6 +86,7 @@ fn gains(master: u8, music: u8, effects: u8, background: i32, movie: bool) -> Ga
 }
 
 pub struct AudioManager {
+    dialog: OnceCell<Output>,
     pause: RefCell<Option<Output>>,
     movie: RefCell<Option<Output>>,
     preview: Cell<Option<bool>>,
@@ -106,6 +108,7 @@ impl AudioManager {
 
     fn with_output(output: Output) -> Self {
         let manager = Self {
+            dialog: OnceCell::new(),
             pause: RefCell::new(None),
             movie: RefCell::new(None),
             preview: Cell::new(None),
@@ -136,6 +139,9 @@ impl AudioManager {
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.output.update();
+            if let Some(output) = self.dialog.get() {
+                output.update();
+            }
             if let Some(output) = self.pause.borrow().as_ref() {
                 output.update();
             }
@@ -145,6 +151,9 @@ impl AudioManager {
     pub fn set_focused(&self, focused: bool) {
         if self.focused.replace(focused) != focused {
             self.apply_focus();
+            if let Some(output) = self.dialog.get() {
+                output.set_focused(focused);
+            }
             if let Some(output) = self.movie.borrow().as_ref() {
                 output.set_focused(focused);
             }
@@ -185,11 +194,35 @@ impl AudioManager {
             movie.is_some(),
         );
         self.output.set_volumes(volume.music, volume.effects);
+        if let Some(output) = self.dialog.get() {
+            output.set_volumes(volume.music, volume.effects);
+        }
         if let Some(output) = self.pause.borrow().as_ref() {
             output.set_volumes(volume.music, volume.effects);
         }
         if let Some(output) = movie.as_ref() {
             output.set_volumes(volume.movie, volume.effects);
+        }
+    }
+
+    fn dialog_output(&self) -> Option<&Output> {
+        if self.dialog.get().is_none() {
+            let output = self.output.auxiliary()?;
+            output.set_focused(self.focused.get());
+            self.dialog.set(output).ok()?;
+            self.apply_volumes();
+        }
+        self.dialog.get()
+    }
+
+    pub(crate) fn play_menu_cue(&self, assets: &crate::arena::RetailAssets, cue: MenuCue) {
+        if !self.focused.get() || self.master.get() == 0 || self.effects.get() == 0 {
+            return;
+        }
+        if let Some(clip) = cue.clip(assets) {
+            if let Some(output) = self.dialog_output() {
+                output.play_sfx(clip, 0);
+            }
         }
     }
 
@@ -201,17 +234,14 @@ impl AudioManager {
         if self.preview.replace(repeat) == repeat {
             return;
         }
-        let pause = self.pause.borrow();
-        self.output.stop_preview();
-        if let Some(output) = pause.as_ref() {
+        if let Some(output) = self.dialog.get() {
             output.stop_preview();
         }
-        if let Some(repeat) = repeat {
-            if let Some(clip) = assets.and_then(scene::volume_preview) {
-                pause
-                    .as_ref()
-                    .unwrap_or(&self.output)
-                    .start_preview(clip, repeat);
+        if let (Some(repeat), Some(assets)) = (repeat, assets) {
+            if let (Some(clip), Some(output)) =
+                (MenuCue::VolumePreview.clip(assets), self.dialog_output())
+            {
+                output.start_preview(clip, repeat);
             }
         }
     }

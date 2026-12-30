@@ -266,6 +266,73 @@ fn match_pause_keeps_its_own_loop_and_focus_cannot_resume_the_arena() {
 
 #[cfg(test)]
 #[test]
+fn replay_pause_dialog_plays_one_click_and_a_focus_aware_volume_preview() -> anyhow::Result<()> {
+    use crate::{app::ClientApp, input::Input, menus::MenuAction, options::Options};
+
+    let options =
+        Options::reference(["--level", "1", "--players", "2", "--mute"].map(String::from))?;
+    let mut client = ClientApp::new(&options)?;
+    client.menus.settings.effects = 50;
+    client.menus.settings.music = 50;
+    client.audio = Some(super::AudioManager::with_output(Output::idle()));
+    client.perform(MenuAction::Replay)?;
+    let audio = client.audio.as_ref().unwrap();
+    assert!(audio.dialog.get().is_none());
+    let voice = audio
+        .play_voice(Pcm::new(&[0, 0], 1, 16, 22050).unwrap(), 0)
+        .unwrap();
+    client.open_pause()?;
+    assert!(voice.0.is_paused());
+    let mut input = Input::default();
+    input.mouse = (405., 319.);
+    input.button(true);
+    client.update(&input, Duration::from_millis(16))?;
+    let dialog = client.audio.as_ref().unwrap().dialog.get().unwrap();
+    assert_eq!(dialog.sounds.borrow().len(), 1);
+    assert!(!dialog.sounds.borrow()[0].is_paused());
+    input.reset();
+    input.button(false);
+    client.update(&input, Duration::from_millis(32))?;
+    input.reset();
+    input.mouse = (516., 278.);
+    input.button(true);
+    client.update(&input, Duration::from_millis(48))?;
+    let audio = client.audio.as_ref().unwrap();
+    let dialog = audio.dialog.get().unwrap();
+    assert_eq!(dialog.sounds.borrow().len(), 1);
+    let preview_paused = || dialog.preview.borrow().as_ref().unwrap().is_paused();
+    assert!(!preview_paused());
+    audio.set_focused(false);
+    assert!(preview_paused());
+    audio.set_focused(true);
+    assert!(!preview_paused());
+    assert!(voice.0.is_paused());
+    audio.set_volumes(100, 0);
+    assert_eq!(dialog.preview.borrow().as_ref().unwrap().volume(), 0.);
+    audio.play_menu_cue(
+        client.game.retail.as_ref().unwrap(),
+        super::MenuCue::IconClick,
+    );
+    assert_eq!(dialog.sounds.borrow().len(), 1);
+    input.reset();
+    input.button(false);
+    client.update(&input, Duration::from_millis(64))?;
+    assert!(client
+        .audio
+        .as_ref()
+        .unwrap()
+        .dialog
+        .get()
+        .unwrap()
+        .preview
+        .borrow()
+        .is_none());
+    assert!(voice.0.is_paused());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn movie_ducking_and_volume_changes_do_not_leak_into_the_next_track() {
     let audio = super::AudioManager::with_output(Output::idle());
     let bytes = include_bytes!("../../../assets/audio/sfx_hover.wav");

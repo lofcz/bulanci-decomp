@@ -176,7 +176,6 @@ function M.attach(opts)
   end
 
   local function continue_setup()
-    b.audio.play("menu/sfx/sfx_radio_click")
     reset()
     saved_route = setup_route()
     opts.open(saved_route)
@@ -200,16 +199,21 @@ function M.attach(opts)
   local next_button = b.node("sg1_cont")
   local next_caption = b.node("sg1_cont_lbl")
   local next_region = b.node("sg1_cont_rg")
+  local clicked = false
   local caption_height, baseline = b.font_metrics(16)
   local caption_x = CONTINUE_X + math.floor((BUTTON_W - b.measure("Dále", 16, 1)) / 2)
   local caption_y = CONTINUE_Y + math.floor((BUTTON_H - (caption_height or 16)) / 2) + (baseline or 12)
   b.set_pos(next_button, CONTINUE_X, CONTINUE_Y)
   b.set_pos(next_region, CONTINUE_X, CONTINUE_Y)
   b.on_input(next_region, "press", function()
+    if not b.state.active(opts.state) or b.state.active("reading_history") then return end
     continue_focused = true
+    b.audio.play("menu/sfx/sfx_icon_click")
   end)
   b.on_input(next_region, "click", function()
-    if b.state.active(opts.state) then continue_setup() end
+    if not b.state.active(opts.state) or b.state.active("reading_history") then return end
+    clicked = true
+    continue_setup()
   end)
 
   local function update_radio(row, index)
@@ -234,16 +238,19 @@ function M.attach(opts)
     if b.key_pressed("up") then step(-1, false) end
     if b.key_pressed("right") or b.key_pressed("tab") then step(1, true) end
     if b.key_pressed("left") then step(-1, true) end
-    if b.key_pressed("enter") and rows[active].checked then
+    local pressed = b.pressed(next_region)
+    local enter = b.key_pressed("enter") and not pressed and not clicked
+    clicked = false
+    if enter and rows[active].checked then
+      b.audio.play("menu/sfx/sfx_icon_click")
       continue_setup()
-    elseif b.key_pressed("space") or b.key_pressed("enter") then
+    elseif b.key_pressed("space") or enter then
       select_option(rows[active])
     end
 
     for index, row in ipairs(rows) do
       if row.visible then update_radio(row, index) end
     end
-    local pressed = b.pressed(next_region)
     local hovered = b.hovered(next_region)
     b.set_sprite(next_button, pressed and DLG_PRESSED or hovered and DLG_HOVER or DLG_NORMAL)
     b.set_tint(next_button, continue_focused and WHITE or NORMAL)

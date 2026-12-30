@@ -18,6 +18,7 @@ use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use std::collections::{BTreeSet, VecDeque};
 use winit::keyboard::KeyCode;
 
+use crate::audio::MenuCue;
 use crate::gfx::Texture;
 use crate::input::Input;
 use layout::{Control, Field, Target};
@@ -90,6 +91,7 @@ impl SavedDialog {
 
 pub struct Menus {
     pub settings: Settings,
+    pub(crate) cue: Option<MenuCue>,
     levels: Vec<LevelDescriptor>,
     search_titles: Vec<String>,
     visible_levels: Vec<usize>,
@@ -161,6 +163,7 @@ impl Menus {
         Self {
             rules: RuleEditor::new(lobby_round),
             settings,
+            cue: None,
             visible_levels: (0..levels.len()).collect(),
             search: String::new(),
             previews: vec![std::cell::OnceCell::new(); levels.len()],
@@ -1135,11 +1138,33 @@ impl Menus {
         }
     }
 
+    fn button_cue(&self, control: &Control) -> Option<MenuCue> {
+        if control.label.is_empty()
+            || self.page() == Some(Page::Scores)
+            || (control.target == Target::Start && !self.browsing_lan())
+        {
+            return None;
+        }
+        Some(MenuCue::IconClick)
+    }
+
+    fn enter(&mut self, target: Target, controls: &[Control]) -> Option<MenuAction> {
+        self.cue = controls
+            .iter()
+            .find(|c| c.target == target)
+            .and_then(|c| self.button_cue(c));
+        self.activate(target)
+    }
+
     fn pointer(&mut self, input: &Input, controls: &[Control], now_ms: u64) -> Option<MenuAction> {
         if input.left_pressed {
             let point = press_point(input);
             let hit = controls.iter().find(|c| c.contains(point));
             self.press = hit.map(|c| c.target);
+            self.cue = match self.press {
+                Some(Target::Rule(_)) => Some(MenuCue::RadioPress),
+                _ => hit.and_then(|c| self.button_cue(c)),
+            };
             if let Some(Target::Field(field)) = self.press {
                 if self.editing != Some(field) {
                     self.focus_field(field, now_ms);
@@ -1182,6 +1207,9 @@ impl Menus {
             controls
                 .iter()
                 .find(|c| c.target == pressed && c.contains(self.cursor))?;
+            if matches!(pressed, Target::History(_)) {
+                self.cue = Some(MenuCue::IconClick);
+            }
             return self.activate(pressed);
         }
         None
@@ -1192,6 +1220,7 @@ impl Menus {
     }
 
     pub fn update_at(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
+        self.cue = None;
         #[cfg(any(test, target_arch = "wasm32"))]
         while let Some(mut edit) = crate::input::keyboard::next_edit() {
             if self.text_input_mode().is_none() {
@@ -1332,7 +1361,7 @@ impl Menus {
         if self.focus == Some(Target::Limit) {
             self.rules.edit(input, event_ms);
             return if enter {
-                self.activate(Target::Save)
+                self.enter(Target::Save, &controls)
             } else {
                 None
             };
@@ -1340,7 +1369,7 @@ impl Menus {
         if let Some(field) = self.editing {
             self.edit(field, input, event_ms);
             if enter && matches!(page, Page::LanAddress(_)) {
-                return self.activate(Target::Save);
+                return self.enter(Target::Save, &controls);
             }
             if enter && matches!(field, Field::Name(_) | Field::Address | Field::Room) {
                 return self.start();
@@ -1491,7 +1520,11 @@ impl Menus {
                     _ => Target::Back,
                 },
             };
-            return self.activate(target);
+            return if enter {
+                self.enter(target, &controls)
+            } else {
+                self.activate(target)
+            };
         }
         None
     }

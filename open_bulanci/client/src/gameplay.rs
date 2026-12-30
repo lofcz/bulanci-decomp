@@ -480,6 +480,13 @@ impl ClientApp {
         self.game.score_shown = false;
         self.game.audio_state = Default::default();
         self.game.audio_state.synchronize(session.audio_source().0);
+        if matches!(self.phase, AppPhase::Menu | AppPhase::Connecting)
+            && !self.direct
+            && !session.playback_active()
+            && session.confirmed().0 <= 1
+        {
+            self.play_menu_cue(crate::audio::MenuCue::Play);
+        }
         self.menus.set_replay_available(session.playback_active());
         self.game.session = Some(session);
         self.phase = AppPhase::Playing;

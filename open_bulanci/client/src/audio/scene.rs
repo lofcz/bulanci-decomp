@@ -31,7 +31,6 @@ enum Sample {
     ShotgunDeath = 22,
     Death = 23,
     Score = 29,
-    VolumePreview = 30,
     TimeBonus = 31,
     Invisibility = 32,
     UnlimitedAmmo = 33,
@@ -60,8 +59,19 @@ enum Cue {
     Sample { bank: u32, index: usize, pan: i32 },
 }
 
-pub(super) fn volume_preview(assets: &RetailAssets) -> Option<Pcm<'_>> {
-    Pcm::bank(assets, DEFAULT_BANK, Sample::VolumePreview as usize)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub(crate) enum MenuCue {
+    RadioPress = 14,
+    IconClick = 20,
+    Play = 28,
+    VolumePreview = 30,
+}
+
+impl MenuCue {
+    pub(super) fn clip(self, assets: &RetailAssets) -> Option<Pcm<'_>> {
+        Pcm::bank(assets, DEFAULT_BANK, self as usize)
+    }
 }
 
 fn sample(index: Sample, pan: i32) -> Cue {

@@ -16,7 +16,7 @@ use bulanci_core::{EngineClock, Scheduler};
 
 use crate::asset::types::{AudioSample, Mp3};
 use crate::asset::{AssetHandle, AssetServer};
-use crate::audio::{AudioFade, AudioManager};
+use crate::audio::{AudioFade, AudioManager, MenuCue};
 use crate::cursor_atlas::CursorAtlasSet;
 use crate::font::BitmapFontProvider;
 use crate::state::{AppPhase, SLOT_AUDIO_FADE, SLOT_DAY_NIGHT};
@@ -232,8 +232,19 @@ impl ClientApp {
 
     pub fn play_sfx_h(&self, handle: AssetHandle<AudioSample>) {
         let Some(audio) = &self.audio else { return };
+        if handle.raw() == bulanci_core::assets::hash_path("menu/sfx/sfx_icon_click")
+            && !self.assets.is_real(handle)
+        {
+            return self.play_menu_cue(MenuCue::IconClick);
+        }
         let bytes = self.assets.bytes(handle);
         audio.play_sfx(&bytes);
+    }
+
+    pub(crate) fn play_menu_cue(&self, cue: MenuCue) {
+        if let (Some(audio), Some(assets)) = (&self.audio, &self.game.retail) {
+            audio.play_menu_cue(assets, cue);
+        }
     }
 
     pub fn play_sfx_with_duration_h(&self, handle: AssetHandle<AudioSample>) -> Option<u64> {
@@ -477,6 +488,9 @@ impl ClientApp {
             }
             let volume = (self.menus.settings.music, self.menus.settings.effects);
             let action = self.menus.update_at(input, now_ms);
+            if let Some(cue) = self.menus.cue.take() {
+                self.play_menu_cue(cue);
+            }
             self.menus
                 .update_portraits(self.game.retail.as_ref(), self.last_frame_ms, now_ms);
             if volume != (self.menus.settings.music, self.menus.settings.effects) {
