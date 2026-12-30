@@ -630,9 +630,11 @@ impl Timeline {
             state.countdown_ticks -= 1;
         }
         if state.phase == Phase::Playing && state.countdown_ticks == 0 {
-            let expired = state.simulation.tick(inputs);
             if let (Some(runtime), Some(level)) = (&mut self.runtime, &mut state.level) {
-                runtime.tick(level, &mut state.simulation, &expired)?;
+                let delta_ms = state.simulation.next_tick_ms();
+                runtime.step(level, &mut state.simulation, inputs, delta_ms)?;
+            } else {
+                state.simulation.tick(inputs);
             }
             if state.simulation.state.round.finished {
                 state.phase = Phase::Ended;
