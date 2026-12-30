@@ -21,7 +21,7 @@ impl Contact {
     fn new(frame: &Frame, actor: &Actor, enemy: &Actor, style: Style) -> Self {
         let distance = actor.pos.distance_squared(enemy.pos).isqrt() as u32;
         let surprise = style.roll(frame.tick, 11);
-        let delay = 14 + (100 - style.skill) / 5 + distance / 55 + surprise;
+        let delay = style.reaction + distance / 55 + surprise;
         Self {
             id: enemy.id,
             life: enemy.spawned,
@@ -104,12 +104,12 @@ impl Mind {
                 .filter_map(|&event| cue(frame, actor, event))
                 .filter(|cue| {
                     style.roll(cue.tick.wrapping_add(u32::from(cue.bearing)), 100)
-                        < style.skill / 2 + u32::from(cue.strength) / 3
+                        < style.hearing / 2 + u32::from(cue.strength) / 3
                 })
                 .max_by_key(|cue| (cue.strength, cue.bearing));
         }
         let Some(cue) = self.noise else { return };
-        let delay = HZ / 6 + (100 - style.skill) / 6;
+        let delay = HZ / 6 + (100 - style.hearing) / 6;
         if frame.tick < cue.tick + delay {
             return;
         }
@@ -154,7 +154,7 @@ impl Mind {
                 43
             };
             let distance = d2.isqrt() as i32;
-            let probability = attention + style.skill as i32 / 4 - 42 * distance / sight;
+            let probability = attention + style.attention as i32 / 4 - 42 * distance / sight;
             let roll = style.roll(period.wrapping_mul(257) + u32::from(enemy.id), 100);
             if !close && roll >= probability.clamp(6, 100) as u32 {
                 continue;
@@ -186,7 +186,7 @@ impl Mind {
             }
             let enemy = subject.filter(|e| e.spawned == track.life && perceivable(frame, actor, e));
             if let Some(enemy) = enemy {
-                let interval = 5 + (100 - style.skill) / 10;
+                let interval = style.tracking;
                 if frame.tick >= track.refreshed + interval {
                     track.pos = enemy.pos;
                     track.velocity = enemy.velocity;

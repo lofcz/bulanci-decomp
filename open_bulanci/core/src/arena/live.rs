@@ -1,4 +1,4 @@
-use super::bots::Squad;
+use super::bots::{Program, Squad};
 use super::tape::{Recorder, Tape};
 use super::{Arena, Command, Frame, Pilot, Settings};
 use anyhow::{ensure, Result};
@@ -13,10 +13,14 @@ pub struct Match {
 
 impl Match {
     pub fn new(settings: Settings, record: bool) -> Result<Self> {
+        Self::with_bots(settings, record, Program::load()?)
+    }
+
+    pub fn with_bots(settings: Settings, record: bool, policy: Program) -> Result<Self> {
         Ok(Self {
             arena: Arena::new(settings)?,
             commands: vec![Command::default(); settings.seats as usize],
-            bots: Squad::default(),
+            bots: Squad::new(policy, settings.bot_skill),
             changes: Vec::new(),
             recorder: record.then(|| Recorder::new(settings)),
         })
@@ -26,8 +30,13 @@ impl Match {
         &self.arena.frame
     }
 
+    pub fn configure_bot(&mut self, id: u8, character: &str, skill: u16) -> Result<()> {
+        self.bots.configure(&self.arena.frame, id, character, skill)
+    }
+
     pub fn assign(&mut self, pilot: Pilot) -> Result<()> {
         self.arena.assign(&pilot)?;
+        self.bots.reset(pilot.id);
         self.commands[usize::from(pilot.id)] = Command::default();
         self.changes.retain(|p| p.id != pilot.id);
         self.changes.push(pilot);
@@ -48,7 +57,9 @@ impl Match {
     }
 
     pub fn step(&mut self) -> Result<&Frame> {
-        self.bots.command(&self.arena.frame, &mut self.commands);
+        self.bots
+            .try_command(&self.arena.frame, &mut self.commands)
+            .map_err(|error| anyhow::anyhow!("bot script failed: {error}"))?;
         self.arena.step(&self.commands);
         if let Some(recorder) = &mut self.recorder {
             recorder.append(&self.arena.frame, &self.changes, &self.commands)?;

@@ -1,6 +1,9 @@
 use super::*;
+#[cfg(test)]
 use crate::arena::combat::SPAWN_AMMO;
-use crate::arena::rules::economy::{buy_time, can_buy, price};
+#[cfg(test)]
+use crate::arena::rules::economy::can_buy;
+use crate::arena::rules::economy::{buy_time, price};
 
 const ORDER_INTERVAL: u32 = HZ / 3;
 const PRIMARIES: [Weapon; 3] = [Weapon::Sniper, Weapon::MachineGun, Weapon::Shotgun];
@@ -25,66 +28,25 @@ fn team_ready(frame: &Frame, actor: &Actor) -> bool {
     ready * 2 > count
 }
 
-fn purchase(frame: &Frame, actor: &Actor, gun: Option<Weapon>) -> Option<Weapon> {
-    use Weapon::*;
-
-    let role = actor.id / 2;
-    let utility = if role.is_multiple_of(2) { Smoke } else { Flash };
-    let affordable = |&w: &Weapon| can_buy(frame, actor, w);
-    if frame.round == 1 || frame.round == frame.limit {
-        return Some(utility).filter(affordable);
-    }
-    let force =
-        frame.round + 1 == frame.limit || frame.scores[1 - actor.team as usize] + 1 >= frame.limit;
-    let Some(gun) = gun else {
-        if !force && !team_ready(frame, actor) {
-            return None;
-        }
-        if role == 4
-            && !frame
-                .players
-                .iter()
-                .any(|p| actor.allied(p) && p.ammo[Sniper as usize] > 0)
-            && affordable(&Sniper)
-        {
-            return Some(Sniper);
-        }
-        return [MachineGun, Shotgun, utility].into_iter().find(affordable);
-    };
-    let remaining = actor.ammo[gun as usize];
-    if remaining <= SPAWN_AMMO[gun as usize] / 4 && affordable(&gun) {
-        return Some(gun);
-    }
-    if role == 3 && actor.cash >= price(Rocket) + price(utility) && affordable(&Rocket) {
-        return Some(Rocket);
-    }
-    if !force && actor.cash < price(MachineGun) && !team_ready(frame, actor) {
-        return None;
-    }
-    [utility, Explosive]
-        .into_iter()
-        .find(|&w| actor.ammo[w as usize] == 0 && affordable(&w))
-}
-
-pub(super) fn order(frame: &Frame, actor: &Actor) -> Command {
+pub(super) fn order(frame: &Frame, actor: &Actor, agent: &Agent) -> mlua::Result<Command> {
     if !buy_time(frame)
         || !actor.alive()
         || !(frame.tick.saturating_sub(actor.spawned) + u32::from(actor.id))
             .is_multiple_of(ORDER_INTERVAL)
     {
-        return Command::default();
+        return Ok(Command::default());
     }
     let gun = primary(actor);
-    let buy = purchase(frame, actor, gun);
+    let buy = agent.buy(frame, actor, gun, team_ready(frame, actor))?;
     let equipped = buy
         .filter(|w| PRIMARIES.contains(w))
         .or(gun)
         .unwrap_or(Weapon::Pistol);
-    Command {
+    Ok(Command {
         buy,
         weapon: (buy.is_some() || actor.weapon != equipped).then_some(equipped),
         ..Command::default()
-    }
+    })
 }
 
 #[cfg(test)]

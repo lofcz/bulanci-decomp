@@ -1,0 +1,47 @@
+local function commit(bot, world)
+    if not world.royale or world.alert then
+        return true
+    end
+    local courage = if world.armed then 4 else 1
+    local comfort = 135 + courage * bot.aggression + 85 * world.stage
+    return world.distance <= comfort or bot.aggression >= 73 and not world.urgent
+end
+
+local function maneuver(bot, world, gun)
+    if world.urgent then
+        return "advance"
+    end
+    local pressure = world.alert or world.health < 55
+    local cautious = world.royale and (bot.aggression < 51 or not world.armed)
+    if pressure or cautious or not gun or world.distance < 80 then
+        return "cover"
+    end
+    if gun == weapon.Sniper then
+        return "hold"
+    end
+    if world.squad and world.roll < bot.teamwork and world.distance > 150 then
+        return if bot.patience > bot.aggression then "hold" else "flank"
+    end
+    if world.distance < 320 then
+        return "strafe"
+    end
+    return "advance"
+end
+
+return function(bot, world, memory, chooseWeapon)
+    if world.distance < 0 then
+        memory.enemy = nil
+        return nil, "advance"
+    end
+    local gun = commit(bot, world) and chooseWeapon(bot, world) or nil
+    local action = maneuver(bot, world, gun)
+    if action == "strafe" or action == "flank" then
+        if memory.enemy ~= world.enemy or world.tick >= memory.turnAt then
+            memory.enemy = world.enemy
+            memory.turnAt = world.tick + math.floor(hz * (50 + bot.patience) / 100)
+            memory.left = world.roll < 50
+        end
+        return gun, action, memory.left
+    end
+    return gun, action
+end

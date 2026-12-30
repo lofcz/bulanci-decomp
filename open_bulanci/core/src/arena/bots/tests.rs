@@ -2,7 +2,29 @@ use super::super::combat::{SMOKE_TICKS, SNIPER_RANGE};
 use super::super::{map::MAP_COUNT, Arena, Event, Settings, Smoke};
 use super::*;
 
-fn encounter() -> Frame {
+impl Style {
+    fn at(frame: &Frame, actor: &Actor) -> Self {
+        Rc::new(Program::load().unwrap())
+            .spawn(frame, actor, &Character::default())
+            .unwrap()
+            .style
+    }
+}
+
+impl Mind {
+    fn decide(&mut self, frame: &Frame, actor: &Actor) -> Command {
+        if self.agent.is_none() {
+            self.agent = Some(
+                Rc::new(Program::load().unwrap())
+                    .spawn(frame, actor, &Character::default())
+                    .unwrap(),
+            );
+        }
+        self.command(frame, actor).unwrap()
+    }
+}
+
+pub(super) fn encounter() -> Frame {
     let mut frame = Frame {
         phase: Phase::Live,
         ..Frame::default()
@@ -194,6 +216,7 @@ fn a_rifle_round_has_a_finite_and_predictable_reach() {
     assert!(frame.map().clear(aim_at(&frame.players[0]), aim));
     let fire = Command {
         weapon: Some(Weapon::Sniper),
+        scoped: true,
         aim,
         fire: true,
         ..Command::default()
@@ -437,6 +460,9 @@ fn bots_wait_for_a_clear_throw_and_reject_blocked_trajectories() {
             seed: 1,
             aggression: 85,
             skill: 90,
+            hearing: 100,
+            utility: 100,
+            ..Style::default()
         };
         let mut mind = Mind {
             last_known: Some((frame.players[1].pos, 0)),
@@ -478,6 +504,9 @@ fn teammates_turn_from_visible_flashbangs_and_dodge_imminent_explosives() {
         seed: 0,
         aggression: 42,
         skill: 83,
+        hearing: 100,
+        utility: 100,
+        ..Style::default()
     };
     frame.ordnance.push(super::super::Projectile {
         weapon: Weapon::Flash,
@@ -617,6 +646,9 @@ fn listening_reacts_to_direction_after_a_delay_and_never_aims_at_hidden_coordina
             seed: 1,
             skill: 100,
             aggression: 10,
+            hearing: 100,
+            utility: 100,
+            ..Style::default()
         };
         let mut mind = Mind::default();
         let mut commands = Vec::new();

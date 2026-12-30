@@ -28,7 +28,7 @@ pub(super) fn urgent(frame: &Frame, actor: &Actor) -> bool {
     }
 }
 
-fn gun(actor: &Actor) -> bool {
+pub(super) fn gun(actor: &Actor) -> bool {
     [
         Weapon::Shotgun,
         Weapon::MachineGun,
@@ -40,7 +40,7 @@ fn gun(actor: &Actor) -> bool {
 }
 
 fn shelter(frame: &Frame, actor: &Actor, enemy: Contact, style: Style) -> Option<Point> {
-    let map = frame.map();
+    let map = frame.terrain();
     let away = actor.pos - enemy.pos;
     let mut best = None;
     let mut high = i64::MIN;
@@ -78,23 +78,6 @@ fn shelter(frame: &Frame, actor: &Actor, enemy: Contact, style: Style) -> Option
 }
 
 impl Mind {
-    pub(super) fn engage(
-        &self,
-        frame: &Frame,
-        actor: &Actor,
-        enemy: Contact,
-        style: Style,
-    ) -> bool {
-        if frame.mode != Mode::BattleRoyale || self.alert_until > frame.tick {
-            return true;
-        }
-        let zone = frame.objectives.zone;
-        let distance = enemy.gap(actor);
-        let reach = if gun(actor) { 4 } else { 1 };
-        let comfort = 135 + reach * style.aggression as i32 + 85 * i32::from(zone.stage);
-        distance <= comfort || style.aggression >= 73 && zone.contains(actor.pos)
-    }
-
     pub(super) fn watch(&self, frame: &Frame, actor: &Actor, style: Style) -> Point {
         if let Some((pos, _)) = self
             .last_known
@@ -185,13 +168,11 @@ impl Mind {
         actor: &Actor,
         style: Style,
         target: Option<Contact>,
-        weapon: Option<Weapon>,
+        order: program::Order,
         goal: Point,
     ) -> Point {
-        if frame.mode == Mode::Ctf
-            || frame.mode == Mode::Competitive
-            || frame.mode == Mode::BattleRoyale && !frame.objectives.zone.contains(actor.pos)
-        {
+        use program::Action;
+        if urgent(frame, actor) {
             self.retreat = None;
             return goal;
         }
@@ -202,29 +183,42 @@ impl Mind {
         let Some(target) = target else {
             return goal;
         };
-        let gap = target.gap(actor);
-        let pressure = self.alert_until > frame.tick || actor.hp < 55;
-        let cautious = frame.mode == Mode::BattleRoyale && (style.aggression < 51 || !gun(actor));
-        if frame.tick >= self.cover_at
-            && (pressure || cautious || weapon.is_none() || gap < CLOSE_QUARTERS / 2)
-        {
+        if frame.tick >= self.cover_at && order.action == Action::Cover {
             self.cover_at = frame.tick + 3 * HZ + style.roll(frame.tick, HZ * 2);
             if let Some(pos) = shelter(frame, actor, target, style) {
                 self.retreat = Some((pos, frame.tick + HZ + style.roll(frame.tick, HZ * 2)));
                 return pos;
             }
         }
-        if weapon == Some(Weapon::Sniper) {
+        if order.action == Action::Hold {
             return actor.pos;
         }
-        if gap < CLOSE_QUARTERS * 2 && weapon.is_some() {
+        if matches!(order.action, Action::Strafe | Action::Flank) {
             let v = target.pos - actor.pos;
-            let turn = if style.roll(frame.tick / HZ, 2) == 0 {
-                1
+            let turn = if order.left { -1 } else { 1 };
+            let step = if order.action == Action::Flank {
+                172
             } else {
-                -1
+                90
             };
-            return actor.pos + Point::new(-turn * v.y.signum() * 90, turn * v.x.signum() * 90, 0);
+            let side = Point::new(-turn * v.y.signum() * step, turn * v.x.signum() * step, 0);
+            let forward = if order.action == Action::Flank {
+                Point::new(v.x / 3, v.y / 3, 0)
+            } else {
+                Point::default()
+            };
+            for sign in [1, -1] {
+                let spot = frame.terrain().walk(
+                    actor.pos,
+                    forward.x + side.x * sign,
+                    forward.y + side.y * sign,
+                );
+                if !within(spot, actor.pos, 2 * RADIUS)
+                    && (frame.mode != Mode::BattleRoyale || frame.objectives.zone.contains(spot))
+                {
+                    return spot;
+                }
+            }
         }
         goal
     }
@@ -284,7 +278,7 @@ impl Mind {
         } else {
             (0, away.y.signum())
         };
-        let map = frame.map();
+        let map = frame.terrain();
         let stride = 3 * RADIUS;
         let turn = if x * away.y - y * away.x < 0 { -1 } else { 1 };
         let mut edge = actor.pos;

@@ -33,7 +33,7 @@ fn rally(frame: &Frame, actor: &Actor, call: &Callout) -> Option<Response> {
     if helper.id != actor.id {
         return None;
     }
-    let map = frame.map();
+    let map = frame.terrain();
     let mut pos = call.pos;
     pos.z = map.support(pos);
     if !map.fits(pos) {
@@ -64,7 +64,7 @@ impl Mind {
         {
             return None;
         }
-        let delay = HZ / 2 + (100 - style.skill) / 5;
+        let delay = HZ / 3 + (100 - style.skill) / 5 + (100 - style.teamwork) / 4;
         let call = frame.objectives.radio.iter().rev().find(|call| {
             call.team == actor.team
                 && call.player != actor.id

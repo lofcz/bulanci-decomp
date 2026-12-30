@@ -17,7 +17,7 @@ pub(super) struct Sweep {
 }
 
 fn post(frame: &Frame, actor: &Actor, anchor: Point, style: Style) -> Point {
-    let map = frame.map();
+    let map = frame.terrain();
     let turn = style.roll(frame.tick / POST_TIME, 8) as usize;
     for i in 0..8 {
         let (x, y) = tactics::DIRECTIONS[(i + turn) % 8];
@@ -73,7 +73,7 @@ impl Sweep {
         if let Some((pos, _)) = self.hold.filter(|&(_, until)| frame.tick < until) {
             return pos;
         }
-        let map = frame.map();
+        let map = frame.terrain();
         let sites = map.sites;
         let areas = [sites[0], sites[1], map.spawns[usize::from(attacking)][0]];
         let mut teammates = frame
@@ -105,7 +105,7 @@ impl Sweep {
                 } else if chase {
                     3
                 } else {
-                    7 + style.roll(frame.tick + 1, 3)
+                    4 + style.patience / 20 + style.roll(frame.tick + 1, 3)
                 };
                 let until = frame.tick + seconds * HZ + style.roll(frame.tick, 2 * HZ);
                 let spot = post(frame, actor, destination, style);
@@ -136,7 +136,7 @@ impl Mind {
         }
         let eye = aim_at(actor);
         let center = bomb.pos + EYES;
-        let map = frame.map();
+        let map = frame.terrain();
         if !map.clear(eye, center) {
             return;
         }

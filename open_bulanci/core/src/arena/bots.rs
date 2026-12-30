@@ -2,6 +2,10 @@ use super::combat::{aim_at, visible, HEIGHT, RADIUS, SUBPIXEL};
 use super::rules::SITE_RADIUS;
 use super::{Actor, Command, Frame, Mode, Phase, Point, Weapon, HZ};
 use std::collections::VecDeque;
+use std::rc::Rc;
+mod program;
+pub use program::Program;
+use program::{Agent, Character};
 mod competitive;
 mod economy;
 mod perception;
@@ -20,27 +24,34 @@ const ROUTE_INTERVAL: u32 = HZ / 2;
 const WAYPOINT: i32 = RADIUS / 2;
 const CLOSE_QUARTERS: i32 = 160;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Style {
     seed: u32,
     skill: u32,
     aggression: u32,
+    hearing: u32,
+    attention: u32,
+    reaction: u32,
+    tracking: u32,
+    lead: u32,
+    recoil: u32,
+    jump: u32,
+    burst: u32,
+    teamwork: u32,
+    patience: u32,
+    utility: u32,
 }
 
 impl Style {
-    fn at(frame: &Frame, actor: &Actor) -> Self {
-        let mut style = Self {
+    fn identity(frame: &Frame, actor: &Actor) -> Self {
+        Self {
             seed: frame.seed as u32
                 ^ (frame.seed >> 32) as u32
                 ^ u32::from(actor.id).wrapping_mul(0x9e3779b9),
-            skill: 0,
-            aggression: 0,
-        };
-        style.skill = 32 + style.roll(1, 63);
-        style.aggression = style.roll(2, 100);
-        style.seed ^= u32::from(frame.round).wrapping_mul(0x85ebca6b) ^ actor.spawned;
-        style
+            ..Self::default()
+        }
     }
+
     fn roll(self, choice: u32, bound: u32) -> u32 {
         let mut x = self.seed.wrapping_add(choice.wrapping_mul(0x9e3779b9));
         x = (x ^ (x >> 16)).wrapping_mul(0x7feb352d);
@@ -51,6 +62,7 @@ impl Style {
 
 #[derive(Default)]
 struct Mind {
+    agent: Option<Agent>,
     life: u32,
     path: VecDeque<Point>,
     destination: Option<Point>,
@@ -74,36 +86,115 @@ struct Mind {
     next_throw: u32,
 }
 
-#[derive(Default)]
 pub struct Squad {
+    policy: Rc<Program>,
+    characters: Vec<Character>,
     minds: Vec<Mind>,
+    skill: u16,
     round: Option<(u8, u16, u64, Mode)>,
 }
 
+impl Default for Squad {
+    fn default() -> Self {
+        Self::new(Program::load().expect("invalid bot program"), 0)
+    }
+}
+
 impl Squad {
-    pub fn command(&mut self, frame: &Frame, commands: &mut [Command]) {
+    pub(super) fn new(policy: Program, skill: u16) -> Self {
+        Self {
+            policy: Rc::new(policy),
+            characters: Vec::new(),
+            minds: Vec::new(),
+            skill,
+            round: None,
+        }
+    }
+
+    fn prepare(&mut self, frame: &Frame) {
         let round = Some((frame.map, frame.round, frame.seed, frame.mode));
         if self.round != round {
             self.minds.clear();
             self.round = round;
         }
         self.minds.resize_with(frame.players.len(), Mind::default);
+        self.characters
+            .resize_with(frame.players.len(), || Character {
+                name: String::new(),
+                skill: self.skill,
+            });
+    }
+
+    pub(super) fn configure(
+        &mut self,
+        frame: &Frame,
+        id: u8,
+        name: &str,
+        skill: u16,
+    ) -> anyhow::Result<()> {
+        self.prepare(frame);
+        let actor = frame
+            .player(id)
+            .ok_or_else(|| anyhow::anyhow!("unknown bot seat {id}"))?;
+        let character = Character {
+            name: name.to_owned(),
+            skill,
+        };
+        let agent = self
+            .policy
+            .spawn(frame, actor, &character)
+            .map_err(program::explain)?;
+        self.characters[id as usize] = character;
+        self.minds[id as usize] = Mind {
+            agent: Some(agent),
+            life: actor.spawned,
+            ..Mind::default()
+        };
+        Ok(())
+    }
+
+    pub(super) fn reset(&mut self, id: u8) {
+        if let Some(mind) = self.minds.get_mut(id as usize) {
+            *mind = Mind::default();
+        }
+    }
+
+    pub fn command(&mut self, frame: &Frame, commands: &mut [Command]) {
+        self.try_command(frame, commands)
+            .expect("bot command failed");
+    }
+
+    pub(super) fn try_command(
+        &mut self,
+        frame: &Frame,
+        commands: &mut [Command],
+    ) -> mlua::Result<()> {
+        self.prepare(frame);
         for ((actor, cmd), mind) in frame.players.iter().zip(commands).zip(&mut self.minds) {
-            if !actor.bot || !actor.alive() || frame.phase != Phase::Live {
+            if !actor.bot || !actor.alive() || !matches!(frame.phase, Phase::Live | Phase::Warmup) {
                 if actor.bot {
-                    *cmd = economy::order(frame, actor);
+                    *cmd = Command::default();
                 }
-                *mind = Mind::default();
+                if mind.agent.is_some() {
+                    *mind = Mind::default();
+                }
                 continue;
             }
-            if mind.life != actor.spawned {
+            if mind.agent.is_none() || mind.life != actor.spawned {
+                let profile = &self.characters[actor.id as usize];
                 *mind = Mind {
+                    agent: Some(self.policy.spawn(frame, actor, profile)?),
                     life: actor.spawned,
                     ..Mind::default()
                 };
             }
-            *cmd = mind.decide(frame, actor);
+            *cmd = if frame.phase == Phase::Warmup {
+                economy::order(frame, actor, mind.agent.as_ref().unwrap())?
+            } else {
+                mind.command(frame, actor)?
+            };
         }
+        Ok(())
     }
 }
 
@@ -129,7 +220,7 @@ impl Mind {
         if let Some((point, _)) = self.scout.filter(|&(_, until)| frame.tick < until) {
             return point;
         }
-        let map = frame.map();
+        let map = frame.terrain();
         let places = &map.loot;
         let change = frame.tick / PATROL;
         let offset = usize::from(actor.id) * 7 + change as usize;
@@ -160,7 +251,7 @@ impl Mind {
 }
 
 fn flag_goal(frame: &Frame, actor: &Actor) -> Point {
-    let map = frame.map();
+    let map = frame.terrain();
     let role = usize::from(actor.id) / 2;
     let home = actor.team as usize;
     let enemy = home ^ 1;
@@ -219,7 +310,7 @@ fn should_use(frame: &Frame, actor: &Actor) -> bool {
         return false;
     }
     let bomb = frame.objectives.bomb;
-    let near = |p, r| at(actor.pos, p, r) && frame.map().clear(aim_at(actor), p + EYES);
+    let near = |p, r| at(actor.pos, p, r) && frame.terrain().clear(aim_at(actor), p + EYES);
     if bomb.planted() {
         actor.team != bomb.attackers
             && bomb.user.is_none_or(|id| id == actor.id)
@@ -232,7 +323,7 @@ fn should_use(frame: &Frame, actor: &Actor) -> bool {
 
 impl Mind {
     fn navigate(&mut self, frame: &Frame, actor: &Actor, goal: Point, cmd: &mut Command) {
-        let map = frame.map();
+        let map = frame.terrain();
         if staggered(frame, actor, ROUTE_INTERVAL) {
             let blocked =
                 within(actor.pos, self.checkpoint, RADIUS) && !within(goal, actor.pos, RADIUS);
@@ -309,19 +400,19 @@ impl Mind {
             && visible(frame, aim_at(actor), cmd.aim);
     }
 
-    fn decide(&mut self, frame: &Frame, actor: &Actor) -> Command {
-        let style = Style::at(frame, actor);
+    fn command(&mut self, frame: &Frame, actor: &Actor) -> mlua::Result<Command> {
+        let style = self.agent.as_ref().unwrap().style;
         let target = self.look(frame, actor, style);
         if should_use(frame, actor) {
             self.lining_up = None;
-            return Command {
+            return Ok(Command {
                 interact: true,
                 ..Command::default()
-            };
+            });
         }
         if frame.mode == Mode::Competitive {
             if let Some(toss) = self.throw_grenade(frame, actor, target, style) {
-                return toss;
+                return Ok(toss);
             }
         }
         let mut cmd = Command::default();
@@ -336,14 +427,18 @@ impl Mind {
                 pursue.map_or_else(|| self.roam(frame, actor, style), |pair| pair.0)
             }
         };
-        let weapon = target
-            .filter(|&t| self.engage(frame, actor, t, style))
-            .and_then(|t| shooting::select(frame, actor, style, t.gap(actor)));
+        let order = self.agent.as_mut().unwrap().plan(
+            frame,
+            actor,
+            target,
+            self.alert_until > frame.tick,
+        )?;
+        let weapon = order.weapon;
         let response = self.respond(frame, actor, style);
         let destination = if let Some(radio::Response::Rally(point)) = response {
             point
         } else {
-            self.tactical_goal(frame, actor, style, target, weapon, goal)
+            self.tactical_goal(frame, actor, style, target, order, goal)
         };
         if !at(actor.pos, destination, WAYPOINT) {
             self.navigate(frame, actor, destination, &mut cmd);
@@ -388,6 +483,6 @@ impl Mind {
         if frame.mode.team_play() {
             utility::avoid(frame, actor, style, &mut cmd);
         }
-        cmd
+        Ok(cmd)
     }
 }

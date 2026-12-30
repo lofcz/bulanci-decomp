@@ -15,7 +15,7 @@ pub(super) struct Throw {
 
 impl Throw {
     fn plan(frame: &Frame, actor: &Actor, seen: Option<Point>, style: Style) -> Option<Self> {
-        let map = frame.map();
+        let map = frame.terrain();
         let bomb = frame.objectives.bomb;
         let attacking = actor.team == bomb.attackers;
         let role = usize::from(actor.id) / 2;
@@ -73,7 +73,7 @@ impl Throw {
         Some(Self {
             weapon,
             mark,
-            release: frame.tick + LINE_UP,
+            release: frame.tick + LINE_UP + (100 - style.utility) / 8,
         })
     }
 
@@ -87,9 +87,9 @@ impl Throw {
                     target.y * reach / 10,
                     target.z + lift,
                 );
-            let lands = predict_throw(frame.map(), self.weapon, from, aim);
+            let lands = predict_throw(frame.terrain(), self.weapon, from, aim);
             if !within(lands, self.mark, SMOKE_RADIUS * 2 / 3)
-                || !frame.map().clear(lands, self.mark + EYES)
+                || !frame.terrain().clear(lands, self.mark + EYES)
             {
                 continue;
             }
