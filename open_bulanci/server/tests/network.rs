@@ -85,6 +85,7 @@ impl Player {
                     self.syncs += 1;
                 }
                 NetworkEvent::Replay(replay) => self.history.push(replay),
+                NetworkEvent::ReplayUnavailable => panic!("missing match history"),
                 NetworkEvent::Lobby { players, capacity } => {
                     assert!(players.len() <= capacity as usize);
                 }

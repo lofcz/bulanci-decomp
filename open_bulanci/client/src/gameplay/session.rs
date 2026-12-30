@@ -354,6 +354,13 @@ impl Session {
                 .is_some_and(|r| r.initial.tick > self.first_tick)
     }
 
+    pub fn history_unavailable(&mut self) {
+        if self.needs_history() {
+            eprintln!("Replay unavailable because the server could not restore the full match");
+            self.recording = None;
+        }
+    }
+
     pub fn take_recording(&mut self) -> Option<Replay> {
         if self.needs_history() {
             return None;
@@ -676,6 +683,39 @@ mod tests {
         client.receive_history(full.clone())?;
         assert_eq!(client.take_recording(), Some(full));
         assert!(client.take_recording().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn missing_history_does_not_hide_the_final_score_or_publish_a_partial_replay() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut host = Session::local(&setup, config(&setup, &source, 123, false)?, source)?;
+        let checkpoint = host.recording.as_ref().unwrap().verify()?;
+        let mut late = Session::online(checkpoint, &[0], &setup.players[..1])?;
+        let mut live = Session::online(
+            host.recording.as_ref().unwrap().initial.clone(),
+            &[0],
+            &setup.players[..1],
+        )?;
+        host.update(Duration::from_millis(100), None, None, false, |_| {})?;
+        host.end_round(None)?;
+        let Timeline::Local(authority) = &host.timeline else {
+            unreachable!()
+        };
+        for peer in [&mut late, &mut live] {
+            peer.sync(authority.sync_snapshot())?;
+        }
+        assert!(late.needs_history());
+        assert!(!late.complete());
+        assert!(live.complete());
+        for peer in [&mut late, &mut live] {
+            peer.history_unavailable();
+            assert!(peer.complete());
+            assert_eq!(peer.confirmed(), host.confirmed());
+        }
+        assert!(late.take_recording().is_none());
+        assert_eq!(live.take_recording(), host.take_recording());
         Ok(())
     }
 

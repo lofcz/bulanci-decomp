@@ -49,6 +49,7 @@ pub enum NetworkEvent {
     Frame(AuthoritativeFrame),
     Snapshot(Snapshot),
     Replay(Replay),
+    ReplayUnavailable,
     Chat {
         slot: u8,
         sender: String,
@@ -1607,9 +1608,7 @@ impl NetworkClient {
             Message::ReplayUnavailable if self.next_replay.is_some() => {
                 self.next_replay = None;
                 self.history = None;
-                return Err(invalid(
-                    "the server can no longer provide a complete replay",
-                ));
+                events.push(NetworkEvent::ReplayUnavailable);
             }
             Message::Live { tick } => {
                 self.live = true;
@@ -2077,6 +2076,33 @@ fn a_full_prediction_queue_waits_for_a_confirmed_tick_before_accepting_a_tap() {
         guest.next_input_tick(1, config.input_delay),
         Some(MAX_INPUT_LEAD + 1)
     );
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn unavailable_history_ends_only_the_requested_transfer() {
+    let broker = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut guest = NetworkClient::broker_join(addr, "room", "Guest").unwrap();
+    let now = Instant::now();
+    guest.playing = true;
+    guest.next_replay = Some(now + KEEPALIVE);
+    let mut events = Vec::new();
+    for _ in 0..2 {
+        guest
+            .handle(Message::ReplayUnavailable, now, &mut events)
+            .unwrap();
+    }
+    assert!(matches!(
+        events.as_slice(),
+        [NetworkEvent::ReplayUnavailable]
+    ));
+    assert!(guest.next_replay.is_none());
+    assert!(guest.playing && !guest.closed);
+    guest
+        .handle(Message::Live { tick: 40 }, now, &mut events)
+        .unwrap();
+    assert_eq!(guest.high_water, 40);
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

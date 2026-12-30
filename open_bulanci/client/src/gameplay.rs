@@ -476,6 +476,7 @@ impl ClientApp {
         self.game.score_shown = false;
         self.game.audio_state = Default::default();
         self.game.audio_state.synchronize(session.audio_source().0);
+        self.menus.set_replay_available(session.playback_active());
         self.game.session = Some(session);
         self.phase = AppPhase::Playing;
         self.menus.begin_round();
@@ -578,6 +579,8 @@ impl ClientApp {
         self.game.setup = None;
         self.game.discovery = None;
         self.menus.close();
+        self.menus
+            .set_replay_available(self.game.replay_available());
         self.phase = AppPhase::Menu;
         self.direct = false;
         self.night = None;
@@ -753,10 +756,18 @@ impl ClientApp {
                         }
                     }
                 }
+                NetworkEvent::ReplayUnavailable => {
+                    if let Some(session) = self.game.session.as_mut() {
+                        session.history_unavailable();
+                    }
+                }
                 NetworkEvent::Chat { sender, text, .. } => {
                     self.menus.push_chat(&sender, text);
                 }
                 NetworkEvent::Disconnected(reason) => {
+                    if let Some(session) = self.game.session.as_mut() {
+                        session.history_unavailable();
+                    }
                     if self.game.session.as_ref().is_some_and(Session::complete) {
                         self.menus.set_rematch_status(0, 0, false);
                         if net.rematch_requested() {
