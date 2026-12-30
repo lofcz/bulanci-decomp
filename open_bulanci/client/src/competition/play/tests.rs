@@ -192,3 +192,41 @@ fn the_elimination_camera_waits_three_seconds_and_discards_the_old_view() -> Res
     assert_eq!(feed.director.frame().unwrap().tick, frame.tick);
     Ok(())
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_dedicated_wait_screen_survives_the_session_timeout_then_joins_the_live_game() -> Result<()> {
+    let settings = Settings::new(Mode::Tdm);
+    let mut host = Host::bind("127.0.0.1:0".parse()?, settings, None, false)?;
+    let server = host.local_addr()?.to_string();
+    let source = Source::play(settings, "Linen", false, None, Some(&server), None)?;
+    let mut play = Play::new(source, "Linen".into(), SILENT, None, None)?;
+    let ticks = bulanci_core::transport::SESSION_TIMEOUT.as_millis() / 100;
+    for _ in 0..ticks * 2 {
+        host.poll()?;
+        host.notify_waiting(2)?;
+        assert!(!advance(&mut play, &Input::default(), 100)?);
+    }
+    let Source::Remote(connection) = &play.source else {
+        unreachable!()
+    };
+    assert_eq!(connection.waiting, Some((1, 2)));
+    assert!(connection.link.client.latest().is_none());
+    assert_eq!(host.frame().tick, 0);
+    let mut joining = Connection::new(&server, "Quilt", false, None)?;
+    for tick in 1..=12 {
+        host.poll()?;
+        joining.poll(Duration::from_millis(tick * 20), |_, _, _, _| {})?;
+        if host.active() == 2 {
+            host.step(Command::default())?;
+        }
+        advance(&mut play, &Input::default(), 20)?;
+    }
+    let Source::Remote(connection) = &play.source else {
+        unreachable!()
+    };
+    assert_eq!(connection.waiting, None);
+    assert!(play.source.frame().unwrap().tick > 0);
+    assert_eq!(play.feed.local, Some(0));
+    Ok(())
+}

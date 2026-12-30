@@ -2,6 +2,7 @@ mod optics;
 mod pause;
 #[cfg(test)]
 mod tests;
+mod waiting;
 mod watch;
 
 use super::connection::Connection;
@@ -757,13 +758,13 @@ impl Play {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
-        self.feed.draw(canvas, font, cast);
-        if self.source.frame().is_none() {
-            let mut d = Deck { canvas, font };
-            d.panel(308, 301, 184, 46, LINE);
-            d.center(400, 324, "Cancel    Esc", GOLD);
-            return;
+        if let Source::Remote(link) = &self.source {
+            if self.source.frame().is_none() {
+                waiting::draw(canvas, font, link, self.elapsed);
+                return;
+            }
         }
+        self.feed.draw(canvas, font, cast);
         if !self.feed.observing() && (!self.touch_pad || self.touch_mode() == TouchMode::Pointer) {
             let mut d = Deck { canvas, font };
             d.panel(720, 12, 68, 34, INK);

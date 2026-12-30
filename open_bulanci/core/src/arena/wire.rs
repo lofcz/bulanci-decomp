@@ -77,6 +77,11 @@ pub enum Packet<'a> {
     Leave {
         key: Token,
     },
+    Waiting {
+        key: Token,
+        players: u8,
+        minimum: u8,
+    },
 }
 
 impl<'a> Packet<'a> {
@@ -113,6 +118,7 @@ pub enum Update {
     Ignore,
     Challenge,
     Accepted,
+    Waiting { players: u8, minimum: u8 },
     Frame,
     Rejected(Refusal),
 }
@@ -166,6 +172,17 @@ impl Link {
 
     pub fn receive(&mut self, bytes: &[u8]) -> Result<Update> {
         match Packet::decode(bytes) {
+            Some(Packet::Waiting {
+                key,
+                players,
+                minimum,
+            }) if self.key == Some(key)
+                && self.client.latest().is_none()
+                && players < minimum
+                && self.settings.is_some_and(|s| minimum <= s.seats) =>
+            {
+                return Ok(Update::Waiting { players, minimum })
+            }
             Some(Packet::World { key, data }) if self.key == Some(key) => {
                 if self.client.receive(data)? {
                     return Ok(Update::Frame);

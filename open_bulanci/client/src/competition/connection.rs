@@ -20,6 +20,7 @@ pub(super) struct Connection {
     previous: Command,
     next_input: Duration,
     pub(super) steps: u32,
+    pub(super) waiting: Option<(u8, u8)>,
     pub(super) gaps: u32,
 }
 
@@ -37,6 +38,7 @@ impl Connection {
             previous: Command::default(),
             next_input: Duration::ZERO,
             steps: 0,
+            waiting: None,
             gaps: 0,
         })
     }
@@ -64,8 +66,13 @@ impl Connection {
                         .send(&self.link.command(1, Command::default())?)?;
                 }
                 Update::Rejected(reason) => anyhow::bail!("{}", reason.message()),
+                Update::Waiting { players, minimum } => {
+                    self.waiting = Some((players, minimum));
+                    self.last_frame = now;
+                }
 
                 Update::Frame => {
+                    self.waiting = None;
                     let client = &self.link.client;
                     self.last_frame = now;
                     if before != 0 {

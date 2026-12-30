@@ -74,7 +74,7 @@ impl Guest {
                     Update::Challenge => self.send(&self.link.join()?, now)?,
                     Update::Accepted => self.command(1, now)?,
                     Update::Frame => self.frames += 1,
-                    Update::Ignore => {}
+                    Update::Ignore | Update::Waiting { .. } => {}
                     Update::Rejected(reason) => panic!("unexpected rejection {reason:?}"),
                 }
             }

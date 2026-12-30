@@ -187,6 +187,28 @@ impl Host {
         Ok(())
     }
 
+    pub fn notify_waiting(&self, minimum: u8) -> Result<()> {
+        let players = self.active() as u8;
+        if self.frame().tick != 0 || players >= minimum {
+            return Ok(());
+        }
+        for (&addr, client) in &self.clients {
+            if client.ready {
+                transmit(
+                    &self.socket,
+                    self.registration.as_ref(),
+                    addr,
+                    &Packet::Waiting {
+                        key: client.key,
+                        players,
+                        minimum,
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     fn welcome(&self, addr: Endpoint) -> Result<()> {
         let c = &self.clients[&addr];
         transmit(

@@ -190,6 +190,7 @@ fn play(options: &Options) -> io::Result<()> {
         println!("WebSocket {}", web.local_addr()?);
     }
     let mut origin = None;
+    let mut next_count = Instant::now();
     let mut ended = None;
     loop {
         if let Some(web) = &mut gateway {
@@ -206,6 +207,10 @@ fn play(options: &Options) -> io::Result<()> {
             );
         }
         let Some(start) = origin else {
+            if Instant::now() >= next_count {
+                host.notify_waiting(options.wait as u8).map_err(invalid)?;
+                next_count = Instant::now() + Duration::from_secs(1);
+            }
             std::thread::sleep(POLL);
             continue;
         };
