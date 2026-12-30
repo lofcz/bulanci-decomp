@@ -244,6 +244,8 @@ pub(super) struct Stream {
     pub cursor: usize,
     pub growth: u32,
     pub capacity: u32,
+    #[serde(default)]
+    pub script_released: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

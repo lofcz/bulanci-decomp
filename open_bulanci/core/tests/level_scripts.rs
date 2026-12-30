@@ -3,6 +3,7 @@ use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{
     translate_level_script, LevelEffect, LevelRole, LevelRuntime, LevelSource, STOCK_LEVELS,
 };
+use bulanci_core::luau_vm::LuauScriptEngine;
 use bulanci_core::{FrameInputs, RoundRules};
 use mlua::{Error, Function, Lua, Table, VmState};
 use std::cell::Cell;
@@ -88,9 +89,186 @@ fn script_arithmetic_uses_signed_words_and_ordered_arguments() {
         );
     }
     assert!(evaluate(&[0, 17, 7, 3, 0, 3, 1], (3, 0)).is_err());
+    assert!(evaluate(&[0, 17, 7, 3, 0, 3, 1], (i32::MIN, -1)).is_err());
     let update = [1, 17, 5, 12, 1, 15, 16, 0, 0, 0, 0, 0];
     assert_eq!(evaluate(&update, (9, 3)).unwrap(), 0);
     assert!(evaluate(&[0, 17, 16, 15], (1, 2)).is_err());
+}
+
+#[test]
+fn script_collection_operations_accept_null_objects() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    for (opcode, arguments) in [(90, 1), (91, 3), (92, 2), (93, 3), (94, 4), (95, 3)] {
+        let mut body = vec![0, 17, opcode];
+        for index in 0..arguments {
+            body.extend([3, index]);
+        }
+        let code = translate_level_script(&script_resource(&body)).unwrap();
+        vm.load_level_script(&format!("{code}\nassert(Describe(0, 1, 2, 3) == 0)"))
+            .unwrap_or_else(|e| panic!("opcode {opcode}: {e}"));
+    }
+}
+
+#[test]
+fn script_collection_release_respects_capacity_and_nested_ownership() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let resize = translate_level_script(&script_resource(&[0, 17, 91, 3, 0, 3, 1, 3, 2])).unwrap();
+    let remove =
+        translate_level_script(&script_resource(&[0, 17, 94, 3, 0, 3, 1, 3, 2, 3, 3])).unwrap();
+    let free = translate_level_script(&script_resource(&[0, 17, 96, 3, 0])).unwrap();
+    vm.load_level_script(&format!(
+        r#"
+        {resize}
+        local resize = Describe
+        {remove}
+        local remove = Describe
+        {free}
+        local free = Describe
+        local parent = engine.new_collection()
+        local child = engine.new_collection()
+        local leaf = engine.new_collection()
+        engine.collection_insert(parent, -1, child)
+        engine.collection_insert(child, -1, leaf)
+        assert(engine.collection_get(parent, 0) == child)
+        assert(resize(parent, 8, 1) == parent)
+        assert(engine.collection_count(parent) == 1)
+        assert(remove(parent, 0, 1, 0) == parent)
+        assert(engine.collection_count(child) == 1)
+        engine.collection_insert(parent, -1, child)
+        assert(resize(parent, 0, 1) == parent)
+        assert(not pcall(engine.collection_count, child))
+        assert(not pcall(engine.collection_count, leaf))
+        local kept = engine.new_collection()
+        local dropped = engine.new_collection()
+        engine.collection_insert(parent, -1, kept)
+        engine.collection_insert(parent, -1, dropped)
+        remove(parent, 1, 1, 1)
+        assert(not pcall(engine.collection_count, dropped))
+        engine.collection_insert(parent, -1, 0)
+        local last = engine.new_collection()
+        engine.collection_insert(parent, -1, last)
+        assert(free(parent) == 0)
+        assert(not pcall(engine.collection_count, last))
+        assert(engine.collection_count(kept) == 0)
+        "#
+    ))
+    .unwrap();
+}
+
+#[test]
+fn receive_stream_lives_until_both_script_and_game_release_it() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let register = translate_level_script(&script_resource(&[0, 17, 76, 3, 0])).unwrap();
+    let release = translate_level_script(&script_resource(&[0, 17, 38, 3, 0])).unwrap();
+    vm.load_level_script(&format!(
+        r#"
+        {register}
+        local register = Describe
+        {release}
+        local release = Describe
+        local first = engine.strm_create_mem(32, 32)
+        local second = engine.strm_create_mem(32, 32)
+        engine.strm_write(first, 42, 4)
+        assert(register(first) == first)
+        register(second)
+        assert(engine.strm_get_size(first) == 4)
+        register(first)
+        assert(release(first) == 0)
+        register(first)
+        assert(engine.strm_get_size(first) == 4)
+        register(second)
+        assert(not pcall(engine.strm_get_size, first))
+        assert(not pcall(register, first))
+        release(second)
+        assert(engine.strm_get_size(second) == 0)
+        "#
+    ))
+    .unwrap();
+}
+
+#[test]
+fn releasing_an_absent_timer_returns_zero() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let code = translate_level_script(&script_resource(&[0, 17, 71, 3, 0])).unwrap();
+    vm.load_level_script(&format!("{code}\nassert(Describe(19) == 0)"))
+        .unwrap();
+}
+
+#[test]
+fn nested_calls_support_the_full_argument_count_byte() {
+    let count = u8::MAX;
+    let mut body = vec![0, 17, 14];
+    body.extend((8 + u32::from(count) * 5).to_le_bytes());
+    body.push(count);
+    for argument in 0..count {
+        body.push(0);
+        body.extend(i32::from(argument).to_le_bytes());
+    }
+    body.extend([2, 17, 4, 15, 16, 0]);
+    body.extend(i32::from(count - 1).to_le_bytes());
+    assert_eq!(evaluate(&body, (0, 0)).unwrap(), i32::from(count) * 2 - 1);
+}
+
+#[test]
+fn nested_calls_own_their_slots_and_argument_updates() {
+    let mut body = vec![0, 17, 5, 14];
+    body.extend(13i32.to_le_bytes());
+    body.extend([1, 3, 0, 3, 0]);
+    body.extend([1, 12, 1, 4, 16, 0, 0, 0, 0, 0, 15, 17, 16, 0, 0, 0, 0, 0]);
+    assert_eq!(evaluate(&body, (47, 19)).unwrap(), 1);
+    assert_eq!(evaluate(&body, (i32::MAX, 19)).unwrap(), 1);
+    assert!(evaluate(&[0, 17, 12, 2, 15], (1, 2)).is_err());
+    assert!(evaluate(&[1, 17, 12, 3, 15], (1, 2)).is_err());
+    assert!(evaluate(&[0, 3, 2, 17, 15], (1, 2)).is_err());
+}
+
+#[test]
+fn switch_dispatch_keeps_the_first_match_and_signed_fallthrough() {
+    let mut body = vec![0, 24, 3, 0, 2];
+    for word in [-7i32, 27, -7, 33] {
+        body.extend(word.to_le_bytes());
+    }
+    for value in [19i32, 31, 46] {
+        body.extend([17, 0]);
+        body.extend(value.to_le_bytes());
+    }
+    assert_eq!(evaluate(&body, (-7, 0)).unwrap(), 31);
+    assert_eq!(evaluate(&body, (7, 0)).unwrap(), 19);
+    for (lhs, rhs) in [(i32::MIN, 0), (i32::MAX, -1), (-5, -5)] {
+        let comparisons = [
+            lhs == rhs,
+            lhs < rhs,
+            lhs > rhs,
+            lhs <= rhs,
+            lhs >= rhs,
+            lhs != rhs,
+        ];
+        for (index, expected) in comparisons.into_iter().enumerate() {
+            let mut branch = vec![0, 18 + index as u8, 3, 0, 3, 1];
+            branch.extend(16i32.to_le_bytes());
+            branch.extend([17, 0, 0, 0, 0, 0, 17, 0, 1, 0, 0, 0]);
+            assert_eq!(evaluate(&branch, (lhs, rhs)).unwrap(), i32::from(expected));
+        }
+    }
+}
+
+#[test]
+fn quoted_script_literals_round_trip_with_control_bytes() {
+    let text = "Příběh \"A\"\\\r\n\u{1f}002";
+    let mut body = vec![0, 17, 27];
+    for unit in text.encode_utf16().chain([0]) {
+        body.extend(unit.to_le_bytes());
+    }
+    let source = translate_level_script(&script_resource(&body)).unwrap();
+    let (lua, _run) = script_vm("text", &source).unwrap();
+    let literal: String = lua
+        .globals()
+        .get::<Function>("Describe")
+        .unwrap()
+        .call(())
+        .unwrap();
+    assert_eq!(literal, text);
+    assert!(source.contains("Příběh"));
 }
 
 #[test]

@@ -12,6 +12,11 @@ fn invalid(message: &str) -> Error {
     Error::runtime(message)
 }
 
+fn owned_collections(items: &[u32]) -> impl Iterator<Item = i32> + '_ {
+    let tail = items.rsplit(|&item| item == 0).next().unwrap_or_default();
+    tail.iter().map(|&item| item as i32).filter(|&id| id < 0)
+}
+
 impl<'a> Host<'a> {
     pub fn new(state: &'a mut LevelState, sim: &'a mut EngineSimulation) -> Self {
         Self {
@@ -116,6 +121,14 @@ impl<'a> Host<'a> {
             .checked_sub(1)
             .ok_or_else(|| invalid("level handle overflow"))?;
         Ok(self.state.next_object)
+    }
+
+    fn release_collections(&mut self, mut pending: Vec<i32>) {
+        while let Some(id) = pending.pop() {
+            if let Some(items) = self.state.collections.remove(&id) {
+                pending.extend(owned_collections(&items));
+            }
+        }
     }
 
     pub fn dispatch(&mut self, lua: &Lua, op: &str, args: MultiValue) -> Result<Value> {
@@ -462,24 +475,24 @@ impl<'a> Host<'a> {
                 ));
                 index as i32
             }
-            "release_timer" | "set_timer_delay" | "resume_timer" | "suspend_timer"
-            | "get_timer_data" | "set_timer_data" => {
+            "release_timer" => {
+                if let Some(entry) = self.state.timers.get_mut(int(0)? as usize) {
+                    *entry = None;
+                }
+                0
+            }
+            "set_timer_delay" | "resume_timer" | "suspend_timer" | "get_timer_data"
+            | "set_timer_data" => {
                 let id = int(0)?;
                 let now = self.state.now_ms;
-                if let Some(entry) = self.state.timers.get_mut(id as usize) {
-                    if op == "release_timer" {
-                        *entry = None;
-                        return Ok(Value::Integer(0));
-                    }
-                    if let Some(timer) = entry {
-                        match op {
-                            "set_timer_delay" => timer.delay_ms = int(1)? as u32,
-                            "resume_timer" => timer.resume(now),
-                            "suspend_timer" => timer.suspend(),
-                            "set_timer_data" => timer.data = int(1)?,
-                            "get_timer_data" => return Ok(Value::Integer(timer.data.into())),
-                            _ => unreachable!(),
-                        }
+                if let Some(Some(timer)) = self.state.timers.get_mut(id as usize) {
+                    match op {
+                        "set_timer_delay" => timer.delay_ms = int(1)? as u32,
+                        "resume_timer" => timer.resume(now),
+                        "suspend_timer" => timer.suspend(),
+                        "set_timer_data" => timer.data = int(1)?,
+                        "get_timer_data" => return Ok(Value::Integer(timer.data.into())),
+                        _ => unreachable!(),
                     }
                 }
                 id
@@ -491,12 +504,16 @@ impl<'a> Host<'a> {
             }
             "get_resource" => int(0)?,
             "free_object" => {
-                self.state.collections.remove(&int(0)?);
+                self.release_collections(vec![int(0)?]);
                 0
             }
             "collection_insert" | "collection_remove" | "collection_get" | "collection_set"
             | "collection_count" | "collection_resize" => {
                 let id = int(0)?;
+                if id == 0 {
+                    return Ok(Value::Integer(0));
+                }
+                let mut release = Vec::new();
                 let list = self
                     .state
                     .collections
@@ -521,19 +538,27 @@ impl<'a> Host<'a> {
                         if end > list.len() {
                             return Err(invalid("invalid collection range"));
                         }
+                        if int(3)? != 0 {
+                            release.extend(owned_collections(&list[at..end]));
+                        }
                         list.drain(at..end);
                     }
-                    "collection_resize" => list.truncate(at),
+                    "collection_resize" => {
+                        if at < list.len() && int(2)? != 0 {
+                            release.extend(owned_collections(&list[at..]));
+                        }
+                        list.truncate(at);
+                    }
                     "collection_get" => {
-                        return Ok(Value::Integer(
-                            *list.get(at).ok_or_else(|| invalid("invalid item"))? as _,
-                        ))
+                        let value = *list.get(at).ok_or_else(|| invalid("invalid item"))? as i32;
+                        return Ok(Value::Integer(value.into()));
                     }
                     "collection_set" => {
                         *list.get_mut(at).ok_or_else(|| invalid("invalid item"))? = int(2)? as u32
                     }
                     _ => unreachable!(),
                 }
+                self.release_collections(release);
                 id
             }
             "strm_create_mem" => {
@@ -549,12 +574,32 @@ impl<'a> Host<'a> {
                 id
             }
             "set_comm_strm" => {
-                self.state.comm_stream = int(0)?;
-                self.state.comm_stream
+                let id = int(0)?;
+                if !self.state.streams.contains_key(&id) {
+                    return Err(invalid("unknown level stream"));
+                }
+                let previous = std::mem::replace(&mut self.state.comm_stream, id);
+                if previous != id
+                    && self
+                        .state
+                        .streams
+                        .get(&previous)
+                        .is_some_and(|stream| stream.script_released)
+                {
+                    self.state.streams.remove(&previous);
+                }
+                id
             }
             "strm_destroy" => {
                 let id = int(0)?;
-                if self.state.comm_stream != id {
+                if self.state.comm_stream == id {
+                    let stream = self
+                        .state
+                        .streams
+                        .get_mut(&id)
+                        .ok_or_else(|| invalid("unknown level stream"))?;
+                    stream.script_released = true;
+                } else {
                     self.state.streams.remove(&id);
                 }
                 0

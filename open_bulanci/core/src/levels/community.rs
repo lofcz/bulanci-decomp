@@ -60,8 +60,16 @@ impl Reader<'_> {
             units.push(code);
         }
         let mut literal = String::from("\"");
-        for byte in String::from_utf16(&units)?.bytes() {
-            write!(literal, "\\{byte:03}")?;
+        for ch in String::from_utf16(&units)?.chars() {
+            match ch {
+                '"' => literal.push_str("\\\""),
+                '\\' => literal.push_str("\\\\"),
+                '\r' => literal.push_str("\\r"),
+                '\n' => literal.push_str("\\n"),
+                '\t' => literal.push_str("\\t"),
+                c if c.is_ascii_control() => write!(literal, "\\{:03}", c as u32)?,
+                c => literal.push(c),
+            }
         }
         literal.push('"');
         Ok(literal)
@@ -72,7 +80,7 @@ impl Reader<'_> {
         for _ in 0..count {
             args.push(self.expr(depth + 1)?);
         }
-        Ok(args.join(","))
+        Ok(args.join(", "))
     }
 
     fn animation(&mut self, depth: u8) -> Result<String> {
@@ -83,8 +91,8 @@ impl Reader<'_> {
             tracks.push(self.int()?.to_string());
         }
         Ok(format!(
-            "e.create_anim({position},{flags},{{{}}})",
-            tracks.join(",")
+            "engine.create_anim({position}, {flags}, {{{}}})",
+            tracks.join(", ")
         ))
     }
 
@@ -96,7 +104,7 @@ impl Reader<'_> {
         }
         let mut table = String::new();
         for (index, value) in values {
-            write!(table, "[{index}]={value},")?;
+            write!(table, "[{index}] = {value}, ")?;
         }
         Ok(format!("(({{{table}}})[{key}] or -1)"))
     }
@@ -111,12 +119,15 @@ impl Reader<'_> {
                 let slot = self.byte()?;
                 ensure!((slot as usize) < self.globals, "global slot outside script");
                 return if op == 2 {
-                    Ok(format!("e.get_global({slot})"))
+                    Ok(format!("engine.get_global({slot})"))
                 } else {
-                    Ok(format!("e.set_global({slot},{})", self.expr(depth + 1)?))
+                    Ok(format!(
+                        "engine.set_global({slot}, {})",
+                        self.expr(depth + 1)?
+                    ))
                 };
             }
-            3 => return Ok(format!("v[{}]", self.byte()?)),
+            3 => return Ok(format!("readSlot(slots, {})", self.byte()?)),
             4 | 5 => {
                 let operator = if op == 4 { "+" } else { "-" };
                 let lhs = self.expr(depth + 1)?;
@@ -129,20 +140,27 @@ impl Reader<'_> {
                 let count = if op == 8 { 3 } else { 2 };
                 return Ok(format!("{name}({})", self.arguments(count, depth)?));
             }
-            12 => return Ok(format!("put(v,{},{})", self.byte()?, self.expr(depth + 1)?)),
+            12 => {
+                return Ok(format!(
+                    "writeSlot(slots, {}, {})",
+                    self.byte()?,
+                    self.expr(depth + 1)?
+                ))
+            }
             14 => {
                 let target = self.address()?;
                 self.functions.insert(target);
                 let count = self.byte()?;
                 let args = self.arguments(count, depth)?;
-                return Ok(if count == 0 {
-                    format!("call({target})")
-                } else {
-                    format!("call({target},{args})")
-                });
+                return Ok(format!("call({target}, {{{args}}})"));
             }
-            15 => return Ok("argc".to_owned()),
-            16 => return Ok(format!("argument(v,base,argc,{})", self.expr(depth + 1)?)),
+            15 => return Ok("argumentCount".to_owned()),
+            16 => {
+                return Ok(format!(
+                    "argument(slots, localCount, argumentCount, {})",
+                    self.expr(depth + 1)?
+                ))
+            }
             25 => return self.select_value(depth),
             26 => return self.expr(depth + 1),
             27 => return self.literal(),
@@ -152,7 +170,7 @@ impl Reader<'_> {
                 let shift = if op == 31 { "rshift" } else { "lshift" };
                 let value = self.expr(depth + 1)?;
                 let bits = self.expr(depth + 1)?;
-                return Ok(format!("signed(bit32.{shift}({value},{bits} % 32))"));
+                return Ok(format!("signed(bit32.{shift}({value}, {bits} % 32))"));
             }
             33..=35 => {
                 let name = ["band", "bor", "bnot"][(op - 33) as usize];
@@ -174,7 +192,7 @@ impl Reader<'_> {
             45 => return self.animation(depth),
             46 => {
                 return Ok(format!(
-                    "e.create_image({},{})",
+                    "engine.create_image({}, {})",
                     self.arguments(2, depth)?,
                     self.int()?
                 ))
@@ -185,8 +203,14 @@ impl Reader<'_> {
             50 => ("insert_bulanci", 0),
             51 => ("insert_view", 1),
             52 => ("set_insert_mode", 1),
-            53 => return Ok(format!("e.load_preface({})", self.int()?)),
-            54 => return Ok(format!("e.set_music({},{})", self.int()?, self.int()?)),
+            53 => return Ok(format!("engine.load_preface({})", self.int()?)),
+            54 => {
+                return Ok(format!(
+                    "engine.set_music({}, {})",
+                    self.int()?,
+                    self.int()?
+                ))
+            }
             55 => ("set_active", 2),
             56 => ("bind_to_slot", 2),
             57 => ("resort_depth", 1),
@@ -213,7 +237,7 @@ impl Reader<'_> {
             78 => ("set_opacity", 2),
             79 => {
                 return Ok(format!(
-                    "e.set_image_mask({},{})",
+                    "engine.set_image_mask({}, {})",
                     self.expr(depth + 1)?,
                     self.int()?
                 ))
@@ -235,7 +259,7 @@ impl Reader<'_> {
             94 => ("collection_remove", 4),
             95 => ("collection_insert", 3),
             96 => ("free_object", 1),
-            97 => return Ok(format!("e.get_resource({})", self.int()?)),
+            97 => return Ok(format!("engine.get_resource({})", self.int()?)),
             98 => ("fire_shot_ex", 6),
             99 => ("enable_fire_through", 2),
             100 => ("insert_vampires", 0),
@@ -243,7 +267,7 @@ impl Reader<'_> {
             102 => ("create_mine", 2),
             _ => bail!("unsupported editor opcode {op} at {}", self.pos - 1),
         };
-        Ok(format!("e.{name}({})", self.arguments(count, depth)?))
+        Ok(format!("engine.{name}({})", self.arguments(count, depth)?))
     }
 
     fn branch(&mut self) -> Result<usize> {
@@ -256,25 +280,25 @@ impl Reader<'_> {
         let op = self.byte()?;
         match op {
             13 => Ok((format!("return {}", self.branch()?), true)),
-            17 => Ok((format!("return nil,{}", self.expr(0)?), true)),
+            17 => Ok((format!("return nil, {}", self.expr(0)?), true)),
             18..=23 => {
                 let comparison = ["==", "<", ">", "<=", ">=", "~="][(op - 18) as usize];
                 let lhs = self.expr(0)?;
                 let rhs = self.expr(0)?;
                 Ok((
                     format!(
-                        "if {lhs}{comparison}{rhs} then return {} end",
+                        "if {lhs} {comparison} {rhs} then return {} end",
                         self.branch()?
                     ),
                     false,
                 ))
             }
             24 => {
-                let mut code = format!("do local key = {}\n", self.expr(0)?);
+                let mut code = format!("do\n    local key = {}\n", self.expr(0)?);
                 for _ in 0..self.byte()? {
                     writeln!(
                         code,
-                        "if key=={} then return {} end",
+                        "    if key == {} then return {} end",
                         self.int()?,
                         self.branch()?
                     )?;
@@ -284,7 +308,13 @@ impl Reader<'_> {
             }
             _ => {
                 self.pos -= 1;
-                Ok((format!("discard({})", self.expr(0)?), false))
+                let expression = self.expr(0)?;
+                let statement = if matches!(op, 0 | 15 | 25..=27) {
+                    format!("discard({expression})")
+                } else {
+                    expression
+                };
+                Ok((statement, false))
             }
         }
     }
@@ -353,23 +383,30 @@ pub fn translate(bytes: &[u8]) -> Result<String> {
     ensure!(!used.contains(&false), "unreachable bytes in editor script");
     let mut output = String::from(
         r##"
-local e = require("@engine")
+local engine = require("@engine")
 local blocks = {}
-local locals = {}
+local localCounts = {}
+
 local function signed(value)
     return (value + 2147483648) % 4294967296 - 2147483648
 end
+
 local function multiply(lhs, rhs)
     local low = lhs % 65536
     return signed(low * rhs + (lhs - low) * (rhs % 65536))
 end
+
 local function divide(dividend, divisor)
     assert(divisor ~= 0, "integer division by zero")
-    return signed(math.modf(dividend / divisor))
+    assert(dividend ~= -2147483648 or divisor ~= -1, "integer division overflow")
+    local quotient = math.modf(dividend / divisor)
+    return quotient
 end
+
 local function clamp(upper, lower, value)
     return math.max(lower, math.min(upper, value))
 end
+
 local function wide(text, index)
     if text == 0 then return 0 end
     local length = 0
@@ -385,45 +422,75 @@ local function wide(text, index)
     end
     return if index == nil then length else 0
 end
-local function argument(v,base,argc,index)
-    assert(index >= 0 and index < argc, "argument outside script frame")
-    return v[base + index]
+
+local function argument(slots, localCount, argumentCount, index)
+    assert(index >= 0 and index < argumentCount, "argument outside script frame")
+    return slots[localCount + index + 1]
 end
-local function put(v,i,x) v[i]=x return x end
-local function discard(...) return 0 end
-local function call(entry,...)
-    local v = {}
-    local base = locals[entry]
-    local argc = select("#",...)
-    for i=0,base-1 do v[i]=0 end
-    for i=1,argc do v[base+i-1]=select(i,...) end
-    local pc,result=entry+1,0
-    while pc do pc,result=blocks[pc](v,base,argc) end
+
+local function readSlot(slots, index)
+    local value = slots[index + 1]
+    assert(value ~= nil, "read outside script frame")
+    return value
+end
+
+local function writeSlot(slots, index, value)
+    assert(index < #slots, "write outside script frame")
+    slots[index + 1] = value
+    return value
+end
+
+local function discard(value)
+    return 0
+end
+
+local function call(entry, slots)
+    local localCount = localCounts[entry]
+    local argumentCount = #slots
+    if localCount > 0 then
+        table.move(slots, 1, argumentCount, localCount + 1)
+        for index = 1, localCount do
+            slots[index] = 0
+        end
+    end
+    local pc, result = entry + 1, 0
+    while pc do
+        pc, result = blocks[pc](slots, localCount, argumentCount)
+    end
     return result
 end
+
 "##,
     );
     for (entry, count) in locals {
-        writeln!(output, "locals[{entry}]={count}")?;
+        writeln!(output, "localCounts[{entry}] = {count}")?;
     }
     let mut in_block = false;
     for (pc, (line, last)) in statements {
         if starts.contains(&pc) {
             if in_block {
-                writeln!(output, "return {pc}\nend")?;
+                writeln!(output, "    return {pc}\nend")?;
             }
-            writeln!(output, "blocks[{pc}]=function(v,base,argc)")?;
+            writeln!(
+                output,
+                "\nblocks[{pc}] = function(slots, localCount, argumentCount)"
+            )?;
             in_block = true;
         }
         ensure!(in_block, "incomplete script block");
-        writeln!(output, "{line}")?;
+        for statement in line.lines() {
+            writeln!(output, "    {statement}")?;
+        }
         if last {
             output.push_str("end\n");
             in_block = false;
         }
     }
     for (name, entry) in EXPORTS.iter().zip(entries) {
-        writeln!(output, "function {name}(...) return call({entry},...) end")?;
+        writeln!(
+            output,
+            "\nfunction {name}(...)\n    return call({entry}, {{...}})\nend"
+        )?;
     }
     Ok(output)
 }
