@@ -1,0 +1,241 @@
+mod dashboard;
+mod director;
+#[cfg(test)]
+mod tests;
+mod timeline;
+
+use super::world::Camera;
+use super::Font;
+use crate::gfx::Canvas;
+use bulanci_core::arena::{rules::ObjectiveEvent, Event, Frame};
+use director::{Director, View};
+use std::time::Duration;
+use timeline::Timeline;
+use winit::keyboard::KeyCode;
+
+#[derive(Clone, Copy)]
+struct Cue {
+    tick: u64,
+    subject: u8,
+    other: Option<u8>,
+    event: Event,
+}
+
+fn cues(frame: &Frame) -> impl Iterator<Item = Cue> + '_ {
+    use ObjectiveEvent::*;
+    frame.events.iter().filter_map(|&event| {
+        let (subject, other) = match event {
+            Event::Kill { killer, victim, .. } => (killer, Some(victim)),
+            Event::Objective(
+                FlagTaken { player }
+                | Captured { player }
+                | BombTaken { player }
+                | Planted { player, .. }
+                | Defused { player },
+            ) => (player, None),
+            _ => return None,
+        };
+        Some(Cue {
+            tick: frame.tick.into(),
+            subject,
+            other,
+            event,
+        })
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Drag {
+    Timeline,
+    World(i32, i32),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Panel {
+    #[default]
+    None,
+    Scores,
+    Help,
+}
+
+#[derive(Default)]
+pub(super) struct Observer {
+    timeline: Timeline,
+    director: Director,
+    panel: Panel,
+    page: usize,
+    drag: Option<Drag>,
+    hidden: bool,
+}
+
+impl Observer {
+    pub fn push(&mut self, frame: &Frame) {
+        if self.timeline.latest().is_some_and(|last| {
+            last.tick > frame.tick
+                || last.map != frame.map
+                || last.seed != frame.seed
+                || last.mode != frame.mode
+        }) {
+            *self = Self::default();
+        }
+        self.timeline.push(frame);
+    }
+
+    pub fn frame(&self) -> Option<&Frame> {
+        self.timeline.frame()
+    }
+
+    pub fn camera(&self) -> Camera {
+        self.director.camera()
+    }
+
+    pub fn update(&mut self, dt: Duration) {
+        let playing = self.timeline.rate().is_some();
+        self.timeline.update(dt);
+        if playing && self.timeline.rate().is_none() {
+            self.director.resume();
+        }
+        self.director.update(&self.timeline, dt);
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, font: &Font) {
+        if !self.hidden {
+            self.dashboard(canvas, font);
+        }
+    }
+
+    pub fn death_cam(&mut self, victim: u8) -> bool {
+        if self.timeline.rate().is_some() {
+            return false;
+        }
+        let Some(frame) = self.frame() else {
+            return false;
+        };
+        let Some(cue) = self.timeline.cues().iter().rev().find(|cue| {
+            cue.tick == u64::from(frame.tick)
+                && cue.other == Some(victim)
+                && cue.subject != victim
+                && self.timeline.witnessed(cue)
+        }) else {
+            return false;
+        };
+        self.replay(Some(*cue));
+        true
+    }
+
+    fn replay(&mut self, cue: Option<Cue>) {
+        self.timeline.instant(cue);
+        self.director.replay(cue);
+        self.panel = Panel::None;
+    }
+
+    fn show(&mut self, panel: Panel) {
+        self.hidden = false;
+        self.panel = if self.panel == panel {
+            Panel::None
+        } else {
+            panel
+        };
+        self.page = 0;
+    }
+
+    fn select(&mut self, view: View) {
+        self.director.select(view);
+        self.panel = Panel::None;
+    }
+
+    pub fn key(&mut self, key: KeyCode, pressed: bool) -> bool {
+        use KeyCode::*;
+        if self.director.movement(key, pressed) {
+            return true;
+        }
+        if !pressed {
+            return false;
+        }
+        match key {
+            Digit1 => self.select(View::Auto),
+            Digit2 => self.select(View::Follow),
+            Digit3 => self.select(View::Overview),
+            Digit4 => self.select(View::Free),
+            Digit5 => self.select(View::Macro),
+            KeyQ | KeyE => self.director.cycle(&self.timeline, key == KeyQ),
+            KeyG => self.director.grenade(&self.timeline),
+            Equal | NumpadAdd => self.wheel(1.),
+            Minus | NumpadSubtract => self.wheel(-1.),
+            Space => self.timeline.toggle(),
+            Home => self.timeline.scrub(0.),
+            End | KeyL => {
+                self.timeline.live();
+                self.director.resume();
+            }
+            KeyR => self.replay(self.timeline.cues().back().copied()),
+            KeyJ | KeyK => self.jump(key == KeyJ),
+            ArrowLeft | ArrowRight => self.timeline.skip(if key == ArrowLeft { -3 } else { 3 }),
+            Comma | Period => self.timeline.step(if key == Comma { -1 } else { 1 }),
+            BracketLeft | BracketRight => {
+                self.timeline.speed(if key == BracketLeft { -1 } else { 1 })
+            }
+            Tab => self.show(Panel::Scores),
+            KeyH | F1 => self.show(Panel::Help),
+            KeyV => {
+                self.panel = Panel::None;
+                self.hidden = !self.hidden;
+            }
+            PageUp | PageDown => self.turn_page(key == PageUp),
+            _ => return false,
+        }
+        true
+    }
+
+    fn jump(&mut self, back: bool) {
+        let now = self.timeline.highlight().map_or_else(
+            || self.frame().map_or(0, |f| u64::from(f.tick)),
+            |cue| cue.tick,
+        );
+        let mut cues = self.timeline.cues().iter();
+        let found = if back {
+            cues.rev().find(|cue| cue.tick < now)
+        } else {
+            cues.find(|cue| cue.tick > now)
+        };
+        if let Some(&cue) = found {
+            self.replay(Some(cue));
+        }
+    }
+
+    pub fn wheel(&mut self, lines: f32) {
+        if !lines.is_finite() || lines == 0. {
+            return;
+        }
+        if self.panel == Panel::Scores {
+            self.turn_page(lines > 0.);
+        } else {
+            self.director.zoom(lines);
+        }
+    }
+
+    pub fn click(&mut self, x: i32, y: i32) -> bool {
+        self.release();
+        if !self.hidden && self.controls(x, y) {
+            return true;
+        }
+        self.director.pick(&self.timeline, x, y);
+        self.drag = Some(Drag::World(x, y));
+        true
+    }
+
+    pub fn drag(&mut self, x: i32, y: i32) {
+        match self.drag {
+            Some(Drag::Timeline) => self.scrub(x),
+            Some(Drag::World(px, py)) => {
+                self.director.pan(px - x, py - y);
+                self.drag = Some(Drag::World(x, y));
+            }
+            None => (),
+        }
+    }
+
+    pub fn release(&mut self) {
+        self.drag = None;
+    }
+}

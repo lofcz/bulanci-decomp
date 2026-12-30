@@ -1,0 +1,350 @@
+use super::*;
+use bulanci_core::arena::{Actor, Mode, Phase, Point, Projectile, Weapon, HZ, MAX_PLAYERS, SOLO};
+use KeyCode::*;
+
+fn match_frame(seats: usize) -> Frame {
+    let players = (0..seats)
+        .map(|id| {
+            let pos = Point::new(340 + (id % 10) as i32 * 86, 450 + (id / 10) as i32 * 70, 0);
+            let mut player = Actor {
+                id: id as u8,
+                name: format!("P{id}"),
+                connected: true,
+                team: (id % 2) as u8,
+                ..Default::default()
+            };
+            player.spawn(pos, 0);
+            player
+        })
+        .collect();
+    Frame {
+        mode: Mode::Tdm,
+        players,
+        phase: Phase::Live,
+        ..Default::default()
+    }
+}
+
+fn elimination(killer: u8, victim: u8) -> Event {
+    Event::Kill {
+        killer,
+        victim,
+        weapon: Weapon::Sniper,
+    }
+}
+
+fn subject(o: &Observer) -> Option<u8> {
+    o.director.subject(o.frame()?).map(|p| p.id)
+}
+
+fn tick(o: &Observer) -> u32 {
+    o.frame().unwrap().tick
+}
+
+fn settle(o: &mut Observer) {
+    for _ in 0..15 {
+        o.update(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn rewinding_preserves_the_pinned_frame_as_live_packets_expire_and_replace_it() {
+    let mut o = Observer::default();
+    let mut f = match_frame(2);
+    for now in [10, 52, 69, 76] {
+        f.tick = now;
+        f.players[0].hp = now as i16;
+        o.push(&f);
+    }
+    o.key(Comma, true);
+    assert_eq!(tick(&o), 69);
+    o.key(Period, true);
+    assert_eq!(tick(&o), 76);
+    f.players[0].hp = 12;
+    o.push(&f);
+    f.tick += 21 * HZ;
+    o.push(&f);
+    o.update(Duration::from_secs(8));
+    assert_eq!(o.frame().unwrap().players[0].hp, 76);
+    o.click(184, 566);
+    assert_eq!(tick(&o), 10);
+    o.drag(372, 566);
+    assert_eq!(tick(&o), 10);
+    o.drag(900, 600);
+    o.release();
+    assert_eq!(tick(&o), 76);
+    o.drag(184, 566);
+    assert_eq!(tick(&o), 76);
+    o.key(End, true);
+    assert_eq!(o.frame().unwrap(), &f);
+    o.key(Home, true);
+    assert_eq!(o.frame().unwrap(), &f);
+}
+
+#[test]
+fn manual_frame_and_speed_controls_do_not_depend_on_the_render_rate() {
+    let mut a = Observer::default();
+    let mut b = Observer::default();
+    let mut f = match_frame(2);
+    for now in 0..=8 * HZ {
+        f.tick = now;
+        a.push(&f);
+        b.push(&f);
+    }
+    for o in [&mut a, &mut b] {
+        o.key(ArrowLeft, true);
+        assert!(o.timeline.paused());
+        assert_eq!(tick(o), 5 * HZ);
+        o.key(BracketLeft, true);
+        o.key(Space, true);
+    }
+    a.update(Duration::from_secs(1));
+    for _ in 0..1000 {
+        b.update(Duration::from_millis(1));
+    }
+    assert_eq!(tick(&a), 5 * HZ + HZ / 2);
+    assert_eq!(tick(&a), tick(&b));
+    a.key(BracketRight, true);
+    a.key(BracketRight, true);
+    a.update(Duration::from_secs(1));
+    assert_eq!(tick(&a), 7 * HZ + HZ / 2);
+    a.update(Duration::from_secs(1));
+    assert_eq!(tick(&a), 8 * HZ);
+    assert_eq!(a.timeline.rate(), None);
+}
+
+#[test]
+fn pre_roll_never_uses_a_future_target_that_is_currently_unseen() {
+    let mut o = Observer::default();
+    let mut f = match_frame(3);
+    f.tick = 5;
+    f.players[1].visible = false;
+    o.push(&f);
+    f.tick += HZ;
+    f.players[1].visible = true;
+    o.push(&f);
+    f.tick += 2 * HZ;
+    f.players[1].visible = false;
+    f.players[2].hp = 0;
+    f.events.push(elimination(1, 2));
+    o.push(&f);
+    assert!(o.death_cam(2));
+    o.update(Duration::ZERO);
+    assert_eq!(subject(&o), Some(2));
+    o.update(Duration::from_secs(2));
+    assert_eq!(subject(&o), Some(1));
+    o.update(Duration::from_secs(4));
+    assert_eq!(subject(&o), Some(2));
+}
+
+#[test]
+fn controls_before_the_first_snapshot_do_not_pin_empty_history() {
+    let mut o = Observer::default();
+    o.key(Space, true);
+    o.click(185, 566);
+    o.key(KeyR, true);
+    let f = match_frame(2);
+    o.push(&f);
+    assert_eq!(o.frame(), Some(&f));
+    assert_eq!(o.timeline.rate(), None);
+}
+
+#[test]
+fn a_replayed_kill_includes_both_players_and_returns_to_the_previous_view() {
+    let mut o = Observer::default();
+    let mut f = match_frame(3);
+    for now in 0..=4 * HZ {
+        f.tick = now;
+        f.events.clear();
+        if now == 4 * HZ {
+            f.events.extend([elimination(2, 1), elimination(2, 0)]);
+            f.players[1].hp = 0;
+        }
+        o.push(&f);
+    }
+    o.key(Digit3, true);
+    o.update(Duration::ZERO);
+    assert!(o.death_cam(1));
+    assert!(!o.death_cam(0));
+    o.update(Duration::ZERO);
+    assert_eq!(tick(&o), HZ);
+    assert_eq!(subject(&o), Some(2));
+    for player in [1, 2] {
+        let [x, y] = o.camera().project(f.players[player].pos);
+        assert!((120.0..680.).contains(&x) && (100.0..500.).contains(&y));
+    }
+    f.tick += 3 * HZ;
+    f.events.clear();
+    o.push(&f);
+    o.update(Duration::from_secs(6));
+    assert_eq!(tick(&o), 4 * HZ);
+    o.update(Duration::from_secs(1));
+    assert_eq!(o.frame().unwrap(), &f);
+    assert_eq!(o.director.view(), View::Overview);
+    assert_eq!(o.timeline.rate(), None);
+}
+
+#[test]
+fn jumping_to_events_handles_same_tick_replacement_and_tactical_objectives() {
+    let mut o = Observer::default();
+    let mut f = match_frame(3);
+    f.tick = 60;
+    f.events.push(elimination(2, 1));
+    o.push(&f);
+    f.events[0] = elimination(1, 2);
+    o.push(&f);
+    f.tick = 250;
+    f.events[0] = Event::Objective(ObjectiveEvent::Captured { player: 0 });
+    o.push(&f);
+    assert_eq!(o.timeline.cues().len(), 2);
+    o.key(KeyR, true);
+    assert_eq!(o.timeline.highlight().unwrap().subject, 0);
+    o.key(KeyJ, true);
+    assert_eq!(o.timeline.highlight().unwrap().subject, 1);
+    o.key(KeyK, true);
+    assert_eq!(o.timeline.highlight().unwrap().subject, 0);
+    f.map = 1;
+    f.events.clear();
+    o.push(&f);
+    assert_eq!(o.frame().unwrap(), &f);
+    assert!(o.timeline.cues().is_empty());
+    assert_eq!(o.timeline.rate(), None);
+}
+
+#[test]
+fn cycling_and_death_camera_never_reveal_hidden_players() {
+    let mut f = match_frame(5);
+    f.players[0].visible = false;
+    f.players[1].hp = 0;
+    f.players[3].connected = false;
+    let mut o = Observer::default();
+    o.push(&f);
+    o.key(KeyE, true);
+    assert_eq!(subject(&o), Some(2));
+    o.key(KeyQ, true);
+    assert_eq!(subject(&o), Some(4));
+    o.key(KeyE, true);
+    assert_eq!(subject(&o), Some(2));
+    for owner in [0, 1, SOLO] {
+        f.tick += 1;
+        f.events = vec![elimination(owner, 1)];
+        o.push(&f);
+        assert!(!o.death_cam(1));
+    }
+    f.players[2].visible = false;
+    f.tick += 1;
+    o.push(&f);
+    o.update(Duration::ZERO);
+    assert_eq!(subject(&o), Some(4));
+}
+
+#[test]
+fn full_battle_royale_ranking_pages_cover_every_live_seat() {
+    let mut o = Observer::default();
+    let mut f = match_frame(MAX_PLAYERS);
+    f.mode = Mode::BattleRoyale;
+    f.map = 1;
+    for p in &mut f.players {
+        p.team = SOLO;
+        p.score = i32::from(p.id);
+    }
+    f.players[99].hp = 0;
+    o.push(&f);
+    o.key(Tab, true);
+    o.click(210, 160);
+    assert_eq!(subject(&o), Some(98));
+    assert!(o.panel == Panel::None);
+    o.key(Tab, true);
+    o.wheel(1.);
+    assert_eq!(o.page, 8);
+    o.click(215, 210);
+    assert_eq!(subject(&o), Some(0));
+    o.key(Tab, true);
+    o.key(PageUp, true);
+    o.click(215, 240);
+    assert_eq!(subject(&o), Some(0));
+    assert!(o.panel == Panel::Scores);
+    o.key(PageDown, true);
+    assert_eq!(o.page, 0);
+}
+
+#[test]
+fn free_camera_drag_respects_rotation_and_key_release_while_paused() {
+    let mut o = Observer::default();
+    let mut f = match_frame(2);
+    f.players[0].pos = Point::new(700, 580, 0);
+    o.push(&f);
+    o.key(KeyE, true);
+    o.update(Duration::ZERO);
+    o.key(Space, true);
+    o.key(KeyX, true);
+    o.update(Duration::from_millis(100));
+    o.key(KeyX, false);
+    settle(&mut o);
+    let anchor = o.camera().unproject([247., 342.], o.camera().center[2]);
+    o.click(247, 342);
+    o.drag(306, 268);
+    o.release();
+    o.update(Duration::from_millis(33));
+    let camera = o.camera();
+    let [x, y] = camera.project_f32([anchor[0], anchor[1], camera.center[2]]);
+    assert!((x - 306.).abs() < 0.1 && (y - 268.).abs() < 0.1);
+    assert_eq!(o.director.view(), View::Free);
+    o.key(KeyW, true);
+    o.update(Duration::from_millis(100));
+    o.key(KeyW, false);
+    let stopped = o.camera().center;
+    assert_ne!(camera.center, stopped);
+    o.update(Duration::from_secs(3));
+    assert_eq!(o.camera().center, stopped);
+}
+
+#[test]
+fn overview_fits_entire_map_and_clicking_a_target_allows_macro_and_grenade_views() {
+    let mut o = Observer::default();
+    let mut f = match_frame(2);
+    f.players[1].pos = Point::new(1280, 920, 0);
+    o.push(&f);
+    o.key(Digit3, true);
+    o.update(Duration::ZERO);
+    let camera = o.camera();
+    for p in [
+        Point::default(),
+        Point::new(f.map().width, f.map().height, 0),
+    ] {
+        let [x, y] = camera.project(p);
+        assert!((12.0..788.0).contains(&x) && (65.0..535.0).contains(&y));
+    }
+    let [x, y] = camera.project(f.players[1].pos);
+    o.click(x.round() as i32, y.round() as i32);
+    o.release();
+    assert_eq!(subject(&o), Some(1));
+    settle(&mut o);
+    let medium = o.camera().zoom;
+    o.key(Digit5, true);
+    settle(&mut o);
+    assert!(o.camera().zoom > medium * 1.6);
+    o.wheel(-1.);
+    settle(&mut o);
+    assert!(o.camera().zoom < medium * 2.);
+    f.ordnance.push(Projectile {
+        id: 6,
+        owner: 1,
+        weapon: Weapon::Smoke,
+        pos: Point::new(250, 300, 30),
+        ..Default::default()
+    });
+    f.tick += 1;
+    o.push(&f);
+    o.key(KeyG, true);
+    settle(&mut o);
+    assert_eq!(o.director.label(), "Grenade cam");
+    assert!((o.camera().center[0] - 250.).abs() < 0.1);
+    f.ordnance.clear();
+    f.tick += 1;
+    o.push(&f);
+    settle(&mut o);
+    assert_eq!(o.director.label(), "Macro");
+    assert_eq!(subject(&o), Some(1));
+    assert!((o.camera().center[0] - 1280.).abs() < 15.);
+}
