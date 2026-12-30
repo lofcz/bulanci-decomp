@@ -3,6 +3,7 @@ use super::rules::SITE_RADIUS;
 use super::{Actor, Command, Frame, Mode, Phase, Point, Weapon, HZ};
 use std::collections::VecDeque;
 mod competitive;
+mod economy;
 mod perception;
 mod radio;
 mod shooting;
@@ -90,7 +91,7 @@ impl Squad {
         for ((actor, cmd), mind) in frame.players.iter().zip(commands).zip(&mut self.minds) {
             if !actor.bot || !actor.alive() || frame.phase != Phase::Live {
                 if actor.bot {
-                    *cmd = Command::default();
+                    *cmd = economy::order(frame, actor);
                 }
                 *mind = Mind::default();
                 continue;
