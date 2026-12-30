@@ -1,0 +1,236 @@
+use super::{Broker, GameHost, Member, Room, MAX_ROOMS};
+use bulanci_core::transport::{
+    invalid, random_token, send, valid_room, HostedGame, Message, Packet, Token, CHUNK_BYTES,
+    MAX_ROOM_CHUNKS, SESSION_TIMEOUT, TRANSFER_WINDOW,
+};
+use std::collections::HashMap;
+use std::io;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::time::Instant;
+
+pub const DEFAULT_HOSTED_ROOMS: usize = 4;
+const MAX_HOSTED_ROOMS: usize = 16;
+
+pub(super) struct Hosted {
+    owner: Member,
+    game: GameHost,
+}
+
+impl Hosted {
+    pub(super) fn accepts(&self, from: SocketAddr, key: Token) -> bool {
+        (from == self.owner.addr && key == self.owner.key) || self.game.has_players()
+    }
+}
+
+pub(super) struct Upload {
+    owner: Member,
+    room: String,
+    chunks: u16,
+    next: u16,
+    bytes: Vec<u8>,
+}
+
+impl Upload {
+    pub(super) fn owned_by(&self, from: SocketAddr, key: Token) -> bool {
+        self.owner.addr == from && self.owner.key == key
+    }
+
+    fn request(&self, transfer: Token) -> Packet {
+        Packet::UploadRequest {
+            key: self.owner.key,
+            transfer,
+            first: self.next,
+        }
+    }
+}
+
+impl Broker {
+    pub fn set_hosted_limit(&mut self, limit: usize) -> io::Result<()> {
+        if limit > MAX_HOSTED_ROOMS {
+            return Err(invalid("expected a hosted room limit between 0 and 16"));
+        }
+        self.hosted_limit = limit;
+        Ok(())
+    }
+
+    pub fn hosted_count(&self) -> usize {
+        self.rooms
+            .values()
+            .filter(|room| room.hosted.is_some())
+            .count()
+    }
+
+    fn local_endpoint(&self) -> io::Result<SocketAddr> {
+        let mut endpoint = self.local_addr()?;
+        if endpoint.ip().is_unspecified() {
+            endpoint.set_ip(if endpoint.is_ipv4() {
+                Ipv4Addr::LOCALHOST.into()
+            } else {
+                Ipv6Addr::LOCALHOST.into()
+            });
+        }
+        Ok(endpoint)
+    }
+
+    pub(super) fn create(
+        &mut self,
+        from: SocketAddr,
+        room: String,
+        key: Token,
+        chunks: u16,
+        now: Instant,
+    ) -> io::Result<()> {
+        if !valid_room(&room) || !(1..=MAX_ROOM_CHUNKS).contains(&(chunks as usize)) {
+            return self.deny(from, key, "Invalid hosted room or level size");
+        }
+        if let Some(current) = self.rooms.get(&room) {
+            if current
+                .hosted
+                .as_ref()
+                .is_some_and(|host| host.owner.key == key && host.owner.addr == from)
+            {
+                return self.handle(
+                    Packet::Find {
+                        room,
+                        key,
+                        relay_only: true,
+                    },
+                    from,
+                    now,
+                );
+            }
+            return self.deny(from, key, "Room name already in use");
+        }
+        if self.hosted_limit == 0 {
+            return self.deny(from, key, "Managed rooms disabled on this broker");
+        }
+        if let Some((&transfer, upload)) =
+            self.uploads.iter().find(|(_, upload)| upload.room == room)
+        {
+            if upload.owned_by(from, key) && chunks == upload.chunks {
+                return send(&self.socket, from, &upload.request(transfer));
+            }
+            return self.deny(from, key, "Room name already in use");
+        }
+        if self.uploads.len() + self.hosted_count() >= self.hosted_limit
+            || self.rooms.len() >= MAX_ROOMS
+        {
+            return self.deny(from, key, "No hosted rooms available");
+        }
+        let transfer = random_token()?;
+        let upload = Upload {
+            owner: Member {
+                addr: from,
+                key,
+                last_seen: now,
+            },
+            room,
+            chunks,
+            next: 0,
+            bytes: Vec::new(),
+        };
+        send(&self.socket, from, &upload.request(transfer))?;
+        self.uploads.insert(transfer, upload);
+        Ok(())
+    }
+
+    pub(super) fn upload(
+        &mut self,
+        from: SocketAddr,
+        transfer: Token,
+        index: u16,
+        data: Vec<u8>,
+        now: Instant,
+    ) -> io::Result<()> {
+        let Some(upload) = self.uploads.get_mut(&transfer) else {
+            return Ok(());
+        };
+        if upload.owner.addr != from
+            || index != upload.next
+            || data.is_empty()
+            || data.len() > CHUNK_BYTES
+            || (index + 1 < upload.chunks && data.len() != CHUNK_BYTES)
+        {
+            return Ok(());
+        }
+        upload.bytes.extend(data);
+        upload.next += 1;
+        upload.owner.last_seen = now;
+        if upload.next < upload.chunks {
+            if upload.next as usize % TRANSFER_WINDOW == 0 {
+                send(&self.socket, from, &upload.request(transfer))?;
+            }
+            return Ok(());
+        }
+        let Upload {
+            owner, room, bytes, ..
+        } = self.uploads.remove(&transfer).unwrap();
+        let key = owner.key;
+        if self.rooms.contains_key(&room) || self.rooms.len() >= MAX_ROOMS {
+            return self.deny(from, key, "Room no longer available");
+        }
+        let endpoint = self.local_endpoint()?;
+        let (game, host_key) = match HostedGame::decode(&bytes)
+            .and_then(|spec| GameHost::hosted(endpoint, &room, spec))
+        {
+            Ok(pair) => pair,
+            Err(_) => return self.deny(from, key, "Cannot host this map or match configuration"),
+        };
+        let host = Member {
+            addr: game.local_addr()?,
+            key: host_key,
+            last_seen: now,
+        };
+        self.rooms.insert(
+            room.clone(),
+            Room {
+                host,
+                guests: HashMap::new(),
+                hosted: Some(Box::new(Hosted { owner, game })),
+            },
+        );
+        self.handle(
+            Packet::Find {
+                room,
+                key,
+                relay_only: true,
+            },
+            from,
+            now,
+        )
+    }
+
+    pub(super) fn poll_hosted(&mut self, now: Instant) {
+        self.uploads
+            .retain(|_, upload| now.duration_since(upload.owner.last_seen) < SESSION_TIMEOUT);
+        self.rooms.retain(|_, room| {
+            let Some(host) = &mut room.hosted else {
+                return true;
+            };
+            let connected = room
+                .guests
+                .values()
+                .any(|member| member.key == host.owner.key && member.addr == host.owner.addr);
+            let reason = if !connected {
+                "Host left the room"
+            } else if host.game.poll().is_err() {
+                "The broker could not run this match"
+            } else if now.duration_since(host.owner.last_seen) >= SESSION_TIMEOUT
+                && !host.game.has_players()
+            {
+                "Host did not join the room"
+            } else {
+                return true;
+            };
+            for (&ticket, guest) in &room.guests {
+                let packet = Packet::Relay {
+                    ticket,
+                    message: Message::Closed(reason.into()),
+                };
+                let _ = send(&self.socket, guest.addr, &packet);
+                self.routes.remove(&ticket);
+            }
+            false
+        });
+    }
+}

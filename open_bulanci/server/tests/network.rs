@@ -1026,3 +1026,187 @@ fn incompatible_builds_get_a_version_error_before_the_payload_is_decoded() {
     );
     assert!(game.roster().is_empty());
 }
+
+struct BrowserTunnel {
+    local: UdpSocket,
+    client: Option<SocketAddr>,
+    websocket: tungstenite::WebSocket<std::net::TcpStream>,
+    uploads: usize,
+}
+
+impl BrowserTunnel {
+    fn new(gateway: &mut WebSocketGateway) -> Self {
+        let local = UdpSocket::bind(local()).unwrap();
+        local.set_nonblocking(true).unwrap();
+        let addr = gateway.local_addr().unwrap();
+        let handshake = thread::spawn(move || {
+            let stream = std::net::TcpStream::connect(addr).unwrap();
+            stream.set_nodelay(true).unwrap();
+            tungstenite::client(format!("ws://{addr}"), stream)
+                .unwrap()
+                .0
+        });
+        wait(|| {
+            gateway.poll().unwrap();
+            handshake.is_finished()
+        });
+        let mut websocket = handshake.join().unwrap();
+        websocket.get_mut().set_nonblocking(true).unwrap();
+        Self {
+            local,
+            client: None,
+            websocket,
+            uploads: 0,
+        }
+    }
+
+    fn poll(&mut self) {
+        use tungstenite::{Error, Message};
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, client)) = receive(&self.local, &mut bytes).unwrap() {
+            self.client = Some(client);
+            if matches!(Packet::decode(&bytes[..n]), Some(Packet::Upload { .. })) {
+                self.uploads += 1;
+            }
+            self.websocket
+                .send(Message::Binary(bytes[..n].to_vec()))
+                .unwrap();
+        }
+        loop {
+            match self.websocket.read() {
+                Ok(Message::Binary(bytes)) => {
+                    self.local.send_to(&bytes, self.client.unwrap()).unwrap();
+                }
+                Ok(_) => {}
+                Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(error) => panic!("WebSocket read failed: {error}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_hosted_limit(1).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut gateway = WebSocketGateway::bind(local(), addr).unwrap();
+    let mut tunnel = BrowserTunnel::new(&mut gateway);
+    let source = community_level("Community");
+    let mut config = MatchConfig::for_source(&source).unwrap();
+    config.capacity = 4;
+    config.rules.limit = 42;
+    config.seed = 9234;
+    let locals = [
+        LocalPlayer::new("One"),
+        LocalPlayer {
+            name: "Two".into(),
+            color: 0,
+        },
+    ];
+    let mut owner = Player::new(
+        NetworkClient::hosted_room(
+            tunnel.local.local_addr().unwrap(),
+            "online",
+            &locals,
+            config.clone(),
+            source.clone(),
+        )
+        .unwrap(),
+    );
+    wait(|| {
+        gateway.poll().unwrap();
+        tunnel.poll();
+        broker.poll().unwrap();
+        owner.poll();
+        owner.client.local_slots() == [0, 1]
+    });
+    assert!(tunnel.uploads > 1);
+    assert_eq!(owner.client.roster()[1].color, 0);
+    assert_eq!(broker.hosted_count(), 1);
+    let mut extra = Player::new(
+        NetworkClient::hosted_room(addr, "extra", &locals, config.clone(), source.clone()).unwrap(),
+    );
+    wait(|| {
+        tunnel.poll();
+        broker.poll().unwrap();
+        owner.poll();
+        extra.poll();
+        extra.closed.is_some()
+    });
+    assert!(extra.closed.unwrap().contains("No hosted rooms"));
+    let mut guest = Player::new(
+        NetworkClient::broker_join_local(
+            addr,
+            "online",
+            &[LocalPlayer::new("Three"), LocalPlayer::new("Four")],
+        )
+        .unwrap(),
+    );
+    guest.client.require_source(&source).unwrap();
+    let mut submitted = false;
+    wait(|| {
+        gateway.poll().unwrap();
+        tunnel.poll();
+        broker.poll().unwrap();
+        owner.poll();
+        guest.poll();
+        if !submitted && owner.tick().min(guest.tick()) > 0 {
+            let tick = owner.tick().max(guest.tick()) + 8;
+            owner.client.submit(input(1, tick)).unwrap();
+            guest.client.submit(input(2, tick)).unwrap();
+            submitted = true;
+        }
+        owner.tick().min(guest.tick()) >= 12
+    });
+    assert_eq!(guest.client.local_slots(), [2, 3]);
+    assert_eq!(guest.client.route(), Some(Route::Relay));
+    assert_eq!(guest.initial, owner.initial);
+    assert_eq!(guest.frames[..12], owner.frames[..12]);
+    assert!(guest
+        .frames
+        .iter()
+        .any(|frame| frame.inputs[1].inputs.shoot && frame.inputs[2].inputs.shoot));
+    assert_eq!(guest.client.config().unwrap().seed, config.seed);
+    assert_eq!(guest.client.config().unwrap().rules.limit, 42);
+    drop(tunnel);
+    wait(|| {
+        gateway.poll().unwrap();
+        broker.poll().unwrap();
+        guest.poll();
+        guest.closed.is_some() && broker.room_count() == 0 && broker.hosted_count() == 0
+    });
+    assert!(guest.closed.unwrap().contains("Host left"));
+}
+
+#[test]
+fn disabled_and_wrong_gateways_reject_room_creation() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_hosted_limit(0).unwrap();
+    let mut server = GameHost::bind(local(), "Dedicated", MatchConfig::default()).unwrap();
+    for (addr, reason) in [
+        (broker.local_addr().unwrap(), "disabled"),
+        (server.local_addr().unwrap(), "broker gateway"),
+    ] {
+        let source = LevelSource::stock(65855).unwrap();
+        let mut creator = Player::new(
+            NetworkClient::hosted_room(
+                addr,
+                "new",
+                &[LocalPlayer::new("Creator")],
+                MatchConfig::for_source(&source).unwrap(),
+                source,
+            )
+            .unwrap(),
+        );
+        wait(|| {
+            broker.poll().unwrap();
+            server.poll().unwrap();
+            creator.poll();
+            creator.closed.is_some()
+        });
+        assert!(creator.closed.unwrap().contains(reason));
+    }
+    assert!(server.roster().is_empty());
+    assert_eq!(broker.room_count(), 0);
+}

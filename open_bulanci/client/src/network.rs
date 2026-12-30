@@ -5,9 +5,9 @@ use bulanci_core::lockstep::{
     MAX_PREDICTION,
 };
 use bulanci_core::transport::{
-    invalid, valid_room, valid_text, validate_players, Link, Message, Packet, Token, CHAT_QUEUE,
-    CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHAT, MAX_CHUNKS, MAX_INPUTS,
-    MAX_NAME, RETRY, SESSION_TIMEOUT,
+    invalid, valid_room, valid_text, validate_players, HostedGame, Link, Message, Packet, Token,
+    CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHAT, MAX_CHUNKS,
+    MAX_INPUTS, MAX_NAME, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use bulanci_core::transport::{random_token, receive, send, GameHost};
@@ -266,6 +266,7 @@ struct Rendezvous {
     key: Token,
     refresh: Instant,
     relay_only: bool,
+    upload: Option<Vec<u8>>,
 }
 
 struct Incoming {
@@ -486,6 +487,52 @@ impl NetworkClient {
         )
     }
 
+    pub fn hosted_room(
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        Self::create_room(
+            connect_socket(broker)?,
+            broker,
+            room,
+            locals,
+            config,
+            source,
+        )
+    }
+
+    fn create_room(
+        socket: Socket,
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        if !valid_room(room) || locals.len() >= config.capacity as usize {
+            return Err(invalid(
+                "use a valid room code and leave at least one remote seat",
+            ));
+        }
+        let mut client = Self::new(socket, locals)?;
+        client.expected = Some(config.clone());
+        let upload = HostedGame { config, source }.encode()?;
+        let now = Instant::now();
+        client.rendezvous = Some(Rendezvous {
+            addr: broker,
+            room: room.into(),
+            key: random_token()?,
+            refresh: now,
+            relay_only: true,
+            upload: Some(upload),
+        });
+        client.drive(now)?;
+        Ok(client)
+    }
+
     fn connect(
         socket: Socket,
         server: SocketAddr,
@@ -505,6 +552,7 @@ impl NetworkClient {
                 key: random_token()?,
                 refresh: now,
                 relay_only,
+                upload: None,
             });
         } else {
             client.link = Some(Link::new(random_token()?, Some(server), None, now));
@@ -711,15 +759,19 @@ impl NetworkClient {
                     } else {
                         RETRY
                     };
-                send(
-                    &self.socket,
-                    broker.addr,
-                    &Packet::Find {
+                let request = match &broker.upload {
+                    Some(bytes) => Packet::Create {
+                        room: broker.room.clone(),
+                        key: broker.key,
+                        chunks: bytes.len().div_ceil(CHUNK_BYTES) as u16,
+                    },
+                    None => Packet::Find {
                         room: broker.room.clone(),
                         key: broker.key,
                         relay_only: broker.relay_only,
                     },
-                )?;
+                };
+                send(&self.socket, broker.addr, &request)?;
             }
         }
         let Some(link) = &mut self.link else {
@@ -1009,8 +1061,39 @@ impl NetworkClient {
         if let Some(broker) = &mut self.rendezvous {
             if from == broker.addr {
                 match packet {
+                    Packet::UploadRequest {
+                        key,
+                        transfer,
+                        first,
+                    } if key == broker.key => {
+                        if let Some(bytes) = &broker.upload {
+                            let first = first as usize;
+                            let end = bytes
+                                .len()
+                                .div_ceil(CHUNK_BYTES)
+                                .min(first + TRANSFER_WINDOW);
+                            for index in first..end {
+                                let start = index * CHUNK_BYTES;
+                                let data =
+                                    bytes[start..(start + CHUNK_BYTES).min(bytes.len())].to_vec();
+                                send(
+                                    &self.socket,
+                                    from,
+                                    &Packet::Upload {
+                                        transfer,
+                                        index: index as u16,
+                                        data,
+                                    },
+                                )?;
+                            }
+                            self.opened = now;
+                            broker.refresh = now + RETRY;
+                        }
+                        return Ok(());
+                    }
                     Packet::Offer { key, ticket, peer } if key == broker.key => {
                         if self.link.is_none() {
+                            broker.upload = None;
                             self.link = Some(Link::new(ticket, peer, Some(from), now));
                             self.next_send = now;
                         }
@@ -1101,6 +1184,18 @@ mod browser;
 
 #[cfg(target_arch = "wasm32")]
 impl NetworkClient {
+    pub fn host_websocket_local(
+        url: &str,
+        room: &str,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        let broker = SocketAddr::from((Ipv4Addr::LOCALHOST, BROKER_PORT));
+        let socket = Socket::new(broker, Some(url), DATAGRAM_LIMIT)?;
+        Self::create_room(socket, broker, room, locals, config, source)
+    }
+
     pub fn join_websocket(url: &str, name: &str) -> io::Result<Self> {
         Self::join_websocket_local(url, None, &[LocalPlayer::new(name)])
     }

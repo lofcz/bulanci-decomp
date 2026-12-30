@@ -1,3 +1,4 @@
+use crate::levels::LevelSource;
 use crate::lockstep::{
     check_simulation_id, AuthoritativeFrame, InputFrame, MatchConfig, PROTOCOL_VERSION,
     SIMULATION_ID,
@@ -17,6 +18,9 @@ pub const DEFAULT_PORT: u16 = 34568;
 pub const BROKER_PORT: u16 = 34569;
 pub const DATAGRAM_LIMIT: usize = 1200;
 pub const CHUNK_BYTES: usize = 1024;
+pub const TRANSFER_WINDOW: usize = 24;
+const ROOM_LIMIT: usize = 2 * 1024 * 1024;
+pub const MAX_ROOM_CHUNKS: usize = (ROOM_LIMIT + ROOM_LIMIT / 128 + 1024).div_ceil(CHUNK_BYTES);
 pub const MAX_CHUNKS: usize =
     (crate::lockstep::MAX_SNAPSHOT_BYTES + crate::lockstep::MAX_SNAPSHOT_BYTES / 128 + 1024)
         .div_ceil(CHUNK_BYTES);
@@ -37,6 +41,30 @@ const DIRECT_TRIAL: Duration = Duration::from_millis(500);
 const DIRECT_TIMEOUT: Duration = Duration::from_millis(1500);
 
 pub type Token = [u8; 16];
+
+#[derive(Serialize, Deserialize)]
+pub struct HostedGame {
+    pub config: MatchConfig,
+    pub source: LevelSource,
+}
+
+impl HostedGame {
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        self.config.validate().map_err(invalid)?;
+        self.source.validate().map_err(invalid)?;
+        if !self
+            .config
+            .compatible(&MatchConfig::for_source(&self.source).map_err(invalid)?)
+        {
+            return Err(invalid("selected level does not match the advertised map"));
+        }
+        crate::lockstep::encode(b"OBHG", self, ROOM_LIMIT).map_err(invalid)
+    }
+
+    pub fn decode(bytes: &[u8]) -> io::Result<Self> {
+        crate::lockstep::decode(b"OBHG", bytes, ROOM_LIMIT).map_err(invalid)
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LocalPlayer {
@@ -131,6 +159,21 @@ pub enum Packet {
     Relay {
         ticket: Token,
         message: Message,
+    },
+    Create {
+        key: Token,
+        room: String,
+        chunks: u16,
+    },
+    UploadRequest {
+        key: Token,
+        transfer: Token,
+        first: u16,
+    },
+    Upload {
+        transfer: Token,
+        index: u16,
+        data: Vec<u8>,
     },
 }
 
@@ -250,7 +293,9 @@ impl<'a> Envelope<'a> {
 impl Packet {
     fn handshake(&self) -> Option<Token> {
         match self {
-            Self::Find { key, .. } | Self::Register { key, .. } => Some(*key),
+            Self::Find { key, .. } | Self::Register { key, .. } | Self::Create { key, .. } => {
+                Some(*key)
+            }
             Self::Direct {
                 ticket,
                 message: Message::Join,

@@ -2,7 +2,7 @@ use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::MatchConfig;
 use bulanci_core::transport::{invalid, BROKER_PORT, DEFAULT_PORT};
 use bulanci_core::{RoundMode, WeaponMode};
-use bulanci_server::{Broker, GameHost, WebSocketGateway};
+use bulanci_server::{Broker, GameHost, WebSocketGateway, DEFAULT_HOSTED_ROOMS};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::thread;
@@ -12,6 +12,7 @@ fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut broker = false;
     let mut relay_only = false;
+    let mut hosted_rooms = None;
     let mut bind: Option<SocketAddr> = None;
     let mut ws: Option<SocketAddr> = None;
     let mut enable_ws = true;
@@ -35,6 +36,7 @@ fn main() -> io::Result<()> {
         match arg.as_str() {
             "--broker" => broker = true,
             "--relay-only" => relay_only = true,
+            "--hosted-rooms" => hosted_rooms = Some(value()?.parse().map_err(invalid)?),
             "--bind" => bind = Some(value()?.parse().map_err(invalid)?),
             "--ws" => ws = Some(value()?.parse().map_err(invalid)?),
             "--no-ws" => enable_ws = false,
@@ -69,7 +71,8 @@ fn main() -> io::Result<()> {
                    [--seed N] [--mode score|time|deaths] [--limit N]
                    [--weapons basic|all] [--no-countdown] [--input-delay TICKS]
                    [--rendezvous IP:PORT --room CODE]
-  Rendezvous       --broker [--relay-only]
+  Rendezvous       --broker [--relay-only] [--hosted-rooms 0..16]
+                   Up to {DEFAULT_HOSTED_ROOMS} managed matches by default
   Defaults         UDP {DEFAULT_PORT} for matches, UDP {BROKER_PORT} for rendezvous, TCP on UDP port + 1 for WebSockets");
                 return Ok(());
             }
@@ -84,12 +87,15 @@ fn main() -> io::Result<()> {
     if registration.is_some() == room.is_empty() {
         return Err(invalid("specify --rendezvous and --room together"));
     }
-    if relay_only && !broker {
-        return Err(invalid("--relay-only requires --broker"));
+    if (relay_only || hosted_rooms.is_some()) && !broker {
+        return Err(invalid("--relay-only and --hosted-rooms require --broker"));
     }
     let (listen, mut poll): (SocketAddr, Box<dyn FnMut() -> io::Result<()>>) = if broker {
         let mut service = Broker::bind(addr)?;
         service.set_relay_only(relay_only);
+        if let Some(limit) = hosted_rooms {
+            service.set_hosted_limit(limit)?;
+        }
         (service.local_addr()?, Box::new(move || service.poll()))
     } else {
         if map_key.is_some() && level.is_some() {

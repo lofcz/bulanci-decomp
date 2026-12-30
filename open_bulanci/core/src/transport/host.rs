@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 const ADMISSION_LIMIT: usize = 32;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
-const CHUNK_WINDOW: usize = 24;
 const MAX_TICKS_PER_POLL: usize = 8;
 
 struct Admission {
@@ -69,7 +68,7 @@ impl Transfer {
         } else {
             self.sent
         };
-        let end = (self.first + CHUNK_WINDOW).min(self.pending.len());
+        let end = (self.first + TRANSFER_WINDOW).min(self.pending.len());
         for index in start..end {
             if !self.pending[index] {
                 continue;
@@ -133,7 +132,7 @@ pub struct GameHost {
     config: MatchConfig,
     source: Option<LevelSource>,
     registration: Option<Registration>,
-    local_host: bool,
+    embedded: bool,
     pending: HashMap<Token, Admission>,
     clients: Vec<Participant>,
     authority: Option<Authority>,
@@ -146,6 +145,15 @@ pub struct GameHost {
 impl GameHost {
     pub fn bind(addr: SocketAddr, name: &str, config: MatchConfig) -> io::Result<Self> {
         Self::with_source(addr, name, config, None)
+    }
+
+    pub fn hosted(broker: SocketAddr, room: &str, spec: HostedGame) -> io::Result<(Self, Token)> {
+        let bind = SocketAddr::new(broker.ip(), 0);
+        let mut game = Self::with_source(bind, room, spec.config, Some(spec.source))?;
+        game.embedded = true;
+        game.register(broker, room)?;
+        let key = game.registration.as_ref().unwrap().key;
+        Ok((game, key))
     }
 
     pub fn with_source(
@@ -179,7 +187,7 @@ impl GameHost {
             config,
             source: source.filter(|level| !level.is_stock()),
             registration: None,
-            local_host: false,
+            embedded: false,
             pending: HashMap::new(),
             clients: Vec::new(),
             authority: None,
@@ -203,6 +211,10 @@ impl GameHost {
             .iter()
             .flat_map(|c| c.players.iter().cloned())
             .collect()
+    }
+
+    pub fn has_players(&self) -> bool {
+        !self.clients.is_empty()
     }
 
     pub fn register(&mut self, broker: SocketAddr, room: &str) -> io::Result<()> {
@@ -254,12 +266,12 @@ impl GameHost {
             players.to_vec(),
             now,
         )?;
-        self.local_host = true;
+        self.embedded = true;
         Ok(())
     }
 
     fn public_lobby(&self) -> bool {
-        !self.local_host || self.registration.is_none()
+        !self.embedded || self.registration.is_none()
     }
 
     fn next_id(&mut self) -> u32 {
@@ -596,6 +608,16 @@ impl GameHost {
 
     fn receive_packet(&mut self, packet: Packet, from: SocketAddr, now: Instant) -> io::Result<()> {
         match packet {
+            Packet::Create { key, .. } | Packet::Find { key, .. } => {
+                send(
+                    &self.socket,
+                    from,
+                    &Packet::Denied {
+                        key,
+                        reason: "Use a broker gateway for online rooms".into(),
+                    },
+                )?;
+            }
             Packet::Discover { query } if self.authority.is_none() && self.public_lobby() => {
                 send(
                     &self.socket,
@@ -697,7 +719,7 @@ impl GameHost {
                 self.receive_packet(packet, from, now)?;
             }
         }
-        if self.local_host
+        if self.embedded
             && self.authority.is_none()
             && self
                 .registration

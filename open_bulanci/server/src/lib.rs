@@ -7,9 +7,11 @@ use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::Instant;
 
+mod hosted;
 mod websocket;
 
 pub use bulanci_core::transport::GameHost;
+pub use hosted::DEFAULT_HOSTED_ROOMS;
 pub use websocket::WebSocketGateway;
 
 const MAX_ROOMS: usize = 256;
@@ -24,6 +26,7 @@ struct Member {
 struct Room {
     host: Member,
     guests: HashMap<Token, Member>,
+    hosted: Option<Box<hosted::Hosted>>,
 }
 
 pub struct Broker {
@@ -32,6 +35,8 @@ pub struct Broker {
     routes: HashMap<Token, String>,
     relay_only: bool,
     relayed: u64,
+    hosted_limit: usize,
+    uploads: HashMap<Token, hosted::Upload>,
 }
 
 impl Broker {
@@ -44,6 +49,8 @@ impl Broker {
             routes: HashMap::new(),
             relay_only: false,
             relayed: 0,
+            hosted_limit: DEFAULT_HOSTED_ROOMS,
+            uploads: HashMap::new(),
         })
     }
 
@@ -90,6 +97,12 @@ impl Broker {
 
     fn handle(&mut self, packet: Packet, from: SocketAddr, now: Instant) -> io::Result<()> {
         match packet {
+            Packet::Create { room, key, chunks } => self.create(from, room, key, chunks, now)?,
+            Packet::Upload {
+                transfer,
+                index,
+                data,
+            } => self.upload(from, transfer, index, data, now)?,
             Packet::Register { room, key } if valid_room(&room) => {
                 if let Some(current) = self.rooms.get_mut(&room) {
                     if current.host.addr != from || current.host.key != key {
@@ -109,12 +122,14 @@ impl Broker {
                                 last_seen: now,
                             },
                             guests: HashMap::new(),
+                            hosted: None,
                         },
                     );
                 }
                 send(&self.socket, from, &Packet::Registered { key })?;
             }
             Packet::Unregister { key } => {
+                self.uploads.retain(|_, upload| !upload.owned_by(from, key));
                 if let Some(ticket) = self.routes.iter().find_map(|(ticket, name)| {
                     self.rooms
                         .get(name)?
@@ -150,6 +165,13 @@ impl Broker {
                 if session.host.addr == from {
                     return self.deny(from, key, "Host cannot join itself");
                 }
+                if session
+                    .hosted
+                    .as_ref()
+                    .is_some_and(|host| !host.accepts(from, key))
+                {
+                    return self.deny(from, key, "Room not found");
+                }
                 let ticket = if let Some((ticket, guest)) = session
                     .guests
                     .iter_mut()
@@ -173,7 +195,7 @@ impl Broker {
                     self.routes.insert(ticket, room);
                     ticket
                 };
-                let direct = !self.relay_only && !relay_only;
+                let direct = session.hosted.is_none() && !self.relay_only && !relay_only;
                 send(
                     &self.socket,
                     session.host.addr,
@@ -232,6 +254,7 @@ impl Broker {
                 self.handle(packet, from, now)?;
             }
         }
+        self.poll_hosted(now);
         Ok(())
     }
 }
