@@ -1,19 +1,26 @@
 use super::net::{Peer, Replicator, SNAPSHOT_INTERVAL};
 use super::tape::Tape;
-use super::wire::{Packet, Refusal};
+use super::wire::{broker::MAX_SPECTATORS, Packet, Refusal};
 use super::{Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS, SIMULATION_ID};
-use crate::transport::{random_token, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT};
-use anyhow::Result;
+use crate::transport::{random_token, receive, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT};
+use anyhow::{ensure, Result};
+use registration::{Incoming, Registration};
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
-const MAX_SPECTATORS: usize = 32;
+mod registration;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Endpoint {
+    Direct(SocketAddr),
+    Guest(Token),
+}
+
 const MAX_PENDING: usize = 2 * (MAX_PLAYERS + MAX_SPECTATORS);
 const CHALLENGE_TIMEOUT: Duration = Duration::from_secs(3);
 const RECEIVE_BUDGET: usize = 8 * (MAX_PLAYERS + MAX_SPECTATORS);
-const SOCKET_BUFFER: usize = 2 * 1024 * 1024;
 
 struct Request {
     nonce: Token,
@@ -34,21 +41,36 @@ struct Participant {
 
 pub struct Host {
     socket: UdpSocket,
+    registration: Option<Registration>,
     settings: Settings,
     game: Match,
     publisher: Replicator,
     local: Option<u8>,
-    clients: BTreeMap<SocketAddr, Participant>,
-    pending: HashMap<SocketAddr, Request>,
-    kicked: HashMap<SocketAddr, Token>,
+    clients: BTreeMap<Endpoint, Participant>,
+    pending: HashMap<Endpoint, Request>,
+    kicked: HashMap<Endpoint, Token>,
     spectators: usize,
     sent: u64,
     lost: u64,
 }
 
-fn transmit(socket: &UdpSocket, addr: SocketAddr, p: &Packet) -> Result<bool> {
+fn transmit(
+    socket: &UdpSocket,
+    registration: Option<&Registration>,
+    endpoint: Endpoint,
+    p: &Packet,
+) -> Result<bool> {
     let packet = p.encode()?;
-    match socket.send_to(&packet, addr) {
+    match endpoint {
+        Endpoint::Direct(addr) => send_bytes(socket, addr, &packet),
+        Endpoint::Guest(ticket) => {
+            registration.map_or(Ok(false), |r| r.send(socket, ticket, &packet))
+        }
+    }
+}
+
+fn send_bytes(socket: &UdpSocket, addr: SocketAddr, packet: &[u8]) -> Result<bool> {
+    match socket.send_to(packet, addr) {
         Ok(n) => Ok(n == packet.len()),
         Err(err)
             if matches!(
@@ -73,11 +95,7 @@ impl Host {
         local: Option<&str>,
         record: bool,
     ) -> Result<Self> {
-        let socket = UdpSocket::bind(addr)?;
-        socket.set_nonblocking(true)?;
-        let sock = socket2::SockRef::from(&socket);
-        let _ = sock.set_recv_buffer_size(SOCKET_BUFFER);
-        let _ = sock.set_send_buffer_size(SOCKET_BUFFER);
+        let socket = super::wire::bind_udp(addr)?;
         let mut game = Match::new(settings, record)?;
         if let Some(name) = local {
             game.assign(Pilot::human(0, name))?;
@@ -85,6 +103,7 @@ impl Host {
 
         Ok(Self {
             socket,
+            registration: None,
             settings,
             game,
             publisher: Replicator::default(),
@@ -96,6 +115,16 @@ impl Host {
             sent: 0,
             lost: 0,
         })
+    }
+
+    pub fn register(&mut self, broker: SocketAddr, room: &str) -> Result<()> {
+        ensure!(
+            self.registration.is_none() && self.clients.is_empty(),
+            "arena is already active"
+        );
+        self.registration = Some(Registration::new(&self.socket, broker, room)?);
+        self.pending.clear();
+        Ok(())
     }
 
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
@@ -121,12 +150,17 @@ impl Host {
         (self.sent, self.lost)
     }
 
-    fn reject(&self, addr: SocketAddr, nonce: Token, error: Refusal) -> Result<()> {
-        transmit(&self.socket, addr, &Packet::Reject { nonce, error })?;
+    fn reject(&self, addr: Endpoint, nonce: Token, error: Refusal) -> Result<()> {
+        transmit(
+            &self.socket,
+            self.registration.as_ref(),
+            addr,
+            &Packet::Reject { nonce, error },
+        )?;
         Ok(())
     }
 
-    fn remove(&mut self, addr: SocketAddr) -> Result<()> {
+    fn remove(&mut self, addr: Endpoint) -> Result<()> {
         if let Some(participant) = self.clients.remove(&addr) {
             if let Some(seat) = participant.seat {
                 if self.frame().player(seat).is_some_and(|p| p.kicked) {
@@ -142,10 +176,11 @@ impl Host {
         Ok(())
     }
 
-    fn welcome(&self, addr: SocketAddr) -> Result<()> {
+    fn welcome(&self, addr: Endpoint) -> Result<()> {
         let c = &self.clients[&addr];
         transmit(
             &self.socket,
+            self.registration.as_ref(),
             addr,
             &Packet::Welcome {
                 nonce: c.nonce,
@@ -157,7 +192,7 @@ impl Host {
         Ok(())
     }
 
-    fn reserve(&mut self, addr: SocketAddr, req: Request, now: Instant) -> Result<()> {
+    fn reserve(&mut self, addr: Endpoint, req: Request, now: Instant) -> Result<()> {
         let seat = if req.watch {
             if self.spectators >= MAX_SPECTATORS {
                 return self.reject(addr, req.nonce, Refusal::Full);
@@ -198,7 +233,7 @@ impl Host {
         self.welcome(addr)
     }
 
-    fn receive(&mut self, addr: SocketAddr, packet: Packet<'_>, now: Instant) -> Result<()> {
+    fn receive(&mut self, addr: Endpoint, packet: Packet<'_>, now: Instant) -> Result<()> {
         if let Some(c) = self.clients.get(&addr) {
             match packet {
                 Packet::Hello { nonce, .. } | Packet::Enter { nonce, .. } if c.nonce == nonce => {
@@ -244,6 +279,7 @@ impl Host {
                 if request.nonce == nonce {
                     transmit(
                         &self.socket,
+                        self.registration.as_ref(),
                         addr,
                         &Packet::Challenge {
                             nonce,
@@ -278,23 +314,29 @@ impl Host {
             .retain(|_, r| now.saturating_duration_since(r.started) < CHALLENGE_TIMEOUT);
         let mut bytes = [0u8; DATAGRAM_LIMIT + 1];
         for _ in 0..RECEIVE_BUDGET {
-            match self.socket.recv_from(&mut bytes) {
-                Ok((size, addr)) => {
-                    if let Some(packet) = Packet::decode(&bytes[..size]) {
-                        self.receive(addr, packet, now)?;
+            let Some((size, from)) = receive(&self.socket, &mut bytes)? else {
+                break;
+            };
+            let (endpoint, data) = if let Some(registration) = &mut self.registration {
+                match registration.receive(&self.socket, from, &bytes[..size], now)? {
+                    Some(Incoming::Data(ticket, data)) => (Endpoint::Guest(ticket), data),
+                    Some(Incoming::Leave(ticket)) => {
+                        let endpoint = Endpoint::Guest(ticket);
+                        self.pending.remove(&endpoint);
+                        self.remove(endpoint)?;
+                        continue;
                     }
+                    None => continue,
                 }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-                Err(e)
-                    if matches!(
-                        e.kind(),
-                        io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionRefused
-                    ) =>
-                {
-                    continue
-                }
-                Err(e) => return Err(e.into()),
+            } else {
+                (Endpoint::Direct(from), &bytes[..size])
+            };
+            if let Some(packet) = Packet::decode(data) {
+                self.receive(endpoint, packet, now)?;
             }
+        }
+        if let Some(registration) = &mut self.registration {
+            registration.poll(&self.socket, now)?;
         }
         let mut expired = Vec::new();
         for (&addr, c) in &self.clients {
@@ -343,6 +385,7 @@ impl Host {
             for data in self.publisher.try_packets(&mut c.peer)? {
                 let sent = transmit(
                     &self.socket,
+                    self.registration.as_ref(),
                     addr,
                     &Packet::World {
                         key: c.key,
@@ -361,5 +404,13 @@ impl Host {
 
     pub fn finish(&mut self) -> Result<Option<Tape>> {
         self.game.finish()
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        if let Some(registration) = &self.registration {
+            let _ = registration.unregister(&self.socket);
+        }
     }
 }

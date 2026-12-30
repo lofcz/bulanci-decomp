@@ -1,0 +1,451 @@
+#![cfg(not(target_arch = "wasm32"))]
+
+use bulanci_core::{
+    arena::{
+        host::Host,
+        net::{SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
+        tape::Tape,
+        wire::{
+            broker::{control, Envelope, Rendezvous, MAX_ROUTES},
+            Link, Packet as Arena, Update,
+        },
+        Command, Mode, Point, Settings, MAX_PLAYERS,
+    },
+    transport::{receive, Packet, Route, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH},
+};
+use bulanci_server::Broker;
+use std::io;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::time::{Duration, Instant};
+
+type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+const LOCAL: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
+const ROOM: &str = "freight";
+const WAIT: Duration = Duration::from_secs(3);
+
+fn socket() -> io::Result<UdpSocket> {
+    let socket = UdpSocket::bind(LOCAL)?;
+    socket.set_nonblocking(true)?;
+    Ok(socket)
+}
+
+fn send(socket: &UdpSocket, addr: SocketAddr, data: &[u8]) -> io::Result<()> {
+    assert!(data.len() <= DATAGRAM_LIMIT);
+    assert_eq!(socket.send_to(data, addr)?, data.len());
+    Ok(())
+}
+
+struct Guest {
+    path: Rendezvous,
+    link: Link,
+    socket: UdpSocket,
+    frames: u32,
+}
+
+impl Guest {
+    fn open(broker: &Broker, id: u8, watch: bool, relay: bool, now: Instant) -> Result<Self> {
+        let path = Rendezvous::new(broker.local_addr()?, ROOM, [id; 16], relay, now)?;
+        let link = Link::new([id.wrapping_add(1); 16], &format!("guest-{id}"), watch);
+        let mut guest = Self {
+            path,
+            link,
+            socket: socket()?,
+            frames: 0,
+        };
+        guest.poll(now)?;
+        Ok(guest)
+    }
+
+    fn poll(&mut self, now: Instant) -> Result {
+        self.path
+            .poll(now, |addr, bytes| send(&self.socket, addr, bytes))?;
+        let mut buf = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, from)) = receive(&self.socket, &mut buf)? {
+            assert!(n <= DATAGRAM_LIMIT);
+            let fresh = self.path.route(now).is_none();
+            let reply = self.path.receive(from, &buf[..n], now, |addr, bytes| {
+                send(&self.socket, addr, bytes)
+            })?;
+            if fresh && self.path.route(now).is_some() {
+                self.send(&self.link.join()?, now)?;
+            }
+            if let Some(packet) = reply {
+                match self.link.receive(packet)? {
+                    Update::Challenge => self.send(&self.link.join()?, now)?,
+                    Update::Accepted => self.command(1, now)?,
+                    Update::Frame => self.frames += 1,
+                    Update::Ignore => {}
+                    Update::Rejected(reason) => panic!("unexpected rejection {reason:?}"),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn send(&self, bytes: &[u8], now: Instant) -> Result {
+        let (addr, bytes) = self.path.outgoing(bytes, now)?.unwrap();
+        send(&self.socket, addr, &bytes)?;
+        Ok(())
+    }
+
+    fn command(&mut self, tick: u32, now: Instant) -> Result {
+        let data = self.link.command(
+            tick,
+            Command {
+                mx: if tick & 32 == 0 { 1 } else { -1 },
+                aim: Point::new(2048, 2048, 16),
+                fire: tick.is_multiple_of(9),
+                ..Command::default()
+            },
+        )?;
+        self.send(&data, now)
+    }
+
+    fn leave(&self) -> Result {
+        let (addr, data) = self.path.unregister()?;
+        send(&self.socket, addr, &data)?;
+        Ok(())
+    }
+}
+
+struct Room {
+    host: Host,
+    broker: Broker,
+    guests: Vec<Guest>,
+}
+
+impl Room {
+    fn new(force_relay: bool) -> Result<Self> {
+        let mut broker = Broker::bind(LOCAL)?;
+        broker.set_relay_only(force_relay);
+        let settings = Settings::new(Mode::BattleRoyale);
+        let mut host = Host::bind(LOCAL, settings, None, true)?;
+        host.register(broker.local_addr()?, ROOM)?;
+        broker.poll()?;
+        host.poll()?;
+        Ok(Self {
+            host,
+            broker,
+            guests: Vec::new(),
+        })
+    }
+
+    fn until(&mut self, now: Instant, ready: impl Fn(&Self) -> bool) -> Result {
+        let started = Instant::now();
+        loop {
+            self.broker.poll()?;
+            self.host.poll()?;
+            self.broker.poll()?;
+            for guest in &mut self.guests {
+                guest.poll(now)?;
+            }
+            if ready(self) {
+                return Ok(());
+            };
+            assert!(
+                started.elapsed() < WAIT,
+                "arena stalled after {} ticks, {} ready",
+                self.host.frame().tick,
+                self.host.active()
+            );
+            std::thread::yield_now();
+        }
+    }
+
+    fn add(&mut self, watch: bool, relay: bool, now: Instant) -> Result {
+        let id = self.guests.len() as u8;
+        self.guests
+            .push(Guest::open(&self.broker, id, watch, relay, now)?);
+        self.until(now, |r| {
+            r.guests[usize::from(id)].link.settings.is_some()
+                && r.host.active() + r.host.observers() == r.guests.len()
+        })?;
+        assert_eq!(
+            self.guests[usize::from(id)].link.seat,
+            (!watch).then_some(id)
+        );
+        Ok(())
+    }
+
+    fn publish(&mut self, now: Instant) -> Result {
+        for guest in &mut self.guests {
+            guest.command(self.host.frame().tick + 2, now)?;
+        }
+        self.broker.poll()?;
+        self.host.poll()?;
+        let tick = self.host.step(Command::default())?.tick;
+        if tick.is_multiple_of(SNAPSHOT_INTERVAL) {
+            self.until(now, |r| {
+                r.guests.iter().all(|g| g.link.client.server_tick() == tick)
+            })?;
+            for guest in &self.guests {
+                let snapshot = guest.link.client.latest().unwrap();
+                if let Some(id) = guest.link.seat {
+                    assert_eq!(snapshot.player(id), self.host.frame().player(id));
+                    assert_eq!(snapshot.tick, tick);
+                } else if tick <= SPECTATOR_DELAY {
+                    assert!(snapshot.players.iter().all(|p| !p.visible));
+                    assert!(snapshot.events.is_empty());
+                } else {
+                    assert_eq!(snapshot.tick, tick - SPECTATOR_DELAY);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn direct_udp_recovers_via_broker_on_stall_and_reprobes_without_a_new_seat() -> Result {
+    let now = Instant::now();
+    let mut room = Room::new(false)?;
+    room.add(false, false, now)?;
+    room.until(now, |r| r.guests[0].path.route(now) == Some(Route::Direct))?;
+    let relayed = room.broker.relayed_packets();
+    for _ in 0..SNAPSHOT_INTERVAL {
+        room.publish(now)?;
+    }
+    assert_eq!(room.broker.relayed_packets(), relayed);
+    let stalled = now + 2 * KEEPALIVE;
+    room.until(stalled, |r| {
+        r.guests[0].path.route(stalled) == Some(Route::Relay)
+    })?;
+    for _ in 0..SNAPSHOT_INTERVAL {
+        room.publish(stalled)?;
+    }
+    assert!(room.broker.relayed_packets() >= relayed + u64::from(SNAPSHOT_INTERVAL + 1));
+    let recovered = stalled + LEASE_REFRESH * 5;
+    room.until(recovered, |r| {
+        r.guests[0].path.route(recovered) == Some(Route::Direct)
+    })?;
+    let relayed = room.broker.relayed_packets();
+    for _ in 0..SNAPSHOT_INTERVAL {
+        room.publish(recovered)?;
+    }
+    assert_eq!(room.broker.relayed_packets(), relayed);
+    assert_eq!(room.guests[0].frames, 3);
+    assert_eq!(room.guests[0].link.seat, Some(0));
+    assert_eq!(room.host.connections(), 1);
+    room.guests[0].leave()?;
+    room.until(recovered, |r| r.host.connections() == 0)?;
+    assert!(room.host.frame().players[0].bot);
+    Ok(())
+}
+
+#[test]
+fn forced_relay_handles_a_full_royale_and_delayed_broadcast() -> Result {
+    let mut room = Room::new(true)?;
+    let now = Instant::now();
+    for _ in 0..MAX_PLAYERS {
+        room.add(false, false, now)?
+    }
+    room.add(true, false, now)?;
+    assert_eq!(room.host.active(), MAX_PLAYERS);
+    assert_eq!(room.host.observers(), 1);
+    assert!(room
+        .guests
+        .iter()
+        .all(|g| g.path.route(now) == Some(Route::Relay)));
+    let mut history = Vec::new();
+    let mut samples = Vec::new();
+    for _ in 0..SPECTATOR_DELAY + SNAPSHOT_INTERVAL * 2 {
+        let start = Instant::now();
+        room.publish(now)?;
+        if room.host.frame().tick.is_multiple_of(SNAPSHOT_INTERVAL) {
+            samples.push(start.elapsed());
+        }
+        history.push(room.host.frame().clone());
+    }
+    let watch = room.guests.last().unwrap().link.client.latest().unwrap();
+    assert_eq!(watch.players, history[watch.tick as usize - 1].players);
+    assert!(watch.players.iter().all(|p| p.visible));
+    let tape = room.host.finish()?.unwrap();
+    let playback = Tape::decode(&tape.encode()?)?.verify()?;
+    assert_eq!(&playback, room.host.frame());
+    let count = room.broker.relayed_packets();
+    assert!(count >= history.len() as u64 * room.guests.len() as u64);
+    samples.sort();
+    eprintln!("{} clients · {} ticks · {} relayed packets · p50 {:?} p95 {:?} including send, broker, host and clients", room.guests.len(), history.len(), count, samples[samples.len()/2], samples[samples.len()*95/100]);
+    drop(room.host);
+    room.broker.poll()?;
+    assert_eq!(room.broker.room_count(), 0);
+    Ok(())
+}
+
+#[test]
+fn the_broker_authenticates_the_ticket_address_and_direction_and_bounds_rooms() -> Result {
+    let now = Instant::now();
+    let mut room = Room::new(false)?;
+    room.add(false, true, now)?;
+    let owner = &room.guests[0];
+    let stranger = socket()?;
+    let (to, bytes) = owner
+        .path
+        .outgoing(&owner.link.leave()?.unwrap(), now)?
+        .unwrap();
+    let Envelope::Data {
+        ticket,
+        relay: true,
+        ..
+    } = Envelope::decode(&bytes).unwrap()
+    else {
+        panic!("expected relay")
+    };
+    let count = room.broker.relayed_packets();
+    send(&stranger, to, &bytes)?;
+    let (_, forged) = owner
+        .path
+        .outgoing(
+            &Arena::World {
+                key: [0; 16],
+                data: &[1, 2, 3],
+            }
+            .encode()?,
+            now,
+        )?
+        .unwrap();
+    send(&owner.socket, to, &forged)?;
+    let unknown = [9; 16];
+    let (_, mut no_ticket) = owner.path.outgoing(&owner.link.join()?, now)?.unwrap();
+    let start = no_ticket
+        .windows(ticket.len())
+        .position(|w| w == ticket)
+        .unwrap();
+    no_ticket[start..start + ticket.len()].copy_from_slice(&unknown);
+    send(&owner.socket, to, &no_ticket)?;
+    send(&owner.socket, to, &bytes[..bytes.len() - 1])?;
+    send(
+        &owner.socket,
+        room.host.local_addr()?,
+        &owner.link.leave()?.unwrap(),
+    )?;
+    room.broker.poll()?;
+    room.host.poll()?;
+    assert_eq!(room.host.active(), 1);
+    assert_eq!(room.broker.relayed_packets(), count);
+
+    let query = |index: u8| Packet::Find {
+        room: ROOM.into(),
+        key: [index; 16],
+        relay_only: true,
+    };
+    send(&stranger, to, &query(1).encode()?)?;
+    room.broker.poll()?;
+    let mut buf = [0; DATAGRAM_LIMIT + 1];
+    let (n, _) = receive(&stranger, &mut buf)?.unwrap();
+    assert!(matches!(
+        Packet::decode(&buf[..n]),
+        Some(Packet::Denied { .. })
+    ));
+    for index in 1..=MAX_ROUTES {
+        let request = control(&query(index as u8))?;
+        send(&stranger, to, &request)?;
+        room.broker.poll()?;
+        let (n, _) = receive(&stranger, &mut buf)?.unwrap();
+        let reply = Packet::decode(&buf[..n]).unwrap();
+        if index < MAX_ROUTES {
+            assert!(matches!(reply, Packet::Offer { peer: None, .. }));
+        } else {
+            assert!(
+                matches!(reply, Packet::Denied { reason,.. } if reason == "Room connections full")
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result {
+    use bulanci_server::WebSocketGateway;
+    use std::{net::TcpStream, thread};
+    use tungstenite::{client, Error, Message};
+    let now = Instant::now();
+    let mut room = Room::new(false)?;
+    room.add(false, false, now)?;
+    let broker = room.broker.local_addr()?;
+    let mut gateway = WebSocketGateway::bind(LOCAL, broker)?;
+    let addr = gateway.local_addr()?;
+    let connect = thread::spawn(move || {
+        let tcp = TcpStream::connect(addr).unwrap();
+        tcp.set_nodelay(true).unwrap();
+        client(format!("ws://{addr}"), tcp).unwrap().0
+    });
+    let started = Instant::now();
+    while !connect.is_finished() {
+        gateway.poll()?;
+        assert!(started.elapsed() < WAIT);
+        thread::yield_now();
+    }
+    let mut ws = connect.join().unwrap();
+    ws.get_mut().set_nonblocking(true)?;
+    let mut path = Rendezvous::new(broker, ROOM, [131; 16], false, now)?;
+    let mut link = Link::new([221; 16], "Web viewer", true);
+    let mut sent = Vec::new();
+    path.poll(now, |_, data| {
+        sent.push(data.to_vec());
+        Ok(())
+    })?;
+    ws.send(Message::Binary(sent.pop().unwrap()))?;
+    let mut step = false;
+    loop {
+        room.broker.poll()?;
+        room.host.poll()?;
+        if step && room.host.frame().tick < SNAPSHOT_INTERVAL {
+            room.host.step(Command::default())?;
+        }
+        room.broker.poll()?;
+        assert!(
+            started.elapsed() < WAIT,
+            "WebSocket arena handshake timeout"
+        );
+        let bytes = match ws.read() {
+            Ok(Message::Binary(bytes)) => bytes,
+            Err(Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => {
+                thread::yield_now();
+                continue;
+            }
+            msg => panic!("unexpected gateway reply {msg:?}"),
+        };
+        let data = path.receive(broker, &bytes, now, |_, _| {
+            panic!("direct probe from a browser")
+        })?;
+        let reply = if let Some(data) = data {
+            match link.receive(data)? {
+                Update::Challenge => link.join()?,
+                Update::Accepted => {
+                    step = true;
+                    link.command(1, Command::default())?
+                }
+                Update::Frame => break,
+                Update::Ignore => continue,
+                other => panic!("unexpected frame {other:?}"),
+            }
+        } else {
+            assert_eq!(path.route(now), Some(Route::Relay));
+            link.join()?
+        };
+        let (to, bytes) = path.outgoing(&reply, now)?.unwrap();
+        assert_eq!(to, broker);
+        ws.send(Message::Binary(bytes))?;
+        if step {
+            let count = room.broker.relayed_packets();
+            while room.broker.relayed_packets() == count {
+                room.broker.poll()?;
+                assert!(started.elapsed() < WAIT);
+            }
+        }
+    }
+    assert!(link
+        .client
+        .latest()
+        .unwrap()
+        .players
+        .iter()
+        .all(|p| !p.visible));
+    assert_eq!(room.host.observers(), 1);
+    assert_eq!(room.host.active(), 1);
+    ws.close(None)?;
+    room.until(now, |r| r.host.observers() == 0)?;
+    assert_eq!(room.host.active(), 1);
+    Ok(())
+}

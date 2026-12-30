@@ -1,3 +1,7 @@
+use bulanci_core::arena::wire::{
+    broker::{Envelope, MAX_ROUTES},
+    Packet as ArenaPacket,
+};
 use bulanci_core::transport::{
     decode_request, random_token, receive, send, valid_room, Message, Packet, Token,
     DATAGRAM_LIMIT, RECONNECT_GRACE, SESSION_TIMEOUT,
@@ -18,7 +22,7 @@ pub use websocket::WebSocketGateway;
 
 const MAX_ROOMS: usize = 256;
 const MAX_CONNECTIONS_PER_ROOM: usize = 16;
-const MAX_CANCELLATIONS: usize = MAX_ROOMS * (MAX_CONNECTIONS_PER_ROOM + 1);
+const MAX_CANCELLATIONS: usize = MAX_ROOMS * (MAX_ROUTES + 1);
 
 #[derive(PartialEq, Eq, Hash)]
 enum Cancellation {
@@ -36,6 +40,7 @@ struct Member {
 }
 
 struct Room {
+    arena: bool,
     host: Member,
     guests: HashMap<Token, Member>,
     hosted: Option<Box<hosted::Hosted>>,
@@ -45,6 +50,7 @@ pub struct Broker {
     socket: UdpSocket,
     rooms: HashMap<String, Room>,
     routes: HashMap<Token, String>,
+    leases: HashMap<Token, Token>,
     relay_only: bool,
     relayed: u64,
     hosted_limit: usize,
@@ -55,12 +61,12 @@ pub struct Broker {
 
 impl Broker {
     pub fn bind(addr: SocketAddr) -> io::Result<Self> {
-        let socket = UdpSocket::bind(addr)?;
-        socket.set_nonblocking(true)?;
+        let socket = bulanci_core::arena::wire::bind_udp(addr)?;
         Ok(Self {
             socket,
             rooms: HashMap::new(),
             routes: HashMap::new(),
+            leases: HashMap::new(),
             relay_only: false,
             relayed: 0,
             hosted_limit: DEFAULT_HOSTED_ROOMS,
@@ -119,6 +125,7 @@ impl Broker {
         for (ticket, guest) in room.guests {
             self.cancel(Cancellation::Lease(guest.key), now);
             self.routes.remove(&ticket);
+            self.leases.remove(&guest.key);
             let packet = Packet::Relay {
                 ticket,
                 round: 0,
@@ -144,6 +151,7 @@ impl Broker {
                 let keep = alive && now.duration_since(guest.last_seen) < timeout;
                 if !keep {
                     self.routes.remove(ticket);
+                    self.leases.remove(&guest.key);
                 }
                 keep
             });
@@ -152,6 +160,27 @@ impl Broker {
     }
 
     fn handle(&mut self, packet: Packet, from: SocketAddr, now: Instant) -> io::Result<()> {
+        self.handle_request(packet, from, now, false)
+    }
+
+    fn handle_request(
+        &mut self,
+        packet: Packet,
+        from: SocketAddr,
+        now: Instant,
+        arena: bool,
+    ) -> io::Result<()> {
+        if arena
+            && !matches!(
+                packet,
+                Packet::Register { .. }
+                    | Packet::Find { .. }
+                    | Packet::Refresh { .. }
+                    | Packet::Unregister { .. }
+            )
+        {
+            return Ok(());
+        }
         match packet {
             Packet::Create { key, .. }
             | Packet::Register { key, .. }
@@ -175,7 +204,7 @@ impl Broker {
                 sequence,
             } if valid_room(&room) => {
                 if let Some(current) = self.rooms.get_mut(&room) {
-                    if current.host.key != key {
+                    if current.host.key != key || current.arena != arena {
                         return self.deny(from, key, "Room name already in use");
                     }
                     if sequence <= current.host.sequence {
@@ -210,6 +239,7 @@ impl Broker {
                     self.rooms.insert(
                         room,
                         Room {
+                            arena,
                             host: Member {
                                 addr: from,
                                 key,
@@ -229,20 +259,27 @@ impl Broker {
                 let mut host = (from, key);
                 let mut canceled = Cancellation::Endpoint(from, key);
                 self.uploads.retain(|_, upload| {
-                    if upload.owned_by(from, key) {
+                    if !arena && upload.owned_by(from, key) {
                         canceled = Cancellation::Lease(key);
                         return false;
                     }
                     true
                 });
-                if let Some(ticket) = self.routes.iter().find_map(|(ticket, name)| {
-                    self.rooms
-                        .get(name)?
-                        .guests
+                if let Some(ticket) = self.leases.get(&key).copied().filter(|ticket| {
+                    let Some(room) = self
+                        .routes
                         .get(ticket)
-                        .filter(|guest| guest.addr == from && guest.key == key)
-                        .map(|_| *ticket)
+                        .and_then(|name| self.rooms.get(name))
+                    else {
+                        return false;
+                    };
+                    room.arena == arena
+                        && room
+                            .guests
+                            .get(ticket)
+                            .is_some_and(|guest| guest.addr == from)
                 }) {
+                    self.leases.remove(&key);
                     if let Some(name) = self.routes.remove(&ticket) {
                         if let Some(room) = self.rooms.get_mut(&name) {
                             room.guests.remove(&ticket);
@@ -270,7 +307,9 @@ impl Broker {
                 let closed = self
                     .rooms
                     .iter()
-                    .filter(|(_, room)| (room.host.addr, room.host.key) == host)
+                    .filter(|(_, room)| {
+                        room.arena == arena && (room.host.addr, room.host.key) == host
+                    })
                     .map(|(name, _)| name.clone())
                     .collect::<Vec<_>>();
                 for name in closed {
@@ -286,9 +325,12 @@ impl Broker {
                 relay_only,
                 sequence,
             } if valid_room(&room) => {
-                let Some(session) = self.rooms.get_mut(&room) else {
+                let Some(session) = self.rooms.get_mut(&room).filter(|r| r.arena == arena) else {
                     return self.deny(from, key, "Room not found");
                 };
+                if session.host.addr == from {
+                    return self.deny(from, key, "Host cannot join itself");
+                }
                 let Some(guest) = session
                     .guests
                     .get_mut(&ticket)
@@ -308,7 +350,7 @@ impl Broker {
                 guest.relay_only = relay_only;
                 self.cancellations
                     .remove(&Cancellation::Endpoint(from, key));
-                self.handle(
+                self.handle_request(
                     Packet::Find {
                         room,
                         key,
@@ -316,6 +358,7 @@ impl Broker {
                     },
                     from,
                     now,
+                    arena,
                 )?;
             }
             Packet::Find {
@@ -323,7 +366,7 @@ impl Broker {
                 key,
                 relay_only,
             } if valid_room(&room) => {
-                let Some(session) = self.rooms.get_mut(&room) else {
+                let Some(session) = self.rooms.get_mut(&room).filter(|r| r.arena == arena) else {
                     return self.deny(from, key, "Room not found");
                 };
                 if session.host.addr == from {
@@ -336,11 +379,10 @@ impl Broker {
                 {
                     return self.deny(from, key, "Room not found");
                 }
-                let (ticket, relay_only) = if let Some((ticket, guest)) = session
-                    .guests
-                    .iter_mut()
-                    .find(|(_, guest)| guest.key == key)
-                {
+                let (ticket, relay_only) = if let Some(ticket) = self.leases.get(&key) {
+                    let Some(guest) = session.guests.get_mut(ticket) else {
+                        return self.deny(from, key, "Lease belongs to another room");
+                    };
                     if guest.addr != from {
                         if guest.sequence == 0 {
                             send(
@@ -358,7 +400,12 @@ impl Broker {
                     guest.last_seen = now;
                     (*ticket, guest.relay_only)
                 } else {
-                    if session.guests.len() >= MAX_CONNECTIONS_PER_ROOM {
+                    let limit = if arena {
+                        MAX_ROUTES
+                    } else {
+                        MAX_CONNECTIONS_PER_ROOM
+                    };
+                    if session.guests.len() >= limit {
                         return self.deny(from, key, "Room connections full");
                     }
                     let ticket = random_token()?;
@@ -374,6 +421,7 @@ impl Broker {
                         },
                     );
                     self.routes.insert(ticket, room);
+                    self.leases.insert(key, ticket);
                     (ticket, relay_only)
                 };
                 let direct = !session.host.relay_only && !self.relay_only && !relay_only;
@@ -400,7 +448,7 @@ impl Broker {
                 let Some(name) = self.routes.get(&ticket) else {
                     return Ok(());
                 };
-                let Some(room) = self.rooms.get_mut(name) else {
+                let Some(room) = self.rooms.get_mut(name).filter(|r| !r.arena) else {
                     return Ok(());
                 };
                 let Some(guest) = room.guests.get_mut(&ticket) else {
@@ -444,16 +492,87 @@ impl Broker {
         Ok(())
     }
 
+    fn relay_arena(
+        &mut self,
+        ticket: Token,
+        from: SocketAddr,
+        data: &[u8],
+        payload: &[u8],
+        now: Instant,
+    ) -> io::Result<()> {
+        let Some(room) = self
+            .routes
+            .get(&ticket)
+            .and_then(|name| self.rooms.get_mut(name))
+            .filter(|r| r.arena)
+        else {
+            return Ok(());
+        };
+        let Some(guest) = room.guests.get_mut(&ticket) else {
+            return Ok(());
+        };
+        let guest_sent = from == guest.addr;
+        if !guest_sent && from != room.host.addr {
+            return Ok(());
+        }
+        let Some(packet) = ArenaPacket::decode(payload).filter(|p| p.from_guest() == guest_sent)
+        else {
+            return Ok(());
+        };
+        let to = if packet.from_guest() {
+            guest.last_seen = now;
+            room.host.addr
+        } else {
+            room.host.last_seen = now;
+            guest.addr
+        };
+        match self.socket.send_to(data, to) {
+            Ok(_) => self.relayed += 1,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock
+                        | io::ErrorKind::ConnectionReset
+                        | io::ErrorKind::ConnectionRefused
+                        | io::ErrorKind::NetworkUnreachable
+                        | io::ErrorKind::HostUnreachable
+                ) =>
+            {
+                ()
+            }
+            Err(e) => return Err(e),
+        }
+        Ok(())
+    }
+
     pub fn poll(&mut self) -> io::Result<()> {
         let now = Instant::now();
         self.expire(now);
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
-        for _ in 0..256 {
+        for _ in 0..8 * MAX_ROUTES {
             let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
                 break;
             };
-            if let Some(packet) = decode_request(&self.socket, from, &bytes[..n])? {
-                self.handle(packet, from, now)?;
+            let data = &bytes[..n];
+            match Envelope::decode(data) {
+                Some(Envelope::Control(bytes)) => {
+                    if let Some(packet) = decode_request(&self.socket, from, bytes)? {
+                        self.handle_request(packet, from, now, true)?;
+                    }
+                }
+                Some(Envelope::Data {
+                    ticket,
+                    relay: true,
+                    bytes,
+                }) => {
+                    self.relay_arena(ticket, from, data, bytes, now)?;
+                }
+                Some(Envelope::Data { .. }) => {}
+                None => {
+                    if let Some(packet) = decode_request(&self.socket, from, data)? {
+                        self.handle(packet, from, now)?;
+                    }
+                }
             }
         }
         self.poll_hosted(now);

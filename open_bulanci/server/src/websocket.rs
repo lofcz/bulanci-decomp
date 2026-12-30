@@ -1,3 +1,7 @@
+use bulanci_core::arena::wire::{
+    self,
+    broker::{self, Envelope},
+};
 use bulanci_core::transport::{
     receive, send, Message as GameMessage, Packet, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT,
 };
@@ -85,6 +89,7 @@ struct Peer {
     detach: Option<Packet>,
     lease: Option<Token>,
     pending_host: Option<Token>,
+    arena_lease: Option<Token>,
 }
 
 impl Peer {
@@ -98,7 +103,26 @@ impl Peer {
             detach: None,
             lease: None,
             pending_host: None,
+            arena_lease: None,
         })
+    }
+
+    fn arena_control(&mut self, mut packet: Packet) -> io::Result<bool> {
+        match &mut packet {
+            Packet::Find {
+                key, relay_only, ..
+            }
+            | Packet::Refresh {
+                key, relay_only, ..
+            } if self.arena_lease.is_none_or(|lease| lease == *key) => {
+                *relay_only = true;
+                self.arena_lease = Some(*key);
+            }
+            Packet::Unregister { key } if self.arena_lease == Some(*key) => self.arena_lease = None,
+            _ => return Ok(false),
+        }
+        self.socket.send(&broker::control(&packet)?)?;
+        Ok(true)
     }
 
     fn forward(&mut self, mut packet: Packet) -> io::Result<()> {
@@ -192,6 +216,11 @@ impl Peer {
 
 impl Drop for Peer {
     fn drop(&mut self) {
+        if let Some(key) = self.arena_lease {
+            if let Ok(data) = broker::control(&Packet::Unregister { key }) {
+                let _ = self.socket.send(&data);
+            }
+        }
         if let Some(packet) = &self.detach {
             let _ = send(&self.socket, self.target, packet);
         } else if let Some(key) = self.lease {
@@ -239,32 +268,44 @@ fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io
         for _ in 0..64 {
             match ws.read() {
                 Ok(Message::Binary(data)) => {
-                    if data.starts_with(bulanci_core::arena::wire::PROTOCOL) {
-                        if let Some(packet) = bulanci_core::arena::wire::Packet::decode(&data) {
-                            use bulanci_core::arena::wire::Packet as Arena;
-                            if matches!(
-                                packet,
-                                Arena::Hello { .. }
-                                    | Arena::Enter { .. }
-                                    | Arena::Input { .. }
-                                    | Arena::Leave { .. }
-                            ) {
-                                peer.socket.send(&data)?;
-                                last_input = Instant::now();
+                    let control = match Envelope::decode(&data) {
+                        Some(Envelope::Control(bytes)) => Some(bytes),
+                        envelope => {
+                            let payload = match envelope {
+                                Some(Envelope::Data {
+                                    relay: true, bytes, ..
+                                }) if peer.arena_lease.is_some() => Some(bytes),
+                                Some(_) => continue,
+                                None if data.starts_with(wire::PROTOCOL) => Some(data.as_slice()),
+                                None => None,
+                            };
+                            if let Some(bytes) = payload {
+                                if wire::Packet::decode(bytes).is_some_and(|p| p.from_guest()) {
+                                    peer.socket.send(&data)?;
+                                    last_input = Instant::now();
+                                }
+                                continue;
                             }
+                            None
                         }
-                        continue;
-                    }
-                    let Some(packet) = Packet::decode(&data) else {
-                        if let Some(reply) = Packet::rejection(&data) {
+                    };
+                    let bytes = control.unwrap_or(&data);
+                    let Some(packet) = Packet::decode(bytes) else {
+                        if let Some(reply) = Packet::rejection(bytes) {
                             if !written(ws.flush())? || !written(ws.send(Message::Binary(reply)))? {
                                 break;
                             }
                         }
                         continue;
                     };
+                    if control.is_some() {
+                        if !peer.arena_control(packet)? {
+                            continue;
+                        }
+                    } else {
+                        peer.forward(packet)?;
+                    }
                     last_input = Instant::now();
-                    peer.forward(packet)?;
                 }
                 Ok(Message::Close(_)) => {
                     let _ = ws.flush();

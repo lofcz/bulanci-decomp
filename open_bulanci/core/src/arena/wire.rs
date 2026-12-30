@@ -4,6 +4,19 @@ use crate::transport::{Token, DATAGRAM_LIMIT};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
+pub mod broker;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn bind_udp(addr: std::net::SocketAddr) -> std::io::Result<std::net::UdpSocket> {
+    const SOCKET_BUFFER: usize = 2 * 1024 * 1024;
+    let socket = std::net::UdpSocket::bind(addr)?;
+    socket.set_nonblocking(true)?;
+    let sock = socket2::SockRef::from(&socket);
+    let _ = sock.set_recv_buffer_size(SOCKET_BUFFER);
+    let _ = sock.set_send_buffer_size(SOCKET_BUFFER);
+    Ok(socket)
+}
+
 pub const PROTOCOL: &[u8; 4] = b"OBAN";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]

@@ -238,6 +238,7 @@ impl Broker {
         self.rooms.insert(
             room.clone(),
             Room {
+                arena: false,
                 host,
                 guests: HashMap::new(),
                 hosted: Some(Box::new(Hosted {
