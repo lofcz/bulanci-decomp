@@ -63,19 +63,22 @@ impl Lobby {
             Target::Tab(route) => self.route = route,
             Target::Edit(field) => self.begin(field),
             Target::RoomAction => {
-                if self.room.is_empty() {
-                    let alphabet = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-                    match bulanci_core::transport::random_token() {
-                        Ok(token) => {
-                            self.room = token[..6]
-                                .iter()
-                                .map(|b| alphabet[usize::from(*b) % alphabet.len()] as char)
-                                .collect()
-                        }
-                        Err(e) => self.error = Some(e.to_string()),
-                    }
-                } else {
+                if !self.room.is_empty() {
                     self.room.clear();
+                } else {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        let alphabet = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+                        match bulanci_core::transport::random_token() {
+                            Ok(token) => {
+                                self.room = token[..6]
+                                    .iter()
+                                    .map(|b| alphabet[usize::from(*b) % alphabet.len()] as char)
+                                    .collect()
+                            }
+                            Err(e) => self.error = Some(e.to_string()),
+                        }
+                    }
                 }
                 self.focus = Target::Edit(Field::Room);
             }
