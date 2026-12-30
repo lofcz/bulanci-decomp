@@ -11,6 +11,7 @@ use winit::window::Window;
 const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
 const MAX_IDLE_FRAMES: u8 = 120;
 const SHEET_BYTE_BUDGET: u64 = 64 * 1024 * 1024;
+const INITIAL_INSTANCE_BYTES: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColorDepth {
@@ -277,6 +278,58 @@ impl DrawPlan {
     }
 }
 
+#[derive(Default)]
+struct CachedCanvas {
+    instances: Vec<u8>,
+    batches: Vec<(std::ops::Range<u32>, Weak<Image>)>,
+    complete_upload: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Reuse {
+    None,
+    Instances,
+    Canvas,
+}
+
+impl CachedCanvas {
+    fn reusable(&self, canvas: &Canvas) -> Reuse {
+        if self.instances != bytemuck::cast_slice::<Quad, u8>(&canvas.quads) {
+            return Reuse::None;
+        }
+        if self.batches.len() == canvas.batches.len()
+            && self
+                .batches
+                .iter()
+                .zip(&canvas.batches)
+                .all(|((range, image), batch)| {
+                    *range == batch.range && image.as_ptr() == Arc::as_ptr(&batch.texture.0)
+                })
+        {
+            Reuse::Canvas
+        } else if self.complete_upload {
+            Reuse::Instances
+        } else {
+            Reuse::None
+        }
+    }
+
+    fn record(&mut self, canvas: &Canvas, complete_upload: bool) {
+        self.complete_upload = complete_upload;
+        self.instances.clear();
+        self.instances
+            .extend_from_slice(bytemuck::cast_slice(&canvas.quads));
+        self.batches
+            .resize_with(canvas.batches.len(), || (0..0, Weak::new()));
+        for ((range, image), batch) in self.batches.iter_mut().zip(&canvas.batches) {
+            *range = batch.range.clone();
+            if image.as_ptr() != Arc::as_ptr(&batch.texture.0) {
+                *image = Arc::downgrade(&batch.texture.0);
+            }
+        }
+    }
+}
+
 struct Display {
     instance: gpu::Instance,
     window: Arc<Window>,
@@ -299,6 +352,7 @@ pub struct Renderer {
     background: gpu::Texture,
     background_binding: gpu::BindGroup,
     plan: DrawPlan,
+    previous: Option<CachedCanvas>,
     display: Option<Display>,
     headless_submission: Option<gpu::SubmissionIndex>,
 }
@@ -528,7 +582,7 @@ impl Renderer {
         } else {
             None
         };
-        let instance_buffer = vertex_buffer(&device, 64 * 1024);
+        let instance_buffer = vertex_buffer(&device, INITIAL_INSTANCE_BYTES);
         Ok(Self {
             device,
             queue,
@@ -541,29 +595,32 @@ impl Renderer {
             background,
             background_binding,
             plan: DrawPlan::default(),
+            previous: None,
             display,
             headless_submission: None,
         })
     }
 
-    pub fn draw(&mut self, canvas: &Canvas) -> Result<()> {
-        let frame = if let Some(display) = self.display.as_mut() {
-            let Some(frame) = display.acquire(&self.device)? else {
-                return Ok(());
-            };
-            Some(frame)
-        } else {
-            None
-        };
+    fn prepare_canvas(&mut self, canvas: &Canvas) -> Result<bool> {
+        let reuse = self
+            .previous
+            .as_ref()
+            .map_or(Reuse::None, |last| last.reusable(canvas));
         let mut resident = 0;
         self.sheets.retain(|_, sheet| {
             if sheet.idle_frames >= MAX_IDLE_FRAMES || sheet.image.strong_count() == 0 {
                 return false;
             }
-            sheet.idle_frames += 1;
+            if reuse != Reuse::Canvas || sheet.idle_frames > 0 {
+                sheet.idle_frames += 1;
+            }
             resident += sheet.bytes;
             true
         });
+        if reuse == Reuse::Canvas {
+            return Ok(false);
+        }
+        let mut previous = self.previous.take().unwrap_or_default();
         let instances = self.plan.prepare(canvas, |texture| {
             let sheet = match self.sheets.entry(texture.key()) {
                 Entry::Occupied(slot) => slot.into_mut(),
@@ -585,15 +642,23 @@ impl Renderer {
             let size = instance_capacity(bytes.len() as u64, self.device.limits().max_buffer_size)?;
             self.instance_buffer = vertex_buffer(&self.device, size);
         }
-        if !bytes.is_empty() {
+        let complete_upload = instances.len() == canvas.quads.len();
+        if !bytes.is_empty() && (reuse != Reuse::Instances || !complete_upload) {
             self.queue.write_buffer(&self.instance_buffer, 0, bytes);
         }
-        let mut commands = self.device.create_command_encoder(&Default::default());
+        if std::mem::size_of_val(canvas.quads.as_slice()) as u64 <= INITIAL_INSTANCE_BYTES {
+            previous.record(canvas, complete_upload);
+            self.previous = Some(previous);
+        }
+        Ok(true)
+    }
+
+    fn render_canvas(&self, commands: &mut gpu::CommandEncoder) {
         for layer in &self.plan.layers {
             if let Some(area) = layer.background {
-                area.copy(&mut commands, &self.logical, &self.background);
+                area.copy(commands, &self.logical, &self.background);
             }
-            let mut pass = pass(&mut commands, &self.target, layer.background.is_none());
+            let mut pass = pass(commands, &self.target, layer.background.is_none());
             pass.set_pipeline(&self.sprites);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
             pass.set_bind_group(1, &self.background_binding, &[]);
@@ -601,6 +666,28 @@ impl Renderer {
                 pass.set_bind_group(0, &self.sheets[key].binding, &[]);
                 pass.draw(0..4, range.clone());
             }
+        }
+    }
+
+    pub fn draw(&mut self, canvas: &Canvas) -> Result<()> {
+        let frame = if let Some(display) = self.display.as_mut() {
+            if display.reconfigure {
+                self.previous = None;
+            }
+            let Some(frame) = display.acquire(&self.device)? else {
+                return Ok(());
+            };
+            Some(frame)
+        } else {
+            None
+        };
+        let redraw = self.prepare_canvas(canvas)?;
+        if !redraw && frame.is_none() {
+            return Ok(());
+        }
+        let mut commands = self.device.create_command_encoder(&Default::default());
+        if redraw {
+            self.render_canvas(&mut commands);
         }
         if let (Some(frame), Some(display)) = (frame.as_ref(), self.display.as_ref()) {
             let backbuffer = frame.texture.create_view(&Default::default());
@@ -698,6 +785,77 @@ mod scenarios;
 mod tests {
     use super::*;
     use crate::gfx::Color;
+
+    #[test]
+    fn cached_canvas_requires_identical_geometry_tints_sources_and_batch_ranges() -> Result<()> {
+        let first = Texture::from_rgba(2, 1, vec![255; 8])?;
+        let second = Texture::from_rgba(2, 1, vec![127; 8])?;
+        let mut canvas = Canvas::new();
+        let mut stored = CachedCanvas::default();
+        let paint = |canvas: &mut Canvas, middle: &Texture, x, source, tint| {
+            canvas.clear();
+            let rect = Rect::new(0., 0., 1., 1.);
+            canvas.sprite(&first, None, rect, Color::WHITE);
+            canvas.sprite(
+                middle,
+                Some(Rect::new(source, 0., 1., 1.)),
+                Rect::new(x, 0., 1., 1.),
+                tint,
+            );
+            canvas.sprite(&second, None, rect, Color::WHITE);
+        };
+        paint(&mut canvas, &first, 1., 0., Color::WHITE);
+        stored.record(&canvas, true);
+        assert_eq!(stored.reusable(&canvas), Reuse::Canvas);
+        paint(&mut canvas, &second, 1., 0., Color::WHITE);
+        assert_eq!(stored.reusable(&canvas), Reuse::Instances);
+        paint(&mut canvas, &first, 2., 0., Color::WHITE);
+        assert_eq!(stored.reusable(&canvas), Reuse::None);
+        paint(&mut canvas, &first, 1., 1., Color::WHITE);
+        assert_eq!(stored.reusable(&canvas), Reuse::None);
+        paint(&mut canvas, &first, 1., 0., Color::BLACK);
+        assert_eq!(stored.reusable(&canvas), Reuse::None);
+        paint(&mut canvas, &first, 1., 0., Color::WHITE);
+        assert_eq!(stored.reusable(&canvas), Reuse::Canvas);
+        canvas.clear();
+        drop(first);
+        drop(second);
+        assert!(stored
+            .batches
+            .iter()
+            .all(|(_, image)| image.strong_count() == 0));
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
+    fn animation_frame_changes_reuse_only_complete_instance_uploads() -> Result<()> {
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let mut canvas = Canvas::new();
+        let clear = Texture::from_rgba(1, 1, vec![0; 4])?;
+        let red = Texture::from_rgba(1, 1, vec![255, 0, 0, 255])?;
+        let blue = Texture::from_rgba(1, 1, vec![0, 0, 255, 255])?;
+        let white = Texture::from_rgba(1, 1, vec![255; 4])?;
+        for (frame, reuse, expected) in [
+            (&red, Reuse::None, [255, 0, 0, 255]),
+            (&blue, Reuse::Instances, [0, 0, 255, 255]),
+            (&clear, Reuse::Instances, [0, 0, 0, 255]),
+            (&clear, Reuse::Canvas, [0, 0, 0, 255]),
+            (&red, Reuse::None, [255, 0, 0, 255]),
+        ] {
+            canvas.clear();
+            canvas.sprite(frame, None, Rect::new(1., 0., 1., 1.), Color::WHITE);
+            canvas.sprite(&white, None, Rect::new(2., 0., 1., 1.), Color::WHITE);
+            if let Some(previous) = &renderer.previous {
+                assert_eq!(previous.reusable(&canvas), reuse);
+            }
+            renderer.draw(&canvas)?;
+            let image = renderer.capture()?;
+            assert_eq!(image[(1, 0)].0, expected);
+            assert_eq!(image[(2, 0)].0, [255; 4]);
+        }
+        Ok(())
+    }
 
     #[test]
     fn visible_instances_close_batch_gaps_without_reordering_blends() -> Result<()> {
@@ -921,6 +1079,7 @@ mod tests {
         canvas.sprite(&sprite, None, dest, Color::WHITE);
         renderer.draw(&canvas)?;
         assert_eq!(renderer.instance_buffer.size(), initial_capacity);
+        assert!(renderer.previous.is_none());
         assert_eq!(renderer.sheets.len(), 1);
         let first = renderer.capture()?;
         assert_eq!(first[(1, 1)].0, [12, 34, 56, 255]);

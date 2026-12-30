@@ -77,6 +77,35 @@ fn started(config: MatchConfig) -> Result<Authority> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+fn repeated_four_player_frames_reuse_the_image_until_a_texture_changes() -> Result<()> {
+    let mut scene = Scene::new()?;
+    let snapshot = started(MatchConfig {
+        capacity: 4,
+        networked: true,
+        ..MatchConfig::for_map(65856)?
+    })?
+    .snapshot();
+    let original = scene.capture(&snapshot)?;
+    assert!(scene.renderer.headless_submission.take().is_some());
+    let sheets = scene.renderer.sheets.len();
+    for _ in 0..=MAX_IDLE_FRAMES {
+        scene.render(&snapshot, &[0, 1], &Hud::default())?;
+    }
+    assert!(scene.renderer.headless_submission.is_none());
+    assert_eq!(scene.renderer.sheets.len(), sheets);
+    assert!(scene.renderer.capture()? == original);
+    let mut recolored = snapshot.clone();
+    let player = recolored.simulation.player_mut(0).unwrap();
+    player.color = (player.color + 1) % 7;
+    let changed = scene.capture(&recolored)?;
+    assert!(scene.renderer.headless_submission.is_some());
+    assert!(changed != original);
+    assert!(scene.capture(&snapshot)? == original);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
 fn predicted_shot_and_rollback_match_both_authoritative_images() -> Result<()> {
     let mut scene = Scene::new()?;
     let mut rejected = started(MatchConfig {
