@@ -1,0 +1,260 @@
+use super::{map::Map, Actor, Command, Event, Frame, Point, Projectile, Smoke, Weapon, HZ};
+use spatial::{indices, Partition, Positions};
+use std::collections::VecDeque;
+
+mod motion;
+mod ordnance;
+mod spatial;
+#[cfg(test)]
+mod tests;
+mod trace;
+
+pub use ordnance::blast_radius;
+
+pub const SPAWN_AMMO: [u8; 10] = [5, 4, 16, 2, 4, 1, 5, 2, 1, 1];
+pub const DASH_COOLDOWN: u32 = 2 * HZ;
+pub const DASH_TICKS: u32 = HZ / 10;
+pub const SMOKE_TICKS: u32 = 12 * HZ;
+pub const SMOKE_RADIUS: i32 = 116;
+pub const FLASH_TICKS: u32 = 3 * HZ;
+pub const FLASH_RADIUS: i32 = 450;
+pub const MAX_REWIND: u8 = (HZ / 5) as u8;
+pub const SNIPER_RANGE: i32 = 2048;
+pub const SUBPIXEL: i32 = 256;
+pub const HEIGHT: i32 = 32;
+pub const RADIUS: i32 = 13;
+pub const LIGHT_RADIUS: i32 = 8;
+pub const MINE_ARM_TICKS: u32 = 2 * HZ;
+pub const PISTOL_RELOAD: u32 = 3 * HZ / 2;
+
+pub fn aim_at(actor: &Actor) -> Point {
+    actor.pos + Point::new(0, 0, HEIGHT / 2)
+}
+
+fn dot(a: Point, b: Point) -> i64 {
+    i64::from(a.x) * i64::from(b.x)
+        + i64::from(a.y) * i64::from(b.y)
+        + i64::from(a.z) * i64::from(b.z)
+}
+
+fn scale(v: Point, ratio: i64, divisor: i64) -> Point {
+    let component = |a| (i64::from(a) * ratio / divisor) as i32;
+    Point::new(component(v.x), component(v.y), component(v.z))
+}
+
+fn normalized(v: Point, length: i32) -> Point {
+    let accuracy = i64::from(SUBPIXEL);
+    let magnitude = (dot(v, v) * accuracy.pow(2)).isqrt();
+    if magnitude == 0 {
+        return Point::default();
+    }
+    scale(v, i64::from(length) * accuracy, magnitude)
+}
+
+fn integrate(velocity: Point, remainder: &mut Point) -> Point {
+    let accumulated = *remainder + velocity;
+    let whole = scale(accumulated, 1, SUBPIXEL.into());
+    *remainder = accumulated - scale(whole, SUBPIXEL.into(), 1);
+    whole
+}
+
+pub fn obscured(frame: &Frame, from: Point, to: Point) -> bool {
+    let direction = to - from;
+    let length2 = dot(direction, direction);
+    let radius2 = i64::from(SMOKE_RADIUS).pow(2);
+    frame.smokes.iter().any(|cloud| {
+        if cloud.expires <= frame.tick {
+            return false;
+        }
+        let offset = cloud.pos - from;
+        let along = dot(offset, direction);
+        if along <= 0 {
+            return dot(offset, offset) < radius2;
+        }
+        if along >= length2 {
+            return to.distance_squared(cloud.pos) < radius2;
+        }
+        let clearance = dot(offset, offset) - radius2;
+        i128::from(clearance) * i128::from(length2) < i128::from(along).pow(2)
+    })
+}
+
+pub fn visible(frame: &Frame, from: Point, to: Point) -> bool {
+    !obscured(frame, from, to) && frame.map().clear(from, to)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Combat {
+    map: Option<u8>,
+    lamps: Partition<u64>,
+    bodies: Partition<u128>,
+    history: VecDeque<Positions>,
+}
+
+pub const fn fire_interval(weapon: Weapon) -> u32 {
+    match weapon {
+        Weapon::Pistol => 13,
+        Weapon::Shotgun => 47,
+        Weapon::MachineGun => 8,
+        Weapon::Rocket | Weapon::Mine | Weapon::Detonator => 22,
+        Weapon::Sniper => 75,
+        Weapon::Flash | Weapon::Smoke | Weapon::Explosive => 39,
+    }
+}
+
+fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> bool {
+    if actor.reload_ready > 0 && frame.tick >= actor.reload_ready {
+        actor.ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
+        actor.reload_ready = 0;
+    }
+    let busy = frame.objectives.bomb.user == Some(actor.id);
+    if !busy {
+        if let Some(selected) = cmd.weapon {
+            if selected == Weapon::Pistol || actor.ammo[selected as usize] > 0 {
+                actor.weapon = selected;
+            }
+        }
+        if actor.ammo[actor.weapon as usize] == 0 && frame.tick >= actor.fire_ready {
+            actor.weapon = Weapon::Pistol;
+        }
+    }
+    motion::advance(frame, actor, cmd, nearby, busy)
+}
+
+fn trigger(frame: &Frame, actor: &mut Actor, cmd: Command) -> bool {
+    if !cmd.fire || frame.tick < actor.fire_ready || frame.objectives.bomb.user == Some(actor.id) {
+        return false;
+    }
+    let ammo = &mut actor.ammo[actor.weapon as usize];
+    if *ammo == 0 {
+        return false;
+    }
+    if actor.weapon == Weapon::Mine && actor.pos.z > frame.map().support(actor.pos) {
+        return false;
+    }
+    if actor.weapon == Weapon::Detonator {
+        let mut mines = frame
+            .ordnance
+            .iter()
+            .filter(|mine| mine.owner == actor.id && mine.weapon == Weapon::Mine);
+        if !mines.clone().any(|mine| ordnance::armed(mine, frame.tick)) {
+            return false;
+        }
+        if mines.all(|mine| ordnance::armed(mine, frame.tick)) {
+            *ammo -= 1;
+        }
+    } else {
+        *ammo -= 1;
+    }
+    actor.fire_ready = frame.tick + fire_interval(actor.weapon);
+    if actor.weapon == Weapon::Pistol && *ammo == 0 {
+        actor.reload_ready = frame.tick + PISTOL_RELOAD;
+    }
+    true
+}
+
+impl Combat {
+    pub fn predict(frame: &Frame, actor: &mut Actor, cmd: Command) {
+        if !actor.alive() {
+            return;
+        }
+        prepare(frame, actor, cmd, (1 << frame.players.len()) - 1);
+        trigger(frame, actor, cmd);
+    }
+
+    fn record(&mut self, frame: &Frame) {
+        if self.map != Some(frame.map) {
+            self.map = Some(frame.map);
+            self.lamps.lamps(frame.map());
+            self.history.clear();
+        }
+        if self
+            .history
+            .back()
+            .is_some_and(|last| last.tick + 1 != frame.tick)
+        {
+            self.history.clear();
+        }
+        let mut current = if self.history.len() > usize::from(MAX_REWIND) {
+            self.history.pop_front().unwrap()
+        } else {
+            Positions::default()
+        };
+        current.record(frame, self.history.back());
+        self.history.push_back(current);
+    }
+}
+
+impl Combat {
+    pub fn step(&mut self, frame: &mut Frame, commands: &[Command]) {
+        frame.smokes.retain(|smoke| smoke.expires > frame.tick);
+        self.bodies.fill(&frame.players);
+        let command = |i| commands.get(i).copied().unwrap_or_default();
+        for i in 0..frame.players.len() {
+            if !frame.players[i].alive() {
+                continue;
+            }
+            let mut player = std::mem::take(&mut frame.players[i]);
+            let nearby = self
+                .bodies
+                .nearby(player.pos, 2 * motion::DASH_SPEED + HEIGHT);
+            if prepare(frame, &mut player, command(i), nearby) {
+                frame.events.push(Event::Dash { player: player.id });
+            }
+            frame.players[i] = player;
+        }
+        self.record(frame);
+        for i in 0..frame.players.len() {
+            let cmd = command(i);
+            if !cmd.fire || !frame.players[i].alive() {
+                continue;
+            }
+            let mut player = std::mem::take(&mut frame.players[i]);
+            let fired = trigger(frame, &mut player, cmd);
+            frame.players[i] = player;
+            if fired {
+                self.shoot(frame, i, cmd.rewind);
+            }
+        }
+        self.advance_ordnance(frame);
+    }
+}
+
+fn break_light(frame: &mut Frame, index: usize) {
+    let light = 1 << index;
+    if frame.broken_lights & light == 0 {
+        frame.broken_lights |= light;
+        frame.events.push(Event::Light { index: index as u8 });
+    }
+}
+
+fn damage(frame: &mut Frame, owner: u8, victim: usize, weapon: Weapon, amount: i16) {
+    let target = &frame.players[victim];
+    if !target.alive() || amount <= 0 {
+        return;
+    }
+    if owner != target.id
+        && frame
+            .player(owner)
+            .is_some_and(|shooter| shooter.allied(target))
+    {
+        return;
+    }
+    let player = &mut frame.players[victim];
+    let actual = player.hp.min(amount);
+    player.hp -= actual;
+    frame.events.push(Event::Hit {
+        player: owner,
+        victim: player.id,
+        damage: actual as u8,
+    });
+    if player.hp == 0 {
+        player.velocity = Point::default();
+        player.dash_until = 0;
+        frame.events.push(Event::Kill {
+            killer: owner,
+            victim: player.id,
+            weapon,
+        });
+    }
+}

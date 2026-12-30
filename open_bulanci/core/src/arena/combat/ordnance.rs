@@ -1,0 +1,383 @@
+use super::motion::RUN_SPEED;
+use super::trace::{Hit, Target};
+use super::{
+    aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Actor, Combat, Event,
+    Frame, Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS,
+    SMOKE_TICKS, SNIPER_RANGE, SUBPIXEL,
+};
+
+const BULLET_SPEED: i32 = crate::engine::BULLET_SPEED * SUBPIXEL / 3;
+const BUCKSHOT_SPREAD: i32 = 5 * SUBPIXEL / 3;
+const PELLETS: u8 = 5;
+const ROCKET_SPEED: i32 = 10 * SUBPIXEL;
+const BULLET_LIFETIME: u32 = HZ * 2;
+const MINE_LIFETIME: u32 = HZ * 90;
+const MINE_PROXIMITY: i32 = 30;
+const GRENADE_FUSE: u32 = HZ * 3 / 2;
+const SMOKE_FUSE: u32 = HZ * 3;
+const GRENADE_GRAVITY: i32 = SUBPIXEL / 4;
+const THROW_SPEED: i32 = 10;
+const MAX_FLIGHT: i32 = 52;
+const MIN_FLIGHT: i32 = 14;
+const SLEEP_SPEED: i32 = SUBPIXEL;
+const MAX_BOUNCES_PER_TICK: usize = 3;
+const SNIPER_DAMAGE: i16 = 120;
+
+pub(super) fn armed(mine: &Projectile, tick: u32) -> bool {
+    tick >= mine.expires.saturating_sub(MINE_LIFETIME) + MINE_ARM_TICKS
+}
+
+fn throw_velocity(target: Point, momentum: Point) -> Point {
+    let horizontal = Point::new(target.x, target.y, 0);
+    let distance = dot(horizontal, horizontal).isqrt() as i32;
+    let ticks = (distance / THROW_SPEED).clamp(MIN_FLIGHT, MAX_FLIGHT);
+    let mut velocity = if distance > ticks * THROW_SPEED {
+        normalized(horizontal, THROW_SPEED * SUBPIXEL)
+    } else {
+        scale(horizontal, SUBPIXEL.into(), ticks.into())
+    };
+    velocity.z = (target.z * SUBPIXEL / ticks + GRENADE_GRAVITY * ticks / 2)
+        .clamp(-THROW_SPEED * SUBPIXEL, THROW_SPEED * SUBPIXEL);
+    let limit = RUN_SPEED * SUBPIXEL;
+    let carry = if dot(momentum, momentum) > i64::from(limit).pow(2) {
+        normalized(momentum, limit)
+    } else {
+        momentum
+    };
+    velocity + scale(carry, 5, 4)
+}
+
+fn launch_velocity(actor: &Actor, aim: Point, pellet: u8) -> Point {
+    let spread = match actor.weapon {
+        Weapon::Mine => return Point::default(),
+        Weapon::Rocket => return normalized(aim, ROCKET_SPEED),
+        Weapon::Flash | Weapon::Smoke | Weapon::Explosive => {
+            return throw_velocity(aim, actor.velocity)
+        }
+        Weapon::Shotgun => {
+            let outer = i32::from(PELLETS) - 1;
+            (i32::from(pellet) * 2 - outer) * BUCKSHOT_SPREAD / outer
+        }
+        Weapon::MachineGun => {
+            let recoil = [0, -2, 1, 0, 3, 1, -3, 2];
+            let phase = (usize::from(actor.ammo[Weapon::MachineGun as usize]) + 1) % recoil.len();
+            recoil[phase] * SUBPIXEL / 3
+        }
+        _ => 0,
+    };
+    let bullet = normalized(aim, BULLET_SPEED);
+    let drift = Point::new(-bullet.y, bullet.x, 0);
+    bullet + scale(drift, spread.into(), BULLET_SPEED.into())
+}
+
+impl Combat {
+    pub(super) fn shoot(&self, frame: &mut Frame, index: usize, rewind: u8) {
+        let actor = &frame.players[index];
+        let player = actor.id;
+        let weapon = actor.weapon;
+        let from = aim_at(actor);
+        let mut to = actor.aim;
+        if to == from {
+            to.x += 1;
+        }
+        let trace = if weapon == Weapon::Sniper {
+            to = from + normalized(to - from, SNIPER_RANGE);
+            self.impact(frame, player, from, to, rewind)
+        } else {
+            None
+        };
+        frame.events.push(Event::Shot {
+            player,
+            weapon,
+            from,
+            to: trace.map_or(to, |hit| hit.pos),
+        });
+        if weapon == Weapon::Sniper {
+            if let Some(hit) = trace {
+                match hit.target {
+                    Target::Player(i) => damage(frame, player, i, weapon, SNIPER_DAMAGE),
+                    Target::Light(i) => break_light(frame, i),
+                    Target::Wall => {}
+                }
+            }
+            return;
+        }
+        if weapon == Weapon::Detonator {
+            for mine in &mut frame.ordnance {
+                if mine.weapon == Weapon::Mine && mine.owner == player && armed(mine, frame.tick) {
+                    mine.expires = frame.tick;
+                }
+            }
+            return;
+        }
+        let lifetime = match weapon {
+            Weapon::Mine => MINE_LIFETIME,
+            Weapon::Flash | Weapon::Explosive => GRENADE_FUSE,
+            Weapon::Smoke => SMOKE_FUSE,
+            _ => BULLET_LIFETIME,
+        };
+        let pos = if weapon == Weapon::Mine {
+            actor.pos + Point::new(0, 0, 1)
+        } else {
+            from
+        };
+        let count = if weapon == Weapon::Shotgun {
+            PELLETS
+        } else {
+            1
+        };
+        for pellet in 0..count {
+            let velocity = launch_velocity(actor, to - from, pellet);
+            let id = (frame.tick << 10) | (u32::from(player) << 3) | u32::from(pellet);
+            frame.ordnance.push(Projectile {
+                id,
+                owner: player,
+                weapon,
+                pos,
+                velocity,
+                remainder: Point::default(),
+                expires: frame.tick + lifetime,
+            });
+        }
+    }
+
+    pub(super) fn advance_ordnance(&self, frame: &mut Frame) {
+        let mut active = std::mem::take(&mut frame.ordnance);
+        active.retain_mut(|p| match p.weapon {
+            Weapon::Flash | Weapon::Smoke | Weapon::Explosive => self.grenade(frame, p),
+            Weapon::Mine => self.mine(frame, p),
+            _ => self.bullet(frame, p),
+        });
+        frame.ordnance = active;
+    }
+
+    fn bullet(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
+        let to = p.pos + integrate(p.velocity, &mut p.remainder);
+        let hit = self.impact(frame, p.owner, p.pos, to, 0);
+        p.pos = hit.map_or(to, |h| h.pos);
+        if let Some(Hit {
+            target: Target::Light(i),
+            ..
+        }) = hit
+        {
+            break_light(frame, i);
+        }
+        if p.weapon == Weapon::Rocket && (hit.is_some() || p.expires <= frame.tick) {
+            if let Some(h) = hit {
+                p.pos = separate(h);
+            }
+            self.explode(frame, p);
+            return false;
+        }
+        if let Some(Hit {
+            target: Target::Player(i),
+            ..
+        }) = hit
+        {
+            let amount = match p.weapon {
+                Weapon::Pistol => 34,
+                Weapon::Shotgun => 26,
+                Weapon::MachineGun => 24,
+                _ => 0,
+            };
+            damage(frame, p.owner, i, p.weapon, amount);
+        }
+        hit.is_none() && p.expires > frame.tick
+    }
+}
+
+fn separate(hit: Hit) -> Point {
+    let n = hit.normal;
+    hit.pos + Point::new(n.x.signum(), n.y.signum(), n.z.signum())
+}
+
+fn rebound(velocity: Point, hit: Hit) -> Point {
+    let normal = hit.normal;
+    let length2 = dot(normal, normal);
+    if length2 == 0 {
+        return Point::default();
+    }
+    let reflected = velocity - scale(normal, 2 * dot(velocity, normal), length2);
+    let elasticity = match hit.target {
+        Target::Player(_) => 15,
+        Target::Wall | Target::Light(_) => 45,
+    };
+    let after = scale(reflected, elasticity, 100);
+    if normal.z > 0 && dot(after, after) < i64::from(SLEEP_SPEED).pow(2) {
+        return Point::default();
+    }
+    after
+}
+
+impl Combat {
+    fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
+        let resting = p.velocity == Point::default() && frame.map().floor(p.pos) + 1 >= p.pos.z;
+        if p.expires <= frame.tick
+            || (p.weapon == Weapon::Smoke
+                && resting
+                && frame.tick >= p.expires.saturating_sub(SMOKE_FUSE - GRENADE_FUSE))
+        {
+            self.explode(frame, p);
+            return false;
+        }
+        if resting {
+            return true;
+        }
+        p.velocity.z -= GRENADE_GRAVITY / 2;
+        let mut delta = integrate(p.velocity, &mut p.remainder);
+        p.velocity.z -= GRENADE_GRAVITY / 2;
+        for _ in 0..MAX_BOUNCES_PER_TICK {
+            if delta == Point::default() {
+                break;
+            }
+            let to = p.pos + delta;
+            let Some(hit) = self.impact(frame, p.owner, p.pos, to, 0) else {
+                p.pos = to;
+                break;
+            };
+            if let Target::Light(i) = hit.target {
+                break_light(frame, i);
+            }
+            p.pos = separate(hit);
+            p.velocity = rebound(p.velocity, hit);
+            p.remainder = Point::default();
+            let remaining = to - hit.pos;
+            let full = dot(delta, delta);
+            delta = scale(
+                p.velocity,
+                dot(remaining, delta).clamp(0, full),
+                full * i64::from(SUBPIXEL),
+            );
+        }
+        true
+    }
+
+    fn mine(&self, frame: &mut Frame, p: &Projectile) -> bool {
+        if frame.tick >= p.expires {
+            self.explode(frame, p);
+            return false;
+        }
+        if armed(p, frame.tick) {
+            let nearby = self
+                .history
+                .back()
+                .unwrap()
+                .actors
+                .nearby(p.pos, MINE_PROXIMITY);
+            let triggered = indices(nearby).any(|i| {
+                let actor = &frame.players[i];
+                actor.alive()
+                    && actor.pos.distance_squared(p.pos) < i64::from(MINE_PROXIMITY).pow(2)
+                    && frame.map().clear(p.pos, aim_at(actor))
+            });
+            if triggered {
+                self.explode(frame, p);
+                return false;
+            }
+        }
+        true
+    }
+}
+
+fn flash_exposure(frame: &Frame, from: Point, eye: Point) -> i32 {
+    let map = frame.map();
+    if map.clear(from, eye) {
+        return 6;
+    }
+    let towards = eye - from;
+    let side = normalized(Point::new(-towards.y, towards.x, 0), 42);
+    let above = from + Point::new(0, 0, 8);
+    [from + Point::new(0, 0, 32), above + side, above - side]
+        .into_iter()
+        .filter(|&via| map.clear(from, via) && map.clear(via, eye))
+        .count() as i32
+}
+
+fn flash(frame: &mut Frame, origin: Point, victim: usize) {
+    let actor = &frame.players[victim];
+    let eye = aim_at(actor);
+    let distance = eye.distance_squared(origin).isqrt() as i32;
+    if distance >= FLASH_RADIUS {
+        return;
+    }
+    let exposure = flash_exposure(frame, origin, eye);
+    if exposure == 0 {
+        return;
+    }
+    let alignment = dot(
+        normalized(actor.aim - eye, 100),
+        normalized(origin - eye, 100),
+    );
+    let sensitivity = match alignment {
+        6000.. => 10,
+        3000.. => 7,
+        -2000.. => 4,
+        _ => 2,
+    };
+    let ticks = FLASH_TICKS as i32 * (FLASH_RADIUS - distance) * exposure * sensitivity
+        / (FLASH_RADIUS * 6 * 10);
+    frame.players[victim].flash_until = actor.flash_until.max(frame.tick + ticks as u32);
+}
+
+pub const fn blast_radius(weapon: Weapon) -> i32 {
+    match weapon {
+        Weapon::Explosive => 156,
+        Weapon::Mine => 92,
+        Weapon::Rocket => 110,
+        Weapon::Flash => FLASH_RADIUS,
+        _ => 0,
+    }
+}
+
+impl Combat {
+    fn explode(&self, frame: &mut Frame, p: &Projectile) {
+        let pos = p.pos;
+        let weapon = p.weapon;
+        frame.events.push(Event::Blast { pos, weapon });
+        if weapon == Weapon::Smoke {
+            frame.smokes.push(Smoke {
+                pos,
+                expires: frame.tick + SMOKE_TICKS,
+            });
+            return;
+        }
+        let radius = blast_radius(weapon);
+        let radius2 = i64::from(radius).pow(2);
+        let nearby = self.history.back().unwrap().actors.nearby(pos, radius);
+        for i in indices(nearby) {
+            let actor = &frame.players[i];
+            if !actor.alive() {
+                continue;
+            }
+            if weapon == Weapon::Flash {
+                flash(frame, pos, i);
+                continue;
+            }
+            let center = aim_at(actor);
+            let d2 = pos.distance_squared(center);
+            if d2 >= radius2 {
+                continue;
+            }
+            let samples = [-10, 0, 10];
+            let exposed = samples
+                .into_iter()
+                .filter(|&z| frame.map().clear(pos, center + Point::new(0, 0, z)))
+                .count() as i64;
+            let peak = if weapon == Weapon::Explosive {
+                140
+            } else {
+                130
+            };
+            let amount = peak * (radius2 - d2) * exposed / (radius2 * samples.len() as i64);
+            damage(frame, p.owner, i, weapon, amount as i16);
+        }
+        if weapon != Weapon::Flash {
+            let map = frame.map();
+            for (i, light) in map.lights.iter().enumerate() {
+                if pos.distance_squared(light.pos) <= radius2 && map.clear(pos, light.pos) {
+                    break_light(frame, i);
+                }
+            }
+        }
+    }
+}
