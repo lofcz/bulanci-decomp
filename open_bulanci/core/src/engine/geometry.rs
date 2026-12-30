@@ -323,7 +323,7 @@ impl Player {
         self.hitbox_with(SimTunables::default())
     }
 
-    pub(super) fn hitbox_with(&self, t: SimTunables) -> MapObstacle {
+    pub(crate) fn hitbox_with(&self, t: SimTunables) -> MapObstacle {
         self.pos
             .offset(-t.player_w / 2, 31 - t.player_h)
             .rect(t.player_w, t.player_h)

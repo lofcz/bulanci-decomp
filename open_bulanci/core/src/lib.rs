@@ -61,6 +61,7 @@ pub struct Bullet {
     pub is_active: bool,
     pub facing_dir: u8,
     pub kind: ShotKind,
+    pub sprite: Option<ShotSprite>,
     pub pellet: u8,
     pub step: u32,
     pub next_step_ms: u64,

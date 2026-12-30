@@ -334,6 +334,7 @@ impl EngineSimulation {
             !valid_pos(b.pos)
                 || b.facing_dir > 3
                 || b.pellet > 4
+                || b.sprite.is_some_and(|s| !s.valid())
                 || b.step > 65536
                 || b.velocity_x.unsigned_abs() > 1024
                 || b.velocity_y.unsigned_abs() > 1024

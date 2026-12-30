@@ -61,6 +61,19 @@ pub enum ShotKind {
     Burst,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ShotSprite {
+    pub resource: u32,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl ShotSprite {
+    pub(super) fn valid(self) -> bool {
+        (1..=65536).contains(&self.width) && (1..=65536).contains(&self.height)
+    }
+}
+
 impl ShotKind {
     pub fn track(self, facing: u8) -> u32 {
         [0x1006d, 0x10017, 0x10031, 0x1004f][self as usize] + ((facing as u32 + 1) & 3)

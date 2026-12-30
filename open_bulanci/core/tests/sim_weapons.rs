@@ -1,7 +1,7 @@
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::{
-    BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, Weapon,
-    WeaponMode, RIGHT,
+    BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, ShotSprite,
+    Weapon, WeaponMode, RIGHT,
 };
 
 fn arena() -> EngineSimulation {
@@ -125,6 +125,33 @@ fn five_pellets_spread_but_only_the_blocked_ones_are_removed() {
     assert!(!s.state.bullets.iter().any(|b| b.pellet == 0));
     assert!(s.state.bullets.iter().any(|b| b.pellet == 4));
     assert_eq!(s.player(0).unwrap().ammo[1], 3);
+}
+
+#[test]
+fn script_shot_sprite_controls_both_spawn_and_swept_hitboxes() {
+    let sprite = ShotSprite {
+        resource: 57,
+        width: 15,
+        height: 18,
+    };
+    for (offset, hit_tick) in [(65, 0), (90, 3)] {
+        let mut sim = arena();
+        sim.add_player(1, 1, 125 + offset, 100);
+        sim.spawn_shot_ex(155, 80, RIGHT, 0, 1, Some(sprite));
+        if hit_tick > 0 {
+            let shot = sim.state.bullets[0];
+            assert_eq!(shot.sprite, Some(sprite));
+            assert_eq!(shot.bounds().y2, 98);
+        }
+        steps(&mut sim, hit_tick);
+        assert_eq!(sim.player(0).unwrap().kills, 1);
+        assert!(sim.state.bullets.is_empty());
+        let mut stock = arena();
+        stock.add_player(1, 1, 125 + offset, 100);
+        stock.spawn_shot(155, 80, RIGHT, 0, 1);
+        steps(&mut stock, 6);
+        assert_eq!(stock.player(0).unwrap().kills, 0);
+    }
 }
 
 #[test]

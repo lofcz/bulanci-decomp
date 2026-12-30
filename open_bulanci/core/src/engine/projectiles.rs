@@ -1,12 +1,16 @@
 use super::EngineSimulation;
 use crate::{
-    Bullet, Explosion, GameEvent, MapObstacle, Mine, Position, ShotKind, DOWN, LEFT, NO_OWNER,
-    RIGHT, UP,
+    Bullet, Explosion, GameEvent, MapObstacle, Mine, Position, ShotKind, ShotSprite, DOWN, LEFT,
+    NO_OWNER, RIGHT, UP,
 };
 
 impl Bullet {
     pub fn bounds(self) -> MapObstacle {
-        let (w, h) = self.kind.dimensions(self.facing_dir);
+        let (w, h) = if let Some(sprite) = self.sprite {
+            (sprite.width, sprite.height)
+        } else {
+            self.kind.dimensions(self.facing_dir)
+        };
         self.pos.rect(w, h)
     }
 
@@ -43,17 +47,40 @@ impl Explosion {
 
 impl EngineSimulation {
     pub fn spawn_shot(&mut self, x: i32, y: i32, direction: u8, slot: u8, flags: u8) {
+        self.spawn_shot_ex(x, y, direction, slot, flags, None);
+    }
+
+    pub fn spawn_shot_ex(
+        &mut self,
+        x: i32,
+        y: i32,
+        direction: u8,
+        slot: u8,
+        flags: u8,
+        sprite: Option<ShotSprite>,
+    ) {
         let kind = match flags & 3 {
             1 => ShotKind::Bullet,
             2 => ShotKind::Buckshot,
             3 => ShotKind::Rocket,
             _ => return,
         };
-        self.launch(Position::new(x, y), direction, slot, kind);
+        self.launch_sprite(Position::new(x, y), direction, slot, kind, sprite);
     }
 
     pub(super) fn launch(&mut self, pos: Position, dir: u8, owner: u8, kind: ShotKind) {
-        if dir > DOWN {
+        self.launch_sprite(pos, dir, owner, kind, None);
+    }
+
+    fn launch_sprite(
+        &mut self,
+        pos: Position,
+        dir: u8,
+        owner: u8,
+        kind: ShotKind,
+        sprite: Option<ShotSprite>,
+    ) {
+        if dir > DOWN || sprite.is_some_and(|s| !s.valid()) {
             return;
         }
         let speed = self.tunables.bullet_speed;
@@ -76,6 +103,7 @@ impl EngineSimulation {
             is_active: true,
             facing_dir: dir,
             kind,
+            sprite,
             next_step_ms: self.elapsed_ms() + 50,
             ..Bullet::default()
         };
@@ -118,7 +146,7 @@ impl EngineSimulation {
             shot.advance();
             let delta_x = shot.pos.x - before.x1;
             let delta_y = shot.pos.y - before.y1;
-            let (w, h) = shot.kind.dimensions(shot.facing_dir);
+            let (w, h) = (before.x2 - before.x1, before.y2 - before.y1);
             for step in 1..=4 {
                 let intermediate = before
                     .origin()
