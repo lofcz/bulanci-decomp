@@ -1,0 +1,279 @@
+from math import cos, sin, tau
+import struct
+
+import numpy as np
+
+from geometry import read
+from objectives import crescent, star
+from rig import bind
+from shape import sculta
+
+
+TIMBER = 1
+CANVAS = 4
+PAINT = 10
+ENAMEL = 11
+OAK = (255, 242, 211)
+WALNUT = (158, 133, 119)
+BLACK = (60, 42, 34)
+COPPER = (183, 98, 42)
+GOLD = (249, 180, 53)
+CREAM = (252, 235, 190)
+WHITE = (255, 255, 255)
+VERTEX = np.dtype([("pos", "<f4", 3), ("normal", "<f4", 3), ("uv", "<f4", 2),
+                   ("color", "u1", 4), ("surface", "<u4")])
+
+
+def vec(*args):
+    return tuple(round(float(x), 5) for x in args)
+
+
+def ring(count, fn):
+    return [vec(*fn(i * tau / count, i)) for i in range(count)]
+
+
+def lathe(points, sides=12):
+    return f"revolve({points},segs={sides})"
+
+
+class Prop:
+    def __init__(self):
+        self.parts = []
+        self.paint = []
+
+    def add(self, shape, rgb, surface=PAINT, at=(0, 0, 0), spin=(0, 0, 0), tint=False,
+            bone="Root", smooth=45):
+        name = f"paint{len(self.parts)}"
+        self.paint.append((rgb, surface, tint))
+        color = vec(*(v / 255 for v in rgb))
+        self.parts.append(
+            f"part{len(self.parts)} = {shape} | rot{vec(*spin)} | move{vec(*at)} | smooth({smooth}) | unwrap()"
+            f' | mat("{name}",color={color}) | group("{bone}")'
+        )
+
+    def save(self, tool, work, name, target):
+        source = sculta(tool, work, "\n".join(self.parts), name, scene=True)
+        binding = bind(source)
+        binding.save(work / (name + "_bound.glb"))
+        glb = binding.model
+        vertices = []
+        indices = []
+        count = 0
+        for primitive in glb.meshes[0].primitives:
+            material = glb.materials[primitive.material].name
+            rgb, surface, tint = self.paint[int(material.removeprefix("paint"))]
+            attr = primitive.attributes
+            xyz = read(glb, attr.POSITION)[:, [0, 2, 1]] * [1, -1, 1]
+            normal = read(glb, attr.NORMAL)[:, [0, 2, 1]] * [1, -1, 1]
+            uv = read(glb, attr.TEXCOORD_0)
+            faces = read(glb, primitive.indices).reshape(-1, 3).astype(np.int32)
+            a, b, c = xyz[faces].transpose(1, 0, 2)
+            cross = np.cross(b - a, c - a)
+            visible = np.linalg.norm(cross, axis=1) > 1e-10
+            faces = faces[visible]
+            invert = np.sum(cross[visible] * normal[faces].mean(axis=1), axis=1) < 0
+            faces[invert] = faces[invert, ::-1]
+            shade = (0.84 + 0.16 * normal[:, 2]) * (0.81 + 0.19 * np.sqrt(np.clip(xyz[:, 2], 0, 1)))
+            data = np.zeros(len(xyz), dtype=VERTEX)
+            data["pos"] = xyz
+            data["normal"] = normal
+            if surface == ENAMEL:
+                data["uv"] = xyz[:, :2]
+            elif surface != PAINT:
+                data["uv"] = uv
+            data["color"][:, :3] = np.round(shade[:, None] * rgb)
+            data["color"][:, 3] = 0 if tint else 255
+            data["surface"] = surface
+            compact, remap = np.unique(data, return_inverse=True)
+            indices.append(count + remap[faces])
+            vertices.append(compact)
+            count += len(compact)
+        packed = np.concatenate(vertices)
+        triangles = np.concatenate(indices).astype("<u4")
+        header = struct.pack("<4sII", b"OBMS", len(packed), triangles.size)
+        (target / (name + ".obms")).write_bytes(header + packed.tobytes() + triangles.tobytes())
+
+
+def pine():
+    tree = Prop()
+    tree.add(lathe([(0.084, 0), (0.097, 0.03), (0.068, 0.12), (0.062, 0.38)], 9), OAK, TIMBER)
+    tiers = [
+        (0.172, 0.34, 0.66, (66, 144, 59)),
+        (0.384, 0.28, 0.844, (81, 163, 62)),
+        (0.579, 0.20, 1, (110, 183, 62)),
+    ]
+    for index, (base, radius, tip, green) in enumerate(tiers):
+        sections = []
+        for f, r, pinch in [(0, 0.81, 0.24), (0.065, 1, 0.285), (0.31, 0.72, 0.12),
+                            (0.67, 0.28, 0.085), (1, 0.022, 0)]:
+            def needle(a, i):
+                angle = a + index * 0.35 + f * 0.13
+                width = radius * r * (1 - pinch * (i % 2) + 0.06 * cos(3 * a + index))
+                return cos(angle) * width + f * 0.034, sin(angle) * width - 0.019 * f
+
+            sections.append((round(base + (tip - base) * f, 5), ring(16, needle)))
+        tree.add(f"loft({sections},segs=16)", green, bone=f"Root/Crown{index}", smooth=68)
+    return tree
+
+
+def mushroom():
+    fungus = Prop()
+    fungus.add(lathe([(0.225, 0), (0.235, 0.034), (0.24, 0.086), (0.198, 0.206),
+                      (0.149, 0.39), (0.159, 0.526), (0.218, 0.59)], 10),
+               (251, 220, 181), smooth=72)
+    frill = ring(20, lambda a, i: ((0.242 - i % 2 * 0.023) * cos(a), (0.242 - i % 2 * 0.023) * sin(a)))
+    collar = ring(20, lambda a, i: (0.15 * cos(a), 0.15 * sin(a)))
+    fungus.add(f"loft({[(0.369, frill), (0.451, collar)]},segs=20)", CREAM, smooth=47)
+    fungus.add(lathe([(0.14, 0.494), (0.296, 0.528), (0.45, 0.58), (0.488, 0.61)], 16),
+               (251, 222, 169), bone="Root/Cap")
+    fungus.add(lathe([(0.45, 0.583), (0.504, 0.599), (0.523, 0.644), (0.511, 0.712),
+                      (0.46, 0.802), (0.369, 0.89), (0.23, 0.964), (0.1, 0.995), (0.029, 1)], 18),
+               (255, 34, 19), ENAMEL, bone="Root/Cap", smooth=80)
+    return fungus
+
+
+def pillow():
+    prop = Prop()
+    def outline(radius):
+        def seam(a, _):
+            x, y = cos(a), sin(a)
+            corner = (2 * x * y) ** 8
+            radius_at = radius * (1 + 0.202 * radius ** 6 * corner) / (x ** 4 + y ** 4) ** 0.25
+            return 0.64 * radius_at * x, 0.49 * radius_at * y
+        return ring(24, seam)
+
+    for name, sections in [
+        ("Seat", [(0, 0.24), (0.051, 0.49), (0.226, 0.791), (0.375, 0.856), (0.472, 0.881), (0.49, 0.973)]),
+        ("Top", [(0.51, 0.976), (0.539, 0.875), (0.706, 0.811), (0.872, 0.58),
+                 (0.948, 0.301), (0.965, 0.122)])
+    ]:
+        layers = [(z, outline(radius)) for z, radius in sections]
+        prop.add(f"loft({layers},segs=24)", WHITE, CANVAS, tint=True, smooth=76, bone=f"Root/{name}")
+    welt = [(z, outline(r)) for z, r in [(0.48, 0.913), (0.49, 1), (0.512, 1), (0.521, 0.914)]]
+    prop.add(f"loft({welt},segs=24)", CREAM, smooth=47)
+    prop.add(lathe([(0.068, 0.944), (0.105, 0.968), (0.105, 0.98), (0.076, 1)], 10), GOLD)
+    for x in (-0.034, 0.034):
+        prop.add("cyl(0.015,0.008,segs=6)", BLACK, at=(x, 0, 0.996))
+    return prop
+
+
+def spool():
+    prop = Prop()
+    for height in (0, 0.877):
+        prop.add(lathe([(0.401, 0), (0.427, 0.024), (0.427, 0.097), (0.398, 0.122)]),
+                 OAK, TIMBER, at=(0, 0, height))
+    wind = [(0.33 + 0.019 * (i % 2), round(0.119 + i * 0.0635, 5)) for i in range(13)]
+    prop.add(lathe(wind, 12), WHITE, tint=True, bone="Root/Winding", smooth=23)
+    prop.add("cyl(0.209,0.004,segs=12)", CREAM, at=(0, 0, 0.9975))
+    prop.add("cyl(0.074,0.004,segs=10)", BLACK, at=(0, 0, 0.998))
+    return prop
+
+
+def banner():
+    sign = Prop()
+    sign.add(lathe([(0.032, 0), (0.024, 0.88), (0.022, 0.955)], 7), OAK, TIMBER)
+    sign.add(lathe([(0.045, 0.9), (0.033, 0.935), (0.052, 0.953), (0.04, 0.986), (0.014, 1)], 8), GOLD)
+    for z in (0.458, 0.91):
+        sign.add("cyl(0.036,0.035,segs=8)", COPPER, at=(0, 0, z))
+    for start, end, dye in [(0, 0.046, False), (0.042, 0.957, True), (0.954, 1, False)]:
+        def curve(u, t):
+            h = 0.028 * sin(7 * u) + 0.107 * (u ** 2)
+            return vec(0.019 + u * (0.485 - 0.092 * sin(t * tau * 0.5)), 0.029 * sin(7 * u), 0.909 - h - t * 0.44)
+        strip = [[curve(i / 10, t) for i in range(11)] for t in (start, (start + end) / 2, end)]
+        sign.add(f"sheet({strip},t=0.01)", WHITE if dye else GOLD, tint=dye, bone="Root/Fabric", smooth=70)
+    for polygon, x, y, z in [(crescent(0.115), 0.175, 0.002, 0.648), (star(0.038), 0.246, -0.013, 0.658)]:
+        sign.add(f"extrude2d({polygon},-0.047,0.029)", GOLD, at=(x, y, z),
+                 spin=(90, 0, -9), bone="Root/Fabric")
+    return sign
+
+
+def crate():
+    box = Prop()
+    box.add("box(0.907,0.907,0.939)", WALNUT, TIMBER, at=(0, 0, 0.493))
+    for z in (0.055, 0.925):
+        box.add("box(1,1,0.11) | bevel(all,0.012,segs=1)", OAK, TIMBER, at=(0, 0, z))
+    for x, y in ((-1, 1), (1, 1), (1, -1), (-1, -1)):
+        box.add("box(0.117,0.117,0.78)", OAK, TIMBER, at=(x * 0.439, y * 0.439, 0.49))
+        for z in (0.175, 0.821):
+            box.add("box(0.132,0.132,0.066)", (79, 84, 99), at=(x * 0.434, y * 0.434, z))
+    for i in range(4):
+        a = i * tau / 4
+        box.add("box(1.04,0.04,0.13)", OAK, TIMBER, at=(-0.47 * sin(a), 0.47 * cos(a), 0.5),
+                spin=(0, 45, 90 * i))
+        for z in (0.175, 0.825):
+            side = 0.325 if z < 0.5 else -0.325
+            box.add("cyl(0.027,0.014,segs=7,axis=y)", GOLD,
+                    at=(side * cos(a) - 0.49 * sin(a), 0.49 * cos(a) + side * sin(a), z),
+                    spin=(0, 0, 90 * i))
+    for x in (-0.342, 0.342):
+        box.add("box(0.081,0.987,0.018)", (54, 51, 57), at=(x, 0, 0.982))
+        for y in (-0.384, 0.384):
+            box.add("cyl(0.029,0.012,segs=8)", GOLD, at=(x, y, 0.994))
+    return box
+
+
+def mill():
+    wheel = Prop()
+    wheel.add("cyl(0.142,0.131,axis=y,segs=12)", (54, 41, 47), at=(0, 0.061, 0.5))
+    teeth = []
+    for slot in range(16):
+        for edge, radius in [(0, 0.432), (0.125, 0.49), (0.435, 0.49), (0.564, 0.432)]:
+            a = (slot + edge) * tau / 16
+            teeth.append(vec(cos(a) * radius, sin(a) * radius))
+    bore = ring(24, lambda a, _: (cos(a) * 0.335, sin(a) * 0.335))
+    wheel.add(f"extrude2d({teeth},0,0.071,holes={[bore]})", COPPER, at=(0, 0.028, 0.5),
+              spin=(-90, 0, 0), bone="Root/Wheel")
+    for i in range(4):
+        wheel.add("box(0.746,0.059,0.061)", (243, 145, 57), at=(0, 0.065, 0.5),
+                  spin=(0, 45 * i, 0), bone="Root/Wheel")
+    for radius, y in ((0.352, 0.106), (0.421, 0.103)):
+        wheel.add(f"pipe({radius},{radius - 0.022},0.021,segs=24,axis=y)", GOLD,
+                  at=(0, y, 0.5), bone="Root/Wheel")
+    for x, z in ring(8, lambda a, _: (0.382 * cos(a), 0.382 * sin(a))):
+        wheel.add("cyl(0.016,0.033,segs=6,axis=y)", BLACK, at=(x, 0.098, 0.5 + z), bone="Root/Wheel")
+    wheel.add("cyl(0.114,0.057,segs=16,axis=y)", GOLD, at=(0, 0.117, 0.5))
+    wheel.add("cyl(0.066,0.039,segs=6,axis=y)", (122, 122, 124), at=(0, 0.144, 0.5))
+    return wheel
+
+
+def stall():
+    shop = Prop()
+    shop.add("box(0.81,0.168,0.052)", OAK, TIMBER, at=(0, 0.079, 0.431))
+    shop.add("box(0.82,0.031,0.041)", GOLD, at=(0, 0.149, 0.444))
+    for side in (-1, 1):
+        x = 0.33 * side
+        shop.add("box(0.026,0.158,0.031)", WALNUT, TIMBER, at=(x, 0.064, 0.354), spin=(45, 0, 0))
+        x = 0.324 * side
+        shop.add("box(0.023,0.544,0.046)", OAK, TIMBER, at=(x, 0.248, 0.97))
+        for z in (0.072, 0.844):
+            shop.add("box(0.038,0.081,0.079)", GOLD, at=(x, 0.463, z))
+        post = lathe([(0.027, 0), (0.027, 0.119), (0.02, 0.182), (0.022, 0.807),
+                      (0.03, 0.871), (0.04, 0.931), (0.04, 0.986)], 8)
+        shop.add(post, OAK, TIMBER, at=(x, 0.462, 0))
+        for i in range(3):
+            center = side * (0.177 + i * 0.063)
+            cloth = [WHITE, CREAM, (242, 120, 71)][i]
+            shop.add("cyl(0.028,0.281,segs=9)", cloth, CANVAS, at=(center, 0.071, 0.596), tint=i == 0)
+            shop.add("cyl(0.03,0.041,segs=9)", GOLD, at=(center, 0.071, 0.599))
+        for i in range(3):
+            shop.add("box(0.143,0.156,0.075) | bevel(all,0.016,segs=1)",
+                     WHITE if i != 1 else CREAM, CANVAS, at=(side * 0.073, 0.071, 0.49 + 0.074 * i), tint=i != 1)
+    panel = [(-0.198, 0), (-0.162, 0.16), (-0.063, 0.21), (0, 0.27),
+             (0.063, 0.21), (0.162, 0.16), (0.198, 0)]
+    shop.add(f"extrude2d({panel},0,0.049)", WALNUT, TIMBER, at=(0, -0.39, 1.164), spin=(90, 0, 0))
+    shop.add("box(0.438,0.086,0.032)", GOLD, at=(0, -0.41, 1.241))
+    shop.add("cyl(0.122,0.05,axis=y,segs=20) | scale(0.52,1,1)", WHITE, tint=True, at=(0, -0.364, 1.344))
+    shop.add(f"extrude2d({crescent(0.086)},0,0.018) | scale(0.51,1,1)", GOLD,
+             at=(0, -0.324, 1.338), spin=(90, 0, 0))
+    return shop
+
+
+PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "banner": banner,
+         "crate": crate, "mill": mill, "stall": stall}
+
+
+def compile_props(tool, destination, work):
+    destination.mkdir(exist_ok=True, parents=True)
+    work.mkdir(parents=True, exist_ok=True)
+    for name, sculpt in PROPS.items():
+        sculpt().save(tool, work, name, destination)

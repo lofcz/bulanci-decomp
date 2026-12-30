@@ -1,4 +1,5 @@
 import argparse
+from contextlib import nullcontext
 from dataclasses import replace
 import json
 import os
@@ -12,6 +13,7 @@ from equipment import collection
 from materials import bake as bake_materials
 import objectives
 from rig import animate, animate_player, bind
+import scenery
 from shape import sculta
 from sprites import CELL, ELEVATION, FOOT, UNIT, VIEWS, actor_frame, atlas, camera, load, project
 from texturing import Turnaround
@@ -37,6 +39,7 @@ def compile_meshes(tool, inputs, destination, work):
     animate_player(actor)
     actor.save(destination / "pillow.glb")
     objectives.compile_props(tool, destination, work)
+    scenery.compile_props(tool, destination.parent / "props", work / "scenery")
     for name, item in collection().items():
         mesh = bind(item.compile(tool, work, name))
         clips = {
@@ -92,10 +95,14 @@ def main():
     parser.add_argument("--inputs", type=Path, default=INPUT)
     parser.add_argument("--sculta", type=Path, default=os.environ.get("SCULTA", shutil.which("sculta") or DEFAULT_TOOL))
     parser.add_argument("--render-only", action="store_true")
+    parser.add_argument("--work", type=Path)
     args = parser.parse_args()
     if not args.render_only:
-        with tempfile.TemporaryDirectory(prefix="bulanci-studio-") as work:
-            compile_meshes(args.sculta.resolve(), args.inputs, args.out / "models", Path(work))
+        stage = nullcontext(args.work) if args.work else tempfile.TemporaryDirectory(prefix="bulanci-studio-")
+        with stage as work:
+            path = Path(work).resolve()
+            path.mkdir(parents=True, exist_ok=True)
+            compile_meshes(args.sculta.resolve(), args.inputs, args.out / "models", path)
     draw_assets(args.out)
     bake_materials(args.out)
 

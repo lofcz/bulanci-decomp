@@ -1,0 +1,58 @@
+import struct
+import unittest
+
+import numpy as np
+
+from bake import ART
+from scenery import ENAMEL, PROPS, VERTEX
+
+
+def unpack(name):
+    data = (ART / "props" / (name + ".obms")).read_bytes()
+    magic, count, n = struct.unpack_from("<4sII", data)
+    if magic != b"OBMS" or len(data) != 12 + count * 40 + n * 4:
+        raise ValueError(f"{name} has a malformed mesh header")
+    vertices = np.frombuffer(data, dtype=VERTEX, offset=12, count=count)
+    indices = np.frombuffer(data, dtype="<u4", offset=12 + count * 40)
+    return vertices, indices.reshape(-1, 3)
+
+
+class Scenery(unittest.TestCase):
+    def test_packed_geometry(self):
+        for name in PROPS:
+            with self.subTest(name=name):
+                vertices, triangles = unpack(name)
+                self.assertLess(triangles.max(), len(vertices))
+                p = vertices["pos"]
+                n = vertices["normal"]
+                self.assertTrue(np.isfinite(p).all())
+                np.testing.assert_allclose(np.linalg.norm(n, axis=1), 1, atol=1e-6)
+                a, b, c = p[triangles].transpose(1, 0, 2)
+                cross = np.cross(b - a, c - a)
+                direction = np.sum(cross * n[triangles].mean(axis=1), axis=1)
+                self.assertTrue((direction > 0).all())
+                surface = vertices["surface"]
+                self.assertLessEqual(surface.max(), ENAMEL)
+                self.assertFalse(np.ptp(surface[triangles], axis=1).any())
+                uv = vertices["uv"]
+                regular = uv[surface != ENAMEL]
+                self.assertTrue(((regular >= 0) & (regular <= 1)).all())
+                np.testing.assert_array_equal(uv[surface == ENAMEL], p[surface == ENAMEL, :2])
+
+    def test_grounded_proportions(self):
+        for name in ("pine", "mushroom", "spool", "banner", "pillow", "crate"):
+            with self.subTest(name=name):
+                v, _ = unpack(name)
+                z = v["pos"][:, 2]
+                self.assertAlmostEqual(z.min(), 0)
+                self.assertAlmostEqual(z.max(), 1)
+        crate, _ = unpack("crate")
+        np.testing.assert_array_equal(np.ptp(crate["pos"], axis=0), [1, 1, 1])
+
+    def test_cloth_tint_mask(self):
+        for name in ("spool", "pillow", "banner", "stall"):
+            with self.subTest(name=name):
+                vertices, triangles = unpack(name)
+                flags = vertices["color"][:, 3]
+                np.testing.assert_array_equal(np.unique(flags), [0, 255])
+                self.assertFalse(np.ptp(flags[triangles], axis=1).any())
