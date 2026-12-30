@@ -1371,6 +1371,50 @@ fn a_pause_overtaking_a_split_bonus_preserves_its_owner_through_rebind_and_remat
 }
 
 #[test]
+fn a_silent_round_tail_recovers_after_losing_the_first_progress_request() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick() > 0
+    });
+    host.client.end_round().unwrap();
+    let mut missing = None;
+    let mut requests = 0;
+    wait(|| {
+        host.poll();
+        proxy.forward(|packet| {
+            let Packet::Direct { message, .. } = packet else {
+                return true;
+            };
+            match message {
+                Message::Live { .. } | Message::RoundEnded { .. } => false,
+                Message::Frame(frame) if frame.commands.contains(&Command::End) => {
+                    assert_eq!(*missing.get_or_insert(frame.tick), frame.tick);
+                    requests >= 2
+                }
+                Message::Progress { through } if missing.is_some() => {
+                    assert_eq!(Some(*through + 1), missing);
+                    requests += 1;
+                    requests >= 2
+                }
+                _ => true,
+            }
+        });
+        guest.poll();
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert!(requests >= 2);
+    assert_eq!(missing, Some(guest.tick()));
+    assert_eq!(guest.syncs, 0);
+    assert_eq!(guest.finish_round(), host.finish_round());
+}
+
+#[test]
 fn paused_round_end_recovers_lost_requests_and_final_frames_without_ending_the_rematch() {
     let mut host = Player::new(
         NetworkClient::host(

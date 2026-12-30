@@ -748,6 +748,7 @@ pub struct NetworkClient {
     reopen_after: Instant,
     opened: Instant,
     next_send: Instant,
+    report_progress_through_tick: u64,
     requested_frames: Option<(u64, Instant)>,
     next_sync: Option<Instant>,
     closed: bool,
@@ -809,6 +810,7 @@ impl NetworkClient {
             reopen_after: now,
             opened: now,
             next_send: now,
+            report_progress_through_tick: 0,
             requested_frames: None,
             next_sync: None,
             closed: false,
@@ -1959,15 +1961,17 @@ impl NetworkClient {
             self.inputs.retain(|input| input.tick > tick);
             self.frames.retain(|&t, _| t > tick);
             if self.playing {
+                self.report_progress_through_tick = tick.saturating_add(HISTORY_TICKS as u64);
                 events.push(NetworkEvent::Snapshot(snapshot));
             } else {
+                self.report_progress_through_tick = 0;
                 self.initial = Some(snapshot);
             }
         }
         self.send(Message::ChunkAck { id, index })
     }
 
-    fn deliver(&mut self, events: &mut Vec<NetworkEvent>) {
+    fn deliver(&mut self, now: Instant, events: &mut Vec<NetworkEvent>) {
         if !self.playing && self.live {
             if let Some(snapshot) = self.initial.take() {
                 self.playing = true;
@@ -1984,6 +1988,12 @@ impl NetworkClient {
         if self.playing && self.next_sync.is_none() && self.incoming.is_none() {
             while let Some(frame) = self.frames.remove(&(self.through + 1)) {
                 self.through = frame.tick;
+                if !self.recovering
+                    && self.through == self.high_water
+                    && self.through > self.report_progress_through_tick
+                {
+                    self.next_send = now + KEEPALIVE;
+                }
                 if frame.commands.contains(&Command::End) {
                     self.confirm_round_end();
                 }
@@ -2175,7 +2185,7 @@ impl NetworkClient {
             }
             _ => {}
         }
-        self.deliver(events);
+        self.deliver(now, events);
         Ok(())
     }
 
@@ -3357,6 +3367,45 @@ fn silent_direct_play_retries_the_first_recovery_request_over_the_broker() {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+fn progress_packets(socket: &UdpSocket) -> Vec<u64> {
+    let mut bytes = [0; DATAGRAM_LIMIT + 1];
+    let mut requests = Vec::new();
+    while let Some((n, _)) = receive(socket, &mut bytes).unwrap() {
+        if let Some(Packet::Direct {
+            message: Message::Progress { through },
+            ..
+        }) = Packet::decode(&bytes[..n])
+        {
+            requests.push(through);
+        }
+    }
+    requests
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn snapshot_progress_covers_the_history_window() -> Result<(), Box<dyn std::error::Error>> {
+    let (mut guest, server, mut host) = sparse_guest()?;
+    server.set_nonblocking(true)?;
+    host.advance()?;
+    accept_snapshot(&mut guest, host.snapshot())?;
+    let horizon = host.tick() + HISTORY_TICKS as u64;
+    let mut now = Instant::now();
+    let mut reports = Vec::new();
+    while host.tick() < horizon + TICK_RATE {
+        now += host.config().tick_duration_after(host.tick());
+        let frame = Message::Frame(host.advance()?);
+        guest.link.as_mut().unwrap().observe(now, &frame, false);
+        guest.handle(frame, now, &mut Vec::new())?;
+        guest.drive(now)?;
+        reports.extend(progress_packets(&server));
+    }
+    assert!(reports.len() > 1);
+    assert!((horizon - TICK_RATE..=horizon).contains(reports.last().unwrap()));
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn recovery_advances_on_full_frame_windows_and_retries_only_stalled_gaps() {
     let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -3368,21 +3417,11 @@ fn recovery_advances_on_full_frame_windows_and_retries_only_stalled_gaps() {
     let mut events = Vec::new();
     let mut progress = |guest: &mut NetworkClient, time, messages: Vec<Message>| {
         for message in messages {
+            guest.link.as_mut().unwrap().observe(time, &message, false);
             guest.handle(message, time, &mut events).unwrap();
         }
         guest.drive(time).unwrap();
-        let mut bytes = [0; DATAGRAM_LIMIT + 1];
-        let mut requests = Vec::new();
-        while let Some((n, _)) = receive(&host, &mut bytes).unwrap() {
-            if let Some(Packet::Direct {
-                message: Message::Progress { through },
-                ..
-            }) = Packet::decode(&bytes[..n])
-            {
-                requests.push(through);
-            }
-        }
-        requests
+        progress_packets(&host)
     };
     let frame = |tick| {
         Message::Frame(AuthoritativeFrame {
@@ -3401,6 +3440,23 @@ fn recovery_advances_on_full_frame_windows_and_retries_only_stalled_gaps() {
     assert_eq!(progress(&mut guest, now + RETRY, vec![]), [end - 2]);
     assert!(progress(&mut guest, now + RETRY, vec![frame(end - 1)]).is_empty());
     assert_eq!(guest.through, end);
+    let tail = end + TICK_RATE * 2;
+    let config = MatchConfig::default();
+    let mut at = now + RETRY;
+    for tick in end + 1..=tail {
+        at += config.tick_duration_after(tick - 1);
+        assert!(progress(&mut guest, at, vec![frame(tick)]).is_empty());
+    }
+    assert!(progress(&mut guest, at + RETRY, vec![frame(tail)]).is_empty());
+    assert_eq!(
+        progress(&mut guest, at + KEEPALIVE, vec![frame(tail)]),
+        [tail]
+    );
+    let stale = Message::Live { tick: tail };
+    assert_eq!(
+        progress(&mut guest, at + KEEPALIVE * 2, vec![stale]),
+        [tail]
+    );
 }
 
 #[cfg(target_arch = "wasm32")]
