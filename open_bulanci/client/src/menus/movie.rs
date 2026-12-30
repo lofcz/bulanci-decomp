@@ -6,6 +6,7 @@ use bulanci_core::eap::Reader;
 use std::ops::Range;
 
 const DSM_CLASS: u32 = 76;
+const AUDIO_POLL_MS: u64 = 80;
 
 pub struct MovieAudio {
     pub samples: Vec<u8>,
@@ -58,6 +59,7 @@ impl MovieView {
 pub(super) struct Playback {
     id: u32,
     start: u64,
+    last_audio_poll: u64,
     rate: u32,
     sample_count: u64,
     frames: Vec<Range<usize>>,
@@ -118,6 +120,7 @@ impl Playback {
         let playback = Self {
             id,
             start,
+            last_audio_poll: start / AUDIO_POLL_MS,
             rate,
             sample_count: (audio_len / stride) as u64,
             frames,
@@ -132,6 +135,15 @@ impl Playback {
                 rate,
             },
         ))
+    }
+
+    fn poll(&mut self, assets: &RetailAssets, now: u64) -> Result<bool> {
+        let poll = now / AUDIO_POLL_MS;
+        if poll == self.last_audio_poll {
+            return Ok(true);
+        }
+        self.last_audio_poll = poll;
+        self.advance(assets, now)
     }
 
     fn advance(&mut self, assets: &RetailAssets, now: u64) -> Result<bool> {
@@ -205,7 +217,7 @@ impl Menus {
             .iter()
             .any(|item| matches!(item, Item::Movie(view) if view.movie == player.id))
         {
-            match player.advance(assets, now) {
+            match player.poll(assets, now) {
                 Ok(true) => return None,
                 Ok(false) => {}
                 Err(error) => eprintln!("Cannot advance movie {}: {error:#}", player.id),
@@ -248,6 +260,13 @@ fn history_movies_follow_the_sound_cursor_through_the_last_frame() -> Result<()>
         let end = (samples * 1000).div_ceil(rate);
         assert!(player.advance(&assets, end - 1)?);
         assert!(!player.advance(&assets, end)?);
+        let (mut delayed, _) = Playback::start(view.movie, data, 37)?;
+        assert!(delayed.poll(&assets, 160)?);
+        let held = delayed.index;
+        assert!(delayed.poll(&assets, 239)?);
+        assert_eq!(delayed.index, held);
+        assert!(delayed.poll(&assets, 240)?);
+        assert!(delayed.index > held);
         assert!(Playback::start(view.movie, &data[..data.len() - 1], 0).is_err());
         view.movie = u32::MAX;
         assert!(view.image(&assets, None).is_some());
