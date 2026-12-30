@@ -37,6 +37,8 @@ impl Target {
                 let i = TABS.iter().position(|t| *t == tab).unwrap();
                 Area::new(436 + 110 * i as i32, 38, 104, 40)
             }
+            Edit(Field::Room) => Area::new(24, 88, 272, 42),
+            RoomAction => Area::new(302, 88, 94, 42),
             Edit(Field::Name) => Area::new(436, 86, 324, 40),
             Edit(Field::Address) => Area::new(436, 132, 324, 40),
             Mode(mode) => {
@@ -72,7 +74,10 @@ impl Lobby {
         match t {
             Target::Tab(Route::Host) => !cfg!(target_arch = "wasm32"),
             Target::Replay => self.last_replay,
-            Target::Edit(Field::Address) => self.route != Route::Local,
+            Target::RoomAction => {
+                self.route == Route::Host || (self.route == Route::Join && !self.room.is_empty())
+            }
+            Target::Edit(Field::Room | Field::Address) => self.route != Route::Local,
             Target::Edit(Field::Name) => true,
             Target::Edit(Field::Players) | Target::Step(Field::Players, _) => {
                 self.route != Route::Join && self.settings().mode != Mode::Competitive
@@ -88,7 +93,12 @@ impl Lobby {
         use Target::*;
         TABS.into_iter()
             .map(Tab)
-            .chain([Edit(Field::Name), Edit(Field::Address)])
+            .chain([
+                Edit(Field::Name),
+                Edit(Field::Room),
+                RoomAction,
+                Edit(Field::Address),
+            ])
             .chain(bulanci_core::arena::Mode::ALL.into_iter().map(Mode))
             .chain(
                 [Field::Players, Field::Limit]

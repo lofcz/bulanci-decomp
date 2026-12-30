@@ -17,6 +17,8 @@ impl Lobby {
         let settings = &mut self.presets[self.selected];
         match field {
             Field::Name => self.name = draft.trim().to_owned(),
+            Field::Room => self.room = draft.trim().to_owned(),
+            Field::Address if !self.room.is_empty() => self.broker = draft.trim().to_owned(),
             Field::Address => match self.route {
                 Route::Host => self.bind = draft.trim().to_owned(),
                 Route::Join => self.server = draft.trim().to_owned(),
@@ -60,6 +62,23 @@ impl Lobby {
         match target {
             Target::Tab(route) => self.route = route,
             Target::Edit(field) => self.begin(field),
+            Target::RoomAction => {
+                if self.room.is_empty() {
+                    let alphabet = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+                    match bulanci_core::transport::random_token() {
+                        Ok(token) => {
+                            self.room = token[..6]
+                                .iter()
+                                .map(|b| alphabet[usize::from(*b) % alphabet.len()] as char)
+                                .collect()
+                        }
+                        Err(e) => self.error = Some(e.to_string()),
+                    }
+                } else {
+                    self.room.clear();
+                }
+                self.focus = Target::Edit(Field::Room);
+            }
             Target::Step(field, dir) => {
                 self.focus = Target::Edit(field);
                 self.adjust(field, i32::from(dir));
@@ -80,6 +99,8 @@ impl Lobby {
         let controls = [
             Target::Tab(self.route),
             Target::Edit(Field::Name),
+            Target::Edit(Field::Room),
+            Target::RoomAction,
             Target::Edit(Field::Address),
             Target::Mode(settings.mode),
             Target::Map(settings.map),
@@ -123,6 +144,7 @@ impl Lobby {
                     }
                 }
             }
+            Target::RoomAction => return,
             Target::Map(_) => {
                 Target::Map((i32::from(settings.map) + dir).rem_euclid(i32::from(MAP_COUNT)) as u8)
             }
@@ -171,7 +193,7 @@ impl Lobby {
                 input,
                 self.clock.as_millis() as u64,
                 |ch| match field {
-                    Field::Name => !ch.is_control(),
+                    Field::Name | Field::Room => !ch.is_control(),
                     Field::Address => !ch.is_control() && !ch.is_whitespace(),
                     Field::Players | Field::Limit => ch.is_ascii_digit(),
                 },
@@ -179,7 +201,7 @@ impl Lobby {
                     s.len()
                         <= match field {
                             Field::Name => NAME_LIMIT,
-                            Field::Address => 256,
+                            Field::Address | Field::Room => 256,
                             Field::Players => 3,
                             Field::Limit => 4,
                         }

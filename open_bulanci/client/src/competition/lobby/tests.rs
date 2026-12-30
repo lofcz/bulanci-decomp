@@ -183,3 +183,66 @@ fn touch_release_requires_the_original_target_and_a_saved_tape() {
         Some(Action::Start { watch: true, .. })
     ));
 }
+
+#[test]
+fn room_codes_switch_the_address_without_overwriting_local_servers() {
+    let mut l = Lobby::default();
+    click(&mut l, Target::Tab(Route::Join));
+    let server = l.address().to_owned();
+    type_in(&mut l, Field::Room, "My-room_07");
+    let broker = if cfg!(target_arch = "wasm32") {
+        format!("ws://127.0.0.1:{}", BROKER_PORT + 1)
+    } else {
+        format!("127.0.0.1:{BROKER_PORT}")
+    };
+    assert_eq!(l.address(), broker);
+    type_in(&mut l, Field::Address, "host.example:34569");
+    let Some(Action::Start {
+        host: None,
+        join: Some(addr),
+        room: Some(code),
+        watch: true,
+        ..
+    }) = key(&mut l, KeyB)
+    else {
+        panic!()
+    };
+    assert_eq!(
+        (addr.as_str(), code.as_str()),
+        ("host.example:34569", "My-room_07")
+    );
+    click(&mut l, Target::Tab(Route::Local));
+    assert!(matches!(
+        key(&mut l, KeyP),
+        Some(Action::Start { room: None, .. })
+    ));
+    click(&mut l, Target::Tab(Route::Join));
+    click(&mut l, Target::RoomAction);
+    assert_eq!(l.address(), server);
+    type_in(&mut l, Field::Room, "invalid code");
+    assert!(click(&mut l, Target::Play).is_none());
+    assert!(l.error.is_some());
+    assert_eq!(l.text_input_mode(), Some("text"));
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn hosts_can_generate_and_clear_a_valid_room_code() {
+    let mut l = Lobby::default();
+    click(&mut l, Target::Tab(Route::Host));
+    click(&mut l, Target::RoomAction);
+    let Some(Action::Start {
+        host: Some(addr),
+        join: None,
+        room: Some(code),
+        watch: false,
+        ..
+    }) = key(&mut l, KeyP)
+    else {
+        panic!()
+    };
+    assert_eq!(addr, format!("127.0.0.1:{BROKER_PORT}"));
+    assert!(valid_room(&code));
+    click(&mut l, Target::RoomAction);
+    assert_eq!(l.address(), format!("0.0.0.0:{DEFAULT_PORT}"));
+}

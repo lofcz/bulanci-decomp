@@ -12,6 +12,7 @@ use bulanci_core::arena::{
     map::MAP_COUNT, rules::default_limit, Mode, Settings, DEFAULT_PORT, MAX_LIMIT, MAX_PLAYERS,
     NAME_LIMIT,
 };
+use bulanci_core::transport::{valid_room, BROKER_PORT};
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -23,6 +24,7 @@ pub(super) enum Action {
         watch: bool,
         host: Option<String>,
         join: Option<String>,
+        room: Option<String>,
     },
     Replay,
 }
@@ -38,6 +40,7 @@ enum Route {
 enum Field {
     Name,
     Address,
+    Room,
     Players,
     Limit,
 }
@@ -51,6 +54,7 @@ enum Target {
     Map(u8),
     Play,
     Broadcast,
+    RoomAction,
     Back,
     Replay,
 }
@@ -68,6 +72,8 @@ pub(super) struct Lobby {
     name: String,
     bind: String,
     server: String,
+    room: String,
+    broker: String,
     presets: [Settings; Mode::ALL.len()],
     selected: usize,
     focus: Target,
@@ -87,6 +93,12 @@ impl Default for Lobby {
             route: Route::Local,
             name: "Bulík".to_owned(),
             bind: format!("0.0.0.0:{DEFAULT_PORT}"),
+            room: String::new(),
+            broker: if cfg!(target_arch = "wasm32") {
+                format!("ws://127.0.0.1:{}", BROKER_PORT + 1)
+            } else {
+                format!("127.0.0.1:{BROKER_PORT}")
+            },
             server: if cfg!(target_arch = "wasm32") {
                 format!("ws://127.0.0.1:{}", DEFAULT_PORT + 1)
             } else {
@@ -120,6 +132,7 @@ impl Lobby {
     fn address(&self) -> &str {
         match self.route {
             Route::Local => "",
+            _ if !self.room.is_empty() => &self.broker,
             Route::Host => &self.bind,
             Route::Join => &self.server,
         }
@@ -129,6 +142,7 @@ impl Lobby {
         match field {
             Field::Name => self.name.clone(),
             Field::Address => self.address().to_owned(),
+            Field::Room => self.room.clone(),
             Field::Players => self.settings().seats.to_string(),
             Field::Limit => self.settings().limit.to_string(),
         }
@@ -138,6 +152,12 @@ impl Lobby {
         if self.name.trim().is_empty() {
             self.begin(Field::Name);
             self.error = Some("Enter your player name.".into());
+            return None;
+        }
+        let room = (self.route != Route::Local && !self.room.is_empty()).then(|| self.room.clone());
+        if room.as_ref().is_some_and(|s| !valid_room(s)) {
+            self.begin(Field::Room);
+            self.error = Some("Room codes use 1 to 32 letters, digits, - or _.".into());
             return None;
         }
         let address = self.address().trim();
@@ -157,6 +177,7 @@ impl Lobby {
             watch,
             host: (self.route == Route::Host).then(|| address.to_owned()),
             join: (self.route == Route::Join).then(|| address.to_owned()),
+            room,
         })
     }
 
@@ -170,7 +191,7 @@ impl Lobby {
 
     pub fn text_input_mode(&self) -> Option<&'static str> {
         Some(match self.editing.as_ref()?.field {
-            Field::Name => "text",
+            Field::Name | Field::Room => "text",
             Field::Address => "url",
             Field::Players | Field::Limit => "numeric",
         })

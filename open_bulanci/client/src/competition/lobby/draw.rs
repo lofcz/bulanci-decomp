@@ -120,7 +120,7 @@ impl Lobby {
                 a.cy(),
                 match route {
                     Route::Local => "Local",
-                    Route::Host => "Host LAN",
+                    Route::Host => "Host",
                     Route::Join => "Join",
                 },
                 tint,
@@ -131,10 +131,35 @@ impl Lobby {
             d.canvas.draw_circle(448, 152, 4., AQUA);
             d.text(462, 152, "Offline match   /   Bots fill empty seats", PALE);
         } else {
+            self.field(&mut d, Field::Room, "Room");
+            let (a, tint) = self.button(&mut d, Target::RoomAction, false);
+            d.center(
+                a.cx(),
+                a.cy(),
+                if self.room.is_empty() {
+                    if self.route == Route::Host {
+                        "New code"
+                    } else {
+                        "Direct"
+                    }
+                } else {
+                    "Clear"
+                },
+                tint,
+            );
+            d.panel(24, 132, 372, 31, PAPER);
+            let room_hint = match (self.route, self.room.is_empty()) {
+                (_, true) => "Leave the code blank for a direct connection.",
+                (Route::Host, false) => "Share the room code and broker address.",
+                _ => "Use the host's room code and broker address.",
+            };
+            d.text(38, 147, room_hint, PALE);
             self.field(
                 &mut d,
                 Field::Address,
-                if self.route == Route::Host {
+                if !self.room.is_empty() {
+                    "Broker"
+                } else if self.route == Route::Host {
                     "Bind to"
                 } else {
                     "Server"
@@ -299,7 +324,11 @@ impl Lobby {
             d.text(tx, a.cy(), display, WHITE);
             d.fill(a.x + 2, a.y + a.h - 2, a.w - 4, 2, GOLD);
         } else {
-            let display = d.fit(&self.value(field), width);
+            let display = if field == Field::Room && self.room.is_empty() {
+                "Optional code".into()
+            } else {
+                d.fit(&self.value(field), width)
+            };
             d.text(
                 x(&display),
                 a.cy(),
@@ -373,7 +402,9 @@ impl Lobby {
     fn connect(&self, d: &mut Deck) {
         d.fill(436, 198, 324, 1, LINE);
         let mut y = 228;
-        let transport = if cfg!(target_arch = "wasm32") {
+        let transport = if !self.room.is_empty() {
+            ("Join a room", "The broker connects you to the host.")
+        } else if cfg!(target_arch = "wasm32") {
             ("WebSocket", "Enter the server's ws:// or wss:// URL.")
         } else {
             (
@@ -403,7 +434,7 @@ impl Lobby {
     fn actions(&self, d: &mut Deck) {
         let labels = match self.route {
             Route::Local => ["Play", "Broadcast"],
-            Route::Host => ["Host & play", "Host & watch"],
+            Route::Host => ["Host match", "Host as viewer"],
             Route::Join => ["Join match", "Spectate"],
         };
         for (i, t) in [Target::Play, Target::Broadcast].into_iter().enumerate() {
