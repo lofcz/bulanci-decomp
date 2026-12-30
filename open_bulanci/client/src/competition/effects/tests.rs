@@ -408,13 +408,74 @@ fn point_blank_shots_leave_sparks_on_the_shooters_side_of_cover() {
     };
     frame.tick += 1;
     combat.step(&mut frame, &[command]);
-    assert!(frame.ordnance.is_empty());
     let mut effects = History::default();
     effects.observe(&frame);
+    if !frame.ordnance.is_empty() {
+        frame.tick += 1;
+        frame.events.clear();
+        combat.step(&mut frame, &[Command::default()]);
+        effects.observe(&frame);
+    }
+    assert!(frame.ordnance.is_empty());
     let marks = effects.active(&frame).map(|(m, _)| m).collect::<Vec<_>>();
     assert!(marks
         .iter()
-        .any(|m| matches!(m.cue, Cue::Impact(Weapon::Pistol))));
+        .any(|m| matches!(m.cue, Cue::Impact(hit) if hit.normal.x < 0 && hit.energy==34)));
     assert!(marks.iter().any(|m| matches!(m.cue, Cue::Fired(..))));
     assert!(marks.iter().all(|m| m.pos.x < 192));
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn breaking_a_pane_leaves_lit_shards_and_replays_the_same_frame() -> Result<()> {
+    use bulanci_core::arena::map::Material;
+    let map = bulanci_core::arena::map::Map::get(0);
+    let (index, pane) = map
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.material == Material::Glass && p.tag == "display pane")
+        .unwrap();
+    let center = pane.center();
+    let feet = Point {
+        z: pane.min.z,
+        ..center
+    };
+    let mut frame = match_at(&[feet + Point::new(0, 56, 0), feet - Point::new(0, 56, 0)]);
+    let mut preview = Preview::new(center, 2.7)?;
+    let mut combat = combat::Combat::default();
+    let before = preview.draw(&frame, None, "display_case")?;
+    let shot = Command {
+        aim: combat::aim_at(&frame.players[1]),
+        fire: true,
+        ..Default::default()
+    };
+    ticks(&mut combat, &mut preview.fx, &mut frame, shot);
+    while !frame.destruction.broken(index) && frame.tick < HZ {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    assert!(frame.destruction.broken(index));
+    let broken = frame.clone();
+    for _ in 0..8 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    let record = frame.clone();
+    let shard_count = preview.fx.history.fragments(&record).len();
+    assert!(shard_count >= 2);
+    let action = preview.draw(&record, None, "display_shards")?;
+    let fx = std::mem::replace(&mut preview.fx, Effects::new()?);
+    let bare = preview.draw(&record, None, "display_breach")?;
+    preview.fx = fx;
+    assert!(difference(&before, &bare) > 250);
+    assert!(difference(&bare, &action) > 80);
+    for _ in 0..HZ / 2 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    let fallen = preview.draw(&frame, None, "display_fallen")?;
+    assert!(difference(&action, &fallen) > 180);
+    let replay = preview.draw(&record, None, "")?;
+    assert_eq!(difference(&replay, &action), 0);
+    preview.fx.observe(&broken);
+    assert_eq!(preview.fx.history.fragments(&broken).len(), shard_count);
+    Ok(())
 }

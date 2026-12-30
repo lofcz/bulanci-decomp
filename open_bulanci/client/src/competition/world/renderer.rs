@@ -44,7 +44,7 @@ impl Billboard {
 }
 
 impl Billboard {
-    fn decal(mark: &Decal) -> Self {
+    fn decal(mark: &Decal, volumes: &[Point]) -> Self {
         let normal = super::unit(vector(mark.normal));
         let (s, c) = mark.rotation.sin_cos();
         let ratio = match mark.finish {
@@ -53,6 +53,15 @@ impl Billboard {
             Finish::Blood => 0.77,
             _ => 1.,
         };
+        let slot = if mark.finish == Finish::Scorch {
+            let origin = mark.pos + Point::new(0, 0, 1);
+            volumes
+                .iter()
+                .position(|&p| p == origin)
+                .map_or(0, |i| lighting::FIRST_VOLUME + i as u32)
+        } else {
+            0
+        };
         let depth = (mark.radius * 0.42).clamp(2.4, 6.);
         Self {
             area: [mark.radius, mark.radius * ratio, c, s],
@@ -60,7 +69,7 @@ impl Billboard {
             feet: vector(mark.pos),
             tint: mark.tint,
             kind: mark.finish as u32,
-            slope: [0.; 2],
+            slope: [slot as f32, VOLUME_RANGE],
         }
     }
 
@@ -716,8 +725,12 @@ impl Renderer {
             }
         }
         let mark_start = self.sprites.len() as u32;
-        self.sprites
-            .extend(scene.decals.iter().map(Billboard::decal));
+        self.sprites.extend(
+            scene
+                .decals
+                .iter()
+                .map(|mark| Billboard::decal(mark, &scene.volumes)),
+        );
         let fragment_start = self.sprites.len();
         self.sprites
             .extend(scene.fragments.iter().map(Billboard::debris));

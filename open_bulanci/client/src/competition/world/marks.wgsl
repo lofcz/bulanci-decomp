@@ -10,18 +10,19 @@ struct Stamp {
     @location(4) @interpolate(flat) bounds:vec4f,
     @location(5) @interpolate(flat) style:u32,
     @location(6) disc:vec2f,
+    @location(7) @interpolate(flat) shadow:vec2f,
 }
 
 @vertex
 fn stamp(@builtin(vertex_index) n:u32, @location(0) area:vec4f, @location(1) axis:vec4f,
-         @location(2) center:vec3f, @location(3) tint:vec4f, @location(4) style:u32) -> Stamp {
+         @location(2) center:vec3f, @location(3) tint:vec4f, @location(4) style:u32, @location(5) shadow:vec2f) -> Stamp {
     let c = vec2f(f32(n&1u),f32(n>>1u))*2.-1.;
     let normal=axis.xyz;
     let edge=select(up,vec3f(0.,-1.,0.),abs(normal.z)>0.88);
     let tangent=normalize(cross(normal,edge));
     let rotated=tangent*area.z+cross(normal,tangent)*area.w;
     let p=center+rotated*(area.x*c.x)+cross(normal,rotated)*(area.y*c.y);
-    return Stamp(clip(p),p,normal,rotated,tint,vec4f(area.xy,axis.w,area.z*7.+area.w*11.),style,c);
+    return Stamp(clip(p),p,normal,rotated,tint,vec4f(area.xy,axis.w,area.z*7.+area.w*11.),style,c,shadow);
 }
 
 const crater=0u;
@@ -55,6 +56,10 @@ fn stain(v:Stamp) -> @location(0) vec4f {
     var alpha=1.;
     var gloss=0.;
     if v.style==scorch {
+        if v.shadow.x>0. {
+            let ray=v.bounds.x*v.tangent*xy.x+v.bounds.y*cross(v.normal,v.tangent)*xy.y;
+            if visible(u32(v.shadow.x),ray,length(ray),v.shadow.y)<0.98 { discard; }
+        }
         let smoke=r+0.38*(noise(xy*3.1+seed)-0.5);
         let soot=1.-smoothstep(0.13,0.93,smoke);
         let speck=grain(floor(p.xy*1.35));
@@ -67,7 +72,7 @@ fn stain(v:Stamp) -> @location(0) vec4f {
         alpha=max(pool,drops);
         let rim=1.-smoothstep(0.33,0.49,r);
         let shine=smoothstep(0.72,0.94,graininess)*smoothstep(0.08,0.38,d)*max(0.,-light);
-        pigment*=0.64+0.51*rim+0.35*rays;
+        pigment*=0.69+0.50*rim+0.3*rays*smoothstep(0.06,0.46,d);
         pigment+=vec3f(0.53,0.33,0.31)*shine;
         gloss=0.28;
     } else if v.style==scuff {

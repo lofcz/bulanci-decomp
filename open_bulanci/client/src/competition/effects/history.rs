@@ -1,12 +1,14 @@
 use bulanci_core::arena::{
-    combat, rules::ObjectiveEvent, Event, Frame, Mode, Point, Projectile, Weapon, HZ,
+    combat,
+    destruction::{Debris, Fragment, Impact},
+    rules::ObjectiveEvent,
+    Event, Frame, Mode, Point, Weapon, HZ,
 };
 use std::collections::VecDeque;
 
 const KEEP: u32 = 40 * HZ;
 const RECORD_LIMIT: usize = 32768;
 const LONGEST: u32 = 2 * HZ;
-const MAX_STEP: u32 = HZ / 8;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Cue {
@@ -14,8 +16,8 @@ pub(super) enum Cue {
     Dash(Point),
     Shatter([u8; 3]),
     Blast(Weapon, bool),
-    Impact(Weapon),
-    Hurt(u8, u8),
+    Impact(Impact),
+    Hurt(u8, u8, Point),
     Death(u8),
 }
 
@@ -28,8 +30,8 @@ impl Cue {
             Self::Shatter(_) => 35,
             Self::Blast(Weapon::Flash, _) => 16,
             Self::Blast(Weapon::Smoke, _) => 0,
+            Self::Impact(_) => 28,
             Self::Blast(..) => LONGEST,
-            Self::Impact(_) => 18,
             Self::Hurt(..) => 36,
             Self::Death(_) => 78,
         }
@@ -44,12 +46,20 @@ pub(super) struct Mark {
     pub cue: Cue,
 }
 
+struct Sample {
+    tick: u32,
+    round: u16,
+    pieces: Box<[Fragment]>,
+}
+
 #[derive(Default)]
 pub(super) struct History {
     last: Option<(u32, u16)>,
     game: Option<(Mode, u8, u64)>,
     marks: VecDeque<Mark>,
-    rounds: Vec<Projectile>,
+    pub residue: super::residue::Residue,
+    debris: Debris,
+    samples: VecDeque<Sample>,
 }
 
 impl History {
@@ -60,7 +70,9 @@ impl History {
         if game != self.game || self.last.is_some_and(|(tick, _)| tick > now) {
             self.last = None;
             self.marks.clear();
-            self.rounds.clear();
+            self.samples.clear();
+            self.residue = Default::default();
+            self.debris = Debris::default();
             self.game = game;
         }
         if self.last == stamp {
@@ -70,16 +82,31 @@ impl History {
         while self.marks.front().is_some_and(|m| m.tick < since) {
             self.marks.pop_front();
         }
+        while self.samples.front().is_some_and(|s| s.tick < since) {
+            self.samples.pop_front();
+        }
+        self.residue.prune(since);
+        self.debris.observe(frame);
+        let pieces = self.debris.fragments().collect::<Box<[_]>>();
+        if !pieces.is_empty() {
+            self.samples.push_back(Sample {
+                tick: now,
+                round: frame.round,
+                pieces,
+            });
+        }
         let mut add = |pos, cue| {
             if self.marks.len() == RECORD_LIMIT {
                 self.marks.pop_front();
             }
-            self.marks.push_back(Mark {
+            let mark = Mark {
                 tick: now,
                 round: frame.round,
                 pos,
                 cue,
-            });
+            };
+            self.residue.observe(frame, mark);
+            self.marks.push_back(mark);
         };
         let charge = frame
             .events
@@ -88,7 +115,7 @@ impl History {
         for &event in &frame.events {
             match event {
                 Event::Shot {
-                    player,
+                    player: _,
                     weapon,
                     from,
                     to,
@@ -102,25 +129,14 @@ impl History {
                     };
                     let length = from.distance_squared(to).isqrt();
                     let tip = from + super::scaled(to - from, reach.min(length as f32));
-                    let muzzle = if let Some(hit) = frame.terrain().trace(from, tip) {
-                        let offset = hit.pos + hit.normal;
-                        if !matches!(weapon, Weapon::Sniper | Weapon::Rocket)
-                            && !frame.ordnance.iter().any(|p| {
-                                p.owner == player
-                                    && p.weapon == weapon
-                                    && p.pos.distance_squared(from) <= tip.distance_squared(from)
-                            })
-                        {
-                            add(offset, Cue::Impact(weapon));
-                        }
-                        offset
-                    } else {
-                        tip
-                    };
-                    if weapon == Weapon::Sniper && length < i64::from(combat::SNIPER_RANGE - 2) {
-                        add(to, Cue::Impact(weapon));
-                    }
+                    let muzzle = frame
+                        .terrain()
+                        .trace(from, tip)
+                        .map_or(tip, |hit| hit.pos + super::scaled(hit.normal, 1.));
                     add(muzzle, Cue::Fired(weapon, to));
+                }
+                Event::Impact(hit) => {
+                    add(hit.pos + super::scaled(hit.normal, 1.), Cue::Impact(hit))
                 }
                 Event::Light { index } => {
                     if let Some(lamp) = frame.map().lights.get(usize::from(index)) {
@@ -133,9 +149,18 @@ impl History {
                         && pos.distance_squared(frame.objectives.bomb.pos) <= 32 * 32;
                     add(pos, Cue::Blast(weapon, planted));
                 }
-                Event::Hit { victim, damage, .. } => {
+                Event::Hit {
+                    player,
+                    victim,
+                    damage,
+                } => {
                     if let Some(p) = frame.player(victim).filter(|p| p.visible) {
-                        add(combat::aim_at(p), Cue::Hurt(victim, damage));
+                        let pos = combat::aim_at(p);
+                        let incoming = frame
+                            .player(player)
+                            .filter(|source| source.visible && source.id != victim)
+                            .map_or_else(Point::default, |source| pos - combat::aim_at(source));
+                        add(pos, Cue::Hurt(victim, damage, incoming));
                     }
                 }
                 Event::Kill { victim, .. } => {
@@ -151,44 +176,15 @@ impl History {
                 add(player.pos, Cue::Dash(player.aim - player.pos));
             }
         }
-        if let Some((before, round)) = self.last {
-            let ticks = now - before;
-            if ticks <= MAX_STEP && round == frame.round {
-                let mut live = frame.ordnance.iter().peekable();
-                for p in &self.rounds {
-                    while live
-                        .next_if(|next| (p.id.wrapping_sub(next.id) as i32) > 0)
-                        .is_some()
-                    {}
-                    if live.next_if(|next| next.id == p.id).is_some() || p.expires < now {
-                        continue;
-                    }
-                    let advance = |v: i32, e: i32| (v * ticks as i32 + e) / combat::SUBPIXEL;
-                    let delta = Point::new(
-                        advance(p.velocity.x, p.remainder.x),
-                        advance(p.velocity.y, p.remainder.y),
-                        advance(p.velocity.z, p.remainder.z),
-                    );
-                    if let Some(hit) = frame.terrain().trace(p.pos, p.pos + delta) {
-                        add(hit.pos + hit.normal, Cue::Impact(p.weapon));
-                    }
-                }
-            }
-        }
-        self.rounds.clear();
-        self.rounds.extend(
-            frame
-                .ordnance
-                .iter()
-                .filter(|p| {
-                    matches!(
-                        p.weapon,
-                        Weapon::Pistol | Weapon::MachineGun | Weapon::Shotgun
-                    )
-                })
-                .copied(),
-        );
         self.last = stamp;
+    }
+
+    pub fn fragments(&self, frame: &Frame) -> &[Fragment] {
+        let i = self.samples.partition_point(|s| s.tick < frame.tick);
+        self.samples
+            .get(i)
+            .filter(|s| s.tick == frame.tick && s.round == frame.round)
+            .map_or(&[], |s| &s.pieces)
     }
 
     pub fn active<'a>(&'a self, frame: &Frame) -> impl Iterator<Item = (Mark, u32)> + 'a {

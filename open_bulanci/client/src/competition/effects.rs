@@ -1,7 +1,9 @@
 mod brushes;
 mod clouds;
 mod history;
+mod impacts;
 mod particles;
+mod residue;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
@@ -161,6 +163,16 @@ impl Effects {
             camera,
             art: self,
         };
+        self.history.residue.draw(&mut view, frame);
+        for piece in self.history.fragments(frame) {
+            let [x, y, z] = piece.pos.map(|v| v.round() as i32);
+            if view.near(
+                Point::new(x, y, z),
+                piece.half.into_iter().sum::<f32>() + 16.,
+            ) {
+                view.scene.fragment(*piece);
+            }
+        }
         if charge_lit(frame) {
             let beacon = frame.objectives.bomb.pos + Point::new(0, 0, 17);
             view.scene.light(beacon, [255, 10, 5], 60., 1.5);
@@ -190,11 +202,9 @@ impl Effects {
             canvas.sprite(&self.atlas, Some(Brush::Edge.rect()), screen, ink)
         };
         if !player.alive() {
-            if let Some((_, age)) = self
-                .history
-                .active(frame)
-                .find(|(mark, _)| matches!(mark.cue,Cue::Death(victim) if victim==player.id))
-            {
+            if let Some((_, age)) = self.history.active(frame).find(|(mark, age)| {
+                *age < HZ && matches!(mark.cue,Cue::Death(victim) if victim==player.id)
+            }) {
                 let fade = 1. - unit(age, HZ);
                 shade(canvas, tint([74, 12, 16], 0.7 * fade));
             }

@@ -49,6 +49,12 @@ impl Scene {
         }
         let [_, _, eye] = self.camera.axes();
         if dot(eye, unit(vector(mark.normal))) > 0.04 {
+            if mark.finish == Finish::Scorch {
+                let origin = mark.pos + Point::new(0, 0, 1);
+                if self.volumes.len() < super::VOLUMES && !self.volumes.contains(&origin) {
+                    self.volumes.push(origin);
+                }
+            }
             self.decals.push(mark);
         }
     }

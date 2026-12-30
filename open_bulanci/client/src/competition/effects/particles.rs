@@ -9,7 +9,7 @@ const COLD: [u8; 3] = [167, 220, 255];
 impl View<'_> {
     pub(super) fn mark(&mut self, frame: &Frame, mark: Mark, age: u32) {
         let pos = mark.pos;
-        let seed = (mark.tick % HZ) as f32 + (pos.x * 3 + pos.y) as f32 * 0.17;
+        let seed = mark.seed();
         if !matches!(mark.cue, Cue::Fired(Weapon::Sniper, _)) && !self.near(pos, 220.) {
             return;
         }
@@ -43,9 +43,9 @@ impl View<'_> {
                 self.shards(pos, seed, age, color);
             }
             Cue::Blast(weapon, charge) => self.blast(frame, pos, weapon, charge, age, seed),
-            Cue::Impact(Weapon::Sniper) => self.sparks(pos, seed, age, 8, WHITE_HOT),
-            Cue::Impact(_) => self.sparks(pos, seed, age, 5, AMBER),
-            Cue::Hurt(victim, damage) => {
+            Cue::Impact(hit) => self.impact(frame, hit, seed, age),
+            Cue::Hurt(victim, damage, incoming) => {
+                self.spray(frame, pos, incoming, seed, age, damage);
                 let count = 2 + usize::from(damage) / 26;
                 self.feathers(pos, seed + f32::from(victim), age, count, false);
             }

@@ -65,7 +65,16 @@ impl Contacts {
             let span = Point::new(footprint, footprint, 0);
             contacts.stamp(prop.pos() - span, prop.pos() + span, 16, 1.);
         }
-        for light in &map.lights {
+        let mut fixtures = 0u64;
+        for mesh in &map.scenery {
+            if let Some(slot) = mesh.light.filter(|&slot| mesh.replace && slot < 64) {
+                fixtures |= 1u64 << slot;
+            }
+        }
+        for (i, light) in map.lights.iter().enumerate() {
+            if fixtures & (1u64 << i) != 0 {
+                continue;
+            }
             let base = Point {
                 z: map.floor(light.pos),
                 ..light.pos
