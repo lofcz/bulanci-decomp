@@ -1,6 +1,40 @@
 use super::*;
 
 #[test]
+fn a_timed_running_jump_can_land_on_a_teammate_and_launch_from_their_head() {
+    let mut frame = scene(&[ground(80, 48), ground(176, 48)]);
+    for actor in &mut frame.players {
+        actor.team = 0;
+    }
+    let mut combat = Combat::default();
+    let mut reached = false;
+    for tick in 1..=34 {
+        let runner = &frame.players[0];
+        let supporter = &frame.players[1];
+        let on_head = runner.pos.z == HEIGHT
+            && runner.velocity.z == 0
+            && (runner.pos.x - supporter.pos.x).abs() < 2 * RADIUS;
+        let command = Command {
+            mx: if reached || on_head { 0 } else { 1 },
+            jump: tick == 9 || (!reached && on_head),
+            ..Command::default()
+        };
+        reached |= on_head;
+        predict_step(&mut combat, &mut frame, command);
+        let runner = &frame.players[0];
+        let supporter = &frame.players[1];
+        assert_eq!(supporter.pos, ground(176, 48));
+        if (runner.pos.x - supporter.pos.x).abs() < 2 * RADIUS {
+            assert!(runner.pos.z >= HEIGHT);
+        }
+        if on_head && command.jump {
+            assert!(runner.velocity.z > 0);
+        }
+    }
+    assert!(reached);
+}
+
+#[test]
 fn short_and_vertical_aim_vectors_retain_the_whole_cone_of_fire() {
     let mut frame = scene(&[ground(80, 48)]);
     let mut actor = frame.players[0].clone();
