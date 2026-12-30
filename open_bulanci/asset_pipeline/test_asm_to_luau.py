@@ -128,6 +128,16 @@ fn export#0 @ 0x0:
                 with self.assertRaises(ValueError):
                     compiler._write(compiler.STOCK_DIR / "original.luau", "return 99")
 
+    def test_selects_only_the_requested_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "level.eap"
+            path.write_bytes(eap(100004, resource(return_int(37), 0)))
+            self.assertIn("return 37", compiler.compile_script(path, 100004))
+            with self.assertRaisesRegex(ValueError, "ID 100005"):
+                compiler.compile_script(path, 100005)
+            with self.assertRaisesRegex(ValueError, "--resource"):
+                compiler.compile_script(path.with_suffix(".bin"), 100004)
+
     def test_map_failure_is_reported_without_skipping_later_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

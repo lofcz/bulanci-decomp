@@ -1103,7 +1103,8 @@ def transpile_resource(raw: bytes, kind="level_script") -> str:
 
 def level_scripts(path: Path):
     with path.open("rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        info, offsets = unpack.container_directory(data, 0)
+        overlay = unpack.find_pe_overlay_start(data) if path.suffix.lower() == ".exe" else 0
+        info, offsets = unpack.container_directory(data, overlay)
         blocks = {}
 
         def read(start, length):
@@ -1156,12 +1157,15 @@ def _source_name(path):
     return path.name.removesuffix(".script.asm").removesuffix(".bin")
 
 
-def compile_script(path: Path) -> str:
-    if path.suffix.lower() == ".eap":
-        scripts = list(level_scripts(path))
+def compile_script(path: Path, resource: Optional[int] = None) -> str:
+    if path.suffix.lower() in (".eap", ".exe"):
+        scripts = [raw for key, raw in level_scripts(path) if resource is None or key == resource]
         if len(scripts) != 1:
-            raise ValueError(f"Expected one level script in {path}, got {len(scripts)}")
-        return transpile_resource(scripts[0][1])
+            selector = f" with ID {resource}" if resource is not None else ""
+            raise ValueError(f"Expected one level script{selector} in {path}, got {len(scripts)}")
+        return transpile_resource(scripts[0])
+    if resource is not None:
+        raise ValueError("--resource requires a game executable or EAP file")
     name = _source_name(path)
     kind = SCRIPT_KINDS.get(name.split("_")[-1], "level_script")
     if path.suffix == ".bin":
@@ -1216,19 +1220,22 @@ def batch(out_dir: Path, *, root: Path = REPO / "unpacked", check=False) -> int:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--resource", type=int, help="Level script ID in a game executable or EAP file")
     parser.add_argument("--maps", action="store_true", help="Check all EAP scripts, optionally emit per-map Luau")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--all", "--batch", action="store_true")
     parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("destination", type=Path, nargs="?")
     args = parser.parse_args()
+    if args.resource is not None and (args.source is None or args.maps or args.all or args.self_test):
+        parser.error("--resource requires a single input file")
     if args.maps:
         if args.source is None:
             parser.error("--maps requires an EAP directory")
         return compile_maps(args.source, args.destination)
     if args.all or args.self_test or args.source is None:
         return batch(args.source or DEFAULT_OUT, check=args.self_test)
-    code = compile_script(args.source)
+    code = compile_script(args.source, args.resource)
     if args.destination is None:
         sys.stdout.write(code)
     else:

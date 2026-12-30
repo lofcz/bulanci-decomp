@@ -70,7 +70,7 @@ fn community_exports_run_in_all_network_roles() {
 }
 
 #[test]
-#[ignore = "requires the original CDSScript resources in unpacked/overlay"]
+#[ignore = "requires Python 3 and the supplied game executable"]
 fn authored_levels_match_original_callback_traces() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let names = [
@@ -82,11 +82,12 @@ fn authored_levels_match_original_callback_traces() {
         "exitus",
     ];
     for (key, name) in bulanci_core::levels::STOCK_LEVELS.into_iter().zip(names) {
-        let payload = root.join(format!("../unpacked/overlay/res_{key:010}_2026_Script.bin"));
         let generated = Command::new("python3")
             .arg("-B")
             .arg(root.join("asset_pipeline/asm_to_luau.py"))
-            .arg(payload)
+            .arg("--resource")
+            .arg(key.to_string())
+            .arg(root.join("../orig/bulanci.exe"))
             .output()
             .unwrap();
         assert!(
