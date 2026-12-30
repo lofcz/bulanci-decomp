@@ -21,13 +21,9 @@ pub fn playtest(source: &Value) -> Result<Playtest> {
     let bytes = serde_json::to_vec(source)?;
     let table = bake::compile(source)?;
     let map = Map::load(&bytes, &table)?;
-    for item in &map.scenery {
-        ensure!(
-            super::super::scenery::mesh(&item.mesh).is_some(),
-            "missing mesh {}",
-            item.mesh
-        );
-    }
+    catalog::validate_scene(&active().assets, &map, |name| {
+        super::super::scenery::mesh(name).is_some()
+    })?;
     Ok(Playtest(Arc::new(map)))
 }
 
@@ -68,7 +64,8 @@ pub fn inspect(path: &Path) -> Result<Vec<(u8, String, String)>> {
 fn write(path: &Path, entries: Entries) -> Result<()> {
     let maps = catalog::catalog(&entries)?;
     super::rotation(&entries, &maps)?;
-    catalog::validate_assets(&entries, &maps)?;
+    let tuning = super::super::combat::Tuning::load(&entries)?;
+    catalog::validate_assets(&entries, &maps, &tuning)?;
     ensure!(
         path.extension().is_some_and(|ext| ext == "pack"),
         "output must be a .pack file"

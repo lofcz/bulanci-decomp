@@ -14,6 +14,8 @@ mod spatial;
 #[cfg(test)]
 mod tests;
 mod trace;
+mod tuning;
+pub(super) use tuning::Tuning;
 
 pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
 pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};

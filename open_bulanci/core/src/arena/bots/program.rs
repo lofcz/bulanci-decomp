@@ -87,10 +87,20 @@ impl Program {
     pub fn from_sources<'a>(
         sources: impl IntoIterator<Item = (&'a str, &'a [u8])>,
     ) -> anyhow::Result<Self> {
-        Self::compile(sources).map_err(explain)
+        Self::with_magazine(sources, crate::arena::combat::SPAWN_AMMO)
     }
 
-    fn compile<'a>(sources: impl IntoIterator<Item = (&'a str, &'a [u8])>) -> Result<Self> {
+    pub(in crate::arena) fn with_magazine<'a>(
+        sources: impl IntoIterator<Item = (&'a str, &'a [u8])>,
+        ammo: [u8; 10],
+    ) -> anyhow::Result<Self> {
+        Self::compile(sources, ammo).map_err(explain)
+    }
+
+    fn compile<'a>(
+        sources: impl IntoIterator<Item = (&'a str, &'a [u8])>,
+        ammo: [u8; 10],
+    ) -> Result<Self> {
         let lua = Lua::new();
         lua.set_memory_limit(8 << 20)?;
         let budget = Rc::new(Cell::new(25_000));
@@ -129,7 +139,7 @@ impl Program {
         for gun in Weapon::ALL {
             guns.raw_set(format!("{gun:?}"), gun as u8)?;
             prices.raw_set(gun as u8, price(gun))?;
-            magazine.raw_set(gun as u8, crate::arena::combat::SPAWN_AMMO[gun as usize])?;
+            magazine.raw_set(gun as u8, ammo[gun as usize])?;
         }
         guns.set_readonly(true);
         prices.set_readonly(true);

@@ -1,0 +1,20 @@
+{
+  "walk_speed": 512,
+  "run_speed": 1024,
+  "sniper_speed": 768,
+  "stop_acceleration": 256,
+  "ground_acceleration": 512,
+  "air_acceleration": 51,
+  "air_strafe_speed": 320,
+  "jump_speed": 1280,
+  "running_jump_speed": 1472,
+  "jump_recovery_ticks": 30,
+  "jump_buffer_ticks": 3,
+  "gravity": 128,
+  "terminal_speed": 3584,
+  "max_knockback": 2560,
+  "max_lift": 1536,
+  "dash_speed": 4096,
+  "dash_ticks": 6,
+  "dash_cooldown_ticks": 120
+}

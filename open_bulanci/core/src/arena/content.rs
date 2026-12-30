@@ -50,6 +50,7 @@ fn active() -> &'static Library {
 }
 
 struct Library {
+    tuning: super::combat::Tuning,
     maps: Vec<catalog::Entry>,
     rotation: [u8; Mode::ALL.len()],
     assets: Entries,
@@ -118,8 +119,9 @@ impl Library {
         );
         let maps = catalog::catalog(&assets)?;
         let rotation = rotation(&assets, &maps)?;
+        let tuning = super::combat::Tuning::load(&assets)?;
         if verify {
-            catalog::validate_assets(&assets, &maps)?;
+            catalog::validate_assets(&assets, &maps, &tuning)?;
         }
         let bind = |stamp: &[u8; 32]| {
             use blake2::{Blake2s256, Digest};
@@ -135,6 +137,7 @@ impl Library {
             id,
             maps,
             rotation,
+            tuning,
         })
     }
 }
@@ -157,6 +160,10 @@ fn rotation(assets: &Entries, maps: &[catalog::Entry]) -> Result<[u8; Mode::ALL.
         }
     }
     Ok(defaults.map(|slot| slot.unwrap_or_default()))
+}
+
+pub(super) fn tuning() -> &'static super::combat::Tuning {
+    &active().tuning
 }
 
 pub(super) fn default_map(mode: Mode) -> u8 {

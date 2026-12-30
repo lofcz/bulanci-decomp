@@ -143,7 +143,11 @@ pub(super) fn catalog(assets: &Entries) -> Result<Vec<Entry>> {
     Ok(maps)
 }
 
-pub(super) fn validate_assets(assets: &Entries, maps: &[Entry]) -> Result<()> {
+pub(super) fn validate_assets(
+    assets: &Entries,
+    maps: &[Entry],
+    tuning: &super::super::combat::Tuning,
+) -> Result<()> {
     let mut meshes = BTreeSet::new();
     for (path, bytes) in assets {
         if let Some(mesh) = path
@@ -157,64 +161,70 @@ pub(super) fn validate_assets(assets: &Entries, maps: &[Entry]) -> Result<()> {
     }
     for entry in maps {
         let map = entry.load(assets)?;
-        for name in map
-            .scenery
-            .iter()
-            .map(|m| &m.mesh)
-            .chain(map.parts.iter().map(|p| &p.mesh).filter(|m| !m.is_empty()))
-        {
-            ensure!(
-                meshes.contains(name.as_str()),
-                "map {} needs mesh {name}",
-                map.slug
-            );
-        }
-        for file in [&map.atlas, &map.ground_texture]
-            .into_iter()
-            .filter(|f| !f.is_empty())
-            .chain(map.interactions.animations.iter().map(|a| &a.texture))
-        {
-            let data = assets
-                .get(file)
-                .with_context(|| format!("map {} needs {file}", map.slug))?;
-            ensure!(
-                data.starts_with(b"\x89PNG\r\n\x1a\n") && data.len() >= 24,
-                "invalid PNG {file}"
-            );
-            for dim in data[16..24].chunks_exact(4) {
-                ensure!(
-                    (1..=8192).contains(&u32::from_be_bytes(dim.try_into()?)),
-                    "invalid dimensions for {file}"
-                );
-            }
-        }
-        for clip in &map.interactions.animations {
-            let data = &assets[&clip.texture];
-            let width = u32::from_be_bytes(data[16..20].try_into()?);
-            let height = u32::from_be_bytes(data[20..24].try_into()?);
-            ensure!(
-                width * height <= 16_777_216
-                    && clip
-                        .frames
-                        .iter()
-                        .all(|f| u32::from(f.left) + u32::from(clip.width) <= width
-                            && u32::from(f.top) + u32::from(clip.height) <= height),
-                "{} has an invalid animation atlas {}",
-                map.slug,
-                clip.texture
-            );
-        }
-        ensure!(
-            map.cutouts.is_empty() || !map.atlas.is_empty(),
-            "{} has sprites but no atlas",
-            map.slug
-        );
+        validate_scene(assets, &map, |name| meshes.contains(name))?;
     }
-    super::super::bots::Program::from_sources(
+    super::super::bots::Program::with_magazine(
         assets
             .iter()
             .filter(|(name, _)| name.starts_with("bots/") && name.ends_with(".luau"))
             .map(|(name, bytes)| (name.as_str(), bytes.as_ref())),
+        tuning.ammo,
     )?;
+    Ok(())
+}
+
+pub(super) fn validate_scene(
+    assets: &Entries,
+    map: &Map,
+    has_mesh: impl Fn(&str) -> bool,
+) -> Result<()> {
+    for name in map
+        .scenery
+        .iter()
+        .map(|m| &m.mesh)
+        .chain(map.parts.iter().map(|p| &p.mesh).filter(|m| !m.is_empty()))
+    {
+        ensure!(has_mesh(name), "map {} needs mesh {name}", map.slug);
+    }
+    for file in [&map.atlas, &map.ground_texture]
+        .into_iter()
+        .filter(|f| !f.is_empty())
+        .chain(map.interactions.animations.iter().map(|a| &a.texture))
+    {
+        let data = assets
+            .get(file)
+            .with_context(|| format!("map {} needs {file}", map.slug))?;
+        ensure!(
+            data.starts_with(b"\x89PNG\r\n\x1a\n") && data.len() >= 24,
+            "invalid PNG {file}"
+        );
+        for dim in data[16..24].chunks_exact(4) {
+            ensure!(
+                (1..=8192).contains(&u32::from_be_bytes(dim.try_into()?)),
+                "invalid dimensions for {file}"
+            );
+        }
+    }
+    for clip in &map.interactions.animations {
+        let data = &assets[&clip.texture];
+        let width = u32::from_be_bytes(data[16..20].try_into()?);
+        let height = u32::from_be_bytes(data[20..24].try_into()?);
+        ensure!(
+            width * height <= 16_777_216
+                && clip
+                    .frames
+                    .iter()
+                    .all(|f| u32::from(f.left) + u32::from(clip.width) <= width
+                        && u32::from(f.top) + u32::from(clip.height) <= height),
+            "{} has an invalid animation atlas {}",
+            map.slug,
+            clip.texture
+        );
+    }
+    ensure!(
+        map.cutouts.is_empty() || !map.atlas.is_empty(),
+        "{} has sprites but no atlas",
+        map.slug
+    );
     Ok(())
 }

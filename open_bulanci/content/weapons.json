@@ -1,0 +1,108 @@
+{
+  "aim": {
+    "movement_start_percent": 34,
+    "movement_full_percent": 95,
+    "apex_percent": 25,
+    "landing_spread": 5,
+    "burst_recovery_ticks": 20,
+    "burst_spread": 2,
+    "burst_steps": 10
+  },
+  "pistol": {
+    "ammo": 5,
+    "fire_ticks": 13,
+    "reload_ticks": 90,
+    "gun": {
+      "damage": 34,
+      "penetration": 8,
+      "spread": {
+        "standing": 0,
+        "running": 47,
+        "air": 110
+      },
+      "recoil": [0, -6, -12, -9, 6]
+    }
+  },
+  "shotgun": {
+    "ammo": 4,
+    "fire_ticks": 47,
+    "pellet_spread": 426,
+    "gun": {
+      "damage": 26,
+      "penetration": 5,
+      "spread": {
+        "standing": 0,
+        "running": 32,
+        "air": 90
+      }
+    }
+  },
+  "machine_gun": {
+    "ammo": 16,
+    "fire_ticks": 8,
+    "gun": {
+      "damage": 24,
+      "penetration": 12,
+      "spread": {
+        "standing": 0,
+        "running": 62,
+        "air": 130
+      },
+      "recoil": [0, 7, 17, 31, 49, 64, 57, 35, 10, -16, -41, -62, -74, -61, -32, -12]
+    }
+  },
+  "rocket": {
+    "ammo": 2,
+    "fire_ticks": 22,
+    "blast": {
+      "damage": 130,
+      "radius": 110
+    }
+  },
+  "mine": {
+    "ammo": 4,
+    "fire_ticks": 22,
+    "blast": {
+      "damage": 130,
+      "radius": 92
+    }
+  },
+  "detonator": {
+    "ammo": 1,
+    "fire_ticks": 22
+  },
+  "sniper": {
+    "ammo": 5,
+    "fire_ticks": 75,
+    "gun": {
+      "damage": 120,
+      "penetration": 32,
+      "spread": {
+        "standing": 8,
+        "running": 84,
+        "air": 180
+      },
+      "scoped": {
+        "standing": 0,
+        "running": 68,
+        "air": 160
+      }
+    }
+  },
+  "flash": {
+    "ammo": 2,
+    "fire_ticks": 39
+  },
+  "smoke": {
+    "ammo": 1,
+    "fire_ticks": 39
+  },
+  "explosive": {
+    "ammo": 1,
+    "fire_ticks": 39,
+    "blast": {
+      "damage": 140,
+      "radius": 156
+    }
+  }
+}

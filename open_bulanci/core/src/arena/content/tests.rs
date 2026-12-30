@@ -33,6 +33,22 @@ fn playtest_uses_the_working_geometry_through_player_filtering_and_releases_it()
 }
 
 #[test]
+fn playtest_checks_part_models_and_every_frame_against_the_actual_sheet() -> Result<()> {
+    let mut source = Map::source(find("retail_eight_bit").unwrap());
+    playtest(&source)?;
+    let cel = &mut source["interactions"]["animations"][0]["frames"][0];
+    cel[1] = json!(3072);
+    let err = playtest(&source).unwrap_err();
+    assert!(err.to_string().contains("invalid animation atlas"), "{err}");
+
+    let mut source = copy();
+    source["parts"][0]["mesh"] = json!("lost-crate");
+    let err = playtest(&source).unwrap_err();
+    assert!(err.to_string().contains("lost-crate"), "{err}");
+    Ok(())
+}
+
+#[test]
 fn invalid_authoring_data_fails_before_it_can_replace_the_current_map() -> Result<()> {
     let mut source = copy();
     source["solids"][0][1][0] = source["solids"][0][0][0].clone();
@@ -53,7 +69,7 @@ fn custom_packs_validate_new_meshes_routes_and_network_identity() -> Result<()> 
     let mut assets = active().assets.clone();
     compiler::replace(&mut assets, &source)?;
     let catalog = catalog::catalog(&assets)?;
-    assert!(catalog::validate_assets(&assets, &catalog).is_err());
+    assert!(catalog::validate_assets(&assets, &catalog, tuning()).is_err());
     let mesh = assets["studio/props/crate.obms"].clone();
     assets.insert("meshes/workshop/packing-case.obms".into(), mesh);
     let mut bytes = format::encode(&assets)?;
