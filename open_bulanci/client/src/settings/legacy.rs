@@ -243,8 +243,12 @@ fn read_bindings(
     let _pass_through = reader.dword()?;
     settings.history_page = reader.dword()? as usize;
     let selected = text(&mut reader, false)?;
-    if let Some(level) = levels.iter().rev().find(|level| level.guid == selected) {
-        settings.level = level.key;
+    if let Some(level) = levels
+        .iter()
+        .filter(|level| level.guid == selected)
+        .max_by_key(|level| level.version)
+    {
+        settings.select_level(level);
     }
     for _ in 0..reader.dword()? {
         ensure!(reader.dword()? == LEVEL_SCORE, "invalid level score");

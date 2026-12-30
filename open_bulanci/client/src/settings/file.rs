@@ -1,11 +1,16 @@
 use super::{Backend, Change, KEY_WINDOWED, PLAYER_SETTINGS, PORTABLE_FILENAME};
+use crate::gameplay::LAST_REPLAY;
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use bulanci_core::transport::{CHUNK_BYTES, MAX_REPLAY_CHUNKS};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+
+pub(super) const MATCH_FILENAME: &str = "last-match.obr";
+pub(super) const MAX_MATCH_BYTES: usize = MAX_REPLAY_CHUNKS * CHUNK_BYTES;
 
 #[derive(Default, Serialize, Deserialize)]
 struct Document {
@@ -37,14 +42,23 @@ impl Document {
     }
 
     fn bytes(&self, key: &str) -> Result<Option<Vec<u8>>> {
-        Ok(self
-            .binary_b64
-            .get(key)
-            .map(|s| STANDARD.decode(s))
-            .transpose()?)
+        let Some(value) = self.binary_b64.get(key) else {
+            return Ok(None);
+        };
+        if key == LAST_REPLAY {
+            ensure!(
+                value.len() <= MAX_MATCH_BYTES.div_ceil(3) * 4,
+                "oversized LastMatch"
+            );
+        }
+        let bytes = STANDARD.decode(value)?;
+        if key == LAST_REPLAY {
+            check_match_size(bytes.len())?;
+        }
+        Ok(Some(bytes))
     }
 
-    fn apply(&mut self, change: Change<'_>) -> Result<()> {
+    fn apply(&mut self, change: Change<'_>, previous: Option<&[u8]>) -> Result<()> {
         match change {
             Change::Number(key, value) => {
                 self.dwords.insert(key.to_owned(), value);
@@ -54,7 +68,8 @@ impl Document {
                     .insert(key.to_owned(), STANDARD.encode(bytes));
             }
             Change::Preferences(edit) => {
-                let (bytes, windowed) = edit.merge(self.bytes(PLAYER_SETTINGS)?.as_deref())?;
+                let (bytes, windowed) =
+                    edit.merge(self.bytes(PLAYER_SETTINGS)?.as_deref().or(previous))?;
                 self.binary_b64
                     .insert(PLAYER_SETTINGS.into(), STANDARD.encode(bytes));
                 self.dwords.insert(KEY_WINDOWED.into(), windowed);
@@ -91,7 +106,7 @@ pub(super) fn lock(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn replace(path: &Path, doc: &Document) -> Result<()> {
+fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = path.with_extension(format!("{}.{}.tmp", std::process::id(), fastrand::u64(..)));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -102,8 +117,7 @@ fn replace(path: &Path, doc: &Document) -> Result<()> {
     }
     let mut file = options.open(&tmp)?;
     let result = (|| -> Result<()> {
-        let bytes = serde_json::to_vec_pretty(doc)?;
-        file.write_all(&bytes)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
         fs::rename(&tmp, path)?;
@@ -117,19 +131,77 @@ fn replace(path: &Path, doc: &Document) -> Result<()> {
 
 pub(super) struct FileStore(pub PathBuf);
 
+fn check_match_size(size: usize) -> Result<()> {
+    ensure!(
+        (1..=MAX_MATCH_BYTES).contains(&size),
+        "invalid LastMatch size"
+    );
+    Ok(())
+}
+
+impl FileStore {
+    fn last_match(&self) -> Result<Option<Vec<u8>>> {
+        let path = self.0.with_file_name(MATCH_FILENAME);
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let size = usize::try_from(file.metadata()?.len())?;
+        check_match_size(size)?;
+        let mut bytes = Vec::with_capacity(size);
+        file.take(size as u64 + 1).read_to_end(&mut bytes)?;
+        ensure!(bytes.len() == size, "LastMatch changed during read");
+        Ok(Some(bytes))
+    }
+
+    pub(super) fn write_with_base(
+        &self,
+        change: Change<'_>,
+        previous: Option<&[u8]>,
+    ) -> Result<()> {
+        let _lock = lock(&self.0.with_extension("json.lock"))?;
+        let path = self.0.with_file_name(MATCH_FILENAME);
+        if let Change::Bytes(LAST_REPLAY, bytes) = change {
+            check_match_size(bytes.len())?;
+            return replace(&path, bytes).with_context(|| path.display().to_string());
+        }
+        let mut doc = Document::read(&self.0).with_context(|| self.0.display().to_string())?;
+        doc.apply(change, previous)?;
+        if doc.binary_b64.contains_key(LAST_REPLAY) {
+            let current = path.metadata().is_ok_and(|info| {
+                info.is_file() && (1..=MAX_MATCH_BYTES as u64).contains(&info.len())
+            });
+            let migrated = current
+                || doc
+                    .bytes(LAST_REPLAY)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|bytes| replace(&path, &bytes).is_ok());
+            if migrated {
+                doc.binary_b64.remove(LAST_REPLAY);
+            }
+        }
+        replace(&self.0, &serde_json::to_vec_pretty(&doc)?)
+            .with_context(|| self.0.display().to_string())
+    }
+}
+
 impl Backend for FileStore {
     fn number(&self, key: &str) -> Option<u32> {
         Document::read(&self.0).ok()?.dwords.get(key).copied()
     }
 
     fn bytes(&self, key: &str) -> Option<Vec<u8>> {
+        if key == LAST_REPLAY {
+            if let Ok(Some(bytes)) = self.last_match() {
+                return Some(bytes);
+            }
+        }
         Document::read(&self.0).ok()?.bytes(key).ok()?
     }
 
     fn write(&self, change: Change<'_>) -> Result<()> {
-        let _lock = lock(&self.0.with_extension("json.lock"))?;
-        let mut doc = Document::read(&self.0).with_context(|| self.0.display().to_string())?;
-        doc.apply(change)?;
-        replace(&self.0, &doc).with_context(|| self.0.display().to_string())
+        self.write_with_base(change, None)
     }
 }

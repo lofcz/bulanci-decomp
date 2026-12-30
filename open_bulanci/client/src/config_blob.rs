@@ -3,7 +3,7 @@ use bulanci_core::eap::{decode_stream, CHUNK_SIZE};
 use flate2::{read::GzDecoder, write::ZlibEncoder, Compression};
 use std::io::{Read, Write};
 
-const MAX_CONFIG: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_CONFIG: usize = 16 * 1024 * 1024;
 
 fn deflate(bytes: &[u8]) -> Vec<u8> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
@@ -50,6 +50,10 @@ pub fn decompress(bytes: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub fn save(store: &dyn SettingsStore, payload: &[u8]) {
+    if payload.len() > MAX_CONFIG {
+        eprintln!("[settings] Config exceeds {MAX_CONFIG} bytes");
+        return;
+    }
     store.set_bytes(KEY_CONFIG, &compress(payload));
 }
 

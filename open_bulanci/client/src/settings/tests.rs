@@ -126,8 +126,9 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
     wide(&mut data, "Žluťoučký 🦜");
     data.extend([9u32, 2].into_iter().flat_map(u32::to_le_bytes));
     config_blob::save(&store, &data);
-    let settings = load_with_levels(&store, &[level]);
+    let settings = load_with_levels(&store, std::slice::from_ref(&level));
     assert_eq!(settings.level, 7654321);
+    assert_eq!(settings.level_guid, guid);
     assert_eq!(settings.mode, Mode::Lives);
     assert_eq!(settings.weapon_mode, WeaponMode::BasicWeapons);
     assert_eq!(settings.limits, [19, 150, 32]);
@@ -145,6 +146,17 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
         ("Žluťoučký 🦜", 9, 2, 7)
     );
     assert!(legacy::read(&data[..data.len() - 1], &[]).is_err());
+    save(&store, &settings);
+    let replacement = LevelDescriptor {
+        key: 7654322,
+        version: 1001,
+        ..level
+    };
+    let levels = [replacement];
+    let reopened = load_with_levels(&dir.session(), &levels);
+    assert_eq!(reopened.installed_level(&levels).unwrap().key, 7654322);
+    assert_eq!(reopened.profiles[5].name, "Příliš");
+    assert_eq!(reopened.records[guid][0].name, "Žluťoučký 🦜");
     store.set_bytes(PLAYER_SETTINGS, br#"{"music":34}"#);
     let mut upgraded = load_with_levels(&store, &[]);
     assert_eq!(upgraded.music, 34);
@@ -207,6 +219,137 @@ fn simultaneous_clients_retain_independent_changes_and_the_latest_replay() -> Re
 }
 
 #[test]
+fn last_match_reopens_as_a_replay_without_rewriting_preferences() -> Result<()> {
+    use bulanci_core::lockstep::{Authority, Command, MatchConfig, RosterEntry};
+    use bulanci_core::replay::Replay;
+    let dir = Sandbox::open();
+    let root = dir.0.join("Černý kůň 🦜");
+    let config_file = root.join(PORTABLE_FILENAME);
+    let session = || Preferences::new(file::FileStore(config_file.clone()));
+    let mut settings = Settings::default();
+    settings.profiles[0].name = "Žofie 🦜".into();
+    let game = session();
+    save(&game, &settings);
+    let document = fs::read(&config_file)?;
+    let config = MatchConfig::default();
+    let roster = vec![
+        RosterEntry {
+            id: 0,
+            name: settings.profiles[0].name.clone(),
+            team: 0,
+        },
+        RosterEntry {
+            id: 1,
+            name: "Modrý".into(),
+            team: 2,
+        },
+    ];
+    let simulation = config.simulation()?;
+    let mut host = Authority::new(config, simulation, roster)?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for _ in 0..10 {
+        replay.record(host.advance()?)?;
+    }
+    game.set_bytes(LAST_REPLAY, &replay.encode()?);
+    assert_eq!(fs::read(&config_file)?, document);
+    let path = root.join(file::MATCH_FILENAME);
+    assert_eq!(Replay::load(&path)?.verify()?, host.snapshot());
+    let reopened = session();
+    let mut edited = load_with_levels(&reopened, &[]);
+    assert_eq!(edited.profiles[0].name, "Žofie 🦜");
+    edited.profiles[0].name = "Čáp".into();
+    save(&reopened, &edited);
+    assert_eq!(
+        Replay::decode(&session().get_bytes(LAST_REPLAY).unwrap())?,
+        replay
+    );
+    Ok(())
+}
+
+#[test]
+fn long_last_match_and_legacy_config_have_independent_limits() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    config_blob::save(&store, b"preserve");
+    let mut bytes = vec![0; config_blob::MAX_CONFIG + 1];
+    bytes[0] = 1;
+    bytes[config_blob::MAX_CONFIG] = 2;
+    config_blob::save(&store, &bytes);
+    assert_eq!(config_blob::load(&store).unwrap(), b"preserve");
+    store.set_bytes(LAST_REPLAY, &bytes);
+    let reopened = dir.session();
+    assert!(reopened.get_bytes(LAST_REPLAY).as_deref() == Some(bytes.as_slice()));
+    reopened.set_u32(KEY_WINDOWED, 1);
+    assert!(fs::metadata(dir.0.join(PORTABLE_FILENAME))?.len() < 1024);
+    reopened.set_bytes(LAST_REPLAY, b"short");
+    reopened.set_bytes(LAST_REPLAY, &[]);
+    assert_eq!(store.get_bytes(LAST_REPLAY).unwrap(), b"short");
+    let path = dir.0.join(file::MATCH_FILENAME);
+    fs::OpenOptions::new()
+        .write(true)
+        .open(path)?
+        .set_len(file::MAX_MATCH_BYTES as u64 + 1)?;
+    assert!(store.get_bytes(LAST_REPLAY).is_none());
+    assert_eq!(store.get_u32(KEY_WINDOWED), Some(1));
+    Ok(())
+}
+
+#[test]
+fn inline_last_match_is_migrated_only_after_a_successful_file_write() -> Result<()> {
+    let dir = Sandbox::open();
+    let config = dir.0.join(PORTABLE_FILENAME);
+    let path = dir.0.join(file::MATCH_FILENAME);
+    let old = serde_json::json!({
+        "binary_b64": {"LastMatch": STANDARD.encode(b"old"), "Other": STANDARD.encode(b"unrelated")}
+    });
+    fs::write(&config, serde_json::to_vec(&old)?)?;
+    let store = dir.session();
+    assert_eq!(store.get_bytes(LAST_REPLAY).unwrap(), b"old");
+    fs::create_dir(&path)?;
+    store.set_u32(KEY_WINDOWED, 1);
+    assert_eq!(dir.session().get_bytes(LAST_REPLAY).unwrap(), b"old");
+    fs::remove_dir(&path)?;
+    store.set_u32(KEY_WINDOWED, 0);
+    assert_eq!(fs::read(&path)?, b"old");
+    let doc: Value = serde_json::from_slice(&fs::read(&config)?)?;
+    assert!(doc["binary_b64"].get(LAST_REPLAY).is_none());
+    fs::write(&config, serde_json::to_vec(&old)?)?;
+    store.set_bytes(LAST_REPLAY, b"new");
+    save(&store, &Settings::default());
+    assert_eq!(dir.session().get_bytes(LAST_REPLAY).unwrap(), b"new");
+    assert_eq!(dir.session().get_bytes("Other").unwrap(), b"unrelated");
+    Ok(())
+}
+
+#[test]
+fn falling_back_from_registry_merges_the_same_live_preferences() -> Result<()> {
+    let dir = Sandbox::open();
+    let file = file::FileStore(dir.0.join(PORTABLE_FILENAME));
+    let before = serde_json::to_value(Settings::default())?;
+    let mut edited = before.clone();
+    edited["music"] = 20.into();
+    let change = Change::Preferences(Edit {
+        previous: Some(&before),
+        current: &edited,
+    });
+    let mut registry = before.clone();
+    registry["profiles"][0]["name"] = "Dlouhý 🦜".into();
+    registry["fullscreen"] = true.into();
+    registry["external"] = 42.into();
+    let bytes = serde_json::to_vec(&registry)?;
+    file.write_with_base(change, Some(&bytes))?;
+    let settings = load_with_levels(&dir.session(), &[]);
+    assert_eq!(settings.music, 20);
+    assert_eq!(settings.profiles[0].name, "Dlouhý 🦜");
+    assert!(settings.fullscreen);
+    assert_eq!(file.number(KEY_WINDOWED), Some(0));
+    let saved: Value = serde_json::from_slice(&file.bytes(PLAYER_SETTINGS).unwrap())?;
+    assert_eq!(saved["external"], 42);
+    Ok(())
+}
+
+#[test]
 fn invalid_documents_and_unrelated_values_survive_writes() -> Result<()> {
     let dir = Sandbox::open();
     let path = dir.0.join(PORTABLE_FILENAME);
@@ -240,9 +383,14 @@ fn concurrent_processes_write_complete_documents() -> Result<()> {
             .to_string_lossy()
             .starts_with("open-bulanci-tests-"));
         let store = Preferences::new(file::FileStore(root.join(PORTABLE_FILENAME)));
+        let tag = key.parse::<u8>()?;
+        store.set_bytes(LAST_REPLAY, &vec![tag; 8192 + usize::from(tag)]);
         for i in 0..8 {
             store.set_u32(&key, i);
             assert_eq!(store.get_u32(&key), Some(i));
+            let replay = store.get_bytes(LAST_REPLAY).unwrap();
+            assert_eq!(replay.len(), 8192 + usize::from(replay[0]));
+            assert!(replay.iter().all(|byte| *byte == replay[0]));
         }
         return Ok(());
     }
