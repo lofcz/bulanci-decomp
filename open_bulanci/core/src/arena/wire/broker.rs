@@ -178,7 +178,12 @@ impl Rendezvous {
             let relay_only = self.relay_only || self.relay_until.is_some_and(|until| now < until);
             let request = if let Some(link) = &self.link {
                 self.sequence += 1;
-                self.refresh = now + LEASE_REFRESH;
+                self.refresh = now
+                    + if self.relay_until.is_some_and(|until| now < until) {
+                        RETRY
+                    } else {
+                        LEASE_REFRESH
+                    };
                 Packet::Refresh {
                     room,
                     key,
@@ -239,6 +244,7 @@ impl Rendezvous {
         };
         match packet {
             Packet::Offer { key, ticket, peer } if from == self.broker && key == self.key => {
+                let relay_confirmed = peer.is_none();
                 let peer = endpoint(peer, self.broker).filter(|_| {
                     !self.relay_only && !self.relay_until.is_some_and(|until| now < until)
                 });
@@ -248,6 +254,9 @@ impl Rendezvous {
                     Link::new(ticket, peer, Some(self.broker), now)
                 });
                 if link.ticket == ticket {
+                    if relay_confirmed {
+                        self.refresh = now + LEASE_REFRESH;
+                    }
                     if peer != link.peer {
                         self.last_data = Some(now);
                         link.update_peer(peer);
@@ -264,7 +273,11 @@ impl Rendezvous {
                     {
                         bail!("{reason}");
                     }
-                } else if self.route(now) != Some(Route::Direct) {
+                } else if self.route(now) != Some(Route::Direct)
+                    && self
+                        .last_data
+                        .is_some_and(|t| now.saturating_duration_since(t) >= 2 * KEEPALIVE)
+                {
                     bail!("{reason}");
                 }
             }

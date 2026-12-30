@@ -11,7 +11,7 @@ use bulanci_core::{
         },
         Command, Mode, Point, Settings, MAX_PLAYERS,
     },
-    transport::{receive, Packet, Route, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH},
+    transport::{receive, Packet, Route, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, RETRY},
 };
 use bulanci_server::Broker;
 use std::io;
@@ -167,13 +167,16 @@ impl Room {
         Ok(())
     }
 
-    fn publish(&mut self, now: Instant) -> Result {
+    fn publish(&mut self, now: Instant) -> Result<Duration> {
         for guest in &mut self.guests {
             guest.command(self.host.frame().tick + 2, now)?;
         }
+        let started = Instant::now();
         self.broker.poll()?;
         self.host.poll()?;
         let tick = self.host.step(Command::default())?.tick;
+        self.broker.poll()?;
+        let server_time = started.elapsed();
         if tick.is_multiple_of(SNAPSHOT_INTERVAL) {
             self.until(now, |r| {
                 r.guests.iter().all(|g| g.link.client.server_tick() == tick)
@@ -191,7 +194,7 @@ impl Room {
                 }
             }
         }
-        Ok(())
+        Ok(server_time)
     }
 }
 
@@ -206,7 +209,22 @@ fn direct_udp_recovers_via_broker_on_stall_and_reprobes_without_a_new_seat() -> 
         room.publish(now)?;
     }
     assert_eq!(room.broker.relayed_packets(), relayed);
-    let stalled = now + 2 * KEEPALIVE;
+    let mut refresh = false;
+    let stall = now + 2 * KEEPALIVE;
+    room.guests[0].path.poll(stall, |_, data| {
+        if let Some(Envelope::Control(bytes)) = Envelope::decode(data) {
+            refresh = matches!(
+                Packet::decode(bytes),
+                Some(Packet::Refresh {
+                    relay_only: true,
+                    ..
+                })
+            );
+        }
+        Ok(())
+    })?;
+    assert!(refresh);
+    let stalled = stall + RETRY;
     room.until(stalled, |r| {
         r.guests[0].path.route(stalled) == Some(Route::Relay)
     })?;
@@ -248,10 +266,12 @@ fn forced_relay_handles_a_full_royale_and_delayed_broadcast() -> Result {
         .all(|g| g.path.route(now) == Some(Route::Relay)));
     let mut history = Vec::new();
     let mut samples = Vec::new();
+    let mut server_times = Vec::new();
     for _ in 0..SPECTATOR_DELAY + SNAPSHOT_INTERVAL * 2 {
         let start = Instant::now();
-        room.publish(now)?;
+        let server_time = room.publish(now)?;
         if room.host.frame().tick.is_multiple_of(SNAPSHOT_INTERVAL) {
+            server_times.push(server_time);
             samples.push(start.elapsed());
         }
         history.push(room.host.frame().clone());
@@ -265,7 +285,13 @@ fn forced_relay_handles_a_full_royale_and_delayed_broadcast() -> Result {
     let count = room.broker.relayed_packets();
     assert!(count >= history.len() as u64 * room.guests.len() as u64);
     samples.sort();
-    eprintln!("{} clients · {} ticks · {} relayed packets · p50 {:?} p95 {:?} including send, broker, host and clients", room.guests.len(), history.len(), count, samples[samples.len()/2], samples[samples.len()*95/100]);
+    server_times.sort();
+    let median = samples.len() / 2;
+    let p95 = samples.len() * 95 / 100;
+    eprintln!(
+        "{} clients · {} ticks · {} relayed packets · host and relay p50 {:?} p95 {:?} · with clients p50 {:?} p95 {:?}",
+        room.guests.len(), history.len(), count, server_times[median], server_times[p95], samples[median], samples[p95]
+    );
     drop(room.host);
     room.broker.poll()?;
     assert_eq!(room.broker.room_count(), 0);
@@ -447,5 +473,51 @@ fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result 
     ws.close(None)?;
     room.until(now, |r| r.host.observers() == 0)?;
     assert_eq!(room.host.active(), 1);
+    Ok(())
+}
+#[test]
+fn rebinding_preserves_the_seat_and_an_old_guest_address_cannot_take_it_back() -> Result {
+    let now = Instant::now();
+    let mut room = Room::new(true)?;
+    room.add(false, true, now)?;
+    for _ in 0..SNAPSHOT_INTERVAL {
+        room.publish(now)?;
+    }
+    let guest = &mut room.guests[0];
+    let (to, bytes) = guest
+        .path
+        .outgoing(&guest.link.leave()?.unwrap(), now)?
+        .unwrap();
+    let Some(Envelope::Data { ticket, .. }) = Envelope::decode(&bytes) else {
+        panic!("missing guest ticket")
+    };
+    let old = std::mem::replace(&mut guest.socket, socket()?);
+    let rebound = now + LEASE_REFRESH;
+    guest.poll(rebound)?;
+    room.broker.poll()?;
+    room.host.poll()?;
+    send(
+        &old,
+        to,
+        &control(&Packet::Refresh {
+            room: ROOM.into(),
+            key: [0; 16],
+            ticket,
+            sequence: 1,
+            relay_only: false,
+        })?,
+    )?;
+    send(&old, to, &bytes)?;
+    let count = room.broker.relayed_packets();
+    room.broker.poll()?;
+    room.host.poll()?;
+    assert_eq!(room.broker.relayed_packets(), count);
+    assert_eq!(room.host.active(), 1);
+    for _ in 0..SNAPSHOT_INTERVAL {
+        room.publish(rebound)?;
+    }
+    assert_eq!(room.guests[0].link.seat, Some(0));
+    assert_eq!(room.guests[0].frames, 2);
+    assert_eq!(room.host.connections(), 1);
     Ok(())
 }
