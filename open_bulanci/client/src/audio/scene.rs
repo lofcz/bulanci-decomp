@@ -385,6 +385,17 @@ impl MatchAudio {
         self.dispatch_frame(frame, |cue| play_cue(audio, assets, pack, cue));
     }
 
+    pub(crate) fn recover_frame(
+        &mut self,
+        audio: &AudioManager,
+        assets: &RetailAssets,
+        pack: Option<&RetailAssets>,
+        through: u64,
+        frame: AudioFrame<'_>,
+    ) {
+        self.dispatch_recovery(through, frame, |cue| play_cue(audio, assets, pack, cue));
+    }
+
     pub(crate) fn predict_fire(
         &mut self,
         audio: &AudioManager,
@@ -472,6 +483,19 @@ impl MatchAudio {
                     });
                 }
             }
+        }
+    }
+
+    fn dispatch_recovery(
+        &mut self,
+        through: u64,
+        frame: AudioFrame<'_>,
+        emit: impl FnMut(Cue) -> Option<Voice>,
+    ) {
+        if through.checked_add(1) == Some(frame.command_tick) {
+            self.dispatch_frame(frame, emit);
+        } else {
+            self.synchronize_frame(frame);
         }
     }
 

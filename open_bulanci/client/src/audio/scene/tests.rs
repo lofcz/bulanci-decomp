@@ -750,6 +750,151 @@ fn script_shots_keep_their_source_after_the_slot_moves_and_unbound_sounds_stay_c
 }
 
 #[test]
+fn recovered_split_rocket_impact_and_score_sound_once_like_offline_play() -> anyhow::Result<()> {
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    use bulanci_core::{FrameInputs, Position, RoundMode, RoundRules};
+
+    let config = MatchConfig {
+        capacity: 3,
+        networked: true,
+        rules: RoundRules {
+            mode: RoundMode::ScoreLimit,
+            limit: 1,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            name: format!("P{id}"),
+            team: id,
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut start = host.snapshot();
+    let sim = &mut start.simulation;
+    sim.player_mut(0).unwrap().pos = Position::new(100, 140);
+    sim.player_mut(2).unwrap().pos = Position::new(330, 140);
+    sim.give_weapon(0, Weapon::RocketLauncher);
+    sim.state
+        .obstacles
+        .push(Position::new(265, 120).rect(17, 60));
+    sim.state.events.clear();
+    start.hash = start.state_hash()?;
+    let mut reference = start.simulation.clone();
+    let mut host = Authority::from_snapshot(start.clone())?;
+    let mut peer = Predictor::new(start)?;
+    const IMPACT: u64 = 20;
+    const SCORE: u64 = 29;
+    for (player, tick) in [(0, 2), (1, IMPACT), (2, IMPACT)] {
+        let shot = InputFrame {
+            player,
+            tick,
+            inputs: FrameInputs {
+                shoot: true,
+                ..Default::default()
+            },
+        };
+        if player != 2 {
+            peer.predict(shot.clone())?;
+        }
+        host.submit(shot)?;
+    }
+    let mut live = MatchAudio::default();
+    live.synchronize_frame(AudioFrame::confirmed(peer.confirmed_snapshot()));
+    let mut heard = Vec::new();
+    let mut emit = |cue| {
+        heard.push(cue);
+        None
+    };
+    for _ in peer.tick()..SCORE {
+        peer.advance()?;
+        live.preview_command(peer.tick(), peer.world(), &[0, 1], &mut emit);
+    }
+    assert_eq!(peer.tick(), SCORE);
+    assert_eq!(live.previewed.len(), 2);
+    assert!(live.phase == ArenaPhase::Playing);
+    let mut offline = MatchAudio::default();
+    let mut expected = Vec::new();
+    let mut batch = Vec::new();
+    while host.tick() < SCORE {
+        let frame = host.advance()?;
+        let mut controls = [None; 3];
+        for input in &frame.inputs {
+            controls[input.player as usize] = Some(input.inputs);
+        }
+        reference.tick(&controls);
+        assert_eq!(reference.state.events, host.world().events);
+        offline.dispatch(&reference.state, None, None, |cue| {
+            expected.push(cue);
+            None
+        });
+        if matches!(frame.tick, IMPACT | SCORE) {
+            let through = peer.confirmed_tick();
+            assert_eq!(through + 1, frame.tick);
+            peer.sync(host.sync_snapshot_since(through))?;
+            let recovered = AudioFrame::confirmed(peer.confirmed_snapshot());
+            live.dispatch_recovery(through, recovered, &mut emit);
+            live.dispatch_recovery(frame.tick, recovered, |_| panic!("duplicate recovery"));
+            live.dispatch_frame(recovered, &mut emit);
+        } else {
+            batch.push(frame);
+            if batch.len() == 2 {
+                peer.receive_batch_with(batch.drain(..).rev(), |state, _| {
+                    live.dispatch_frame(AudioFrame::confirmed(state), &mut emit);
+                })?;
+            }
+        }
+    }
+    assert_eq!(host.world().round.winner, Some(0));
+    assert_eq!(peer.hash(), host.hash());
+    assert!(live.previewed.is_empty());
+    assert_eq!(expected.len(), 6);
+    assert!(expected.contains(&effect(Effect::Explosion, pan(282))));
+    assert!(expected.contains(&sample(Sample::StartStop, 0)));
+    for cue in expected {
+        let index = heard
+            .iter()
+            .position(|&heard| heard == cue)
+            .unwrap_or_else(|| panic!("missing confirmed sound {cue:?}"));
+        heard.swap_remove(index);
+    }
+    assert!(heard.is_empty(), "unexpected repeated sounds {heard:?}");
+    Ok(())
+}
+
+#[test]
+fn live_recovery_skips_corrections_and_gaps_but_plays_the_next_command_after_pause() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.state.tick = 20;
+    scene.synchronize(&sim.state);
+    let mut heard = Vec::new();
+    for (through, command_tick, world_tick) in [(30, 30, 20), (30, 34, 24), (34, 35, 25)] {
+        sim.state.tick = world_tick;
+        sim.state.events = vec![GameEvent::Explosion {
+            pos: bulanci_core::Position::new(200, 300),
+        }];
+        let frame = AudioFrame {
+            command_tick,
+            ..AudioFrame::local(&sim.state, None, None)
+        };
+        scene.dispatch_recovery(through, frame, |cue| {
+            heard.push(cue);
+            None
+        });
+        scene.dispatch_frame(frame, |_| panic!("already processed recovery"));
+        assert_eq!(heard.len(), usize::from(command_tick == 35));
+    }
+    assert_eq!(heard, [effect(Effect::Explosion, pan(250))]);
+}
+
+#[test]
 fn confirmation_plays_a_remote_shot_hidden_by_the_prediction_lead_only_once() -> anyhow::Result<()>
 {
     use bulanci_core::lockstep::{

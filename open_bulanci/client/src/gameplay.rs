@@ -927,7 +927,23 @@ impl ClientApp {
                         let previous = s.confirmed();
                         s.sync(snapshot)?;
                         if previous != s.confirmed() {
-                            self.game.audio_state.synchronize_frame(s.audio_source());
+                            let frame = s.audio_source();
+                            if let Some((audio, assets)) = self
+                                .audio
+                                .as_ref()
+                                .zip(self.game.retail.as_ref())
+                                .filter(|_| self.phase == AppPhase::Playing)
+                            {
+                                self.game.audio_state.recover_frame(
+                                    audio,
+                                    assets,
+                                    self.game.pack.as_ref(),
+                                    previous.0,
+                                    frame,
+                                );
+                            } else {
+                                self.game.audio_state.synchronize_frame(frame);
+                            }
                         }
                         if s.needs_history() {
                             net.request_replay()?;
