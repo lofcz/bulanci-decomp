@@ -9,6 +9,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 postcard = { version = "1.0", features = ["alloc"] }
 zstd = "0.13"
+web-time = "1"
 anyhow = "1.0"
 blake2 = { version = "0.10", default-features = false }
 # Reflective control model: derive(Reflect) on the scene control structs so
@@ -22,6 +23,9 @@ bevy_reflect = "0.18"
 # the stable 0.10 line (the 0.11 experimental cache-fix builds churn the
 # generic length/auto API).
 taffy = "0.10"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = "0.3"
 
 [build-dependencies]
 zstd = "0.13"

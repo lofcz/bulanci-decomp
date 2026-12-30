@@ -115,24 +115,14 @@ pub struct FrameInputs {
     pub next_weapon: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub enum ClientMessage {
-    Connect { name: String },
-    Input { tick: u64, inputs: FrameInputs },
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub enum ServerMessage {
-    Welcome { assigned_id: u8, initial_state: WorldState },
-    StateUpdate { state: WorldState },
-    PlayerJoined { id: u8, name: String },
-    PlayerLeft { id: u8 },
-}
-
+pub mod lockstep;
+pub mod replay;
+pub mod transport;
 pub mod clock;
 pub mod scheduler;
 pub mod engine;
 pub mod luau_vm;
+pub mod levels;
 pub mod assets;
 pub mod scene;
 pub mod level;

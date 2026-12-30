@@ -1,0 +1,146 @@
+use crate::gfx::Rect;
+use std::collections::BTreeSet;
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::keyboard::{KeyCode, PhysicalKey};
+
+#[derive(Default, Debug)]
+pub struct Input {
+    pub mouse: (f32, f32),
+    pub left_down: bool,
+    pub left_pressed: bool,
+    pub left_released: bool,
+    pub wheel: f32,
+    pub text: String,
+    pub pressed: Vec<KeyCode>,
+    pub inside: bool,
+    held: BTreeSet<KeyCode>,
+    pointer: Option<(f32, f32)>,
+}
+
+impl Input {
+    pub fn down(&self, key: KeyCode) -> bool {
+        self.held.contains(&key)
+    }
+    pub fn just_pressed(&self, key: KeyCode) -> bool {
+        self.pressed.contains(&key)
+    }
+
+    pub fn handle(&mut self, event: &WindowEvent, viewport: Rect) {
+        match event {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } => {
+                if let PhysicalKey::Code(key) = event.physical_key {
+                    self.key(key, event.state.is_pressed());
+                }
+                if event.state.is_pressed() {
+                    if let Some(text) = &event.text {
+                        self.text.extend(text.chars().filter(|c| !c.is_control()));
+                    }
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.pointer = Some((position.x as f32, position.y as f32));
+                self.inside = true;
+                self.remap(viewport);
+            }
+            WindowEvent::Resized(_) => self.remap(viewport),
+            WindowEvent::CursorLeft { .. } => self.inside = false,
+            WindowEvent::MouseInput {
+                button: MouseButton::Left,
+                state,
+                ..
+            } => self.button(*state == ElementState::Pressed),
+            WindowEvent::MouseWheel { delta, .. } => {
+                self.wheel += match delta {
+                    MouseScrollDelta::LineDelta(_, y) => *y,
+                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.,
+                };
+            }
+            WindowEvent::Focused(false) => {
+                self.reset();
+                self.held.clear();
+                self.button(false);
+                self.inside = false;
+            }
+            _ => {}
+        }
+    }
+
+    pub fn remap(&mut self, viewport: Rect) {
+        if let Some((x, y)) = self.pointer {
+            self.mouse = viewport.logical(x, y);
+        }
+    }
+
+    pub fn button(&mut self, down: bool) {
+        self.left_pressed |= down && !self.left_down;
+        self.left_released |= !down && self.left_down;
+        self.left_down = down;
+    }
+
+    pub fn key(&mut self, key: KeyCode, down: bool) {
+        if down {
+            if self.held.insert(key) {
+                self.pressed.push(key);
+            }
+        } else {
+            self.held.remove(&key);
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.left_pressed = false;
+        self.left_released = false;
+        self.pressed.clear();
+        self.text.clear();
+        self.wheel = 0.;
+    }
+
+    pub fn scene_keys(&self, held: bool) -> Vec<String> {
+        fn key_name(key: &KeyCode) -> String {
+            use KeyCode::*;
+            match key {
+                NumpadEnter => String::from("enter"),
+                _ => {
+                    let name = format!("{key:?}");
+                    name.strip_prefix("Arrow")
+                        .or_else(|| name.strip_prefix("Key"))
+                        .or_else(|| name.strip_prefix("Digit"))
+                        .unwrap_or(&name)
+                        .to_ascii_lowercase()
+                }
+            }
+        }
+        if held {
+            self.held.iter().map(key_name).collect()
+        } else {
+            self.pressed.iter().map(key_name).collect()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn edges_outlive_fast_taps_and_focus_loss_clears_held_keys() {
+        let mut input = Input::default();
+        input.key(KeyCode::Space, true);
+        input.key(KeyCode::Space, true);
+        input.key(KeyCode::Space, false);
+        input.button(true);
+        input.button(false);
+        assert!(input.left_pressed && input.left_released && !input.left_down);
+        assert_eq!(input.scene_keys(false), ["space"]);
+        input.reset();
+        assert!(!input.just_pressed(KeyCode::Space));
+        input.key(KeyCode::ArrowLeft, true);
+        input.button(true);
+        input.handle(&WindowEvent::Focused(false), Rect::default());
+        assert!(!input.down(KeyCode::ArrowLeft));
+        assert!(input.left_released);
+    }
+}

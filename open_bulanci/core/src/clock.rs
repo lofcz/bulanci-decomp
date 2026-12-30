@@ -12,7 +12,7 @@
 //! frame body (`CDSApp_FrameBody @ 0x0042bda0`), so every scheduled
 //! event slot resolves against the same wall-clock value within a frame.
 
-use std::time::Instant;
+use web_time::Instant;
 
 #[derive(Debug, Clone)]
 pub struct EngineClock {

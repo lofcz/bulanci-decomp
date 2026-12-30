@@ -1,131 +1,290 @@
-//! Idiomatic-raylib rendering scaffolding shared by every screen module.
-//!
-//! Holds the whole-frame 800×600 offscreen [`RenderTexture2D`] the game
-//! renders through. It lives *outside* [`crate::app::ClientApp`] so the
-//! per-frame `&self` draw path can borrow the app immutably while
-//! `rl.begin_texture_mode(&mut res.logical)` holds a disjoint mutable
-//! borrow of the render target.
-//!
-//! It also carries the small set of cross-cutting draw helpers:
-//!   * [`blit`] — the `draw_texture_pro` analog of macroquad's
-//!     `draw_texture_ex(DrawTextureParams { source, dest_size, flip_y })`.
-//!   * [`logical_mouse_position`] / [`logical_scale`] — map the OS cursor
-//!     into the fixed 800×600 logical space.
+use anyhow::{ensure, Result};
+use bytemuck::{Pod, Zeroable};
+use std::ops::Range;
+use std::sync::Arc;
 
-use raylib::prelude::*;
+pub const WIDTH: u32 = 800;
+pub const HEIGHT: u32 = 600;
 
-use crate::window_init::{CLIENT_HEIGHT, CLIENT_WIDTH};
-
-/// Offscreen render target. Owned by the game loop, passed `&mut` into
-/// [`crate::app::ClientApp::draw`].
-pub struct RenderResources {
-    /// Whole-frame 800×600 surface. Everything is rendered here at logical
-    /// coordinates, then blitted (scaled) to the backbuffer once per frame.
-    pub logical: RenderTexture2D,
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
-/// Upload raw RGBA8 pixels (`width * height * 4` bytes) to a new GPU texture.
-///
-/// This is the one place that knows the cross-platform texture-upload quirk:
-/// we allocate a blank texture and push pixels with
-/// [`RaylibTexture2D::update_texture`] rather than
-/// [`RaylibHandle::load_texture_from_image`]. On emscripten/WebGL the latter
-/// fails for the game's NPOT sheets (the cursor atlas, font atlases) even
-/// after `InitWindow()`; the blank-allocate-then-update path works on every
-/// backend. Every texture in the client funnels through here.
-///
-/// Returns `None` if the pixel buffer is the wrong size or the GPU upload
-/// fails.
-pub fn texture_from_rgba8(
-    rl: &mut RaylibHandle,
-    thread: &RaylibThread,
-    width: u32,
-    height: u32,
-    rgba: &[u8],
-    filter: TextureFilter,
-) -> Option<Texture2D> {
-    if rgba.len() != (width as usize) * (height as usize) * 4 {
-        return None;
+impl Rect {
+    pub const fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
-    let blank = Image::gen_image_color(width as i32, height as i32, Color::new(0, 0, 0, 0));
-    let mut tex = rl.load_texture_from_image(thread, &blank).ok()?;
-    tex.update_texture(rgba).ok()?;
-    tex.set_texture_filter(thread, filter);
-    Some(tex)
-}
 
-/// Decode PNG/JPEG (or any other `image`-supported) bytes to RGBA8 and upload
-/// them to the GPU via [`texture_from_rgba8`].
-pub fn texture_from_encoded(
-    rl: &mut RaylibHandle,
-    thread: &RaylibThread,
-    bytes: &[u8],
-    filter: TextureFilter,
-) -> Option<Texture2D> {
-    let decoded = image::load_from_memory(bytes).ok()?.to_rgba8();
-    let (w, h) = decoded.dimensions();
-    let rgba = decoded.into_raw();
-    texture_from_rgba8(rl, thread, w, h, &rgba, filter)
-}
+    pub fn viewport(width: u32, height: u32) -> Self {
+        let scale = (width as f32 / WIDTH as f32).min(height as f32 / HEIGHT as f32);
+        let w = (WIDTH as f32 * scale).round();
+        let h = (HEIGHT as f32 * scale).round();
+        Self::new(
+            ((width as f32 - w) / 2.).floor(),
+            ((height as f32 - h) / 2.).floor(),
+            w,
+            h,
+        )
+    }
 
-impl RenderResources {
-    pub fn new(rl: &mut RaylibHandle, thread: &RaylibThread) -> Self {
-        let logical = rl
-            .load_render_texture(thread, CLIENT_WIDTH, CLIENT_HEIGHT)
-            .expect("logical render texture");
-        // Linear so the whole-frame upscale to the window stays smooth.
-        logical
-            .texture()
-            .set_texture_filter(thread, TextureFilter::TEXTURE_FILTER_BILINEAR);
-
-        Self { logical }
+    pub fn logical(self, x: f32, y: f32) -> (f32, f32) {
+        (
+            (x - self.x) * WIDTH as f32 / self.width.max(1.0),
+            (y - self.y) * HEIGHT as f32 / self.height.max(1.0),
+        )
     }
 }
 
-/// `draw_texture_ex`-style blit: draw `tex` at `(x, y)` with an optional
-/// `source` sub-rect, an optional explicit destination size, and an
-/// optional vertical flip (negative source height — used to undo raylib's
-/// render-texture Y-inversion). Replaces macroquad's
-/// `draw_texture_ex(tex, x, y, tint, DrawTextureParams { .. })`.
-pub fn blit<D: RaylibDraw>(
-    d: &mut D,
-    tex: impl AsRef<ffi::Texture2D>,
-    x: f32,
-    y: f32,
-    source: Option<Rectangle>,
-    dest_size: Option<(f32, f32)>,
-    flip_y: bool,
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Pod, Zeroable)]
+#[repr(C)]
+pub struct Color {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+impl Color {
+    pub const WHITE: Self = Self::new(255, 255, 255, 255);
+    pub const BLACK: Self = Self::new(0, 0, 0, 255);
+
+    pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
+        Self { r, g, b, a }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Texture(pub(crate) Arc<Image>);
+
+#[derive(Debug)]
+pub(crate) struct Image {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Texture {
+    pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Result<Self> {
+        ensure!(
+            width > 0
+                && height > 0
+                && (width as usize)
+                    .checked_mul(height as usize)
+                    .and_then(|n| n.checked_mul(4))
+                    == Some(rgba.len()),
+            "invalid RGBA image {width}x{height}"
+        );
+        Ok(Self(Arc::new(Image {
+            width,
+            height,
+            rgba,
+        })))
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self> {
+        let image = image::load_from_memory(bytes)?.into_rgba8();
+        Self::from_rgba(image.width(), image.height(), image.into_raw())
+    }
+
+    pub fn width(&self) -> u32 {
+        self.0.width
+    }
+    pub fn height(&self) -> u32 {
+        self.0.height
+    }
+    pub(crate) fn key(&self) -> usize {
+        Arc::as_ptr(&self.0) as usize
+    }
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(crate) struct Quad {
+    origin: [f32; 2],
+    across: [f32; 2],
+    down: [f32; 2],
+    region: [f32; 4],
     tint: Color,
-) {
-    // `ffi::Texture2D` is `Copy`, so snapshot the dims and end the borrow
-    // before handing `tex` to `draw_texture_pro` by value.
-    let t = *tex.as_ref();
-    let mut src = source.unwrap_or(Rectangle::new(0.0, 0.0, t.width as f32, t.height as f32));
-    let (dw, dh) = dest_size.unwrap_or((src.width.abs(), src.height.abs()));
-    if flip_y {
-        src.height = -src.height;
+    circle: u32,
+}
+
+pub(crate) struct Batch {
+    pub texture: Texture,
+    pub range: Range<u32>,
+}
+
+pub struct Canvas {
+    pub(crate) quads: Vec<Quad>,
+    pub(crate) batches: Vec<Batch>,
+    white: Texture,
+}
+
+impl Canvas {
+    pub fn new() -> Self {
+        Self {
+            quads: Vec::with_capacity(1024),
+            batches: Vec::with_capacity(128),
+            white: Texture::from_rgba(1, 1, vec![255; 4]).unwrap(),
+        }
     }
-    d.draw_texture_pro(
-        tex,
-        src,
-        Rectangle::new(x, y, dw, dh),
-        Vector2::new(0.0, 0.0),
-        0.0,
-        tint,
-    );
+
+    pub fn clear(&mut self) {
+        self.quads.clear();
+        self.batches.clear();
+    }
+
+    fn emit(&mut self, texture: Option<&Texture>, quad: Quad) {
+        if quad.tint.a == 0 {
+            return;
+        }
+        let texture = texture.unwrap_or(&self.white);
+        let index = self.quads.len() as u32;
+        self.quads.push(quad);
+        if let Some(last) = self.batches.last_mut() {
+            if texture.key() == last.texture.key() {
+                last.range.end += 1;
+                return;
+            }
+        }
+        self.batches.push(Batch {
+            texture: texture.clone(),
+            range: index..index + 1,
+        });
+    }
+
+    pub fn sprite(&mut self, texture: &Texture, source: Option<Rect>, dest: Rect, tint: Color) {
+        if dest.width == 0. || dest.height == 0. {
+            return;
+        }
+        let src = source
+            .unwrap_or_else(|| Rect::new(0., 0., texture.width() as f32, texture.height() as f32));
+        self.emit(
+            Some(texture),
+            Quad {
+                origin: [dest.x, dest.y],
+                across: [dest.width, 0.],
+                down: [0., dest.height],
+                region: [src.x, src.y, src.width, src.height],
+                tint,
+                circle: 0,
+            },
+        );
+    }
+
+    fn solid(
+        &mut self,
+        origin: [f32; 2],
+        across: [f32; 2],
+        down: [f32; 2],
+        tint: Color,
+        circle: bool,
+    ) {
+        self.emit(
+            None,
+            Quad {
+                origin,
+                across,
+                down,
+                region: [0., 0., 1., 1.],
+                tint,
+                circle: circle as u32,
+            },
+        );
+    }
+
+    pub fn draw_rectangle(&mut self, x: i32, y: i32, w: i32, h: i32, color: Color) {
+        if w > 0 && h > 0 {
+            self.solid(
+                [x as f32, y as f32],
+                [w as f32, 0.],
+                [0., h as f32],
+                color,
+                false,
+            );
+        }
+    }
+
+    pub fn draw_rectangle_lines(&mut self, x: i32, y: i32, w: i32, h: i32, color: Color) {
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        self.draw_rectangle(x, y, w, 1, color);
+        if h > 1 {
+            self.draw_rectangle(x, y + h - 1, w, 1, color);
+        }
+        self.draw_rectangle(x, y + 1, 1, h - 2, color);
+        if w > 1 {
+            self.draw_rectangle(x + w - 1, y + 1, 1, h - 2, color);
+        }
+    }
+
+    pub fn draw_circle(&mut self, x: i32, y: i32, radius: f32, color: Color) {
+        if radius > 0. {
+            self.solid(
+                [x as f32 - radius, y as f32 - radius],
+                [radius * 2., 0.],
+                [0., radius * 2.],
+                color,
+                true,
+            );
+        }
+    }
+
+    pub fn line(&mut self, x: f32, y: f32, dx: f32, dy: f32, thickness: f32, color: Color) {
+        let length = dx.hypot(dy);
+        if length == 0. || thickness <= 0. {
+            return;
+        }
+        let nx = -dy * thickness / length;
+        let ny = dx * thickness / length;
+        self.solid(
+            [x - nx * 0.5, y - ny * 0.5],
+            [dx, dy],
+            [nx, ny],
+            color,
+            false,
+        );
+    }
 }
 
-/// Map the OS cursor position into the fixed 800×600 logical space the UI
-/// is authored in. Sampled once per frame in `ClientApp::update` and
-/// cached, so the draw path never touches input.
-pub fn logical_mouse_position(rl: &RaylibHandle) -> (f32, f32) {
-    let m = rl.get_mouse_position();
-    let (sx, sy) = logical_scale(rl);
-    (m.x / sx, m.y / sy)
-}
-
-fn logical_scale(rl: &RaylibHandle) -> (f32, f32) {
-    let sw = (rl.get_screen_width() as f32).max(1.0);
-    let sh = (rl.get_screen_height() as f32).max(1.0);
-    (sw / CLIENT_WIDTH as f32, sh / CLIENT_HEIGHT as f32)
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn viewport_and_input_share_the_same_transform() {
+        for (w, h) in [(800, 600), (1920, 1080), (640, 1136), (1733, 1001)] {
+            let r = Rect::viewport(w, h);
+            assert_eq!(r.logical(r.x, r.y), (0., 0.));
+            assert_eq!(r.logical(r.x + r.width, r.y + r.height), (800., 600.));
+            assert!(r.logical(r.x - 1., r.y).0 < 0.);
+        }
+    }
+    #[test]
+    fn consecutive_sprites_batch_without_reordering_alpha() {
+        let mut d = Canvas::new();
+        let t = Texture::from_rgba(1, 1, vec![128; 4]).unwrap();
+        let r = Rect::new(0., 0., 32., 32.);
+        d.sprite(&t, None, r, Color::WHITE);
+        d.sprite(&t.clone(), None, r, Color::WHITE);
+        d.draw_rectangle(1, 2, 3, 4, Color::BLACK);
+        d.sprite(&t, None, r, Color::WHITE);
+        assert_eq!(
+            d.batches
+                .iter()
+                .map(|b| b.range.clone())
+                .collect::<Vec<_>>(),
+            [0..2, 2..3, 3..4]
+        );
+        d.clear();
+        assert!(d.batches.is_empty() && d.quads.is_empty());
+    }
 }
