@@ -13,6 +13,12 @@ local CLICK_SFX = { [0] = "menu/sfx/sfx_start", [1] = "menu/sfx/sfx_history", [2
 
 local M = { SUB = SUB, CLICK_SFX = CLICK_SFX, current_sub = nil, sg1 = nil }
 
+function M.open(route)
+  if M.overlay then return end
+  M.overlay = route
+  b.scene.push(route)
+end
+
 function M.close_sub()
   if M.current_sub then b.state.set(M.current_sub, false) end
   M.current_sub = nil
@@ -21,7 +27,7 @@ end
 function M.click(idx)
   if idx == 1 then
     b.audio.play(CLICK_SFX[idx])
-    b.scene.push("history")
+    M.open("history")
     return
   end
   local sub = SUB[idx]
@@ -34,7 +40,7 @@ function M.click(idx)
 end
 
 _G.MENU = M
-b.on_key("f1", function() b.scene.push("help") end)
+b.on_key("f1", function() M.open("help") end)
 b.on_key("escape", function()
   M.click(M.current_sub == "exit" and 0 or 2)
 end)
@@ -45,7 +51,7 @@ poem.mount{ parent = b.node("poem_layer") }
 -- Layer 6: StartGame1 sub-screen. Its controls are declared in the scene doc
 -- under the `sg1` state group (editable in the editor); this attaches the
 -- behavior to those named nodes (gated by state "sg1").
-M.sg1 = startgame1.attach{ state = "sg1" }
+M.sg1 = startgame1.attach{ state = "sg1", open = M.open }
 
 -- Boot state: the retail CMenu ctor immediately "clicks" Start, which opens
 -- StartGame1 and lights the Start dial. The matching SFX cue is played by the
@@ -59,4 +65,9 @@ if M.sg1 then M.sg1.reset() end
 fx.ruch{ parent = b.node("ruch_layer"), count = 4, width = 800, height = 600 }
 
 -- Layer 8 (topmost): the CGunMouse software cursor.
-cursor.mount{ parent = b.node("cursor_layer") }
+local cursor_layer = b.node("cursor_layer")
+cursor.mount{ parent = cursor_layer }
+b.subscribe("draw", function()
+  b.set_visible(cursor_layer, M.overlay == nil)
+  M.overlay = nil
+end)

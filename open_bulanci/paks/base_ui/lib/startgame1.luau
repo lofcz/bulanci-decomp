@@ -187,7 +187,7 @@ function M.attach(opts)
     b.set_pos(sprite, x, WINDOW_Y + CONT_Y)
     b.set_pos(region, x, WINDOW_Y + CONT_Y)
     b.on_input(region, "click", function()
-      if b.state.active(opts.state) then b.scene.push(route) end
+      if b.state.active(opts.state) then opts.open(route) end
     end)
     return { x = x, caption = caption, sprite = sprite, label = label, region = region }
   end
@@ -202,7 +202,7 @@ function M.attach(opts)
     local role = sm == 0 and "create" or "join"
     local network = ct == 0 and "lan" or "internet"
     b.audio.play("menu/sfx/sfx_radio_click")
-    b.scene.push("setup/" .. role .. "/" .. tp .. "/" .. lp .. "/" .. network)
+    opts.open("setup/" .. role .. "/" .. tp .. "/" .. lp .. "/" .. network)
   end
 
   -- ---- mouse handlers (engine edge events). ----

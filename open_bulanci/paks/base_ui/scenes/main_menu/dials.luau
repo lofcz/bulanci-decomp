@@ -34,12 +34,18 @@ end
 
 b.subscribe("update", function()
   local dt = b.dt()
+  local history = M.overlay == "history"
+  local selected = history and "history" or M.current_sub
   for idx = 0, 2 do
-    local is_active = M.current_sub == M.SUB[idx]
-    local hovered = b.hovered(dial_region[idx])
+    local is_active = selected == M.SUB[idx]
+    local hovered = not M.overlay and b.hovered(dial_region[idx])
     local want_glow = is_active or hovered
 
-    if d_armed[idx] then
+    if history then
+      d_track[idx] = is_active and 0 or 1
+      d_frame[idx] = 7
+      d_armed[idx] = true
+    elseif d_armed[idx] then
       if d_track[idx] == 1 and want_glow then
         d_track[idx] = 0; d_frame[idx] = 0; d_armed[idx] = false
         if not is_active then b.audio.play("menu/sfx/sfx_hover") end

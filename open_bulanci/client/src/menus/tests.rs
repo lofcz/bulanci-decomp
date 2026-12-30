@@ -112,6 +112,55 @@ fn first_screen_keyboard_routes_and_exit_confirmation() {
 }
 
 #[test]
+fn scene_cursor_is_hidden_while_overlays_own_input() {
+    use crate::generated::assets::menu::{cursor, icons};
+    use bulanci_core::scene::NodeKind;
+    let scene = scene();
+    let has_sprite = |id| {
+        scene
+            .host()
+            .draw_list()
+            .iter()
+            .any(|item| matches!(item.kind, NodeKind::Sprite {handle, ..} if handle == id))
+    };
+    let mut time = 0;
+    for (key, route) in [
+        ("h", "history"),
+        ("f1", "help"),
+        ("enter", "setup/create/3/3/lan"),
+    ] {
+        time += 20;
+        scene
+            .host()
+            .tick(
+                time,
+                FrameInput {
+                    keys_pressed: vec![key.to_string()],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            scene.host().drain_commands(),
+            [HostCommand::PushScene(route.to_owned())]
+        );
+        assert!(!has_sprite(cursor::CURSOR_RETICLE.raw()));
+        assert!(!scene.host().draw_list().iter().any(|item| matches!(
+            item.kind,
+            NodeKind::Quad {
+                color: 0xff000080,
+                ..
+            }
+        )));
+        assert_eq!(has_sprite(icons::ICON_HISTORY_HI.raw()), key == "h");
+        time += 500;
+        scene.host().tick(time, FrameInput::default()).unwrap();
+        assert!(has_sprite(cursor::CURSOR_RETICLE.raw()));
+        assert!(has_sprite(icons::ICON_START_HI.raw()));
+    }
+}
+
+#[test]
 fn default_keys_apply_to_only_the_selected_player() {
     let mut menu = menus();
     menu.open("setup/create/2/2/lan");
