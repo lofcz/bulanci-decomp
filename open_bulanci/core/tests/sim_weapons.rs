@@ -1,7 +1,7 @@
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::{
     BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, ShotSprite,
-    Weapon, WeaponMode, LEFT, NO_OWNER, RIGHT,
+    Weapon, WeaponMode, DOWN, LEFT, NO_OWNER, RIGHT, UP,
 };
 
 fn arena() -> EngineSimulation {
@@ -203,6 +203,28 @@ fn burst_fires_four_independent_rounds_on_markers() {
         .all(|b| b.kind == ShotKind::Burst && b.velocity_y.abs() <= 4));
     assert_ne!(s.state.bullets[0].velocity_y, s.state.bullets[1].velocity_y);
     assert_eq!(s.player(0).unwrap().ammo[4], 3);
+}
+
+#[test]
+fn each_buckshot_volley_keeps_one_draw_order_as_the_pellets_spread() {
+    let mut sim = EngineSimulation::new();
+    for direction in [LEFT, RIGHT, UP, DOWN] {
+        sim.spawn_shot(400, 250, direction, NO_OWNER, 2);
+    }
+    for step in 0..=4 {
+        assert_eq!(sim.state.bullets.len(), 20);
+        let mut orders = Vec::new();
+        for volley in sim.state.bullets.chunks_exact(5) {
+            let first = volley[0];
+            assert!(volley.iter().all(|b| b.depth_order == first.depth_order));
+            assert!(!orders.contains(&first.depth_order));
+            orders.push(first.depth_order);
+            if step > 0 {
+                assert_eq!(first.depth_order > 0, first.facing_dir == UP);
+            }
+        }
+        sim.tick_with_elapsed(&[], 50);
+    }
 }
 
 #[test]

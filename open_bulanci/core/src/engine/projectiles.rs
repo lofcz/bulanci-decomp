@@ -5,6 +5,9 @@ use crate::{
 };
 
 impl Bullet {
+    const PELLET_COUNT: u8 = 5;
+    const SPREAD_STEP: i32 = 5;
+
     pub fn bounds(self) -> MapObstacle {
         let (w, h) = if let Some(sprite) = self.sprite {
             (sprite.width, sprite.height)
@@ -14,14 +17,24 @@ impl Bullet {
         self.pos.rect(w, h)
     }
 
+    fn pellet_offset(&self, step: u32) -> i32 {
+        let half_width = Self::SPREAD_STEP * step as i32;
+        2 * half_width * i32::from(self.pellet) / i32::from(Self::PELLET_COUNT - 1) - half_width
+    }
+
+    pub fn depth_offset(&self) -> i32 {
+        const SHOT_DEPTH_OFFSET: i32 = 15;
+        if self.kind == ShotKind::Buckshot && self.facing_dir < UP {
+            SHOT_DEPTH_OFFSET - self.pellet_offset(self.step)
+        } else {
+            SHOT_DEPTH_OFFSET
+        }
+    }
+
     fn advance(&mut self) {
         self.pos = self.pos.offset(self.velocity_x, self.velocity_y);
         if self.kind == ShotKind::Buckshot {
-            let at = |step: u32| {
-                let half_width = 5 * step as i32;
-                (2 * half_width * self.pellet as i32) / 4 - half_width
-            };
-            let delta = at(self.step + 1) - at(self.step);
+            let delta = self.pellet_offset(self.step + 1) - self.pellet_offset(self.step);
             if self.facing_dir < UP {
                 self.pos.y += delta;
             } else {
@@ -110,10 +123,15 @@ impl EngineSimulation {
         if self.impact(shot, shot.bounds()) {
             return;
         }
-        for pellet in 0..if kind == ShotKind::Buckshot { 5 } else { 1 } {
+        shot.depth_order = self.next_depth_order();
+        let count = if kind == ShotKind::Buckshot {
+            Bullet::PELLET_COUNT
+        } else {
+            1
+        };
+        for pellet in 0..count {
             self.state.next_bullet_id = self.state.next_bullet_id.wrapping_add(1).max(1);
             shot.id = self.state.next_bullet_id;
-            shot.depth_order = self.next_depth_order();
             shot.pellet = pellet;
             self.state.bullets.push(shot);
         }
@@ -138,6 +156,7 @@ impl EngineSimulation {
     pub(super) fn advance_bullets<E>(&mut self, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let now = self.elapsed_ms();
         let arena = Position::default().rect(self.tunables.arena_w - 1, self.tunables.arena_h);
+        let mut volley_order = None;
         for i in 0..self.state.bullets.len() {
             let mut shot = self.state.bullets[i];
             if !shot.is_active || shot.next_step_ms > now {
@@ -145,7 +164,19 @@ impl EngineSimulation {
             }
             let before = shot.bounds();
             shot.advance();
-            shot.depth_order = self.moved_depth_order(shot.depth_order, before.y1, shot.pos.y);
+            shot.depth_order = if shot.kind == ShotKind::Buckshot {
+                match volley_order {
+                    Some((previous, order)) if previous == shot.depth_order => order,
+                    _ => {
+                        let order = self.next_depth_order();
+                        let order = if shot.facing_dir == UP { order } else { -order };
+                        volley_order = Some((shot.depth_order, order));
+                        order
+                    }
+                }
+            } else {
+                self.moved_depth_order(shot.depth_order, before.y1, shot.pos.y)
+            };
             let delta_x = shot.pos.x - before.x1;
             let delta_y = shot.pos.y - before.y1;
             let (w, h) = (before.x2 - before.x1, before.y2 - before.y1);

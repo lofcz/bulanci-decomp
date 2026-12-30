@@ -272,7 +272,7 @@ fn playfield<'a>(
                 scene.image(
                     &texture,
                     shot.pos,
-                    shot.pos.y + sprite.height + 15,
+                    shot.pos.y + sprite.height + shot.depth_offset(),
                     shot.depth_order,
                 );
             }
@@ -281,7 +281,7 @@ fn playfield<'a>(
                 shot.kind.track(shot.facing_dir),
                 0,
                 shot.pos,
-                15,
+                shot.depth_offset(),
                 shot.depth_order,
             );
         }
@@ -476,6 +476,67 @@ mod tests {
         for (x, (_, _, color)) in cases.into_iter().enumerate() {
             let expected = [color.r, color.g, color.b, color.a];
             assert_eq!(output[(x as u32, 0)].0, expected, "pixel {x}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter"]
+    fn horizontal_buckshot_stays_together_when_crossing_scenery() -> anyhow::Result<()> {
+        use bulanci_core::{ShotSprite, NO_OWNER};
+
+        const BLACK: u32 = 0x10013;
+        const WHITE: u32 = 0x10014;
+        let assets = indexed_images(&[(BLACK, 0, 255), (WHITE, 1, 255)])?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.clear();
+        let mut cover = single_pixel_view()?;
+        cover.layer = 1;
+        cover.inserted = true;
+        cover.visible = true;
+        cover.resources = vec![BLACK];
+        cover.depth_order = 0;
+        let mut sim = EngineSimulation::new();
+        let cases = [
+            (100, RIGHT, 165, [255; 4]),
+            (200, LEFT, 167, [0, 0, 0, 255]),
+            (300, RIGHT, 166, [0, 0, 0, 255]),
+        ];
+        let rows = [145, 147, 150, 152, 155];
+        for (x, direction, depth, _) in cases {
+            let origin = if direction == RIGHT { x - 40 } else { x + 40 };
+            sim.spawn_shot_ex(
+                origin,
+                150,
+                direction,
+                NO_OWNER,
+                2,
+                Some(ShotSprite {
+                    resource: WHITE,
+                    width: 1,
+                    height: 1,
+                }),
+            );
+            for y in rows {
+                cover.x = x;
+                cover.y = y;
+                cover.depth_offset = depth - y - cover.height;
+                level.views.push(cover.clone());
+            }
+        }
+        sim.tick_with_elapsed(&[], 50);
+        assert_eq!(sim.state.bullets.len(), 15);
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 310, 160, Color::new(0, 255, 0, 255));
+        playfield(&assets, None, &sim.state, &level, 50, &[]).paint(&mut canvas);
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        renderer.draw(&canvas)?;
+        let frame = renderer.capture()?;
+        for (x, _, _, expected) in cases {
+            for y in rows {
+                assert_eq!(frame[(x as u32, y as u32)].0, expected, "pixel {x}, {y}");
+            }
         }
         Ok(())
     }
