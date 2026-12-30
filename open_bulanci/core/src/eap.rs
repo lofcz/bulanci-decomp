@@ -13,6 +13,7 @@ use std::sync::{Arc, OnceLock};
 
 pub mod extension;
 pub mod image;
+pub mod write;
 
 pub const CHUNK_SIZE: usize = 32768;
 pub const COMMUNITY_MAP_FLAG: u32 = 1 << 31;

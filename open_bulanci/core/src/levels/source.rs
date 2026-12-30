@@ -300,7 +300,10 @@ impl LevelSource {
                     bail!("invalid level asset");
                 }
             }
-            let script = community::translate(&level.bytecode)?;
+            let mut script = community::translate(&level.bytecode)?;
+            if let Some(extension) = level.extension.as_deref() {
+                script.extend(crate::eap::extension::script(extension));
+            }
             Ok(level.translation.get_or_init(|| script))
         } else {
             stock_script(self.key)

@@ -5,10 +5,10 @@
 //! background and a few walls. The retail game sees a reduced 800 × 515 preview.
 
 use anyhow::{Context, Result};
-use bulanci_core::eap::{extension, Archive};
+use bulanci_core::eap::{extension, write, Archive};
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{LevelRuntime, LevelSource, ViewKind};
-use bulanci_core::RoundRules;
+use bulanci_core::{FrameInputs, GameEvent, RoundRules};
 
 const LARGE_MAP: &[u8] = include_bytes!("extended_maps/velka_mapa_test.eap");
 
@@ -91,5 +91,90 @@ fn large_editor_map_travels_with_its_extension() -> Result<()> {
     assert_eq!(restored.extension_world(), source.extension_world());
     assert_eq!(restored.content_hash()?, source.content_hash()?);
     restored.validate()?;
+    Ok(())
+}
+
+/// The large test map with another extension.
+fn with_extension(json: &str) -> Vec<u8> {
+    let mut items = write::items(LARGE_MAP).unwrap();
+    let item = items
+        .iter_mut()
+        .find(|item| item.class == extension::EXTENSION_CLASS)
+        .unwrap();
+    item.data = extension::encode(json);
+    write::compose(&items)
+}
+
+const PORTALS: &str = r#"{"verze":1,"puvod":"OpenBulánci","npc":[],
+    "svet":{"w":2400,"h":1545,"spawny":[[1100,800],[1300,800],[1100,900],[1300,900]]},
+    "teleporty":[
+        {"id":1,"x":1150,"y":750,"w":75,"h":58,"vstup":true,"cil":{"druh":"teleport","id":2}},
+        {"id":2,"x":200,"y":600,"w":75,"h":58,"vstup":true,"cil":{"druh":"teleport","id":1}}
+    ]}"#;
+
+/// Walks player 0 right until a teleport, then lets him stand; returns his
+/// anchor after the jump, his anchor at the end and the teleports seen.
+fn walk_into_teleport(json: &str) -> Result<((i32, i32), (i32, i32), usize)> {
+    let source = LevelSource::from_eap(&with_extension(json))?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 0, 0);
+    sim.add_player(1, 1, 0, 0);
+    sim.start_round(RoundRules::default(), 5);
+    let (mut runtime, mut level) = LevelRuntime::load_source(source, 5, &mut sim)?;
+    let right = FrameInputs {
+        right: true,
+        ..Default::default()
+    };
+    let mut jumped = None;
+    let mut teleports = 0;
+    for _ in 0..4000 {
+        let before = sim.player(0).unwrap().pos;
+        let input = if jumped.is_none() { right } else { FrameInputs::default() };
+        runtime.step(&mut level, &mut sim, &[Some(input), None], 1)?;
+        teleports += sim
+            .state
+            .events
+            .iter()
+            .filter(|e| matches!(e, GameEvent::Teleport { player: 0 }))
+            .count();
+        let p = sim.player(0).unwrap().pos;
+        if jumped.is_none() && (p.x - before.x).abs() > 100 {
+            jumped = Some((p.x, p.y));
+        }
+    }
+    let end = sim.player(0).unwrap().pos;
+    Ok((jumped.context("no teleport")?, (end.x, end.y), teleports))
+}
+
+#[test]
+fn editor_teleports_send_a_bulanek_like_the_eight_bit_portals() -> Result<()> {
+    let ((x, y), end, teleports) = walk_into_teleport(PORTALS)?;
+    // Lands with the top left corner of his body 10 px inside the corner of the
+    // other teleport (200 + 10 + 25, 600 + 10 + 37 - 31), shifted by the
+    // sideways sway of his walk, as in "V zajetí 8-bitu".
+    assert_eq!(x, 235);
+    assert!((y - 616).abs() <= 6, "{y}");
+    assert_eq!(end, (x, y), "the destination does not send him back");
+    assert_eq!(teleports, 1);
+    Ok(())
+}
+
+#[test]
+fn editor_teleports_send_to_a_place_under_the_feet() -> Result<()> {
+    let json = PORTALS.replace(
+        r#"{"druh":"teleport","id":2}"#,
+        r#"{"druh":"misto","x":600,"y":400}"#,
+    );
+    let ((x, y), _, teleports) = walk_into_teleport(&json)?;
+    assert_eq!(x, 600);
+    assert!((y + 31 - 400).abs() <= 6, "feet at {}", y + 31);
+    assert_eq!(teleports, 1);
+    Ok(())
+}
+
+#[test]
+fn editor_destinations_without_entry_send_nobody() -> Result<()> {
+    let json = PORTALS.replace(r#""vstup":true,"cil":{"druh":"teleport","id":2}"#, r#""vstup":false"#);
+    assert!(walk_into_teleport(&json).is_err(), "walks past the first square");
     Ok(())
 }
