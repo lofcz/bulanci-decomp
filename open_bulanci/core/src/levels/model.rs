@@ -146,7 +146,7 @@ impl LevelZone {
 
     pub(super) fn contains(&self, area: MapObstacle) -> bool {
         if self.flags & Self::CONTAIN != 0 {
-            self.bounds.contains(area)
+            area.x1 >= area.x2 || area.y1 >= area.y2 || self.bounds.contains(area)
         } else {
             self.bounds.overlaps(area)
         }

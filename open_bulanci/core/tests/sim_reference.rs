@@ -60,6 +60,60 @@ impl Training {
 }
 
 #[test]
+fn eight_bit_death_retests_empty_bounds_against_all_three_portals() -> Result<()> {
+    let mut game = Training::load(65859, 5020)?;
+    for poll in 0..1056 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert!(!game.sim.player(0).unwrap().is_alive);
+    for zone in &game.level.zones[..3] {
+        assert_eq!(zone.occupants, 1);
+    }
+    assert!(game.sim.state.teleports.is_empty());
+    for poll in 1056..1071 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert_eq!(
+        game.sim.player(125).unwrap().bounds().origin(),
+        Position::new(657, 437)
+    );
+    Ok(())
+}
+
+#[test]
+fn eight_bit_drops_the_weapon_before_the_guard_timer_at_thirty_seconds() -> Result<()> {
+    let mut game = Training::recording(65859, 6766, 5032, 17)?;
+    for poll in 0..1765 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    let pickup = game.sim.state.pickups.last().unwrap();
+    assert_eq!(pickup.spawned_ms, 30_005);
+    assert_eq!(pickup.weapon, Weapon::Mine);
+    assert_eq!(pickup.pos, Position::new(483, 339));
+    Ok(())
+}
+
+#[test]
+fn exitus_revive_finishes_the_interrupted_death_in_the_same_message_queue() -> Result<()> {
+    let mut game = Training::recording(65860, 6592, 5056, 16)?;
+    for poll in 0..1750 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert_eq!(game.sim.state.deaths[0].player_id, 32);
+    game.poll(1750, TRAINING_INPUT)?;
+    assert!(game.sim.state.deaths.is_empty());
+    assert_eq!(
+        game.sim.state.events,
+        [GameEvent::Respawn { player: 32 }; 2]
+    );
+    assert_eq!(
+        game.sim.player(32).unwrap().bounds().origin(),
+        Position::new(387, 242)
+    );
+    Ok(())
+}
+
+#[test]
 fn exitus_teleports_the_training_bot_before_the_vampire_picks_a_direction() -> Result<()> {
     let mut game = Training::load(65860, 8000)?;
     for poll in 0..300 {

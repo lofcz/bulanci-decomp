@@ -485,6 +485,10 @@ impl LevelRuntime {
                 self.hit_success(state, simulation, attacker, victim)?;
                 Ok(true)
             }
+            GameEvent::Death { victim, .. } => {
+                self.retest_actor(state, simulation, victim)?;
+                Ok(true)
+            }
             _ => Ok(true),
         }
     }
@@ -549,38 +553,52 @@ impl LevelRuntime {
             return Ok(());
         }
         for slot in (0u8..4).rev().chain(32..40).chain(125..128) {
-            let actor = simulation
-                .player(slot)
-                .filter(|actor| actor.is_alive)
-                .map(|actor| ZoneActor {
-                    bounds: actor.bounds(),
-                    hitbox: actor.hitbox_with(simulation.tunables),
-                    invisible: actor.invisible,
-                });
-            let previous = match actor {
-                Some(active) => state.zone_actors.insert(slot, active),
-                None => state.zone_actors.remove(&slot),
-            };
-            if previous == actor || (state.stopped && (32..40).contains(&slot)) {
+            if simulation.player(slot).is_some_and(|actor| !actor.is_alive) {
                 continue;
             }
-            let bit = if slot < 4 { slot } else { 9 + (127 - slot) };
-            let mask = 1u32.wrapping_shl(bit.into());
-            for i in (0..state.zones.len()).rev() {
-                let zone = &mut state.zones[i];
-                if slot >= 4 && zone.flags & LevelZone::INCLUDE_BOTS == 0 {
-                    continue;
-                }
-                let inside = actor.is_some_and(|active| {
-                    (!active.invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
-                        && zone.contains(active.hitbox)
-                });
-                if (zone.occupants & mask != 0) != inside {
-                    zone.occupants ^= mask;
-                    let id = zone.id;
-                    let event = if inside { "EnterZone" } else { "LeaveZone" };
-                    self.call(state, simulation, event, &[id, slot.into()])?;
-                }
+            self.retest_actor(state, simulation, slot)?;
+        }
+        Ok(())
+    }
+
+    fn retest_actor(
+        &self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+        slot: u8,
+    ) -> Result<()> {
+        let actor = simulation.player(slot).map(|actor| ZoneActor {
+            bounds: actor.bounds(),
+            hitbox: if actor.is_alive {
+                actor.hitbox_with(simulation.tunables)
+            } else {
+                MapObstacle::default()
+            },
+            invisible: actor.invisible,
+        });
+        let previous = match actor {
+            Some(active) => state.zone_actors.insert(slot, active),
+            None => state.zone_actors.remove(&slot),
+        };
+        if previous == actor || (state.stopped && (32..40).contains(&slot)) {
+            return Ok(());
+        }
+        let bit = if slot < 4 { slot } else { 9 + (127 - slot) };
+        let mask = 1u32.wrapping_shl(bit.into());
+        for i in (0..state.zones.len()).rev() {
+            let zone = &mut state.zones[i];
+            if slot >= 4 && zone.flags & LevelZone::INCLUDE_BOTS == 0 {
+                continue;
+            }
+            let inside = actor.is_some_and(|active| {
+                (!active.invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
+                    && zone.contains(active.hitbox)
+            });
+            if (zone.occupants & mask != 0) != inside {
+                zone.occupants ^= mask;
+                let id = zone.id;
+                let event = if inside { "EnterZone" } else { "LeaveZone" };
+                self.call(state, simulation, event, &[id, slot.into()])?;
             }
         }
         Ok(())

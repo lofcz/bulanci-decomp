@@ -102,6 +102,9 @@ impl<E> HitDispatch<'_, E> {
                 GameEvent::HitSuccess { attacker, .. } if sim.player(attacker).is_none() => {
                     (self.callback)(sim, LevelEvent::Impact(event))?;
                 }
+                GameEvent::Death { .. } => {
+                    (self.callback)(sim, LevelEvent::Impact(event))?;
+                }
                 _ => {}
             }
         }
@@ -141,7 +144,7 @@ impl EngineSimulation {
         mut callback: impl FnMut(&mut Self, GameEvent) -> Result<bool, E>,
     ) -> Result<Vec<i32>, E> {
         self.tick_with_level(inputs, delta_ms, |sim, event| match event {
-            LevelEvent::Animate => Ok(true),
+            LevelEvent::Animate | LevelEvent::Impact(GameEvent::Death { .. }) => Ok(true),
             LevelEvent::Impact(event) => callback(sim, event),
         })
     }
@@ -156,7 +159,9 @@ impl EngineSimulation {
         if self.state.round.paused || (self.state.round.finished && !self.animating_round_end) {
             return Ok(Vec::new());
         }
-        for (id, message) in std::mem::take(&mut self.posted) {
+        let mut next = 0;
+        while let Some(&(id, message)) = self.posted.get(next) {
+            next += 1;
             match message {
                 ActorMessage::WeaponEmpty => self.equip_best_available(id),
                 ActorMessage::Respawn => self.respawn_actor(id),
@@ -167,6 +172,7 @@ impl EngineSimulation {
                 }
             }
         }
+        self.posted.clear();
         let before = self.clock_ms;
         self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;

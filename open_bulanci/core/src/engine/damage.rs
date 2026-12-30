@@ -211,11 +211,15 @@ impl EngineSimulation {
         let Some(p) = self.player(id) else {
             return;
         };
-        if p.respawn_ms.is_none() {
+        let vampire = p.is_vampire();
+        let interrupted_death = self.state.deaths.iter().any(|death| death.player_id == id);
+        if !self.respawn(id) {
             return;
         }
-        let vampire = p.is_vampire();
-        if self.respawn(id) && vampire && self.rand_range(0, 2) == 0 {
+        if interrupted_death {
+            self.posted.push((id, ActorMessage::Respawn));
+        }
+        if vampire && self.rand_range(0, 2) == 0 {
             let count = self
                 .state
                 .players
