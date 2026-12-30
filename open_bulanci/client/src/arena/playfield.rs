@@ -1026,6 +1026,7 @@ mod tests {
             simulation.give_bonus(id, BonusKind::Invisibility);
             let actor = simulation.player_mut(id).unwrap();
             actor.weapon = Weapon::Shotgun;
+            actor.walking = true;
             actor.walk_frame = 3;
             actor.weapon_frame = 1;
         }
@@ -1078,7 +1079,9 @@ mod tests {
             (32, 0, 700),
         ] {
             sim.add_player(slot, color, x, 200);
-            sim.player_mut(slot).unwrap().walk_frame = 3;
+            let actor = sim.player_mut(slot).unwrap();
+            actor.walking = true;
+            actor.walk_frame = 3;
         }
         sim.give_bonus(1, bulanci_core::BonusKind::Invisibility);
         sim.give_bonus(2, bulanci_core::BonusKind::Invisibility);

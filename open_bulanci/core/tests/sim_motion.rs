@@ -72,6 +72,41 @@ fn one_walk_cycle_preserves_the_perpendicular_coordinate() {
 }
 
 #[test]
+fn lethal_hits_bind_the_same_anchor_mid_stride_and_at_rest() {
+    for facing in [LEFT, RIGHT, UP, DOWN] {
+        let mut moving_actor = EngineSimulation::new();
+        moving_actor.add_player(0, 0, 350, 240);
+        let mut frames = [false; 8];
+        for _ in 0..24 {
+            moving_actor.tick(&[Some(moving(facing))]);
+            let p = moving_actor.player(0).unwrap();
+            if std::mem::replace(&mut frames[p.walk_frame as usize], true) {
+                continue;
+            }
+            for direction in [LEFT, RIGHT, UP, DOWN] {
+                let mut hit = moving_actor.clone();
+                let mut resting = EngineSimulation::new();
+                resting.add_player(0, 0, p.pos.x, p.pos.y);
+                resting.player_mut(0).unwrap().facing_dir = facing;
+                for sim in [&mut hit, &mut resting] {
+                    assert!(sim.hit(0, bulanci_core::NO_OWNER, direction));
+                    let fallen = sim.player(0).unwrap();
+                    assert!(!fallen.walking);
+                    assert_eq!((fallen.walk_frame, fallen.sway), (0, 0));
+                }
+                let actual = &hit.state.deaths[0];
+                let expected = &resting.state.deaths[0];
+                assert_eq!(
+                    (actual.track, actual.pos, actual.collision),
+                    (expected.track, expected.pos, expected.collision)
+                );
+            }
+        }
+        assert!(frames.into_iter().all(|seen| seen));
+    }
+}
+
+#[test]
 fn turning_mid_stride_collects_at_the_old_facing_before_the_shot() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 400, 200);
