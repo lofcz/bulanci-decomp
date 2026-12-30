@@ -1,0 +1,310 @@
+use super::super::studio::Cast;
+use super::*;
+use crate::gpu::Renderer;
+use bulanci_core::arena::{Actor, Command, Event, Smoke, SOLO};
+use image::RgbaImage;
+
+fn match_at(players: &[Point]) -> Frame {
+    let players = players
+        .iter()
+        .enumerate()
+        .map(|(i, &pos)| {
+            let mut actor = Actor {
+                id: i as u8,
+                team: SOLO,
+                connected: true,
+                ..Actor::default()
+            };
+            actor.spawn(pos, 0);
+            actor
+        })
+        .collect();
+    Frame {
+        players,
+        ..Frame::default()
+    }
+}
+
+fn ticks(combat: &mut combat::Combat, fx: &mut Effects, frame: &mut Frame, command: Command) {
+    frame.tick += 1;
+    frame.events.clear();
+    combat.step(frame, &[command]);
+    fx.observe(frame);
+}
+
+#[test]
+fn observed_effects_are_single_shots_with_bounded_replay_history() {
+    let mut history = History::default();
+    let mut frame = Frame::default();
+    frame.events.push(Event::Light { index: 0 });
+    history.observe(&frame);
+    history.observe(&frame);
+    let first = frame.clone();
+    assert_eq!(history.active(&first).count(), 1);
+    frame.tick = 5;
+    history.observe(&frame);
+    assert_eq!(history.active(&first).count(), 1);
+    assert_eq!(history.active(&frame).count(), 2);
+    frame.round += 1;
+    frame.tick += 1;
+    history.observe(&frame);
+    assert_eq!(history.active(&frame).count(), 1);
+    frame.tick += 41 * HZ;
+    history.observe(&frame);
+    assert_eq!(history.active(&first).count(), 0);
+    history.observe(&first);
+    assert_eq!(history.active(&first).count(), 1);
+}
+
+struct Preview {
+    renderer: Renderer,
+    cast: Cast,
+    fx: Effects,
+    camera: Camera,
+}
+
+impl Preview {
+    fn new(pos: Point, zoom: f32) -> Result<Self> {
+        Ok(Self {
+            renderer: futures_lite::future::block_on(Renderer::new(None))?,
+            cast: Cast::load()?,
+            fx: Effects::new()?,
+            camera: Camera {
+                center: center(pos),
+                zoom,
+                ..Camera::default()
+            },
+        })
+    }
+
+    fn draw(&mut self, frame: &Frame, local: Option<u8>, name: &str) -> Result<RgbaImage> {
+        let mut scene = Scene::new(self.camera, frame);
+        self.cast.scene(&mut scene, self.camera, frame, None);
+        self.fx.scene(&mut scene, frame, self.camera);
+        let mut canvas = Canvas::new();
+        canvas.world = Some(scene);
+        self.fx.overlay(&mut canvas, frame, self.camera, local);
+        self.renderer.draw(&canvas)?;
+        let image = self.renderer.capture()?;
+        if !name.is_empty() {
+            if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+                image.save(std::path::PathBuf::from(dir).join(format!("{name}.png")))?;
+            }
+        }
+        Ok(image)
+    }
+}
+
+fn difference(a: &RgbaImage, b: &RgbaImage) -> usize {
+    a.pixels()
+        .zip(b.pixels())
+        .filter(|(l, r)| l.0.iter().zip(r.0).any(|(&u, v)| u.abs_diff(v) > 16))
+        .count()
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn smoke_hides_actors_at_depth_and_flash_only_whitens_the_players_view() -> Result<()> {
+    let foot = Point::new(415, 394, 0);
+    let mut frame = match_at(&[foot]);
+    let mut preview = Preview::new(foot, 1.9)?;
+    let clear = preview.draw(&frame, None, "clear")?;
+    let cloud = Smoke {
+        pos: foot + Point::new(0, 0, 1),
+        expires: combat::SMOKE_TICKS,
+    };
+    frame.smokes.push(cloud);
+    frame.tick = 2 * HZ;
+    let smoked = preview.draw(&frame, None, "smoked")?;
+    frame.players[0].visible = false;
+    let cloud_alone = preview.draw(&frame, None, "")?;
+    assert!(difference(&clear, &smoked) > 10_000);
+    let leaked = difference(&smoked, &cloud_alone);
+    assert!(leaked < 20, "{leaked} pixels showed through the smoke");
+    frame.players[0].visible = true;
+    let deck = Point::new(1024, 768, 96);
+    let mut above = match_at(&[deck]);
+    above.tick = frame.tick;
+    let camera = preview.camera;
+    preview.camera.center = center(deck);
+    preview.camera.pitch = std::f32::consts::FRAC_PI_2;
+    let upper = preview.draw(&above, None, "")?;
+    above.smokes.push(Smoke {
+        pos: Point { z: 1, ..deck },
+        ..cloud
+    });
+    let under = preview.draw(&above, None, "underpass")?;
+    for y in 230..350 {
+        for x in 353..447 {
+            assert_eq!(upper.get_pixel(x, y), under.get_pixel(x, y));
+        }
+    }
+    preview.camera = camera;
+    frame.tick = cloud.expires;
+    assert_eq!(difference(&clear, &preview.draw(&frame, None, "")?), 0);
+    frame.players[0].flash_until = frame.tick + combat::FLASH_TICKS;
+    let flash = preview.draw(&frame, Some(0), "blind")?;
+    let observer = preview.draw(&frame, None, "")?;
+    assert_eq!(difference(&clear, &observer), 0);
+    assert!(difference(&clear, &flash) > 400_000);
+    frame.tick = frame.players[0].flash_until;
+    assert_eq!(difference(&clear, &preview.draw(&frame, Some(0), "")?), 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn sniper_replays_the_same_tracer_and_feathers_after_the_scene_has_moved_on() -> Result<()> {
+    let center = Point::new(1024, 768, 96);
+    let mut frame = match_at(&[
+        center - Point::new(105, 0, 0),
+        center + Point::new(105, 0, 0),
+    ]);
+    let mut preview = Preview::new(center, 2.4)?;
+    let mut combat = combat::Combat::default();
+    let aim = combat::aim_at(&frame.players[1]);
+    let shot = Command {
+        weapon: Some(Weapon::Sniper),
+        fire: true,
+        aim,
+        ..Command::default()
+    };
+    ticks(&mut combat, &mut preview.fx, &mut frame, shot);
+    assert!(!frame.players[1].alive());
+    ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    let highlighted = frame.clone();
+    let shot = preview.draw(&highlighted, None, "tracer")?;
+    let dying = preview.draw(&highlighted, Some(1), "death")?;
+    assert!(difference(&dying, &shot) > 20_000);
+    for _ in 0..15 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    let feathers = preview.draw(&frame, None, "fray")?;
+    for _ in 0..90 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    let later = preview.draw(&frame, None, "rest")?;
+    assert!(difference(&shot, &later) > 800);
+    let scattered = difference(&feathers, &later);
+    assert!(scattered > 200, "only {scattered} feather pixels");
+    assert_eq!(difference(&shot, &preview.draw(&highlighted, None, "")?), 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn explosive_and_broken_lamp_light_and_fade_in_the_final_target() -> Result<()> {
+    let mut preview = Preview::new(Point::default(), 2.3)?;
+    let mut frame = Frame::default();
+    let lamp = frame.map().lights[0].pos;
+    preview.camera.center = center(lamp);
+    frame.broken_lights = 1;
+    let dark = preview.draw(&frame, None, "")?;
+    frame.events.push(Event::Light { index: 0 });
+    preview.fx.observe(&frame);
+    frame.tick += 4;
+    let sparks = preview.draw(&frame, None, "shatter")?;
+    assert!(difference(&dark, &sparks) > 200);
+    frame.tick += HZ;
+    assert_eq!(difference(&dark, &preview.draw(&frame, None, "")?), 0);
+    frame.events.clear();
+    let pos = Point::new(400, 295, 4);
+    preview.camera.center = center(pos);
+    frame.events.push(Event::Blast {
+        weapon: Weapon::Explosive,
+        pos,
+    });
+    preview.fx.observe(&frame);
+    frame.tick += 6;
+    let blast = preview.draw(&frame, None, "blast")?;
+    let retail = RetailAssets::game_file(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .as_path(),
+    );
+    if retail.exists() {
+        preview.fx.attach(&RetailAssets::load(&retail)?);
+        assert!(preview.fx.flames.len() > 6 && !preview.fx.fray.is_empty());
+        assert!(difference(&blast, &preview.draw(&frame, None, "retail_blast")?) > 400);
+        let mut dying = match_at(&[pos]);
+        dying.players[0].hp = 0;
+        dying.tick = frame.tick;
+        dying.events.push(Event::Kill {
+            killer: 0,
+            victim: 0,
+            weapon: Weapon::Explosive,
+        });
+        dying.round = 1;
+        let quiet = preview.draw(&dying, None, "")?;
+        preview.fx.observe(&dying);
+        assert!(difference(&quiet, &preview.draw(&dying, None, "retail_fray")?) > 400);
+    }
+    frame.tick += 2 * HZ;
+    assert!(difference(&blast, &preview.draw(&frame, None, "")?) > 4_000);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn payloads_appear_over_their_shadows_and_a_dash_leaves_short_ghosts() -> Result<()> {
+    let center = Point::new(1024, 768, 96);
+    let mut preview = Preview::new(center, 3.8)?;
+    let mut frame = Frame::default();
+    let empty = preview.draw(&frame, None, "")?;
+    let payloads = [
+        Weapon::Mine,
+        Weapon::Explosive,
+        Weapon::Smoke,
+        Weapon::Flash,
+        Weapon::Rocket,
+    ];
+    for (i, weapon) in payloads.into_iter().enumerate() {
+        frame.ordnance.push(Projectile {
+            id: i as u32,
+            weapon,
+            expires: HZ * 90,
+            pos: center
+                + Point::new(
+                    (i as i32 - 2) * 38,
+                    0,
+                    if weapon == Weapon::Mine { 1 } else { 20 },
+                ),
+            velocity: Point::new(5 * combat::SUBPIXEL, 0, 0),
+            ..Projectile::default()
+        });
+    }
+    let payloads = preview.draw(&frame, None, "payloads")?;
+    for (i, projectile) in frame.ordnance.iter().enumerate() {
+        let [x, y] = preview.camera.project(projectile.pos);
+        let mut pixels = 0;
+        for row in (y as u32 - 35)..(y as u32 + 15) {
+            for col in (x as u32 - 28)..(x as u32 + 28) {
+                if empty.get_pixel(col, row) != payloads.get_pixel(col, row) {
+                    pixels += 1;
+                }
+            }
+        }
+        assert!(pixels > 180, "payload {i} covered {pixels} pixels");
+    }
+    frame.ordnance.truncate(1);
+    let safe = preview.draw(&frame, None, "")?;
+    frame.tick = combat::MINE_ARM_TICKS;
+    let live = preview.draw(&frame, None, "live")?;
+    assert!(difference(&safe, &live) > 30);
+    let mut frame = match_at(&[center - Point::new(60, 0, 0)]);
+    let mut combat = combat::Combat::default();
+    let run = Command {
+        mx: 1,
+        dash: true,
+        aim: center + Point::new(150, 0, 16),
+        ..Command::default()
+    };
+    for _ in 0..combat::DASH_TICKS {
+        ticks(&mut combat, &mut preview.fx, &mut frame, run);
+    }
+    let dash = preview.draw(&frame, None, "dash")?;
+    frame.tick += 13;
+    let still = preview.draw(&frame, None, "")?;
+    assert!(difference(&dash, &still) > 900);
+    Ok(())
+}

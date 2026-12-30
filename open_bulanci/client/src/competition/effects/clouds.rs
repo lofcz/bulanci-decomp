@@ -1,0 +1,74 @@
+use super::{offset, tint, unit, Brush, View};
+use bulanci_core::arena::{
+    combat::{SMOKE_RADIUS, SMOKE_TICKS},
+    Frame, Point, Smoke, HZ,
+};
+
+impl View<'_> {
+    pub(super) fn cloud(&mut self, frame: &Frame, cloud: &Smoke) {
+        let left = cloud.expires.saturating_sub(frame.tick);
+        if left == 0 {
+            return;
+        }
+        let age = SMOKE_TICKS.saturating_sub(left);
+        let rise = unit(age, HZ / 2);
+        let spread = 0.36 + 0.64 * (1. - (1. - rise).powi(3));
+        let opacity = unit(left, HZ);
+        let radius = SMOKE_RADIUS as f32 * spread;
+        let origin = cloud.pos;
+        let map = frame.map();
+        let lift = map
+            .trace(origin, origin + Point::new(0, 0, 96))
+            .map_or(96., |h| (h.pos.z - origin.z).max(0) as f32);
+        let core = offset(origin, 0., 0., (lift * 0.39).min(36.) * spread);
+        let size = radius * 2.15;
+        self.dab(
+            Brush::Billow,
+            core,
+            size,
+            size * 0.94,
+            tint([134, 139, 145], opacity),
+        );
+        let detail = radius * self.camera.zoom;
+        if detail < 9. {
+            return;
+        }
+        let count = if detail < 26. { 6 } else { 12 };
+        let phase = age as f32 / HZ as f32;
+        for i in 0..count {
+            let outer = i < 8;
+            let turn =
+                origin.x as f32 * 0.73 + i as f32 * 2.4 + phase * if outer { 0.11 } else { -0.17 };
+            let (s, c) = turn.sin_cos();
+            let breath = (phase * 1.6 + i as f32 * 5.7).sin();
+            let shift = radius * (if outer { 0.64 } else { 0.22 } + breath * 0.044);
+            let altitude = if outer { 0.25 } else { 0.56 };
+            let height = lift * (altitude + 0.055 * breath) * spread;
+            let pos = offset(origin, c * shift, s * shift, height);
+            let center = if let Some(hit) = map.trace(origin, pos) {
+                let retreat = origin - hit.pos;
+                offset(
+                    hit.pos,
+                    retreat.x as f32 * 0.3,
+                    retreat.y as f32 * 0.3,
+                    retreat.z as f32 * 0.2,
+                )
+            } else {
+                pos
+            };
+            let ink = if outer {
+                [151, 160, 169]
+            } else {
+                [192, 197, 198]
+            };
+            let width = radius * (1.15 + 0.17 * breath);
+            self.dab(
+                Brush::smoke(i),
+                center,
+                width,
+                width * 0.91,
+                tint(ink, opacity * 0.94),
+            );
+        }
+    }
+}

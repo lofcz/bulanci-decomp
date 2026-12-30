@@ -1,0 +1,268 @@
+mod brushes;
+mod clouds;
+mod history;
+mod particles;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;
+
+use super::world::{Camera, Scene};
+use crate::arena::RetailAssets;
+use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT, WIDTH};
+use anyhow::Result;
+use brushes::Brush;
+use bulanci_core::arena::{combat, Frame, Point, Projectile, Weapon, HZ};
+use history::{Cue, History, Mark};
+
+const CELL: f32 = 128.;
+const PIVOT: f32 = 0.5;
+const FEET: f32 = 0.75;
+const ACTOR_SIDE: f32 = 78.;
+const EXPLOSION_TRACK: u32 = 0x100b2;
+const FRAY_TRACK: u32 = 0x100cc;
+const DEBRIS_START_MS: u64 = 213;
+
+fn tint([r, g, b]: [u8; 3], alpha: f32) -> Color {
+    Color::new(r, g, b, (alpha.clamp(0., 1.) * 255.).round() as u8)
+}
+
+fn unit(age: u32, duration: u32) -> f32 {
+    (age as f32 / duration as f32).min(1.)
+}
+
+fn center(p: Point) -> [f32; 3] {
+    [p.x as f32, p.y as f32, p.z as f32]
+}
+
+fn atlas(row: usize, view: usize) -> Rect {
+    Rect::new(view as f32 * CELL, row as f32 * CELL, CELL, CELL)
+}
+
+fn bearing(camera: Camera, dir: Point) -> usize {
+    let angle = (dir.y as f32).atan2(dir.x as f32) - camera.yaw;
+    (angle / std::f32::consts::FRAC_PI_4).round().rem_euclid(8.) as usize
+}
+
+pub(super) struct Effects {
+    atlas: Texture,
+    ghost: Texture,
+    payload: Texture,
+    normals: Texture,
+    relief: Texture,
+    flames: Vec<Texture>,
+    fray: Vec<Texture>,
+    history: History,
+}
+
+impl Effects {
+    pub fn new() -> Result<Self> {
+        Ok(Self {
+            atlas: brushes::brushes()?,
+            ghost: Texture::decode(include_bytes!("../../../assets/studio/actors.png"))?,
+            payload: Texture::decode(include_bytes!("../../../assets/studio/payload.png"))?,
+            normals: Texture::decode(include_bytes!("../../../assets/studio/payload_normals.png"))?,
+            relief: Texture::decode(include_bytes!("../../../assets/studio/payload_depth.png"))?,
+            flames: Vec::new(),
+            fray: Vec::new(),
+            history: History::default(),
+        })
+    }
+
+    pub fn attach(&mut self, assets: &RetailAssets) {
+        let clip = |track, start| {
+            let duration = assets.last_frame_ms(track).unwrap_or_default();
+            (0..=duration.saturating_sub(start) * u64::from(HZ) / 1000)
+                .filter_map(|t| {
+                    let frame = assets.frame_once(track, (start + t * 1000 / u64::from(HZ)) as u32);
+                    assets.texture(track, frame)
+                })
+                .collect()
+        };
+        self.flames = clip(EXPLOSION_TRACK, 0);
+        self.fray = clip(FRAY_TRACK, DEBRIS_START_MS);
+    }
+
+    pub fn observe(&mut self, frame: &Frame) {
+        self.history.observe(frame);
+    }
+}
+
+struct View<'a> {
+    scene: &'a mut Scene,
+    camera: Camera,
+    art: &'a Effects,
+}
+
+impl View<'_> {
+    fn near(&self, pos: Point, radius: f32) -> bool {
+        let [x, y] = self.camera.project(pos);
+        let pad = radius * self.camera.zoom;
+        x >= -pad && y >= -pad && x <= WIDTH as f32 + pad && y <= HEIGHT as f32 + pad
+    }
+
+    fn area(&self, pos: Point, w: f32, h: f32, pivot: f32) -> Rect {
+        let [x, y] = self.camera.project(pos);
+        let w = w * self.camera.zoom;
+        let h = h * self.camera.zoom;
+        Rect::new(x - w * PIVOT, y - h * pivot, w, h)
+    }
+
+    fn dab(&mut self, brush: Brush, pos: Point, w: f32, h: f32, color: Color) {
+        let area = self.area(pos, w, h, PIVOT);
+        self.scene
+            .billboard(&self.art.atlas, Some(brush.rect()), area, color, pos);
+    }
+
+    fn glow(&mut self, pos: Point, reach: f32, color: [u8; 3], strength: f32) {
+        self.dab(Brush::Haze, pos, reach, reach, tint(color, strength));
+    }
+}
+
+impl Effects {
+    pub fn scene(&self, scene: &mut Scene, frame: &Frame, camera: Camera) {
+        let mut view = View {
+            scene,
+            camera,
+            art: self,
+        };
+        for projectile in &frame.ordnance {
+            if view.near(projectile.pos, 66.) {
+                view.projectile(frame, projectile);
+            }
+        }
+        for (mark, age) in self.history.active(frame) {
+            view.mark(frame, mark, age);
+        }
+        for cloud in &frame.smokes {
+            if view.near(cloud.pos, combat::SMOKE_RADIUS as f32 * 1.6) {
+                view.cloud(frame, cloud);
+            }
+        }
+    }
+
+    pub fn overlay(&self, canvas: &mut Canvas, frame: &Frame, _camera: Camera, local: Option<u8>) {
+        let Some(player) = local.and_then(|id| frame.player(id)) else {
+            return;
+        };
+        let screen = Rect::new(0., 0., WIDTH as f32, HEIGHT as f32);
+        let shade = |canvas: &mut Canvas, ink| {
+            canvas.sprite(&self.atlas, Some(Brush::Edge.rect()), screen, ink)
+        };
+        if !player.alive() {
+            if let Some((_, age)) = self
+                .history
+                .active(frame)
+                .find(|(mark, _)| matches!(mark.cue,Cue::Death(victim) if victim==player.id))
+            {
+                let fade = 1. - unit(age, HZ);
+                shade(canvas, tint([74, 12, 16], 0.7 * fade));
+            }
+            return;
+        }
+        let left = player.flash_until.saturating_sub(frame.tick);
+        if left > 0 {
+            let fade = unit(left, HZ * 2 / 3);
+            let white = fade * fade * (3. - 2. * fade);
+            canvas.draw_rectangle(
+                0,
+                0,
+                WIDTH as i32,
+                HEIGHT as i32,
+                tint([255, 251, 232], white),
+            );
+            shade(canvas, tint([190, 217, 238], 0.48 * fade));
+        }
+    }
+}
+
+fn offset(point: Point, x: f32, y: f32, z: f32) -> Point {
+    point + Point::new(x.round() as i32, y.round() as i32, z.round() as i32)
+}
+
+fn scaled(vector: Point, distance: f32) -> Point {
+    let [x, y, z] = center(vector);
+    let scale = distance / (x * x + y * y + z * z).sqrt().max(1.);
+    offset(Point::default(), x * scale, y * scale, z * scale)
+}
+
+impl View<'_> {
+    fn projectile(&mut self, frame: &Frame, p: &Projectile) {
+        let (row, side) = match p.weapon {
+            Weapon::Explosive => (0, 24.),
+            Weapon::Smoke => (1, 26.),
+            Weapon::Flash => (2, 26.),
+            Weapon::Rocket => (3, 46.),
+            Weapon::Mine => (4, 48.),
+            _ => {
+                let length = match p.weapon {
+                    Weapon::Shotgun => 9.,
+                    Weapon::MachineGun => 18.,
+                    _ => 14.,
+                };
+                let start = p.pos - scaled(p.velocity, length);
+                self.scene
+                    .streak(start, p.pos, 3.8, Color::new(255, 136, 35, 142));
+                self.scene
+                    .streak(start, p.pos, 1.8, Color::new(255, 237, 157, 240));
+                self.dab(Brush::Chip, p.pos, 4., 4., Color::new(255, 248, 203, 255));
+                return;
+            }
+        };
+        let mut heading = bearing(self.camera, p.velocity);
+        let floor = Point {
+            z: frame.map().floor(p.pos),
+            ..p.pos
+        };
+        let height = (p.pos.z - floor.z) as f32;
+        let ground = frame.map().clear(p.pos, floor + Point::new(0, 0, 1));
+        if ground {
+            self.scene.shadow(floor, side * 0.24 / (1. + height * 0.02));
+        }
+        let mut anchor = p.pos;
+        match p.weapon {
+            Weapon::Rocket => {
+                let tail = p.pos - scaled(p.velocity, 12.);
+                let end = tail - scaled(p.velocity, 11. + (frame.tick % 3) as f32);
+                self.scene
+                    .streak(end, tail, 6., Color::new(252, 153, 34, 217));
+                self.scene.streak(end, tail, 2., Color::WHITE);
+                self.glow(tail, 38., [255, 139, 16], 1.);
+                self.scene.light(tail, [255, 146, 52], 66., 0.9);
+                for i in 1..=4 {
+                    let puff = end - scaled(p.velocity, i as f32 * 8.);
+                    let size = 7. + i as f32 * 2.7;
+                    self.dab(
+                        Brush::smoke(i),
+                        puff,
+                        size,
+                        size,
+                        tint([202, 194, 176], 0.39 - 0.06 * i as f32),
+                    );
+                }
+            }
+            Weapon::Mine => {
+                anchor.z += 3;
+                heading = 0;
+            }
+            _ => {
+                if p.velocity != Point::default() {
+                    heading = (heading + frame.tick as usize / 3) % 8;
+                }
+                anchor.z += 4;
+            }
+        }
+        self.scene.relief(
+            &self.art.payload,
+            &self.art.normals,
+            &self.art.relief,
+            Some(atlas(row, heading)),
+            self.area(anchor, side, side, PIVOT),
+            Color::WHITE,
+            anchor,
+        );
+        if p.weapon == Weapon::Mine && combat::armed(p, frame.tick) && frame.tick % HZ < HZ / 4 {
+            anchor.z += 4;
+            self.glow(anchor, 18., [255, 47, 18], 1.);
+            self.dab(Brush::Chip, anchor, 3., 3., Color::new(255, 210, 166, 255));
+        }
+    }
+}

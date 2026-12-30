@@ -1,0 +1,366 @@
+use super::{
+    atlas, bearing, offset, scaled, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, FEET, PIVOT,
+};
+use crate::gfx::Color;
+use bulanci_core::arena::{combat, Frame, Point, Weapon, HZ};
+
+const AMBER: [u8; 3] = [255, 160, 50];
+const WHITE_HOT: [u8; 3] = [255, 250, 195];
+const COLD: [u8; 3] = [167, 220, 255];
+
+impl View<'_> {
+    pub(super) fn mark(&mut self, frame: &Frame, mark: Mark, age: u32) {
+        let pos = mark.pos;
+        let seed = (mark.tick % HZ) as f32 + (pos.x * 3 + pos.y) as f32 * 0.17;
+        if !matches!(mark.cue, Cue::Fired(Weapon::Sniper, _)) && !self.near(pos, 220.) {
+            return;
+        }
+        match mark.cue {
+            Cue::Fired(weapon, to) => self.fired(pos, to, weapon, age, seed),
+            Cue::Dash(direction) if (1..=12).contains(&age) => {
+                let strength = 1. - unit(age, 13);
+                let heading = bearing(self.camera, direction);
+                self.scene.billboard(
+                    &self.art.ghost,
+                    Some(atlas(3, heading)),
+                    self.area(pos, ACTOR_SIDE, ACTOR_SIDE, FEET),
+                    tint([178, 228, 255], 0.42 * strength),
+                    pos,
+                );
+                let dust = pos + Point::new(0, 0, 3);
+                let size = 7. + age as f32 * 1.14;
+                self.dab(
+                    Brush::Dust,
+                    dust,
+                    size * 1.48,
+                    size,
+                    tint([251, 235, 216], 0.69 * strength),
+                );
+            }
+            Cue::Shatter(color) => {
+                let flash = 1. - unit(age, 10);
+                self.glow(pos, 53., color, flash);
+                self.scene.light(pos, color, 120., 1.5 * flash * flash);
+                self.sparks(pos, seed, age, 17, color);
+                self.shards(pos, seed, age, color);
+            }
+            Cue::Blast(weapon, charge) => self.blast(frame, pos, weapon, charge, age, seed),
+            Cue::Impact => self.sparks(pos, seed, age, 5, AMBER),
+            Cue::Hurt(victim, damage) => {
+                let count = 2 + usize::from(damage) / 26;
+                self.feathers(pos, seed + f32::from(victim), age, count, false);
+            }
+            Cue::Death(victim) => {
+                let fade = 1. - unit(age, HZ);
+                if let Some(texture) = self.art.fray.get(age as usize) {
+                    let anchor = pos + Point::new(0, 0, 14);
+                    let w = texture.width() as f32 * 0.68;
+                    let h = texture.height() as f32 * 0.68;
+                    self.scene.billboard(
+                        texture,
+                        None,
+                        self.area(anchor, w, h, PIVOT),
+                        tint([255, 251, 242], fade),
+                        pos,
+                    );
+                }
+                if age < 12 {
+                    let fade = 1. - unit(age, 12);
+                    let width = 54. - fade * 25.;
+                    self.dab(
+                        Brush::Dust,
+                        pos + Point::new(0, 0, 20),
+                        width,
+                        width,
+                        tint([246, 239, 222], 0.74 * fade),
+                    );
+                }
+                self.feathers(
+                    pos + Point::new(0, 0, 14),
+                    seed + f32::from(victim),
+                    age,
+                    17,
+                    true,
+                );
+            }
+            _ => {}
+        }
+    }
+
+    fn fired(&mut self, from: Point, to: Point, weapon: Weapon, age: u32, seed: f32) {
+        if from == to {
+            return;
+        }
+        let length = from.distance_squared(to).isqrt() as f32;
+        let muzzle = from
+            + scaled(
+                to - from,
+                length.min(if weapon == Weapon::Sniper { 37. } else { 22. }),
+            );
+        if weapon == Weapon::Sniper && age < HZ / 4 {
+            let fade = 1. - unit(age, HZ / 4);
+            self.scene.streak(
+                muzzle,
+                to,
+                2. + 4. * fade,
+                tint([150, 211, 255], 0.48 * fade * fade),
+            );
+            self.scene
+                .streak(muzzle, to, 1.7, tint([255, 252, 238], fade));
+            if length < (combat::SNIPER_RANGE - 2) as f32 {
+                self.sparks(to, seed, age, 8, WHITE_HOT);
+            }
+        }
+        if age >= 5 {
+            return;
+        }
+        let scale = match weapon {
+            Weapon::Shotgun | Weapon::Rocket => 1.35,
+            Weapon::Sniper => 1.24,
+            _ => 1.,
+        };
+        let alpha = 1. - unit(age, 5);
+        let width = (11. + 18. * alpha) * scale;
+        let color = if weapon == Weapon::Sniper {
+            COLD
+        } else {
+            AMBER
+        };
+        self.glow(muzzle, width * 1.35, color, 0.89 * alpha);
+        self.dab(Brush::Glint, muzzle, width, width, tint(WHITE_HOT, alpha));
+        self.scene
+            .light(muzzle, color, 94. * scale, 1.8 * alpha * alpha);
+    }
+}
+
+impl View<'_> {
+    fn sparks(&mut self, pos: Point, seed: f32, age: u32, count: usize, color: [u8; 3]) {
+        if age >= 18 || self.camera.zoom < 0.24 {
+            return;
+        }
+        let t = age as f32;
+        for i in 0..count {
+            let angle = seed + i as f32 * 2.4;
+            let (s, c) = angle.sin_cos();
+            let speed = 2.1 + 1.6 * (angle * 3.1).sin();
+            let launch = 1.36 + (angle * 1.7).sin();
+            let at = |time: f32| {
+                offset(
+                    pos,
+                    c * speed * time,
+                    s * speed * time,
+                    launch * time - time * time * 0.088,
+                )
+            };
+            let end = at(t + 1.);
+            let fade = 1. - unit(age, 11 + (i % 7) as u32);
+            self.scene
+                .streak(at((t - 1.6).max(0.)), end, 1.8, tint(color, fade));
+            self.dab(Brush::Chip, end, 2.1, 2.1, tint(WHITE_HOT, fade));
+        }
+    }
+
+    fn shards(&mut self, pos: Point, seed: f32, age: u32, color: [u8; 3]) {
+        if age >= 35 || self.camera.zoom < 0.28 {
+            return;
+        }
+        let t = age as f32;
+        for i in 0..11 {
+            let angle = seed + i as f32 * 2.4;
+            let (s, c) = angle.sin_cos();
+            let fall = t * t * 0.11;
+            let reach = t * (1.55 + (angle * 2.2).sin());
+            let shard = offset(pos, c * reach, s * reach, t * (angle * 2.7).cos() - fall);
+            if shard.z <= 0 {
+                continue;
+            }
+            let twinkle = (angle + t * 0.41).sin().abs();
+            let ink = if twinkle > 0.8 {
+                [250, 252, 255]
+            } else {
+                color
+            };
+            let size = 4. + twinkle * 4.;
+            self.dab(
+                Brush::Shard,
+                shard,
+                size,
+                size * 1.6,
+                tint(ink, 1. - unit(age, 35)),
+            );
+        }
+    }
+
+    fn feathers(&mut self, pos: Point, seed: f32, age: u32, count: usize, death: bool) {
+        let lifespan = if death { 78 } else { 36 };
+        if age >= lifespan || self.camera.zoom < 0.25 {
+            return;
+        }
+        let t = unit(age, lifespan);
+        let width = if death { 85. } else { 38. };
+        let height = if death { 59. } else { 31. };
+        for i in 0..count {
+            let angle = seed + i as f32 * 2.4;
+            let (s, c) = angle.sin_cos();
+            let reach = (1. - (1. - t).powi(5)) * width * (0.66 + 0.27 * (angle * 1.37).sin());
+            let wave = (angle + t * 21.).sin();
+            let drift = wave * t * 10.;
+            let hop = t * (1. - t) * 4. * height * (0.66 + 0.39 * (angle * 2.3).sin()) - t * 10.;
+            let point = offset(pos, reach * c + drift, reach * s, hop + t * wave * 5.);
+            let side = if i % 2 == 0 { 1. } else { -1. };
+            let size = if death { 11.6 } else { 8. };
+            let mut area = self.area(point, size * (0.75 + 0.22 * wave), size, PIVOT);
+            if side < 0. {
+                area.x += area.width;
+                area.width = -area.width;
+            }
+            self.scene.billboard(
+                &self.art.atlas,
+                Some(Brush::Feather.rect()),
+                area,
+                tint([255, 252, 237], (1. - t * t).min(1.)),
+                point,
+            );
+        }
+    }
+}
+
+impl View<'_> {
+    fn blast(
+        &mut self,
+        frame: &Frame,
+        origin: Point,
+        weapon: Weapon,
+        charge: bool,
+        age: u32,
+        seed: f32,
+    ) {
+        if weapon == Weapon::Smoke {
+            return;
+        }
+        if weapon == Weapon::Flash {
+            if age >= 16 {
+                return;
+            }
+            let fade = 1. - unit(age, 16);
+            let scale = 0.55 + 0.45 * fade;
+            self.scene
+                .light(origin, [250, 251, 255], 290., 5.2 * fade * fade);
+            self.glow(origin, 194. * scale, [228, 243, 255], fade);
+            self.dab(
+                Brush::Glint,
+                origin,
+                158. * scale,
+                158. * scale,
+                tint([255, 254, 233], fade),
+            );
+            self.sparks(origin, seed, age, 11, COLD);
+            return;
+        }
+        let floor = Point {
+            z: frame.map().floor(origin) + 1,
+            ..origin
+        };
+        let scale = if charge {
+            2.3
+        } else {
+            match weapon {
+                Weapon::Mine => 0.88,
+                Weapon::Rocket => 1.15,
+                _ => 1.33,
+            }
+        };
+        let fade = 1. - unit(age, 24);
+        if fade > 0. {
+            self.scene.light(
+                origin + Point::new(0, 0, 14),
+                AMBER,
+                167. * scale,
+                3.8 * fade * fade,
+            );
+            let span = scale * (45. + 105. * (1. - fade * fade));
+            self.dab(
+                Brush::Ring,
+                floor,
+                span,
+                span * self.camera.pitch.sin(),
+                tint(AMBER, 0.42 * fade * fade),
+            );
+        }
+        if age < 2 * HZ {
+            let width = 78. * scale;
+            self.dab(
+                Brush::Cinder,
+                floor,
+                width,
+                width * self.camera.pitch.sin(),
+                tint([53, 34, 32], 0.65 * (1. - unit(age, 2 * HZ))),
+            );
+        }
+        if age >= HZ {
+            return;
+        }
+        let rise = unit(age, HZ);
+        let shade = 1. - rise;
+        for i in 0..5 {
+            let angle = seed + i as f32 * 2.4;
+            let (s, c) = angle.sin_cos();
+            let reach = scale * (13. + rise * 18.);
+            let height = rise * 57. * scale * (0.75 + 0.25 * (angle * 2.1).cos());
+            let smoke = offset(origin, c * reach, s * reach, height);
+            let size = scale * (32. + rise * 42.);
+            self.dab(
+                Brush::smoke(i),
+                smoke,
+                size,
+                size,
+                tint([77, 66, 74], 0.73 * shade * shade),
+            );
+        }
+        if fade > 0. {
+            for i in 0..7 {
+                let angle = seed + i as f32 * 2.4;
+                let (s, c) = angle.sin_cos();
+                let reach = scale * (24. - 19. * fade * fade);
+                let height = scale * (8. + (1. - fade) * 20.);
+                let center = offset(origin, c * reach, s * reach, height);
+                let size = scale * (32. + 16. * fade);
+                let ink = if i % 3 == 0 {
+                    [255, 212, 59]
+                } else {
+                    [250, 75, 19]
+                };
+                let plume = if self.art.flames.is_empty() {
+                    0.83
+                } else {
+                    0.52
+                };
+                self.dab(Brush::smoke(i), center, size, size, tint(ink, fade * plume));
+            }
+        }
+        if let Some(texture) = self.art.flames.get(age as usize) {
+            let size = texture.width() as f32 * scale;
+            let h = texture.height() as f32 * scale;
+            let anchor = origin + Point::new(0, 0, 24);
+            self.scene.billboard(
+                texture,
+                None,
+                self.area(anchor, size, h, PIVOT),
+                Color::WHITE,
+                anchor,
+            );
+        }
+        if fade > 0. {
+            let hot = origin + Point::new(0, 0, 18);
+            self.sparks(hot, seed, age, 20, AMBER);
+            self.glow(hot, 108. * scale, WHITE_HOT, fade);
+            self.dab(
+                Brush::Glint,
+                hot,
+                42. * scale,
+                42. * scale,
+                tint(WHITE_HOT, fade * fade),
+            );
+        }
+    }
+}
