@@ -557,7 +557,12 @@ impl Menus {
                 for row in list.visible() {
                     if target == Target::Levels {
                         let map = &self.levels[self.visible_levels[row]];
-                        p.list_label(list, row, &map.title, self.settings.level == map.key);
+                        p.list_label(
+                            list,
+                            row,
+                            &map.title,
+                            self.selected_round().level == map.key,
+                        );
                     } else {
                         let game = &self.games[row];
                         let name = p.fit(&game.name, 14, 169, false);
@@ -641,17 +646,18 @@ impl Menus {
         if lobby.join && self.room.is_none() {
             p.label(260, 265, "Level a pravidla vybírá hostitel.", 14, TEXT);
         } else {
+            let round = self.selected_round();
             let caption = if lobby.total == 1 || lobby.join {
                 p.fonts
                     .pick(16)
                     .draw_cell_top(p.canvas, "Typ hry:", 250., 260., STATIC_TEXT, 2);
                 if lobby.join {
-                    self.settings.mode.caption(self.settings.limit())
+                    round.mode.caption(round.limit())
                 } else {
                     Mode::Time.caption(bulanci_core::RoundRules::training().limit)
                 }
             } else {
-                self.settings.mode.caption(self.settings.limit())
+                round.mode.caption(round.limit())
             };
             p.fonts
                 .pick(14)
@@ -725,7 +731,9 @@ impl Menus {
                 } else {
                     self.message.clone()
                 };
-                p.label(270, 495, p.fit(&notice, 14, 460, false), 14, STATIC_TEXT);
+                p.fonts
+                    .pick(14)
+                    .draw_cell_top(p.canvas, &notice, 270., 545., STATIC_TEXT, 2);
             }
             return;
         }

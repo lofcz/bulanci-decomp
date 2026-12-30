@@ -8,6 +8,16 @@ use bulanci_core::RoundMode;
 use std::io;
 use std::ops::Range;
 
+impl From<RoundMode> for Mode {
+    fn from(mode: RoundMode) -> Self {
+        match mode {
+            RoundMode::ScoreLimit => Self::Kills,
+            RoundMode::DeathLimit => Self::Lives,
+            RoundMode::TimeLimit => Self::Time,
+        }
+    }
+}
+
 pub(super) struct Room {
     pub seats: Range<usize>,
     pub status: RoomStatus,
@@ -101,14 +111,10 @@ impl Menus {
         let starting = status.started && !room.status.started;
         let choice_changed = shifted || (room.choice != status.choice && !net.room_pending());
         if choice_changed {
-            let mode = match status.choice.rules.mode {
-                RoundMode::ScoreLimit => Mode::Kills,
-                RoundMode::DeathLimit => Mode::Lives,
-                RoundMode::TimeLimit => Mode::Time,
-            };
-            self.settings.mode = mode;
-            self.settings.limits[mode as usize] = status.choice.rules.limit;
-            self.settings.level = status.choice.map_key;
+            let round = self.network_round.as_mut().unwrap();
+            round.mode = status.choice.rules.mode.into();
+            round.limits[round.mode as usize] = status.choice.rules.limit;
+            round.level = status.choice.map_key;
             room.choice = status.choice;
         }
         room.pending = net.room_pending();
@@ -144,11 +150,12 @@ impl Menus {
         let mut choice = room.choice;
         let owner = room.seats.start == 0;
         if owner {
-            if room.available(self.settings.level) {
-                choice.map_key = self.settings.level;
+            let round = self.network_round.unwrap();
+            if room.available(round.level) {
+                choice.map_key = round.level;
             }
-            choice.rules.limit = self.settings.limit();
-            choice.rules.mode = match self.settings.mode {
+            choice.rules.limit = round.limit();
+            choice.rules.mode = match round.mode {
                 Mode::Kills => RoundMode::ScoreLimit,
                 Mode::Lives => RoundMode::DeathLimit,
                 Mode::Time => RoundMode::TimeLimit,
@@ -179,19 +186,21 @@ impl Menus {
     }
 
     pub(crate) fn accept_room(&mut self, net: &NetworkClient, setup: &mut MatchSetup) {
-        let Some(room) = &self.room else {
+        let Some(config) = net.config() else {
             return;
         };
-        let slots = room.seats.clone();
-        if let Some(saved) = self.saved.take() {
-            self.settings = saved;
-        }
-        let profiles = self.settings.players_mut(slots.len());
-        for (profile, player) in profiles.iter_mut().zip(&net.roster()[slots]) {
+        self.cancel_dialog();
+        let profiles = self.settings.players_mut(setup.players.len());
+        for (profile, &slot) in profiles.iter_mut().zip(net.local_slots()) {
+            let player = &net.roster()[slot as usize];
             profile.name.clone_from(&player.name);
             profile.color = player.color;
         }
         setup.players.clone_from_slice(profiles);
+        self.settings.level = config.map_key;
+        self.settings.mode = config.rules.mode.into();
+        self.settings.limits[self.settings.mode as usize] = config.rules.limit;
+        setup.level = self.settings.level;
         setup.mode = self.settings.mode;
         setup.limit = self.settings.limit();
     }
@@ -202,7 +211,7 @@ impl Menus {
         if self.entries.len() < seats {
             return format!("Připojeno {} / {seats}", self.entries.len());
         }
-        if let Some((_, message)) = PlayerEntry::invalid(&self.entries) {
+        if let Some((_, message)) = self.invalid_player() {
             return message;
         }
         if room.shared.is_none() {

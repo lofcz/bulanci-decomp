@@ -27,15 +27,16 @@ impl From<&LocalPlayer> for PlayerEntry {
 }
 
 impl PlayerEntry {
-    pub fn invalid(players: &[Self]) -> Option<(usize, String)> {
-        for (i, player) in players.iter().enumerate() {
-            let name = player.name.trim();
+    pub fn invalid(players: &[Self], local: std::ops::Range<usize>) -> Option<(usize, String)> {
+        for i in local {
+            let name = players[i].name.trim();
             if !valid_text(name, MAX_NAME) {
                 return Some((i, format!("Zadejte jméno hráče číslo {}.", i + 1)));
             }
-            if players[i + 1..]
+            if players
                 .iter()
-                .any(|other| other.name.trim() == name)
+                .enumerate()
+                .any(|(slot, other)| slot != i && other.name.trim() == name)
             {
                 return Some((i, format!("Jméno \"{name}\" je již použito.")));
             }
@@ -68,6 +69,29 @@ impl Mode {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct RoundSelection {
+    pub level: u32,
+    pub mode: Mode,
+    pub limits: [u32; 3],
+}
+
+impl From<&Settings> for RoundSelection {
+    fn from(settings: &Settings) -> Self {
+        Self {
+            level: settings.level,
+            mode: settings.mode,
+            limits: settings.limits,
+        }
+    }
+}
+
+impl RoundSelection {
+    pub fn limit(self) -> u32 {
+        self.limits[self.mode as usize]
+    }
+}
+
 pub(super) struct RuleEditor {
     pub mode: Mode,
     limits: [String; 3],
@@ -75,10 +99,10 @@ pub(super) struct RuleEditor {
 }
 
 impl RuleEditor {
-    pub fn new(settings: &Settings) -> Self {
+    pub fn new(round: RoundSelection) -> Self {
         Self {
-            mode: settings.mode,
-            limits: settings.limits.map(|value| value.to_string()),
+            mode: round.mode,
+            limits: round.limits.map(|value| value.to_string()),
             entry: LineEdit::default(),
         }
     }
@@ -446,7 +470,12 @@ impl Lobby {
         })
     }
 
-    pub fn setup(self, settings: &Settings, entries: &[PlayerEntry]) -> Result<MatchSetup, String> {
+    pub fn setup(
+        self,
+        settings: &Settings,
+        round: RoundSelection,
+        entries: &[PlayerEntry],
+    ) -> Result<MatchSetup, String> {
         let mut players = settings.players(self.local).to_vec();
         for (player, entry) in players.iter_mut().zip(entries) {
             player.name = entry.name.trim().to_owned();
@@ -468,11 +497,11 @@ impl Lobby {
             }
         };
         Ok(MatchSetup {
-            level: settings.level,
+            level: round.level,
             players,
             total: self.total,
-            mode: settings.mode,
-            limit: settings.limit(),
+            mode: round.mode,
+            limit: round.limit(),
             network: self.network,
             address,
             room,

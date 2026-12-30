@@ -797,7 +797,7 @@ fn history_scratches_resume_over_the_page_when_the_music_recovers() -> Result<()
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> Result<()> {
-    use crate::menus::{MatchSetup, MenuAction, Target};
+    use crate::menus::{Field, MatchSetup, MenuAction, Target};
     use bulanci_core::levels::STOCK_LEVELS;
     use std::time::Instant;
 
@@ -847,7 +847,7 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
                             client.app.phase,
                             menus.page(),
                             menus.room.as_ref().map(|room| room.status),
-                            menus.settings.level,
+                            menus.selected_round().level,
                             menus
                                 .entries
                                 .iter()
@@ -880,8 +880,18 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     for _ in "Karel".chars() {
         guest.key(KeyCode::Backspace)?;
     }
+    guest.input.text = "Ada".to_owned();
+    guest.frame(20)?;
+    guest.key(KeyCode::Enter)?;
+    assert_eq!(guest.app.menus.page(), Some(Page::InvalidName(1)));
+    guest.key(KeyCode::Enter)?;
+    assert_eq!(guest.app.menus.editing, Some(Field::Name(1)));
+    for _ in "Ada".chars() {
+        guest.key(KeyCode::Backspace)?;
+    }
     guest.input.text = "Žofka".to_owned();
     guest.frame(20)?;
+    assert_eq!(guest.app.menus.entries[0].name, "Ada");
     guest.key(KeyCode::Enter)?;
     guest.click(532, 477)?;
     assert_eq!(guest.app.menus.focus, Some(Target::Chat));
@@ -889,6 +899,20 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     guest.input.text = "Vzhůru do boje!".to_owned();
     guest.frame(20)?;
     guest.key(KeyCode::Enter)?;
+    let guest_before = guest.app.menus.settings.clone();
+    let host_before = host.app.menus.settings.clone();
+    guest.click(645, 272)?;
+    assert_eq!(guest.app.menus.page(), Some(Page::Settings));
+    guest.key(KeyCode::Equal)?;
+    host.click(288, 270)?;
+    host.click(383, 248)?;
+    host.click(584, 322)?;
+    for _ in 0..3 {
+        host.key(KeyCode::Backspace)?;
+    }
+    host.input.text = "12".to_owned();
+    host.frame(20)?;
+    host.click(426, 376)?;
     host.click(336, 329)?;
     host.input.mouse = (222., 120.);
     guest.input.mouse = (222., 120.);
@@ -897,14 +921,30 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
         view.entries[1].name == "Žofka"
             && view.entries[2].color != 2
             && view.enabled(Target::Start)
-            && b.app.menus.settings.level == STOCK_LEVELS[1]
+            && b.app.menus.selected_round().level == STOCK_LEVELS[1]
+            && b.app.menus.selected_round().mode == Mode::Kills
+            && b.app.menus.selected_round().limit() == 12
             && view.chat.last_message().is_some()
             && b.app.menus.chat.last_message().is_some()
     })?;
+    guest.key(KeyCode::Escape)?;
+    let round = guest.app.menus.selected_round();
+    assert_eq!(round.level, STOCK_LEVELS[1]);
+    assert_eq!((round.mode, round.limit()), (Mode::Kills, 12));
+    assert_eq!(guest.app.menus.settings.effects, guest_before.effects);
+    for (client, initial) in [(&host, &host_before), (&guest, &guest_before)] {
+        assert_eq!(client.app.menus.settings.level, initial.level);
+        assert_eq!(client.app.menus.settings.mode, initial.mode);
+        assert_eq!(client.app.menus.settings.limits, initial.limits);
+    }
     assert_eq!(
         guest.app.menus.chat.last_message(),
         Some("Žofka: Vzhůru do boje!")
     );
+    for _ in 0..bulanci_core::engine::TICK_RATE {
+        host.frame(16)?;
+        guest.frame(16)?;
+    }
     let after = guest.capture("room-edited")?;
     let a = host.capture("room-host")?;
     for (x, y, w, h) in [(388, 188, 82, 23), (524, 103, 78, 73), (263, 323, 193, 35)] {
@@ -921,10 +961,10 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     assert!(host.app.game.session.is_none());
     assert!(guest.app.game.session.is_none());
     host.key(KeyCode::End)?;
-    assert_eq!(host.app.menus.settings.level, STOCK_LEVELS[1]);
+    assert_eq!(host.app.menus.selected_round().level, STOCK_LEVELS[1]);
     let ready = guest.capture("room-ready")?;
     assert!(ready.view(270, 516, 82, 25).to_image() != after.view(270, 516, 82, 25).to_image());
-    let prompt = |image: &RgbaImage| image.view(270, 493, 209, 18).to_image();
+    let prompt = |image: &RgbaImage| image.view(270, 545, 209, 18).to_image();
     guest.frame(500)?;
     let hidden = guest.capture("room-prompt-off")?;
     guest.frame(500)?;
@@ -945,7 +985,14 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     let stored = crate::settings::load(&*guest.app.preferences);
     assert_eq!(stored.players(2)[0].name, "Žofka");
     assert_eq!(stored.players(2)[1].color, 6);
-    assert_eq!(stored.level, STOCK_LEVELS[1]);
+    for (client, initial) in [(&host, host_before), (&guest, guest_before)] {
+        let stored = crate::settings::load(&*client.app.preferences);
+        assert_eq!(stored.level, STOCK_LEVELS[1]);
+        assert_eq!((stored.mode, stored.limit()), (Mode::Kills, 12));
+        let mut limits = initial.limits;
+        limits[Mode::Kills as usize] = 12;
+        assert_eq!(stored.limits, limits);
+    }
     let countdown = host.capture("room-countdown")?;
     pump(&mut host, &mut guest, |a, b| {
         [a, b].iter().all(|client| {

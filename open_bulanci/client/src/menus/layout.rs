@@ -1,4 +1,4 @@
-use super::{Lobby, Menus, Mode, Network, Page, PlayerEntry};
+use super::{Lobby, Menus, Mode, Network, Page, SavedDialog};
 pub(super) const ACTIONS: [&str; 6] = [
     "Vlevo:",
     "Vpravo:",
@@ -247,7 +247,7 @@ impl Menus {
                 }
                 Target::Start => {
                     return room.ready()
-                        && PlayerEntry::invalid(&self.entries).is_none()
+                        && self.invalid_player().is_none()
                         && !self.visible_levels.is_empty()
                 }
                 Target::Rules
@@ -299,9 +299,11 @@ impl Menus {
                     controls.push(C::new(Key(i), 375, 235 + i as i32 * 16, 242, 16));
                 }
                 let count = self.lobby().unwrap().local;
-                let changed = self.saved.as_ref().is_some_and(|saved| {
-                    saved.players(count)[slot].keys != self.settings.players(count)[slot].keys
-                });
+                let changed = matches!(
+                    &self.saved,
+                    Some(SavedDialog::Keys { keys, .. })
+                        if *keys != self.settings.players(count)[slot].keys
+                );
                 let editing = changed || matches!(self.focus, Some(Key(_) | DefaultKeys | Back));
                 if editing {
                     controls.push(C::button(DefaultKeys, 364, 355, "Výchozí"));

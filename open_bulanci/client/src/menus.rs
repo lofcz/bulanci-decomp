@@ -20,7 +20,7 @@ use crate::gfx::Texture;
 use crate::input::Input;
 use layout::{Control, Field, Target};
 pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
-use model::{LineEdit, Lobby, PlayerEntry, RuleEditor};
+use model::{LineEdit, Lobby, PlayerEntry, RoundSelection, RuleEditor};
 pub use movie::{MovieAudio, MovieEvent};
 use portraits::ColorSet;
 pub(crate) use render::draw_poem_line;
@@ -57,6 +57,18 @@ struct Rematch {
     requested: bool,
 }
 
+enum SavedDialog {
+    Balance {
+        music: u8,
+        effects: u8,
+    },
+    Keys {
+        count: usize,
+        slot: usize,
+        keys: [KeyCode; 6],
+    },
+}
+
 pub struct Menus {
     pub settings: Settings,
     levels: Vec<LevelDescriptor>,
@@ -71,7 +83,8 @@ pub struct Menus {
     pause_button: Target,
     paused_for_settings: bool,
     chat: chat::Chat,
-    saved: Option<Settings>,
+    saved: Option<SavedDialog>,
+    network_round: Option<RoundSelection>,
     history: Vec<Vec<history::Item>>,
     movie: Option<movie::Playback>,
     scores: Vec<ScoreRow>,
@@ -127,7 +140,7 @@ impl Menus {
             }
         }
         Self {
-            rules: RuleEditor::new(&settings),
+            rules: RuleEditor::new((&settings).into()),
             settings,
             visible_levels: (0..levels.len()).collect(),
             search: String::new(),
@@ -142,6 +155,7 @@ impl Menus {
             paused_for_settings: false,
             chat: chat::Chat::default(),
             saved: None,
+            network_round: None,
             history: Vec::new(),
             movie: None,
             scores: Vec::new(),
@@ -275,9 +289,8 @@ impl Menus {
             self.portraits.finish_scores();
         }
         self.portraits.clear();
-        if let Some(saved) = self.saved.take() {
-            self.settings = saved;
-        }
+        self.cancel_dialog();
+        self.network_round = None;
         if self.room.take().is_some() {
             self.search.clear();
             self.filter_levels();
@@ -382,7 +395,7 @@ impl Menus {
         let Page::Lobby(lobby) = self.page()? else {
             return None;
         };
-        let key = self.settings.level;
+        let key = self.selected_round().level;
         if self.room.is_some()
             || lobby.join
             || lobby.network == Network::Internet
@@ -496,6 +509,9 @@ impl Menus {
         if self.pages.is_empty() {
             match page {
                 Page::Lobby(lobby) => {
+                    if lobby.network != Network::Local {
+                        self.network_round = Some((&self.settings).into());
+                    }
                     self.portraits.lobby(if self.room.is_some() {
                         lobby.total as usize
                     } else {
@@ -514,8 +530,21 @@ impl Menus {
             self.animation_start.set(None);
         }
         match page {
-            Page::Settings | Page::Keys(_) => self.saved = Some(self.settings.clone()),
-            Page::Rules => self.rules = RuleEditor::new(&self.settings),
+            Page::Settings => {
+                self.saved = Some(SavedDialog::Balance {
+                    music: self.settings.music,
+                    effects: self.settings.effects,
+                });
+            }
+            Page::Keys(slot) => {
+                let count = self.lobby().unwrap().local;
+                self.saved = Some(SavedDialog::Keys {
+                    count,
+                    slot,
+                    keys: self.settings.players(count)[slot].keys,
+                });
+            }
+            Page::Rules => self.rules = RuleEditor::new(self.selected_round()),
             Page::LanAddress(_) => self.lan_query.clear(),
             Page::LanGames(_) => {
                 self.games.clear();
@@ -542,6 +571,19 @@ impl Menus {
         };
     }
 
+    fn cancel_dialog(&mut self) {
+        match self.saved.take() {
+            Some(SavedDialog::Balance { music, effects }) => {
+                self.settings.music = music;
+                self.settings.effects = effects;
+            }
+            Some(SavedDialog::Keys { count, slot, keys }) => {
+                self.settings.players_mut(count)[slot].keys = keys;
+            }
+            None => {}
+        }
+    }
+
     fn reset_focus(&mut self) {
         if self.focus == Some(Target::Chat) {
             self.chat.blur();
@@ -561,6 +603,7 @@ impl Menus {
         }
         if self.pages.is_empty() {
             self.portraits.clear();
+            self.network_round = None;
         }
         self.reset_focus();
         self.focus = self.parent_focus.pop().flatten();
@@ -577,9 +620,7 @@ impl Menus {
             }
         }
         if matches!(page, Page::Settings | Page::Keys(_)) {
-            if let Some(previous) = self.saved.take() {
-                self.settings = previous;
-            }
+            self.cancel_dialog();
         }
         self.pop();
         if let Page::InvalidName(slot) = page {
@@ -596,10 +637,24 @@ impl Menus {
         }
     }
 
+    fn selected_round(&self) -> RoundSelection {
+        self.network_round
+            .unwrap_or_else(|| (&self.settings).into())
+    }
+
+    fn set_level(&mut self, key: u32) {
+        if let Some(round) = &mut self.network_round {
+            round.level = key;
+        } else {
+            self.settings.level = key;
+        }
+    }
+
     fn level_index(&self) -> usize {
+        let key = self.selected_round().level;
         self.visible_levels
             .iter()
-            .position(|&i| self.levels[i].key == self.settings.level)
+            .position(|&i| self.levels[i].key == key)
             .unwrap_or_default()
     }
 
@@ -614,7 +669,7 @@ impl Menus {
                     && (query.is_empty() || self.levels[i].title.to_lowercase().contains(&query))
             }));
         if let Some(&index) = self.visible_levels.get(self.level_index()) {
-            self.settings.level = self.levels[index].key;
+            self.set_level(self.levels[index].key);
         }
         self.level_left = 0;
         self.reveal_level();
@@ -626,7 +681,7 @@ impl Menus {
             return;
         }
         if let Some(&index) = self.visible_levels.get(row) {
-            self.settings.level = self.levels[index].key;
+            self.set_level(self.levels[index].key);
             self.reveal_level();
             self.focus = Some(Target::Levels);
         }
@@ -693,6 +748,9 @@ impl Menus {
     }
 
     fn focus_field(&mut self, field: Field, now_ms: u64) {
+        if !self.enabled(Target::Field(field)) {
+            return;
+        }
         self.focus = Some(Target::Field(field));
         self.editing = Some(field);
         self.entry.focus(
@@ -751,13 +809,21 @@ impl Menus {
         }
     }
 
+    fn invalid_player(&self) -> Option<(usize, String)> {
+        let seats = self
+            .room
+            .as_ref()
+            .map_or(0..self.entries.len(), |room| room.seats.clone());
+        PlayerEntry::invalid(&self.entries, seats)
+    }
+
     fn start(&mut self) -> Option<MenuAction> {
         let lobby = self.lobby()?;
         if !lobby.join && self.visible_levels.is_empty() {
             self.message = "Není dostupný žádný level.".into();
             return None;
         }
-        if let Some((slot, message)) = PlayerEntry::invalid(&self.entries) {
+        if let Some((slot, message)) = self.invalid_player() {
             self.push(Page::InvalidName(slot));
             self.message = message;
             return None;
@@ -768,18 +834,18 @@ impl Menus {
                 revision: room.status.revision,
             });
         }
-        let setup = match lobby.setup(&self.settings, &self.entries) {
+        let setup = match lobby.setup(&self.settings, self.selected_round(), &self.entries) {
             Ok(setup) => setup,
             Err(error) => {
                 self.message = error;
                 return None;
             }
         };
-        self.settings
-            .players_mut(lobby.local)
-            .clone_from_slice(&setup.players);
         self.message.clear();
         Some(if setup.network == Network::Local {
+            self.settings
+                .players_mut(lobby.local)
+                .clone_from_slice(&setup.players);
             MenuAction::StartLocal(setup)
         } else if lobby.join {
             MenuAction::Join(setup)
@@ -844,8 +910,16 @@ impl Menus {
             }
             Target::Save => {
                 if self.page() == Some(Page::Rules) {
-                    self.settings.limits[self.rules.mode as usize] = self.rules.limit()?;
-                    self.settings.mode = self.rules.mode;
+                    let mode = self.rules.mode;
+                    let limit = self.rules.limit()?;
+                    if let Some(round) = &mut self.network_round {
+                        round.limits[mode as usize] = limit;
+                        round.mode = mode;
+                        self.pop();
+                        return None;
+                    }
+                    self.settings.limits[mode as usize] = limit;
+                    self.settings.mode = mode;
                 }
                 self.saved = None;
                 self.pop();

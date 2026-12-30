@@ -376,6 +376,82 @@ fn player_edits_follow_the_caret_and_only_commit_when_the_lobby_starts() {
 }
 
 #[test]
+fn network_host_keeps_the_proposed_round_and_players_out_of_preferences() {
+    let mut menu = menus();
+    menu.open("setup/create/3/1/lan");
+    let original = menu.settings.clone();
+    click(&mut menu, 270, 191);
+    replace_text(&mut menu, "Žezlík");
+    click(&mut menu, 328, 82);
+    click(&mut menu, 288, 270);
+    click(&mut menu, 383, 248);
+    click(&mut menu, 584, 322);
+    replace_text(&mut menu, "12");
+    assert!(click(&mut menu, 426, 376).is_none());
+    let row = menu
+        .visible_levels
+        .iter()
+        .position(|&i| menu.levels[i].key != original.level)
+        .unwrap();
+    menu.select_level(row);
+    let Some(MenuAction::Host(setup)) = click(&mut menu, 310, 523) else {
+        panic!()
+    };
+    assert_eq!(setup.players[0].name, "Žezlík");
+    assert_eq!(setup.players[0].color, 7);
+    assert_eq!((setup.mode, setup.limit), (Mode::Kills, 12));
+    assert_eq!(setup.level, menu.levels[menu.visible_levels[row]].key);
+    menu.waiting(vec![setup.players[0].name.clone()], setup.total);
+    menu.close();
+    assert_eq!(menu.settings.mode, original.mode);
+    assert_eq!(menu.settings.limits, original.limits);
+    assert_eq!(menu.settings.level, original.level);
+    assert_eq!(
+        menu.settings.players(1)[0].name,
+        original.players(1)[0].name
+    );
+    assert_eq!(
+        menu.settings.players(1)[0].color,
+        original.players(1)[0].color
+    );
+}
+
+#[test]
+fn canceling_a_guest_dialog_reverts_only_its_own_controls() {
+    let mut menu = menus();
+    menu.connect("127.0.0.1:3456".into());
+    let controls = menu.settings.players(1)[0].keys;
+    click(&mut menu, 645, 272);
+    press(&mut menu, KeyCode::Equal);
+    assert_eq!(menu.settings.effects, 51);
+    let mut input = Input::default();
+    input.key(KeyCode::F11, true);
+    assert!(menu.handle_display_shortcut(&mut input));
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!((menu.settings.music, menu.settings.effects), (50, 50));
+    assert!(menu.settings.fullscreen);
+    click(&mut menu, 290, 230);
+    click(&mut menu, 420, 310);
+    press(&mut menu, KeyCode::KeyX);
+    assert_eq!(menu.settings.players(1)[0].keys[4], KeyCode::KeyX);
+    menu.settings.players_mut(1)[0].name = "Karel".into();
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!(menu.settings.players(1)[0].keys, controls);
+    assert_eq!(menu.settings.players(1)[0].name, "Karel");
+}
+
+#[test]
+fn duplicate_names_are_reported_only_for_the_local_seats() {
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    menu.entries[2].name = menu.entries[0].name.clone();
+    for (seats, expected) in [(0..1, Some(0)), (1..3, Some(2)), (1..2, None)] {
+        let invalid = PlayerEntry::invalid(&menu.entries, seats);
+        assert_eq!(invalid.map(|(slot, _)| slot), expected);
+    }
+}
+
+#[test]
 fn duplicate_names_return_focus_to_the_first_matching_player() {
     use KeyCode::*;
     let mut menu = menus();
