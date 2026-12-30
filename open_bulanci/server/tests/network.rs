@@ -1584,6 +1584,96 @@ fn incompatible_builds_get_a_version_error_before_the_payload_is_decoded() {
 }
 
 #[test]
+fn split_prediction_releases_idle_controls_when_input_delay_grows() {
+    let config = MatchConfig {
+        capacity: 3,
+        ..Default::default()
+    };
+    let mut host = Player::new(NetworkClient::host(local(), "Host", config).unwrap());
+    let mut guest = Player::new(
+        NetworkClient::join_local(
+            host.client.local_addr().unwrap(),
+            &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+        )
+        .unwrap(),
+    );
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() >= 3
+    });
+    let first = guest.tick() + 5;
+    let last = first + 6;
+    let peer = guest.predictor.as_mut().unwrap();
+    for tick in [first, last] {
+        for player in [1, 2] {
+            let frame = InputFrame {
+                player,
+                tick,
+                inputs: FrameInputs {
+                    left: player == 1 && tick == first,
+                    right: player == 2,
+                    ..Default::default()
+                },
+            };
+            guest.client.submit_predicted(peer, frame).unwrap();
+        }
+    }
+    peer.advance_to(last - 1).unwrap();
+    assert!(!peer.simulation().player(1).unwrap().previous_input.left);
+    assert!(peer.simulation().player(2).unwrap().previous_input.right);
+    let predicted = peer.hash();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick().min(host.tick()) >= last
+    });
+    assert_eq!(host.frames[last as usize - 2].hash, predicted);
+    assert_eq!(guest.frames[..last as usize], host.frames[..last as usize]);
+}
+
+#[test]
+fn a_new_tap_after_confirmed_idle_frames_is_not_backdated_as_a_hold() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut guest =
+        Player::new(NetworkClient::join(host.client.local_addr().unwrap(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() >= 3
+    });
+    let first = guest.tick() + 5;
+    guest
+        .client
+        .submit_predicted(guest.predictor.as_mut().unwrap(), input(1, first))
+        .unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick() > first + 2
+    });
+    let second = guest.tick() + 6;
+    guest
+        .client
+        .submit_predicted(guest.predictor.as_mut().unwrap(), input(1, second))
+        .unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        guest.tick().min(host.tick()) >= second
+    });
+    let shots: Vec<_> = host
+        .frames
+        .iter()
+        .filter(|frame| frame.inputs[1].inputs.shoot)
+        .map(|frame| frame.tick)
+        .collect();
+    assert_eq!(shots, [first, second]);
+    assert_eq!(guest.frames[..second as usize], host.frames[..second as usize]);
+}
+
+#[test]
 fn held_controls_cover_input_lead_increases_and_stale_checkpoints_are_ignored() {
     let mut owner =
         Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());

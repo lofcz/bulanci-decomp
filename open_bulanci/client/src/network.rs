@@ -785,6 +785,9 @@ impl NetworkClient {
             .max(self.last_input_tick)
             .saturating_add(1)
             .max(target);
+        if tick.saturating_sub(self.through) > MAX_INPUT_LEAD {
+            return None;
+        }
         if tick <= target.saturating_add(1) {
             self.trim_input_at = None;
         } else {
@@ -835,14 +838,16 @@ impl NetworkClient {
                 shoot: old.shoot && new.shoot,
                 next_weapon: old.next_weapon && new.next_weapon,
             };
-            if held != FrameInputs::default() {
+            if old != FrameInputs::default() {
                 for tick in first..frame.tick {
                     let bridge = InputFrame {
                         tick,
                         player,
                         inputs: held,
                     };
-                    self.submit(bridge.clone())?;
+                    if held != FrameInputs::default() {
+                        self.submit(bridge.clone())?;
+                    }
                     peer.predict(bridge).map_err(invalid)?;
                 }
             }
@@ -1200,6 +1205,18 @@ impl NetworkClient {
         Ok(())
     }
 
+    fn observe_tick(&mut self, tick: u64, inputs: Option<&[InputFrame]>) {
+        self.high_water = self.high_water.max(tick);
+        for control in &mut self.last_controls {
+            if control.as_ref().is_some_and(|last| {
+                last.tick < tick
+                    || (last.tick == tick && inputs.is_some_and(|frames| !frames.contains(last)))
+            }) {
+                *control = None;
+            }
+        }
+    }
+
     fn accept_chunk(&mut self, message: Message, events: &mut Vec<NetworkEvent>) -> io::Result<()> {
         let (id, slot, tick, index, count, data) = match message {
             Message::SnapshotChunk {
@@ -1306,6 +1323,7 @@ impl NetworkClient {
                     .collect();
             }
             self.next_sync = None;
+            self.observe_tick(tick, None);
             self.through = tick;
             self.inputs.retain(|input| input.tick > tick);
             self.frames.retain(|&t, _| t > tick);
@@ -1442,11 +1460,11 @@ impl NetworkClient {
             }
             Message::Live { tick } => {
                 self.live = true;
-                self.high_water = self.high_water.max(tick);
+                self.observe_tick(tick, None);
             }
             Message::Frame(frame) if frame.tick > self.through => {
                 self.live = true;
-                self.high_water = self.high_water.max(frame.tick);
+                self.observe_tick(frame.tick, Some(&frame.inputs));
                 if frame.tick - self.through <= HISTORY_TICKS as u64 {
                     self.frames.entry(frame.tick).or_insert(frame);
                 } else if self.next_sync.is_none() {
@@ -1753,6 +1771,35 @@ fn latency_distinguishes_stalled_polling_from_a_slow_connection() {
     }
     latency.pong(slow, after_stall + Duration::from_millis(720));
     assert_eq!(latency.samples, [32, 720]);
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn a_full_prediction_queue_waits_for_a_confirmed_tick_before_accepting_a_tap() {
+    let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let mut guest = NetworkClient::join(host.local_addr().unwrap(), "Guest").unwrap();
+    let config = MatchConfig::default();
+    guest.config = Some(config.clone());
+    guest.playing = true;
+    guest.slots.push(1);
+    guest.high_water = MAX_PREDICTION - 1;
+    guest.latency.samples.push_back(1600);
+    for tick in MAX_INPUT_LEAD - 1..=MAX_INPUT_LEAD {
+        assert_eq!(guest.next_input_tick(0, config.input_delay), Some(tick));
+        guest
+            .submit(InputFrame {
+                tick,
+                player: 1,
+                inputs: FrameInputs::default(),
+            })
+            .unwrap();
+    }
+    assert_eq!(guest.next_input_tick(0, config.input_delay), None);
+    guest.through += 1;
+    assert_eq!(
+        guest.next_input_tick(1, config.input_delay),
+        Some(MAX_INPUT_LEAD + 1)
+    );
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
