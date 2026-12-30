@@ -3,7 +3,8 @@ use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::levels::{LevelRole, LevelSource};
 use bulanci_core::lockstep::{
     Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry, Snapshot,
-    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION, PROTOCOL_VERSION, RECOVERY_TICKS, SIMULATION_ID,
+    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PLAYERS, MAX_PREDICTION, PROTOCOL_VERSION, RECOVERY_TICKS,
+    SIMULATION_ID,
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::{FrameInputs, GameEvent, RoundMode, RoundRules, Weapon, WeaponMode};
@@ -492,6 +493,121 @@ fn network_control_gaps_preserve_shared_buttons_only_within_the_backup_window() 
         let frame = host.advance()?;
         assert_eq!(frame.tick, resume);
         assert!(frame.inputs.iter().all(|input| input.inputs.shoot));
+    }
+    Ok(())
+}
+
+#[test]
+fn contiguous_remote_changes_replay_the_prediction_only_after_the_batch() -> Result<()> {
+    let mut host = room(MatchConfig {
+        networked: true,
+        ..Default::default()
+    })?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut individual = Predictor::new(host.snapshot())?;
+    let mut batch = Predictor::new(host.snapshot())?;
+    let mut recording = Replay::new(host.snapshot());
+    for action in [
+        controls(24, 0),
+        InputFrame {
+            tick: 25,
+            player: 0,
+            inputs: FrameInputs::default(),
+        },
+    ] {
+        host.submit(action.clone())?;
+        individual.predict(action.clone())?;
+        batch.predict(action)?;
+    }
+    let target = host.tick() + 36;
+    individual.advance_to(target)?;
+    batch.advance_to(target)?;
+    let mut frames = Vec::new();
+    let mut expected = Vec::new();
+    for tick in 2..=9 {
+        host.submit(InputFrame {
+            player: 1,
+            tick,
+            inputs: FrameInputs {
+                right: tick % 2 == 0,
+                ..Default::default()
+            },
+        })?;
+        let frame = host.advance()?;
+        individual.receive(frame.clone())?;
+        expected.push((frame.tick, frame.hash));
+        frames.push(frame);
+    }
+    let mut seen = Vec::new();
+    batch.receive_batch_with(frames, |state, frame| {
+        assert_eq!(frame.tick, state.tick);
+        seen.push((state.tick, state.hash));
+    })?;
+    assert_eq!(seen, expected);
+    assert_eq!(individual.rollbacks(), 8);
+    assert_eq!(batch.rollbacks(), 1);
+    assert_eq!(batch.tick(), target);
+    assert_eq!(batch.snapshot(), individual.snapshot());
+    assert_eq!(batch.confirmed_snapshot(), &host.snapshot());
+    let projected = batch.snapshot();
+    while host.tick() < target {
+        batch.receive(host.advance()?)?;
+    }
+    assert_eq!(batch.rollbacks(), 1);
+    assert_eq!(projected, host.snapshot());
+    recording.record_confirmed(&batch)?;
+    assert_eq!(recording.verify()?, projected);
+    Ok(())
+}
+
+#[test]
+fn invalid_batch_tails_preserve_the_verified_prefix_and_pending_input() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let initial = host.snapshot();
+    host.schedule(2, Command::Pause(true))?;
+    host.schedule(3, Command::Pause(false))?;
+    let frames = (2..=5)
+        .map(|_| host.advance())
+        .collect::<Result<Vec<_>>>()?;
+    for corrupt_hash in [false, true] {
+        let mut peer = Predictor::new(initial.clone())?;
+        let mut expected = Predictor::new(initial.clone())?;
+        for predictor in [&mut peer, &mut expected] {
+            predictor.predict(controls(8, 0))?;
+            predictor.advance_to(12)?;
+        }
+        expected.receive(frames[0].clone())?;
+        expected.receive(frames[1].clone())?;
+        let mut broken = frames[2].clone();
+        if corrupt_hash {
+            broken.hash[0] ^= 1;
+        } else {
+            broken.inputs[0].player = MAX_PLAYERS;
+        }
+        let mut incoming = [
+            frames[1].clone(),
+            frames[0].clone(),
+            frames[1].clone(),
+            broken,
+            frames[3].clone(),
+        ]
+        .into_iter();
+        let mut seen = Vec::new();
+        assert!(peer
+            .receive_batch_with(&mut incoming, |state, _| seen.push(state.tick))
+            .is_err());
+        assert_eq!(seen, [2, 3]);
+        assert_eq!(incoming.next().as_ref(), Some(&frames[3]));
+        assert_eq!(peer.rollbacks(), 1);
+        assert_eq!(peer.snapshot(), expected.snapshot());
+        assert_eq!(peer.confirmed_snapshot(), expected.confirmed_snapshot());
+        peer.receive_batch_with(frames[2..].iter().cloned(), |s, _| seen.push(s.tick))?;
+        assert_eq!(seen, [2, 3, 4, 5]);
+        assert_eq!(peer.confirmed_snapshot(), &host.snapshot());
+        assert_eq!(peer.rollbacks(), 1);
     }
     Ok(())
 }

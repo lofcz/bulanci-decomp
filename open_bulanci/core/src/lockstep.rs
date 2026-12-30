@@ -1525,28 +1525,64 @@ impl Predictor {
     pub fn receive_with(
         &mut self,
         frame: AuthoritativeFrame,
+        on_confirmed: impl FnMut(&Snapshot, &AuthoritativeFrame),
+    ) -> Result<()> {
+        self.receive_batch_with([frame], on_confirmed)
+    }
+
+    pub fn receive_batch_with(
+        &mut self,
+        frames: impl IntoIterator<Item = AuthoritativeFrame>,
         mut on_confirmed: impl FnMut(&Snapshot, &AuthoritativeFrame),
     ) -> Result<()> {
-        frame.validate(self.config().capacity)?;
-        if frame.tick <= self.confirmed_tick() {
-            if let Some(previous) = self.history.iter().rev().find(|f| f.tick == frame.tick) {
-                ensure!(*previous == frame, "conflicting confirmed frame");
+        self.confirm_frames(
+            self.tick(),
+            false,
+            &mut frames.into_iter(),
+            &mut on_confirmed,
+        )
+    }
+
+    fn next_confirmation(
+        &mut self,
+        frames: &mut dyn Iterator<Item = AuthoritativeFrame>,
+    ) -> Result<Option<AuthoritativeFrame>> {
+        let through = self.confirmed_tick();
+        let ended = self.confirmed.snapshot.phase == Phase::Ended;
+        if !ended && !self.buffered.is_empty() {
+            if let Some(frame) = through
+                .checked_add(1)
+                .and_then(|t| self.buffered.remove(&t))
+            {
+                return Ok(Some(frame));
             }
-            return Ok(());
         }
-        if self.confirmed.snapshot.phase == Phase::Ended {
-            return Ok(());
+        for frame in frames {
+            frame.validate(self.config().capacity)?;
+            if frame.tick <= through {
+                if let Some(previous) = self.history.iter().rev().find(|f| f.tick == frame.tick) {
+                    ensure!(*previous == frame, "conflicting confirmed frame");
+                }
+                continue;
+            }
+            if ended {
+                continue;
+            }
+            let ahead = frame.tick - through;
+            if ahead == 1 {
+                return Ok(Some(frame));
+            }
+            ensure!(
+                ahead <= HISTORY_TICKS as u64,
+                "frame beyond history, snapshot required"
+            );
+            if let Some(previous) = self.buffered.get(&frame.tick) {
+                ensure!(*previous == frame, "conflicting pending frame");
+            } else {
+                self.buffered.insert(frame.tick, frame);
+            }
         }
-        ensure!(
-            frame.tick - self.confirmed_tick() <= HISTORY_TICKS as u64,
-            "frame beyond history, snapshot required"
-        );
-        if let Some(previous) = self.buffered.get(&frame.tick) {
-            ensure!(*previous == frame, "conflicting pending frame");
-            return Ok(());
-        }
-        self.buffered.insert(frame.tick, frame);
-        self.confirm_frames(self.tick(), false, &mut on_confirmed)
+        Ok(None)
     }
 
     fn release_player(&mut self, id: u8) {
@@ -1560,19 +1596,20 @@ impl Predictor {
         &mut self,
         target: u64,
         mut diverged: bool,
+        frames: &mut dyn Iterator<Item = AuthoritativeFrame>,
         on_confirmed: &mut dyn FnMut(&Snapshot, &AuthoritativeFrame),
     ) -> Result<()> {
-        while self.confirmed.snapshot.phase != Phase::Ended {
-            let Some(tick) = self.confirmed_tick().checked_add(1) else {
-                break;
-            };
-            let Some(frame) = self.buffered.remove(&tick) else {
-                break;
+        let result = loop {
+            let frame = match self.next_confirmation(frames) {
+                Ok(Some(frame)) => frame,
+                Ok(None) => break Ok(()),
+                Err(error) => break Err(error),
             };
             if let Err(error) = self.confirmed.apply(&frame) {
-                self.rewind(target)?;
-                return Err(error);
+                diverged = true;
+                break Err(error);
             }
+            let tick = frame.tick;
             self.inputs.0.remove(&tick);
             if self
                 .predicted_scores
@@ -1593,7 +1630,7 @@ impl Predictor {
             }
             on_confirmed(&self.confirmed.snapshot, &frame);
             remember(&mut self.history, frame);
-        }
+        };
         if self.confirmed.snapshot.phase == Phase::Ended {
             self.buffered.clear();
             self.inputs.0.clear();
@@ -1605,7 +1642,7 @@ impl Predictor {
         } else if self.confirmed_tick() > target {
             self.reset_prediction();
         }
-        Ok(())
+        result
     }
 
     pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
@@ -1659,6 +1696,6 @@ impl Predictor {
                 diverged |= tick < target;
             }
         }
-        self.confirm_frames(target, diverged, &mut |_, _| {})
+        self.confirm_frames(target, diverged, &mut std::iter::empty(), &mut |_, _| {})
     }
 }
