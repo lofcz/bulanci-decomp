@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+pub mod model;
+
 use crate::{WorldState, Player, Position, MapObstacle, Timer, Bullet};
 
 pub const TICK_RATE: u64 = 60;
@@ -40,7 +42,7 @@ impl Default for SimTunables {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EngineSimulation {
     pub state: WorldState,
     pub pending_spawn_points: Vec<Position>,
@@ -94,6 +96,7 @@ impl EngineSimulation {
                 team,
                 is_alive: true,
                 score: 0,
+                ..Player::default()
             });
         }
     }
@@ -167,6 +170,7 @@ impl EngineSimulation {
             velocity_x: vel_x,
             velocity_y: vel_y,
             is_active: true,
+            ..Bullet::default()
         });
     }
 
@@ -384,6 +388,7 @@ mod tests {
             left: false,
             right: true,
             shoot: false,
+            next_weapon: false,
         });
 
         // Tick simulation
@@ -411,6 +416,7 @@ mod tests {
             left: false,
             right: true,
             shoot: false,
+            next_weapon: false,
         });
 
         sim.tick(&inputs);
