@@ -11,6 +11,46 @@ fn covered_target(bot: u8) -> EngineSimulation {
 }
 
 #[test]
+fn opening_a_round_records_occupants_before_bots_can_react() {
+    let mut sim = EngineSimulation::new();
+    sim.begin_level_setup(0, 6592);
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(125, 1, 600, 100);
+    sim.finish_level_setup();
+    let seed = sim.state.rng_state;
+    sim.tick(&[]);
+    let bot = sim.player(125).unwrap();
+    assert_eq!(bot.bot.aim_zones[LEFT as usize], 1);
+    assert_eq!(bot.bot.active_zone, None);
+    assert_eq!(bot.facing_dir, RIGHT);
+    assert_eq!(sim.state.rng_state, seed);
+    sim.player_mut(0).unwrap().pos.y = 250;
+    sim.tick(&[]);
+    sim.player_mut(0).unwrap().pos.y = 100;
+    sim.tick(&[]);
+    assert_eq!(sim.player(125).unwrap().bot.active_zone, Some(LEFT));
+}
+
+#[test]
+fn respawn_faces_the_rolled_direction_after_retesting_new_aim_zones() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 205);
+    sim.add_player(125, 1, 350, 240);
+    assert!(sim.hit(125, NO_OWNER, UP));
+    sim.set_seed(6592);
+    assert!(sim.respawn(125));
+    let bot = sim.player(125).unwrap();
+    assert_eq!(bot.pos, Position::new(727, 205));
+    assert_eq!(bot.bot.active_zone, Some(LEFT));
+    assert_eq!(bot.facing_dir, UP);
+    assert_eq!(bot.bot.fire_ms, None);
+    assert_eq!(bot.bot.movement_interval_ms, 8000);
+    assert_eq!(sim.state.rng_state, 0x2760a91e);
+    sim.tick(&[]);
+    assert_eq!(sim.player(125).unwrap().facing_dir, UP);
+}
+
+#[test]
 fn opening_a_lane_is_not_another_zone_entry_for_a_stationary_training_bot() {
     let mut sim = covered_target(125);
     sim.tick(&[]);

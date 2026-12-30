@@ -249,6 +249,7 @@ impl EngineSimulation {
         if p.facing_dir != direction {
             p.facing_dir = direction;
             p.bot.fire_ms = None;
+            p.bot.target_dir = None;
             p.firing_since_ms = None;
             p.weapon_frame = 0;
         }

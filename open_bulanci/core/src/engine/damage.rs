@@ -177,14 +177,8 @@ impl EngineSimulation {
         }
         let now = self.elapsed_ms();
         let p = &mut self.state.players[index];
-        if p.facing_dir != facing || id >= 125 {
-            p.firing_since_ms = None;
-            p.weapon_frame = 0;
-        }
-        p.facing_dir = facing;
         p.respawn_ms = None;
         p.is_alive = true;
-        p.stop_walking();
         if p.is_vampire() {
             p.opacity = 0;
             p.fade_started_ms = Some(now);
@@ -193,7 +187,14 @@ impl EngineSimulation {
         if id >= 125 {
             p.weapon = weapon;
             p.ammo = Weapon::MAX_AMMO;
-            p.bot = Default::default();
+            p.firing_since_ms = None;
+            p.weapon_frame = 0;
+        }
+        if p.is_bot() {
+            self.refresh_aim_zones(index, [LEFT, RIGHT, UP, DOWN]);
+        }
+        self.face(index, facing, false);
+        if id >= 125 {
             self.arm_bot_timers(id);
         }
         self.collect_items(index);

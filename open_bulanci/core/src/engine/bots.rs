@@ -198,22 +198,31 @@ impl EngineSimulation {
         clear
     }
 
-    pub(super) fn retest_bot_targets(&mut self) {
-        for i in (0..self.state.players.len()).rev() {
-            let bot = &self.state.players[i];
-            if bot.is_bot() && bot.is_alive {
-                self.refresh_aim_zones(i);
+    pub(super) fn prime_aim_zones(&mut self) {
+        for i in 0..self.state.players.len() {
+            if self.state.players[i].is_bot() {
+                self.state.players[i].bot.aim_zones = self.aim_zones(i);
             }
         }
     }
 
-    fn refresh_aim_zones(&mut self, i: usize) {
+    pub(super) fn retest_bot_targets(&mut self) {
+        for i in (0..self.state.players.len()).rev() {
+            let bot = &self.state.players[i];
+            if bot.is_bot() {
+                self.refresh_aim_zones(i, [DOWN, UP, RIGHT, LEFT]);
+            }
+        }
+    }
+
+    pub(super) fn refresh_aim_zones(&mut self, i: usize, order: [u8; 4]) {
+        let visible = self.state.players[i].is_alive;
         let current = self.aim_zones(i);
         let previous = std::mem::replace(&mut self.state.players[i].bot.aim_zones, current);
         if current == previous {
             return;
         }
-        for dir in [DOWN, UP, RIGHT, LEFT] {
+        for dir in order {
             let old = previous[dir as usize];
             let new = current[dir as usize];
             let bot = &mut self.state.players[i].bot;
@@ -222,7 +231,7 @@ impl EngineSimulation {
                 bot.target_dir = None;
                 bot.fire_ms = None;
             }
-            if new & !old != 0 && bot.active_zone.is_none() {
+            if visible && new & !old != 0 && bot.active_zone.is_none() {
                 bot.active_zone = Some(dir);
                 self.aim_at_zone(i, dir);
             }
@@ -232,14 +241,15 @@ impl EngineSimulation {
     pub(super) fn advance_bot(&mut self, i: usize) {
         let now = self.elapsed_ms();
         let p = &self.state.players[i];
-        if !p.is_bot() || (!p.is_alive && !p.is_roaming()) {
+        if !p.is_bot() {
             return;
         }
         let id = p.id;
         let roaming = p.is_roaming();
         let visible = p.is_alive;
-        if visible {
-            self.refresh_aim_zones(i);
+        self.refresh_aim_zones(i, [DOWN, UP, RIGHT, LEFT]);
+        if !visible && !roaming {
+            return;
         }
         if roaming && now >= self.state.players[i].bot.aim_ms {
             self.state.players[i].bot.aim_ms += 2000;

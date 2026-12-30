@@ -263,6 +263,7 @@ impl EngineSimulation {
             return;
         }
         self.preparing_level = false;
+        self.prime_aim_zones();
         let mut bots: Vec<_> = self
             .state
             .players
