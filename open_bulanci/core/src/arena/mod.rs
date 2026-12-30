@@ -8,6 +8,7 @@ pub mod destruction;
 mod game;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod host;
+pub mod interactions;
 pub mod lan;
 mod live;
 pub use live::Match;
@@ -199,6 +200,8 @@ pub struct Frame {
     pub smokes: Vec<Smoke>,
     pub broken_lights: u64,
     pub destruction: destruction::State,
+    #[serde(default)]
+    pub interactions: interactions::State,
     pub events: Vec<Event>,
     pub objectives: rules::Objectives,
 }
@@ -279,6 +282,10 @@ impl Actor {
 }
 
 impl Frame {
+    pub fn level(&self)->std::sync::Arc<map::Map>{
+        content::map(self.map).clone()
+    }
+
     pub fn map(&self) -> &'static map::Map {
         map::Map::get(self.map)
     }
