@@ -99,6 +99,7 @@ impl ClientApp {
         let mods = crate::asset::mods::Mods::bootstrap(assets.clone());
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(ref m) = mods {
+            assets.drain_dirty();
             if m.initial_loaded > 0 {
                 eprintln!(
                     "[mods] running with {} active override(s)",
@@ -171,6 +172,7 @@ impl ClientApp {
             app.menu_started = true;
             register_menu_slots(&mut app.scheduler, 0);
             app.phase = AppPhase::Menu;
+            app.update_surfaces(&Input::default(), 0);
             app.perform(action)?;
         } else if options.skip_intro {
             app.enter_menu_from_intro(0);
@@ -290,6 +292,17 @@ impl ClientApp {
             for (idx, name, layer) in plan {
                 match crate::scene_runtime::load_scene(self, &name) {
                     Some(s) => {
+                        if self.menus.active() && name == crate::scene_runtime::MENU_SCENE_NAME {
+                            let (x, y) = self.mouse_logical;
+                            s.tick(
+                                self.clock.elapsed_ms,
+                                bulanci_core::scene::FrameInput {
+                                    x,
+                                    y,
+                                    ..Default::default()
+                                },
+                            );
+                        }
                         self.surfaces.replace_at(idx, Surface::scene(s, layer));
                         eprintln!("[scene] hot-reloaded surface '{name}'");
                     }
@@ -399,7 +412,11 @@ impl ClientApp {
         let blocked = self.menus.active();
         if blocked {
             self.update_browser()?;
-            let action = self.menus.update(input);
+            let volume = (self.menus.settings.music, self.menus.settings.effects);
+            let action = self.menus.update_at(input, now_ms);
+            if volume != (self.menus.settings.music, self.menus.settings.effects) {
+                self.set_volumes();
+            }
             let movie = self
                 .menus
                 .update_movie(input, self.game.retail.as_ref(), now_ms);

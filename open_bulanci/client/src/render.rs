@@ -69,6 +69,12 @@ impl ClientApp {
             _ => {
                 for surface in self.surfaces.iter() {
                     use bulanci_core::scene::NodeKind;
+                    if let Some(menu) = surface
+                        .as_scene()
+                        .filter(|_| surface.name() == crate::scene_runtime::MENU_SCENE_NAME)
+                    {
+                        menu.host().set_state("menu_cursor", !self.menus.active());
+                    }
                     let items = surface.draw_list();
                     let background = items.iter().position(|item| matches!(
                         item.kind,
