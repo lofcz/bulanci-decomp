@@ -1,3 +1,7 @@
+mod scope;
+#[cfg(test)]
+mod tests;
+
 use super::world::Camera;
 use crate::gfx::{HEIGHT as SCREEN_HEIGHT, WIDTH};
 use crate::input::Input;
@@ -18,6 +22,7 @@ pub(super) struct Controls {
     pub camera: Camera,
     pub reticle: [f32; 2],
     pub scoped: bool,
+    sight: scope::Scope,
     zoom: f32,
     life: Option<(u8, u8, u32)>,
     command: Command,
@@ -83,6 +88,7 @@ impl Controls {
             },
             reticle: [400., 300.],
             scoped: false,
+            sight: scope::Scope::default(),
             zoom,
             life: None,
             command: Command::default(),
@@ -109,6 +115,12 @@ impl Controls {
         if self.scoped {
             let sniper = select(actor, &self.command) == Weapon::Sniper;
             zoom = (zoom * if sniper { 2.35 } else { 1.45 }).min(4.5);
+            if sniper && self.pointing {
+                let zoom = self.camera.zoom + (zoom - self.camera.zoom) * blend;
+                self.sight
+                    .pan(frame, &mut self.camera, origin, zoom, self.reticle, dt);
+                return;
+            }
             let dir = self.command.aim - origin;
             let (x, y) = (dir.x as f32, dir.y as f32);
             let dist = x.hypot(y).max(1.);
@@ -116,6 +128,7 @@ impl Controls {
             center[0] += x / dist * offset;
             center[1] += y / dist * offset;
         }
+        self.sight.reset();
         self.camera.zoom += (zoom - self.camera.zoom) * blend;
         for (value, target) in self.camera.center.iter_mut().zip(center) {
             *value += (target - *value) * blend;
@@ -179,6 +192,7 @@ impl Controls {
         cmd.dash |= pressed(Space) || pressed(ShiftLeft) || pressed(ShiftRight) || touch.dash;
         cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft) || touch.fire;
         cmd.interact |= held(KeyE) || touch.interact;
+        cmd.drop_bomb |= pressed(KeyG) && frame.objectives.bomb.carrier == Some(actor.id);
         if input.right_pressed_at.is_some() || touch.scope {
             self.scoped = !self.scoped;
         }
@@ -194,8 +208,11 @@ impl Controls {
                 cmd.weapon = Some(weapon);
             }
         }
-        self.pointing |=
-            input.pointer_moved || input.left_pressed || input.right_pressed_at.is_some();
+        self.pointing = input.inside
+            && (self.pointing
+                || input.pointer_moved
+                || input.left_pressed
+                || input.right_pressed_at.is_some());
         let eye = aim_at(actor);
         let weapon = select(actor, cmd);
         if let Some((x, y)) = touch.aim {
@@ -221,6 +238,22 @@ impl Controls {
             };
             self.reticle = self.camera.project(cmd.aim);
         }
+    }
+
+    pub fn target(&self, frame: &Frame, actor: &Actor) -> Point {
+        if self.pointing {
+            aim(frame, actor, self.camera, self.reticle, actor.weapon)
+        } else {
+            self.command.aim
+        }
+    }
+
+    pub fn magnification(&self) -> f32 {
+        self.camera.zoom / self.zoom
+    }
+
+    pub fn drop_bomb(&mut self) {
+        self.command.drop_bomb = true;
     }
 
     pub fn watch(&mut self, vote: VoteCommand) {

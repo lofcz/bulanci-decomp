@@ -1,3 +1,4 @@
+mod optics;
 mod pause;
 #[cfg(test)]
 mod tests;
@@ -357,6 +358,9 @@ impl Feed {
                 }
                 self.controls
                     .sample(frame, player, input, self.hud.modal(), vote);
+                if self.hud.dropped() {
+                    self.controls.drop_bomb();
+                }
             }
         } else {
             return back;
@@ -397,6 +401,9 @@ impl Feed {
         self.effects.overlay(canvas, frame, camera, seat);
         if let Some(id) = self.local.filter(|_| seat.is_some()) {
             if self.alive && !self.hud.modal() {
+                if let Some(actor) = frame.player(id) {
+                    optics::sight(canvas, font, &self.controls, frame, actor);
+                }
                 crosshair(canvas, &self.controls);
             }
             self.hud.draw(canvas, font, frame, id, camera);

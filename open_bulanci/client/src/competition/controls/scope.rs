@@ -1,0 +1,62 @@
+use super::*;
+
+const PAN_SPEED: f32 = 920.;
+const EDGE: f32 = 86.;
+
+#[derive(Default)]
+pub(super) struct Scope {
+    eye: Option<Point>,
+}
+
+fn edge_speed(cursor: f32, span: f32) -> f32 {
+    let dir = cursor - span * 0.5;
+    let deep = ((dir.abs() + EDGE - span * 0.5) / EDGE).clamp(0., 1.);
+    dir.signum() * deep * deep
+}
+
+impl Scope {
+    pub fn reset(&mut self) {
+        self.eye = None;
+    }
+
+    pub fn pan(
+        &mut self,
+        frame: &Frame,
+        camera: &mut Camera,
+        eye: Point,
+        zoom: f32,
+        cursor: [f32; 2],
+        dt: Duration,
+    ) {
+        let previous = self.eye.replace(eye).unwrap_or(eye);
+        let width = WIDTH as f32;
+        let height = SCREEN_HEIGHT as f32;
+        let old = camera.unproject(cursor, previous.z as f32);
+        camera.zoom = zoom;
+        camera.center[2] = eye.z as f32;
+        let drift = [edge_speed(cursor[0], width), edge_speed(cursor[1], height)];
+        let dt = dt.as_secs_f32();
+        let pan = PAN_SPEED * dt / drift[0].hypot(drift[1]).max(1.);
+        let at = camera.unproject(cursor, eye.z as f32);
+        let mut dx = old[0] - previous.x as f32 + drift[0] * pan;
+        let mut dy = old[1] - previous.y as f32 + drift[1] * pan;
+        let scale = (dx.hypot(dy) / SNIPER_RANGE as f32).max(1.);
+        dx /= scale;
+        dy /= scale;
+        camera.center[0] += eye.x as f32 + dx - at[0];
+        camera.center[1] += eye.y as f32 + dy - at[1];
+
+        let map = frame.map();
+        let lower = camera.unproject([0., 0.], 0.);
+        let upper = camera.unproject([width, height], 0.);
+        for (i, bound) in [map.width, map.height].into_iter().enumerate() {
+            let slack = bound as f32 - (upper[i] - lower[i]);
+            let start = if slack >= 0. {
+                lower[i].clamp(0., slack)
+            } else {
+                slack * 0.5
+            };
+            camera.center[i] += start - lower[i];
+        }
+    }
+}
