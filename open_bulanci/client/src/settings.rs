@@ -128,13 +128,7 @@ pub fn load_with_levels(store: &dyn SettingsStore, levels: &[LevelDescriptor]) -
         }
         if let Some(board) = settings.records.remove(&key.to_string()) {
             let rows = settings.records.entry(guid.clone()).or_default();
-            if rows.is_empty() {
-                *rows = board;
-            } else {
-                rows.extend(board);
-                ScoreRow::rank(rows, ScoreRow::difference);
-                rows.truncate(6);
-            }
+            ScoreRow::merge_level_records(rows, board);
         }
     }
     settings

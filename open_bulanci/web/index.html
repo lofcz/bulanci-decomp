@@ -291,7 +291,7 @@ typing.onfocus = () => {
     typing.setSelectionRange(1,1)
 }
 typing.onblur = () => { editSession++ }
-const editKeys = new Set(['Backspace','Delete','ArrowLeft','ArrowRight','Home','End','Insert','Tab','Enter','Escape','F1'])
+const editKeys = new Set(['Backspace','Delete','ArrowLeft','ArrowRight','Home','End','Insert','Tab','Enter','Escape','F1','F2'])
 typing.onkeydown = event => {
     if (!editing() || event.isComposing || event.altKey) return
     let key = event.key
@@ -301,7 +301,7 @@ typing.onkeydown = event => {
     else if (!editKeys.has(key)) return
     else if (key === 'Tab' && event.shiftKey) key = 'ShiftTab'
     event.preventDefault()
-    if (!event.repeat || !['Tab','ShiftTab','Enter','ControlEnter','Escape','F1'].includes(key)) {
+    if (!event.repeat || !['Tab','ShiftTab','Enter','ControlEnter','Escape','F1','F2'].includes(key)) {
         runtime.ob_text_edit(key, '')
     }
 }

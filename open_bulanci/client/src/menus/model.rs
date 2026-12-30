@@ -364,12 +364,7 @@ impl Settings {
     pub(super) fn record(&mut self, level_guid: &str, player: &ScoreRow) -> Option<usize> {
         let board = self.records.entry(level_guid.to_owned()).or_default();
         if board.is_empty() {
-            board.extend(
-                ["Žezlík", "Kapslík", "Čmelík", "Uhlík", "Terčík", "Cvalík"]
-                    .into_iter()
-                    .zip([30, 25, 20, 15, 10, 5])
-                    .map(|(name, kills)| ScoreRow::record(name.into(), kills, 10)),
-            );
+            board.extend(ScoreRow::initial_records());
         }
         let mut position = board.len();
         board.push(player.clone());
@@ -426,6 +421,32 @@ pub struct ScoreRow {
 }
 
 impl ScoreRow {
+    fn initial_records() -> impl Iterator<Item = Self> {
+        ["Žezlík", "Kapslík", "Čmelík", "Uhlík", "Terčík", "Cvalík"]
+            .into_iter()
+            .zip([30, 25, 20, 15, 10, 5])
+            .map(|(name, kills)| Self::record(name.into(), kills, 10))
+    }
+
+    pub(crate) fn merge_level_records(board: &mut Vec<Self>, mut previous: Vec<Self>) {
+        if board.is_empty() {
+            *board = previous;
+            return;
+        }
+        for starter in Self::initial_records() {
+            if board.iter().any(|row| row.matches_record(&starter)) {
+                if let Some(index) = previous.iter().position(|row| row.matches_record(&starter)) {
+                    previous.remove(index);
+                }
+            }
+        }
+        if !previous.is_empty() {
+            board.extend(previous);
+            Self::rank(board, Self::difference);
+            board.truncate(6);
+        }
+    }
+
     pub(crate) fn record(name: String, kills: i32, deaths: i32) -> Self {
         Self {
             name,

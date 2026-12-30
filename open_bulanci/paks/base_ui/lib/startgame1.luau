@@ -160,12 +160,26 @@ function M.attach(opts)
     end
   end
 
-  local function continue_setup()
+  local function setup_route()
     local role = joining and "join" or "create"
     local network = internet and "internet" or "lan"
+    return "setup/" .. role .. "/" .. total_players .. "/" .. local_players .. "/" .. network
+  end
+
+  local saved_route = setup_route()
+  local function save()
+    local route = setup_route()
+    if route ~= saved_route then
+      b.save_setup(route)
+      saved_route = route
+    end
+  end
+
+  local function continue_setup()
     b.audio.play("menu/sfx/sfx_radio_click")
     reset()
-    opts.open("setup/" .. role .. "/" .. total_players .. "/" .. local_players .. "/" .. network)
+    saved_route = setup_route()
+    opts.open(saved_route)
   end
 
   for index, row in ipairs(rows) do
@@ -237,7 +251,7 @@ function M.attach(opts)
     b.set_tint(next_caption, continue_focused and C_PRIMARY or C_UNFOCUSED)
   end)
 
-  return { reset = reset }
+  return { reset = reset, save = save }
 end
 
 return M

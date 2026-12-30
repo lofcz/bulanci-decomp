@@ -45,6 +45,7 @@ pub fn ob_text_edit(action: &str, text: &str) {
         "Enter" => Edit::Press(KeyCode::Enter),
         "ControlEnter" => Edit::ControlEnter,
         "F1" => Edit::Press(KeyCode::F1),
+        "F2" => Edit::Press(KeyCode::F2),
         "Escape" => Edit::Press(KeyCode::Escape),
         _ => return,
     };

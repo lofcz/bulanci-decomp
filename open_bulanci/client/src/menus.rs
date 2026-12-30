@@ -686,7 +686,7 @@ impl Menus {
         }
         self.parent_focus.push(self.focus);
         self.pages.push(page);
-        if page == Page::Help && self.focus == Some(Target::Chat) {
+        if matches!(page, Page::Help | Page::Settings) && self.focus == Some(Target::Chat) {
             self.focus = None;
         }
         self.reset_focus();
@@ -731,7 +731,8 @@ impl Menus {
     }
 
     fn pop(&mut self) {
-        if self.pages.pop() == Some(Page::Scores) {
+        let closed = self.pages.pop();
+        if closed == Some(Page::Scores) {
             self.portraits.finish_scores();
             self.rematch = None;
         }
@@ -740,6 +741,15 @@ impl Menus {
         }
         self.reset_focus();
         self.focus = self.parent_focus.pop().flatten();
+        if matches!(closed, Some(Page::Help | Page::Settings)) {
+            if let Some(target @ Target::Field(field)) = self.focus {
+                if self.enabled(target) && self.field(field).is_char_boundary(self.entry.cursor) {
+                    self.editing = Some(field);
+                } else {
+                    self.focus = None;
+                }
+            }
+        }
     }
 
     fn back(&mut self) -> Option<MenuAction> {
@@ -756,15 +766,6 @@ impl Menus {
             self.cancel_dialog();
         }
         self.pop();
-        if page == Page::Help {
-            if let Some(target @ Target::Field(field)) = self.focus {
-                if self.enabled(target) && self.field(field).is_char_boundary(self.entry.cursor) {
-                    self.editing = Some(field);
-                } else {
-                    self.focus = None;
-                }
-            }
-        }
         if let Page::InvalidName(slot) = page {
             self.focus_field(Field::Name(slot), self.last_tick.unwrap_or(0));
         }
@@ -1275,10 +1276,14 @@ impl Menus {
                 .find(|c| c.contains(self.cursor))
                 .map(|c| (page, c.target));
         }
-        if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) && !(page == Page::Pause && ctrl)
-        {
-            self.push(Page::Help);
-            return None;
+        if matches!(page, Page::Lobby(_) | Page::Pause) && !(page == Page::Pause && ctrl) {
+            if key(F1) {
+                self.push(Page::Help);
+                return None;
+            }
+            if key(F2) && !ctrl && !input.down(AltLeft) && !input.down(AltRight) {
+                return self.activate(Target::Options);
+            }
         }
         if let Some(origin) = self.chat_origin(page) {
             let over_chat = self.chat.hit(input, origin);

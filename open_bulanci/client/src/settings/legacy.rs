@@ -245,7 +245,7 @@ fn read_bindings(
     settings.music = (50 - balance) as u8;
     settings.effects = (50 + balance) as u8;
     let _pass_through = reader.dword()?;
-    settings.history_page = reader.dword()? as usize;
+    settings.history_page = (reader.dword()? as i32).max(0) as usize;
     let selected = text(&mut reader, false)?;
     if let Some(level) = levels
         .iter()

@@ -111,6 +111,34 @@ fn replacing_an_eap_preserves_its_selection_and_records_by_guid() -> Result<()> 
 }
 
 #[test]
+fn merging_numeric_and_guid_tables_keeps_one_starter_set_and_repeated_runs() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    let levels = LevelRuntime::catalog(1)?;
+    let mut menu = crate::menus::Menus::new(Settings::default(), levels.clone());
+    let level = menu.settings.installed_level(&levels).unwrap();
+    let run = ScoreRow::record("Emil".into(), 18, 10);
+    menu.score(vec![run.clone()]);
+    let earlier = menu.settings.records.remove(&level.guid).unwrap();
+    menu.score(vec![run]);
+    menu.settings.records.insert(level.key.to_string(), earlier);
+    save(&store, &menu.settings);
+    let restored = load_with_levels(&store, &levels);
+    save(&store, &restored);
+    for settings in [restored, load_with_levels(&dir.session(), &levels)] {
+        assert_eq!(settings.records.len(), 1);
+        assert_eq!(
+            settings.records[&level.guid]
+                .iter()
+                .map(|row| row.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Žezlík", "Kapslík", "Čmelík", "Emil", "Emil", "Uhlík"]
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Result<()> {
     let dir = Sandbox::open();
     let store = dir.session();
@@ -127,9 +155,12 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
         data.extend(b"P\xf8\xedli\x9a");
     }
     data.extend([1, 0, 1, 1, 2, 0]);
-    for value in [19i32, 150, 32, -14, 0x13579bdf, 2, 36] {
+    for value in [19i32, 150, 32, -14, 0x13579bdf] {
         data.extend(value.to_le_bytes());
     }
+    let history_offset = data.len();
+    data.extend(2i32.to_le_bytes());
+    data.extend(36u32.to_le_bytes());
     data.extend(guid.as_bytes());
     let wide = |bytes: &mut Vec<u8>, s: &str| {
         bytes.extend((s.encode_utf16().count() as u32).to_le_bytes());
@@ -163,6 +194,10 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
         ("Žluťoučký 🦜", 9, 2, 7)
     );
     assert!(legacy::read(&data[..data.len() - 1], &[]).is_err());
+    data[history_offset..history_offset + 4].copy_from_slice(&(-1i32).to_le_bytes());
+    let mut menu = crate::menus::Menus::new(legacy::read(&data, &[])?, vec![level.clone()]);
+    assert!(menu.open("history"));
+    assert_eq!(menu.settings.history_page, 0);
     save(&store, &settings);
     let replacement = LevelDescriptor {
         key: 7654322,

@@ -66,6 +66,7 @@ pub enum HostCommand {
     /// `bulanci.scene.pop()` — pop the top overlay surface, revealing the one
     /// beneath. A no-op for the client when only the base surface remains.
     PopScene,
+    SaveSetup(String),
 }
 
 /// Per-frame atlas metadata the client hands to Luau so cursor/dial
@@ -1142,6 +1143,11 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
     b.set("lobby_settings", lua.create_function(move |_, ()| {
         let lobby = s.borrow().services.lobby;
         Ok((lobby.join, lobby.total, lobby.local, lobby.internet))
+    })?)?;
+    let s = shared!();
+    b.set("save_setup", lua.create_function(move |_, route: String| {
+        s.borrow_mut().commands.push(HostCommand::SaveSetup(route));
+        Ok(())
     })?)?;
     let s = shared!();
     b.set("dt", lua.create_function(move |_, ()| Ok(s.borrow().dt_ms as i64))?)?;

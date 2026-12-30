@@ -34,6 +34,8 @@ function M.click(idx)
     if idx == 1 then return end
     b.state.set("reading_history", false)
     b.scene.pop()
+  elseif idx ~= 0 and M.current_sub == "sg1" then
+    M.sg1.save()
   end
   if idx == 1 then
     b.audio.play(CLICK_SFX[idx])

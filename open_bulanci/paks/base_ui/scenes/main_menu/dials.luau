@@ -71,4 +71,9 @@ end)
 b.on_key("s", function() menu.click(0) end)
 b.on_key("h", function() menu.click(1) end)
 b.on_key("k", function() menu.click(2) end)
-b.on_key("x", function() menu.click(2) end)
+b.on_key("x", function()
+  if b.key_down("altleft") or b.key_down("altright") then
+    menu.sg1.save()
+    b.app.exit()
+  end
+end)

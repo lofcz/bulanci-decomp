@@ -168,6 +168,50 @@ fn menu_dials_begin_on_the_first_frame_and_wait_for_each_track_to_finish() {
 }
 
 #[test]
+fn leaving_start_commits_the_current_radios_and_only_alt_x_quits() {
+    let scene = scene();
+    let mut now = 0;
+    let mut press = |key: &str, modifier: Option<&str>| {
+        now += 16;
+        scene
+            .host()
+            .tick(
+                now,
+                FrameInput {
+                    keys_pressed: vec![key.to_owned()],
+                    keys_down: modifier.into_iter().map(str::to_owned).collect(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        scene.host().drain_commands()
+    };
+    for key in ["down", "space", "x"] {
+        assert!(press(key, None).is_empty());
+    }
+    assert!(scene.host().is_state("sg1"));
+    assert_eq!(
+        press("h", None),
+        [
+            HostCommand::SaveSetup("setup/join/3/3/lan".into()),
+            HostCommand::PushScene("history".into()),
+        ]
+    );
+    scene.host().set_state("reading_history", true);
+    assert_eq!(press("s", None), [HostCommand::PopScene]);
+    assert!(press("up", None).is_empty());
+    assert!(press("space", None).is_empty());
+    assert_eq!(
+        press("x", Some("altleft")),
+        [
+            HostCommand::SaveSetup("setup/create/3/3/lan".into()),
+            HostCommand::Exit,
+        ]
+    );
+    assert!(scene.host().is_state("sg1"));
+}
+
+#[test]
 fn first_screen_keyboard_routes_and_exit_confirmation() {
     let scene = scene();
     let mut now = 0;
@@ -667,6 +711,45 @@ fn closing_help_resumes_the_player_name_at_its_caret() {
     click(&mut menu, 400, 460);
     press(&mut menu, Backspace);
     assert_eq!(menu.entries[0].name, "Bulíčk");
+}
+
+#[test]
+fn sound_shortcut_in_help_preserves_name_edits_and_remote_pause_ownership() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 270, 191);
+    press(&mut menu, ArrowLeft);
+    crate::input::keyboard::ob_text_edit("F2", "");
+    menu.update(&Input::default());
+    assert_eq!(menu.page(), Some(Page::Settings));
+    assert_eq!(menu.text_input_mode(), None);
+    press(&mut menu, Minus);
+    assert!(matches!(
+        press(&mut menu, Enter),
+        Some(MenuAction::ApplySettings)
+    ));
+    assert_eq!(menu.settings.music, 51);
+    type_text(&mut menu, "če");
+    assert_eq!(menu.entries[0].name, "Bulíček");
+    press(&mut menu, F2);
+    press(&mut menu, Minus);
+    press(&mut menu, Escape);
+    assert_eq!(menu.settings.music, 51);
+    press(&mut menu, Backspace);
+    assert_eq!(menu.entries[0].name, "Bulíčk");
+    menu.close();
+    menu.sync_network_pause(1, &[1]);
+    assert!(matches!(
+        press(&mut menu, F2),
+        Some(MenuAction::NetworkPause(true))
+    ));
+    assert_eq!(menu.page(), Some(Page::Settings));
+    assert!(matches!(
+        press(&mut menu, Escape),
+        Some(MenuAction::NetworkPause(false))
+    ));
+    assert_eq!(menu.page(), Some(Page::Pause));
 }
 
 #[test]

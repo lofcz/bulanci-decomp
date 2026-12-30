@@ -301,6 +301,55 @@ fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
     client.key(KeyCode::Enter)?;
     let lobby = client.app.menus.lobby().unwrap();
     assert_eq!((lobby.total, lobby.local), (1, 1));
+    reopen(&mut client)?;
+    client.click(288, 214)?;
+    client.click(288, 332)?;
+    client.key(KeyCode::KeyK)?;
+    reopen(&mut client)?;
+    let pair = client.capture("setup-reopened-after-exit-tab")?;
+    assert!(options(&pair) != options(&training));
+    assert_eq!(client.app.menus.settings.lobby.local, 2);
+    client.click(288, 198)?;
+    client.click(68, 151)?;
+    assert!(client.app.menus.showing_history());
+    reopen(&mut client)?;
+    let after_history = client.capture("setup-reopened-after-history")?;
+    assert!(options(&after_history) == options(&training));
+    client.key(KeyCode::Enter)?;
+    let lobby = client.app.menus.lobby().unwrap();
+    assert_eq!((lobby.total, lobby.local), (1, 1));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn help_sound_shortcut_and_lobby_button_show_the_same_balance() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.app.menus.settings.music = 50;
+    client.app.menus.settings.effects = 50;
+    client.app.menus.open("setup/create/1/1/lan");
+    client.input.mouse = (170., 555.);
+    client.frame(16)?;
+    client.key(KeyCode::F1)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Help));
+    client.key(KeyCode::Escape)?;
+    client.key(KeyCode::F2)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Settings));
+    client.key(KeyCode::Minus)?;
+    client.key(KeyCode::Tab)?;
+    assert_eq!(client.app.menus.settings.effects, 49);
+    let balance = |frame: &RgbaImage| frame.view(375, 277, 245, 15).to_image();
+    let keyboard = balance(&client.capture("lobby-f2-balance")?);
+    client.key(KeyCode::Enter)?;
+    client.click(666, 271)?;
+    let button = balance(&client.capture("lobby-button-balance")?);
+    assert_eq!(button, keyboard);
+    client.key(KeyCode::Minus)?;
+    client.key(KeyCode::Minus)?;
+    client.key(KeyCode::Minus)?;
+    client.key(KeyCode::Tab)?;
+    assert_eq!(client.app.menus.settings.effects, 46);
+    assert!(balance(&client.capture("lobby-adjusted-balance")?) != keyboard);
     Ok(())
 }
 
@@ -1102,6 +1151,38 @@ fn quit_keeps_the_cursor_and_credits_live_until_the_sound_ends() -> Result<()> {
     assert_eq!(credits(&end), [0xbdd7, 0x8430]);
     assert_eq!(rgb565(&end, 355, 555), crosshair);
     assert_eq!(client.app.exit_at_ms, Some(client.app.clock.elapsed_ms));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn alt_x_keeps_the_history_movie_running_until_the_quit_sound_ends() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.key(KeyCode::KeyH)?;
+    client.key(KeyCode::ArrowRight)?;
+    let picture = |client: &mut Client, name| -> Result<_> {
+        Ok(client.capture(name)?.view(581, 126, 166, 153).to_image())
+    };
+    client.input.mouse = (170., 555.);
+    client.frame(120)?;
+    let poster = picture(&mut client, "quit-movie-poster")?;
+    client.right_click(635, 165)?;
+    client.frame(2000)?;
+    client.key(KeyCode::KeyX)?;
+    assert!(client.app.exit_at_ms.is_none());
+    assert!(client.app.menus.showing_history());
+    client.input.key(KeyCode::AltLeft, true);
+    client.key(KeyCode::KeyX)?;
+    let exit = client
+        .app
+        .exit_at_ms
+        .expect("Alt+X requests a delayed exit");
+    let start = picture(&mut client, "quit-movie-start")?;
+    assert!(start != poster);
+    client.frame(exit - client.app.clock.elapsed_ms)?;
+    let end = picture(&mut client, "quit-movie-end")?;
+    assert!(client.app.menus.movie_playing());
+    assert!(end != start && end != poster);
     Ok(())
 }
 

@@ -332,6 +332,41 @@ fn long_score_names_clip_full_glyph_runs_to_their_podium_and_record_cells() -> R
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn migrated_training_board_renders_like_three_consecutive_runs() -> Result<()> {
+    use crate::menus::{ScoreRow, Settings};
+    use crate::settings;
+
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    let level = client.app.menus.levels[0].clone();
+    let first = ScoreRow::record("Emil".into(), 18, 10);
+    let second = ScoreRow::record("Jiří".into(), 17, 10);
+    let third = ScoreRow::record("Jana".into(), 16, 10);
+    let mut split = Settings::default();
+    split.select_level(&level);
+    split.record(&level.key.to_string(), &first);
+    split.record(&level.guid, &second);
+    settings::save(&*client.app.preferences, &split);
+    let restored = settings::load_with_levels(&*client.app.preferences, &client.app.menus.levels);
+    let mut sequential = Settings::default();
+    sequential.select_level(&level);
+    sequential.record(&level.guid, &first);
+    sequential.record(&level.guid, &second);
+    let mut render = |settings, name| -> Result<_> {
+        client.app.menus.settings = settings;
+        client.app.menus.score(vec![third.clone()]);
+        assert_eq!(client.app.menus.record_index, Some(5));
+        client.frame(20)?;
+        Ok(client.capture(name)?.view(330, 190, 350, 184).to_image())
+    };
+    let expected = render(sequential, "records-sequential")?;
+    let actual = render(restored, "records-migrated")?;
+    assert!(expected == actual);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn training_highlights_the_first_matching_entry_when_identical_scores_survive() -> Result<()> {
     let mut client = Client::new(true)?;
     client.frame(0)?;

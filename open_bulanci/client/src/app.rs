@@ -1,7 +1,7 @@
 use crate::gameplay::Game;
 use crate::gfx::Texture;
 use crate::input::Input;
-use crate::menus::Menus;
+use crate::menus::{Menus, MovieEvent};
 use crate::options::Options;
 use crate::settings::{self, SettingsStore};
 use anyhow::{Context, Result};
@@ -404,7 +404,12 @@ impl ClientApp {
         if self.exit_at_ms.is_some() {
             self.mouse_left_down = false;
             if self.phase == AppPhase::Menu {
-                self.update_surfaces(&Input::default(), now_ms);
+                let idle = Input::default();
+                if self.menus.movie_playing() {
+                    let movie = self.poll_history_movie(&idle, now_ms);
+                    self.apply_movie_event(movie, now_ms);
+                }
+                self.update_surfaces(&idle, now_ms);
             }
         } else if let Err(e) = self.update_mode(input, now_ms, delta) {
             if self.direct {
@@ -428,6 +433,33 @@ impl ClientApp {
         Ok(())
     }
 
+    fn poll_history_movie(&mut self, input: &Input, now_ms: u64) -> Option<MovieEvent> {
+        self.menus.update_movie(
+            input,
+            self.game.retail.as_ref(),
+            now_ms,
+            self.audio.as_ref().and_then(AudioManager::movie_position),
+        )
+    }
+
+    fn apply_movie_event(&mut self, movie: Option<MovieEvent>, now_ms: u64) {
+        let (Some(event), Some(audio)) = (movie, &self.audio) else {
+            return;
+        };
+        let target = match event {
+            MovieEvent::Play(track) => {
+                audio.play_movie(&track.samples, track.rate, track.channels);
+                70
+            }
+            MovieEvent::Stop => {
+                audio.stop_movie();
+                100
+            }
+        };
+        audio.start_bg_fade(AudioFade::linear_percent(target, 1));
+        self.scheduler.unpause(SLOT_AUDIO_FADE, now_ms);
+    }
+
     fn update_mode(&mut self, input: &Input, now_ms: u64, delta: Duration) -> Result<()> {
         let before = self.phase;
         self.poll_network()?;
@@ -439,12 +471,7 @@ impl ClientApp {
             self.update_browser()?;
             let history = self.phase == AppPhase::Menu && self.menus.showing_history();
             let page = self.menus.settings.history_page;
-            let mut movie = self.menus.update_movie(
-                input,
-                self.game.retail.as_ref(),
-                now_ms,
-                self.audio.as_ref().and_then(AudioManager::movie_position),
-            );
+            let mut movie = self.poll_history_movie(input, now_ms);
             if history {
                 self.update_surfaces(input, now_ms);
             }
@@ -480,20 +507,7 @@ impl ClientApp {
                     })?;
                 }
             }
-            if let (Some(event), Some(audio)) = (movie, &self.audio) {
-                let target = match event {
-                    crate::menus::MovieEvent::Play(track) => {
-                        audio.play_movie(&track.samples, track.rate, track.channels);
-                        70
-                    }
-                    crate::menus::MovieEvent::Stop => {
-                        audio.stop_movie();
-                        100
-                    }
-                };
-                audio.start_bg_fade(AudioFade::linear_percent(target, 1));
-                self.scheduler.unpause(SLOT_AUDIO_FADE, now_ms);
-            }
+            self.apply_movie_event(movie, now_ms);
             if let Some(action) = action {
                 self.perform(action)?;
                 return Ok(());
@@ -644,14 +658,15 @@ impl ClientApp {
                 self.menus.connect(addr);
             }
             HostCommand::Exit => self.begin_retail_exit(),
+            HostCommand::SaveSetup(route) => self.remember_setup(&route),
             HostCommand::PushScene(name) => {
                 if !self
                     .menus
                     .open_at(&name, self.mouse_logical, self.last_frame_ms)
                 {
                     self.push_overlay(&name);
-                } else if self.menus.settings.remember_lobby(&name) && !self.direct {
-                    self.save_preferences();
+                } else {
+                    self.remember_setup(&name);
                 }
             }
             HostCommand::PopScene => {
@@ -663,6 +678,12 @@ impl ClientApp {
                     eprintln!("[scene] pop overlay");
                 }
             }
+        }
+    }
+
+    fn remember_setup(&mut self, route: &str) {
+        if self.menus.settings.remember_lobby(route) && !self.direct {
+            self.save_preferences();
         }
     }
 
