@@ -23,6 +23,7 @@ const PANEL_LEFT: [i32; 4] = [12, 149, 556, 693];
 #[derive(Default)]
 pub struct Hud {
     scores: [ScoreTrack; PANEL_LEFT.len()],
+    countdown: Vec<(u32, u32)>,
 }
 
 #[derive(Default)]
@@ -35,6 +36,10 @@ struct ScoreTrack {
 
 impl Hud {
     pub(crate) fn record_scores(&mut self, world: &WorldState, now: u32) {
+        let second = now / 1000;
+        if world.round.rules.training && self.countdown.last().is_none_or(|&(at, _)| at < second) {
+            self.countdown.push((second, world.round.remaining_seconds));
+        }
         for player in world.players.iter().filter(|player| !player.is_bot()) {
             let Some(track) = self.scores.get_mut(player.id as usize) else {
                 continue;
@@ -46,6 +51,15 @@ impl Hud {
             {
                 track.changes.push((now, player.score));
             }
+        }
+    }
+
+    pub(crate) fn timer_seconds(&self, world: &WorldState, now: u32) -> u32 {
+        let second = now / 1000;
+        let end = self.countdown.partition_point(|&(at, _)| at <= second);
+        match self.countdown[..end].last() {
+            Some(&(at, value)) if at == second || world.round.finished => value,
+            _ => world.round.remaining_seconds,
         }
     }
 
@@ -367,6 +381,7 @@ fn timer(
     assets: &RetailAssets,
     fonts: &BitmapFontProvider,
     world: &WorldState,
+    seconds: u32,
     y: i32,
 ) {
     let Some(atlas) = assets.timer_font.get_or_init(|| {
@@ -388,14 +403,7 @@ fn timer(
     let area = Rect::new(358., (y + 45) as f32, 86., 50.);
     let color = Color::new(255, 255, 255, LABEL_OPACITY);
     if world.round.rules.mode == RoundMode::TimeLimit {
-        label(
-            canvas,
-            font,
-            atlas,
-            [&world.round.remaining_seconds.to_string()],
-            area,
-            color,
-        );
+        label(canvas, font, atlas, [&seconds.to_string()], area, color);
         return;
     }
     if !world.players.iter().any(|p| match world.round.rules.mode {
@@ -482,13 +490,163 @@ pub(super) fn draw(
         }
         score(canvas, assets, hud, player, now, right, top);
     }
-    timer(canvas, assets, fonts, world, y);
+    timer(
+        canvas,
+        assets,
+        fonts,
+        world,
+        hud.timer_seconds(world, now),
+        y,
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bulanci_core::engine::{EngineSimulation, TICK_RATE};
     use bulanci_core::lockstep::{Authority, Command, InputFrame, MatchConfig, RosterEntry};
+    use bulanci_core::{BonusKind, FrameInputs, RoundRules};
+
+    fn hourglass_replay() -> anyhow::Result<Replay> {
+        let config = MatchConfig {
+            capacity: 1,
+            rules: RoundRules::training(),
+            ..Default::default()
+        };
+        let roster = vec![RosterEntry {
+            id: 0,
+            name: "Player 1".into(),
+            team: 0,
+        }];
+        let sim = config.simulation()?;
+        let mut host = Authority::new(config, sim, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let mut start = host.snapshot();
+        let pos = start.simulation.player(0).unwrap().pos;
+        start.simulation.place_bonus(BonusKind::Time, pos);
+        start.hash = start.state_hash()?;
+        let mut host = Authority::from_snapshot(start.clone())?;
+        let mut replay = Replay::new(start);
+        for tick in 2..=TICK_RATE {
+            host.submit(InputFrame {
+                tick,
+                player: 0,
+                inputs: FrameInputs {
+                    right: tick < 10,
+                    ..Default::default()
+                },
+            })?;
+            replay.record(host.advance()?)?;
+        }
+        Ok(replay)
+    }
+
+    #[test]
+    fn hourglass_waits_for_the_next_countdown_and_rewinds_with_the_replay() -> anyhow::Result<()> {
+        let mut replay = hourglass_replay()?.into_player()?;
+        let mut hud = Hud::default();
+        for (tick, remaining, label) in [
+            (TICK_RATE - 1, 165, 150),
+            (TICK_RATE, 164, 164),
+            (10, 165, 150),
+            (1, 150, 150),
+            (TICK_RATE, 164, 164),
+        ] {
+            if tick < replay.snapshot().tick {
+                hud.rewind_scores();
+            }
+            replay.seek_with(tick, |snapshot| {
+                let sim = &snapshot.simulation;
+                hud.record_scores(&sim.state, sim.elapsed_ms() as u32);
+            })?;
+            let sim = &replay.snapshot().simulation;
+            assert_eq!(sim.state.round.remaining_seconds, remaining);
+            assert_eq!(
+                hud.timer_seconds(&sim.state, sim.elapsed_ms() as u32),
+                label
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn bot_hourglass_penalty_finishes_on_the_next_second_and_keeps_zero_during_closing() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 300, 150);
+        sim.start_round(
+            RoundRules {
+                limit: 8,
+                ..RoundRules::training()
+            },
+            123,
+        );
+        let mut hud = Hud::default();
+        hud.record_scores(&sim.state, 0);
+        sim.tick_with_elapsed(&[], 999);
+        sim.give_bonus(125, BonusKind::Time);
+        hud.record_scores(&sim.state, 999);
+        assert_eq!(sim.state.round.remaining_seconds, 1);
+        assert!(!sim.state.round.finished);
+        assert_eq!(hud.timer_seconds(&sim.state, 999), 8);
+        sim.tick_with_elapsed(&[], 1);
+        hud.record_scores(&sim.state, 1000);
+        assert!(sim.state.round.finished);
+        assert_eq!(hud.timer_seconds(&sim.state, 1000), 0);
+        let mut closing = sim.closing_animation();
+        closing.give_bonus(125, BonusKind::Time);
+        closing.tick_with_elapsed(&[], 721);
+        assert_eq!(closing.state.round.remaining_seconds, 1);
+        assert_eq!(hud.timer_seconds(&closing.state, 1721), 0);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn hourglass_digits_change_on_countdown_and_reappear_after_seeking() -> anyhow::Result<()> {
+        use crate::asset::AssetServer;
+        use crate::gpu::{ColorDepth, Renderer};
+        use bulanci_core::assets::AssetFileSystem;
+        use image::GenericImageView;
+        use std::sync::Arc;
+
+        let assets = super::super::tests::supplied_game()?;
+        let files = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+        let fonts = BitmapFontProvider::from_handles(&files)?;
+        let mut renderer =
+            futures_lite::future::block_on(Renderer::with_color_depth(None, ColorDepth::Rgb565))?;
+        let mut render = |hud: &Hud, sim: &EngineSimulation| -> anyhow::Result<_> {
+            let mut canvas = Canvas::new();
+            draw(
+                &mut canvas,
+                &assets,
+                &fonts,
+                &sim.state,
+                sim.elapsed_ms() as u32,
+                hud,
+            );
+            renderer.draw(&canvas)?;
+            Ok(renderer.capture()?.view(358, 540, 86, 50).to_image())
+        };
+        let mut replay = hourglass_replay()?.into_player()?;
+        let mut hud = Hud::default();
+        let first = render(&hud, &replay.snapshot().simulation)?;
+        for tick in [10, TICK_RATE, 10] {
+            if tick < replay.snapshot().tick {
+                hud.rewind_scores();
+            }
+            replay.seek_with(tick, |snapshot| {
+                let sim = &snapshot.simulation;
+                hud.record_scores(&sim.state, sim.elapsed_ms() as u32);
+            })?;
+            let sim = &replay.snapshot().simulation;
+            let frame = render(&hud, sim)?;
+            let raw = render(&Hud::default(), sim)?;
+            assert_ne!(raw, first);
+            assert_eq!(&frame, if tick == TICK_RATE { &raw } else { &first });
+        }
+        Ok(())
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
@@ -529,6 +687,7 @@ mod tests {
                     &assets,
                     &fonts,
                     &world,
+                    world.round.remaining_seconds,
                     ((row * 3 + i) * 100) as i32,
                 );
             }
@@ -563,8 +722,7 @@ mod tests {
         use crate::asset::AssetServer;
         use crate::gpu::Renderer;
         use bulanci_core::assets::AssetFileSystem;
-        use bulanci_core::engine::EngineSimulation;
-        use bulanci_core::{RoundRules, RIGHT};
+        use bulanci_core::RIGHT;
         use image::GenericImageView;
         use std::sync::Arc;
 

@@ -533,6 +533,9 @@ impl Session {
                         0
                     };
                     Self::local_command(h, &mut self.recording, Command::PauseSlots(owners))?;
+                    if let Some(level) = h.level() {
+                        self.hud.record_scores(h.world(), level.now_ms as u32);
+                    }
                 }
             }
             Timeline::Connected(_) => network.context("connection lost")?.set_paused(paused)?,
@@ -1162,6 +1165,33 @@ mod tests {
             game.recording.as_ref().unwrap().verify()?.hash,
             game.confirmed().1
         );
+        Ok(())
+    }
+
+    #[test]
+    fn resuming_on_the_last_countdown_tick_displays_zero_in_live_play_and_replay() -> Result<()> {
+        let mut setup = two_players();
+        setup.total = 1;
+        setup.players.truncate(1);
+        let source = LevelSource::stock(setup.level)?;
+        let mut settings = config(&setup, &source, 57, false)?;
+        settings.rules.limit = 1;
+        let mut game = Session::local(&setup, settings, source)?;
+        let tick = Duration::from_nanos(SECOND.div_ceil(TICK_RATE));
+        for _ in 2..TICK_RATE {
+            game.update(tick, None, None, false, |_| {})?;
+        }
+        game.pause(None, true)?;
+        assert_eq!(game.level().unwrap().now_ms, 983);
+        game.pause(None, false)?;
+        assert!(game.complete());
+        assert_eq!(game.hud.timer_seconds(game.world(), 1000), 0);
+        let mut replay = Session::playback(game.take_recording().unwrap())?;
+        for _ in 1..=TICK_RATE {
+            replay.update(tick, None, None, false, |_| {})?;
+        }
+        assert!(replay.complete());
+        assert_eq!(replay.hud.timer_seconds(replay.world(), 1000), 0);
         Ok(())
     }
 
