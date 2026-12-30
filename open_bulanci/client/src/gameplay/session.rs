@@ -651,10 +651,12 @@ impl Session {
         if self.complete() {
             return Ok(());
         }
-        if let Some(input) = input.filter(|_| !menu_open) {
+        let blocked = menu_open || self.world().round.paused;
+        let controls = input.filter(|_| !blocked);
+        if let Some(input) = controls {
             self.bonus_keys(input, network.as_deref_mut())?;
         }
-        self.controls.latch(input);
+        self.controls.latch(controls);
         let paused_local = menu_open && network.is_none();
         if (paused_local
             && !matches!(&self.timeline, Timeline::Local(host)
@@ -673,7 +675,7 @@ impl Session {
             match &mut self.timeline {
                 Timeline::Local(h) => {
                     if !paused_local {
-                        for frame in self.controls.frames(h.tick() + 1, input) {
+                        for frame in self.controls.frames(h.tick() + 1, controls) {
                             h.submit(frame)?;
                         }
                     }
@@ -699,7 +701,11 @@ impl Session {
                         continue;
                     };
                     for frame in self.controls.frames(tick, input) {
-                        endpoint.submit_predicted(peer, frame)?;
+                        if blocked {
+                            endpoint.submit_held(peer, frame)?;
+                        } else {
+                            endpoint.submit_predicted(peer, frame)?;
+                        }
                     }
                     let before = peer.tick();
                     peer.advance_to(tick)?;
@@ -837,6 +843,84 @@ mod tests {
             }
             assert_eq!(game.confirmed(), (1, host.hash()));
             Ok((host, game, client, socket))
+        }
+
+        #[test]
+        fn queued_resume_keeps_only_controls_held_through_the_network_menu() -> Result<()> {
+            let (mut host, mut game, mut client, socket) = score_match()?;
+            let [left, right, _, _, shoot, weapon] = game.controls.keys[0];
+            let walking = FrameInputs {
+                right: true,
+                ..Default::default()
+            };
+            host.submit(InputFrame {
+                tick: 2,
+                player: 0,
+                inputs: FrameInputs {
+                    next_weapon: true,
+                    ..walking
+                },
+            })?;
+            game.receive(host.advance()?, &mut client)?;
+            let started = game.world().players[0].walk_started_ms;
+            host.schedule(3, Command::PauseSlots(2))?;
+            game.receive(host.advance()?, &mut client)?;
+            let mut input = Input::default();
+            input.key(right, true);
+            input.key(weapon, true);
+            input.reset();
+            input.key(weapon, false);
+            input.key(shoot, true);
+            input.key(left, true);
+            input.key(left, false);
+            for step in 0..3 {
+                if step == 1 {
+                    input.key(weapon, true);
+                }
+                if step == 2 {
+                    input.key(right, false);
+                }
+                game.update(
+                    Duration::from_millis(17),
+                    Some(&input),
+                    Some(&mut client),
+                    step != 0,
+                    |_| {},
+                )?;
+                input.reset();
+            }
+            let mut sent = Vec::new();
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            while let Some((n, _)) = receive(&socket, &mut bytes)? {
+                if let Some(Packet::Direct {
+                    message: Message::Inputs(inputs),
+                    ..
+                }) = Packet::decode(&bytes[..n])
+                {
+                    for frame in inputs {
+                        if host.submit(frame.clone())? {
+                            sent.push(frame);
+                        }
+                    }
+                }
+            }
+            sent.sort_by_key(|frame| frame.tick);
+            assert_eq!(sent.len(), 3);
+            assert_eq!(sent[0].inputs, walking);
+            assert_eq!(sent[1].inputs, walking);
+            assert_eq!(sent[2].inputs, FrameInputs::default());
+            host.schedule(sent[0].tick, Command::PauseSlots(0))?;
+            while host.tick() < sent[2].tick {
+                game.receive(host.advance()?, &mut client)?;
+                let player = host.simulation().player(0).unwrap();
+                if host.tick() >= sent[0].tick && host.tick() < sent[2].tick {
+                    assert_eq!(player.walk_started_ms, started);
+                    assert_eq!(player.previous_input, walking);
+                }
+            }
+            assert!(!host.simulation().player(0).unwrap().walking);
+            assert_eq!(game.take_recording().unwrap().verify()?, host.snapshot());
+            Ok(())
         }
 
         #[test]

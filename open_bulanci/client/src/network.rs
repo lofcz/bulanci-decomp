@@ -1185,6 +1185,30 @@ impl NetworkClient {
         send(&self.socket, addr, &packet)
     }
 
+    fn held_inputs(old: FrameInputs, new: FrameInputs) -> FrameInputs {
+        FrameInputs {
+            up: old.up && new.up,
+            down: old.down && new.down,
+            left: old.left && new.left,
+            right: old.right && new.right,
+            shoot: old.shoot && new.shoot,
+            next_weapon: old.next_weapon && new.next_weapon,
+        }
+    }
+
+    pub fn submit_held(&mut self, peer: &mut Predictor, mut frame: InputFrame) -> io::Result<()> {
+        let held = peer
+            .simulation()
+            .player(frame.player)
+            .map(|player| player.previous_input)
+            .unwrap_or_default();
+        frame.inputs = Self::held_inputs(held, frame.inputs);
+        if let Some(Some(previous)) = self.last_controls.get(frame.player as usize) {
+            frame.inputs = Self::held_inputs(previous.inputs, frame.inputs);
+        }
+        self.submit_predicted(peer, frame)
+    }
+
     pub fn submit_predicted(&mut self, peer: &mut Predictor, frame: InputFrame) -> io::Result<()> {
         if matches!(self.round_end, RoundEnd::Confirmed) {
             return Ok(());
@@ -1206,15 +1230,7 @@ impl NetworkClient {
                 .max(self.high_water)
                 .saturating_add(1);
             let old = previous.inputs;
-            let new = frame.inputs;
-            let held = FrameInputs {
-                up: old.up && new.up,
-                down: old.down && new.down,
-                left: old.left && new.left,
-                right: old.right && new.right,
-                shoot: old.shoot && new.shoot,
-                next_weapon: old.next_weapon && new.next_weapon,
-            };
+            let held = Self::held_inputs(old, frame.inputs);
             if old != FrameInputs::default() {
                 for tick in first..frame.tick {
                     let bridge = InputFrame {

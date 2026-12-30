@@ -989,7 +989,7 @@ impl ClientApp {
         let state = &mut self.game.audio_state;
         game.update(
             delta,
-            controls,
+            self.focused.then_some(input),
             self.game.client.as_mut(),
             blocked,
             |tick| {
