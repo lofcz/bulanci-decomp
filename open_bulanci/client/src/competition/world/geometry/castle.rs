@@ -1,4 +1,4 @@
-use super::{delta, models, vector, Builder, Material, Paint, Ramp, Solid};
+use super::{delta, models, vector, Builder, Map, Material, Paint, Ramp, Solid};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 pub(super) const QUILT: Paint = Paint {
@@ -20,7 +20,7 @@ const GOLD: Paint = Paint::solid([230, 160, 63]);
 const BLUE: Paint = Paint::solid([57, 52, 101]);
 
 impl Builder {
-    pub(super) fn fortification(&mut self, solid: &Solid) {
+    pub(super) fn fortification(&mut self, map: &Map, solid: &Solid) {
         let lo = vector(solid.min);
         let hi = vector(solid.max);
         let [w, d, h] = delta(hi, lo);
@@ -62,7 +62,7 @@ impl Builder {
                 );
             }
             Material::Stone | Material::Brick => {
-                self.curtain_wall(solid);
+                self.curtain_wall(map, solid);
             }
             _ => self.solid(solid, Material::Carpet),
         }
@@ -145,7 +145,7 @@ impl Builder {
         }
     }
 
-    fn curtain_wall(&mut self, solid: &Solid) {
+    fn curtain_wall(&mut self, map: &Map, solid: &Solid) {
         let lo = vector(solid.min);
         let hi = vector(solid.max);
         let [w, d, h] = delta(hi, lo);
@@ -205,10 +205,20 @@ impl Builder {
                 for i in 0..count {
                     let u = span * ((i as f32 + 0.5) / count as f32 - 0.5);
                     let origin = [at[0] + u * c, at[1] + u * s, top - height - 9.];
+                    let pane_x = (origin[0] - 2. * s).round() as i32;
+                    let pane_y = (origin[1] + 2. * c).round() as i32;
+                    if map.solids.iter().any(|wall| {
+                        (wall.min.x..wall.max.x).contains(&pane_x)
+                            && (wall.min.y..wall.max.y).contains(&pane_y)
+                            && wall.min.z < top as i32
+                            && wall.top(pane_x, pane_y) > origin[2] as i32
+                    }) {
+                        continue;
+                    }
                     let banner = (solid.material == Material::Brick
                         && h >= 112.
                         && span == 64.
-                        && rotation.sin().abs() < 0.5)
+                        && s.abs() < 0.5)
                         || (count > 3 && i % 4 == 1);
                     if banner {
                         let drop = ((top - lo[2]) * 0.57).min(62.);
@@ -254,18 +264,53 @@ impl Builder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bulanci_core::arena::map::Map;
+
+    #[test]
+    fn gate_windows_never_shine_through_neighboring_masonry() {
+        let map = Map::get(3);
+        let mut mesh = Builder::default();
+        for solid in &map.solids {
+            mesh.fortification(map, solid);
+        }
+        let geometry = mesh.finish();
+        let mut panes = 0;
+        for batch in geometry.models {
+            if !batch
+                .indices
+                .clone()
+                .any(|i| geometry.vertices[geometry.indices[i as usize] as usize].surface == 23)
+            {
+                continue;
+            }
+            for index in batch.instances {
+                let [x, y, z] = geometry.instances[index as usize]
+                    .transform([0., 0.105, 0.5])
+                    .map(|v| v.round() as i32);
+                assert!(
+                    !map.solids
+                        .iter()
+                        .any(|wall| (wall.min.x..wall.max.x).contains(&x)
+                            && (wall.min.y..wall.max.y).contains(&y)
+                            && (wall.min.z..wall.top(x, y)).contains(&z)),
+                    "buried window at {x},{y},{z}"
+                );
+                panes += 1;
+            }
+        }
+        assert!(panes > 0);
+    }
 
     #[test]
     fn castle_runners_span_the_walkable_surface_in_all_four_directions() {
         let mut directions = std::collections::HashSet::new();
-        for solid in &Map::get(3).solids {
+        let map = Map::get(3);
+        for solid in &map.solids {
             if solid.ramp == Ramp::Flat {
                 continue;
             }
             directions.insert(solid.ramp);
             let mut mesh = Builder::default();
-            mesh.fortification(solid);
+            mesh.fortification(map, solid);
             let mut edges = [0; 2];
             for v in mesh.vertices.iter().filter(|v| v.surface == RUNNER) {
                 let [x, y, z] = v.pos;

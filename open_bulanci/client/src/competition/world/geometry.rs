@@ -121,7 +121,7 @@ impl Geometry {
                 ),
                 |m| {
                     if map.theme == Theme::Castle {
-                        m.fortification(solid);
+                        m.fortification(map, solid);
                         return;
                     }
                     if !Builder::tree_footing(map, solid) && !m.crate_stack(solid) {
