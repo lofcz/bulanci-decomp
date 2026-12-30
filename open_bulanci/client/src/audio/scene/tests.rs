@@ -77,7 +77,12 @@ fn joining_a_running_level_skips_both_actor_and_script_events_in_the_snapshot() 
         player: 0,
         weapon: Weapon::Pistol,
     }];
-    level.effects = vec![LevelEffect::Sound { index: 1, slot: 10 }];
+    level.effects = vec![LevelEffect::Sound {
+        index: 1,
+        slot: 10,
+        bank: level.sound_bank,
+        source_x: Some(152),
+    }];
     scene.synchronize(world);
     assert_eq!(
         scene.schedule(world, Some(&level), None, |_, _| None),
@@ -91,7 +96,7 @@ fn joining_a_running_level_skips_both_actor_and_script_events_in_the_snapshot() 
             Cue::Sample {
                 bank: level.sound_bank,
                 index: 1,
-                pan: slot_pan(world, &level, 10, SlotSound::Effect),
+                pan: pan(152),
             },
         ]
     );
@@ -638,6 +643,18 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
     let (runtime, mut stage) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
     runtime.hit(&mut stage, &mut sim, 10, 0, 2).unwrap();
     let pipe = stage.view_at_slot(10).unwrap().id;
+    let emitter = stage.views.iter_mut().find(|view| view.id == pipe).unwrap();
+    emitter.active = false;
+    emitter.x += 50;
+    runtime.hit(&mut stage, &mut sim, 10, 0, 2).unwrap();
+    stage
+        .views
+        .iter_mut()
+        .find(|view| view.id == pipe)
+        .unwrap()
+        .visible = false;
+    stage.sound_bank = 0;
+    runtime.hit(&mut stage, &mut sim, 10, 0, 2).unwrap();
     assert_eq!(
         scene.schedule(&sim.state, Some(&stage), None, |_, _| None),
         [
@@ -646,27 +663,27 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
                 bank: 65538,
                 index: 1,
                 pan: pan(152)
+            },
+            Cue::Sample {
+                bank: 65538,
+                index: 1,
+                pan: pan(202)
+            },
+            Cue::Sample {
+                bank: DEFAULT_BANK,
+                index: 1,
+                pan: pan(0)
             }
         ]
-    );
-    let emitter = &mut stage.views[pipe as usize - 1];
-    emitter.active = false;
-    emitter.x += 50;
-    assert_eq!(
-        slot_pan(&sim.state, &stage, 10, SlotSound::Effect),
-        pan(202)
     );
 }
 
 #[test]
-fn obstacle_shots_use_view_bounds_even_when_the_collision_area_is_hidden() {
+fn script_shots_keep_their_source_after_the_slot_moves_and_unbound_sounds_stay_centered() {
     let mut scene = MatchAudio::default();
     let mut sim = EngineSimulation::new();
     let (_, mut stage) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
-    let pipe = stage.view_at_slot(10).unwrap().id;
-    stage.views[pipe as usize - 1].x = 50;
     stage.effects = vec![
-        LevelEffect::Sound { index: 1, slot: 10 },
         LevelEffect::Shot {
             x: 700,
             y: 120,
@@ -674,33 +691,27 @@ fn obstacle_shots_use_view_bounds_even_when_the_collision_area_is_hidden() {
             slot: 10,
             flags: 0x10,
             frames: Vec::new(),
+            source_x: Some(50),
         },
         LevelEffect::Sound {
             index: 2,
             slot: u8::MAX,
+            bank: stage.sound_bank,
+            source_x: None,
         },
     ];
     stage.music = 0;
-    for (visible, center) in [(true, 202), (false, 0)] {
-        stage.views[pipe as usize - 1].visible = visible;
-        sim.state.tick += 1;
-        assert_eq!(
-            scene.schedule(&sim.state, Some(&stage), None, |_, _| None),
-            [
-                Cue::Sample {
-                    bank: stage.sound_bank,
-                    index: 1,
-                    pan: pan(center)
-                },
-                sample(Sample::PistolFire, pan(50)),
-                Cue::Sample {
-                    bank: stage.sound_bank,
-                    index: 2,
-                    pan: 0
-                },
-            ]
-        );
-    }
+    assert_eq!(
+        scene.schedule(&sim.state, Some(&stage), None, |_, _| None),
+        [
+            sample(Sample::PistolFire, pan(50)),
+            Cue::Sample {
+                bank: stage.sound_bank,
+                index: 2,
+                pan: 0
+            },
+        ]
+    );
 }
 
 #[test]
@@ -760,6 +771,77 @@ fn confirmation_plays_a_remote_shot_hidden_by_the_prediction_lead_only_once() ->
     assert_eq!(audio.schedule(latest, None, None, |_, _| None), [remote]);
     assert!(audio.schedule(latest, None, None, |_, _| None).is_empty());
     assert!(audio.previewed.is_empty());
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn confirmed_pause_or_end_cancels_the_rejected_shot_before_the_world_clock_moves(
+) -> anyhow::Result<()> {
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    for command in [Command::PauseSlots(2), Command::End] {
+        let config = MatchConfig {
+            networked: true,
+            ..Default::default()
+        };
+        let roster = (0..config.capacity)
+            .map(|id| RosterEntry {
+                id,
+                name: format!("P{id}"),
+                team: id,
+            })
+            .collect();
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut scene = MatchAudio::default();
+        scene.schedule(peer.world(), None, None, |_, _| None);
+        let shot = |tick| InputFrame {
+            player: 0,
+            tick,
+            inputs: bulanci_core::FrameInputs {
+                shoot: true,
+                ..Default::default()
+            },
+        };
+        peer.predict(shot(2))?;
+        peer.advance_to(2)?;
+        let mut predicted = None;
+        scene.preview_fire(peer.world(), &[0], |_| {
+            let (voice, queue) = silent_voice();
+            predicted = Some((voice.0.clone(), queue));
+            Some(voice)
+        });
+        let (sink, mut queue) = predicted.unwrap();
+        queue.by_ref().take(1000).for_each(drop);
+        assert!(!sink.empty());
+        host.schedule(2, command)?;
+        peer.receive(host.advance()?)?;
+        let world = &peer.confirmed_snapshot().simulation.state;
+        assert_eq!(world.tick, 1);
+        let cues = scene.schedule(world, None, None, |_, _| None);
+        queue.take(1000).for_each(drop);
+        assert!(sink.empty());
+        assert!(scene.previewed.is_empty());
+        if world.round.finished {
+            assert_eq!(cues, [sample(Sample::StartStop, 0)]);
+        } else {
+            assert!(peer.rollbacks() > 0);
+            assert_eq!(cues, [Cue::Pause]);
+            host.schedule(3, Command::PauseSlots(0))?;
+            host.submit(shot(3))?;
+            peer.receive(host.advance()?)?;
+            let world = &peer.confirmed_snapshot().simulation.state;
+            assert_eq!(world.tick, 2);
+            assert_eq!(
+                scene.schedule(world, None, None, |_, _| None),
+                [Cue::Resume, sample(Sample::PistolFire, actor_pan(world, 0))]
+            );
+        }
+    }
     Ok(())
 }
 

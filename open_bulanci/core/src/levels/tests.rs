@@ -8,6 +8,88 @@ fn scripted_runtime(script: &str, role: LevelRole) -> Result<(LevelRuntime, Leve
     Ok((LevelRuntime { source, program }, state))
 }
 
+fn sound_calls(state: &LevelState) -> Vec<(i32, u8)> {
+    state
+        .effects
+        .iter()
+        .map(|effect| match *effect {
+            LevelEffect::Sound { index, slot, .. } => (index, slot),
+            _ => panic!("expected a sound, got {effect:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn script_sounds_capture_the_bank_and_emitter_before_movement_and_slot_release() -> Result<()> {
+    let script = r#"
+        function Emit()
+            local wall = engine.create_obstacle(100, 25, 180, 90)
+            engine.bind_to_slot(engine.insert_view(wall), 10)
+            engine.set_music(0, 0x10002)
+            engine.play_slot_sound(1, 10)
+            engine.set_position(wall, 200, 30)
+            engine.set_active(wall, 0)
+            engine.set_music(0, 0x10003)
+            engine.play_slot_sound(2, 10)
+            engine.set_music(0, 0)
+            engine.hide_view(wall)
+            engine.play_slot_sound(3, 10)
+            engine.fire_shot(650, 200, 1, 10, 0x20)
+            engine.bind_to_slot(wall, 255)
+            engine.play_slot_sound(4, 10)
+            engine.play_slot_sound(5, 0)
+            engine.play_slot_sound(6, 100)
+        end
+    "#;
+    for role in [LevelRole::Offline, LevelRole::Host, LevelRole::Client] {
+        let (runtime, mut state) = scripted_runtime(script, role)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 320, 160);
+        assert!(sim.place_pickup(crate::Weapon::Shotgun, crate::Position::new(480, 200)));
+        runtime.call(&mut state, &mut sim, "Emit", &[])?;
+        assert!(state.view_at_slot(10).is_none());
+        let restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+        assert_eq!(restored, state);
+        let cue = |index, slot, bank, source_x| LevelEffect::Sound {
+            index,
+            slot,
+            bank,
+            source_x,
+        };
+        assert_eq!(
+            restored.effects,
+            [
+                cue(1, 10, 0x10002, Some(140)),
+                cue(2, 10, 0x10003, Some(340)),
+                cue(3, 10, 0x10003, Some(0)),
+                LevelEffect::Shot {
+                    x: 650,
+                    y: 200,
+                    direction: 1,
+                    slot: 10,
+                    flags: 0x20,
+                    frames: vec![],
+                    source_x: Some(200),
+                },
+                cue(4, 10, 0x10003, None),
+                cue(
+                    5,
+                    0,
+                    0x10003,
+                    Some(sim.player(0).unwrap().bounds().center().x)
+                ),
+                cue(
+                    6,
+                    100,
+                    0x10003,
+                    Some(sim.state.pickups[0].bounds().center().x)
+                ),
+            ]
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn nested_release_preserves_surviving_slots_and_game_owned_streams_after_restore() -> Result<()> {
     let mut script = Vec::new();
@@ -464,13 +546,10 @@ fn frame_markers_and_end_notifications_follow_arena_attachment() -> Result<()> {
     runtime.call(&mut state, &mut sim, "Probe", &[])?;
     assert!(state.effects.is_empty());
     state.stopped = false;
-    let marker = LevelEffect::Sound { index: 0, slot: 10 };
-    let end = LevelEffect::Sound {
-        index: i32::from(u16::MAX),
-        slot: 10,
-    };
+    let marker = (0, 10);
+    let end = (i32::from(u16::MAX), 10);
     runtime.call(&mut state, &mut sim, "Probe", &[])?;
-    assert_eq!(state.effects, [marker, end.clone()]);
+    assert_eq!(sound_calls(&state), [marker, end]);
     state.effects.clear();
     runtime.call(&mut state, &mut sim, "Detach", &[])?;
     runtime.call(&mut state, &mut sim, "Probe", &[])?;
@@ -478,7 +557,7 @@ fn frame_markers_and_end_notifications_follow_arena_attachment() -> Result<()> {
     runtime.call(&mut state, &mut sim, "Attach", &[])?;
     state.now_ms += 1000;
     runtime.advance_animations(&mut state, &mut sim)?;
-    assert_eq!(state.effects, [end]);
+    assert_eq!(sound_calls(&state), [end]);
     state.effects.clear();
     runtime.shutdown(&mut state, &mut sim)?;
     assert!(state.effects.is_empty());
@@ -526,6 +605,7 @@ fn bedtime_mouse_aim_and_death_follow_the_host_in_both_lanes() -> Result<()> {
                 slot: 9,
                 flags: 1,
                 frames: vec![],
+                source_x: None,
             }));
         }
         assert!(arena.view_at_slot(10).is_some());
@@ -614,13 +694,7 @@ fn visibility_changes_preserve_animation_clocks_and_marker_ownership() -> Result
         assert!(!view.is_visible());
         assert_eq!((view.frame, view.playing), (2, true));
     }
-    assert_eq!(
-        state.effects,
-        [
-            LevelEffect::Sound { index: 0, slot: 10 },
-            LevelEffect::Sound { index: 0, slot: 11 },
-        ]
-    );
+    assert_eq!(sound_calls(&state), [(0, 10), (0, 11)]);
     state.effects.clear();
     runtime.call(&mut state, &mut sim, "Reveal", &[])?;
     state.now_ms = 213;
@@ -634,11 +708,8 @@ fn visibility_changes_preserve_animation_clocks_and_marker_ownership() -> Result
     state.now_ms = 710;
     runtime.advance_animations(&mut state, &mut sim)?;
     assert_eq!(
-        state.effects,
-        [10, 11].map(|slot| LevelEffect::Sound {
-            index: u16::MAX.into(),
-            slot,
-        })
+        sound_calls(&state),
+        [10, 11].map(|slot| (i32::from(u16::MAX), slot))
     );
     assert!(state.views.iter().all(|view| !view.playing));
     state.validate()
@@ -671,20 +742,14 @@ fn attaching_a_running_track_notifies_before_resuming_the_same_view() -> Result<
     state.now_ms = 89;
     runtime.advance_animations(&mut state, &mut sim)?;
     runtime.call(&mut state, &mut sim, "Attach", &[])?;
-    assert_eq!(
-        state.effects,
-        [LevelEffect::Sound {
-            index: u16::MAX.into(),
-            slot: 10,
-        }]
-    );
+    assert_eq!(sound_calls(&state), [(i32::from(u16::MAX), 10)]);
     state.effects.clear();
     state.now_ms = 159;
     runtime.advance_animations(&mut state, &mut sim)?;
     assert_eq!(state.view_at_slot(11).unwrap().frame, 1);
     state.now_ms += 1;
     runtime.advance_animations(&mut state, &mut sim)?;
-    assert_eq!(state.effects, [LevelEffect::Sound { index: 0, slot: 11 }]);
+    assert_eq!(sound_calls(&state), [(0, 11)]);
     state.validate()
 }
 
@@ -772,10 +837,7 @@ fn seeking_runs_markers_before_later_frame_motion_and_preserves_playback_time() 
     for frame in [-1, 8] {
         runtime.call(&mut state, &mut sim, "Seek", &[frame, 0])?;
         assert_eq!(state.view_at_slot(10).unwrap().frame, 7);
-        assert_eq!(
-            state.effects,
-            [0, 1].map(|index| LevelEffect::Sound { index, slot: 10 })
-        );
+        assert_eq!(sound_calls(&state), [(0, 10), (1, 10)]);
         state.effects.clear();
         runtime.call(&mut state, &mut sim, "Seek", &[5, 0])?;
     }
@@ -1403,36 +1465,46 @@ fn nested_muzzle_hits_finish_before_the_next_script_instruction() -> Result<()> 
             [0, 2, 1]
         );
         let mut effects = state.effects.iter();
-        assert_eq!(
+        assert!(matches!(
             effects.next(),
-            Some(&LevelEffect::Sound {
+            Some(LevelEffect::Sound {
                 index: 21,
-                slot: 12
+                slot: 12,
+                ..
             })
-        );
+        ));
         assert!(matches!(
             effects.next(),
             Some(LevelEffect::Shot { x: 320, .. })
         ));
-        assert_eq!(
+        assert!(matches!(
             effects.next(),
-            Some(&LevelEffect::Sound {
+            Some(LevelEffect::Sound {
                 index: 20,
-                slot: 12
+                slot: 12,
+                ..
             })
-        );
+        ));
         assert!(matches!(
             effects.next(),
             Some(LevelEffect::Shot { x: 180, .. })
         ));
-        assert_eq!(
+        assert!(matches!(
             effects.next(),
-            Some(&LevelEffect::Sound { index: -5, slot: 0 })
-        );
-        assert_eq!(
+            Some(LevelEffect::Sound {
+                index: -5,
+                slot: 0,
+                ..
+            })
+        ));
+        assert!(matches!(
             effects.next(),
-            Some(&LevelEffect::Sound { index: 0, slot: 12 })
-        );
+            Some(LevelEffect::Sound {
+                index: 0,
+                slot: 12,
+                ..
+            })
+        ));
         assert!(matches!(
             effects.next(),
             Some(LevelEffect::Shot { x: 180, .. })
@@ -1544,6 +1616,7 @@ fn only_projectiles_resolve_frame_collections_and_switch_to_depth_sorting() -> R
                 slot: 0,
                 flags,
                 frames: if index == 4 { vec![0x10013] } else { vec![] },
+                source_x: None,
             }
         );
     }
@@ -1641,21 +1714,14 @@ fn repeating_timers_recheck_changed_delays_before_visiting_the_next_slot() -> Re
     let mut sim = EngineSimulation::new();
     runtime.call(&mut state, &mut sim, "Initialize", &[])?;
     runtime.step(&mut state, &mut sim, &[], 10)?;
-    assert_eq!(
-        state.effects,
-        [
-            LevelEffect::Sound { index: 1, slot: 1 },
-            LevelEffect::Sound { index: 2, slot: 1 },
-            LevelEffect::Sound { index: 0, slot: 0 },
-        ]
-    );
+    assert_eq!(sound_calls(&state), [(1, 1), (2, 1), (0, 0)]);
     assert!(state.timers[0].is_none());
     assert_eq!(state.timers[1].as_ref().unwrap().next_fire_ms(), 30);
     let mut state: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
     runtime.step(&mut state, &mut sim, &[], 19)?;
     assert!(state.effects.is_empty());
     runtime.step(&mut state, &mut sim, &[], 1)?;
-    assert_eq!(state.effects, [LevelEffect::Sound { index: 3, slot: 1 }]);
+    assert_eq!(sound_calls(&state), [(3, 1)]);
     assert!(state.timers[1].as_ref().unwrap().suspended());
     runtime.step(&mut state, &mut sim, &[], 20)?;
     assert!(state.effects.is_empty());
@@ -1700,10 +1766,7 @@ fn movement_retests_zones_at_its_registered_position_relative_to_level_timers() 
         assert_eq!(state.zones[0].occupants, 0);
         runtime.step(&mut state, &mut sim, &inputs, 48)?;
         assert_eq!(state.zones[0].occupants, 1);
-        assert_eq!(
-            state.effects,
-            expected.map(|index| LevelEffect::Sound { index, slot: 0 })
-        );
+        assert_eq!(sound_calls(&state), expected.map(|index| (index, 0)));
         state.validate()?;
     }
     Ok(())
@@ -1743,9 +1806,9 @@ fn linked_opponents_enter_zones_before_insert_returns_and_a_full_roster_keeps_th
         [1, 1, 1, 1, 2]
     );
     assert_eq!(
-        state.effects,
+        sound_calls(&state),
         (36..40)
-            .flat_map(|slot| [43, 41].map(|index| LevelEffect::Sound { index, slot }))
+            .flat_map(|slot| [43, 41].map(|index| (index, slot)))
             .collect::<Vec<_>>()
     );
     state.validate()
@@ -1775,7 +1838,7 @@ fn teleport_landing_retests_zones_while_the_pair_is_still_active() -> Result<()>
     assert!(sim.state.teleports.is_empty());
     assert_eq!(state.views[0].layer, 1);
     assert_eq!(state.views[1].layer, 2);
-    assert_eq!(state.effects, [LevelEffect::Sound { index: 4, slot: 0 }]);
+    assert_eq!(sound_calls(&state), [(4, 0)]);
     assert_eq!(
         sim.player(0).unwrap().hitbox().origin(),
         crate::Position::new(300, 100)
@@ -1867,10 +1930,7 @@ fn invisibility_expiring_during_a_new_code_retests_the_zone_twice() -> Result<()
     assert_eq!(split.0, state);
     assert_eq!(split.1, sim);
     assert!(sim.player(0).unwrap().invisible);
-    assert_eq!(
-        state.effects,
-        [7, -7].map(|index| LevelEffect::Sound { index, slot: 0 })
-    );
+    assert_eq!(sound_calls(&state), [(7, 0), (-7, 0)]);
     Ok(())
 }
 
@@ -1917,29 +1977,26 @@ fn posted_respawns_precede_level_timers_and_invisibility_expires_after_them() ->
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);
     runtime.call(&mut state, &mut sim, "Watch", &[])?;
-    let enter = LevelEffect::Sound { index: 8, slot: 0 };
-    let leave = LevelEffect::Sound { index: -8, slot: 0 };
-    let timer = LevelEffect::Sound { index: 1, slot: 0 };
-    assert_eq!(state.effects, [enter.clone()]);
+    let enter = (8, 0);
+    let leave = (-8, 0);
+    let timer = (1, 0);
+    assert_eq!(sound_calls(&state), [enter]);
     assert!(sim.hit(0, 10, crate::RIGHT));
     runtime.tick(&mut state, &mut sim, &[])?;
-    assert_eq!(
-        state.effects,
-        [leave.clone(), LevelEffect::Sound { index: 10, slot: 0 }]
-    );
+    assert_eq!(sound_calls(&state), [leave, (10, 0)]);
     let death_ms = sim.state.deaths[0].duration_ms as u32;
     advance(&mut runtime, &mut state, &mut sim, death_ms)?;
     runtime.call(&mut state, &mut sim, "Arm", &[1])?;
     advance(&mut runtime, &mut state, &mut sim, 1)?;
-    assert_eq!(state.effects, [enter.clone(), timer.clone()]);
+    assert_eq!(sound_calls(&state), [enter, timer]);
     sim.give_bonus(0, crate::BonusKind::Invisibility);
     runtime.tick(&mut state, &mut sim, &[])?;
-    assert_eq!(state.effects, [leave]);
+    assert_eq!(sound_calls(&state), [leave]);
     let expires = sim.player(0).unwrap().bonus_until_ms[crate::BonusKind::Invisibility as usize];
     let delay = (expires - sim.elapsed_ms()) as u32;
     runtime.call(&mut state, &mut sim, "Arm", &[delay as i32])?;
     advance(&mut runtime, &mut state, &mut sim, delay)?;
-    assert_eq!(state.effects, [timer, enter]);
+    assert_eq!(sound_calls(&state), [timer, enter]);
     state.validate()
 }
 
@@ -1978,10 +2035,7 @@ fn newly_linked_zones_notify_stationary_actors_before_returning() -> Result<()> 
         assert_eq!(state.globals[&12], GlobalVarValue::Integer(2));
         state.stopped = false;
         runtime.tick(&mut state, &mut sim, &[])?;
-        assert_eq!(
-            state.effects,
-            [1, 0, 127, 125].map(|slot| LevelEffect::Sound { index: 13, slot })
-        );
+        assert_eq!(sound_calls(&state), [1, 0, 127, 125].map(|slot| (13, slot)));
         assert_eq!(state.zones[2].occupants, 3 | (1 << 9) | (1 << 11));
         runtime.tick(&mut state, &mut sim, &[])?;
         assert!(state.effects.is_empty());

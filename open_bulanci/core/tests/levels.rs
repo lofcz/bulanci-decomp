@@ -180,6 +180,7 @@ fn a_pipe_hit_schedules_the_exit_shot_and_the_client_reproduces_it() -> Result<(
         slot: 1,
         flags: 1,
         frames: vec![],
+        source_x: None,
     };
     assert!(state.effects.contains(&shot));
     let bytes = state

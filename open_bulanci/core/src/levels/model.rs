@@ -228,6 +228,10 @@ pub enum LevelEffect {
     Sound {
         index: i32,
         slot: u8,
+        #[serde(default)]
+        bank: u32,
+        #[serde(default)]
+        source_x: Option<i32>,
     },
     Packet(Vec<u8>),
     Teleport {
@@ -243,6 +247,8 @@ pub enum LevelEffect {
         slot: u8,
         flags: u8,
         frames: Vec<u32>,
+        #[serde(default)]
+        source_x: Option<i32>,
     },
 }
 

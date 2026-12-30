@@ -5,7 +5,7 @@ use super::{
 };
 use crate::arena::RetailAssets;
 use bulanci_core::{
-    levels::{LevelEffect, LevelState, ViewKind},
+    levels::{LevelEffect, LevelState},
     BonusKind, GameEvent, Player, Weapon, WorldState,
 };
 use std::collections::BTreeMap;
@@ -161,25 +161,6 @@ fn actor_pan(world: &WorldState, id: u8) -> i32 {
     actor(world, id).map_or(0, |p| pan(p.bounds().center().x))
 }
 
-enum SlotSound {
-    Effect,
-    Shot,
-}
-
-fn slot_pan(world: &WorldState, level: &LevelState, slot: u8, sound: SlotSound) -> i32 {
-    let Some(view) = level.view_at_slot(slot) else {
-        return actor_pan(world, slot);
-    };
-    let center = if matches!(sound, SlotSound::Effect) && view.kind == ViewKind::Obstacle {
-        view.collision
-            .filter(|_| view.is_visible())
-            .map_or(0, |bounds| view.x.saturating_add(bounds.center().x))
-    } else {
-        view.x.saturating_add(view.width / 2)
-    };
-    pan(center)
-}
-
 fn quip_base(player: &Player) -> usize {
     if player.is_vampire() {
         38
@@ -229,6 +210,7 @@ impl MatchAudio {
         self.effects.clear();
         if self.level != world.level_id
             || self.phase != ArenaPhase::Playing
+            || world.round.paused
             || world.round.finished
             || self.tick.is_some_and(|last| last > world.tick)
         {
@@ -406,6 +388,7 @@ impl MatchAudio {
             cues.push(if paused { Cue::Pause } else { Cue::Resume });
         }
         if paused {
+            self.previewed.clear();
             return cues;
         }
         self.effects.retain(|voice| !voice.finished());
@@ -427,6 +410,7 @@ impl MatchAudio {
         }
         if world.round.finished && self.phase == ArenaPhase::Playing {
             self.phase = ArenaPhase::Closing;
+            self.previewed.retain(|preview| preview.tick <= world.tick);
             cues.push(sample(Sample::StartStop, 0));
         }
         if self.tick.is_some_and(|last| last > world.tick) {
@@ -512,26 +496,28 @@ impl MatchAudio {
         if let Some(level) = level {
             for event in &level.effects {
                 match *event {
-                    LevelEffect::Sound { index, slot } if index >= 0 => {
-                        let bank = if level.sound_bank == 0 {
-                            DEFAULT_BANK
-                        } else {
-                            level.sound_bank
-                        };
+                    LevelEffect::Sound {
+                        index,
+                        bank,
+                        source_x,
+                        ..
+                    } if index >= 0 => {
                         cues.push(Cue::Sample {
-                            bank,
+                            bank: if bank == 0 { DEFAULT_BANK } else { bank },
                             index: index as usize,
-                            pan: slot_pan(world, level, slot, SlotSound::Effect),
+                            pan: source_x.map_or(0, pan),
                         });
                     }
-                    LevelEffect::Shot { flags, slot, .. } => {
+                    LevelEffect::Shot {
+                        flags, source_x, ..
+                    } => {
                         let sound = match flags & 0xf0 {
                             0x10 => Sample::PistolFire,
                             0x20 => Sample::ShotgunFire,
                             0x40 => Sample::PistolEmpty,
                             _ => continue,
                         };
-                        cues.push(sample(sound, slot_pan(world, level, slot, SlotSound::Shot)));
+                        cues.push(sample(sound, source_x.map_or(0, pan)));
                     }
                     _ => {}
                 }

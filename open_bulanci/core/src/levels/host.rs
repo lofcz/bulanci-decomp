@@ -150,6 +150,34 @@ impl<'a> Host<'a> {
         self.state.effects.push(effect);
     }
 
+    fn sound_source_x(&self, slot: u8, collision: bool) -> Option<i32> {
+        if let Some(view) = self.state.view_at_slot(slot) {
+            if collision && view.kind == ViewKind::Obstacle {
+                let center = view
+                    .collision
+                    .filter(|_| view.is_visible())
+                    .map_or(0, |bounds| {
+                        let left = view.x.saturating_add(bounds.x1);
+                        let right = view.x.saturating_add(bounds.x2);
+                        left.midpoint(right)
+                    });
+                return Some(center);
+            }
+            return Some(view.x.saturating_add(view.width / 2));
+        }
+        self.sim
+            .player(slot)
+            .map(|player| player.bounds().center().x)
+            .or_else(|| {
+                self.sim
+                    .state
+                    .pickups
+                    .iter()
+                    .find(|item| item.slot == slot)
+                    .map(|item| item.bounds().center().x)
+            })
+    }
+
     fn sync_obstacle(&mut self, index: usize) {
         let view = &self.state.views[index];
         if view.collision.is_some() {
@@ -433,9 +461,15 @@ impl<'a> Host<'a> {
                 0
             }
             "play_slot_sound" => {
+                let index = int(0)?;
+                let slot = int(1)? as u8;
+                let bank = self.state.sound_bank;
+                let source_x = self.sound_source_x(slot, true);
                 self.state.effects.push(LevelEffect::Sound {
-                    index: int(0)?,
-                    slot: int(1)? as u8,
+                    index,
+                    slot,
+                    bank,
+                    source_x,
                 });
                 0
             }
@@ -744,6 +778,10 @@ impl<'a> Host<'a> {
                     slot,
                     flags,
                     frames,
+                    source_x: match flags & 0xf0 {
+                        0x10 | 0x20 | 0x40 => self.sound_source_x(slot, false),
+                        _ => None,
+                    },
                 };
                 if has_projectile {
                     let first = self.sim.state.events.len();
