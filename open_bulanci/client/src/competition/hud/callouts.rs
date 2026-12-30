@@ -151,3 +151,47 @@ pub(crate) fn callouts(d: &mut Deck, f: &Frame, camera: Camera, local: Option<u8
         pin(d, [x, y], dir, color);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bulanci_core::arena::{Actor, Point};
+
+    #[test]
+    fn labels_clear_the_player_and_each_other_at_a_shared_target() {
+        let mut actor = Actor {
+            connected: true,
+            ..Default::default()
+        };
+        actor.spawn(Point::new(220, 400, 0), 0);
+        let eye = aim_at(&actor);
+        let frame = Frame {
+            players: vec![actor],
+            ..Default::default()
+        };
+        let camera = Camera {
+            center: [eye.x as f32, eye.y as f32, eye.z as f32],
+            ..Camera::default()
+        };
+        let [x, y] = camera.project(eye).map(|p| p as i32);
+        let near = [x + 25, y + 46];
+        let first = Tag::place(near, 105, &[], &frame, camera).unwrap();
+        let second = Tag::place(near, 135, &[first], &frame, camera).unwrap();
+        for tag in [first, second] {
+            assert!(!tag.overlaps(x, y, 24));
+        }
+        assert!(first.top.abs_diff(second.top) > TAG_HEIGHT as u32);
+    }
+
+    #[test]
+    fn distant_calls_point_out_of_frame_and_clear_the_radar_and_vitals() {
+        for target in [[-400., -900.], [400., -900.], [400., 900.], [1800., 500.]] {
+            let ([x, y], direction) = project(target);
+            assert!((TOP..=BOTTOM).contains(&y));
+            assert!(x >= 166 || y >= 165);
+            let [dx, dy] = direction.unwrap();
+            assert!((dx.hypot(dy) - 1.).abs() < 0.0001);
+            assert!(dx * (target[0] - x as f32) + dy * (target[1] - y as f32) > 0.);
+        }
+    }
+}
