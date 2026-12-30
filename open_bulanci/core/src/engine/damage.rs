@@ -77,6 +77,11 @@ fn death_track(facing: u8, direction: u8, blast: bool, vampire: bool) -> (u8, u3
 impl EngineSimulation {
     pub fn hit(&mut self, victim: u8, attacker: u8, flags: u8) -> bool {
         if victim == NO_OWNER {
+            if attacker != NO_OWNER && self.player(attacker).is_none() {
+                self.state
+                    .events
+                    .push(GameEvent::HitSuccess { attacker, victim });
+            }
             return false;
         }
         self.state.events.push(GameEvent::Hit {

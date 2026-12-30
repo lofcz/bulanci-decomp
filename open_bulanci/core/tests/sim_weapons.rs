@@ -1,7 +1,7 @@
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::{
     BonusKind, FrameInputs, GameEvent, MapObstacle, Position, RoundRules, ShotKind, ShotSprite,
-    Weapon, WeaponMode, LEFT, RIGHT,
+    Weapon, WeaponMode, LEFT, NO_OWNER, RIGHT,
 };
 
 fn arena() -> EngineSimulation {
@@ -291,6 +291,52 @@ fn a_thin_script_wall_stops_a_swept_shot_unless_marked_fire_through() {
 }
 
 #[test]
+fn hitting_slotless_cover_notifies_only_the_script_shooter_before_the_next_shot() {
+    for owner in [8, 0, NO_OWNER] {
+        let mut sim = arena();
+        sim.add_player(1, 1, 200, 100);
+        sim.set_script_obstacle(
+            999,
+            NO_OWNER,
+            Some(Position::new(169, 90).rect(1, 40)),
+            false,
+        );
+        sim.spawn_shot(150, 94, RIGHT, owner, 1);
+        sim.spawn_shot(150, 94, RIGHT, 0, 1);
+        let mut calls = Vec::new();
+        sim.tick_with_hits(&[], 50, |sim, event| {
+            calls.push(event);
+            if matches!(
+                event,
+                GameEvent::HitSuccess {
+                    victim: NO_OWNER,
+                    ..
+                }
+            ) {
+                sim.set_script_obstacle(999, NO_OWNER, None, false);
+            }
+            Ok::<_, ()>(true)
+        })
+        .unwrap();
+        if owner == 8 {
+            assert_eq!(
+                calls,
+                [GameEvent::HitSuccess {
+                    attacker: 8,
+                    victim: NO_OWNER
+                }]
+            );
+            assert!(!sim.player(1).unwrap().is_alive);
+            assert_eq!(sim.player(0).unwrap().kills, 1);
+        } else {
+            assert!(calls.is_empty());
+            assert!(sim.player(1).unwrap().is_alive);
+            assert_eq!(sim.player(0).unwrap().kills, 0);
+        }
+    }
+}
+
+#[test]
 fn destroying_a_wall_opens_the_path_for_a_second_shot_in_the_same_tick() {
     let mut sim = arena();
     sim.add_player(1, 1, 200, 100);
@@ -438,6 +484,61 @@ fn delayed_mine_arms_and_triggers_on_hidden_targets() {
     assert!(s.state.mines.is_empty());
     steps(&mut s, 9);
     assert!(!s.player(0).unwrap().is_alive);
+}
+
+#[test]
+fn remote_detonation_walks_owned_mines_in_depth_order_with_stable_ties() {
+    let mut sim = arena();
+    for (x, y) in [(290, 160), (460, 120), (610, 160)] {
+        sim.player_mut(0).unwrap().pos = Position::new(x, y);
+        sim.give_weapon(0, Weapon::Mine);
+        sim.fire_bullet(0);
+        steps(&mut sim, 9);
+    }
+    sim.player_mut(0).unwrap().pos = Position::new(100, 400);
+    steps(&mut sim, 120);
+    assert_eq!(sim.state.mines.len(), 3);
+    sim.give_weapon(0, Weapon::Detonator);
+    sim.fire_bullet(0);
+    assert!(sim.state.mines.is_empty());
+    assert_eq!(sim.player(0).unwrap().ammo[Weapon::Detonator as usize], 0);
+    let blasts: Vec<_> = sim
+        .state
+        .explosions
+        .iter()
+        .map(|blast| (blast.owner_id, blast.pos))
+        .collect();
+    assert_eq!(
+        blasts,
+        [
+            (0, Position::new(425, 89)),
+            (0, Position::new(255, 129)),
+            (0, Position::new(575, 129)),
+        ]
+    );
+}
+
+#[test]
+fn a_blast_triggers_nearby_mines_in_reverse_depth_order() {
+    let mut sim = arena();
+    sim.add_obstacle(260, 180, 270, 190);
+    for (x, y) in [(310, 200), (350, 290), (390, 200), (700, 200)] {
+        sim.place_mine(x, y);
+    }
+    steps(&mut sim, 120);
+    sim.explode(Position::new(300, 200).rect(101, 84), 0);
+    sim.tick_with_elapsed(&[], 142);
+    assert_eq!(sim.state.mines.len(), 1);
+    assert_eq!(sim.state.mines[0].pos, Position::new(685, 180));
+    let blasts: Vec<_> = sim.state.explosions.iter().skip(1).map(|e| e.pos).collect();
+    assert_eq!(
+        blasts,
+        [
+            Position::new(300, 237),
+            Position::new(340, 147),
+            Position::new(260, 147),
+        ]
+    );
 }
 
 #[test]

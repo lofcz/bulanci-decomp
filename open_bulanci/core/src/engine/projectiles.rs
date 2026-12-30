@@ -206,19 +206,32 @@ impl EngineSimulation {
         self.explode(mine.bounds(), mine.owner_id);
     }
 
+    fn take_mines_by_depth(&mut self, mut selected: impl FnMut(&Mine) -> bool) -> Vec<Mine> {
+        let mut mines = Vec::new();
+        self.state.mines.retain(|mine| {
+            if selected(mine) {
+                mines.push(*mine);
+                false
+            } else {
+                true
+            }
+        });
+        mines.sort_unstable_by_key(|mine| (mine.bounds().y2, mine.depth_order));
+        mines
+    }
+
     pub(super) fn detonate_mines(&mut self, owner: u8) -> (usize, usize) {
         let mut total = 0;
-        let mut fired = 0;
-        for i in (0..self.state.mines.len()).rev() {
-            let m = self.state.mines[i];
-            if m.owner_id != owner {
-                continue;
+        let mines = self.take_mines_by_depth(|mine| {
+            if mine.owner_id != owner {
+                return false;
             }
             total += 1;
-            if m.armed {
-                fired += 1;
-                self.trigger_mine(i);
-            }
+            mine.armed
+        });
+        let fired = mines.len();
+        for mine in mines {
+            self.explode(mine.bounds(), mine.owner_id);
         }
         (fired, total)
     }
@@ -320,11 +333,9 @@ impl EngineSimulation {
                 }
             }
         }
-        for i in (0..self.state.mines.len()).rev() {
-            let m = self.state.mines[i];
-            if m.armed && area.overlaps(m.bounds()) {
-                self.trigger_mine(i);
-            }
+        let mines = self.take_mines_by_depth(|mine| mine.armed && area.overlaps(mine.bounds()));
+        for mine in mines.into_iter().rev() {
+            self.explode(mine.bounds(), mine.owner_id);
         }
         Ok(())
     }
