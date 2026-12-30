@@ -29,4 +29,5 @@ taffy = "0.10"
 getrandom = "0.3"
 
 [build-dependencies]
+blake2 = { version = "0.10", default-features = false }
 zstd = "0.13"

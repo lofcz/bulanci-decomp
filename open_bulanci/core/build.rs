@@ -1,3 +1,5 @@
+use blake2::{Blake2s256, Digest};
+use std::collections::BTreeMap;
 use std::env;
 use std::fmt::Write;
 use std::fs;
@@ -25,8 +27,66 @@ fn add_sources(root: &Path, dir: &Path, entries: &mut Vec<(String, PathBuf)>) {
     }
 }
 
+fn simulation_id() -> [u8; 32] {
+    let mut inputs = BTreeMap::new();
+    for path in [
+        "src/lib.rs",
+        "src/engine.rs",
+        "src/engine",
+        "src/levels.rs",
+        "src/levels",
+        "src/luau_vm.rs",
+        "src/lockstep.rs",
+        "src/replay.rs",
+    ] {
+        println!("cargo:rerun-if-changed={path}");
+        let path = Path::new(path);
+        let files = if path.is_dir() {
+            fs::read_dir(path)
+                .unwrap()
+                .map(|f| f.unwrap().path())
+                .filter(|f| f.extension().is_some_and(|ext| ext == "rs"))
+                .collect::<Vec<_>>()
+        } else {
+            vec![path.to_owned()]
+        };
+        for file in files {
+            let key = file.to_str().unwrap().replace('\\', "/");
+            let source = fs::read_to_string(&file).unwrap().replace("\r\n", "\n");
+            inputs.insert(key, source);
+        }
+    }
+    println!("cargo:rerun-if-changed=../Cargo.lock");
+    let lock = fs::read_to_string("../Cargo.lock").expect("missing workspace lock file");
+    for package in lock.split("[[package]]").skip(1) {
+        let field = |key: &str| {
+            package
+                .lines()
+                .find_map(|s| s.strip_prefix(key))
+                .unwrap()
+                .trim_matches('"')
+        };
+        let name = field("name = ");
+        if matches!(
+            name,
+            "mlua" | "mlua-sys" | "luau0-src" | "serde" | "postcard"
+        ) {
+            inputs.insert(format!("dependency/{name}"), field("version = ").to_owned());
+        }
+    }
+    let mut hash = Blake2s256::new();
+    for (name, data) in inputs {
+        for part in [name, data] {
+            hash.update((part.len() as u64).to_le_bytes());
+            hash.update(part.as_bytes());
+        }
+    }
+    hash.finalize().into()
+}
+
 fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(output.join("simulation.id"), simulation_id()).unwrap();
     let pack_path = Path::new("../assets.pack");
     println!("cargo:rerun-if-changed={}", pack_path.display());
     let data = fs::read(pack_path).expect("missing assets.pack");
