@@ -48,9 +48,10 @@ pub(super) fn inspect(map: &Map, src: &Value) -> Vec<Issue> {
         .collect();
     sorted.sort_unstable_by_key(|(_, b)| b.lo[0] as i32);
     for (i, &(target, b)) in sorted.iter().enumerate() {
-        if [b.lo[0], b.lo[1], b.hi[0], b.hi[1]]
-            .iter()
-            .any(|&v| v as i32 % CELL != 0)
+        if target.follows_grid(src)
+            && [b.lo[0], b.lo[1], b.hi[0], b.hi[1]]
+                .iter()
+                .any(|&v| v as i32 % CELL != 0)
         {
             issues.push(Issue {
                 target,
@@ -116,7 +117,7 @@ pub(super) fn clone_offset(src: &Value, active: &[Id], grid: i32) -> Result<Vec3
     if shapes.is_empty() {
         return Ok([grid as f32, grid as f32, 0.]);
     }
-    let grid = if active.iter().any(|id| id.0 == Kind::Solid) {
+    let grid = if active.iter().any(|id| id.follows_grid(src)) {
         grid.max(CELL)
     } else {
         grid

@@ -205,6 +205,11 @@ impl Editor {
                         grams.to_string(),
                         Field::Mass(path("mass_grams")),
                     ));
+                    rows.push(Row::toggle(
+                        "Anchored",
+                        v["anchored"].as_bool().unwrap_or_default(),
+                        Field::Toggle(path("anchored")),
+                    ));
                     let mut choices = vec![String::new()];
                     choices.extend(names(&self.meshes));
                     rows.push(Row::choice("Mesh", path("mesh"), src, choices));

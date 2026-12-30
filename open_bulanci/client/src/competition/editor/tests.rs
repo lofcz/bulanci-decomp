@@ -392,6 +392,9 @@ fn region_picker_places_a_pack_image_and_preserves_its_source_on_undo() -> Resul
     assert_eq!(editor.doc.source, initial);
     click(&mut editor, CENTER)?;
     let sprite = &editor.doc.map.cutouts[0];
+    let corners = sprite.corners().map(|p| editor.view.camera.project_f32(p));
+    let ratio = dist(corners[0], corners[1]) / dist(corners[0], corners[3]);
+    assert!((ratio - stamp.size[0] / stamp.size[1]).abs() < 0.001);
     assert_eq!(sprite.uv, stamp.uv);
     assert_eq!(editor.doc.map.atlas, stamp.atlas);
     assert!((sprite.size[0] / sprite.size[1] - stamp.size[0] / stamp.size[1]).abs() < 0.001);
@@ -404,6 +407,54 @@ fn region_picker_places_a_pack_image_and_preserves_its_source_on_undo() -> Resul
     editor.doc.undo(false)?;
     editor.doc.undo(false)?;
     assert_eq!(editor.doc.source, initial);
+    Ok(())
+}
+
+#[test]
+fn sentries_keep_their_shields_trigger_lanes_and_clips_when_parts_change() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let editor = dir.blank()?;
+    let mut doc = editor.doc;
+    doc.edit("Set sentry", |src, _| {
+        src["parts"] = json!([
+            {"min":[64,128,0],"max":[96,160,40],"material":"Timber","tag":"box"},
+            {"min":[320,320,0],"max":[352,352,40],"material":"Timber","tag":"shield"},
+            {"min":[288,320,0],"max":[320,352,40],"material":"Timber","tag":"guard"}
+        ]);
+        src["interactions"] = json!({
+            "sentries":[{"body":2,"shield":1,"weapon":"Pistol","interval":180,"windup":26,
+                "duration":90,"exposure":[22,64],"lanes":[
+                    {"min":[352,256,0],"max":[768,416,48],"muzzle":[352,336,16],"facing":[1,0,0]}
+                ]}],
+            "animations":[{"part":2,"trigger":[0,0],"texture":editor.images[0],
+                "anchor":[304,336,0],"width":32,"height":32,"scale":1000,
+                "frames":[[128,0,0,[0,0,0]]]}]
+        });
+        Ok(())
+    })?;
+    doc.map.interactions.validate(&doc.map)?;
+    doc.selected = vec![Id(Kind::Part, 0)];
+    doc.delete()?;
+    let s = &doc.map.interactions.sentries[0];
+    assert_eq!((s.body, s.shield), (1, Some(0)));
+    doc.selected = vec![Id(Kind::Part, 1), Id(Kind::Part, 0)];
+    doc.translate([32., 32., 0.])?;
+    assert_eq!(doc.map.interactions.sentries[0].lanes[0].muzzle.x, 384);
+    assert_eq!(doc.map.interactions.animations[0].anchor.x, 336);
+    doc.duplicate(128)?;
+    let s = &doc.map.interactions.sentries[1];
+    assert_eq!((s.body, s.shield), (2, Some(3)));
+    let clip = &doc.map.interactions.animations[1];
+    assert_eq!((clip.part, clip.trigger), (Some(2), Some([1, 0])));
+    assert_eq!(clip.anchor.x, doc.map.parts[2].min.x + 16);
+    doc.map.interactions.validate(&doc.map)?;
+    doc.selected = vec![Id(Kind::Part, 1), Id(Kind::Part, 0)];
+    doc.delete()?;
+    let s = &doc.map.interactions.sentries[0];
+    assert_eq!((s.body, s.shield), (0, Some(1)));
+    let clip = &doc.map.interactions.animations[0];
+    assert_eq!((clip.part, clip.trigger), (Some(0), Some([0, 0])));
+    doc.map.interactions.validate(&doc.map)?;
     Ok(())
 }
 
@@ -464,6 +515,8 @@ fn new_camera_light_links_and_manual_mass_survive_pack_preview() -> Result<()> {
     editor.doc.put(Kind::Part,json!({"min":[288,704,0],"max":[320,736,32],"tag":"parcel","material":"Timber","mesh":editor.meshes[0]}),false)?;
     editor.modify(field(&editor, "Mass (g)"), 0, Some("125000"))?;
     assert_eq!(editor.doc.map.parts[0].mass_grams, 125000);
+    editor.modify(field(&editor, "Anchored"), 0, None)?;
+    assert!(editor.doc.map.parts[0].anchored);
     editor.project.save(&mut editor.doc)?;
     let again = Editor::open(&editor.project.path, 0)?;
     assert_eq!(again.doc.source, editor.doc.source);
@@ -471,6 +524,35 @@ fn new_camera_light_links_and_manual_mass_survive_pack_preview() -> Result<()> {
         again.doc.map.interactions.pulses,
         editor.doc.map.interactions.pulses
     );
+    Ok(())
+}
+
+#[test]
+fn navigation_alignment_applies_only_to_walkable_platforms_and_slopes() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    editor.view.grid = 1;
+    editor.doc.put(
+        Kind::Solid,
+        json!([[481, 481, 0], [514, 514, 31], "Flat", "Brick"]),
+        false,
+    )?;
+    let needs_grid = |editor: &Editor| {
+        editor
+            .doc
+            .issues
+            .iter()
+            .any(|issue| issue.message.contains("grid"))
+    };
+    assert!(!needs_grid(&editor));
+    assert_eq!(editor.horizontal_grid(), 1);
+    let id = editor.doc.active().unwrap();
+    editor.doc.toggle_floor(id)?;
+    assert!(needs_grid(&editor));
+    assert_eq!(editor.horizontal_grid(), super::audit::CELL);
+    editor.doc.toggle_floor(id)?;
+    editor.modify(field(&editor, "Slope"), 1, None)?;
+    assert!(needs_grid(&editor));
     Ok(())
 }
 
@@ -642,5 +724,40 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     editor.doc.undo(false)?;
     let restored = draw(&editor, "surface_restored")?;
     assert_eq!(changed(&before, &restored), 0);
+    let (at, clip) = (0..Map::count())
+        .find_map(|index| {
+            Map::get(index)
+                .interactions
+                .animations
+                .iter()
+                .find(|a| {
+                    a.trigger.is_none()
+                        && !a.on_break
+                        && a.pauses_ms.is_empty()
+                        && a.frames.len() > 1
+                })
+                .map(|clip| (index, clip))
+        })
+        .unwrap();
+    let mut editor = Editor::open(&dir.0, at)?;
+    let p = clip.anchor;
+    editor.view.focus([p.x as f32, p.y as f32, p.z as f32], 1.2);
+    key(&mut editor, KeyCode::KeyK)?;
+    editor.refresh(&Input::default(), Duration::from_millis(450))?;
+    key(&mut editor, KeyCode::KeyK)?;
+    assert!(!editor.running);
+    assert!(editor.timeline > 1.);
+    let frame = editor.timeline.floor();
+    key(&mut editor, KeyCode::BracketLeft)?;
+    assert_eq!(editor.timeline, frame - 1.);
+    draw(&editor, "timeline")?;
+    editor.clean_view = true;
+    let moving = draw(&editor, "timeline_play")?;
+    editor.clean_view = false;
+    key(&mut editor, KeyCode::KeyJ)?;
+    editor.clean_view = true;
+    let start = draw(&editor, "timeline_zero")?;
+    assert!(changed(&start, &moving) > 100);
+    assert!(!editor.doc.dirty);
     Ok(())
 }

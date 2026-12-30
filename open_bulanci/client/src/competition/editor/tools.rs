@@ -125,9 +125,14 @@ impl Editor {
             }
         }
         if matches!(self.tool, Tool::Block | Tool::Deck | Tool::Ramp) {
+            let step = if self.tool == Tool::Block {
+                self.view.grid
+            } else {
+                CELL
+            };
             for axis in 0..2 {
-                b.lo[axis] = snap(b.lo[axis], CELL);
-                b.hi[axis] = snap(b.hi[axis], CELL).max(b.lo[axis] + CELL as f32);
+                b.lo[axis] = snap(b.lo[axis], step);
+                b.hi[axis] = snap(b.hi[axis], step).max(b.lo[axis] + step as f32);
             }
         }
         b.hi[2] += size[2];
@@ -192,7 +197,15 @@ impl Editor {
                 } else {
                     96. / w.max(h)
                 };
-                let value = json!({"origin":point,"size":[w*scale,h*scale],"uv":stamp.uv});
+                let mut origin = point;
+                let camera = self.view.camera;
+                if camera.pitch.cos().abs() < 0.001 {
+                    origin[2] += 0.5;
+                }
+                let value = json!({
+                    "origin":origin, "size":[w*scale,h*scale], "uv":stamp.uv,
+                    "yaw": camera.yaw, "tilt":camera.pitch
+                });
                 b = super::cutout::bounds(&value);
                 (Kind::Cutout, value)
             }
@@ -241,8 +254,7 @@ impl Editor {
             "Choose a solid or a breakable"
         );
         self.doc.edit("Fit collision", |level, selected| {
-            let grid = if kind == Kind::Solid { CELL } else { 1 };
-            let (mut lo, mut hi) = id.bounds(level).envelope(grid);
+            let (mut lo, mut hi) = id.bounds(level).envelope(1);
             for (i, key) in ["width", "height"].into_iter().enumerate() {
                 lo[i] = lo[i].max(0);
                 hi[i] = hi[i].min(level[key].as_i64().unwrap_or_default() as i32);
@@ -300,7 +312,12 @@ impl Editor {
     }
 
     pub(super) fn horizontal_grid(&self) -> i32 {
-        if self.doc.selected.iter().any(|id| id.0 == Kind::Solid) {
+        if self
+            .doc
+            .selected
+            .iter()
+            .any(|id| id.follows_grid(&self.doc.source))
+        {
             self.view.grid.max(CELL)
         } else {
             self.view.grid

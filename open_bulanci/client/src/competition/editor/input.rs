@@ -121,6 +121,15 @@ impl Editor {
                 }
             }
             Cmd::Markers => self.view.markers = !self.view.markers,
+            Cmd::Animate => self.running = !self.running,
+            Cmd::Step(by) => {
+                self.running = false;
+                self.timeline = (self.timeline.floor() + f64::from(by)).max(0.);
+            }
+            Cmd::Rewind => {
+                self.running = false;
+                self.timeline = 0.;
+            }
             Cmd::Slice | Cmd::Floor(_) => {
                 let step = if let Cmd::Floor(n) = cmd { n } else { 0 };
                 let old = self.doc.floor;
@@ -299,6 +308,10 @@ impl Editor {
                 (KeyG, Cmd::Grid),
                 (KeyN, Cmd::Snap),
                 (KeyM, Cmd::Markers),
+                (KeyK, Cmd::Animate),
+                (KeyJ, Cmd::Rewind),
+                (BracketLeft, Cmd::Step(-1)),
+                (BracketRight, Cmd::Step(1)),
                 (KeyP, Cmd::Top),
                 (PageUp, Cmd::Floor(1)),
                 (PageDown, Cmd::Floor(-1)),

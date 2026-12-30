@@ -170,6 +170,8 @@ impl Editor {
                     }
                     let tip = if row.label == "Mass (g)" {
                         "Mass in grams   0 computes weight from volume and density"
+                    } else if row.label == "Anchored" {
+                        "Stay in place when breakable supports collapse"
                     } else if row.label == "Health" {
                         "Hit points   0 uses surface strength"
                     } else if row.label == "Mode" {

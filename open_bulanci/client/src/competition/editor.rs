@@ -2,6 +2,7 @@ mod audit;
 mod cutout;
 mod document;
 mod input;
+mod interactions;
 mod project;
 mod properties;
 mod tools;
@@ -86,6 +87,9 @@ enum Cmd {
     Grid,
     Snap,
     Markers,
+    Animate,
+    Step(i32),
+    Rewind,
     Slice,
     Floor(i32),
     Tab(Tab),
@@ -128,6 +132,8 @@ pub(super) struct Editor {
     modal: Option<Modal>,
     job: Option<Worker>,
     clock: Duration,
+    timeline: f64,
+    running: bool,
     notice: Option<(String, bool, Duration)>,
     clean_view: bool,
     inside: bool,
@@ -159,6 +165,8 @@ impl Editor {
             modal: None,
             job: None,
             clock: Duration::ZERO,
+            timeline: 0.,
+            running: false,
             notice: None,
             clean_view: false,
             inside: false,
@@ -186,6 +194,8 @@ impl Editor {
         self.doc = doc;
         self.project = project;
         self.view = View::new(&self.doc);
+        self.timeline = 0.;
+        self.running = false;
         self.reset();
         self.modal = None;
         self.notice = None;
@@ -202,6 +212,9 @@ impl Editor {
 
     fn refresh(&mut self, input: &Input, dt: Duration) -> Result<Action> {
         self.clock += dt;
+        if self.running && input.focused() && self.modal.is_none() && self.job.is_none() {
+            self.timeline += dt.as_secs_f64() * f64::from(bulanci_core::arena::HZ);
+        }
         if self
             .notice
             .as_ref()
@@ -244,10 +257,11 @@ impl Editor {
     }
 
     pub(super) fn draw(&self, canvas: &mut Canvas, font: &Font) {
-        canvas.world = Some(world::Scene::preview(
+        canvas.world = Some(world::Scene::preview_at(
             self.view.camera,
             self.doc.map.clone(),
             self.doc.revision,
+            self.timeline as u32,
         ));
         if !self.clean_view || self.modal.is_some() || self.job.is_some() {
             self.paint(canvas, font);

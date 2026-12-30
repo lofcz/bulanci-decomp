@@ -122,7 +122,7 @@ pub(super) fn vector(v: &Value) -> Vec3 {
     std::array::from_fn(|i| v[i].as_f64().unwrap_or_default() as f32)
 }
 
-fn index(v: &Value) -> Option<usize> {
+pub(super) fn index(v: &Value) -> Option<usize> {
     v.as_u64().and_then(|n| n.try_into().ok())
 }
 
@@ -167,6 +167,10 @@ impl Id {
             && list(source, "/walkable")
                 .iter()
                 .any(|id| index(id) == Some(self.1))
+    }
+
+    pub fn follows_grid(self, source: &Value) -> bool {
+        self.0 == Kind::Solid && (self.value(source)[2] != "Flat" || self.walkable(source))
     }
 
     pub fn owner(self, source: &Value) -> Option<Id> {
@@ -261,6 +265,9 @@ impl Id {
                 _ => {}
             }
         }
+        if self.0 == Kind::Part {
+            super::interactions::shift_part(level, self.1, delta);
+        }
         if let Some(key) = self.0.bind() {
             for path in ["scenery", "cutouts", "brushes"] {
                 if let Some(meshes) = level.get_mut(path).and_then(Value::as_array_mut) {
@@ -279,11 +286,14 @@ impl Id {
     fn duplicate(
         self,
         level: &mut Value,
-        copy_solid: impl Fn(usize) -> Option<usize>,
+        copy_id: impl Fn(usize) -> Option<usize>,
     ) -> Result<Self> {
         ensure!(!self.0.fixed(), "This marker is required once per slot");
         let v = self.value(level).clone();
         let other = insert(level, self.0, v)?;
+        if self.0 == Kind::Part {
+            super::interactions::duplicate_part(level, self.1, other.1, &copy_id);
+        }
         if self.walkable(level) {
             level["walkable"]
                 .as_array_mut()
@@ -301,7 +311,7 @@ impl Id {
                                     copy.get_mut("solids").and_then(Value::as_array_mut)
                                 {
                                     ids.retain_mut(|old| {
-                                        if let Some(new) = index(old).and_then(&copy_solid) {
+                                        if let Some(new) = index(old).and_then(&copy_id) {
                                             *old = json!(new);
                                             true
                                         } else {
@@ -342,6 +352,9 @@ pub(super) fn unbind(v: &mut Value) {
 }
 
 fn remap_art(level: &mut Value, key: &str, remap: impl Fn(&mut Value) -> bool + Copy) {
+    if key == "part" {
+        super::interactions::remap_parts(level, remap);
+    }
     for path in ["/scenery", "/cutouts", "/brushes", "/interactions/pulses"] {
         if let Some(rows) = level.pointer_mut(path).and_then(Value::as_array_mut) {
             rows.retain_mut(|m| {
@@ -416,7 +429,7 @@ pub(super) fn resize(level: &mut Value, id: Id, axis: usize, extent: f32) -> Res
     Ok(())
 }
 
-fn shift(value: &mut Value, delta: Vec3, fractional: bool) {
+pub(super) fn shift(value: &mut Value, delta: Vec3, fractional: bool) {
     let pos = vector(value);
     for i in 0..3 {
         if delta[i] != 0. {
@@ -805,16 +818,16 @@ impl Document {
         self.edit("Duplicate", |level, selected| {
             let original = roots(level, selected);
             let delta = audit::clone_offset(level, &original, offset)?;
-            let base = Kind::Solid.list(level).len();
-            let solids: Vec<_> = original
-                .iter()
-                .filter(|id| id.0 == Kind::Solid)
-                .map(|id| id.1)
-                .collect();
+            let bases = [Kind::Solid, Kind::Part].map(|kind| (kind, kind.list(level).len()));
             selected.clear();
-            for id in original {
+            for &id in &original {
                 let copy = id.duplicate(level, |i| {
-                    solids.iter().position(|&old| old == i).map(|n| base + n)
+                    let (_, base) = bases.iter().find(|(kind, _)| *kind == id.0)?;
+                    original
+                        .iter()
+                        .filter(|old| old.0 == id.0)
+                        .position(|old| old.1 == i)
+                        .map(|n| base + n)
                 })?;
                 if matches!(copy.0, Kind::Mesh | Kind::Cutout) {
                     unbind(&mut copy.0.items(level)?[copy.1]);

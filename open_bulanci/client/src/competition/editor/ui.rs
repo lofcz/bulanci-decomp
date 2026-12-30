@@ -151,10 +151,24 @@ impl Button {
 }
 
 impl Editor {
+    fn timeline_visible(&self) -> bool {
+        let map = &self.doc.map;
+        self.running
+            || self.timeline > 0.
+            || !map.interactions.animations.is_empty()
+            || !map.interactions.currents.is_empty()
+            || !map.interactions.pulses.is_empty()
+            || map
+                .cutouts
+                .iter()
+                .any(|c| c.fx != bulanci_core::arena::scenery::CutoutFx::None)
+    }
+
     pub(super) fn over_world(&self, point: Pixel) -> bool {
         contains([0, TOP, PANEL, BOTTOM - TOP], point)
             && !contains([8, 59, 40, 468], point)
             && !contains([56, 530, 520, 36], point)
+            && !(self.timeline_visible() && contains([371, 494, 201, 34], point))
     }
 
     pub(super) fn button_at(&self, at: Pixel) -> Option<Cmd> {
@@ -358,6 +372,36 @@ impl Editor {
             b.push(Button::new([x, 534, w, 28], label, cmd, tip).active(active));
         }
         self.panel_buttons(&mut b);
+        if self.timeline_visible() {
+            let label = if self.running { "Pause" } else { "Play FX" };
+            b.push(
+                Button::new(
+                    [375, 498, 66, 26],
+                    label,
+                    Cmd::Animate,
+                    "Play or pause map effects   K",
+                )
+                .active(self.running),
+            );
+            b.push(Button::new(
+                [443, 498, 26, 26],
+                "<",
+                Cmd::Step(-1),
+                "Previous tick   [",
+            ));
+            b.push(Button::new(
+                [471, 498, 69, 26],
+                format!("{} t", self.timeline as u32),
+                Cmd::Rewind,
+                "Rewind   J",
+            ));
+            b.push(Button::new(
+                [542, 498, 26, 26],
+                ">",
+                Cmd::Step(1),
+                "Next tick   ]",
+            ));
+        }
         let count = self.doc.issues.len();
         if count > 0 {
             let label = if count == 1 {
@@ -408,6 +452,9 @@ impl Editor {
             fill(c, [15, y, 26, 1], RIM);
         }
         panel(c, [56, 530, 516, 36]);
+        if self.timeline_visible() {
+            panel(c, [371, 494, 201, 34]);
+        }
         self.draw_panel(c, f);
         fill(c, [0, BOTTOM, 800, 600 - BOTTOM], INK);
         fill(c, [0, BOTTOM, 800, 1], RIM);
@@ -536,6 +583,7 @@ impl Editor {
                     ("Ctrl + Z   /   Ctrl + Y", "Undo or redo"),
                     ("Ctrl + N O S", "New, open and save JSON"),
                     ("Ctrl + B   /   F5", "Compile a .pack or playtest"),
+                    ("K    J    [  ]", "Play effects, rewind or step one tick"),
                 ];
                 for (i, (key, label)) in rows.into_iter().enumerate() {
                     let y = 110 + i as i32 * 23;
