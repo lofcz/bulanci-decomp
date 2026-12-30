@@ -329,8 +329,8 @@ impl LevelRuntime {
         simulation.prepare_level_start(intro.cursor_track_ended);
         runtime.advance_intro(&mut state, simulation, intro)?;
         runtime.call(&mut state, simulation, "Start", &[])?;
-        simulation.finish_level_setup();
         runtime.update_zones(&mut state, simulation)?;
+        simulation.finish_level_setup();
         state.stopped = false;
         let now = state.now_ms;
         for view in &mut state.views {

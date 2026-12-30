@@ -276,6 +276,42 @@ fn eight_bit_training_matches_retail_180() -> Result<()> {
 
 #[test]
 #[ignore = "requires original game assets and an offscreen GPU"]
+fn eight_bit_guard_and_bot_teleports_match_retail_180() -> Result<()> {
+    compare_recording(
+        65859,
+        6592,
+        16,
+        5056,
+        &[
+            (1, 0x9c776d1d),
+            (375, 0xe5594739),
+            (427, 0xdcb46551),
+            (531, 0xb2b30db8),
+            (956, 0xba3ba25c),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn eight_bit_weapon_drop_and_guard_timer_match_retail_180() -> Result<()> {
+    compare_recording(
+        65859,
+        6766,
+        17,
+        5032,
+        &[
+            (1704, 0x89b64267),
+            (1783, 0x40de641a),
+            (1864, 0x32ddec7b),
+            (1945, 0x389218f7),
+            (2026, 0xbd1ac175),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
 fn exitus_mine_under_respawn_matches_retail_180() -> Result<()> {
     compare_recording(
         65860,

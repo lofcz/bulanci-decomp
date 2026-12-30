@@ -354,6 +354,21 @@ fn steel_works_starts_the_crane_before_arming_bots_in_depth_order() -> Result<()
 }
 
 #[test]
+fn eight_bit_guard_reacts_to_the_starting_positions_before_bots_arm() -> Result<()> {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 0, 0);
+    let seed = 6592;
+    sim.start_round(RoundRules::training(), seed);
+    let (_, level) = LevelRuntime::load(65859, seed, &mut sim)?;
+    let guard = level.view_at_slot(9).unwrap();
+    assert!(guard.playing);
+    assert_eq!(guard.track, 1);
+    let teleport_times = [125, 126, 127].map(|id| sim.player(id).unwrap().bot.teleport_ms);
+    assert_eq!(teleport_times, [6_000, 8_000, 15_000]);
+    Ok(())
+}
+
+#[test]
 fn guard_shot_carries_its_directional_sprite_into_the_simulation() -> Result<()> {
     for (track, resource, w, h) in [(4, 65634, 9, 5), (5, 65632, 5, 9)] {
         let (mut runtime, mut state, mut sim) = start(65859, LevelRole::Client)?;

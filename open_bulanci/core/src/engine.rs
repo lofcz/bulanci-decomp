@@ -180,10 +180,10 @@ impl EngineSimulation {
             }
             hits.dispatch(self)?;
         }
+        self.update_items();
         (hits.callback)(self, LevelEvent::Animate)?;
         hits.dispatch(self)?;
         self.advance_teleports();
-        self.update_items();
         self.advance_bullets(&mut hits)?;
         for id in self.timers.actor_ids(&self.state.players) {
             let Some(index) = self.player_index(id) else {
