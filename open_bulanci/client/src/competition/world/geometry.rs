@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 mod fittings;
-mod props;
+mod lantern;
+mod models;
 
 const CELL: i32 = 256;
 const PAINT: u32 = 10;
-const ENAMEL: u32 = 11;
 const LANTERN: u32 = 16;
 const UP: Vec3 = [0., 0., 1.];
 
@@ -98,7 +98,7 @@ impl Geometry {
                     (solid.min.y + solid.max.y) / 2 / CELL,
                 ),
                 |m| {
-                    if !m.footing(map, solid) {
+                    if !m.footing(map, solid) && !m.crate_stack(solid) {
                         m.solid(solid);
                     }
                     m.fittings(map, solid);

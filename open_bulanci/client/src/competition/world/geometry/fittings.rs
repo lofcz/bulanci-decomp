@@ -1,9 +1,32 @@
-use super::{vector, Builder, Paint, Vec3};
+use super::{models, vector, Builder, Paint, Vec3};
 use bulanci_core::arena::map::{Map, Material, PropKind, Ramp, Solid, Theme};
 use bulanci_core::arena::Point;
 use std::f32::consts::PI;
 
 impl Builder {
+    pub(super) fn crate_stack(&mut self, s: &Solid) -> bool {
+        if s.material != Material::Timber || s.min.z != 0 || s.ramp != Ramp::Flat || s.max.z > 64 {
+            return false;
+        }
+        let [x, y, _] = vector(s.min);
+        let [x1, y1, h] = vector(s.max);
+        let columns = ((x1 - x) / 56.).round().max(1.);
+        let rows = ((y1 - y) / 56.).round().max(1.);
+        let width = (x1 - x) / columns;
+        let depth = (y1 - y) / rows;
+        for i in 0..columns as usize {
+            for j in 0..rows as usize {
+                let center = [
+                    x + (i as f32 + 0.5) * width,
+                    y + (j as f32 + 0.5) * depth,
+                    0.,
+                ];
+                models::CRATE.place(self, center, [width, depth, h], 0., [255; 3]);
+            }
+        }
+        true
+    }
+
     pub(super) fn footing(&mut self, map: &Map, solid: &Solid) -> bool {
         if map.theme != Theme::Grove
             || solid.min.z > 0
@@ -48,6 +71,12 @@ impl Builder {
 
     pub(super) fn fittings(&mut self, map: &Map, s: &Solid) {
         match (s.material, map.theme) {
+            (Material::Brick, Theme::Mill) if s.max.x - s.min.x >= 160 && s.max.z >= 84 => {
+                let x = (s.min.x + s.max.x) as f32 * 0.5;
+                let size = 0.76 * s.max.z as f32;
+                let wheel = [x, s.max.y as f32 - 3., (s.max.z as f32 - size) * 0.5];
+                models::MILL_WHEEL.place(self, wheel, [size; 3], 0., [255; 3]);
+            }
             (Material::Canvas, Theme::Fair) if s.min.z > 0 => self.awning(map, s),
             (Material::Steel, Theme::Mill) if s.ramp != Ramp::Flat || s.min.z > 0 => {
                 self.walkway(s)
@@ -69,6 +98,9 @@ impl Builder {
         } else {
             [242, 65, 57]
         };
+        let origin = [(left + right) * 0.5, (back + front) * 0.5, 0.];
+        let size = [right - left, front - back, s.min.z as f32];
+        models::STALL.place(self, origin, size, 0., stripe.color);
         let panels = ((right - left) / 16.).round() as usize;
         let width = (right - left) / panels as f32;
         for i in 0..panels {
