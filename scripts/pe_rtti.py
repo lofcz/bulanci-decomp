@@ -5,12 +5,12 @@ four bytes later, after the pointer to the complete object locator.
 """
 
 from collections import defaultdict
-import json
 
 import check_matches
 from eh.coff import MetadataDefinitions, parse
 from eh.vtables import extract
 from pe_coff import relocate
+import release
 import verify_crt
 
 
@@ -19,8 +19,7 @@ LAYOUT = check_matches.ROOT / "config/bulanci/link_rtti.jsonl"
 
 def _layout():
     layout = {}
-    for line in LAYOUT.read_text().splitlines():
-        row = json.loads(line)
+    for row in release.records(LAYOUT):
         name, va = row["symbol"], check_matches.number(row["va"])
         if (set(row) != {"symbol", "va"} or name in layout or
                 not name.startswith(("??_7", "??_R")) or not 0 < va < 1 << 32 or va % 4):

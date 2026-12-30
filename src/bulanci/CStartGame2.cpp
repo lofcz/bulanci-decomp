@@ -249,6 +249,9 @@ CStartGame2::CStartGame2(CGame* owner)
     int levelCount = game->LevelCount();
     for (int i = 0; i < levelCount; ++i)
         levels->AddLevel(game->GetLevel(i));
+#if BULANCI_RELEASE >= 182
+    levels->SelectLevel(game->LevelGuid());
+#endif
     AddChild(levels);
     if (!game->IsHost())
         levels->Disable();

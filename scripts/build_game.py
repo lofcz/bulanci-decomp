@@ -1,7 +1,8 @@
 """Incremental VC8 build of the game using the supplied retail data.
 
-Run python scripts/build_game.py --exact to reproduce the release image
-under build/exact. With no flags the native VC8 link goes to build/native.
+Run python scripts/build_game.py --exact to reproduce the 1.82 release under
+build/exact-1.82. With no flags the native VC8 link goes to build/native-1.82.
+Add --release 1.80 for the earlier release in build/exact or build/native.
 """
 
 import argparse
@@ -20,15 +21,16 @@ import check_startup
 from eh.funcinfo import PEReader
 import library_build
 import match_leaf as leaf
+import release
 
 ROOT = leaf.ROOT
 TOOLS = leaf.TOOLS
 VC = TOOLS / "msvc8"
 SDK = VC / "PlatformSDK/Lib"
 DX = TOOLS / "dxsdk_feb2007/Lib/x86"
-OUT = ROOT / "build/native"
-EXACT_OUT = ROOT / "build/exact"
-RELEASE_SHA256 = "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39"
+OUT = ROOT / ("build/native" + release.SUFFIX)
+EXACT_OUT = ROOT / ("build/exact" + release.SUFFIX)
+RELEASE_SHA256 = release.INFO["sha256"]
 UNITS = ROOT / "config/bulanci/units_listing.csv"
 
 
@@ -113,7 +115,7 @@ def write_graph(units, out=OUT):
                     description="LIB $out")
         for path in units:
             inputs = library_build.inputs(path) | {
-                script, Path(leaf.__file__), Path(library_build.__file__), VC / "Bin/cl.exe"}
+                script, Path(leaf.__file__), Path(library_build.__file__), Path(release.__file__), VC / "Bin/cl.exe"}
             inputs.discard(path)
             writer.build(path.stem + ".obj", "vc8", str(path),
                          implicit=sorted(str(p) for p in inputs))
@@ -285,11 +287,18 @@ def main():
                         help="export just the icons, manifest and data pack, then exit")
     inputs.add_argument("--assets", type=Path, metavar="DIR",
                         help="build with --exact using extracted assets without accessing orig/")
+    parser.add_argument("--release", choices=release.RELEASES,
+                        default=os.environ.get("BULANCI_RELEASE", release.DEFAULT),
+                        help="retail release to rebuild (default: %(default)s)")
     parser.add_argument("--compile", nargs=2, type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.compile:
         compile_object(*args.compile)
         return
+    if args.release != release.NAME:
+        # The layout modules read their addresses on import.
+        env = dict(os.environ, BULANCI_RELEASE=args.release)
+        raise SystemExit(subprocess.run([sys.executable, *sys.argv], env=env).returncode)
     if args.extract_assets:
         extract_assets(args.extract_assets)
         return

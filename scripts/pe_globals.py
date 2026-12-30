@@ -6,10 +6,10 @@ pools. Each pool names the globals whose COFF relocations select its members.
 """
 from collections import defaultdict
 from dataclasses import replace
-import json
 
 import check_matches
 import match_leaf
+import release
 from eh.coff import parse
 from pe_coff import relocate
 
@@ -19,7 +19,7 @@ CONFIG = check_matches.ROOT / "config/bulanci"
 
 def _records():
     for path in ("engine_data.jsonl", "link_globals.jsonl"):
-        yield from map(json.loads, (CONFIG / path).read_text().splitlines())
+        yield from release.records(CONFIG / path)
 
 
 def _slice(section, symbol, size):

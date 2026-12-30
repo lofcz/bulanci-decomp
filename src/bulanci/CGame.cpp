@@ -392,6 +392,9 @@ void CGame::LoadLocalPlayerBindings() {
         round = config.round;
     }
     selectedLevel = 0;
+#if BULANCI_RELEASE >= 182
+    levelGuid = config.levelGuid;
+#endif
     if (!levelGuid.Length() && levelGuids.count > 0)
         levelGuid = levelGuids.entries[0];
     for (int i = 0; i < peerCount; ++i)

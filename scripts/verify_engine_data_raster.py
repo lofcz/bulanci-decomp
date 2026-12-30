@@ -3,12 +3,14 @@ import re
 import struct
 
 from eh.coff import parse
+import release
 from verify_crt import PEReader, address, leaf, require
 
 
 SOURCE = "src/bulanci/CDSRasterBlit.cpp"
 CALLER = "src/bulanci/CDSImage.cpp"
-DISPATCH = 0x4368d0
+DISPATCH = release.address(0x4368d0)
+KERNELS, KERNELS_END = release.address(0x43CE50), release.address(0x445740)
 
 # Table name, callback method, original IDSImage::BlitDispatch load, first destination.
 MODES = (
@@ -23,9 +25,9 @@ MODES = (
 def kernel_ranges():
     # The original emits each family in format order. Check that the independent
     # function ranges account for the entire region, including alignment bytes.
-    cursor = 0x43CE50
+    cursor = KERNELS
     for address, size in leaf.mapped_ranges():
-        if not 0x43CE50 <= address < 0x445740:
+        if not KERNELS <= address < KERNELS_END:
             continue
         end = address + size
         if address != cursor or leaf.original(end - 1, 1) != b"\xc3":
@@ -34,7 +36,7 @@ def kernel_ranges():
         if cursor > end and leaf.original(end, cursor - end) != b"\xcc" * (cursor - end):
             raise ValueError(f"Unexpected padding after {address:x}")
         yield address, end
-    if cursor != 0x445740:
+    if cursor != KERNELS_END:
         raise ValueError("Incomplete raster code ranges")
 
 

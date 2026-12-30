@@ -1,5 +1,6 @@
 """Independent retail extents for the reviewed handwritten image routines."""
 
+import release
 from verify_engine_data_raster import kernel_layout
 
 
@@ -43,6 +44,11 @@ METHODS = (
 HANDLERS = ((0x479a90, 0x479ab8, 0x431b70),
             (0x479b10, 0x479b46, 0x431e50),
             (0x479bd0, 0x479c09, 0x432440))
+
+METHODS = tuple((release.address(va), release.address(va) + end - va, unit, name)
+                for va, end, unit, name in METHODS)
+HANDLERS = tuple((release.address(va), release.address(va) + end - va, release.address(parent))
+                 for va, end, parent in HANDLERS)
 
 
 def reviewed():

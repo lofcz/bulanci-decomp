@@ -10,6 +10,7 @@ import struct
 
 from eh.coff import parse
 from match_leaf import ROOT, TOOLS, relocate
+import release
 from verify_crt import iter_members, require
 
 
@@ -37,7 +38,8 @@ GUIDS = r"obj\i386\dxguid.obj"
 COM_GUIDS = r"obj\i386\cguid_i.obj"
 CREATE = "_DirectInputCreateW@16"
 TIMER = "_timeGetTime@0"
-THUNKS = ((0x4567a0, CREATE), (0x473f32, "_RtlUnwind@16"), (0x473f38, "_DirectDrawCreate@12"))
+THUNKS = tuple((release.address(va), name) for va, name in (
+    (0x4567a0, CREATE), (0x473f32, "_RtlUnwind@16"), (0x473f38, "_DirectDrawCreate@12")))
 DIRECTPLAY = (
     ("_DPAID_INet", 0x486cf0),
     ("_DPAID_ServiceProvider", 0x486d00),
@@ -186,7 +188,7 @@ def data_sections():
         *((guids, symbol, addr) for symbol, addr in DIRECTPLAY),
         (guids, "_GUID_SysKeyboard", 0x486d70),
         (guids, "_GUID_Key", 0x486d80),
-        (keyboard, "_c_rgodfDIKeyboard", 0x4557a0),
+        (keyboard, "_c_rgodfDIKeyboard", release.address(0x4557a0)),
         (keyboard, "_c_dfDIKeyboard", 0x48af54),
         (com, "_GUID_NULL", NULL_GUID),
     ):

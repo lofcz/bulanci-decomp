@@ -6,10 +6,10 @@ Regenerate the layout with verify_eh.py --rtti --write-link-layout.
 """
 
 from collections import defaultdict
-import json
 import re
 
 import check_matches
+import release
 from eh.coff import parse
 from eh.handlers import registered_symbols
 from pe_coff import relocate
@@ -106,7 +106,7 @@ def contributions(objects):
     """Yield disjoint (VA, bytes, description) spans from fresh VC8 objects."""
     rows = {va: r for va, r in check_matches.submissions().items()
             if r["source"].startswith("src/bulanci/")}
-    groups, symbols = placements(rows, map(json.loads, LAYOUT.read_text().splitlines()))
+    groups, symbols = placements(rows, release.records(LAYOUT))
     spans = []
     for source, entries in groups.items():
         spans.extend(link_unit(source, objects[source], entries, rows, symbols))

@@ -10,6 +10,7 @@ import json
 import struct
 
 import match_leaf as leaf
+import release
 from eh.coff import parse
 from eh.funcinfo import PEReader
 
@@ -71,7 +72,7 @@ def archive_members(raw):
 
 
 def load_records():
-    return [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
+    return list(release.records(MANIFEST))
 
 
 def named_imports(pe):

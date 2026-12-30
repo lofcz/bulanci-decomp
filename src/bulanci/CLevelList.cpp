@@ -4,7 +4,13 @@
 #include "CListBoxItem.h"
 #include "CControls.h"
 
-CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), 190, ByRow) {}
+#if BULANCI_RELEASE >= 182
+enum { LevelItemWidth = 180 };
+#else
+enum { LevelItemWidth = 190 };
+#endif
+
+CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), LevelItemWidth, ByRow) {}
 
 void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);

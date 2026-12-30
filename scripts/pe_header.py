@@ -1,16 +1,17 @@
 """Generate the fixed VC8 PE32 layout. Checksum the linked PE before adding the pack."""
 
-import json
 from pathlib import Path
 import struct
 from typing import NamedTuple
+
+import release
 
 
 CONFIG = Path(__file__).resolve().parents[1] / "config/bulanci"
 IMAGE_BASE = 0x400000
 PAGE = 0x1000  # /ALIGN:4096 /FILEALIGN:4096
 HEADER_SIZE = PAGE
-TIMESTAMP = 0x44a4d775  # 2006-06-30 07:49:09 UTC
+TIMESTAMP = release.INFO["timestamp"]
 IMPORT_RVA = 0xacb24
 
 # Historical LINK input inventory in record order. Product IDs follow
@@ -54,7 +55,7 @@ def _sections():
     execute, read, write = 0x20000000, 0x40000000, 0x80000000
     rva = offset = HEADER_SIZE
     for name, size, flags in (
-        (b".text", 0x7dea5, code | read | execute),
+        (b".text", release.INFO["text_size"], code | read | execute),
         (b".rdata", 0x2e6cc, initialized | read),
         (b".data", 0xc1fc, initialized | read | write),
         (b".rsrc", 0x1c08, initialized | read),
@@ -91,7 +92,7 @@ def _rich(dos):
 
 def _optional_header():
     def rows(name):
-        return [json.loads(line) for line in (CONFIG / name).read_text().splitlines() if line.strip()]
+        return list(release.records(CONFIG / name))
 
     crt = {row["symbol"]: int(row["va"], 0) - IMAGE_BASE for row in rows("crt.jsonl")}
     imports = rows("sdk_imports.jsonl")

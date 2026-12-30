@@ -112,7 +112,11 @@ GAME_TEXT(NoCommonLevels, GAME_JOIN_REJECTED L"nejsou žádné společné levely
 GAME_TEXT(PauseLabel, L"Pauza")
 GAME_TEXT(KillsFormat, L"Zabil: %dx")
 GAME_TEXT(VolumeBalance, L"Vyvážení: %d%% hudby a %d%% efektů")
+#if BULANCI_RELEASE >= 182
+GAME_TEXT(Version, L"Verze: 1.82")
+#else
 GAME_TEXT(Version, L"Verze: 1.80")
+#endif
 GAME_TEXT(LifeLimit, L"Počet životů:")
 GAME_TEXT(LivesMode, L"na životy")
 GAME_TEXT(LifeLimitRule, L"Kdo bude %d-krát zabit, skončil.")

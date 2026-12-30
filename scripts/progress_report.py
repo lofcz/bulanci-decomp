@@ -314,7 +314,8 @@ def main():
         report = json.loads(args.output.read_text(encoding="utf-8"))
         validate(report)
     else:
-        subprocess.run([sys.executable, str(ROOT / "scripts/build_game.py"), "--exact"], check=True)
+        subprocess.run([sys.executable, str(ROOT / "scripts/build_game.py"), "--exact",
+                        "--release", build_game.release.NAME], check=True)
         report = generate(args.objdiff.resolve())
         check_matches.atomic_write(args.output, json.dumps(report, indent=2) + "\n")
     m = report["measures"]

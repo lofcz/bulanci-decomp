@@ -106,7 +106,11 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         for (uint i = 0; i < BindingCount; ++i) {
             gzip.ReadBytes(&bindings[i].color, sizeof(bindings[i].color));
             gzip.ReadBytes(&bindings[i].profile, sizeof(bindings[i].profile));
+#if BULANCI_RELEASE >= 182
+            bindings[i].name.Read(&gzip);
+#else
             bindings[i].name.ReadNarrow(&gzip);
+#endif
         }
 
         gzip.ReadBytes(&lobby, sizeof(lobby));

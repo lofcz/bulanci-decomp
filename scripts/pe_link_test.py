@@ -1,6 +1,8 @@
 """Rebuild in an empty directory with no reference executable or previous objects."""
 
 import csv
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -54,13 +56,20 @@ class FixedLink(unittest.TestCase):
             self.assertFalse((root / "build").exists())
             self.assertFalse(list(root.rglob("bulanci.exe")))
 
-            def build():
+            def build(*options):
                 return subprocess.run(
-                    [sys.executable, "-B", "scripts/build_game.py", "--exact", "--assets", "assets"],
+                    [sys.executable, "-B", "scripts/build_game.py", "--exact", "--assets", "assets", *options],
                     cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                     errors="replace", env=game.build_environment())
 
+            # The later release is the default and shares the ledgers and assets.
             result = build()
+            self.assertEqual(result.returncode, 0, result.stdout[-3000:])
+            latest = json.loads((game.ROOT / "config/bulanci/1.82.json").read_text())
+            digest = hashlib.sha256((root / "build/exact-1.82/bulanci.exe").read_bytes()).hexdigest()
+            self.assertEqual(digest, latest["sha256"])
+
+            result = build("--release", "1.80")
             self.assertEqual(result.returncode, 0, result.stdout[-3000:])
             out = root / "build/exact"
             binary = out / "bulanci.exe"
@@ -76,7 +85,7 @@ class FixedLink(unittest.TestCase):
             code = source.read_bytes()
             self.assertIn(b"AtlThrow(E_OUTOFMEMORY)", code)
             source.write_bytes(code.replace(b"AtlThrow(E_OUTOFMEMORY)", b"AtlThrow(E_FAIL)"))
-            result = build()
+            result = build("--release", "1.80")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("whole-file SHA-256 mismatch", result.stdout, result.stdout[-3000:])
             self.assertTrue(binary.read_bytes() == reference, "overwrote verified build")

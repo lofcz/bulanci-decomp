@@ -1,9 +1,9 @@
 """Place VC8 codec data and the engine's C++ initializer array from COFF."""
-import json
 from pathlib import Path
 
 from eh.coff import parse
 from pe_coff import relocate
+import release
 
 
 CONFIG = Path(__file__).resolve().parents[1] / "config/bulanci"
@@ -11,10 +11,7 @@ ORDER = CONFIG / "startup.txt"
 
 
 def records(name):
-    with (CONFIG / name).open(encoding="utf-8") as stream:
-        for line in stream:
-            if line.strip():
-                yield json.loads(line)
+    yield from release.records(CONFIG / name)
 
 
 def codec_data(section, row):

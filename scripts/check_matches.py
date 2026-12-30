@@ -15,6 +15,7 @@ import time
 
 import match_leaf as leaf
 import library_build
+import release
 import source_index
 
 ROOT = leaf.ROOT
@@ -37,6 +38,8 @@ def ledgers():
 
 
 def submissions(live=False):
+    if live and release.NAME != release.LEDGER:
+        raise ValueError("live ledgers use 1.80 addresses")
     paths = [MANIFEST]
     libraries = library_build.sources()
     if live:
@@ -46,10 +49,7 @@ def submissions(live=False):
         if not path.exists():
             continue
         claimed = set()
-        for line in path.read_text().splitlines():
-            if not line.strip():
-                continue
-            row = json.loads(line)
+        for row in release.functions(path):
             addr = number(row["va"])
             if addr in claimed:
                 raise ValueError(f"{path} duplicates {addr:#x}")

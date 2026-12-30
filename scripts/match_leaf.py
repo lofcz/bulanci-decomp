@@ -19,6 +19,7 @@ import tempfile
 
 from _state_root import MAIN_REPO_ROOT
 import library_build
+import release
 
 ROOT = Path(__file__).resolve().parents[1]
 # A source archive can sit below an unrelated .git directory. Prefer the
@@ -26,16 +27,16 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
 if not (TOOLS / "msvc8/Bin/cl.exe").is_file():
     TOOLS = MAIN_REPO_ROOT / "tools"
-IMAGE = ROOT / "orig/bulanci.exe"
+IMAGE = ROOT / release.INFO["image"]
 MAPPING = ROOT / "config/bulanci/mapping.csv"
-SHA1 = "cab343aabc006a7ac8aef60901becb8bfd70d875"
+SHA1 = release.INFO["sha1"]
 
 
 def mapped_ranges():
     with MAPPING.open(encoding="utf-8-sig", newline="") as stream:
         for row in csv.reader(stream, delimiter=";"):
             if row:
-                yield int(row[2], 16), int(row[3], 16)
+                yield release.address(int(row[2], 16)), int(row[3], 16)
 
 
 @lru_cache(maxsize=1)
@@ -77,6 +78,8 @@ def compiler_flags(unit, inline_level=None):
     if unit:
         # VC8 legacy CRT interfaces: _wcslwr, wcsncpy, three-argument _vswprintf.
         flags.extend(("/D__STDC_WANT_SECURE_LIB__=0", "/D_CRT_NON_CONFORMING_SWPRINTFS"))
+        if release.INFO["define"]:
+            flags.append(f"/DBULANCI_RELEASE={release.INFO['define']}")
         if inline_level is None:
             inline_level = 1
     if inline_level is not None:

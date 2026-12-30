@@ -4,18 +4,17 @@
 > **The byte-matching decompilation is complete.**
 >
 > This repository rebuilds the 32-bit Windows version of Bulánci from C and C++ source.
-> A clean build matches all **22,445,318 bytes** of the reference executable, including
-> the PE headers, code, data, resources and embedded game pack.
+> Clean builds of versions 1.82 and 1.80 each match all **22,445,318 bytes** of the
+> retail executable, including the PE headers, code, data, resources and game pack.
 
 <a href="https://decomp.dev/lofcz/bulanci-decomp">
 <img width="600" alt="image" src="https://github.com/user-attachments/assets/807abcff-36f1-4aa2-9fac-fb59b6bb109d" />
 </a>
 
-| Reference | Value |
-|---|---|
-| Executable | `bulanci.exe` |
-| SHA-256 | `2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39` |
-| SHA-1 | `cab343aabc006a7ac8aef60901becb8bfd70d875` |
+| Version | Reference file | SHA-256 |
+|---|---|---|
+| 1.82 (default) | `orig/versions/bulanci_v1.82.exe` | `8397b9c7ab9b8b71b8c94664c42b3f6f8e76b7284457f53ded9ab409b1cc5bc4` |
+| 1.80 | `orig/bulanci.exe` | `2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39` |
 
 ## Rebuild the game
 
@@ -24,17 +23,26 @@ Install Python 3.10 or later, Git and Ninja. Set up the
 [DirectX SDK libraries](tools/dxsdk_feb2007/README.md) under `tools/`.
 On Linux, use Wine with 32-bit support.
 
-With the reference file at `orig/bulanci.exe`, run the following command
-from the repository root.
+With the reference file in place, run the following command from the
+repository root.
 
 ```sh
 python scripts/build_game.py --exact
+python scripts/build_game.py --exact --release 1.80
 ```
 
-The playable output is **`build/exact/bulanci.exe`**. The build checks
+The playable output is **`build/exact-1.82/bulanci.exe`**, or
+`build/exact/bulanci.exe` for 1.80. The build checks
 the SHA-256 of the entire file before replacing a previous verified build.
-To compare the files directly, use `cmp orig/bulanci.exe build/exact/bulanci.exe`
-or `fc.exe /b orig\bulanci.exe build\exact\bulanci.exe` on Windows.
+To compare the files directly, use
+`cmp orig/versions/bulanci_v1.82.exe build/exact-1.82/bulanci.exe`, or `fc.exe /b`
+on Windows.
+
+The versions differ in seven functions and the version text, marked with
+`BULANCI_RELEASE` in the source. The [address map](config/bulanci/1.82.json)
+translates the 1.80 ledgers for the later layout. The Objdiff report, Ghidra
+scripts and runtime comparisons use 1.80, so build that version before
+running them.
 
 ### Build with separate assets
 
@@ -63,10 +71,11 @@ uses the [recovered symbol addresses](config/bulanci/) to relocate the
 compiled sections and selected CRT and SDK library members. It generates
 the PE tables and headers, calculates the checksum and appends the pack.
 
-The link map at `build/exact/bulanci.layout.tsv` identifies all 7,316
+The link map `bulanci.layout.tsv` beside each exact build identifies all 7,316
 contributions by address, size, group and symbol. For development,
 `python scripts/build_game.py` produces a conventional VC8 link with its
-own address layout at `build/native/bulanci.exe`.
+own address layout at `build/native-1.82/bulanci.exe`, or in `build/native`
+with `--release 1.80`.
 
 ## Final report
 
