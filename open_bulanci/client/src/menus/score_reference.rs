@@ -405,6 +405,13 @@ fn seeking_across_a_kill_restores_the_live_hud_including_rolling_digits() -> Res
     assert!(moving == panel(&mut client, "score-replay-2000")?);
     seek(&mut client, KeyCode::Home)?;
     assert!(start == panel(&mut client, "score-replay-home")?);
+    seek(&mut client, KeyCode::ArrowRight)?;
+    assert!(settled == panel(&mut client, "score-replay-revisited")?);
+    seek(&mut client, KeyCode::Home)?;
+    for _ in 0..7 {
+        client.frame(250)?;
+    }
+    assert!(rolling == panel(&mut client, "score-replay-rewound")?);
     Ok(())
 }
 

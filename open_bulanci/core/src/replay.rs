@@ -349,6 +349,10 @@ impl ReplayPlayer {
     }
 
     pub fn seek(&mut self, tick: u64) -> Result<()> {
+        self.seek_with(tick, |_| {})
+    }
+
+    pub fn seek_with(&mut self, tick: u64, mut on_step: impl FnMut(&Snapshot)) -> Result<()> {
         ensure!(
             (self.replay.initial.tick..=self.last_tick()).contains(&tick),
             "tick outside replay"
@@ -367,6 +371,7 @@ impl ReplayPlayer {
         }
         while self.snapshot().tick < tick {
             ensure!(self.advance()?, "replay ended before tick {tick}");
+            on_step(self.snapshot());
         }
         Ok(())
     }

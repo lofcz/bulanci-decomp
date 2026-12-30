@@ -834,6 +834,14 @@ fn repeated_seeks_restore_arena_timers_and_pause_from_a_midmatch_recording() -> 
         assert_eq!(player.snapshot().state_hash()?, expected);
     }
     assert_eq!(player.snapshot(), &host.snapshot());
+    player.seek(initial)?;
+    let mut simulated = Vec::new();
+    player.seek_with(end, |snapshot| simulated.push(snapshot.tick))?;
+    assert_eq!(
+        simulated,
+        (initial + 3 * interval + 1..=end).collect::<Vec<_>>()
+    );
+    assert_eq!(player.snapshot(), &host.snapshot());
     recording.frames[interval as usize].hash[0] ^= 1;
     let mut damaged = recording.into_player()?;
     assert!(damaged.seek(end).is_err());

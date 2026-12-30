@@ -151,8 +151,7 @@ enum Timeline {
     Playback(Box<ReplayPlayer>),
 }
 
-fn record_replay_scores(player: &ReplayPlayer, hud: &mut Hud) {
-    let snapshot = player.snapshot();
+fn record_replay_scores(snapshot: &Snapshot, hud: &mut Hud) {
     if let Some(level) = &snapshot.level {
         hud.record_scores(&snapshot.simulation.state, level.now_ms as u32);
     }
@@ -236,7 +235,7 @@ impl Session {
                     hud.record_scores(&host.simulation().state, level.now_ms as u32);
                 }
             }
-            Timeline::Playback(player) => record_replay_scores(player, &mut hud),
+            Timeline::Playback(player) => record_replay_scores(player.snapshot(), &mut hud),
             Timeline::Connected(_) => {}
         }
         Self {
@@ -447,19 +446,11 @@ impl Session {
             }
             if target != now {
                 if target < now {
-                    player.seek(target)?;
-                    let time = player
-                        .snapshot()
-                        .level
-                        .as_ref()
-                        .map_or(0, |level| level.now_ms);
-                    self.hud.rewind_scores(time as u32);
-                } else {
-                    while player.snapshot().tick < target {
-                        ensure!(player.advance()?, "replay ended before tick {target}");
-                        record_replay_scores(player, &mut self.hud);
-                    }
+                    self.hud.rewind_scores();
                 }
+                player.seek_with(target, |snapshot| {
+                    record_replay_scores(snapshot, &mut self.hud)
+                })?;
                 self.ticker = Ticker::default();
                 seek = true;
             }
@@ -471,7 +462,7 @@ impl Session {
             }
             if self.replay_paused && input.just_pressed(KeyCode::Period) {
                 player.advance()?;
-                record_replay_scores(player, &mut self.hud);
+                record_replay_scores(player.snapshot(), &mut self.hud);
             }
         }
         Ok(seek)
@@ -566,7 +557,7 @@ impl Session {
                 }
                 Timeline::Playback(player) => {
                     player.advance()?;
-                    record_replay_scores(player, &mut self.hud);
+                    record_replay_scores(player.snapshot(), &mut self.hud);
                 }
             }
             after_tick(self);

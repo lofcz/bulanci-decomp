@@ -39,17 +39,15 @@ impl Hud {
             if track
                 .changes
                 .last()
-                .is_none_or(|&(_, value)| value != player.score)
+                .is_none_or(|&(time, value)| now >= time && value != player.score)
             {
                 track.changes.push((now, player.score));
             }
         }
     }
 
-    pub(crate) fn rewind_scores(&mut self, now: u32) {
+    pub(crate) fn rewind_scores(&mut self) {
         for track in &mut self.scores {
-            let end = track.changes.partition_point(|&(time, _)| time <= now);
-            track.changes.truncate(end);
             track.rendered.set(None);
         }
     }
@@ -61,11 +59,12 @@ impl ScoreTrack {
             let (time, initial) = self.changes.first().copied().unwrap_or((now, value));
             (0, Counter::new(initial, time, height))
         });
-        for &(time, target) in &self.changes[seen..] {
+        let end = seen + self.changes[seen..].partition_point(|&(time, _)| time <= now);
+        for &(time, target) in &self.changes[seen..end] {
             counter.update(target, time, height, strip);
         }
         counter.update(value, now, height, strip);
-        self.rendered.set(Some((self.changes.len(), counter)));
+        self.rendered.set(Some((end, counter)));
         counter
     }
 }
@@ -451,15 +450,17 @@ mod tests {
         }
         let sample = |hud: &Hud, now, value| hud.scores[0].sample(value, now, 13, 130);
         assert_eq!(sample(&hud, 4000, -2).offsets, [0, 0, 26]);
-        hud.rewind_scores(750);
+        hud.rewind_scores();
         let moving = sample(&hud, 750, -2);
         assert_eq!(moving.offsets, [0, 0, 2]);
         assert!(moving.negative);
-        hud.rewind_scores(600);
+        hud.rewind_scores();
         assert_eq!(sample(&hud, 600, -1).offsets, [0, 0, 1]);
-        hud.record_scores(&world, 685);
+        world.players[0].score = -1;
+        hud.record_scores(&world, 600);
+        assert_eq!(hud.scores[0].changes, [(0, 0), (500, -1), (685, -2)]);
         assert_eq!(sample(&hud, 750, -2).offsets, moving.offsets);
-        hud.rewind_scores(0);
+        hud.rewind_scores();
         let initial = sample(&hud, 0, 0);
         assert_eq!(initial.offsets, [0; 3]);
         assert!(!initial.negative);
