@@ -232,5 +232,37 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.capture("replay-ended")?;
     client.leave()?;
     client.capture("return")?;
+    client.click(603, 529)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Replay));
+    client.capture("replay-confirm")?;
+    client.key(Enter)?;
+    assert!(client.app.game.session.as_ref().unwrap().playback_active());
+    client.leave()?;
+
+    client.click(291, 247)?;
+    client.click(291, 432)?;
+    client.click(300, 526)?;
+    let host = client.app.menus.lobby().unwrap();
+    assert_eq!(
+        (host.network, host.total, host.local),
+        (Network::Internet, 4, 2)
+    );
+    assert!(!host.join);
+    client.capture("host")?;
+    client.key(Escape)?;
+    client.click(291, 127)?;
+    client.click(291, 313)?;
+    client.click(300, 526)?;
+    let join = client.app.menus.lobby().unwrap();
+    assert_eq!(join.network, Network::Internet);
+    assert!(join.join);
+    client.capture("join")?;
+    client.key(Escape)?;
+    client.key(Escape)?;
+    assert!(!client.app.menus.active());
+    let exit = client.capture("exit")?;
+    client.click(400, 530)?;
+    assert!(client.app.exit_at_ms.is_none());
+    assert!(exit != client.capture("cancel-exit")?);
     Ok(())
 }
