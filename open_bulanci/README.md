@@ -55,6 +55,8 @@ bulanci_client --join --broker 192.168.1.20 --room blue --players 1
 
 Native peers try direct UDP and can switch to a relay while playing. Browser clients use WebSockets. The broker runs the simulation for a browser-hosted room. The [multiplayer guide](server/README.md) covers dedicated servers, ports, room codes, connection recovery and hosting over HTTPS.
 
+Choose **Konec hry** in the pause menu to end the round for everyone. On the score screen, each connection can vote for a rematch. The next round starts when everyone is ready.
+
 ## Watch and verify a match
 
 The client predicts local input and corrects its simulation when the host confirms each tick. A replay stores the starting state, confirmed input and commands, and a state hash for every tick. Use `--record FILE` to keep a recording. Rematches receive separate filenames. You can play a recording on another platform with a compatible build and the same game data.

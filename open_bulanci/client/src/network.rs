@@ -2,7 +2,7 @@ use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::{
     AuthoritativeFrame, Command, InputFrame, MatchConfig, Phase, Predictor, Snapshot,
-    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PLAYERS, MAX_PREDICTION,
+    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PLAYERS,
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
@@ -88,6 +88,8 @@ struct Latency {
 }
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
+const MAX_FRAME_GAP: u64 = 24;
+const INPUT_RETRIES: u64 = (MAX_INPUTS / MAX_PLAYERS as usize) as u64;
 const PING_INTERVAL: Duration = Duration::from_millis(250);
 
 impl Latency {
@@ -126,12 +128,20 @@ impl Latency {
         }
     }
 
+    fn worst_rtt_ms(&self) -> u32 {
+        self.samples.iter().copied().max().unwrap_or_default()
+    }
+
     fn delay(&self, minimum: u8) -> u64 {
-        let worst = self.samples.iter().copied().max().unwrap_or_default();
-        let ticks = (u64::from(worst + self.jitter_ms) * TICK_RATE).div_ceil(1000);
-        (ticks + 1)
+        let ticks = (u64::from(self.worst_rtt_ms() + self.jitter_ms) * TICK_RATE).div_ceil(1000);
+        let retries = (ticks / (TICK_RATE / 10)).min(INPUT_RETRIES);
+        (ticks + 1 + retries)
             .max(u64::from(minimum))
-            .min(MAX_INPUT_LEAD - MAX_PREDICTION)
+            .min(MAX_INPUT_LEAD - MAX_FRAME_GAP)
+    }
+
+    fn arrival_ticks(&self) -> u64 {
+        u64::from(self.worst_rtt_ms()) * TICK_RATE / 1000
     }
 }
 
@@ -847,7 +857,7 @@ impl NetworkClient {
             || !matches!(self.round_end, RoundEnd::Open)
             || self.next_sync.is_some()
             || self.incoming.is_some()
-            || self.high_water.saturating_sub(self.through) >= MAX_PREDICTION
+            || self.high_water.saturating_sub(self.through) >= MAX_FRAME_GAP
         {
             return None;
         }
@@ -975,7 +985,20 @@ impl NetworkClient {
         let retries = MAX_INPUTS - recent.len();
         let mut batch = Vec::with_capacity(MAX_INPUTS);
         batch.extend_from_slice(recent);
-        batch.extend_from_slice(&pending[..retries]);
+        let arrival = self
+            .through
+            .max(self.high_water)
+            .saturating_add(self.latency.arrival_ticks());
+        let window = (retries / self.slots.len()) as u64;
+        let urgent = |frame: &&InputFrame| frame.tick > arrival && frame.tick - arrival <= window;
+        batch.extend(
+            pending
+                .iter()
+                .filter(urgent)
+                .chain(pending.iter().filter(|input| !urgent(input)))
+                .take(retries)
+                .cloned(),
+        );
         pending.rotate_left(retries);
         self.send(Message::Inputs(batch))
     }
@@ -1916,6 +1939,119 @@ fn latency_distinguishes_stalled_polling_from_a_slow_connection() {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
+fn split_taps_are_predicted_immediately_and_reach_the_authority_after_burst_loss() {
+    use bulanci_core::lockstep::{Authority, RosterEntry};
+    use bulanci_core::GameEvent;
+
+    for (rtt, last, jitter) in [(350, 350, 0), (600, 600, 0), (600, 350, 200)] {
+        let config = MatchConfig {
+            capacity: 4,
+            networked: true,
+            ..Default::default()
+        };
+        let roster = (0..config.capacity)
+            .map(|id| RosterEntry {
+                id,
+                name: format!("P{id}"),
+                team: id,
+            })
+            .collect();
+        let mut host =
+            Authority::new(config.clone(), config.simulation().unwrap(), roster).unwrap();
+        let mut replay = Replay::new(host.snapshot());
+        let mut peer = Predictor::new(host.snapshot()).unwrap();
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        socket.set_nonblocking(true).unwrap();
+        let mut guest = NetworkClient::join_local(
+            socket.local_addr().unwrap(),
+            &["P1", "P2", "P3"].map(LocalPlayer::new),
+        )
+        .unwrap();
+        guest.config = Some(config.clone());
+        guest.playing = true;
+        guest.set_slots(1, config.capacity).unwrap();
+        guest.latency.samples.extend([rtt, last]);
+        guest.latency.jitter_ms = jitter;
+        host.schedule(1, Command::Start).unwrap();
+        let flight = u64::from(rtt) * TICK_RATE / 1000;
+        for _ in 0..flight {
+            host.advance().unwrap();
+        }
+        let mut shot = None;
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let mut events = Vec::new();
+        let tap = TICK_RATE;
+        for visible in 1..=tap + flight {
+            host.advance().unwrap();
+            let frame = host.frame(visible).unwrap().clone();
+            guest
+                .handle(Message::Frame(frame), Instant::now(), &mut events)
+                .unwrap();
+            let Some(NetworkEvent::Frame(frame)) = events.pop() else {
+                panic!()
+            };
+            peer.receive(frame).unwrap();
+            let tick = guest
+                .next_input_tick(peer.tick(), config.input_delay)
+                .unwrap();
+            for player in 1..config.capacity {
+                let input = InputFrame {
+                    player,
+                    tick,
+                    inputs: FrameInputs {
+                        shoot: player == 1 && visible == tap,
+                        next_weapon: player == 2 && visible == tap,
+                        right: player == 3 && visible == tap,
+                        ..Default::default()
+                    },
+                };
+                guest.submit_predicted(&mut peer, input).unwrap();
+            }
+            peer.advance_to(tick).unwrap();
+            if visible == tap {
+                assert_eq!(peer.tick(), tick, "{rtt}ms, {jitter}ms jitter");
+                assert!(peer
+                    .world()
+                    .events
+                    .iter()
+                    .any(|e| matches!(e, GameEvent::Fired { player: 1, .. })));
+                shot = Some((tick, peer.hash()));
+            }
+            while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
+                if (tap..tap + 2).contains(&visible) {
+                    continue;
+                }
+                if let Some(Packet::Direct {
+                    message: Message::Inputs(inputs),
+                    ..
+                }) = Packet::decode(&bytes[..n])
+                {
+                    assert!(inputs.len() <= MAX_INPUTS);
+                    for input in inputs {
+                        host.submit(input).unwrap();
+                    }
+                }
+            }
+        }
+        let (tick, hash) = shot.unwrap();
+        while host.tick() < tick + 1 {
+            host.advance().unwrap();
+        }
+        let confirmed = host.frame(tick).unwrap();
+        assert!(confirmed.inputs[1].inputs.shoot);
+        assert!(confirmed.inputs[2].inputs.next_weapon);
+        assert!(confirmed.inputs[3].inputs.right);
+        assert_eq!(confirmed.hash, hash);
+        for frame in host.frames_since(peer.confirmed_tick()) {
+            peer.receive(frame.clone()).unwrap();
+        }
+        replay.record_confirmed(&peer).unwrap();
+        assert_eq!(replay.verify().unwrap(), host.snapshot());
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
 fn a_full_prediction_queue_waits_for_a_confirmed_tick_before_accepting_a_tap() {
     let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let mut guest = NetworkClient::join(host.local_addr().unwrap(), "Guest").unwrap();
@@ -1923,7 +2059,7 @@ fn a_full_prediction_queue_waits_for_a_confirmed_tick_before_accepting_a_tap() {
     guest.config = Some(config.clone());
     guest.playing = true;
     guest.slots.push(1);
-    guest.high_water = MAX_PREDICTION - 1;
+    guest.high_water = MAX_FRAME_GAP - 1;
     guest.latency.samples.push_back(1600);
     for tick in MAX_INPUT_LEAD - 1..=MAX_INPUT_LEAD {
         assert_eq!(guest.next_input_tick(0, config.input_delay), Some(tick));

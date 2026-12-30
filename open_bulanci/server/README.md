@@ -31,7 +31,7 @@ bulanci_client --join 192.168.1.20:34568 --players 2 --name Bob
 
 A dedicated match starts once all seats are filled and all participants have acknowledged the initial state. Each connection owns one to three seats. The server allows two to four players in total. Leaving before the start frees the seats. An active match rejects new players. After everyone leaves, the dedicated server opens a fresh lobby.
 
-On the score screen, choose a rematch to ready all players sharing your connection. The next round starts in the same room once everyone is ready. It keeps the seats, colors, level and rules and starts a fresh recording. Leaving while others wait cancels the rematch and releases their seats.
+Choosing **Konec hry** from the pause menu ends the round for everyone. On the score screen, choose a rematch to ready all players sharing your connection. The next round starts in the same room once everyone is ready. It keeps the seats, colors, level and rules and starts a fresh recording. Leaving while others wait cancels the rematch and releases their seats.
 
 | Option | Meaning |
 | --- | --- |
@@ -42,7 +42,7 @@ On the score screen, choose a rematch to ready all players sharing your connecti
 | `--weapons all` | Use `basic` for the limited weapon set |
 | `--seed 1` | Deterministic match seed |
 | `--no-countdown` | Begin play immediately |
-| `--input-delay 3` | Input lead in 60 Hz ticks. Accepts 0 through 23, with at least one tick in practice. Clients add lead for measured round-trip time and jitter |
+| `--input-delay 3` | Input lead in 60 Hz ticks. Accepts 0 through 59, with at least one tick in practice. Clients add lead for measured round-trip time and jitter |
 
 ## LAN play
 
