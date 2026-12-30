@@ -46,15 +46,15 @@ impl Builder {
         self.trim(s);
         match (s.material, map.theme) {
             (_, Theme::Grove) if s.ramp != Ramp::Flat => self.ramp_berries(s),
-            (Material::Brick, Theme::Mill) if s.max.x - s.min.x >= 160 && s.max.z >= 84 => {
-                let x = (s.min.x + s.max.x) as f32 * 0.5;
-                let size = 0.76 * s.max.z as f32;
-                let wheel = [x, s.max.y as f32 - 3., (s.max.z as f32 - size) * 0.5];
-                models::MILL_WHEEL.place(self, wheel, [size; 3], 0., [255; 3]);
+            (Material::Brick | Material::Steel, Theme::Mill)
+                if s.min.z == 0 && s.ramp == Ramp::Flat =>
+            {
+                self.machinery(map, s);
             }
             (Material::Canvas, Theme::Fair) if s.min.z > 0 => self.awning(map, s),
             (Material::Steel, Theme::Mill) if s.ramp != Ramp::Flat || s.min.z > 0 => {
-                self.walkway(s)
+                self.walkway(s);
+                self.transfer_plate(map, s);
             }
             _ => {}
         }

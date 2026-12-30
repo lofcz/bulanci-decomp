@@ -6,6 +6,7 @@ use std::ops::Range;
 
 mod castle;
 mod fittings;
+mod landmarks;
 mod lantern;
 mod models;
 mod outskirts;
@@ -124,7 +125,10 @@ impl Geometry {
                         m.fortification(map, solid);
                         return;
                     }
-                    if !Builder::tree_footing(map, solid) && !m.crate_stack(solid) {
+                    if !Builder::tree_footing(map, solid)
+                        && !m.crate_stack(solid)
+                        && !m.bedding(map, solid)
+                    {
                         m.solid(solid, map.ground);
                     }
                     m.fittings(map, solid);

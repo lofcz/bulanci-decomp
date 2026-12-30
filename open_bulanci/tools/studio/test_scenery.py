@@ -4,8 +4,7 @@ import unittest
 import numpy as np
 
 from bake import ART
-from castle import FORT
-from scenery import CAPS, PROPS, SHINGLES, STEM, VERTEX, WINDOW
+from scenery import CAPS, SHINGLES, STEM, VERTEX, WINDOW, catalog
 
 
 def unpack(name):
@@ -20,7 +19,7 @@ def unpack(name):
 
 class Scenery(unittest.TestCase):
     def test_packed_geometry(self):
-        for name in PROPS | FORT:
+        for name in catalog():
             with self.subTest(name=name):
                 vertices, triangles = unpack(name)
                 self.assertLess(triangles.max(), len(vertices))

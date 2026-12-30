@@ -465,10 +465,14 @@ PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "
          "stone": stone, "brick": brick, "timber": timber}
 
 
-def compile_props(tool, destination, work):
+def catalog():
     from castle import FORT
+    from factory import FACTORY
+    return PROPS | FORT | FACTORY
 
+
+def compile_props(tool, destination, work):
     destination.mkdir(exist_ok=True, parents=True)
     work.mkdir(parents=True, exist_ok=True)
-    for name, sculpt in (PROPS | FORT).items():
+    for name, sculpt in catalog().items():
         sculpt().save(tool, work, name, destination)
