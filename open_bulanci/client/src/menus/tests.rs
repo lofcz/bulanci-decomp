@@ -1,0 +1,363 @@
+use super::*;
+use bulanci_core::levels::LevelRuntime;
+use bulanci_core::scene::{FrameInput, HostCommand, HostServices, SceneManager};
+use std::path::Path;
+
+fn menus() -> Menus {
+    Menus::new(Settings::default(), LevelRuntime::catalog(1).unwrap())
+}
+
+fn click(menu: &mut Menus, x: i32, y: i32) -> Option<MenuAction> {
+    let mut input = Input::default();
+    input.mouse = (x as f32, y as f32);
+    input.button(true);
+    assert!(menu.update(&input).is_none());
+    input.reset();
+    input.button(false);
+    menu.update(&input)
+}
+
+fn press(menu: &mut Menus, key: KeyCode) -> Option<MenuAction> {
+    let mut input = Input::default();
+    input.key(key, true);
+    menu.update(&input)
+}
+
+fn type_text(menu: &mut Menus, text: &str) {
+    let mut input = Input::default();
+    input.text = text.into();
+    menu.update(&input);
+}
+
+fn scene() -> SceneManager {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../paks/base_ui");
+    let read = |file: &str| std::fs::read(root.join(file)).ok();
+    let libs = [
+        ("widgets", "lib/widgets.luau"),
+        ("fx", "lib/fx.luau"),
+        ("cursor", "lib/cursor.luau"),
+        ("poem", "lib/poem.luau"),
+        ("startgame1", "lib/startgame1.luau"),
+    ];
+    SceneManager::load("main_menu", &read, &libs, HostServices::default()).unwrap()
+}
+
+#[test]
+fn luau_routes_the_selected_players_to_local_setup() {
+    let scene = scene();
+    let mut menu = menus();
+    let mut now = 0;
+    let mut tick = |x, y, pressed| {
+        now += 16;
+        scene
+            .host()
+            .tick(
+                now,
+                FrameInput {
+                    x,
+                    y,
+                    pressed,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        scene.host().drain_commands()
+    };
+    tick(0., 0., false);
+    tick(290., 195., true);
+    tick(290., 195., false);
+    tick(292., 530., true);
+    let commands = tick(292., 530., false);
+    let [HostCommand::PushScene(name)] = &commands[..] else {
+        panic!("{commands:?}");
+    };
+    assert!(menu.open(name));
+    let Some(MenuAction::StartLocal(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!((setup.total, setup.players.len()), (1, 1));
+    assert_eq!(setup.players[0].keys[4], KeyCode::Space);
+    assert_eq!(setup.level, 0x10140);
+}
+
+#[test]
+fn first_screen_keyboard_routes_and_exit_confirmation() {
+    let scene = scene();
+    let mut now = 0;
+    let mut press = |key: &str| {
+        now += 16;
+        scene
+            .host()
+            .tick(
+                now,
+                FrameInput {
+                    keys_pressed: vec![key.to_string()],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        scene.host().drain_commands()
+    };
+    assert_eq!(press("f1"), [HostCommand::PushScene("help".into())]);
+    assert_eq!(press("h"), [HostCommand::PushScene("history".into())]);
+    for key in ["down", "enter", "tab", "tab", "down", "space"] {
+        assert!(press(key).is_empty());
+    }
+    assert_eq!(
+        press("enter"),
+        [HostCommand::PushScene("setup/join/3/3/internet".into())]
+    );
+    assert!(press("escape").is_empty());
+    assert_eq!(press("enter"), [HostCommand::Exit]);
+}
+
+#[test]
+fn default_keys_apply_to_only_the_selected_player() {
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    menu.settings.players_mut(2)[0].keys[4] = KeyCode::KeyX;
+    menu.settings.players_mut(2)[1].keys[4] = KeyCode::KeyZ;
+    click(&mut menu, 290, 230);
+    click(&mut menu, 299, 397);
+    assert_eq!(menu.settings.players(2)[0].keys[4], KeyCode::KeyA);
+    assert_eq!(menu.settings.players(2)[1].keys[4], KeyCode::KeyZ);
+}
+
+#[test]
+fn shared_keyboard_setup_and_rule_changes_reach_start() {
+    let mut menu = menus();
+    assert!(menu.open("setup/create/2/2/lan"));
+    click(&mut menu, 270, 191);
+    type_text(&mut menu, "Žezlík");
+    click(&mut menu, 328, 82);
+    click(&mut menu, 290, 230);
+    click(&mut menu, 420, 310);
+    press(&mut menu, KeyCode::Numpad0);
+    assert_eq!(menu.capture, Some(4));
+    press(&mut menu, KeyCode::Space);
+    assert!(matches!(
+        click(&mut menu, 390, 404),
+        Some(MenuAction::ApplySettings)
+    ));
+    click(&mut menu, 288, 270);
+    click(&mut menu, 280, 240);
+    click(&mut menu, 488, 322);
+    type_text(&mut menu, "4");
+    assert!(click(&mut menu, 333, 380).is_none());
+    assert_eq!(menu.page(), Some(Page::Rules));
+    click(&mut menu, 488, 322);
+    type_text(&mut menu, "12");
+    click(&mut menu, 333, 380);
+    click(&mut menu, 310, 329);
+    let Some(MenuAction::StartLocal(setup)) = click(&mut menu, 310, 523) else {
+        panic!()
+    };
+    assert_eq!(setup.level, menu.levels[0].key);
+    assert_eq!((setup.mode, setup.limit), (Mode::Kills, 12));
+    assert_eq!(setup.players[0].name, "Žezlík");
+    assert_eq!(setup.players[0].keys[4], KeyCode::Space);
+    assert_eq!(setup.players[0].color, 7);
+    assert_eq!(setup.players[1].keys[4], KeyCode::Numpad0);
+}
+
+#[test]
+fn discovery_selection_is_stable_and_internet_requires_a_room() {
+    let mut menu = menus();
+    assert!(menu.open("setup/join/1/2/lan"));
+    assert!(menu.browsing_lan());
+    let game = |port| LanGame {
+        address: ([192, 168, 0, 9], port).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    };
+    menu.set_lan_games(vec![game(4000), game(3400)]);
+    press(&mut menu, KeyCode::ArrowDown);
+    press(&mut menu, KeyCode::ArrowDown);
+    menu.set_lan_games(vec![game(3400), game(4000)]);
+    let Some(MenuAction::Join(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.network, Network::Lan);
+    assert_eq!(setup.address, "192.168.0.9:4000");
+    assert_eq!(setup.players.len(), 2);
+    menu.waiting(vec!["Bulík".into()], 4);
+    menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::LeaveMatch)
+    ));
+    assert!(!menu.active());
+    menu.open("setup/create/4/2/internet");
+    assert!(press(&mut menu, KeyCode::Enter).is_none());
+    click(&mut menu, 515, 328);
+    type_text(&mut menu, "arena.test");
+    click(&mut menu, 515, 391);
+    type_text(&mut menu, "periny-3");
+    let Some(MenuAction::Host(setup)) = click(&mut menu, 294, 532) else {
+        panic!()
+    };
+    assert_eq!(setup.network, Network::Internet);
+    assert_eq!(setup.address, "arena.test:34569");
+    assert_eq!(setup.room, "periny-3");
+    assert_eq!(setup.total, 4);
+}
+
+#[test]
+fn history_settings_and_pause_restore_the_parent_screen() {
+    let mut menu = menus();
+    menu.open("history");
+    assert_eq!(menu.history.len(), 3);
+    assert!(matches!(&menu.history[0][0], history::Item::Text { text, .. } if text == "Bulánek"));
+    assert_eq!(
+        menu.history[1]
+            .iter()
+            .filter(|item| matches!(item, history::Item::Picture { .. }))
+            .count(),
+        2
+    );
+    press(&mut menu, KeyCode::End);
+    assert_eq!(menu.settings.history_page, 2);
+    click(&mut menu, 291, 522);
+    assert_eq!(menu.settings.history_page, 1);
+    press(&mut menu, KeyCode::Escape);
+    menu.pause();
+    click(&mut menu, 405, 292);
+    click(&mut menu, 490, 233);
+    assert_eq!(menu.settings.music, 95);
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!(menu.settings.music, 50);
+    assert_eq!(menu.page(), Some(Page::Pause));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::Resume)
+    ));
+}
+
+fn scores(count: usize) -> Vec<ScoreRow> {
+    ["Bulík", "Uzlík", "Mazlík", "Kapslík"]
+        .into_iter()
+        .take(count)
+        .enumerate()
+        .map(|(i, name)| ScoreRow {
+            name: name.into(),
+            color: (2 * i) as u8,
+            kills: 18 + i as i32,
+            deaths: 4,
+            score: 14 + i as i32,
+        })
+        .collect()
+}
+
+#[test]
+fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
+    let mut menu = menus();
+    menu.score(scores(1));
+    let payload = serde_json::to_vec(&menu.settings).unwrap();
+    let settings: Settings = serde_json::from_slice(&payload).unwrap();
+    let board = &settings.records[&settings.level];
+    assert_eq!(board.len(), 6);
+    assert_eq!(board[2].name, "Bulík");
+    assert!(menu.new_record);
+    let mut last = scores(1);
+    last[0].deaths = 99;
+    menu.score(last);
+    assert!(!menu.new_record);
+    assert_eq!(menu.settings.records[&settings.level][2].deaths, 4);
+    menu.set_replay_available(true);
+    menu.score(scores(3));
+    assert_eq!(menu.scores[0].name, "Mazlík");
+    assert!(matches!(
+        click(&mut menu, 490, 556),
+        Some(MenuAction::Replay)
+    ));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::LeaveMatch)
+    ));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn render_menu_pages() -> anyhow::Result<()> {
+    use crate::arena::RetailAssets;
+    use crate::font::{load_bitmap_font_from_bytes, BitmapFontProvider};
+    use crate::gfx::{Canvas, Color, Rect};
+    use crate::gpu::Renderer;
+    use image::GenericImageView;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let retail = RetailAssets::load(&root.join("../orig"))?;
+    let load = |name| {
+        let path = root.join(format!("assets/fonts/bitmap/font_{name}"));
+        load_bitmap_font_from_bytes(
+            &std::fs::read(path.with_extension("png"))?,
+            &std::fs::read(path.with_extension("json"))?,
+        )
+    };
+    let fonts = BitmapFontProvider {
+        small: load("small")?,
+        medium: load("medium")?,
+        large: load("large")?,
+    };
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut menu = menus();
+    let clock = std::cell::Cell::new(214);
+    let mut capture = |menu: &Menus, name: &str| -> anyhow::Result<image::RgbaImage> {
+        let mut canvas = Canvas::new();
+        let background = retail.texture(0x1013b, 0).unwrap();
+        canvas.sprite(
+            &background,
+            None,
+            Rect::new(0., 0., 800., 600.),
+            Color::WHITE,
+        );
+        menu.draw(&mut canvas, &fonts, Some(&retail), clock.get());
+        renderer.draw(&canvas)?;
+        let frame = renderer.capture()?;
+        if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
+            std::fs::create_dir_all(&dir)?;
+            frame.save(Path::new(&dir).join(format!("{name}.png")))?;
+        }
+        Ok(frame)
+    };
+    menu.open("setup/create/3/3/lan");
+    let lobby = capture(&menu, "local")?;
+    click(&mut menu, 327, 83);
+    let changed = capture(&menu, "color")?;
+    assert_ne!(lobby[(261, 60)], changed[(261, 60)]);
+    assert!(lobby.view(274, 118, 55, 62).to_image() != changed.view(274, 118, 55, 62).to_image());
+    click(&mut menu, 282, 230);
+    capture(&menu, "keyboard")?;
+    menu.open("setup/create/4/2/internet");
+    capture(&menu, "internet")?;
+    click(&mut menu, 282, 264);
+    capture(&menu, "rules")?;
+    menu.open("setup/join/3/1/lan");
+    capture(&menu, "lan")?;
+    menu.open("history");
+    for i in 0..menu.history.len() {
+        menu.settings.history_page = i;
+        capture(&menu, &format!("history-{i}"))?;
+    }
+    menu.open("help");
+    capture(&menu, "help")?;
+    menu.open("settings");
+    capture(&menu, "settings")?;
+    menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
+    capture(&menu, "waiting")?;
+    menu.pause();
+    capture(&menu, "pause")?;
+    menu.set_replay_available(true);
+    for count in 1..=4 {
+        menu.score(scores(count));
+        let first = capture(&menu, &format!("title-{count}"))?;
+        clock.set(clock.get() + 3000);
+        let podium = capture(&menu, &format!("scores-{count}"))?;
+        assert_ne!(
+            first.view(120, 50, 450, 130).to_image(),
+            podium.view(120, 50, 450, 130).to_image()
+        );
+    }
+    Ok(())
+}

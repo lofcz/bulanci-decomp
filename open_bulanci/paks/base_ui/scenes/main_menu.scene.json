@@ -3,17 +3,12 @@
   "scripts": [
     "scenes/main_menu/boot.luau",
     "scenes/main_menu/dials.luau",
-    "scenes/main_menu/history.luau",
     "scenes/main_menu/exit.luau"
   ],
   "states": [
     {
       "name": "sg1",
       "on": true
-    },
-    {
-      "name": "history",
-      "on": false
     },
     {
       "name": "exit",
@@ -224,7 +219,7 @@
             "x": 280,
             "y": 105,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -256,7 +251,7 @@
             "x": 280,
             "y": 122,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -288,7 +283,7 @@
             "x": 280,
             "y": 190,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -320,7 +315,7 @@
             "x": 280,
             "y": 207,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -352,7 +347,7 @@
             "x": 280,
             "y": 224,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -384,7 +379,7 @@
             "x": 280,
             "y": 241,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -416,7 +411,7 @@
             "x": 280,
             "y": 309,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -448,7 +443,7 @@
             "x": 280,
             "y": 326,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -480,7 +475,7 @@
             "x": 280,
             "y": 343,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -501,7 +496,7 @@
             "y": 424
           },
           "tint": "858585ff",
-          "text": "TCP/IP protokol",
+          "text": "Místní síť (LAN)",
           "size": 15,
           "spacing": 2
         },
@@ -512,7 +507,7 @@
             "x": 280,
             "y": 411,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -533,7 +528,7 @@
             "y": 441
           },
           "tint": "858585ff",
-          "text": "IPX protokol",
+          "text": "Internet",
           "size": 15,
           "spacing": 2
         },
@@ -544,7 +539,7 @@
             "x": 280,
             "y": 428,
             "width": 185,
-            "height": 20
+            "height": 17
           }
         },
         {
@@ -577,94 +572,6 @@
             "width": 82,
             "height": 25
           }
-        },
-        {
-          "kind": "text",
-          "name": "sg1_ip_label",
-          "layout": {
-            "x": 445,
-            "y": 350
-          },
-          "tint": "ffd933ff",
-          "text": "IP hostitele:",
-          "size": 14
-        },
-        {
-          "kind": "quad",
-          "name": "sg1_ip_border",
-          "layout": {
-            "x": 445,
-            "y": 360,
-            "width": 180,
-            "height": 25
-          },
-          "color": "ffffffff"
-        },
-        {
-          "kind": "quad",
-          "name": "sg1_ip_bg",
-          "layout": {
-            "x": 446,
-            "y": 361,
-            "width": 178,
-            "height": 23
-          },
-          "color": "1a1a1ad9"
-        },
-        {
-          "kind": "text",
-          "name": "sg1_ip_value",
-          "layout": {
-            "x": 452,
-            "y": 378
-          },
-          "tint": "99ff99ff",
-          "text": "127.0.0.1",
-          "size": 14
-        }
-      ]
-    },
-    {
-      "kind": "group",
-      "name": "history",
-      "state": "history",
-      "children": [
-        {
-          "kind": "sprite",
-          "name": "hist_bg",
-          "handle": "menu/backgrounds/bg_history"
-        },
-        {
-          "kind": "text",
-          "name": "hist_title",
-          "layout": {
-            "x": 270,
-            "y": 90
-          },
-          "tint": "f2d966ff",
-          "text": "HISTORIE",
-          "size": 22
-        },
-        {
-          "kind": "quad",
-          "name": "hist_rule",
-          "layout": {
-            "x": 270,
-            "y": 100,
-            "width": 470,
-            "height": 2
-          },
-          "color": "f2d966ff"
-        },
-        {
-          "kind": "text",
-          "name": "hist_prompt",
-          "layout": {
-            "x": 270,
-            "y": 542
-          },
-          "tint": "b3b3b3ff",
-          "size": 14
         }
       ]
     },
@@ -677,81 +584,84 @@
           "kind": "sprite",
           "name": "exit_bg",
           "layout": {
-            "x": 203,
-            "y": 169
+            "x": 406,
+            "y": 339
           },
           "handle": "menu/backgrounds/bg_quit"
-        },
-        {
-          "kind": "quad",
-          "layout": {
-            "x": 203,
-            "y": 169,
-            "width": 394,
-            "height": 2
-          },
-          "color": "e6e6e6f2"
-        },
-        {
-          "kind": "quad",
-          "layout": {
-            "x": 203,
-            "y": 428,
-            "width": 394,
-            "height": 2
-          },
-          "color": "e6e6e6f2"
-        },
-        {
-          "kind": "quad",
-          "layout": {
-            "x": 203,
-            "y": 169,
-            "width": 2,
-            "height": 261
-          },
-          "color": "e6e6e6f2"
-        },
-        {
-          "kind": "quad",
-          "layout": {
-            "x": 595,
-            "y": 169,
-            "width": 2,
-            "height": 261
-          },
-          "color": "e6e6e6f2"
         },
         {
           "kind": "text",
           "name": "exit_title",
           "layout": {
-            "x": 203,
-            "y": 240
+            "x": 270,
+            "y": 110
           },
-          "tint": "ffd966ff",
+          "tint": "cececeff",
           "text": "Opravdu chcete skončit?",
-          "size": 20
+          "size": 16,
+          "spacing": 1
+        },
+        {
+          "kind": "sprite",
+          "name": "exit_yes_bg",
+          "layout": {
+            "x": 270,
+            "y": 516
+          },
+          "handle": "menu/widgets/dialog_button/btn_dialog_normal"
         },
         {
           "kind": "text",
           "name": "exit_yes",
           "layout": {
-            "x": 240,
-            "y": 310
+            "x": 279,
+            "y": 534
           },
-          "tint": "99ff99ff",
-          "text": "[Enter / Y]  Ano"
+          "tint": "cececeff",
+          "text": "Konec hry",
+          "size": 16,
+          "spacing": 1
+        },
+        {
+          "kind": "input_region",
+          "name": "exit_yes_rg",
+          "layout": {
+            "x": 270,
+            "y": 516,
+            "width": 82,
+            "height": 25
+          }
+        },
+        {
+          "kind": "sprite",
+          "name": "exit_no_bg",
+          "layout": {
+            "x": 370,
+            "y": 516
+          },
+          "handle": "menu/widgets/dialog_button/btn_dialog_normal"
         },
         {
           "kind": "text",
           "name": "exit_no",
           "layout": {
-            "x": 440,
-            "y": 310
+            "x": 379,
+            "y": 534
           },
-          "tint": "ffb3b3ff",
-          "text": "[Esc / N]    Ne"
+          "tint": "cececeff",
+          "text": "Zpět",
+          "size": 16,
+          "spacing": 1
+        },
+        {
+          "kind": "input_region",
+          "name": "exit_no_rg",
+          "layout": {
+            "x": 370,
+            "y": 516,
+            "width": 82,
+            "height": 25
+          }
         }
       ]
     },

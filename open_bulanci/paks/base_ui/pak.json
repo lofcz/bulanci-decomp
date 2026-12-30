@@ -22,7 +22,6 @@
       "scripts": [
         "scenes/main_menu/boot.luau",
         "scenes/main_menu/dials.luau",
-        "scenes/main_menu/history.luau",
         "scenes/main_menu/exit.luau"
       ]
     },

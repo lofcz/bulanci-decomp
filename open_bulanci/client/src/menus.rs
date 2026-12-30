@@ -1,0 +1,620 @@
+mod history;
+mod layout;
+mod model;
+mod render;
+#[cfg(test)]
+mod tests;
+
+use bulanci_core::levels::LevelDescriptor;
+use winit::keyboard::KeyCode;
+
+use crate::input::Input;
+use layout::{Control, Field, Target};
+use model::Lobby;
+pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Page {
+    Lobby(Lobby),
+    Keys(usize),
+    Rules,
+    Settings,
+    Help,
+    History,
+    Pause,
+    Scores,
+    Waiting,
+    Replay,
+    Message,
+}
+
+pub struct Menus {
+    pub settings: Settings,
+    levels: Vec<LevelDescriptor>,
+    previews: Vec<std::cell::OnceCell<Option<u32>>>,
+    pages: Vec<Page>,
+    saved: Option<Settings>,
+    history: Vec<Vec<history::Item>>,
+    scores: Vec<ScoreRow>,
+    new_record: bool,
+    actor_tracks: [usize; 4],
+    animation_start: std::cell::Cell<Option<u64>>,
+    games: Vec<LanGame>,
+    roster: Vec<String>,
+    capacity: u8,
+    level_top: usize,
+    game_top: usize,
+    replay: bool,
+    focus: Option<Target>,
+    press: Option<Target>,
+    cursor: (i32, i32),
+    capture: Option<usize>,
+    editing: Option<Field>,
+    select_all: bool,
+    limit: String,
+    message: String,
+    art: render::Art,
+}
+
+impl Menus {
+    pub fn new(mut settings: Settings, levels: Vec<LevelDescriptor>) -> Self {
+        settings.music = settings.music.min(100);
+        settings.effects = settings.effects.min(100);
+        for player in &mut settings.profiles {
+            player.color = player.color.min(7);
+        }
+        for mode in [Mode::Kills, Mode::Time, Mode::Lives] {
+            let limit = &mut settings.limits[mode as usize];
+            let range = mode.range();
+            *limit = (*limit).clamp(*range.start(), *range.end());
+        }
+        if !levels.iter().any(|level| level.key == settings.level) {
+            if let Some(level) = levels.first() {
+                settings.level = level.key;
+            }
+        }
+        Self {
+            settings,
+            previews: vec![std::cell::OnceCell::new(); levels.len()],
+            levels,
+            pages: Vec::new(),
+            saved: None,
+            history: Vec::new(),
+            scores: Vec::new(),
+            new_record: false,
+            actor_tracks: [0; 4],
+            animation_start: std::cell::Cell::new(None),
+            games: Vec::new(),
+            roster: Vec::new(),
+            capacity: 0,
+            level_top: 0,
+            game_top: 0,
+            replay: false,
+            focus: None,
+            press: None,
+            cursor: (-1, -1),
+            capture: None,
+            editing: None,
+            select_all: false,
+            limit: String::new(),
+            message: String::new(),
+            art: render::Art::new(),
+        }
+    }
+
+    pub fn active(&self) -> bool {
+        !self.pages.is_empty()
+    }
+
+    pub fn open(&mut self, route: &str) -> bool {
+        let page = match route {
+            "settings" => Page::Settings,
+            "help" => Page::Help,
+            "replay" => Page::Replay,
+            "history" => {
+                if self.history.is_empty() {
+                    match history::load() {
+                        Ok(pages) => self.history = pages,
+                        Err(error) => {
+                            self.error(format!("Historii nelze načíst. {error}"));
+                            return true;
+                        }
+                    }
+                }
+                self.settings.history_page = self.settings.history_page.min(self.history.len() - 1);
+                Page::History
+            }
+            _ => match Lobby::parse(route) {
+                Some(lobby) => Page::Lobby(lobby),
+                None => return false,
+            },
+        };
+        self.close();
+        self.push(page);
+        self.reveal_level();
+        true
+    }
+
+    pub fn close(&mut self) {
+        if let Some(saved) = self.saved.take() {
+            self.settings = saved;
+        }
+        self.pages.clear();
+        self.reset_focus();
+    }
+
+    pub fn pause(&mut self) {
+        self.close();
+        self.push(Page::Pause);
+    }
+
+    pub fn score(&mut self, mut rows: Vec<ScoreRow>) {
+        self.close();
+        rows.sort_by_key(|row| std::cmp::Reverse(row.score));
+        rows.truncate(4);
+        self.new_record = match &rows[..] {
+            [player] => self.settings.record(player),
+            _ => false,
+        };
+        self.scores = rows;
+        self.push(Page::Scores);
+    }
+
+    pub fn error(&mut self, message: impl Into<String>) {
+        if self.page() != Some(Page::Message) {
+            self.push(Page::Message);
+        }
+        self.message = message.into();
+    }
+
+    pub fn set_replay_available(&mut self, available: bool) {
+        self.replay = available;
+    }
+
+    pub fn waiting(&mut self, players: Vec<String>, capacity: u8) {
+        if self.page() != Some(Page::Waiting) {
+            self.close();
+            self.push(Page::Waiting);
+        }
+        self.capacity = capacity.clamp(1, 4);
+        self.roster = players;
+        self.roster.truncate(self.capacity as usize);
+    }
+
+    pub fn browsing_lan(&self) -> bool {
+        matches!(
+            self.page(),
+            Some(Page::Lobby(Lobby {
+                join: true,
+                network: Network::Lan,
+                ..
+            }))
+        )
+    }
+
+    pub fn set_lan_games(&mut self, mut games: Vec<LanGame>) {
+        games.sort_by_key(|game| game.address);
+        games.dedup_by_key(|game| game.address);
+        self.game_top = self
+            .game_top
+            .min(games.len().saturating_sub(layout::LAN_ROWS));
+        self.games = games;
+    }
+
+    fn page(&self) -> Option<Page> {
+        self.pages.last().copied()
+    }
+
+    fn lobby(&self) -> Option<Lobby> {
+        match self.pages.first()? {
+            Page::Lobby(lobby) => Some(*lobby),
+            _ => None,
+        }
+    }
+
+    fn push(&mut self, page: Page) {
+        if self.pages.is_empty() {
+            self.actor_tracks = std::array::from_fn(|_| fastrand::usize(0..4));
+            self.animation_start.set(None);
+        }
+        if matches!(page, Page::Settings | Page::Keys(_) | Page::Rules) {
+            self.saved = Some(self.settings.clone());
+        }
+        self.pages.push(page);
+        self.reset_focus();
+    }
+
+    fn reset_focus(&mut self) {
+        self.focus = None;
+        self.editing = None;
+        self.press = None;
+        self.capture = None;
+        self.message.clear();
+    }
+
+    fn pop(&mut self) {
+        self.pages.pop();
+        self.reset_focus();
+    }
+
+    fn back(&mut self) -> Option<MenuAction> {
+        let page = self.page()?;
+        if matches!(page, Page::Settings | Page::Keys(_) | Page::Rules) {
+            if let Some(previous) = self.saved.take() {
+                self.settings = previous;
+            }
+        }
+        self.pop();
+        match page {
+            Page::Pause => Some(MenuAction::Resume),
+            Page::Scores | Page::Waiting => Some(MenuAction::LeaveMatch),
+            _ => None,
+        }
+    }
+
+    fn level_index(&self) -> usize {
+        self.levels
+            .iter()
+            .position(|v| v.key == self.settings.level)
+            .unwrap_or_default()
+    }
+
+    fn reveal_level(&mut self) {
+        let selected = self.level_index();
+        self.level_top = self
+            .level_top
+            .min(selected)
+            .max((selected + 1).saturating_sub(layout::LEVEL_ROWS));
+    }
+
+    fn step_list(&mut self, direction: isize) {
+        if self.browsing_lan() {
+            if self.games.is_empty() {
+                return;
+            }
+            let selected = self
+                .games
+                .iter()
+                .position(|game| game.address.to_string() == self.settings.lan_address);
+            let index = selected.map_or(0, |i| {
+                (i as isize + direction).rem_euclid(self.games.len() as isize) as usize
+            });
+            self.game_top = self
+                .game_top
+                .min(index)
+                .max((index + 1).saturating_sub(layout::LAN_ROWS));
+            self.settings.lan_address = self.games[index].address.to_string();
+            self.focus = Some(Target::Server(self.games[index].address));
+        } else if self.lobby().is_some_and(|lobby| !lobby.join) && !self.levels.is_empty() {
+            let index = (self.level_index() as isize + direction)
+                .rem_euclid(self.levels.len() as isize) as usize;
+            self.settings.level = self.levels[index].key;
+            self.reveal_level();
+            self.focus = Some(Target::Level(self.settings.level));
+        }
+    }
+
+    fn slider(&mut self, target: Target, x: i32) {
+        let value = ((x - layout::VOLUME_X) * 100 / layout::VOLUME_WIDTH).clamp(0, 100) as u8;
+        match target {
+            Target::Music => self.settings.music = value,
+            Target::Effects => self.settings.effects = value,
+            _ => {}
+        }
+    }
+
+    fn change_key(&mut self, player: usize, action: usize, key: KeyCode) {
+        let count = self.lobby().unwrap().local;
+        let players = self.settings.players_mut(count);
+        for (slot, profile) in players.iter().enumerate() {
+            if let Some(other) = profile.keys.iter().position(|&k| k == key) {
+                if slot != player || other != action {
+                    self.message = format!("Tuto klávesu používá {}.", profile.name);
+                    return;
+                }
+            }
+        }
+        players[player].keys[action] = key;
+        self.capture = None;
+        self.message.clear();
+    }
+
+    fn field_mut(&mut self, field: Field) -> &mut String {
+        match field {
+            Field::Name(slot) => {
+                let count = self.lobby().unwrap().local;
+                &mut self.settings.players_mut(count)[slot].name
+            }
+            Field::Address => &mut self.settings.lan_address,
+            Field::Broker => &mut self.settings.broker,
+            Field::Room => &mut self.settings.room,
+            Field::Limit => &mut self.limit,
+        }
+    }
+
+    fn edit(&mut self, field: Field, input: &Input) {
+        use KeyCode::*;
+        if input.just_pressed(KeyA) && (input.down(ControlLeft) || input.down(ControlRight)) {
+            self.select_all = true;
+            return;
+        }
+        let mut selected = self.select_all;
+        let text = self.field_mut(field);
+        if input.just_pressed(Backspace) || input.just_pressed(Delete) {
+            if selected || input.just_pressed(Delete) {
+                text.clear();
+            } else {
+                text.pop();
+            }
+            selected = false;
+        }
+        for ch in input.text.chars().filter(|ch| field.accepts(*ch)) {
+            if selected {
+                text.clear();
+                selected = false;
+            }
+            if text.chars().count() < field.max_len()
+                && (!matches!(field, Field::Name(_))
+                    || text.len() + ch.len_utf8() <= bulanci_core::transport::MAX_NAME)
+            {
+                text.push(ch);
+            }
+        }
+        self.select_all = selected;
+    }
+
+    fn start(&mut self) -> Option<MenuAction> {
+        let lobby = self.lobby()?;
+        if !lobby.join && self.levels.is_empty() {
+            self.message = "Není dostupný žádný level.".into();
+            return None;
+        }
+        let setup = match lobby.setup(&self.settings) {
+            Ok(setup) => setup,
+            Err(error) => {
+                self.message = error;
+                return None;
+            }
+        };
+        self.message.clear();
+        Some(if setup.network == Network::Local {
+            MenuAction::StartLocal(setup)
+        } else if lobby.join {
+            MenuAction::Join(setup)
+        } else {
+            MenuAction::Host(setup)
+        })
+    }
+
+    fn activate(&mut self, target: Target) -> Option<MenuAction> {
+        self.editing = None;
+        self.message.clear();
+        match target {
+            Target::Back => return self.back(),
+            Target::Start => return self.start(),
+            Target::Help => self.push(Page::Help),
+            Target::Options => self.push(Page::Settings),
+            Target::Controls(slot) => self.push(Page::Keys(slot)),
+            Target::Key(action) => self.capture = Some(action),
+            Target::Field(field) => {
+                self.editing = Some(field);
+                self.select_all = true;
+            }
+            Target::Color(slot) => {
+                let count = self.lobby()?.local;
+                let player = &mut self.settings.players_mut(count)[slot];
+                player.color = (player.color + 1) % 8;
+            }
+            Target::Rules => {
+                self.limit = self.settings.limit().to_string();
+                self.push(Page::Rules);
+            }
+            Target::Rule(mode) => {
+                self.remember_limit();
+                self.settings.mode = mode;
+                self.limit = self.settings.limit().to_string();
+            }
+            Target::Level(key) => self.settings.level = key,
+            Target::Server(address) => self.settings.lan_address = address.to_string(),
+            Target::Step(dir) => self.step_list(dir),
+            Target::Fullscreen => self.settings.fullscreen = !self.settings.fullscreen,
+            Target::Music | Target::Effects => {}
+            Target::History(index) => self.settings.history_page = index,
+            Target::DefaultKeys => {
+                let count = self.lobby()?.local;
+                let Page::Keys(slot) = self.page()? else {
+                    return None;
+                };
+                let keys = Settings::default().players(count)[slot].keys;
+                let players = self.settings.players_mut(count);
+                for (i, player) in players.iter().enumerate() {
+                    if i != slot && player.keys.iter().any(|key| keys.contains(key)) {
+                        self.message = format!("Některou z kláves již používá {}.", player.name);
+                        return None;
+                    }
+                }
+                players[slot].keys = keys;
+            }
+            Target::Save => {
+                if self.page() == Some(Page::Rules) && !self.remember_limit() {
+                    let range = self.settings.mode.range();
+                    self.message =
+                        format!("Zadejte číslo od {} do {}.", range.start(), range.end());
+                    return None;
+                }
+                self.saved = None;
+                self.pop();
+                return Some(MenuAction::ApplySettings);
+            }
+            Target::Resume => {
+                self.close();
+                return Some(MenuAction::Resume);
+            }
+            Target::Restart => return Some(MenuAction::Restart),
+            Target::Replay => return Some(MenuAction::Replay),
+            Target::Leave => {
+                self.close();
+                return Some(MenuAction::LeaveMatch);
+            }
+            Target::Quit => return Some(MenuAction::Quit),
+        }
+        None
+    }
+
+    fn remember_limit(&mut self) -> bool {
+        let mode = self.settings.mode;
+        if let Ok(value) = self.limit.parse() {
+            if mode.range().contains(&value) {
+                self.settings.limits[mode as usize] = value;
+                return true;
+            }
+        }
+        false
+    }
+
+    fn cycle_focus(&mut self, controls: &[Control], direction: isize) {
+        let next = match controls.iter().position(|c| Some(c.target) == self.focus) {
+            Some(i) => (i as isize + direction).rem_euclid(controls.len() as isize) as usize,
+            None if direction < 0 => controls.len() - 1,
+            None => 0,
+        };
+        let target = controls[next].target;
+        self.focus = Some(target);
+        self.editing = match target {
+            Target::Field(field) => Some(field),
+            _ => None,
+        };
+        self.select_all = true;
+    }
+
+    fn pointer(&mut self, input: &Input, hit: Option<&Control>) -> Option<MenuAction> {
+        if input.left_pressed {
+            self.press = hit.map(|c| c.target);
+            self.focus = self.press;
+            self.editing = None;
+        }
+        if let Some(target @ (Target::Music | Target::Effects)) = self.press {
+            if input.left_down || input.left_pressed || input.left_released {
+                self.slider(target, self.cursor.0);
+            }
+        }
+        if input.left_released {
+            let pressed = self.press.take()?;
+            let control = hit.filter(|c| c.target == pressed)?;
+            if let Target::Color(slot) = pressed {
+                let count = self.lobby()?.local;
+                let column = ((self.cursor.0 - control.x) / 20).min(3);
+                let row = ((self.cursor.1 - control.y) / 15).min(1);
+                self.settings.players_mut(count)[slot].color = (row * 4 + column) as u8;
+                return None;
+            }
+            return self.activate(pressed);
+        }
+        None
+    }
+
+    pub fn update(&mut self, input: &Input) -> Option<MenuAction> {
+        use KeyCode::*;
+        let page = self.page()?;
+        self.cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
+        let key = |k| input.just_pressed(k);
+        if let (Page::Keys(slot), Some(action)) = (page, self.capture) {
+            if key(Escape) {
+                self.capture = None;
+                self.message.clear();
+            } else if let Some(&key) = input.pressed.first() {
+                self.change_key(slot, action, key);
+            }
+            return None;
+        }
+        if key(Escape) {
+            if self.editing.take().is_some() {
+                self.focus = None;
+                return None;
+            }
+            return self.back();
+        }
+        let controls = self.controls(page);
+        let hit = controls.iter().find(|c| c.contains(self.cursor));
+        if input.left_pressed || input.left_released || self.press.is_some() {
+            return self.pointer(input, hit);
+        }
+        if key(Tab) {
+            let reverse = input.down(ShiftLeft) || input.down(ShiftRight);
+            self.cycle_focus(&controls, if reverse { -1 } else { 1 });
+            return None;
+        }
+        let enter = key(Enter) || key(NumpadEnter);
+        if let Some(field) = self.editing {
+            self.edit(field, input);
+            if enter {
+                self.editing = None;
+                self.focus = None;
+                if field == Field::Limit {
+                    return self.activate(Target::Save);
+                }
+            }
+            return None;
+        }
+        if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {
+            self.push(Page::Help);
+            return None;
+        }
+        let backward = key(ArrowLeft) || key(ArrowUp) || input.wheel > 0.;
+        let forward = key(ArrowRight) || key(ArrowDown) || input.wheel < 0.;
+        let direction = forward as isize - backward as isize;
+        if page == Page::History {
+            let index = &mut self.settings.history_page;
+            let last = self.history.len() - 1;
+            *index = if key(Home) {
+                0
+            } else if key(End) {
+                last
+            } else {
+                index.saturating_add_signed(direction).min(last)
+            };
+        } else if direction != 0 {
+            match (page, self.focus) {
+                (Page::Settings, Some(target @ (Target::Music | Target::Effects)))
+                    if key(ArrowLeft) || key(ArrowRight) =>
+                {
+                    let value = if target == Target::Music {
+                        &mut self.settings.music
+                    } else {
+                        &mut self.settings.effects
+                    };
+                    *value = (*value as isize + direction * 5).clamp(0, 100) as u8;
+                }
+                (Page::Lobby(lobby), Some(Target::Color(slot)))
+                    if key(ArrowLeft) || key(ArrowRight) =>
+                {
+                    let player = &mut self.settings.players_mut(lobby.local)[slot];
+                    player.color = (player.color as isize + direction).rem_euclid(8) as u8;
+                }
+                (Page::Lobby(lobby), _) if !lobby.join || self.browsing_lan() => {
+                    self.step_list(direction)
+                }
+                _ => self.cycle_focus(&controls, direction),
+            }
+            return None;
+        }
+        if enter || key(Space) {
+            let target = match self.focus {
+                Some(Target::Level(_) | Target::Server(_) | Target::Step(_)) if enter => {
+                    Target::Start
+                }
+                Some(target) => target,
+                None => match page {
+                    Page::Lobby(_) => Target::Start,
+                    Page::Pause => Target::Resume,
+                    Page::Waiting => return None,
+                    Page::Replay if self.replay => Target::Replay,
+                    Page::Settings | Page::Keys(_) | Page::Rules => Target::Save,
+                    _ => Target::Back,
+                },
+            };
+            return self.activate(target);
+        }
+        None
+    }
+}

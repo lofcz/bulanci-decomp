@@ -1,0 +1,765 @@
+use super::history::Item;
+use super::layout::{Control, Field, Target, ACTIONS};
+use super::{Lobby, Menus, Mode, Network, Page};
+use crate::arena::{player_color, RetailAssets};
+use crate::font::BitmapFontProvider;
+use crate::gfx::{Canvas, Color, Rect, Texture};
+use winit::keyboard::KeyCode;
+
+const TEXT: Color = Color::new(214, 214, 214, 255);
+const DIM: Color = Color::new(164, 164, 164, 255);
+const LIGHT: Color = Color::new(248, 248, 248, 255);
+const PANEL: Color = Color::new(22, 22, 22, 247);
+const LINE: Color = Color::new(120, 120, 120, 255);
+const FIELD: Color = Color::new(12, 12, 12, 210);
+const HOVER: Color = Color::new(90, 90, 90, 155);
+const SELECTED: Color = Color::new(100, 100, 100, 218);
+const WARNING: Color = Color::new(255, 202, 143, 255);
+
+pub(super) struct Art {
+    menu: Texture,
+    start: Texture,
+    history: Texture,
+    buttons: [Texture; 3],
+    radio: [Texture; 2],
+}
+
+impl Art {
+    pub fn new() -> Self {
+        macro_rules! image {
+            ($file:literal) => {
+                Texture::decode(include_bytes!(concat!("../../../assets/images/", $file)))
+                    .expect($file)
+            };
+        }
+        Self {
+            menu: image!("bg_menu.jpg"),
+            start: image!("bg_start.jpg"),
+            history: image!("bg_history.jpg"),
+            buttons: [
+                image!("btn_dialog_normal.png"),
+                image!("btn_dialog_hover.png"),
+                image!("btn_dialog_pressed.png"),
+            ],
+            radio: [image!("radio_unselected.png"), image!("radio_selected.png")],
+        }
+    }
+}
+
+fn tint(id: u8) -> Color {
+    let [r, g, b] = player_color(id);
+    Color::new(r, g, b, 255)
+}
+
+fn key_label(code: KeyCode) -> String {
+    use KeyCode::*;
+    match code {
+        ArrowLeft => "šipka vlevo".into(),
+        ArrowRight => "šipka vpravo".into(),
+        ArrowUp => "šipka nahoru".into(),
+        ArrowDown => "šipka dolů".into(),
+        Space => "mezerník".into(),
+        _ => {
+            let name = format!("{code:?}");
+            if let Some(num) = name.strip_prefix("Numpad") {
+                return format!("Num {num}");
+            }
+            name.strip_prefix("Key")
+                .or_else(|| name.strip_prefix("Digit"))
+                .unwrap_or(&name)
+                .to_owned()
+        }
+    }
+}
+
+struct Painter<'a> {
+    canvas: &'a mut Canvas,
+    fonts: &'a BitmapFontProvider,
+    retail: Option<&'a RetailAssets>,
+    actor_tracks: [usize; 4],
+    now: u32,
+}
+
+impl Painter<'_> {
+    fn image(&mut self, texture: &Texture, x: i32, y: i32, opacity: u8) {
+        let dest = Rect::new(
+            x as f32,
+            y as f32,
+            texture.width() as f32,
+            texture.height() as f32,
+        );
+        self.canvas
+            .sprite(texture, None, dest, Color::new(255, 255, 255, opacity));
+    }
+
+    fn resource(&mut self, id: u32, x: i32, y: i32, opacity: u8) -> bool {
+        let Some(texture) = self.retail.and_then(|assets| assets.texture(id, 0)) else {
+            return false;
+        };
+        self.image(&texture, x, y, opacity);
+        true
+    }
+
+    fn actor(&mut self, x: i32, y: i32, place: usize, slot: usize, color: u8) {
+        let sequence = 0x100b4 + 4 * place as u32 + self.actor_tracks[slot] as u32;
+        if let Some(texture) = self
+            .retail
+            .and_then(|assets| assets.tinted(sequence, assets.frame_at(sequence, self.now), color))
+        {
+            self.image(&texture, x, y, 255);
+        } else {
+            self.canvas.draw_circle(x + 27, y + 22, 21., tint(color));
+            self.center(x + 27, y + 14, &(slot + 1).to_string(), 16, LIGHT);
+        }
+    }
+
+    fn label(&mut self, x: i32, y: i32, text: &str, size: u16, color: Color) {
+        let baseline = self.fonts.pick(size).baseline;
+        self.fonts.draw_text(
+            self.canvas,
+            text,
+            x as f32,
+            y as f32 + baseline,
+            size,
+            color,
+            1,
+        );
+    }
+
+    fn center(&mut self, x: i32, y: i32, text: &str, size: u16, color: Color) {
+        let width = self.fonts.pick(size).measure(text, 1) as i32;
+        self.label(x - width / 2, y, text, size, color);
+    }
+
+    fn fit<'a>(&self, mut text: &'a str, size: u16, width: i32, tail: bool) -> &'a str {
+        let font = self.fonts.pick(size);
+        while !text.is_empty() && font.measure(text, 1) as i32 > width {
+            let mut chars = text.chars();
+            if tail {
+                chars.next();
+            } else {
+                chars.next_back();
+            }
+            text = chars.as_str();
+        }
+        text
+    }
+
+    fn frame(&mut self, x: i32, y: i32, w: i32, h: i32, fill: Color, outline: Color) {
+        self.canvas.draw_rectangle(x, y, w, h, fill);
+        self.canvas.draw_rectangle_lines(x, y, w, h, outline);
+    }
+
+    fn dialog(&mut self, w: i32, h: i32, title: &str) {
+        let (x, y) = (400 - w / 2, 300 - h / 2);
+        self.canvas
+            .draw_rectangle(0, 0, 800, 600, Color::new(0, 0, 0, 130));
+        self.frame(x, y, w, h, PANEL, TEXT);
+        self.canvas
+            .draw_rectangle_lines(x + 3, y + 3, w - 6, h - 6, LINE);
+        self.center(400, y + 19, title, 16, LIGHT);
+    }
+}
+
+impl Menus {
+    fn paint_control(&self, p: &mut Painter, control: Control, active: bool) {
+        let Control {
+            target,
+            x,
+            y,
+            w,
+            h,
+            label,
+        } = control;
+        let hovered = active && control.contains(self.cursor);
+        let hot = hovered || (active && self.focus == Some(target));
+        let pressed = hovered && self.press == Some(target);
+        let outline = if hot { LIGHT } else { LINE };
+        let ink = if hot { LIGHT } else { TEXT };
+        match target {
+            Target::Field(field) => {
+                let edit = active && self.editing == Some(field);
+                let value = match field {
+                    Field::Address => &self.settings.lan_address,
+                    Field::Broker => &self.settings.broker,
+                    Field::Room => &self.settings.room,
+                    Field::Limit => &self.limit,
+                    Field::Name(slot) => {
+                        &self.settings.players(self.lobby().unwrap().local)[slot].name
+                    }
+                };
+                p.frame(
+                    x,
+                    y,
+                    w,
+                    h,
+                    if edit && self.select_all {
+                        SELECTED
+                    } else {
+                        FIELD
+                    },
+                    outline,
+                );
+                let text = p.fit(value, 14, w - 12, edit);
+                let width = p.fonts.pick(14).measure(text, 1) as i32;
+                let tx = if matches!(field, Field::Name(_)) {
+                    x + (w - width) / 2
+                } else {
+                    x + 5
+                };
+                p.label(tx, y + (h - 13) / 2, text, 14, ink);
+                if edit && p.now % 1000 < 520 {
+                    p.canvas
+                        .draw_rectangle(tx + width + 1, y + 4, 1, h - 8, LIGHT);
+                }
+            }
+            Target::Key(action) => {
+                let Some(Page::Keys(slot)) = self.page() else {
+                    return;
+                };
+                let player = &self.settings.players(self.lobby().unwrap().local)[slot];
+                let capture = self.capture == Some(action);
+                let name = if capture {
+                    "Stiskněte klávesu".into()
+                } else {
+                    key_label(player.keys[action])
+                };
+                p.frame(x, y, w, h, if hot { HOVER } else { FIELD }, outline);
+                p.center(
+                    x + w / 2,
+                    y + 5,
+                    p.fit(&name, 14, w - 8, false),
+                    14,
+                    if capture { WARNING } else { ink },
+                );
+            }
+            Target::Color(slot) => {
+                let player = &self.settings.players(self.lobby().unwrap().local)[slot];
+                if !p.resource(0x10013, x + 1, y + 1, if hot { 255 } else { 205 }) {
+                    for i in 0..8 {
+                        p.canvas.draw_rectangle(
+                            x + 2 + i % 4 * 21,
+                            y + 2 + i / 4 * 16,
+                            17,
+                            12,
+                            tint(i as u8),
+                        );
+                    }
+                }
+                let id = player.color as i32;
+                p.canvas
+                    .draw_rectangle_lines(x + id % 4 * 21, y + id / 4 * 16, 20, 15, ink);
+            }
+            Target::Music | Target::Effects => {
+                let value = if target == Target::Music {
+                    self.settings.music
+                } else {
+                    self.settings.effects
+                };
+                p.label(487, y - 19, &format!("{value} %"), 14, TEXT);
+                p.frame(x, y + 8, w, 6, FIELD, LINE);
+                let width = w * value as i32 / 100;
+                p.canvas
+                    .draw_rectangle(x + 1, y + 9, width.saturating_sub(1), 4, TEXT);
+                if !p.resource(
+                    if hot { 0x10081 } else { 0x10083 },
+                    x + width - 7,
+                    y + 2,
+                    255,
+                ) {
+                    p.frame(x + width - 4, y + 2, 8, 18, ink, outline);
+                }
+                p.label(x - 15, y + 4, "-", 14, DIM);
+                p.label(x + w + 9, y + 4, "+", 14, DIM);
+            }
+            Target::Rule(_) | Target::Fullscreen => {
+                let (checked, text) = match target {
+                    Target::Rule(mode) => (
+                        self.settings.mode == mode,
+                        match mode {
+                            Mode::Kills => "Na zásahy",
+                            Mode::Time => "Na čas",
+                            Mode::Lives => "Na životy",
+                        },
+                    ),
+                    _ => (self.settings.fullscreen, "Celá obrazovka"),
+                };
+                p.image(
+                    &self.art.radio[checked as usize],
+                    x,
+                    y + 3,
+                    if hot { 255 } else { 190 },
+                );
+                p.label(x + 23, y + 4, text, 14, ink);
+            }
+            Target::Level(_) | Target::Server(_) => {
+                let (selected, text) = match target {
+                    Target::Level(id) => {
+                        let Some(map) = self.levels.iter().find(|level| level.key == id) else {
+                            return;
+                        };
+                        (self.settings.level == id, map.title.clone())
+                    }
+                    Target::Server(address) => {
+                        let Some(game) = self.games.iter().find(|game| game.address == address)
+                        else {
+                            return;
+                        };
+                        let name = p.fit(&game.name, 14, 169, false);
+                        (
+                            self.settings.lan_address == address.to_string(),
+                            format!(
+                                "{name}    {} / {}    {address}",
+                                game.players, game.capacity
+                            ),
+                        )
+                    }
+                    _ => unreachable!(),
+                };
+                if selected || hot {
+                    p.canvas
+                        .draw_rectangle(x, y, w, h, if selected { SELECTED } else { HOVER });
+                }
+                p.label(
+                    x + 5,
+                    y + 3,
+                    p.fit(&text, 14, w - 9, false),
+                    14,
+                    if selected { LIGHT } else { ink },
+                );
+            }
+            Target::Step(dir) => {
+                let up = dir < 0;
+                if !p.resource(
+                    if up { 0x1008e } else { 0x1008b },
+                    x,
+                    y,
+                    if hot { 255 } else { 180 },
+                ) {
+                    p.frame(x, y, w, h, PANEL, outline);
+                    p.center(x + w / 2, y + 2, if up { "^" } else { "v" }, 14, ink);
+                }
+            }
+            Target::History(_) => {
+                let (id, text) = match x {
+                    270 => (0x10038, "<<"),
+                    287 => (0x1003b, "<"),
+                    303 => (0x1003e, ">"),
+                    _ => (0x10041, ">>"),
+                };
+                let frame = if pressed {
+                    id + 1
+                } else if hot {
+                    id - 1
+                } else {
+                    id
+                };
+                if !p.resource(frame, x, y, 255) {
+                    p.label(x, y + 5, text, 14, ink);
+                }
+            }
+            _ => {
+                let state = if pressed {
+                    2
+                } else if hot {
+                    1
+                } else {
+                    0
+                };
+                p.image(&self.art.buttons[state], x, y, if hot { 255 } else { 166 });
+                let size = if p.fonts.pick(16).measure(label, 1) <= w as f32 - 6. {
+                    16
+                } else {
+                    14
+                };
+                let face = p.fonts.pick(size);
+                let tx = x + (w - face.measure(label, 1) as i32) / 2;
+                let top = y + (h - face.line_height as i32) / 2 + pressed as i32;
+                p.fonts.draw_text(
+                    p.canvas,
+                    label,
+                    tx as f32,
+                    top as f32 + face.baseline,
+                    size,
+                    ink,
+                    1,
+                );
+            }
+        }
+    }
+
+    fn paint_lobby(&self, p: &mut Painter, lobby: Lobby) {
+        for (i, player) in self.settings.players(lobby.local).iter().enumerate() {
+            let x = 264 + i as i32 * 130;
+            p.resource(0x1001b, x, 103, 128);
+            p.actor(x + 10, 118, 0, i, player.color);
+        }
+        if !lobby.join {
+            for slot in lobby.local..lobby.total as usize {
+                let x = 264 + slot as i32 * 130;
+                p.resource(0x1001b, x, 103, 90);
+                p.center(x + 38, 133, "?", 16, DIM);
+                p.center(x + 38, 191, "Volné místo", 14, DIM);
+            }
+        }
+        if lobby.join {
+            p.label(260, 265, "Level a pravidla vybírá hostitel.", 14, TEXT);
+        } else if lobby.total == 1 {
+            p.label(260, 265, "Trénink", 16, TEXT);
+        } else {
+            let caption = self.settings.mode.caption(self.settings.limit());
+            p.label(352, 265, &caption, 14, TEXT);
+        }
+        if !lobby.join {
+            p.label(250, 294, "Levely", 16, TEXT);
+            p.frame(260, 320, 200, 170, FIELD, LINE);
+            let selected = self.level_index();
+            if let Some(level) = self.levels.get(selected) {
+                p.label(
+                    356,
+                    297,
+                    &format!("{} / {}", selected + 1, self.levels.len()),
+                    12,
+                    DIM,
+                );
+                if lobby.network != Network::Internet {
+                    let mut preview = None;
+                    if let Some(retail) = p.retail {
+                        let id = self.previews[selected]
+                            .get_or_init(|| bulanci_core::levels::preface(level.key).ok());
+                        preview = id.and_then(|id| retail.texture(id, 0));
+                    }
+                    if let Some(image) = preview {
+                        let scale =
+                            (218.0 / image.width() as f32).min(160.0 / image.height() as f32);
+                        let (w, h) = (image.width() as f32 * scale, image.height() as f32 * scale);
+                        p.frame(484, 320, 220, 162, FIELD, LINE);
+                        p.canvas.sprite(
+                            &image,
+                            None,
+                            Rect::new(594. - w / 2., 401. - h / 2., w, h),
+                            Color::WHITE,
+                        );
+                    }
+                }
+            }
+        }
+        if lobby.network == Network::Internet {
+            let x = if lobby.join { 260 } else { 480 };
+            p.label(x, 294, "Internetový server", 16, TEXT);
+            p.label(x, 359, "Místnost", 16, TEXT);
+            p.label(x, 421, "Stejný název pro všechny hráče.", 14, TEXT);
+            p.label(x, 440, "Použijte písmena A-Z, číslice, - a _.", 14, DIM);
+        } else if lobby.join {
+            p.label(260, 294, "Hry v místní síti", 16, TEXT);
+            p.frame(260, 321, 387, 102, FIELD, LINE);
+            if self.games.is_empty() {
+                p.center(454, 364, "Hledám hry v síti LAN...", 14, DIM);
+            }
+            p.label(260, 431, "Název nebo IP adresa počítače", 14, TEXT);
+        }
+        if self.page() == Some(Page::Lobby(lobby)) {
+            p.label(270, 495, p.fit(&self.message, 14, 460, false), 14, WARNING);
+        }
+    }
+
+    fn paint_history(&self, p: &mut Painter) {
+        let index = self.settings.history_page;
+        for item in &self.history[index] {
+            match item {
+                Item::Text {
+                    x,
+                    y,
+                    text,
+                    spacing,
+                    font,
+                    color,
+                } => {
+                    let size = if *font == 0x100ae { 16 } else { 14 };
+                    let face = p.fonts.pick(size);
+                    let color = color.map_or(TEXT, |value| {
+                        let [_, r, g, b] = value.to_be_bytes();
+                        Color::new(r, g, b, 255)
+                    });
+                    for (line, text) in text.lines().enumerate() {
+                        let baseline =
+                            (36 + y + line as i32 * face.line_height as i32) as f32 + face.baseline;
+                        p.fonts.draw_text(
+                            p.canvas,
+                            text,
+                            (231 + x) as f32,
+                            baseline,
+                            size,
+                            color,
+                            *spacing,
+                        );
+                    }
+                }
+                Item::Picture { x, y, id } => {
+                    p.resource(*id, 231 + x, 36 + y, 255);
+                }
+            }
+        }
+        p.label(
+            360,
+            520,
+            &format!("Strana {} / {}", index + 1, self.history.len()),
+            14,
+            TEXT,
+        );
+    }
+
+    fn paint_scores(&self, p: &mut Painter) {
+        if !p.resource(0x100a4, 0, 0, 255) {
+            p.canvas.draw_rectangle(0, 0, 800, 600, PANEL);
+        }
+        if let Some(image) = p
+            .retail
+            .and_then(|assets| assets.texture(0x1012f, assets.frame_at(0x1012f, p.now)))
+        {
+            p.image(&image, 120, 50, 255);
+        } else {
+            p.center(400, 108, "Výsledky hry", 16, LIGHT);
+        }
+        let mut place = 0;
+        for (i, row) in self.scores.iter().enumerate() {
+            if i > 0 && row.score != self.scores[i - 1].score {
+                place += 1;
+            }
+            let x = [136, 279, 423, 567][i];
+            let y = 240 + 30 * place as i32;
+            let stand = 0x10096 + (i * (i + 1) / 2 + place) as u32;
+            if !p.resource(stand, x, 229, 255) {
+                p.frame(
+                    x,
+                    y + 52,
+                    118,
+                    220 - 30 * place as i32,
+                    FIELD,
+                    tint(row.color),
+                );
+                p.center(x + 59, y + 66, &format!("{}.", place + 1), 16, LIGHT);
+            }
+            let animation = if self.scores.len() == 1 && !self.new_record {
+                3
+            } else {
+                place
+            };
+            p.actor(x + 33, y, animation, i, row.color);
+            p.center(x + 59, y - 28, p.fit(&row.name, 14, 118, false), 14, LIGHT);
+            p.center(x + 59, 471, &format!("Zabil: {}x", row.kills), 14, LIGHT);
+            p.center(x + 59, 485, &format!("Mrtev: {}x", row.deaths), 14, TEXT);
+        }
+        if let [player] = &self.scores[..] {
+            let Some(board) = self.settings.records.get(&self.settings.level) else {
+                return;
+            };
+            if !p.resource(0x10095, 330, 190, 128) {
+                p.frame(330, 190, 350, 184, PANEL, LINE);
+            }
+            let positions = [356, 433, 517, 581, 645];
+            for (x, title) in positions
+                .into_iter()
+                .zip(["Pořadí", "Jméno", "Zabil", "Mrtev", "Rozdíl"])
+            {
+                p.center(x, 195, title, 14, LIGHT);
+            }
+            let mut rank = 0;
+            let mut previous = None;
+            let mut highlighted = false;
+            for (i, row) in board.iter().take(6).enumerate() {
+                let diff = row.difference();
+                if previous != Some(diff) {
+                    rank += 1;
+                }
+                previous = Some(diff);
+                let selected = self.new_record
+                    && !highlighted
+                    && row.name == player.name
+                    && row.kills == player.kills
+                    && row.deaths == player.deaths;
+                highlighted |= selected;
+                let values = [
+                    rank.to_string(),
+                    row.name.clone(),
+                    row.kills.to_string(),
+                    row.deaths.to_string(),
+                    diff.to_string(),
+                ];
+                for (x, text) in positions.into_iter().zip(values) {
+                    p.center(
+                        x,
+                        221 + i as i32 * 26,
+                        p.fit(&text, 14, 88, false),
+                        14,
+                        if selected { WARNING } else { TEXT },
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn draw(
+        &self,
+        canvas: &mut Canvas,
+        fonts: &BitmapFontProvider,
+        retail: Option<&RetailAssets>,
+        now_ms: u64,
+    ) {
+        let start = self.animation_start.get().unwrap_or(now_ms);
+        self.animation_start.set(Some(start));
+        let mut p = Painter {
+            canvas,
+            fonts,
+            retail,
+            actor_tracks: self.actor_tracks,
+            now: now_ms.saturating_sub(start) as u32,
+        };
+        for &page in &self.pages {
+            if matches!(page, Page::Lobby(_) | Page::History) {
+                let panel = Rect::new(230., 36., 533., 532.);
+                p.canvas
+                    .sprite(&self.art.menu, Some(panel), panel, Color::WHITE);
+                let backdrop = if page == Page::History {
+                    &self.art.history
+                } else {
+                    &self.art.start
+                };
+                p.image(backdrop, 406, 339, 255);
+            }
+            self.paint_page(&mut p, page);
+            for control in self.controls(page) {
+                self.paint_control(&mut p, control, self.page() == Some(page));
+            }
+        }
+    }
+
+    fn paint_page(&self, p: &mut Painter, page: Page) {
+        match page {
+            Page::Lobby(lobby) => self.paint_lobby(p, lobby),
+            Page::History => self.paint_history(p),
+            Page::Scores => self.paint_scores(p),
+            Page::Waiting => {
+                p.dialog(366, 228, "Čekám na zbytek hráčů...");
+                p.center(
+                    400,
+                    233,
+                    &format!("Připojeno {} / {}", self.roster.len(), self.capacity),
+                    14,
+                    DIM,
+                );
+                for i in 0..self.capacity as usize {
+                    let name = self.roster.get(i).map_or("Volné místo", String::as_str);
+                    let y = 257 + i as i32 * 25;
+                    p.label(254, y, &format!("{}.", i + 1), 14, DIM);
+                    p.label(
+                        287,
+                        y,
+                        p.fit(name, 14, 244, false),
+                        14,
+                        if i < self.roster.len() { LIGHT } else { DIM },
+                    );
+                }
+            }
+            Page::Replay => {
+                p.dialog(390, 166, "Záznam hry");
+                let info = if self.replay {
+                    "Přehrát poslední zápas?"
+                } else {
+                    "Zatím není k dispozici žádný záznam."
+                };
+                p.center(400, 282, info, 14, TEXT);
+            }
+            Page::Pause => p.dialog(332, 146, "Hra je pozastavena"),
+            Page::Settings => {
+                p.dialog(324, 246, "Nastavení");
+                p.label(274, 209, "Hudba", 14, TEXT);
+                p.label(274, 263, "Zvukové efekty", 14, TEXT);
+            }
+            Page::Keys(slot) => {
+                let lobby = self.lobby().unwrap();
+                let player = &self.settings.players(lobby.local)[slot];
+                let name = p.fit(&player.name, 16, 186, false);
+                p.dialog(370, 314, &format!("Ovládání  /  {name}"));
+                for (i, action) in ACTIONS.iter().enumerate() {
+                    p.label(242, 200 + i as i32 * 27, action, 14, TEXT);
+                }
+                let hint = if !self.message.is_empty() {
+                    &self.message
+                } else if self.capture.is_some() {
+                    "Stiskněte klávesu. Esc zruší změnu."
+                } else {
+                    "Kliknutím na klávesu změníte přiřazení."
+                };
+                p.center(400, 363, p.fit(hint, 14, 340, false), 14, DIM);
+            }
+            Page::Rules => {
+                p.dialog(336, 240, "Typ hry");
+                let label = match self.settings.mode {
+                    Mode::Kills => "Počet zásahů k výhře",
+                    Mode::Time => "Délka hry ve vteřinách",
+                    Mode::Lives => "Počet životů",
+                };
+                p.label(268, 318, label, 14, TEXT);
+                p.center(400, 345, &self.message, 14, WARNING);
+            }
+            Page::Message => {
+                p.dialog(408, 164, "Zpráva");
+                let mut rest = self.message.as_str();
+                for i in 0..4 {
+                    let mut line = p.fit(rest, 14, 365, false);
+                    if line.len() < rest.len() {
+                        line = line.rsplit_once(' ').map_or(line, |(part, _)| part);
+                    }
+                    p.center(400, 265 + 16 * i, line, 14, TEXT);
+                    rest = rest[line.len()..].trim_start();
+                }
+            }
+            Page::Help => {
+                p.dialog(454, 390, "Nápověda");
+                for (i, (heading, lines)) in [
+                    (
+                        "Trénink a hra u jednoho počítače",
+                        [
+                            "Vyberte Vytvořit a počet hráčů. Pro trénink zvolte 1 hráče.",
+                            "Počet na tomto počítači určuje počet sad kláves.",
+                            "V dalším kroku vyberte level a stiskněte Start.",
+                        ],
+                    ),
+                    (
+                        "Ovládání",
+                        [
+                            "Tlačítko Ovládání pod hráčem otevře jeho klávesy.",
+                            "V tréninku se pohybujete šipkami, mezerníkem střílíte",
+                            "a klávesou C měníte zbraň. Esc otevře nabídku hry.",
+                        ],
+                    ),
+                    (
+                        "Hra po síti",
+                        [
+                            "Hostitel nastaví více hráčů celkem než na svém počítači.",
+                            "V síti LAN vyberte nalezenou hru nebo zadejte adresu.",
+                            "Na internetu všichni zadají stejný server a místnost.",
+                        ],
+                    ),
+                ]
+                .iter()
+                .enumerate()
+                {
+                    let top = 159 + i as i32 * 94;
+                    p.label(199, top, heading, 16, TEXT);
+                    for (line, text) in lines.iter().enumerate() {
+                        p.label(199, top + 23 + line as i32 * 16, text, 14, TEXT);
+                    }
+                }
+                p.center(
+                    400,
+                    425,
+                    "Tab  další volba     Enter  potvrdit     Esc  zpět",
+                    14,
+                    DIM,
+                );
+            }
+        }
+    }
+}

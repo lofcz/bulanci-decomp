@@ -1,19 +1,3 @@
--- @startgame1 — the CStartGame1 sub-screen, as a layered scene behavior.
---
--- Faithful Luau port of client/src/startgame1.rs + widget.rs::RadioRowWidget.
--- The retail screen is a vertically-collapsing chain (CDSChained) of four
--- radio groups + a "Dále" continue button, with two-level focus (focused
--- group + active row), mouse + keyboard navigation, and an IP entry box that
--- only appears for a remote join.
---
--- The control tree is now *declarative*: every header/row/button/IP node is
--- authored in `scenes/main_menu.scene.json` under the `sg1` state group with a
--- stable `x:Name` (so it shows up in the editor and is editable there). This
--- module no longer *creates* nodes — `attach` resolves the fixed set by name
--- via `b.node(...)`, then each frame recomputes the collapsing layout and just
--- repositions + shows/hides + retints them. The layout math is a 1:1 port of
--- `get_sg1_layout`.
-
 local b = require("@bulanci")
 
 local M = {}
@@ -55,12 +39,10 @@ local ITEMS = {
   { g = 2, v = 0, label = "1 hráč" },
   { g = 2, v = 1, label = "2 hráči" },
   { g = 2, v = 2, label = "3 hráči" },
-  { g = 3, v = 0, label = "TCP/IP protokol" },
-  { g = 3, v = 1, label = "IPX protokol" },
+  { g = 3, v = 0, label = "Místní síť (LAN)" },
+  { g = 3, v = 1, label = "Internet" },
 }
 
--- opts: { state, on_close }. The nodes are declared in the scene doc; this
--- attaches behavior to the existing `sg1_*` controls (no creation).
 function M.attach(opts)
   opts = opts or {}
 
@@ -68,10 +50,10 @@ function M.attach(opts)
   local sm = 0           -- server mode: 0 host, 1 join
   local tp = 3           -- total players
   local lp = 3           -- local players
-  local ct = 0           -- connection type: 0 TCP/IP, 1 IPX
+  local ct = 0
   local active = 1       -- canonical item index of the focused row
   local focused_group = 0
-  local ip_input = "127.0.0.1"
+  local keyboard = false
 
   -- ---- bottom-right background art (anchored to the window corner). ----
   local bg = b.node("sg1_bg")
@@ -131,32 +113,19 @@ function M.attach(opts)
   local cont_lbl = b.node("sg1_cont_lbl")
   local cont_reg = b.node("sg1_cont_rg")
 
-  -- IP entry box (shown only for remote join).
-  local ip_label = b.node("sg1_ip_label")
-  local ip_border = b.node("sg1_ip_border")
-  local ip_bg = b.node("sg1_ip_bg")
-  local ip_value = b.node("sg1_ip_value")
-
-  -- ---- focus helpers (port of sg1_step_in_focused_group / ensure_valid_focus). ----
-  local function group_list(rows, group)
-    local list = {}
-    for i, item in ipairs(ITEMS) do
-      local r = rows[i]
-      if r and r.visible and not r.disabled and item.g == group then
-        table.insert(list, i)
+  local function step(rows, dir, group)
+    for offset = 1, #ITEMS do
+      local i = (active - 1 + dir * offset) % #ITEMS + 1
+      local row = rows[i]
+      if row and row.visible and not row.disabled then
+        if not group or (ITEMS[i].g ~= focused_group and row.checked) then
+          focused_group = ITEMS[i].g
+          active = i
+          keyboard = true
+          return
+        end
       end
     end
-    return list
-  end
-
-  local function step(rows, dir)
-    local list = group_list(rows, focused_group)
-    if #list == 0 then return active end
-    local pos = 1
-    for k, i in ipairs(list) do if i == active then pos = k; break end end
-    local n = #list
-    local np = ((pos - 1 + dir) % n) + 1
-    return list[np]
   end
 
   local function ensure(rows)
@@ -199,14 +168,41 @@ function M.attach(opts)
     ensure(rows)
   end
 
+  local function refresh_button(sprite, label, region, x, y, caption)
+    local hover = b.hovered(region)
+    b.set_sprite(sprite, hover and DLG_HOVER or DLG_NORMAL)
+    b.set_tint(sprite, hover and WHITE or BTN_NORMAL_ALPHA)
+    local height, baseline = b.font_metrics(16)
+    local width = b.measure(caption, 16, 1)
+    b.set_pos(label, x + math.floor((BUTTON_W - width) / 2),
+      y + math.floor((BUTTON_H - (height or 16)) / 2) + (baseline or 12))
+    b.set_tint(label, hover and C_PRIMARY or C_UNFOCUSED)
+  end
+
+  local function extra_button(x, caption, route)
+    local parent = b.node("sg1")
+    local sprite = b.sprite(parent, DLG_NORMAL)
+    local label = b.text(parent, caption, 16, 1, "baseline")
+    local region = b.input_region(parent, BUTTON_W, BUTTON_H)
+    b.set_pos(sprite, x, WINDOW_Y + CONT_Y)
+    b.set_pos(region, x, WINDOW_Y + CONT_Y)
+    b.on_input(region, "click", function()
+      if b.state.active(opts.state) then b.scene.push(route) end
+    end)
+    return { x = x, caption = caption, sprite = sprite, label = label, region = region }
+  end
+
+  local extras = {
+    extra_button(370, "Nastavení", "settings"),
+    extra_button(470, "Nápověda", "help"),
+    extra_button(570, "Záznam", "replay"),
+  }
+
   local function kick_off()
-    local addr
-    if tp > 1 and sm == 1 then
-      if ip_input:find(":", 1, true) then addr = ip_input else addr = ip_input .. ":34568" end
-    else
-      addr = "127.0.0.1:34568"
-    end
-    b.net.connect(addr)
+    local role = sm == 0 and "create" or "join"
+    local network = ct == 0 and "lan" or "internet"
+    b.audio.play("menu/sfx/sfx_radio_click")
+    b.scene.push("setup/" .. role .. "/" .. tp .. "/" .. lp .. "/" .. network)
   end
 
   -- ---- mouse handlers (engine edge events). ----
@@ -219,6 +215,7 @@ function M.attach(opts)
       if r and r.visible and not r.disabled then
         focused_group = item.g
         active = i
+        keyboard = false
         b.audio.play("menu/sfx/sfx_radio_click")
       end
     end)
@@ -243,18 +240,14 @@ function M.attach(opts)
     if not b.state.active(opts.state) then return end
     local rows = layout()
 
-    if b.key_pressed("down") then active = step(rows, 1) end
-    if b.key_pressed("up") then active = step(rows, -1) end
-    if b.key_pressed("escape") then
-      if opts.on_close then opts.on_close() end
-      return
-    end
-    if b.key_pressed("enter") then
-      local r = rows[active]
-      if r and r.visible and not r.disabled then activate(ITEMS[active]) end
-    end
-    if tp > 1 and sm == 1 and b.key_pressed("backspace") then
-      ip_input = ip_input:sub(1, -2)
+    if b.key_pressed("down") then step(rows, 1, false) end
+    if b.key_pressed("up") then step(rows, -1, false) end
+    if b.key_pressed("right") or b.key_pressed("tab") then step(rows, 1, true) end
+    if b.key_pressed("left") then step(rows, -1, true) end
+    if b.key_pressed("enter") and rows[active].checked then
+      kick_off()
+    elseif b.key_pressed("space") or b.key_pressed("enter") then
+      activate(ITEMS[active])
     end
     ensure(rows)
 
@@ -282,7 +275,7 @@ function M.attach(opts)
         b.set_pos(rec.reg, 280, abs_y)
         b.set_visible(rec.cb, true); b.set_visible(rec.lbl, true); b.set_visible(rec.reg, true)
         local group_focused = item.g == focused_group
-        local hovered = group_focused and b.hovered(rec.reg)
+        local hovered = b.hovered(rec.reg) or (keyboard and active == i)
         local tex, text_color
         if r.disabled then
           tex = r.checked and RADIO.selected or RADIO.unselected
@@ -314,40 +307,18 @@ function M.attach(opts)
     local cy = WINDOW_Y + CONT_Y
     b.set_pos(cont_sprite, WINDOW_X + 20, cy)
     b.set_pos(cont_reg, WINDOW_X + 20, cy)
-    local hov = b.hovered(cont_reg)
-    b.set_sprite(cont_sprite, hov and DLG_HOVER or DLG_NORMAL)
-    local bitmap_tint, text_color
-    if hov then bitmap_tint = WHITE; text_color = C_PRIMARY
-    else bitmap_tint = BTN_NORMAL_ALPHA; text_color = C_UNFOCUSED end
-    b.set_tint(cont_sprite, bitmap_tint)
-    local lh = b.font_metrics(16) or 16
-    local _, base = b.font_metrics(16)
-    base = base or 12
-    local dw = b.measure("Dále", 16, 1)
-    b.set_pos(cont_lbl, (WINDOW_X + 20) + math.floor((BUTTON_W - dw) * 0.5),
-      cy + math.floor((BUTTON_H - lh) * 0.5) + base)
-    b.set_tint(cont_lbl, text_color)
-
-    -- IP box.
-    local show_ip = tp > 1 and sm == 1
-    b.set_visible(ip_label, show_ip)
-    b.set_visible(ip_border, show_ip)
-    b.set_visible(ip_bg, show_ip)
-    b.set_visible(ip_value, show_ip)
-    if show_ip then b.set_text(ip_value, ip_input) end
-  end)
-
-  b.on_char(function(ch)
-    if not b.state.active(opts.state) then return end
-    if tp > 1 and sm == 1 and #ip_input < 21 and ch:match("^[0-9.:]$") then
-      ip_input = ip_input .. ch
+    refresh_button(cont_sprite, cont_lbl, cont_reg, WINDOW_X + 20, cy, "Dále")
+    for _, button in ipairs(extras) do
+      refresh_button(button.sprite, button.label, button.region, button.x, cy, button.caption)
     end
+
   end)
 
   return {
     reset = function()
       active = 1
       focused_group = 0
+      keyboard = false
     end,
   }
 end
