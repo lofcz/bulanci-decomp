@@ -5,7 +5,9 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
 pub mod broker;
+mod commands;
 mod resume;
+pub use commands::CommandClock;
 pub(crate) use resume::Session;
 
 pub const RECONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);

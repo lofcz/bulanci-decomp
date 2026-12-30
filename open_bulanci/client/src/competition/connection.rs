@@ -1,9 +1,11 @@
 use super::rendezvous::{random_token, Socket};
 use anyhow::{ensure, Result};
+#[cfg(all(test, not(target_arch = "wasm32")))]
+use bulanci_core::arena::HZ;
 use bulanci_core::arena::{
     net::{Feed, Sound},
-    wire::{Link, Update, RECONNECT_TIMEOUT},
-    Command, Frame, HZ,
+    wire::{CommandClock, Link, Update, RECONNECT_TIMEOUT},
+    Command, Frame,
 };
 use bulanci_core::transport::{DATAGRAM_LIMIT, SESSION_TIMEOUT};
 use std::time::Duration;
@@ -20,10 +22,7 @@ pub(super) struct Connection {
     room: Option<String>,
     last_resume: Option<Duration>,
     last_join: Duration,
-    last_frame: Duration,
-    last_sent: u32,
-    previous: Command,
-    next_input: Duration,
+    clock: CommandClock,
     pub(super) steps: u32,
     pub(super) waiting: Option<(u8, u8)>,
     pub(super) gaps: u32,
@@ -67,10 +66,7 @@ impl Connection {
             room: room.map(str::to_owned),
             last_resume: None,
             last_join: Duration::ZERO,
-            last_frame: Duration::ZERO,
-            last_sent: 0,
-            previous: Command::default(),
-            next_input: Duration::ZERO,
+            clock: CommandClock::default(),
             steps: 0,
             waiting: None,
             gaps: 0,
@@ -88,9 +84,7 @@ impl Connection {
     fn resume(&mut self, now: Duration, reopen: bool) -> Result<()> {
         self.last_resume = Some(now);
         self.last_join = now;
-        self.previous = Command::default();
-        self.last_sent = 0;
-        self.next_input = now;
+        self.clock.reset(now);
         let request = self.link.reconnect(random_token()?)?;
         if reopen {
             let _ = self.socket.reopen(&self.address, self.room.as_deref());
@@ -125,7 +119,7 @@ impl Connection {
             SESSION_TIMEOUT
         };
         ensure!(
-            now.saturating_sub(self.last_frame) < timeout,
+            now.saturating_sub(self.clock.last_frame) < timeout,
             "arena connection timed out"
         );
         if let Err(error) = self.socket.poll() {
@@ -156,14 +150,14 @@ impl Connection {
                 Update::Waiting { players, minimum } => {
                     self.last_resume = None;
                     self.waiting = Some((players, minimum));
-                    self.last_frame = now;
+                    self.clock.last_frame = now;
                 }
 
                 Update::Frame => {
                     self.last_resume = None;
                     self.waiting = None;
                     let client = &self.link.client;
-                    self.last_frame = now;
+                    self.clock.last_frame = now;
                     if before != 0 {
                         let count = (client.server_tick() - before)
                             / bulanci_core::arena::net::SNAPSHOT_INTERVAL;
@@ -176,7 +170,8 @@ impl Connection {
                 }
             }
         }
-        if self.link.settings.is_some() && now.saturating_sub(self.last_frame) >= RESUME_AFTER {
+        if self.link.settings.is_some() && now.saturating_sub(self.clock.last_frame) >= RESUME_AFTER
+        {
             match self.last_resume {
                 None => return self.resume(now, false),
                 Some(t) if now.saturating_sub(t) >= REOPEN_AFTER => return self.resume(now, true),
@@ -197,67 +192,25 @@ impl Connection {
         self.socket.route()
     }
 
-    fn clock(&self, now: Duration) -> f64 {
-        let age = now.saturating_sub(self.last_frame).as_secs_f64() * f64::from(HZ);
-        f64::from(self.link.client.server_tick()) + age
-    }
-
     pub fn view(&self, now: Duration) -> Option<Frame> {
-        self.link.client.view(self.clock(now))
+        let client = &self.link.client;
+        client.view(self.clock.render_tick(client, now))
     }
 
     pub fn send(&mut self, now: Duration, input: Command) -> Result<bool> {
         if self.reconnecting() {
             return Ok(true);
         }
-        if self.link.client.latest().is_none() || now < self.next_input {
-            return Ok(false);
-        }
-        let client = &self.link.client;
-        let target = (self.clock(now) as u32)
-            .saturating_add(client.input_lead())
-            .min(client.server_tick().saturating_add(HZ));
-        if target <= self.last_sent {
-            return Ok(false);
-        }
-        let start = (self.last_sent + 1).max(target.saturating_sub(4));
-        for tick in start..=target {
-            let action = if tick == target {
-                input
-            } else {
-                bridge(self.previous, input)
-            };
+        let mut sent = false;
+        for (tick, action) in self.clock.commands(&self.link.client, now, input) {
             let data = self.link.command(tick, action)?;
             if let Err(error) = self.socket.send(&data) {
                 self.interrupted(now, error)?;
                 return Ok(true);
             }
-            self.last_sent = tick;
+            sent = true;
         }
-        self.previous = input;
-        let step = Duration::from_secs_f64(1. / f64::from(HZ));
-        self.next_input = (self.next_input + step).max(now);
-        Ok(true)
-    }
-}
-
-fn bridge(previous: Command, next: Command) -> Command {
-    Command {
-        mx: if previous.mx == next.mx {
-            previous.mx
-        } else {
-            0
-        },
-        my: if previous.my == next.my {
-            previous.my
-        } else {
-            0
-        },
-        fire: previous.fire && next.fire,
-        walk: previous.walk || next.walk,
-        interact: previous.interact && next.interact,
-        aim: previous.aim,
-        ..Command::default()
+        Ok(sent)
     }
 }
 
@@ -519,7 +472,7 @@ fn reconnecting_a_waiting_player_keeps_their_seat_before_any_snapshots() -> Resu
     assert_eq!(player.link.seat, Some(0));
     assert_eq!(player.waiting, Some((1, 2)));
     drop(host);
-    let expired = player.last_frame + RECONNECT_TIMEOUT;
+    let expired = player.clock.last_frame + RECONNECT_TIMEOUT;
     assert!(player.poll(expired, |_, _, _, _| {}).is_err());
     Ok(())
 }
