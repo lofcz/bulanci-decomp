@@ -152,6 +152,27 @@ fn hud_taps_and_zoom_leave_the_control_fingers_alone() {
 }
 
 #[test]
+fn scope_toggles_once_without_retargeting_or_releasing_the_trigger() {
+    let viewport = Rect::viewport(800, 600);
+    let mut input = arena();
+    input.touch(1, Started, (711., 348.), viewport);
+    input.touch(2, Started, center(SCOPE), viewport);
+    let mut sample = input.arena_touch().unwrap();
+    assert!(sample.fire && sample.scope);
+    assert_eq!(sample.aim, Some((0., -1.)));
+    assert!(!input.left_pressed && input.right_pressed_at.is_none());
+    input.reset();
+    sample.scope = false;
+    assert_eq!(input.arena_touch(), Some(sample));
+    input.touch(2, Ended, center(SCOPE), viewport);
+    assert_eq!(input.arena_touch(), Some(sample));
+    input.touch(2, Started, center(SCOPE), viewport);
+    input.touch(2, Ended, center(SCOPE), viewport);
+    assert!(input.arena_touch().unwrap().scope);
+    assert_eq!(input.wheel, 0.);
+}
+
+#[test]
 fn changing_viewport_mode_or_focus_aborts_stale_actions() {
     let mut input = arena();
     let original = Rect::viewport(800, 600);
@@ -185,6 +206,7 @@ fn changing_viewport_mode_or_focus_aborts_stale_actions() {
 #[ignore = "requires an offscreen GPU"]
 fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> anyhow::Result<()> {
     use crate::competition::world::{Camera, Scene};
+    use crate::gfx::Color;
     use crate::gpu::{ColorDepth, Renderer};
     use bulanci_core::arena::Frame;
     let mut input = arena();
@@ -209,8 +231,10 @@ fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> an
         input.draw_touch(&mut canvas);
         renderer.draw(&canvas)?;
         let shown = renderer.capture()?;
-        let controls = [PAUSE, MOVE, AIM, SWITCH, USE, DASH, ZOOM_IN, ZOOM_OUT];
-        let mut changed = [0; 8];
+        let controls = [
+            PAUSE, MOVE, AIM, SWITCH, USE, DASH, ZOOM_IN, SCOPE, ZOOM_OUT,
+        ];
+        let mut changed = [0; 9];
         for (x, y, pixel) in shown.enumerate_pixels() {
             if *pixel == base[(x, y)] {
                 continue;
@@ -233,6 +257,23 @@ fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> an
         if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
             std::fs::create_dir_all(&dir)?;
             shown.save(std::path::Path::new(&dir).join(format!("arena-controls-{depth:?}.png")))?;
+        }
+        canvas.clear();
+        canvas.draw_rectangle(0, 0, 800, 600, Color::BLACK);
+        for stick in [MOVE, AIM] {
+            canvas.draw_rectangle(stick.x, stick.y - 16, 16, 32, Color::WHITE);
+        }
+        input.draw_touch(&mut canvas);
+        renderer.draw(&canvas)?;
+        let contrast = renderer.capture()?;
+        for stick in [MOVE, AIM] {
+            let (x, y) = (stick.x as u32, stick.y as u32);
+            let dark = contrast[(x - 8, y)].0[1];
+            let bright = contrast[(x + 8, y)].0[1];
+            assert!(
+                bright.saturating_sub(dark) > 127,
+                "held stick at {x},{y} obscures the world ({dark} to {bright})"
+            );
         }
     }
     Ok(())

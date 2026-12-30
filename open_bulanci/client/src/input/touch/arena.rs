@@ -1,18 +1,39 @@
 use super::{arrow, ArenaTouch, Button, Canvas, Contact, Input, KeyCode, TouchMode, TouchPad};
 use super::{BORDER, DEAD_ZONE, FILL, INK, PRESSED};
+use crate::gfx::{Color, Rect, Texture};
+use std::sync::OnceLock;
 
 #[cfg(test)]
 mod tests;
 
-const MOVE: Button = Button::new(89, 401, 72);
-const AIM: Button = Button::new(711, 398, 74);
+const STICK_RADIUS: i32 = 74;
+const MOVE: Button = Button::new(89, 401, STICK_RADIUS);
+const AIM: Button = Button::new(711, 398, STICK_RADIUS);
 const PAUSE: Button = Button::new(748, 48, 28);
 const SWITCH: Button = Button::new(588, 330, 26);
 const USE: Button = Button::new(588, 396, 26);
 const DASH: Button = Button::new(588, 462, 26);
-const ZOOM_IN: Button = Button::new(209, 364, 26);
-const ZOOM_OUT: Button = Button::new(209, 438, 26);
+const ZOOM_IN: Button = Button::new(209, 338, 25);
+const SCOPE: Button = Button::new(209, 401, 25);
+const ZOOM_OUT: Button = Button::new(209, 464, 25);
 const TOUCH_MARGIN: i32 = 6;
+
+fn stick_rim() -> &'static Texture {
+    static RIM: OnceLock<Texture> = OnceLock::new();
+    RIM.get_or_init(|| {
+        let size = (STICK_RADIUS * 2) as u32;
+        let radius = STICK_RADIUS as f32;
+        let mut pixels = Vec::with_capacity((size * size * 4) as usize);
+        for y in 0..size {
+            for x in 0..size {
+                let distance = (x as f32 + 0.5 - radius).hypot(y as f32 + 0.5 - radius);
+                let coverage = (1.5 - (radius - 1.5 - distance).abs()).clamp(0., 1.);
+                pixels.extend_from_slice(&[255, 255, 255, (255. * coverage) as u8]);
+            }
+        }
+        Texture::from_rgba(size, size, pixels).unwrap()
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Control {
@@ -22,6 +43,7 @@ enum Control {
     Use,
     Dash,
     ZoomIn,
+    Scope,
     ZoomOut,
 }
 
@@ -36,6 +58,7 @@ impl Control {
             Use => USE,
             Dash => DASH,
             ZoomIn => ZOOM_IN,
+            Scope => SCOPE,
             ZoomOut => ZOOM_OUT,
         }
     }
@@ -76,6 +99,7 @@ impl Control {
             Switch => touch.cycle = true,
             Use => touch.interact = true,
             Dash => touch.dash = true,
+            Scope => touch.scope = true,
             ZoomIn | ZoomOut => {}
         }
     }
@@ -164,7 +188,7 @@ impl TouchPad {
             self.shortcuts.push((Some(id), KeyCode::Escape));
             return true;
         }
-        for control in [Move, Aim, Switch, Use, Dash, ZoomIn, ZoomOut] {
+        for control in [Move, Aim, Switch, Use, Dash, ZoomIn, Scope, ZoomOut] {
             if control.contains(point) {
                 if self.finger(control).is_none() {
                     self.contacts
@@ -183,7 +207,7 @@ impl TouchPad {
         }
         self.draw_stick(canvas, Move);
         self.draw_stick(canvas, Aim);
-        for control in [Switch, Use, Dash, ZoomIn, ZoomOut] {
+        for control in [Switch, Use, Dash, ZoomIn, Scope, ZoomOut] {
             let button = control.button();
             let down = self.finger(control).is_some();
             button.draw(canvas, down);
@@ -194,6 +218,15 @@ impl TouchPad {
                     canvas.draw_rectangle(x - 11, y - 2, 22, 4, color);
                     if control == ZoomIn {
                         canvas.draw_rectangle(x - 2, y - 11, 4, 22, color);
+                    }
+                }
+                Scope => {
+                    canvas.draw_circle(x, y, 13., color);
+                    canvas.draw_circle(x, y, 10., FILL);
+                    canvas.draw_circle(x, y, 2., color);
+                    for offset in [-17, 7] {
+                        canvas.draw_rectangle(x + offset, y - 1, 10, 2, color);
+                        canvas.draw_rectangle(x - 1, y + offset, 2, 10, color);
                     }
                 }
                 Switch => {
@@ -226,7 +259,19 @@ impl TouchPad {
         let button = control.button();
         let finger = self.finger(control);
         let direction = finger.and_then(|finger| control.direction(finger.point));
-        button.draw(canvas, finger.is_some());
+        let radius = button.radius as f32;
+        canvas.draw_circle(button.x, button.y, radius - 1., Color { a: 92, ..FILL });
+        canvas.sprite(
+            stick_rim(),
+            None,
+            Rect::new(
+                button.x as f32 - radius,
+                button.y as f32 - radius,
+                radius * 2.,
+                radius * 2.,
+            ),
+            if finger.is_some() { PRESSED } else { BORDER },
+        );
         let (dx, dy) = direction.unwrap_or_default();
         let travel = finger.map_or(0., |f| {
             let (x, y) = button.distance(f.point);
