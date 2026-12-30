@@ -390,6 +390,7 @@ pub struct ReplayPlayer {
 struct Checkpoints {
     states: BTreeMap<usize, Box<[u8]>>,
     bytes: usize,
+    opening: Option<usize>,
 }
 
 impl Checkpoints {
@@ -406,10 +407,14 @@ impl Checkpoints {
                 .states
                 .keys()
                 .copied()
-                .filter(|&frame| frame != position)
+                .filter(|&frame| Some(frame) != self.opening)
                 .min_by_key(|&frame| {
                     let interval = frame / CHECKPOINT_INTERVAL;
-                    (interval.trailing_zeros(), Reverse(position.abs_diff(frame)))
+                    (
+                        frame == position,
+                        interval.trailing_zeros(),
+                        Reverse(position.abs_diff(frame)),
+                    )
                 })
             else {
                 break;
@@ -451,10 +456,14 @@ impl ReplayPlayer {
             return Err(error);
         }
         self.position += 1;
-        if self.position % CHECKPOINT_INTERVAL == 0
+        let opening = frame.commands.contains(&Command::Start);
+        if (opening || self.position % CHECKPOINT_INTERVAL == 0)
             && !self.checkpoints.states.contains_key(&self.position)
         {
             let bytes = self.snapshot().checkpoint()?;
+            if opening {
+                self.checkpoints.opening = Some(self.position);
+            }
             self.checkpoints
                 .store(self.position, bytes, CHECKPOINT_BUDGET);
         }
@@ -610,6 +619,45 @@ mod tests {
         assert_eq!(player.snapshot().tick, checkpoint + 1);
         assert!(player.seek_while(checkpoint, |_| unreachable!())?);
         assert!(player.seek_while(end, |s| s.tick != end)?);
+        assert_eq!(player.snapshot(), &host.snapshot());
+        Ok(())
+    }
+
+    #[test]
+    fn rewind_skips_hidden_lobby_ticks_even_under_cache_pressure() -> Result<()> {
+        let config = lockstep::MatchConfig::for_map(65857)?;
+        let roster = vec![lockstep::RosterEntry {
+            id: 0,
+            name: "Player".into(),
+            team: 0,
+        }];
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        let mut replay = Replay::new(host.snapshot());
+        for _ in 0..CHECKPOINT_INTERVAL + 17 {
+            replay.record(host.advance()?)?;
+        }
+        let lobby = host.snapshot();
+        host.schedule(host.tick() + 1, Command::Start)?;
+        replay.record(host.advance()?)?;
+        let opening = host.snapshot();
+        replay.record(host.advance()?)?;
+        let mut player = replay.into_player()?;
+        player.seek(host.tick())?;
+        assert!(player.seek_while(opening.tick, |_| false)?);
+        assert_eq!(player.snapshot(), &opening);
+        let budget = player
+            .checkpoints
+            .before(opening.tick as usize)
+            .unwrap()
+            .1
+            .len();
+        player
+            .checkpoints
+            .store(2 * CHECKPOINT_INTERVAL, Box::new([1]), budget);
+        assert!(player.checkpoints.bytes <= budget);
+        player.seek(lobby.tick)?;
+        assert_eq!(player.snapshot(), &lobby);
+        assert!(player.seek_while(host.tick(), |_| false)?);
         assert_eq!(player.snapshot(), &host.snapshot());
         Ok(())
     }

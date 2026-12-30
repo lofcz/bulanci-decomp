@@ -208,9 +208,13 @@ impl Session {
         ))
     }
 
+    fn replay_part_start(tick: u64) -> u64 {
+        tick.saturating_sub(1) / REPLAY_PART_TICKS * REPLAY_PART_TICKS
+    }
+
     pub fn online(snapshot: Snapshot, slots: &[u8], players: &[LocalPlayer]) -> Result<Self> {
         let controls = Controls::new(slots.to_owned(), players)?;
-        let first_tick = snapshot.tick.saturating_sub(1) / REPLAY_PART_TICKS * REPLAY_PART_TICKS;
+        let first_tick = Self::replay_part_start(snapshot.tick);
         let recording = Replay::new(snapshot.clone());
         let mut peer = Predictor::new(snapshot)?;
         peer.set_local_player(*slots.first().context("missing local player slot")?)?;
@@ -342,13 +346,13 @@ impl Session {
         }
     }
     fn begin_next_part(&mut self, checkpoint: Snapshot) -> Result<()> {
-        if self.needs_history() {
-            self.history_unavailable();
-            return Ok(());
-        }
+        let complete = !self.needs_history();
         if let Some(recording) = &mut self.recording {
             let tick = checkpoint.tick;
-            self.finished_part = Some(recording.continue_from(checkpoint)?);
+            let part = recording.continue_from(checkpoint)?;
+            if complete {
+                self.finished_part = Some(part);
+            }
             self.first_tick = tick;
         }
         Ok(())
@@ -464,18 +468,23 @@ impl Session {
             self.hud.record_network_scores(peer);
             self.awaiting_snapshot = false;
             if let Some(previous) = crossing {
-                let mut tail = Replay::new(previous);
-                if tail.record_confirmed(peer).is_err() || self.needs_history() {
-                    eprintln!(
-                        "Replay unavailable because the missing frames cross a recording boundary"
-                    );
-                    self.recording = None;
-                    return Ok(());
-                }
-                tail.frames
-                    .truncate((boundary - tail.initial.tick) as usize);
-                let checkpoint = tail.verify()?;
-                self.recording.as_mut().unwrap().frames.extend(tail.frames);
+                let checkpoint = if previous.tick == boundary {
+                    previous
+                } else {
+                    let mut tail = Replay::new(previous);
+                    if let Err(reason) = tail.record_confirmed(peer) {
+                        eprintln!("Restoring current replay part after {reason:#}");
+                        self.first_tick =
+                            boundary + Self::replay_part_start(peer.confirmed_tick() - boundary);
+                        self.recording = Some(Replay::new(peer.confirmed_snapshot().clone()));
+                        return Ok(());
+                    }
+                    tail.frames
+                        .truncate((boundary - tail.initial.tick) as usize);
+                    let checkpoint = tail.verify()?;
+                    self.recording.as_mut().unwrap().frames.extend(tail.frames);
+                    checkpoint
+                };
                 self.begin_next_part(checkpoint)?;
             }
         }
@@ -483,6 +492,8 @@ impl Session {
             if let Some(replay) = &mut self.recording {
                 if let Err(reason) = replay.record_confirmed(peer) {
                     eprintln!("Restoring match history after {reason:#}");
+                    self.first_tick +=
+                        Self::replay_part_start(peer.confirmed_tick() - self.first_tick);
                     *replay = Replay::new(peer.confirmed_snapshot().clone());
                 }
             }
@@ -560,7 +571,7 @@ impl Session {
                 let started = web_time::Instant::now();
                 if player.seek_while(target, |snapshot| {
                     record_replay_scores(snapshot, &mut self.hud);
-                    started.elapsed() < SEEK_BUDGET
+                    snapshot.phase == Phase::Lobby || started.elapsed() < SEEK_BUDGET
                 })? {
                     self.scrubber.arrive();
                 }
@@ -637,7 +648,7 @@ impl Session {
         menu_open: bool,
         mut after_tick: impl FnMut(&Self),
     ) -> Result<()> {
-        if self.complete() && !self.playback_active() {
+        if self.complete() {
             return Ok(());
         }
         if let Some(input) = input.filter(|_| !menu_open) {
@@ -982,11 +993,15 @@ mod tests {
         let source = LevelSource::stock(setup.level)?;
         let mut game = Session::local(&setup, config(&setup, &source, 123, false)?, source)?;
         let first = game.recording.as_ref().unwrap().initial.clone();
+        let mut at_cut = Session::online(first.clone(), &[0], &setup.players[..1])?;
         let mut guest = Session::online(first, &[0], &setup.players[..1])?;
         let Timeline::Local(host) = &game.timeline else {
             unreachable!()
         };
         guest.sync(host.sync_snapshot())?;
+        let mut late = Session::online(host.snapshot(), &[0], &setup.players[..1])?;
+        let mut missing = Session::online(host.snapshot(), &[0], &setup.players[..1])?;
+        assert!(late.needs_history() && missing.needs_history());
         game.update(Duration::from_millis(100), None, None, false, |_| {})?;
         game.pause(None, true)?;
         let Timeline::Local(host) = &game.timeline else {
@@ -994,6 +1009,7 @@ mod tests {
         };
         let checkpoint = host.snapshot();
         let cut = checkpoint.tick;
+        at_cut.sync(host.sync_snapshot())?;
         let mut wrong = checkpoint.clone();
         wrong.hash[0] ^= 1;
         assert!(game.begin_next_part(wrong).is_err());
@@ -1006,9 +1022,27 @@ mod tests {
             unreachable!()
         };
         guest.sync_through(host.sync_snapshot(), cut)?;
+        late.sync_through(host.sync_snapshot(), cut)?;
+        missing.sync_through(host.snapshot(), cut)?;
+        at_cut.sync_through(host.snapshot(), cut)?;
         assert!(guest.complete());
+        assert!(late.complete());
+        assert!(missing.needs_history() && !missing.complete());
+        assert!(at_cut.needs_history());
         let head = game.take_finished_part().unwrap();
         let tail = game.take_recording().unwrap();
+        assert!(late.take_finished_part().is_none());
+        assert_eq!(late.take_recording().as_ref(), Some(&tail));
+        assert!(missing.take_finished_part().is_none());
+        assert!(missing.take_recording().is_none());
+        missing.receive_history(head.clone())?;
+        assert!(missing.needs_history());
+        missing.receive_history(tail.clone())?;
+        assert!(missing.complete());
+        assert_eq!(missing.take_recording().as_ref(), Some(&tail));
+        assert_eq!(at_cut.take_finished_part().as_ref(), Some(&head));
+        at_cut.receive_history(tail.clone())?;
+        assert_eq!(at_cut.take_recording().as_ref(), Some(&tail));
         assert_eq!(guest.take_finished_part().as_ref(), Some(&head));
         assert_eq!(guest.take_recording().as_ref(), Some(&tail));
         assert_eq!(Replay::decode(&head.encode()?)?.verify()?, checkpoint);
@@ -1231,6 +1265,41 @@ mod tests {
         assert!(!remote.needs_history());
         assert_eq!(remote.recording.as_ref(), Some(&history));
         assert_eq!(history.verify()?.hash, remote.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn full_and_partial_replays_emit_each_frame_once_through_restart() -> Result<()> {
+        for finished in [false, true] {
+            let setup = two_players();
+            let source = LevelSource::stock(setup.level)?;
+            let mut session = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+            let first = session.confirmed();
+            session.update(Duration::from_millis(100), None, None, false, |_| {})?;
+            if finished {
+                session.end_round(None)?;
+            }
+            let last = session.confirmed();
+            let mut playback = Session::playback(session.take_recording().unwrap())?;
+            for _ in 0..2 {
+                let mut ticks = Vec::new();
+                playback.update(LONG_FRAME, None, None, false, |s| {
+                    ticks.push(s.confirmed().0)
+                })?;
+                assert!(ticks.into_iter().eq(first.0 + 1..=last.0));
+                assert_eq!(playback.confirmed(), last);
+                assert!(playback.complete());
+                assert_eq!(playback.world().round.finished, finished);
+                playback.update(LONG_FRAME, None, None, false, |_| {
+                    panic!("duplicate final tick")
+                })?;
+                let mut restart = Input::default();
+                restart.key(KeyCode::Space, true);
+                assert!(playback.playback_keys(&restart)?);
+                assert_eq!(playback.confirmed(), first);
+                assert!(!playback.complete());
+            }
+        }
         Ok(())
     }
 

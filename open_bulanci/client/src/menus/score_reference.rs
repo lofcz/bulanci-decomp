@@ -628,6 +628,16 @@ fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
     client.key(KeyCode::Enter)?;
     client.key(KeyCode::Space)?;
     assert!(!client.app.game.session.as_ref().unwrap().complete());
+    for _ in 0..4 {
+        client.frame(250)?;
+    }
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        confirmed
+    );
+    client.frame(impact_ms)?;
+    client.frame(500)?;
+    assert!(frozen == client.capture("replay-restarted-after-closing")?);
     Ok(())
 }
 

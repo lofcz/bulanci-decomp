@@ -973,7 +973,7 @@ impl ClientApp {
                 self.update_game_audio();
                 return Ok(());
             }
-            if blocked {
+            if blocked || (game.score_shown && game.ending.is_none() && session.complete()) {
                 return Ok(());
             }
         }
@@ -1049,6 +1049,7 @@ impl ClientApp {
         let pack = game.pack.as_ref();
         let state = &mut game.audio_state;
         if ending.advance(delta, |world, level| {
+            session.hud.record_scores(world, level.now_ms as u32);
             if let Some((audio, assets)) = audio {
                 state.update_closing(audio, assets, pack, world, level);
             }
