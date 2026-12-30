@@ -487,6 +487,9 @@ impl ClientApp {
 
     fn update_mode(&mut self, input: &Input, now_ms: u64, delta: Duration) -> Result<()> {
         let before = self.phase;
+        if let Some(session) = self.game.session.as_mut() {
+            session.age_prediction_errors(delta);
+        }
         self.poll_network()?;
         if self.phase != before {
             return Ok(());

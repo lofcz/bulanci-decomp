@@ -223,6 +223,14 @@ impl Session {
     }
 
     pub fn online(snapshot: Snapshot, slots: &[u8], players: &[LocalPlayer]) -> Result<Self> {
+        ensure!(
+            slots
+                .iter()
+                .enumerate()
+                .all(|(seat, id)| !slots[..seat].contains(id)
+                    && snapshot.roster.iter().any(|entry| entry.id == *id)),
+            "local controls require distinct active player slots"
+        );
         let controls = Controls::new(slots.to_owned(), players)?;
         let first_tick = Self::replay_part_start(snapshot.tick);
         let recording = Replay::new(snapshot.clone());
@@ -290,6 +298,12 @@ impl Session {
     pub fn locals(&self) -> &[u8] {
         &self.controls.slots
     }
+    pub(crate) fn age_prediction_errors(&mut self, elapsed: Duration) {
+        if matches!(self.timeline, Timeline::Connected(_)) {
+            self.motion.age_corrections(elapsed);
+        }
+    }
+
     pub(super) fn player_offsets(&self) -> [bulanci_core::Position; MAX_PLAYERS as usize] {
         match &self.timeline {
             Timeline::Connected(peer) if !self.awaiting_snapshot => {
@@ -866,6 +880,18 @@ mod tests {
     }
 
     #[test]
+    fn online_controls_reject_duplicate_and_unoccupied_prediction_slots() -> Result<()> {
+        let start = split_match(false)?.snapshot();
+        let profiles = two_players().players;
+        for seats in [[1, 1], [1, 3], [0, MAX_PLAYERS]] {
+            assert!(Session::online(start.clone(), &seats, &profiles).is_err());
+        }
+        let game = Session::online(start, &[2, 0], &profiles)?;
+        assert_eq!(game.locals(), [2, 0]);
+        Ok(())
+    }
+
+    #[test]
     fn reordered_confirmations_smooth_only_the_corrected_seat_and_interpolate_the_remote(
     ) -> Result<()> {
         use bulanci_core::Position;
@@ -927,9 +953,11 @@ mod tests {
         assert_eq!(rendered(&game, 0), path[6]);
         assert_eq!(rendered(&game, 1), predicted);
         assert_eq!(game.player_offsets()[2], Position::default());
+        game.age_prediction_errors(Duration::from_millis(50));
         game.motion.advance(Duration::from_millis(50), 3);
         let halfway = rendered(&game, 1);
         assert!(halfway.x > corrected.x && halfway.x < predicted.x);
+        game.age_prediction_errors(Duration::from_millis(50));
         game.motion.advance(Duration::from_millis(50), 3);
         assert_eq!(rendered(&game, 1), corrected);
         assert_eq!(rendered(&game, 0), path[9]);

@@ -211,10 +211,13 @@ impl Motion {
         }
     }
 
-    pub fn advance(&mut self, elapsed: Duration, delay: u64) {
+    pub fn age_corrections(&mut self, elapsed: Duration) {
         for correction in &mut self.corrections {
             correction.remaining = correction.remaining.saturating_sub(elapsed);
         }
+    }
+
+    pub fn advance(&mut self, elapsed: Duration, delay: u64) {
         let Some(newest) = self.samples.back() else {
             return;
         };
@@ -239,7 +242,7 @@ impl Motion {
         let sample = self.samples.get(index)?;
         let from = sample.poses[slot]?;
         let to = self.samples.get(index + 1).unwrap_or(sample).poses[slot]?;
-        if !current.follows(to) {
+        if current.deaths != to.deaths || current.color != to.color {
             return None;
         }
         let step = scaled(
@@ -267,5 +270,94 @@ impl Motion {
                 self.interpolate(slot, actor).unwrap_or_default()
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bulanci_core::engine::EngineSimulation;
+
+    fn pose(x: i32) -> Pose {
+        Pose {
+            position: Position::new(x, 100),
+            color: 2,
+            deaths: 0,
+        }
+    }
+
+    #[test]
+    fn repeated_corrections_retain_only_the_unconsumed_error_of_the_same_player() {
+        let mut motion = Motion::default();
+        motion.corrections[1].correct(pose(100), pose(84));
+        motion.age_corrections(SMOOTHING_TIME / 4);
+        assert_eq!(motion.corrections[1].offset().x, 12);
+        motion.corrections[1].correct(pose(84), pose(80));
+        assert_eq!(motion.corrections[1].offset().x, 16);
+        motion.age_corrections(SMOOTHING_TIME / 2);
+        motion.corrections[1].correct(pose(80), pose(80));
+        motion.age_corrections(SMOOTHING_TIME / 2);
+        assert_eq!(motion.corrections[1].offset(), Position::default());
+        for actor in [
+            Pose {
+                color: 5,
+                ..pose(96)
+            },
+            Pose {
+                deaths: 1,
+                ..pose(96)
+            },
+            pose(100 + PLAYER_WIDTH + 1),
+        ] {
+            motion.corrections[1].correct(pose(104), pose(100));
+            motion.corrections[1].correct(pose(100), actor);
+            assert_eq!(motion.corrections[1].offset(), Position::default());
+        }
+    }
+
+    #[test]
+    fn an_interrupted_stream_holds_the_latest_confirmed_position_even_at_maximum_lead() {
+        let mut motion = Motion::default();
+        for tick in 1..=4 {
+            motion.samples.push_back(Sample {
+                tick,
+                poses: [Some(pose(4 * tick as i32)); SLOTS],
+            });
+        }
+        let rendered = |motion: &Motion, x| x + motion.interpolate(0, pose(x)).unwrap().x;
+        motion.advance(Duration::ZERO, 2);
+        assert_eq!(rendered(&motion, 16), 8);
+        motion.advance(Duration::from_secs_f64(0.5 / TICK_RATE as f64), 2);
+        assert_eq!(rendered(&motion, 16), 10);
+        let mut last = 10;
+        for delay in [1, 6, 6, 2, 1, 1] {
+            motion.advance(Duration::from_millis(9), delay);
+            let visible = rendered(&motion, 16);
+            assert!((last..=16).contains(&visible));
+            last = visible;
+        }
+        assert_eq!(last, 16);
+        assert_eq!(rendered(&motion, 16 + 2 * PLAYER_WIDTH), 16);
+        motion.advance(Duration::from_secs(2), MAX_INTERPOLATION);
+        assert_eq!(rendered(&motion, 16 + 3 * PLAYER_WIDTH), 16);
+    }
+
+    #[test]
+    fn a_portal_or_respawn_breaks_only_that_players_motion_history() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 130, 130);
+        sim.add_player(2, 2, 350, 130);
+        assert!(sim.teleport(2, 400, 200, true));
+        let sample = positions(&sim.state);
+        assert!(sample[0].is_some());
+        assert!(sample[2].is_none());
+        sim.state.events.clear();
+        assert!(positions(&sim.state)[2].is_none());
+        sim.state.teleports.clear();
+        assert!(positions(&sim.state)[2].is_some());
+        sim.state.events.push(GameEvent::Respawn { player: 0 });
+        let sample = positions(&sim.state);
+        assert!(sample[0].is_none());
+        assert!(sample[2].is_some());
     }
 }
