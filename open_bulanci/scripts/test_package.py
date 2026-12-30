@@ -1,9 +1,11 @@
+import plistlib
 import re
 import struct
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 if __package__:
     from . import package
@@ -70,6 +72,36 @@ class PackageTests(unittest.TestCase):
                 source = (web / current).read_text(encoding="utf-8")
                 pending.extend(re.findall(r"""['"]\./([^'"]+\.m?js)['"]""", source))
         self.assertEqual(modules - set(package.WEB_FILES), set())
+
+    def test_macos_package_keeps_maps_and_the_server_outside_the_app(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "build"
+            source.mkdir()
+            for name in ("bulanci_client", "bulanci_server"):
+                path = source / name
+                path.write_bytes(name.encode())
+                path.chmod(0o755)
+            output = root / "dist"
+            archive = root / "game.zip"
+            with mock.patch.object(package.sys, "platform", "linux"):
+                package.main(["--data", str(RETAIL), "--out-dir", str(output),
+                              "--macos-dir", str(source), "--zip", str(archive)])
+            contents = "Open Bulánci.app/Contents"
+            client = f"{contents}/MacOS/bulanci_client"
+            assets = f"{contents}/Resources/bulanci.dat"
+            metadata = f"{contents}/Info.plist"
+            with zipfile.ZipFile(archive) as bundle:
+                self.assertEqual(set(bundle.namelist()), {client, assets, metadata, "bulanci_server"})
+                info = plistlib.loads(bundle.read(metadata))
+                self.assertEqual(info["CFBundleExecutable"], "bulanci_client")
+                self.assertEqual(info["CFBundlePackageType"], "APPL")
+                self.assertTrue(info["NSLocalNetworkUsageDescription"])
+                self.assertEqual(bundle.read(client), b"bulanci_client")
+                self.assertEqual(bundle.read("bulanci_server"), b"bulanci_server")
+                self.assertTrue(bundle.read(assets) == package.build_data(RETAIL.read_bytes()))
+                for name in (client, "bulanci_server"):
+                    self.assertTrue(bundle.getinfo(name).external_attr >> 16 & 0o111)
 
     def test_native_and_browser_packages_include_only_runtime_files(self):
         with tempfile.TemporaryDirectory() as temp:

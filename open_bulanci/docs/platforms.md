@@ -6,7 +6,7 @@ The [Open Bulánci workflow](../../.github/workflows/open-bulanci.yml) builds fr
 | --- | --- | --- |
 | Ubuntu 24.04 | `x86_64-unknown-linux-gnu` | Workspace, replay traces, software Vulkan, script comparison |
 | Ubuntu 24.04 Arm | `aarch64-unknown-linux-gnu` | Workspace, replay traces and software Vulkan |
-| macOS 15 | `aarch64-apple-darwin` | Workspace and replay traces |
+| macOS 15 | `aarch64-apple-darwin` | Workspace, replay traces and extracted app bundle |
 | Windows 2025 | `x86_64-pc-windows-msvc` | Workspace and replay traces |
 | Ubuntu 24.04 | `wasm32-unknown-unknown` | Extracted browser ZIP, map catalog, native replay verification and simulation identity |
 
@@ -26,6 +26,17 @@ The Linux x64 job rebuilds the menu and level packs and checks them against the 
 The browser job extracts the ZIP, compares its files against the packaging directory and verifies six native replays with the extracted WebAssembly module.
 
 The packaging tests rebuild `bulanci.dat` from versions 1.80 and 1.82. They decompress every resource, check that only the embedded program was replaced with `PLAYER.PAL`, and verify desktop and browser ZIP contents. Run them with `python3 -B -m unittest discover -s scripts -p test_package.py`.
+
+## macOS app
+
+On a Mac with Python 3.11 or newer, build the release client and package it for Finder.
+
+```sh
+cargo build --locked --release -p bulanci_client -p bulanci_server
+python3 -B scripts/package.py --data ../orig/bulanci.exe --macos-dir target/release --out-dir dist/mac --zip dist/mac.zip
+```
+
+The packager applies an ad hoc signature on macOS and puts the server beside `Open Bulánci.app`. Put community maps in a `Maps` folder next to the app or in `~/Library/Application Support/OpenBulanci/Maps`. The app looks up `bulanci.dat` in its own Resources directory even after a move or rename.
 
 ## Cross-play checks
 

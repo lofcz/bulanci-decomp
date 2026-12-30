@@ -103,6 +103,22 @@ jobs:
           trace=$(cat "$BULANCI_CROSSPLAY_TRACE")
           [[ "$trace" =~ ^[0-9a-f]{64}:[0-9a-f]{64}$ ]]
           echo "${{ matrix.trace }}=$trace" >> "$GITHUB_OUTPUT"
+      - name: Launch the extracted macOS app outside the source tree
+        if: runner.os == 'macOS'
+        run: |
+          zip="$RUNNER_TEMP/game.zip"
+          python3 -B scripts/package.py --data ../orig/bulanci.exe --macos-dir target/debug --out-dir "$RUNNER_TEMP/build" --zip "$zip"
+          ditto -x -k "$zip" "$RUNNER_TEMP/desktop"
+          app="$RUNNER_TEMP/desktop/Open Bulánci.app"
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --strict "$app"
+          session=(--mute --headless --level 3 --players 1 --ticks 600 --seed 7654)
+          target/debug/bulanci_client "${session[@]}" --data ../orig/bulanci.exe --record "$RUNNER_TEMP/original.obr"
+          cd "$RUNNER_TEMP/desktop"
+          client="$app/Contents/MacOS/bulanci_client"
+          "$client" "${session[@]}" --record "$RUNNER_TEMP/app.obr"
+          "$client" --mute --verify-replay "$RUNNER_TEMP/app.obr" | grep '^Verified 600 frames through tick 600 '
+          cmp "$RUNNER_TEMP/original.obr" "$RUNNER_TEMP/app.obr"
       - name: Compare original and packaged game data with software Vulkan
         id: render
         if: runner.os == 'Linux'

@@ -1,5 +1,7 @@
 import argparse
+import plistlib
 import shutil
+import subprocess
 import struct
 import sys
 import zipfile
@@ -94,11 +96,30 @@ def build_data(image):
     return compress_container(standalone_resources(payload, palette))
 
 
-def package_files(bin_dir, web_dir):
+def macos_info():
+    import tomllib
+
+    manifest = REPO / "open_bulanci" / "client" / "Cargo.toml"
+    version = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"]["version"]
+    return plistlib.dumps({
+        "CFBundleDisplayName": "Open Bulánci",
+        "CFBundleName": "Open Bulánci",
+        "CFBundleExecutable": "bulanci_client",
+        "CFBundleIdentifier": "org.openbulanci.game",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": version,
+        "NSHighResolutionCapable": True,
+        "NSLocalNetworkUsageDescription": "Find, join and host Bulánci matches on your local network.",
+    })
+
+
+def package_files(bin_dir, web_dir, macos=False):
     if web_dir:
         return [web_dir / name for name in WEB_FILES]
     if bin_dir:
-        suffix = ".exe" if (bin_dir / "bulanci_client.exe").is_file() else ""
+        suffix = ".exe" if not macos and (bin_dir / "bulanci_client.exe").is_file() else ""
         client = bin_dir / ("bulanci_client" + suffix)
         server = bin_dir / ("bulanci_server" + suffix)
         return [client, server] if server.is_file() else [client]
@@ -111,36 +132,51 @@ def main(argv=None):
     parser.add_argument("--out-dir", type=Path, required=True)
     builds = parser.add_mutually_exclusive_group()
     builds.add_argument("--bin-dir", type=Path, help="Directory containing the Rust client and optional server")
+    builds.add_argument("--macos-dir", type=Path, help="Build a macOS application from a native build directory")
     builds.add_argument("--web-dir", type=Path, help="Browser bundle produced by web/build_wasm.py")
     parser.add_argument("--zip", type=Path, help="Also write a ZIP containing the packaged files")
     args = parser.parse_args(argv)
     if args.web_dir and args.web_dir.resolve() == args.out_dir.resolve():
         parser.error("Choose an output directory separate from the browser build")
-    sources = package_files(args.bin_dir, args.web_dir)
+    app = args.out_dir / "Open Bulánci.app" if args.macos_dir else None
+    sources = package_files(args.bin_dir or args.macos_dir, args.web_dir, macos=bool(app))
     for source in sources:
         if not source.is_file():
             parser.error(f"Missing build output {source}")
-    archive = args.out_dir / "bulanci.dat"
-    outputs = [archive, *(args.out_dir / source.name for source in sources)]
-    if args.zip and args.zip.resolve() in {path.resolve() for path in [args.data, *sources, *outputs]}:
+    contents = app / "Contents" if app else None
+    archive = (contents / "Resources" if contents else args.out_dir) / "bulanci.dat"
+    outputs = [args.out_dir / source.name for source in sources]
+    if contents:
+        outputs[0] = contents / "MacOS" / sources[0].name
+        if args.zip and args.zip.resolve().is_relative_to(app.resolve()):
+            parser.error("Choose a ZIP path outside the application")
+    if args.zip and args.zip.resolve() in {path.resolve() for path in [args.data, archive, *sources, *outputs]}:
         parser.error("Choose a separate path for the ZIP")
     if args.data.resolve() == archive.resolve():
         parser.error("Choose an output directory separate from the input file")
     data = build_data(args.data.read_bytes())
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    archive.parent.mkdir(parents=True, exist_ok=True)
     archive.write_bytes(data)
-    for source, output in zip(sources, outputs[1:]):
+    for source, output in zip(sources, outputs):
+        output.parent.mkdir(parents=True, exist_ok=True)
         if source.name == "index.html":
             page = source.read_bytes().replace(b'data-bundled="false"', b'data-bundled="true"')
             output.write_bytes(page)
         elif source.resolve() != output.resolve():
             shutil.copy2(source, output)
+    if contents:
+        info = contents / "Info.plist"
+        info.write_bytes(macos_info())
+        outputs.append(info)
+        if sys.platform == "darwin":
+            subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
+            outputs.append(contents / "_CodeSignature" / "CodeResources")
     if args.zip:
         args.zip.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(args.zip, "w") as bundle:
-            bundle.write(archive, archive.name)
-            for output in outputs[1:]:
-                bundle.write(output, output.name, compress_type=zipfile.ZIP_DEFLATED)
+            bundle.write(archive, archive.relative_to(args.out_dir))
+            for output in outputs:
+                bundle.write(output, output.relative_to(args.out_dir), compress_type=zipfile.ZIP_DEFLATED)
     print(f"Wrote {archive} ({len(data):,} bytes)")
 
 

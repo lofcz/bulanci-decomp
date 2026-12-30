@@ -116,12 +116,25 @@ fn reassign_file<F>(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn application_bundle(directory: &Path) -> Option<&Path> {
+    let contents = directory.parent()?;
+    let bundle = contents.parent()?;
+    (directory.ends_with("Contents/MacOS") || directory.ends_with("Contents/Resources"))
+        .then_some(bundle)
+        .filter(|root| root.extension().is_some_and(|ext| ext == "app"))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn find_game(options: &Options) -> Option<PathBuf> {
     if let Some(data) = &options.data {
         return Some(RetailAssets::game_file(data));
     }
     let exe = std::env::current_exe().ok();
-    let roots = [exe.as_deref().and_then(Path::parent), Some(Path::new("."))];
+    let bin = exe.as_deref().and_then(Path::parent);
+    let resources = bin
+        .and_then(application_bundle)
+        .map(|app| app.join("Contents/Resources"));
+    let roots = [resources.as_deref(), bin, Some(Path::new("."))];
     let local = roots
         .into_iter()
         .flatten()
@@ -202,6 +215,14 @@ impl MapLibrary {
             dirs.push(path);
         }
         if let Some(dir) = game.and_then(Path::parent) {
+            if let Some(app) = application_bundle(dir) {
+                if let Some(folder) = app.parent() {
+                    dirs.push(folder.join("Maps"));
+                }
+                if let Some(user) = crate::settings::data_dir() {
+                    dirs.push(user.join("Maps"));
+                }
+            }
             dirs.push(dir.join("Maps"));
             dirs.push(dir.join("maps"));
             dirs.push(dir.to_owned());
@@ -286,6 +307,18 @@ impl MapLibrary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn bundle_data_and_sibling_maps_follow_a_renamed_application() {
+        let app = Path::new("Games/Na dobrou noc.app");
+        for dir in ["Contents/MacOS", "Contents/Resources"] {
+            assert_eq!(application_bundle(&app.join(dir)), Some(app));
+        }
+        assert_eq!(application_bundle(Path::new("Games/Contents/MacOS")), None);
+        assert_eq!(application_bundle(&app.join("MacOS")), None);
+        assert_eq!(application_bundle(&app.join("Contents/Frameworks")), None);
+    }
 
     fn map(key: u32, title: &str) -> LevelDescriptor {
         LevelDescriptor {
