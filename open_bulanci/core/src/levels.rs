@@ -163,6 +163,14 @@ impl LevelState {
         self.views.get(self.view_index(*id)?)
     }
 
+    fn update_zone_actor(&mut self, slot: u8, actor: Option<ZoneActor>) -> bool {
+        let previous = match actor {
+            Some(active) => self.zone_actors.insert(slot, active),
+            None => self.zone_actors.remove(&slot),
+        };
+        previous != actor && !(self.stopped && (32..40).contains(&slot))
+    }
+
     pub fn validate(&self) -> Result<()> {
         self.source.validate()?;
         ensure!(
@@ -594,9 +602,11 @@ impl LevelRuntime {
             simulation.tick_with_elapsed(inputs, delta_ms);
             return Ok(());
         }
+        let mut inline_events = Vec::new();
         simulation.tick_with_level(inputs, delta_ms, |sim, event| {
             state.now_ms = sim.elapsed_ms();
-            match event {
+            let first = sim.state.events.len();
+            let result = match event {
                 LevelEvent::Animate => {
                     self.advance_scene_timers(state, sim)?;
                     Ok(true)
@@ -605,8 +615,13 @@ impl LevelRuntime {
                     self.retest_actor(state, sim, slot)?;
                     Ok(true)
                 }
-                LevelEvent::Impact(hit) => self.dispatch_hit(state, sim, hit),
-            }
+                LevelEvent::Impact(index, _) if inline_events.binary_search(&index).is_ok() => {
+                    Ok(true)
+                }
+                LevelEvent::Impact(_, hit) => self.dispatch_hit(state, sim, hit),
+            };
+            inline_events.extend(first..sim.state.events.len());
+            result
         })?;
         state.now_ms = simulation.elapsed_ms();
         self.finish_tick(state, simulation)
@@ -622,13 +637,14 @@ impl LevelRuntime {
             return Ok(());
         }
         state.now_ms = simulation.elapsed_ms();
-        for index in 0..simulation.state.events.len() {
+        let simulated = simulation.state.events.len();
+        for index in 0..simulated {
             if let Some(slot) = simulation.state.events[index].zone_actor() {
                 self.retest_actor(state, simulation, slot)?;
             }
         }
         self.advance_scene_timers(state, simulation)?;
-        for index in 0..simulation.state.events.len() {
+        for index in 0..simulated {
             self.dispatch_hit(state, simulation, simulation.state.events[index])?;
         }
         self.finish_tick(state, simulation)
@@ -701,11 +717,7 @@ impl LevelRuntime {
             return Ok(());
         }
         let actor = ZoneActor::at_slot(simulation, slot);
-        let previous = match actor {
-            Some(active) => state.zone_actors.insert(slot, active),
-            None => state.zone_actors.remove(&slot),
-        };
-        if previous == actor || (state.stopped && (32..40).contains(&slot)) {
+        if !state.update_zone_actor(slot, actor) {
             return Ok(());
         }
         for i in (0..state.zones.len()).rev() {

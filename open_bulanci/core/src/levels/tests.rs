@@ -706,6 +706,168 @@ fn view_order_tracks_insertion_reinsertion_and_movement_through_equal_depth() ->
 }
 
 #[test]
+fn nested_muzzle_hits_finish_before_the_next_script_instruction() -> Result<()> {
+    let script = r#"
+        function Setup()
+            local function wall(slot, x)
+                local view = engine.create_obstacle(x, 90, x + 20, 120)
+                engine.bind_to_slot(engine.insert_view(view), slot)
+            end
+            engine.set_insert_mode(0)
+            wall(12, 550)
+            wall(20, 180)
+            wall(21, 320)
+            engine.define_simple_trace_area(5, 170, 80, 230, 160)
+            engine.register_timer(0, 1, 0)
+        end
+        function EnterZone(id, slot)
+            assert(id == 5 and slot == 0)
+        end
+        function LeaveZone(id, slot)
+            engine.play_slot_sound(-id, slot)
+        end
+        function Hit(victim, attacker, direction)
+            assert(attacker == 12)
+            engine.remove_view(engine.get_slot(victim), 1)
+            if victim == 20 then
+                assert(direction == 1)
+                engine.insert_view(engine.create_image(0, 0, 0x10013))
+                local frames = engine.new_collection()
+                engine.collection_insert(frames, 0, engine.get_resource(0x10013))
+                engine.fire_shot_ex(320, 95, 0, attacker, 1, frames)
+                engine.free_object(frames)
+                assert(engine.get_global(1) == 21)
+                engine.set_insert_mode(0)
+            else
+                assert(victim == 21 and direction == 0)
+            end
+            return 1
+        end
+        function HitSuccess(attacker, victim)
+            engine.play_slot_sound(victim, attacker)
+            engine.set_global(1, victim)
+        end
+        function Timer()
+            engine.set_insert_mode(2)
+            engine.fire_shot(180, 95, 1, 12, 1)
+            assert(engine.get_slot(20) == 0 and engine.get_global(1) == 20)
+            engine.insert_view(engine.create_image(0, 0, 0x10013))
+            engine.fire_shot(180, 95, 1, 12, 1)
+            assert(engine.get_global(1) == 0)
+        end
+    "#;
+    for role in [LevelRole::Offline, LevelRole::Host, LevelRole::Client] {
+        let (mut runtime, mut state) = scripted_runtime(script, role)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 200, 100);
+        runtime.call(&mut state, &mut sim, "Setup", &[])?;
+        runtime.step(&mut state, &mut sim, &[], 1)?;
+        assert_eq!(sim.player(0).unwrap().deaths, 1);
+        assert!(sim.state.bullets.is_empty());
+        assert_eq!(
+            state
+                .views
+                .iter()
+                .map(|view| view.layer)
+                .collect::<Vec<_>>(),
+            [0, 2, 1]
+        );
+        let mut effects = state.effects.iter();
+        assert_eq!(
+            effects.next(),
+            Some(&LevelEffect::Sound {
+                index: 21,
+                slot: 12
+            })
+        );
+        assert!(matches!(
+            effects.next(),
+            Some(LevelEffect::Shot { x: 320, .. })
+        ));
+        assert_eq!(
+            effects.next(),
+            Some(&LevelEffect::Sound {
+                index: 20,
+                slot: 12
+            })
+        );
+        assert!(matches!(
+            effects.next(),
+            Some(LevelEffect::Shot { x: 180, .. })
+        ));
+        assert_eq!(
+            effects.next(),
+            Some(&LevelEffect::Sound { index: -5, slot: 0 })
+        );
+        assert_eq!(
+            effects.next(),
+            Some(&LevelEffect::Sound { index: 0, slot: 12 })
+        );
+        assert!(matches!(
+            effects.next(),
+            Some(LevelEffect::Shot { x: 180, .. })
+        ));
+        assert_eq!(effects.next(), None);
+        let victims = sim
+            .state
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::Hit { victim, .. } => Some(*victim),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(victims, [20, 21, 0]);
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
+fn muzzle_hit_credit_is_checked_against_the_shooter_after_the_callback() -> Result<()> {
+    let script = r#"
+        function Setup()
+            engine.bind_to_slot(engine.insert_view(engine.create_obstacle(0, 0, 20, 20)), 12)
+            engine.bind_to_slot(engine.insert_view(engine.create_obstacle(180, 90, 200, 120)), 20)
+            engine.set_global(1, 0)
+            engine.register_timer(0, 1, 0)
+        end
+        function Hit(victim, attacker)
+            local count = engine.get_global(1) + 1
+            engine.set_global(1, count)
+            if count == 1 then return 0 end
+            assert(count == 2)
+            engine.remove_view(engine.get_slot(attacker), 1)
+            return 1
+        end
+        function HitSuccess() error("unearned hit credit") end
+        function Timer()
+            for i = 1, 2 do
+                engine.fire_shot(180, 95, 1, 12, 1)
+                assert(engine.get_global(1) == i)
+            end
+        end
+    "#;
+    for combined in [true, false] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        runtime.call(&mut state, &mut sim, "Setup", &[])?;
+        if combined {
+            runtime.step(&mut state, &mut sim, &[], 1)?;
+        } else {
+            sim.tick_with_elapsed(&[], 1);
+            runtime.tick(&mut state, &mut sim, &[])?;
+        }
+        assert_eq!(state.globals[&1], GlobalVarValue::Integer(2));
+        assert!(state.view_at_slot(12).is_none());
+        assert!(state.view_at_slot(20).is_some());
+        assert_eq!(state.effects.len(), 2);
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn only_projectiles_resolve_frame_collections_and_switch_to_depth_sorting() -> Result<()> {
     let script = r#"
         function Initialize()

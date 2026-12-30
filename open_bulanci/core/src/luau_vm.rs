@@ -83,6 +83,35 @@ impl Program {
                                 HostNotification::EnterZone(id, slot) => {
                                     ("EnterZone", (id, i32::from(slot)))
                                 }
+                                HostNotification::LeaveZone(id, slot) => {
+                                    ("LeaveZone", (id, i32::from(slot)))
+                                }
+                                HostNotification::Hit {
+                                    victim,
+                                    attacker,
+                                    flags,
+                                } => {
+                                    let hit: Function = lua.globals().get("Hit")?;
+                                    let credit =
+                                        hit.call::<Option<i32>>((victim, attacker, flags & 3))?;
+                                    if credit.unwrap_or(0) != 0 {
+                                        pending.push_front(HostNotification::HitSuccess {
+                                            attacker,
+                                            victim,
+                                        });
+                                    }
+                                    continue;
+                                }
+                                HostNotification::HitSuccess { attacker, victim } => {
+                                    if !host.borrow().script_target(attacker) {
+                                        continue;
+                                    }
+                                    ("HitSuccess", (i32::from(attacker), i32::from(victim)))
+                                }
+                                HostNotification::FinishShot(effect) => {
+                                    host.borrow_mut().finish_shot(effect);
+                                    continue;
+                                }
                                 HostNotification::ContinueSeek {
                                     id,
                                     target,

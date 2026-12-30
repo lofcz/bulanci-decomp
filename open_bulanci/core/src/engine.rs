@@ -82,7 +82,7 @@ pub struct EngineSimulation {
 pub(crate) enum LevelEvent {
     Animate,
     TraceActor(u8),
-    Impact(GameEvent),
+    Impact(usize, GameEvent),
 }
 
 impl GameEvent {
@@ -117,19 +117,20 @@ impl<E> HitDispatch<'_, E> {
         let mut target_present = true;
         let first = self.next_event;
         while let Some(&event) = sim.state.events.get(self.next_event) {
+            let index = self.next_event;
             self.next_event += 1;
             match event {
                 GameEvent::Hit { victim, .. } if sim.player(victim).is_none() => {
-                    let present = (self.callback)(sim, LevelEvent::Impact(event))?;
+                    let present = (self.callback)(sim, LevelEvent::Impact(index, event))?;
                     if self.next_event == first + 1 {
                         target_present = present;
                     }
                 }
                 GameEvent::HitSuccess { attacker, .. } if sim.player(attacker).is_none() => {
-                    (self.callback)(sim, LevelEvent::Impact(event))?;
+                    (self.callback)(sim, LevelEvent::Impact(index, event))?;
                 }
                 GameEvent::Death { .. } => {
-                    (self.callback)(sim, LevelEvent::Impact(event))?;
+                    (self.callback)(sim, LevelEvent::Impact(index, event))?;
                 }
                 _ => {
                     if let Some(slot) = event.zone_actor() {
@@ -177,8 +178,8 @@ impl EngineSimulation {
         self.tick_with_level(inputs, delta_ms, |sim, event| match event {
             LevelEvent::Animate
             | LevelEvent::TraceActor(_)
-            | LevelEvent::Impact(GameEvent::Death { .. }) => Ok(true),
-            LevelEvent::Impact(event) => callback(sim, event),
+            | LevelEvent::Impact(_, GameEvent::Death { .. }) => Ok(true),
+            LevelEvent::Impact(_, event) => callback(sim, event),
         })
     }
 
@@ -341,7 +342,7 @@ mod tests {
                     sim.spawn_shot(150, 94, RIGHT, 8, 1);
                 }
                 LevelEvent::TraceActor(_) => {}
-                LevelEvent::Impact(event) => {
+                LevelEvent::Impact(_, event) => {
                     impacts.push(event);
                     sim.set_script_obstacle(1, 20, None, false);
                 }

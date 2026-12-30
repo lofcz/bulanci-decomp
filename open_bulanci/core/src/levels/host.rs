@@ -10,6 +10,17 @@ pub(crate) enum HostNotification {
         remaining: usize,
     },
     EnterZone(i32, u8),
+    LeaveZone(i32, u8),
+    Hit {
+        victim: u8,
+        attacker: u8,
+        flags: u8,
+    },
+    HitSuccess {
+        attacker: u8,
+        victim: u8,
+    },
+    FinishShot(LevelEffect),
 }
 
 pub(crate) struct Host<'a> {
@@ -56,6 +67,57 @@ impl<'a> Host<'a> {
 
     pub(crate) fn image_slot(&self, id: u32) -> Option<u8> {
         self.state.views[self.state.view_index(id)?].notification_slot(self.linked)
+    }
+
+    pub(crate) fn script_target(&self, slot: u8) -> bool {
+        self.sim.player(slot).is_none() && self.state.view_at_slot(slot).is_some()
+    }
+
+    fn shot_impacts(&mut self, first: usize) {
+        for &event in &self.sim.state.events[first..] {
+            match event {
+                GameEvent::Hit {
+                    victim,
+                    attacker,
+                    flags,
+                } if self.script_target(victim) => {
+                    self.notifications.push(HostNotification::Hit {
+                        victim,
+                        attacker,
+                        flags,
+                    });
+                }
+                GameEvent::HitSuccess { attacker, victim }
+                    if self.sim.player(attacker).is_none() =>
+                {
+                    self.notifications
+                        .push(HostNotification::HitSuccess { attacker, victim });
+                }
+                GameEvent::Death { victim, .. } if !self.state.zones.is_empty() => {
+                    let actor = ZoneActor::at_slot(self.sim, victim);
+                    if !self.state.update_zone_actor(victim, actor) {
+                        continue;
+                    }
+                    for zone in self.state.zones.iter_mut().rev() {
+                        match zone.update_actor(victim, actor) {
+                            Some(true) => self
+                                .notifications
+                                .push(HostNotification::EnterZone(zone.id, victim)),
+                            Some(false) => self
+                                .notifications
+                                .push(HostNotification::LeaveZone(zone.id, victim)),
+                            None => {}
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    pub(crate) fn finish_shot(&mut self, effect: LevelEffect) {
+        self.state.layer = 1;
+        self.state.effects.push(effect);
     }
 
     fn sync_obstacle(&mut self, index: usize) {
@@ -615,18 +677,27 @@ impl<'a> Host<'a> {
                 } else {
                     (Vec::new(), None)
                 };
-                if has_projectile {
-                    self.state.layer = 1;
-                    self.sim.spawn_shot_ex(x, y, direction, slot, flags, sprite);
-                }
-                self.state.effects.push(LevelEffect::Shot {
+                let effect = LevelEffect::Shot {
                     x,
                     y,
                     direction,
                     slot,
                     flags,
                     frames,
-                });
+                };
+                if has_projectile {
+                    let first = self.sim.state.events.len();
+                    self.sim.spawn_shot_ex(x, y, direction, slot, flags, sprite);
+                    self.shot_impacts(first);
+                    if self.notifications.is_empty() {
+                        self.finish_shot(effect);
+                    } else {
+                        self.notifications
+                            .push(HostNotification::FinishShot(effect));
+                    }
+                } else {
+                    self.state.effects.push(effect);
+                }
                 0
             }
             "register_timer" => {
