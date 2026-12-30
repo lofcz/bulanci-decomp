@@ -25,6 +25,28 @@ fn steps(s: &mut EngineSimulation, n: u64) {
 }
 
 #[test]
+fn each_player_keeps_the_match_paused_until_the_last_slot_resumes() {
+    let mut sim = game(RoundMode::TimeLimit, 90);
+    for mask in [1, 3, 2] {
+        sim.set_paused_slots(mask);
+        sim.tick(&[]);
+        assert_eq!(sim.state.tick, 0);
+        assert!(sim.state.round.paused);
+        assert_eq!(sim.state.round.paused_slots, mask);
+        sim.validate().unwrap();
+    }
+    let bytes = postcard::to_allocvec(&sim).unwrap();
+    let mut resumed: EngineSimulation = postcard::from_bytes(&bytes).unwrap();
+    assert_eq!(resumed, sim);
+    resumed.set_paused_slots(0);
+    resumed.tick(&[]);
+    assert_eq!(resumed.state.tick, 1);
+    assert!(!resumed.state.round.paused);
+    sim.set_paused(false);
+    assert_eq!(sim.state.round.paused_slots, 0);
+}
+
+#[test]
 fn clock_supports_recorded_frame_intervals_without_losing_fixed_tick_precision() {
     let mut fixed = game(RoundMode::TimeLimit, 2);
     let mut recorded = fixed.clone();

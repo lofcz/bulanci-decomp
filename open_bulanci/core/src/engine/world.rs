@@ -178,6 +178,13 @@ impl EngineSimulation {
 
     pub fn set_paused(&mut self, paused: bool) {
         self.state.round.paused = paused;
+        self.state.round.paused_slots = 0;
+    }
+
+    pub fn set_paused_slots(&mut self, mask: u8) {
+        let slots = mask & 0x0f;
+        self.state.round.paused_slots = slots;
+        self.state.round.paused = slots != 0;
     }
 
     pub fn begin_level_setup(&mut self, level_id: u32, seed: u32) {
@@ -403,6 +410,8 @@ impl EngineSimulation {
             || world.tick > u64::MAX / 2000
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
             || world.round.cursor_track >= 3
+            || world.round.paused_slots > 0x0f
+            || (world.round.paused_slots != 0 && !world.round.paused)
             || world.players.len() > 15
             || world.bullets.len() > 8192
             || world.mines.len() > 8192

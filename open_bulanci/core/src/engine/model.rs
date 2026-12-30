@@ -155,6 +155,7 @@ pub struct RoundState {
     pub cursor_track: u8,
     pub remaining_seconds: u32,
     pub paused: bool,
+    pub paused_slots: u8,
     pub finished: bool,
     pub winner: Option<u8>,
     pub elimination_order: Vec<u8>,
