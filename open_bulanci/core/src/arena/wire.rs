@@ -1,5 +1,5 @@
 use super::net::Client;
-use super::{Command, Pilot, Settings, SIMULATION_ID};
+use super::{Command, Pilot, Settings, WIRE_ID};
 use crate::transport::{Token, DATAGRAM_LIMIT};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
@@ -149,7 +149,7 @@ impl Link {
     pub fn hello(&self) -> Result<Vec<u8>> {
         Packet::Hello {
             nonce: self.nonce,
-            build: SIMULATION_ID,
+            build: WIRE_ID,
             name: &self.name,
             watch: self.watch,
         }

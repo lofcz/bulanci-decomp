@@ -2,7 +2,7 @@ use super::lan::host::Advertiser;
 use super::net::{Peer, Replicator, SNAPSHOT_INTERVAL};
 use super::tape::Tape;
 use super::wire::{broker::MAX_SPECTATORS, Packet, Refusal};
-use super::{Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS, SIMULATION_ID};
+use super::{Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS, WIRE_ID};
 use crate::transport::{random_token, receive, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT};
 use anyhow::{ensure, Result};
 use registration::{Incoming, Registration};
@@ -292,7 +292,7 @@ impl Host {
                 watch,
                 build,
             } => {
-                if build != SIMULATION_ID {
+                if build != WIRE_ID {
                     return self.reject(addr, nonce, Refusal::Version);
                 }
                 if self.kicked.contains_key(&addr) || self.kicked.values().any(|key| key == &nonce)
