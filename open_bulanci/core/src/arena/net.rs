@@ -149,7 +149,7 @@ impl Replicator {
         let old = baseline.map_or(&[][..], |s| s.frame.players.as_slice());
         let data = snapshot.encode(&current.frame.players, view.mask, old, mask)?;
         let packets = packet::split(stamp, &data)?;
-        peer.remember(tick, view.mask);
+        peer.remember(stamp, view.mask);
         Ok(packets)
     }
 }

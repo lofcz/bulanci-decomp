@@ -516,3 +516,66 @@ fn one_hundred_seats_recover_from_bidirectional_packet_loss() -> Result<()> {
 fn profile_one_minute_of_bidirectional_royale_traffic() -> Result<()> {
     run_royale(HZ * 60)
 }
+
+#[test]
+fn sniper_uses_the_pose_presented_when_a_command_was_queued() -> Result<()> {
+    let mut frame = mill();
+    frame.players.truncate(2);
+    frame.players[0].spawn(Point::new(80, 48, 0), 0);
+    frame.players[1].spawn(Point::new(300, 48, 0), 0);
+    frame.players[0].weapon = Weapon::Sniper;
+    let mut sim = Combat::default();
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    let start = frame.players[1].pos;
+    let click = u32::from(INTERPOLATION) + SNAPSHOT_INTERVAL;
+    for tick in 1..=click {
+        frame.tick = tick;
+        frame.events.clear();
+        let dodge = Command {
+            my: 1,
+            dash: tick == SNAPSHOT_INTERVAL + 1,
+            ..Command::default()
+        };
+        sim.step(
+            &mut frame,
+            &[
+                peer.command(tick),
+                if tick > SNAPSHOT_INTERVAL {
+                    dodge
+                } else {
+                    Command::default()
+                },
+            ],
+        );
+        publisher.begin_tick(&frame);
+        if tick.is_multiple_of(SNAPSHOT_INTERVAL) {
+            exchange(&publisher, &mut peer, &mut client)?;
+        }
+    }
+    let display = client.view(f64::from(click)).unwrap();
+    assert_eq!(display.players[1].pos, start);
+    assert_ne!(frame.players[1].pos, start);
+    let at = click + client.input_lead();
+    let shot = Command {
+        aim: combat::aim_at(&display.players[1]),
+        fire: true,
+        ..Command::default()
+    };
+    peer.accept(&client.command(at, shot), click)?;
+    for tick in click + 1..=at {
+        frame.tick = tick;
+        frame.events.clear();
+        sim.step(&mut frame, &[peer.command(tick), Command::default()]);
+    }
+    assert!(matches!(
+        frame
+            .events
+            .iter()
+            .find(|e| matches!(e, Event::Kill { .. })),
+        Some(Event::Kill { victim: 1, .. })
+    ));
+    assert_ne!(frame.players[1].pos, start);
+    Ok(())
+}

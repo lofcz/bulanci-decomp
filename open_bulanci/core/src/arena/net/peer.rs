@@ -90,7 +90,7 @@ impl Timing {
 
 pub struct Peer {
     pub(super) seat: Option<u8>,
-    sent: VecDeque<(u32, u128)>,
+    sent: VecDeque<(Stamp, u128)>,
     ack: Option<u32>,
     timing: Timing,
     queued: BTreeMap<u32, Command>,
@@ -119,7 +119,7 @@ impl Peer {
         };
         if let Some(ack) = self.ack {
             if tick > ack && tick - ack <= HISTORY {
-                if let Some(&(_, mask)) = self.sent.iter().rev().find(|(t, _)| *t == ack) {
+                if let Some(&(_, mask)) = self.sent.iter().rev().find(|(s, _)| s.tick == ack) {
                     stamp.baseline_age = (tick - ack) as u8;
                     return (stamp, mask);
                 }
@@ -128,16 +128,16 @@ impl Peer {
         (stamp, 0)
     }
 
-    pub(super) fn remember(&mut self, tick: u32, mask: u128) {
+    pub(super) fn remember(&mut self, stamp: Stamp, mask: u128) {
         while self
             .sent
             .front()
-            .is_some_and(|(t, _)| t.saturating_add(HISTORY) < tick)
+            .is_some_and(|(s, _)| s.tick.saturating_add(HISTORY) < stamp.tick)
         {
             self.sent.pop_front();
         }
-        if self.sent.back().is_none_or(|(t, _)| tick > *t) {
-            self.sent.push_back((tick, mask));
+        if self.sent.back().is_none_or(|(s, _)| stamp.tick > s.tick) {
+            self.sent.push_back((stamp, mask));
         }
     }
 
@@ -176,20 +176,40 @@ impl Peer {
             );
             previous = Some(input.tick);
         }
-        if let Some(ack) = packet.ack {
-            if self.ack.is_none_or(|old| ack > old)
-                && self.sent.iter().rev().any(|(t, _)| *t == ack)
-            {
-                self.ack = Some(ack);
-                self.timing.acknowledge(now_tick - ack);
+        let anchor = packet.ack.and_then(|tick| {
+            self.sent
+                .iter()
+                .rev()
+                .find(|(s, _)| s.tick == tick)
+                .map(|(s, _)| *s)
+        });
+        if let Some(sent) = anchor {
+            if self.ack.is_none_or(|old| sent.tick > old) {
+                self.ack = Some(sent.tick);
+                self.timing.acknowledge(now_tick - sent.tick);
             }
-        } else {
+        } else if packet.ack.is_none() {
             self.ack = None;
         }
         if self.seat.is_some() {
             for input in moves {
                 if input.tick > now_tick {
-                    self.queued.entry(input.tick).or_insert(input.cmd);
+                    let mut cmd = input.cmd;
+                    cmd.rewind = if cmd.fire {
+                        anchor.map_or_else(
+                            || self.timing.rewind(),
+                            |sent| {
+                                let lead = input
+                                    .tick
+                                    .saturating_sub(sent.tick)
+                                    .min(u32::from(sent.lead));
+                                (lead as u8).saturating_add(INTERPOLATION).min(MAX_REWIND)
+                            },
+                        )
+                    } else {
+                        0
+                    };
+                    self.queued.entry(input.tick).or_insert(cmd);
                 }
             }
         }
@@ -204,7 +224,7 @@ impl Peer {
         {
             self.queued.pop_first();
         }
-        let mut cmd = if let Some(cmd) = self.queued.remove(&tick) {
+        if let Some(cmd) = self.queued.remove(&tick) {
             self.last = Some((tick, cmd));
             cmd
         } else if let Some((t, cmd)) = self.last {
@@ -213,9 +233,7 @@ impl Peer {
             }
             hold(cmd, self.queued.first_key_value().map(|(_, cmd)| cmd))
         } else {
-            return Command::default();
-        };
-        cmd.rewind = if cmd.fire { self.timing.rewind() } else { 0 };
-        cmd
+            Command::default()
+        }
     }
 }
