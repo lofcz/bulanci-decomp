@@ -52,6 +52,22 @@ fn stationary_view_reuses_only_terrain_and_invalidates_changed_lighting() -> any
     assert!(clean != dark);
     assert!(dark == shot(None, 1)?);
     assert!(clean == shot(None, 0)?);
+    let mut pulse = |offset: i32, brightness: f32| {
+        let mut scene = Scene::new(camera, &frame);
+        scene.light(
+            lamp + Point::new(offset, 0, 0),
+            [60, 180, 255],
+            172.,
+            brightness,
+        );
+        draw(scene, &mut canvas, &mut renderer)
+    };
+    let flash = pulse(-98, 1.)?;
+    assert!(flash != clean);
+    assert!(flash != pulse(-98, 0.55)?);
+    assert!(flash != pulse(98, 1.)?);
+    assert!(flash == pulse(-98, 1.)?);
+    assert!(clean == pulse(-98, 0.)?);
     Ok(())
 }
 

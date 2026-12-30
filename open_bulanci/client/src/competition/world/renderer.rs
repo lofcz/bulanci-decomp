@@ -554,9 +554,10 @@ impl Renderer {
         commands: &'a mut gpu::CommandEncoder,
         target: &gpu::TextureView,
         depth: Option<gpu::StoreOp>,
+        load: gpu::LoadOp<f32>,
     ) -> gpu::RenderPass<'a> {
         let mut color = attachment(target);
-        if depth.is_none() {
+        if matches!(load, gpu::LoadOp::Load) {
             color.ops.load = gpu::LoadOp::Load;
         }
         commands.begin_render_pass(&gpu::RenderPassDescriptor {
@@ -564,10 +565,7 @@ impl Renderer {
             color_attachments: &[Some(color)],
             depth_stencil_attachment: Some(gpu::RenderPassDepthStencilAttachment {
                 view: &self.depth,
-                depth_ops: depth.map(|store| gpu::Operations {
-                    load: gpu::LoadOp::Clear(1.),
-                    store,
-                }),
+                depth_ops: depth.map(|store| gpu::Operations { load, store }),
                 stencil_ops: None,
             }),
             ..Default::default()
@@ -625,12 +623,14 @@ impl Renderer {
         let level = self.level.as_mut().unwrap();
         let previous = level.uniforms;
         level.uniforms.update(scene, map);
-        let same = bytemuck::bytes_of(&previous) == bytemuck::bytes_of(&level.uniforms);
-        let store = same && !level.retained;
-        level.retained = same;
-        if !same {
+        let region = level.uniforms.changed_lights(&previous);
+        let retain = region.is_some();
+        let store = retain && !level.retained;
+        level.retained = retain;
+        if region.as_ref().is_none_or(|r| r.width > 0) {
             queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&level.uniforms));
-        } else if self.background.is_none() {
+        }
+        if retain && self.background.is_none() {
             self.background = Some(
                 device
                     .create_texture(&descriptor(
@@ -644,11 +644,22 @@ impl Renderer {
             );
         }
         let level = self.level.as_ref().unwrap();
-        if same {
+        let clear = gpu::LoadOp::Clear(1.);
+        if let Some(region) = region {
             let background = self.background.as_ref().unwrap();
             if store {
-                let mut pass = self.world_pass(commands, background, Some(gpu::StoreOp::Store));
+                let mut pass =
+                    self.world_pass(commands, background, Some(gpu::StoreOp::Store), clear);
                 self.terrain(&mut pass, level, scene.camera);
+            } else if region.width > 0 {
+                let mut pass = self.world_pass(
+                    commands,
+                    background,
+                    Some(gpu::StoreOp::Store),
+                    gpu::LoadOp::Load,
+                );
+                pass.set_scissor_rect(region.left, region.top, region.width, region.height);
+                self.terrain(&mut pass, level, region.camera(scene.camera));
             }
             commands.copy_texture_to_texture(
                 background.texture().as_image_copy(),
@@ -656,8 +667,13 @@ impl Renderer {
                 target.texture().size(),
             );
         }
-        let mut pass = self.world_pass(commands, target, (!same).then_some(gpu::StoreOp::Discard));
-        if !same {
+        let mut pass = self.world_pass(
+            commands,
+            target,
+            (!retain).then_some(gpu::StoreOp::Discard),
+            if retain { gpu::LoadOp::Load } else { clear },
+        );
+        if !retain {
             self.terrain(&mut pass, level, scene.camera);
         }
         pass.set_pipeline(&self.pipelines.sprites);

@@ -6,6 +6,7 @@ use bulanci_core::arena::{
 use bytemuck::{Pod, Zeroable};
 
 pub(super) mod contact;
+mod redraw;
 
 const LAMPS: usize = 64;
 const FLASHES: usize = 32;
@@ -20,7 +21,7 @@ pub(super) const ATLAS_SIDE: usize = 8 * OCTANT;
 
 type Vector = [f32; 4];
 
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Pod, Zeroable, PartialEq)]
 #[repr(C)]
 struct Light {
     origin: Vector,
