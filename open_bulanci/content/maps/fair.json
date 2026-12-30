@@ -191,7 +191,12 @@
     {"min": [448, 395, 0], "max": [480, 405, 52], "material": "Timber", "tag": "signboard", "mesh": "sign", "health": 0, "mass_grams": 17600},
     {"min": [992, 235, 0], "max": [1024, 245, 52], "material": "Timber", "tag": "signboard", "mesh": "sign", "health": 0, "mass_grams": 17600},
     {"min": [1248, 1387, 0], "max": [1280, 1397, 52], "material": "Timber", "tag": "signboard", "mesh": "sign", "health": 0, "mass_grams": 17600},
-    {"min": [1792, 1579, 0], "max": [1824, 1589, 52], "material": "Timber", "tag": "signboard", "mesh": "sign", "health": 0, "mass_grams": 17600}
+    {"min": [1792, 1579, 0], "max": [1824, 1589, 52], "material": "Timber", "tag": "signboard", "mesh": "sign", "health": 0, "mass_grams": 17600},
+    {"min": [738, 610, 32], "max": [766, 638, 67], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600},
+    {"min": [1954, 418, 32], "max": [1982, 446, 67], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600},
+    {"min": [930, 1538, 32], "max": [958, 1566, 67], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600},
+    {"min": [1634, 1058, 32], "max": [1662, 1086, 67], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600},
+    {"min": [1922, 1282, 32], "max": [1950, 1310, 67], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600}
   ],
   "ground_texture": "",
   "atlas": "",

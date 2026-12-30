@@ -26,10 +26,37 @@ pub struct Part {
     #[serde(default)]
     pub mass_grams: u32,
     #[serde(default)]
+    pub anchored: bool,
+    #[serde(default)]
     pub mesh: String,
+    #[serde(skip)]
+    supports: Vec<u16>,
+    #[serde(skip)]
+    loads: Vec<u16>,
 }
 
 impl Part {
+    fn overlaps(&self, low: Point, high: Point) -> bool {
+        self.min.x < high.x && low.x < self.max.x && self.min.y < high.y && low.y < self.max.y
+    }
+
+    fn rests_on(&self, solid: &Solid) -> bool {
+        let z = self.min.z;
+        if solid.min.z >= z || solid.max.z < z || !self.overlaps(solid.min, solid.max) {
+            return false;
+        }
+        let top = |p: Point| solid.top(p.x, p.y);
+        top(self.min).max(top(self.max)) == z
+    }
+
+    pub fn supports(&self) -> &[u16] {
+        &self.supports
+    }
+
+    pub fn loads(&self) -> &[u16] {
+        &self.loads
+    }
+
     pub fn hit_points(&self, map: &Map) -> u16 {
         if self.health == 0 {
             map.surface(self.material).toughness
@@ -62,6 +89,32 @@ impl Part {
 }
 
 impl Map {
+    pub(super) fn index_supports(&mut self) {
+        let mut tops = std::collections::BTreeMap::<i32, Vec<u16>>::new();
+        for (index, part) in self.parts.iter().enumerate() {
+            tops.entry(part.max.z).or_default().push(index as u16);
+        }
+        for index in 0..self.parts.len() {
+            let part = &self.parts[index];
+            if part.anchored || part.min.z == 0 {
+                continue;
+            }
+            let Some(below) = tops.get(&part.min.z) else {
+                continue;
+            };
+            if self.solids.iter().any(|solid| part.rests_on(solid)) {
+                continue;
+            }
+            for &id in below {
+                let base = &self.parts[usize::from(id)];
+                if self.parts[index].overlaps(base.min, base.max) {
+                    self.parts[usize::from(id)].loads.push(index as u16);
+                    self.parts[index].supports.push(id);
+                }
+            }
+        }
+    }
+
     pub(in crate::arena) fn parts_near(&self, p: Point) -> impl Iterator<Item = u16> + '_ {
         self.bin(p.x, p.y).parts.iter().copied()
     }

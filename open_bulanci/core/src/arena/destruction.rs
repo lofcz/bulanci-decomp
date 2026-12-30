@@ -89,6 +89,38 @@ impl State {
     }
 
     pub(super) fn harm(&mut self, map: &Map, index: u16, energy: u16) -> bool {
+        self.damage_and_collapse(map, index, energy).is_some()
+    }
+
+    fn damage_and_collapse(&mut self, map: &Map, index: u16, energy: u16) -> Option<Vec<u16>> {
+        if !self.apply_damage(map, index, energy) {
+            return None;
+        }
+        let mut fallen = Vec::new();
+        let mut base = index;
+        let mut next = 0;
+        loop {
+            for &id in map.parts[usize::from(base)].loads() {
+                let part = &map.parts[usize::from(id)];
+                if part
+                    .supports()
+                    .iter()
+                    .all(|&support| self.broken(usize::from(support)))
+                    && self.apply_damage(map, id, part.hit_points(map))
+                {
+                    fallen.push(id);
+                }
+            }
+            let Some(&id) = fallen.get(next) else {
+                break;
+            };
+            base = id;
+            next += 1;
+        }
+        Some(fallen)
+    }
+
+    fn apply_damage(&mut self, map: &Map, index: u16, energy: u16) -> bool {
         if energy == 0 {
             return false;
         }
@@ -122,14 +154,37 @@ impl Frame {
 }
 
 pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
-    let map = &*frame.level();
-    hit.broken = hit.part.is_some_and(|id| {
-        super::interactions::can_damage(frame, id) && frame.destruction.harm(map, id, hit.energy)
-    });
-    if let Some(part) = hit.part.filter(|_| hit.broken) {
-        super::interactions::on_break(frame, part);
+    let Some(id) = hit.part else {
+        frame.events.push(super::Event::Impact(hit));
+        return;
+    };
+    if frame.destruction.broken(usize::from(id)) {
+        return;
     }
+    let map = &*frame.level();
+    let fallen = if super::interactions::can_damage(frame, id) {
+        frame.destruction.damage_and_collapse(map, id, hit.energy)
+    } else {
+        None
+    };
+    hit.broken = fallen.is_some();
     frame.events.push(super::Event::Impact(hit));
+    let Some(fallen) = fallen else {
+        return;
+    };
+    super::interactions::on_break(frame, id);
+    for id in fallen {
+        super::interactions::on_break(frame, id);
+        let part = &map.parts[usize::from(id)];
+        frame.events.push(super::Event::Impact(Impact {
+            pos: part.center(),
+            normal: Point::new(0, 0, 1),
+            part: Some(id),
+            material: part.material,
+            energy: 0,
+            broken: true,
+        }));
+    }
 }
 
 pub(super) fn dash(

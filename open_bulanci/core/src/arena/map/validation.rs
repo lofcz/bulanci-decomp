@@ -3,7 +3,7 @@ use anyhow::{ensure, Result};
 use std::collections::HashSet;
 
 impl Map {
-    pub(super) fn check_shape(&self) -> Result<()> {
+    pub(super) fn check_shape(&mut self) -> Result<()> {
         if let Some(view) = self.preview {
             ensure!(
                 (0.05..=6.).contains(&view.zoom)
@@ -52,7 +52,9 @@ impl Map {
                 "invalid light"
             );
         }
-        self.validate_artwork()
+        self.validate_artwork()?;
+        self.index_supports();
+        Ok(())
     }
 
     pub(super) fn validate(&self) -> Result<()> {

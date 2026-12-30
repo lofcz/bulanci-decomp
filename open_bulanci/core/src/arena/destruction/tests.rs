@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "collapse.rs"]
+mod collapse;
 #[path = "multiplayer.rs"]
 mod multiplayer;
 use crate::arena::{

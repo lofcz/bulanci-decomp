@@ -383,7 +383,15 @@
     {"min": [1698, 1826, 0], "max": [1726, 1854, 35], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600},
     {"min": [1728, 1826, 0], "max": [1760, 1854, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0, "mass_grams": 2700},
     {"min": [2562, 1634, 0], "max": [2590, 1662, 35], "material": "Tile", "tag": "flowerpot", "mesh": "planter", "health": 0, "mass_grams": 9600},
-    {"min": [2592, 1634, 0], "max": [2624, 1662, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0, "mass_grams": 2700}
+    {"min": [2592, 1634, 0], "max": [2624, 1662, 19], "material": "Canvas", "tag": "feather cushion", "mesh": "pillow", "health": 0, "mass_grams": 2700},
+    {"min": [258, 259, 32], "max": [286, 285, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [2754, 259, 32], "max": [2782, 285, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [226, 2147, 32], "max": [254, 2173, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [2722, 2147, 32], "max": [2750, 2173, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [994, 131, 32], "max": [1022, 157, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [2178, 131, 32], "max": [2206, 157, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [1186, 2243, 32], "max": [1214, 2269, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500},
+    {"min": [2306, 2243, 32], "max": [2334, 2269, 66], "material": "Canvas", "tag": "flour sack", "mesh": "sack", "health": 0, "mass_grams": 27500}
   ],
   "ground_texture": "",
   "atlas": "",

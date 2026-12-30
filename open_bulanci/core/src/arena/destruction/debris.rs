@@ -23,6 +23,12 @@ pub struct Fragment {
     pub life: f32,
 }
 
+impl Fragment {
+    pub fn part(&self) -> usize {
+        self.id as usize / MAX_SHARDS_PER_BREAK
+    }
+}
+
 #[derive(Copy, Clone)]
 struct Piece {
     lo: Vector,
@@ -37,6 +43,17 @@ impl Piece {
     fn volume(self) -> f32 {
         let span = self.hi - self.lo;
         span.x * span.y * span.z
+    }
+
+    fn half_extents(self, material: Material, density: f32, mass: f32) -> Vector {
+        let mut half = (self.hi - self.lo) * 0.46;
+        if matches!(material, Material::Timber | Material::Canvas) {
+            let axis = half.min_position();
+            let area = 4. * half[(axis + 1) % 3] * half[(axis + 2) % 3];
+            let thickness = mass / (area * density);
+            half[axis] = half[axis].min((thickness * 0.5).max(1. / UNITS_PER_METER));
+        }
+        half
     }
 
     fn fracture(self, point: Vector, mut seed: u32, limit: usize) -> Vec<Self> {
@@ -295,8 +312,9 @@ impl World {
         let pressure = f32::from(hit.energy).sqrt();
         let point = meters(hit.pos);
         let inward = -meters(hit.normal).normalize_or_zero();
+        let density = f32::from(map.surface(part.material).density);
         let mass_per_volume = if part.mass_grams == 0 {
-            f32::from(map.surface(part.material).density)
+            density
         } else {
             part.mass_grams as f32 * 0.001 / bounds.volume()
         };
@@ -316,7 +334,8 @@ impl World {
         {
             let id = (id * MAX_SHARDS_PER_BREAK + i) as u32;
             let pos = piece.center();
-            let half = (piece.hi - piece.lo) * 0.46;
+            let mass = mass_per_volume * piece.volume();
+            let half = piece.half_extents(part.material, density, mass);
             let radial = (pos - point).normalize_or_zero();
             let mut noise = seed ^ id.wrapping_mul(0x9e3779b9);
             let mut sample = || {
@@ -336,7 +355,7 @@ impl World {
                 contact,
                 impulse,
                 material: part.material,
-                mass: mass_per_volume * piece.volume(),
+                mass,
             });
         }
     }

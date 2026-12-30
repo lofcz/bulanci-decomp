@@ -36,6 +36,8 @@ def fixtures(arena, drops):
         "window": ("Glass", "display pane", 32, 6, 48),
     }
 
+    stacks = []
+
     def place(x, y, mesh):
         material, tag, w, d, h = parts[mesh]
         for distance in range(4):
@@ -50,9 +52,8 @@ def fixtures(arena, drops):
                     if sum(p in occupied for p in neighbors) > 2:
                         continue
                     occupied.add((u, v))
-                    arena.part(u + (UNIT - w) / (UNIT * 2), v + (UNIT - d) / (UNIT * 2),
-                               w / UNIT, d / UNIT, h, material, tag, mesh)
-                    return
+                    return arena.part(u + (UNIT - w) / (UNIT * 2), v + (UNIT - d) / (UNIT * 2),
+                                      w / UNIT, d / UNIT, h, material, tag, mesh)
         raise ValueError(f"{arena.name}: no room for {mesh} near {x},{y}")
 
     if arena.slug == "mill":
@@ -61,8 +62,9 @@ def fixtures(arena, drops):
             place(x + 8, y + 7, "spool")
             place(x + 1, y + 7, "pillow")
         for x, y in ((38, 4), (36, 32)):
-            place(x + 1, y + 8, "crate")
-            place(x + 2, y + 8, "crate")
+            left = place(x + 1, y + 8, "crate")
+            right = place(x + 2, y + 8, "crate")
+            stacks.append(((left, right), ("crate", "pillow")))
             place(x + 1, y + 9, "sack")
             place(x + 8, y + 1, "window")
             place(x + 9, y + 1, "window")
@@ -74,7 +76,11 @@ def fixtures(arena, drops):
             u, v = x // UNIT, y // UNIT
             place(u + 1, v + 1, "window")
             place(u - 3, v + 2, "planter")
-            place(u + 3, v + 1, "sack" if u % 2 else "crate")
+            if u % 2:
+                place(u + 3, v + 1, "sack")
+            else:
+                base = place(u + 3, v + 1, "crate")
+                stacks.append(((base,), ("planter",)))
         for x, y in ((14, 12), (31, 7), (40, 43), (56, 49)):
             place(x, y, "sign")
     elif arena.slug == "grove":
@@ -89,15 +95,27 @@ def fixtures(arena, drops):
                 place(u - 4, v + 1, "logs")
             elif color == (152, 238, 204):
                 place(u - 3, v - 3, "planter")
-                place(u + 2, v + 3, "crate")
+                base = place(u + 2, v + 3, "crate")
+                stacks.append(((base,), ("logs",)))
             else:
                 place(u - 5, v + 3, "sign")
                 place(u + 4, v + 4, "crate")
     elif arena.slug == "castle":
         for x, y in ((8, 8), (86, 8), (7, 67), (86, 67), (31, 4), (68, 4), (36, 70), (72, 70)):
-            place(x, y, "crate")
+            base = place(x, y, "crate")
+            stacks.append(((base,), ("sack",)))
             place(x + 1, y, "sack")
             place(x, y + 1, "logs")
         for x, y in ((18, 19), (37, 17), (56, 23), (79, 25), (19, 51), (41, 58), (53, 56), (80, 51)):
             place(x, y, "planter")
             place(x + 1, y, "pillow")
+
+    for supports, loads in stacks:
+        bases = [arena.parts[i] for i in supports]
+        left, top, _ = bases[0]["min"]
+        right, bottom, base = bases[-1]["max"]
+        for mesh in loads:
+            material, tag, w, d, h = parts[mesh]
+            arena.part((left + right - w) / (UNIT * 2), (top + bottom - d) / (UNIT * 2),
+                       w / UNIT, d / UNIT, h, material, tag, mesh, base=base)
+            base += h
