@@ -1297,7 +1297,15 @@ impl ClientApp {
                 } else {
                     Default::default()
                 };
-                arena::draw_with_frames(
+                let size = self.game.ending.as_ref().map_or_else(
+                    || session.world_size(),
+                    |ending| {
+                        let t = ending.simulation.tunables;
+                        (t.arena_w, t.arena_h)
+                    },
+                );
+                let views = session.camera_views(world, size, &frames, level.now_ms);
+                arena::draw_with_views(
                     canvas,
                     assets,
                     self.game.pack.as_ref(),
@@ -1308,6 +1316,8 @@ impl ClientApp {
                     session.locals(),
                     &session.hud,
                     &frames,
+                    size,
+                    &views,
                 );
             }
         }

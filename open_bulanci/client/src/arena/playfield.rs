@@ -1,3 +1,4 @@
+use super::camera::{self, View};
 use super::{hud, ImageKey, RetailAssets, SpriteOptions};
 use crate::font::BitmapFontProvider;
 use crate::gfx::{Canvas, Color, Rect, Texture};
@@ -100,7 +101,7 @@ impl Loading {
         let mut pending = Vec::new();
         let mut queued = std::collections::BTreeSet::new();
         for view in level.views.iter().rev() {
-            if !view.inserted || !view.visible || !in_playfield(view) {
+            if !view.inserted || !view.visible || !in_playfield(view, (ARENA_WIDTH, ARENA_HEIGHT)) {
                 continue;
             }
             let Some(id) = view.resource() else { continue };
@@ -144,10 +145,10 @@ impl Loading {
     }
 }
 
-fn in_playfield(view: &LevelView) -> bool {
+fn in_playfield(view: &LevelView, world: (i32, i32)) -> bool {
     view.opacity != Some(0)
-        && view.x < ARENA_WIDTH
-        && view.y < ARENA_HEIGHT
+        && view.x < world.0
+        && view.y < world.1
         && view.x.saturating_add(view.width) > 0
         && view.y.saturating_add(view.height) > 0
 }
@@ -173,6 +174,8 @@ struct Piece {
 struct Playfield<'a> {
     assets: &'a RetailAssets,
     pieces: Vec<Piece>,
+    /// Extended Bulánci: size of the world, 800 × 515 unless the level sets a larger one.
+    world: (i32, i32),
 }
 
 impl Playfield<'_> {
@@ -188,8 +191,8 @@ impl Playfield<'_> {
         let y = pos.y;
         let left = x.max(0);
         let top = y.saturating_add(rows.start).max(0);
-        let right = x.saturating_add(texture.width() as i32).min(ARENA_WIDTH);
-        let bottom = y.saturating_add(rows.end).min(ARENA_HEIGHT);
+        let right = x.saturating_add(texture.width() as i32).min(self.world.0);
+        let bottom = y.saturating_add(rows.end).min(self.world.1);
         if left >= right || top >= bottom || opacity == 0 {
             return;
         }
@@ -228,7 +231,7 @@ impl Playfield<'_> {
         id: u32,
         frame: usize,
     ) {
-        if !in_playfield(view) {
+        if !in_playfield(view, self.world) {
             return;
         }
         let options = view_options(view);
@@ -321,15 +324,62 @@ impl Playfield<'_> {
         self.strip(&weapon, frame.weapon_origin, split..height, order, opacity);
     }
 
-    fn paint(mut self, canvas: &mut Canvas) {
+    fn paint(self, canvas: &mut Canvas) {
+        self.paint_views(canvas, &[View::FULL]);
+    }
+
+    /// Extended Bulánci: paints the scene through camera views of a larger world.
+    fn paint_views(mut self, canvas: &mut Canvas, views: &[View]) {
         self.pieces
             .sort_by_key(|part| (part.layer, part.depth, part.depth_order));
-        for part in self.pieces {
-            canvas.sprite(
-                &part.texture,
-                Some(part.source),
-                part.destination,
-                Color::new(255, 255, 255, part.opacity),
+        if views.len() == 1 && views[0].is_full_screen() {
+            for part in &self.pieces {
+                canvas.sprite(
+                    &part.texture,
+                    Some(part.source),
+                    part.destination,
+                    Color::new(255, 255, 255, part.opacity),
+                );
+            }
+            return;
+        }
+        for view in views {
+            let (sx, sy, sw, sh) = view.screen;
+            let (ox, oy) = (view.origin.0 as f32, view.origin.1 as f32);
+            let (left, top) = (ox, oy);
+            let (right, bottom) = (ox + sw as f32, oy + sh as f32);
+            for part in &self.pieces {
+                let d = part.destination;
+                let x1 = d.x.max(left);
+                let y1 = d.y.max(top);
+                let x2 = (d.x + d.width).min(right);
+                let y2 = (d.y + d.height).min(bottom);
+                if x1 >= x2 || y1 >= y2 {
+                    continue;
+                }
+                let source = Rect::new(
+                    part.source.x + (x1 - d.x),
+                    part.source.y + (y1 - d.y),
+                    x2 - x1,
+                    y2 - y1,
+                );
+                let destination =
+                    Rect::new(x1 - ox + sx as f32, y1 - oy + sy as f32, x2 - x1, y2 - y1);
+                canvas.sprite(
+                    &part.texture,
+                    Some(source),
+                    destination,
+                    Color::new(255, 255, 255, part.opacity),
+                );
+            }
+        }
+        for line in camera::dividers(views) {
+            canvas.draw_rectangle(
+                line.x as i32,
+                line.y as i32,
+                line.width as i32,
+                line.height as i32,
+                Color::new(16, 16, 16, 255),
             );
         }
     }
@@ -393,7 +443,52 @@ pub(crate) fn draw_with_frames(
     hud::draw(canvas, assets, fonts, world, elapsed_ms, hud);
 }
 
+/// Extended Bulánci: like [`draw_with_frames`] for a world of `world_size`
+/// shown through camera `views` (see [`camera`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_with_views(
+    canvas: &mut Canvas,
+    assets: &RetailAssets,
+    level_pack: Option<&RetailAssets>,
+    fonts: &BitmapFontProvider,
+    world: &WorldState,
+    level: &LevelState,
+    elapsed_ms: u32,
+    locals: &[u8],
+    hud: &hud::Hud,
+    frames: &PlayerFrames,
+    world_size: (i32, i32),
+    views: &[View],
+) {
+    playfield_in(world_size, assets, level_pack, world, level, elapsed_ms, locals, frames)
+        .paint_views(canvas, views);
+    hud::draw(canvas, assets, fonts, world, elapsed_ms, hud);
+}
+
 fn playfield<'a>(
+    assets: &'a RetailAssets,
+    level_pack: Option<&RetailAssets>,
+    world: &WorldState,
+    level: &LevelState,
+    elapsed_ms: u32,
+    locals: &[u8],
+    frames: &PlayerFrames,
+) -> Playfield<'a> {
+    playfield_in(
+        (ARENA_WIDTH, ARENA_HEIGHT),
+        assets,
+        level_pack,
+        world,
+        level,
+        elapsed_ms,
+        locals,
+        frames,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn playfield_in<'a>(
+    world_size: (i32, i32),
     assets: &'a RetailAssets,
     level_pack: Option<&RetailAssets>,
     world: &WorldState,
@@ -405,6 +500,7 @@ fn playfield<'a>(
     let mut scene = Playfield {
         assets,
         pieces: Vec::with_capacity(level.views.len() + 32),
+        world: world_size,
     };
     let mut mine_views = BTreeMap::new();
     for view in level.views.iter().filter(|view| view.inserted) {
@@ -465,7 +561,7 @@ fn playfield<'a>(
             scene.image(&texture, death.pos, depth, death.depth_order);
         }
     }
-    let arena = Position::default().rect(ARENA_WIDTH, ARENA_HEIGHT);
+    let arena = Position::default().rect(world_size.0, world_size.1);
     for shot in world.bullets.iter().filter(|b| b.is_active) {
         if let Some(sprite) = shot.sprite {
             let bounds = shot.bounds();
@@ -584,6 +680,7 @@ mod tests {
         let mut scene = Playfield {
             assets: &assets,
             pieces: Vec::new(),
+            world: (ARENA_WIDTH, ARENA_HEIGHT),
         };
         let mut view = single_pixel_view()?;
         view.resources = vec![id];
@@ -656,6 +753,7 @@ mod tests {
         let mut scene = Playfield {
             assets: &game,
             pieces: Vec::new(),
+            world: (ARENA_WIDTH, ARENA_HEIGHT),
         };
         let cases = [
             (&first, BASE, None, None),
@@ -744,6 +842,7 @@ mod tests {
         let mut scene = Playfield {
             assets: &game,
             pieces: Vec::new(),
+            world: (ARENA_WIDTH, ARENA_HEIGHT),
         };
         let mut view = single_pixel_view()?;
         view.resources = vec![image];
@@ -822,6 +921,7 @@ mod tests {
         let mut scene = Playfield {
             assets: &assets,
             pieces: Vec::new(),
+            world: (ARENA_WIDTH, ARENA_HEIGHT),
         };
         let mut view = single_pixel_view()?;
         let cases = [
@@ -1050,6 +1150,7 @@ mod tests {
         let mut scene = Playfield {
             assets: &assets,
             pieces: Vec::new(),
+            world: (ARENA_WIDTH, ARENA_HEIGHT),
         };
         scene.level_view(None, level.view_at_slot(9).unwrap());
         assert!(scene.pieces.is_empty());
@@ -1139,6 +1240,7 @@ mod tests {
         let mut field = Playfield {
             assets: &assets,
             pieces: Vec::new(),
+            world: (ARENA_WIDTH, ARENA_HEIGHT),
         };
         field.actors(&sim.state, &[], &shifted_frames(&sim.state, &offsets));
         assert_eq!(field.pieces.len(), 4);
@@ -1254,6 +1356,7 @@ mod tests {
             let mut scene = Playfield {
                 assets: &assets,
                 pieces: Vec::new(),
+                world: (ARENA_WIDTH, ARENA_HEIGHT),
             };
             scene.player(player, locals, None);
             scene
@@ -1279,6 +1382,7 @@ mod tests {
             let mut field = Playfield {
                 assets: &assets,
                 pieces: Vec::new(),
+                world: (ARENA_WIDTH, ARENA_HEIGHT),
             };
             field.actors(&simulation.state, slots, &NO_FRAMES);
             assert_eq!(field.pieces.len(), 2);
@@ -1312,6 +1416,7 @@ mod tests {
             let mut field = Playfield {
                 assets: &assets,
                 pieces: Vec::new(),
+                world: (ARENA_WIDTH, ARENA_HEIGHT),
             };
             field.actors(&simulation.state, slots, &NO_FRAMES);
             let mut canvas = Canvas::new();

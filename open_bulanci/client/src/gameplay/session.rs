@@ -175,6 +175,8 @@ pub struct Session {
     pub(super) first_tick: u64,
     pub(super) tick_limit: Option<u64>,
     awaiting_snapshot: bool,
+    /// Extended Bulánci: cameras for maps larger than the screen.
+    pub(super) cameras: std::cell::RefCell<crate::arena::camera::Cameras>,
 }
 
 impl Session {
@@ -294,6 +296,7 @@ impl Session {
             first_tick,
             tick_limit: None,
             awaiting_snapshot: false,
+            cameras: Default::default(),
         }
     }
 
@@ -420,6 +423,44 @@ impl Session {
     }
     pub fn world(&self) -> &WorldState {
         &self.simulation().state
+    }
+
+    /// Extended Bulánci: size of the world the level set up (800 × 515 by default).
+    pub(super) fn world_size(&self) -> (i32, i32) {
+        let t = self.simulation().tunables;
+        (t.arena_w, t.arena_h)
+    }
+
+    /// Extended Bulánci: camera views of this frame. They follow the players at
+    /// this keyboard, in training only the first one, and in a replay everyone.
+    pub(super) fn camera_views(
+        &self,
+        world: &WorldState,
+        size: (i32, i32),
+        frames: &PlayerFrames,
+        now_ms: u64,
+    ) -> Vec<crate::arena::camera::View> {
+        let followed: Vec<u8> = if world.round.rules.training {
+            vec![0]
+        } else if self.locals().is_empty() {
+            world.players.iter().filter(|p| !p.is_bot()).map(|p| p.id).collect()
+        } else {
+            self.locals().to_vec()
+        };
+        let targets: Vec<(u8, i32, i32)> = followed
+            .iter()
+            .filter_map(|&id| {
+                let player = world.players.iter().find(|p| p.id == id)?;
+                let pos = frames
+                    .get(usize::from(id))
+                    .copied()
+                    .flatten()
+                    .map_or(player.pos, |frame| frame.position);
+                Some((id, pos.x, pos.y))
+            })
+            .take(4)
+            .collect();
+        self.cameras.borrow_mut().views(size, &targets, now_ms)
     }
     pub fn level(&self) -> Option<&LevelState> {
         match &self.timeline {
