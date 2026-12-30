@@ -125,6 +125,25 @@ fn collision_clips_motion_but_lets_a_player_leave_an_existing_overlap() {
 }
 
 #[test]
+fn random_teleport_checks_the_initial_destination_portal_before_placement() {
+    let mut random = EngineSimulation::new();
+    random.add_player(0, 0, 500, 300);
+    random.set_seed(30);
+    let mut explicit = random.clone();
+    assert!(explicit.teleport(0, 57, 1, false));
+    assert_eq!(explicit.state.rng_state, 30);
+    assert!(random.teleport(0, -1, -1, false));
+    assert_eq!(random.state.teleports[0].destination, Position::new(78, 1));
+    assert_eq!(random.state.rng_state, 0x0d708a42);
+    let mut blocked = EngineSimulation::new();
+    blocked.add_player(0, 0, 500, 300);
+    blocked.add_obstacle(0, 0, 800, 515);
+    assert!(!blocked.teleport(0, -1, -1, false));
+    assert!(blocked.state.teleports.is_empty());
+    assert!(blocked.state.events.is_empty());
+}
+
+#[test]
 fn teleport_reserves_the_destination_and_moves_only_at_the_authored_marker() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);

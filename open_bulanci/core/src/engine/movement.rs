@@ -4,6 +4,9 @@ use crate::{
     UP,
 };
 
+const PORTAL_WIDTH: i32 = 78;
+const PORTAL_HEIGHT: i32 = 61;
+
 impl EngineSimulation {
     pub(super) fn colliders(&self, shots: bool) -> impl Iterator<Item = (u8, MapObstacle)> + '_ {
         let t = self.tunables;
@@ -173,23 +176,20 @@ impl EngineSimulation {
         let t = self.tunables;
         let source = p.hitbox_with(t).origin();
         let destination = if x == -1 {
-            let Some(point) = self.safe_position(t.player_w, t.player_h) else {
-                return false;
-            };
-            point
+            Position::new(
+                (PORTAL_WIDTH - t.player_w) / 2,
+                (PORTAL_HEIGHT - t.player_h) / 2,
+            )
         } else {
-            let target = Position::new(x, y);
-            if !allow_occupied
-                && self
-                    .colliders(false)
-                    .any(|(_, r)| r.overlaps(target.rect(t.player_w, t.player_h)))
-            {
-                return false;
-            }
-            target
+            Position::new(x, y)
         };
-        if self.state.players[index].is_roaming() {
-            self.state.players[index].stop_walking();
+        if x != -1
+            && !allow_occupied
+            && self
+                .colliders(false)
+                .any(|(_, r)| r.overlaps(destination.rect(t.player_w, t.player_h)))
+        {
+            return false;
         }
         self.state.teleports.push(Teleport {
             player_id: id,
@@ -198,6 +198,16 @@ impl EngineSimulation {
             frame: 0,
             started_ms: self.elapsed_ms(),
         });
+        if x == -1 {
+            let Some(point) = self.safe_position(t.player_w, t.player_h) else {
+                self.state.teleports.pop();
+                return false;
+            };
+            self.state.teleports.last_mut().unwrap().destination = point;
+        }
+        if self.state.players[index].is_roaming() {
+            self.state.players[index].stop_walking();
+        }
         self.state.events.push(GameEvent::Teleport { player: id });
         if id >= 125 {
             self.arm_bot_timers(id);

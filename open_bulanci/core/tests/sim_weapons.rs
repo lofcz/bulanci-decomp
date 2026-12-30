@@ -206,6 +206,37 @@ fn launcher_and_explosion_apply_damage_only_on_their_markers() {
 }
 
 #[test]
+fn persistent_script_colliders_receive_all_four_hits_from_each_blast_probe() {
+    let mut sim = arena();
+    let target = Position::new(450, 225).rect(60, 42);
+    sim.set_script_obstacle(72, 10, Some(target), false);
+    sim.explode(target, 0);
+    steps(&mut sim, 9);
+    let hits: Vec<_> = sim
+        .state
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            GameEvent::Hit {
+                victim: 10,
+                attacker: 0,
+                flags,
+            } => Some(*flags),
+            _ => None,
+        })
+        .collect();
+    let directions = [128, 131, 130, 129, 128, 131, 130, 129, 128];
+    assert_eq!(
+        hits,
+        directions
+            .into_iter()
+            .flat_map(|flag| [flag; 4])
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(sim.player(0).unwrap().kills, 0);
+}
+
+#[test]
 fn delayed_mine_arms_and_triggers_on_hidden_targets() {
     let mut s = arena();
     s.give_weapon(0, Weapon::Mine);

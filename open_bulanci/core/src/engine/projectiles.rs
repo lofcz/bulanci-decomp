@@ -271,9 +271,6 @@ impl EngineSimulation {
             };
             for _ in 0..4 {
                 self.hit(slot, e.owner_id, flags);
-                if self.player(slot).is_none() {
-                    break;
-                }
             }
             true
         };
