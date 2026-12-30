@@ -158,10 +158,12 @@ pub enum Packet {
     },
     Direct {
         ticket: Token,
+        round: u32,
         message: Message,
     },
     Relay {
         ticket: Token,
+        round: u32,
         message: Message,
     },
     Create {
@@ -264,6 +266,27 @@ pub enum Message {
         challenge: Token,
         previous: Token,
     },
+    Rematch,
+    RematchStatus {
+        ready: u8,
+        total: u8,
+    },
+}
+
+impl Message {
+    pub fn session_control(&self) -> bool {
+        matches!(
+            self,
+            Self::Join
+                | Self::Leave
+                | Self::Closed(_)
+                | Self::Detached
+                | Self::ResumeChallenge(_)
+                | Self::Resume { .. }
+                | Self::Probe
+                | Self::ProbeAck
+        )
+    }
 }
 
 struct Envelope<'a> {
@@ -324,10 +347,12 @@ impl Packet {
             Self::Direct {
                 ticket,
                 message: Message::Join,
+                ..
             }
             | Self::Relay {
                 ticket,
                 message: Message::Join,
+                ..
             } => Some(*ticket),
             _ => None,
         }
@@ -383,6 +408,7 @@ pub enum Route {
 
 pub struct Link {
     pub ticket: Token,
+    pub round: u32,
     pub peer: Option<SocketAddr>,
     pub broker: Option<SocketAddr>,
     pub last_seen: Instant,
@@ -400,6 +426,7 @@ impl Link {
     ) -> Self {
         Self {
             ticket,
+            round: 0,
             peer,
             broker,
             last_seen: now,
@@ -465,6 +492,7 @@ impl Link {
             peer,
             Packet::Direct {
                 ticket: self.ticket,
+                round: self.round,
                 message: Message::Probe,
             },
         ))
@@ -472,12 +500,24 @@ impl Link {
 
     pub fn packet(&self, now: Instant, message: Message) -> (SocketAddr, Packet) {
         let ticket = self.ticket;
+        let round = self.round;
         if let Some(broker) = self.broker.filter(|_| self.route(now) == Route::Relay) {
-            (broker, Packet::Relay { ticket, message })
+            (
+                broker,
+                Packet::Relay {
+                    ticket,
+                    round,
+                    message,
+                },
+            )
         } else {
             (
                 self.peer.expect("direct endpoint"),
-                Packet::Direct { ticket, message },
+                Packet::Direct {
+                    ticket,
+                    round,
+                    message,
+                },
             )
         }
     }

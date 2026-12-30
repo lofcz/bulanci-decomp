@@ -101,6 +101,16 @@ impl Player {
             .as_ref()
             .map_or(Phase::Lobby, |p| p.confirmed_snapshot().phase)
     }
+
+    fn finish_round(&mut self) -> Replay {
+        assert_eq!(self.phase(), Phase::Ended);
+        let mut recording = Replay::new(self.initial.take().unwrap());
+        let peer = self.predictor.take().unwrap();
+        recording.record_confirmed(&peer).unwrap();
+        assert_eq!(recording.frames, std::mem::take(&mut self.frames));
+        assert_eq!(recording.verify().unwrap(), *peer.confirmed_snapshot());
+        recording
+    }
 }
 
 fn input(player: u8, tick: u64) -> InputFrame {
@@ -620,9 +630,17 @@ fn crossplay(relayed: bool) {
         };
         let packet = |message| {
             let envelope = if relayed {
-                Packet::Relay { ticket, message }
+                Packet::Relay {
+                    ticket,
+                    round: 0,
+                    message,
+                }
             } else {
-                Packet::Direct { ticket, message }
+                Packet::Direct {
+                    ticket,
+                    round: 0,
+                    message,
+                }
             };
             WsMessage::Binary(envelope.encode().unwrap())
         };
@@ -633,8 +651,16 @@ fn crossplay(relayed: bool) {
                 continue;
             };
             let (received, message) = match Packet::decode(&bytes) {
-                Some(Packet::Direct { ticket, message }) if !relayed => (ticket, message),
-                Some(Packet::Relay { ticket, message }) if relayed => (ticket, message),
+                Some(Packet::Direct {
+                    ticket,
+                    round: 0,
+                    message,
+                }) if !relayed => (ticket, message),
+                Some(Packet::Relay {
+                    ticket,
+                    round: 0,
+                    message,
+                }) if relayed => (ticket, message),
                 _ => continue,
             };
             assert_eq!(ticket, received);
@@ -727,6 +753,7 @@ fn bad_packets_and_bad_names_never_reserve_a_slot() {
     let socket = UdpSocket::bind(local()).unwrap();
     let packet = Packet::Direct {
         ticket: random_token().unwrap(),
+        round: 0,
         message: Message::Join,
     };
     let mut trailing = packet.encode().unwrap();
@@ -994,6 +1021,169 @@ fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
     assert_eq!(state.players[0].score, 1);
     assert_eq!(state.players[0].kills, 1);
     assert_eq!(state.players[1].deaths, 1);
+}
+
+#[test]
+fn rematch_keeps_seats_and_isolates_inputs_frames_and_replays() {
+    let mut config = MatchConfig::default();
+    config.rules.mode = bulanci_core::RoundMode::ScoreLimit;
+    config.rules.limit = 1;
+    let mut game = GameHost::bind(local(), "Duels", config).unwrap();
+    let addr = game.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(addr);
+    let mut shooter = Player::new(NetworkClient::join(proxy.addr(), "Shooter").unwrap());
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|_| true);
+        shooter.poll();
+        shooter.client.local_slots() == [0]
+    });
+    let mut target = Player::new(NetworkClient::join(addr, "Target").unwrap());
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|_| true);
+        shooter.poll();
+        target.poll();
+        shooter.tick().min(target.tick()) > 0
+    });
+    let first = shooter.initial.clone().unwrap();
+    let roster = shooter.client.roster().to_owned();
+    let fire = |tick| InputFrame {
+        player: 0,
+        tick,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    let shot = shooter.tick() + 10;
+    shooter.client.submit(fire(shot)).unwrap();
+    let mut stale_input = None;
+    let mut stale_frame = None;
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|packet| {
+            if let Packet::Direct {
+                round: 0, message, ..
+            } = packet
+            {
+                match message {
+                    Message::Inputs(_) => stale_input = Some(packet.clone()),
+                    Message::Frame(frame) if frame.tick == shot => {
+                        stale_frame = Some(packet.clone())
+                    }
+                    _ => {}
+                }
+            }
+            true
+        });
+        shooter.poll();
+        target.poll();
+        shooter.phase() == Phase::Ended && target.phase() == Phase::Ended
+    });
+    let tape = shooter.finish_round();
+    assert_eq!(target.finish_round(), tape);
+    shooter.client.request_replay().unwrap();
+    shooter.client.rematch().unwrap();
+    assert!(shooter.client.rematch_requested());
+    let mut lost_ready = false;
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|packet| {
+            if matches!(
+                packet,
+                Packet::Direct {
+                    message: Message::Rematch,
+                    ..
+                }
+            ) && !lost_ready
+            {
+                lost_ready = true;
+                return false;
+            }
+            true
+        });
+        shooter.poll();
+        target.poll();
+        target.client.rematch_status() == Some((1, 2))
+            && shooter.client.rematch_status() == Some((1, 2))
+    });
+    assert!(lost_ready && !target.client.rematch_requested());
+    assert_eq!(shooter.history, std::slice::from_ref(&tape));
+    assert!(shooter.initial.is_none() && target.initial.is_none());
+    target.client.rematch().unwrap();
+    let mut lost_snapshot = false;
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|packet| {
+            if matches!(
+                packet,
+                Packet::Direct {
+                    round: 1,
+                    message: Message::SnapshotChunk { .. },
+                    ..
+                }
+            ) && !lost_snapshot
+            {
+                lost_snapshot = true;
+                return false;
+            }
+            true
+        });
+        shooter.poll();
+        target.poll();
+        shooter.tick().min(target.tick()) > 0
+    });
+    assert!(lost_snapshot);
+    assert!(!shooter.client.rematch_requested());
+    assert!(target.client.rematch_status().is_none());
+    assert_eq!(shooter.client.local_slots(), [0]);
+    assert_eq!(target.client.local_slots(), [1]);
+    assert_eq!(shooter.client.roster(), roster);
+    assert_eq!(shooter.initial, target.initial);
+    assert_eq!(shooter.initial.as_ref().unwrap(), &first);
+    assert!(shooter.tick() < shot);
+    send(&proxy.socket, addr, &stale_input.unwrap()).unwrap();
+    send(&proxy.socket, proxy.other.unwrap(), &stale_frame.unwrap()).unwrap();
+    let shot2 = shot + 6;
+    shooter.client.submit(fire(shot2)).unwrap();
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|_| true);
+        shooter.poll();
+        target.poll();
+        shooter.phase() == Phase::Ended && target.phase() == Phase::Ended
+    });
+    assert!(!shooter.frames[shot as usize - 1].inputs[0].inputs.shoot);
+    assert_eq!(target.frames[shot2 as usize - 1].inputs[0], fire(shot2));
+    let tape2 = shooter.finish_round();
+    assert_eq!(target.finish_round(), tape2);
+    assert_ne!(tape.frames, tape2.frames);
+    shooter.client.request_replay().unwrap();
+    shooter.client.rematch().unwrap();
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|_| true);
+        shooter.poll();
+        target.poll();
+        target.client.rematch_status() == Some((1, 2))
+    });
+    assert_eq!(shooter.history, [tape, tape2]);
+    target.client.disconnect();
+    wait(|| {
+        game.poll().unwrap();
+        proxy.forward(|_| true);
+        shooter.poll();
+        shooter.closed.is_some()
+    });
+    assert!(shooter.closed.unwrap().contains("Rematch canceled"));
+    assert!(!game.has_players());
+    let mut newcomer = Player::new(NetworkClient::join(addr, "Newcomer").unwrap());
+    wait(|| {
+        game.poll().unwrap();
+        newcomer.poll();
+        newcomer.client.local_slots() == [0]
+    });
 }
 
 #[test]
@@ -1282,7 +1472,7 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
     let source = community_level("Community");
     let mut config = MatchConfig::for_source(&source).unwrap();
     config.capacity = 4;
-    config.rules.limit = 42;
+    config.rules.limit = 2;
     config.seed = 9234;
     let locals = [
         LocalPlayer::new("One"),
@@ -1355,7 +1545,7 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
         .iter()
         .any(|frame| frame.inputs[1].inputs.shoot && frame.inputs[2].inputs.shoot));
     assert_eq!(guest.client.config().unwrap().seed, config.seed);
-    assert_eq!(guest.client.config().unwrap().rules.limit, 42);
+    assert_eq!(guest.client.config().unwrap().rules.limit, 2);
     tunnel.websocket.close(None).unwrap();
     let before = guest.tick();
     wait(|| {
@@ -1380,6 +1570,40 @@ fn browser_creates_community_match_on_broker_and_native_guests_join_over_udp() {
         owner.frames[..(before + 15) as usize],
         guest.frames[..(before + 15) as usize]
     );
+    wait(|| {
+        gateway.poll().unwrap();
+        tunnel.poll();
+        broker.poll().unwrap();
+        guest.poll();
+        owner.poll();
+        guest.phase() == Phase::Ended && owner.phase() == Phase::Ended
+    });
+    let first = owner.finish_round();
+    assert_eq!(guest.finish_round(), first);
+    owner.client.rematch().unwrap();
+    wait(|| {
+        gateway.poll().unwrap();
+        tunnel.poll();
+        broker.poll().unwrap();
+        guest.poll();
+        owner.poll();
+        guest.client.rematch_status() == Some((2, 4))
+    });
+    guest.client.rematch().unwrap();
+    wait(|| {
+        gateway.poll().unwrap();
+        tunnel.poll();
+        broker.poll().unwrap();
+        guest.poll();
+        owner.poll();
+        guest.tick().min(owner.tick()) >= 5
+    });
+    assert_eq!(owner.client.local_slots(), [0, 1]);
+    assert_eq!(guest.client.local_slots(), [2, 3]);
+    assert_eq!(guest.frames[..5], owner.frames[..5]);
+    assert_eq!(owner.initial.as_ref().unwrap(), &first.initial);
+    assert_eq!(guest.initial, owner.initial);
+    assert_eq!(guest.client.route(), Some(Route::Relay));
     assert_eq!(broker.hosted_count(), 1);
     drop(tunnel);
     wait(|| {

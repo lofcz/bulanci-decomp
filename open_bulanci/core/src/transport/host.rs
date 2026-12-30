@@ -125,6 +125,7 @@ struct Participant {
     retry_chat: Instant,
     pause_sequence: u32,
     paused: bool,
+    ready: bool,
 }
 
 impl Participant {
@@ -378,8 +379,13 @@ impl GameHost {
             retry_chat: now,
             pause_sequence: 0,
             paused: false,
+            ready: false,
         });
         self.send_lobby(now)?;
+        self.start_if_full(now)
+    }
+
+    fn start_if_full(&mut self, now: Instant) -> io::Result<()> {
         let roster = self.roster();
         if roster.len() == self.config.capacity as usize {
             let players = roster
@@ -405,16 +411,83 @@ impl GameHost {
             self.replay = Some(Replay::new(initial));
             let id = self.next_id();
             for client in &mut self.clients {
+                if client.ready {
+                    client.link.round = client.link.round.wrapping_add(1);
+                    client.ready = false;
+                    client.paused = false;
+                    client.history = None;
+                    client.last_history = None;
+                    client.pending_chat.clear();
+                }
                 client.transfer = Some(Transfer::new(id, 0, bytes.clone(), now)?);
                 client.last_snapshot = Some(now);
             }
+            self.next_tick = None;
             self.authority = Some(authority);
         }
         Ok(())
     }
 
+    fn cancel_rematch(&mut self, now: Instant) {
+        for _ in 0..3 {
+            let _ = self.broadcast(
+                now,
+                Message::Closed("Rematch canceled because a player left".into()),
+            );
+        }
+        self.clients.clear();
+        self.authority = None;
+        self.replay = None;
+        self.next_tick = None;
+    }
+
+    fn ready_seats(&self) -> u8 {
+        self.clients
+            .iter()
+            .filter(|client| client.ready)
+            .map(|client| client.players.len() as u8)
+            .sum()
+    }
+
+    fn ready(&mut self, index: usize, now: Instant) -> io::Result<()> {
+        if !self
+            .authority
+            .as_ref()
+            .is_some_and(|game| game.phase() == Phase::Ended)
+        {
+            return Ok(());
+        }
+        let total = self.config.capacity;
+        if self
+            .clients
+            .iter()
+            .map(|client| client.players.len())
+            .sum::<usize>()
+            != total as usize
+        {
+            self.cancel_rematch(now);
+            return Ok(());
+        }
+        if self.clients[index].ready {
+            return Ok(());
+        }
+        self.clients[index].ready = true;
+        let ready = self.ready_seats();
+        if ready == total {
+            return self.start_if_full(now);
+        }
+        self.broadcast(now, Message::RematchStatus { ready, total })
+    }
+
     fn drop_client(&mut self, index: usize, now: Instant) -> io::Result<()> {
         let leaver = self.clients.remove(index);
+        if leaver.ready
+            || self.clients.iter().any(|client| client.ready)
+            || (self.next_tick.is_none() && leaver.link.round != 0)
+        {
+            self.cancel_rematch(now);
+            return Ok(());
+        }
         if self.clients.is_empty() {
             self.authority = None;
             self.replay = None;
@@ -525,6 +598,7 @@ impl GameHost {
     fn client_message(&mut self, index: usize, message: Message, now: Instant) -> io::Result<()> {
         match message {
             Message::Leave => return self.drop_client(index, now),
+            Message::Rematch => return self.ready(index, now),
             Message::Join | Message::Resume { .. } => {
                 if let Some(authority) =
                     self.authority.as_ref().filter(|_| self.next_tick.is_some())
@@ -615,12 +689,16 @@ impl GameHost {
         &mut self,
         from: SocketAddr,
         ticket: Token,
+        round: u32,
         message: Message,
         relay: bool,
         now: Instant,
     ) -> io::Result<()> {
         if let Some(index) = self.clients.iter().position(|c| c.link.ticket == ticket) {
             let client = &mut self.clients[index];
+            if client.link.round != round && !message.session_control() {
+                return Ok(());
+            }
             if !client.link.accepts(from, relay) {
                 if relay || client.link.broker.is_some() || client.admission.is_none() {
                     return Ok(());
@@ -642,6 +720,7 @@ impl GameHost {
                             from,
                             &Packet::Direct {
                                 ticket,
+                                round,
                                 message: Message::ResumeChallenge(challenge),
                             },
                         );
@@ -670,11 +749,15 @@ impl GameHost {
                     from,
                     &Packet::Direct {
                         ticket,
+                        round,
                         message: Message::ProbeAck,
                     },
                 );
             }
             return self.client_message(index, message, now);
+        }
+        if round != 0 {
+            return Ok(());
         }
         if !self.pending.contains_key(&ticket)
             && self.public_lobby()
@@ -704,6 +787,7 @@ impl GameHost {
                 from,
                 &Packet::Direct {
                     ticket,
+                    round,
                     message: Message::ProbeAck,
                 },
             )?,
@@ -762,8 +846,16 @@ impl GameHost {
                     },
                 )?;
             }
-            Packet::Direct { ticket, message } => self.route(from, ticket, message, false, now)?,
-            Packet::Relay { ticket, message } => self.route(from, ticket, message, true, now)?,
+            Packet::Direct {
+                ticket,
+                round,
+                message,
+            } => self.route(from, ticket, round, message, false, now)?,
+            Packet::Relay {
+                ticket,
+                round,
+                message,
+            } => self.route(from, ticket, round, message, true, now)?,
             Packet::Registered { key } => {
                 if let Some(registration) = self
                     .registration
@@ -892,7 +984,9 @@ impl GameHost {
             }
         }
         for index in (0..self.clients.len()).rev() {
-            let client = &mut self.clients[index];
+            let Some(client) = self.clients.get_mut(index) else {
+                break;
+            };
             let timeout = if client.detached {
                 RECONNECT_GRACE
             } else {
@@ -945,6 +1039,16 @@ impl GameHost {
                             tick: authority.tick(),
                         },
                     )?;
+                    let ready = self.ready_seats();
+                    if ready > 0 {
+                        self.broadcast(
+                            now,
+                            Message::RematchStatus {
+                                ready,
+                                total: self.config.capacity,
+                            },
+                        )?;
+                    }
                 }
             } else {
                 self.send_lobby(now)?;

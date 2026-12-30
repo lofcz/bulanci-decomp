@@ -233,6 +233,7 @@ impl Broker {
             for (&ticket, guest) in &room.guests {
                 let packet = Packet::Relay {
                     ticket,
+                    round: 0,
                     message: Message::Closed(reason.into()),
                 };
                 let _ = send(&self.socket, guest.addr, &packet);

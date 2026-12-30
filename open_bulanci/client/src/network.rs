@@ -319,6 +319,8 @@ pub struct NetworkClient {
     last_chat: u32,
     pause_sequence: u32,
     pending_pause: Option<(bool, Instant)>,
+    next_ready: Option<Instant>,
+    rematch_status: Option<(u8, u8)>,
 }
 
 impl NetworkClient {
@@ -367,6 +369,8 @@ impl NetworkClient {
             last_chat: 0,
             pause_sequence: 0,
             pending_pause: None,
+            next_ready: None,
+            rematch_status: None,
         })
     }
 
@@ -795,6 +799,27 @@ impl NetworkClient {
         Ok(())
     }
 
+    pub fn rematch(&mut self) -> io::Result<()> {
+        if self.closed || !self.playing {
+            return Err(invalid("no active match"));
+        }
+        let total = self.config.as_ref().unwrap().capacity;
+        self.rematch_status.get_or_insert((0, total));
+        self.next_ready.get_or_insert(Instant::now());
+        Ok(())
+    }
+
+    pub fn rematch_requested(&self) -> bool {
+        self.next_ready.is_some()
+            || self
+                .rematch_status
+                .is_some_and(|(ready, total)| ready == total)
+    }
+
+    pub fn rematch_status(&self) -> Option<(u8, u8)> {
+        self.rematch_status
+    }
+
     pub fn reconnect(&mut self) -> io::Result<()> {
         if self.closed {
             return Err(invalid("the room has closed"));
@@ -930,6 +955,14 @@ impl NetworkClient {
         }
         if self.next_replay.is_some_and(|retry| now >= retry) {
             self.request_replay()?;
+        }
+        if self.next_ready.is_some_and(|retry| now >= retry)
+            && self.next_replay.is_none()
+            && self.next_sync.is_none()
+            && self.incoming.is_none()
+        {
+            self.next_ready = Some(now + KEEPALIVE);
+            self.send(Message::Rematch)?;
         }
         if self.playing && self.through < self.high_water && now >= self.next_gap {
             self.next_gap = now + RETRY;
@@ -1078,6 +1111,7 @@ impl NetworkClient {
         if !self.playing && self.live {
             if let Some(snapshot) = self.initial.take() {
                 self.playing = true;
+                self.rematch_status = None;
                 events.push(NetworkEvent::Started {
                     slot: self.slots[0],
                     config: snapshot.config.clone(),
@@ -1196,9 +1230,20 @@ impl NetworkClient {
             Message::PauseAck { sequence } if self.pause_sequence == sequence => {
                 self.pending_pause = None
             }
+            Message::RematchStatus { ready, total }
+                if self.playing
+                    && ready <= total
+                    && self
+                        .config
+                        .as_ref()
+                        .is_some_and(|config| config.capacity == total)
+                    && self.rematch_status.is_none_or(|(seen, _)| ready > seen) =>
+            {
+                self.rematch_status = Some((ready, total));
+            }
             Message::Closed(reason) => {
                 events.push(NetworkEvent::Disconnected(reason));
-                self.closed = true;
+                self.disconnect();
                 return Ok(());
             }
             _ => {}
@@ -1289,9 +1334,17 @@ impl NetworkClient {
                 }
             }
         }
-        let (ticket, message, relay) = match packet {
-            Packet::Direct { ticket, message } => (ticket, message, false),
-            Packet::Relay { ticket, message } => (ticket, message, true),
+        let (ticket, round, message, relay) = match packet {
+            Packet::Direct {
+                ticket,
+                round,
+                message,
+            } => (ticket, round, message, false),
+            Packet::Relay {
+                ticket,
+                round,
+                message,
+            } => (ticket, round, message, true),
             _ => return Ok(()),
         };
         let Some(link) = self.link.as_mut() else {
@@ -1299,6 +1352,35 @@ impl NetworkClient {
         };
         if ticket != link.ticket || !link.accepts(from, relay) {
             return Ok(());
+        }
+        if round != link.round && !message.session_control() {
+            if self.next_ready.is_none()
+                || round != link.round.wrapping_add(1)
+                || !matches!(message, Message::SnapshotChunk { tick: 0, .. })
+            {
+                return Ok(());
+            }
+            link.round = round;
+            self.playing = false;
+            self.live = false;
+            self.initial = None;
+            self.incoming = None;
+            self.next_sync = None;
+            self.history = None;
+            self.next_replay = None;
+            self.through = 0;
+            self.high_water = 0;
+            self.frames.clear();
+            self.inputs.clear();
+            self.last_input_tick = 0;
+            self.last_controls.fill(None);
+            self.pending_pause = None;
+            self.pending_chat.clear();
+            self.next_ready = None;
+            self.rematch_status = self
+                .config
+                .as_ref()
+                .map(|config| (config.capacity, config.capacity));
         }
         link.observe(now, &message, relay);
         if self.recovering
@@ -1319,6 +1401,7 @@ impl NetworkClient {
                 from,
                 &Packet::Direct {
                     ticket,
+                    round,
                     message: Message::ProbeAck,
                 },
             );

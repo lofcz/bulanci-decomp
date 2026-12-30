@@ -109,19 +109,23 @@ impl Peer {
             }
             Packet::Direct {
                 ticket,
+                round,
                 message: GameMessage::Accept { .. } | GameMessage::Join | GameMessage::Resume { .. },
             } => {
                 self.detach = Some(Packet::Direct {
                     ticket: *ticket,
+                    round: *round,
                     message: GameMessage::Detached,
                 });
             }
             Packet::Relay {
                 ticket,
+                round,
                 message: GameMessage::Accept { .. } | GameMessage::Join,
             } => {
                 self.detach = Some(Packet::Relay {
                     ticket: *ticket,
+                    round: *round,
                     message: GameMessage::Detached,
                 });
             }

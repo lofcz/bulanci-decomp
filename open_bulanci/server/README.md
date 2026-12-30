@@ -31,6 +31,8 @@ bulanci_client --join 192.168.1.20:34568 --players 2 --name Bob
 
 A room starts once all seats are filled and all participants have acknowledged the initial state. Each connection owns one to three seats. The server allows two to four players in total. Leaving before the start frees the seats. An active match rejects new players. After everyone leaves, the dedicated server opens a fresh lobby.
 
+On the score screen, choose a rematch to ready all players sharing your connection. The next round starts in the same room once everyone is ready. It keeps the seats, colors, level and rules and starts a fresh recording. Leaving while others wait cancels the rematch and releases their seats.
+
 | Option | Meaning |
 | --- | --- |
 | `--players 2` | Total seats, including everyone sharing a keyboard |
@@ -79,7 +81,7 @@ Creating a browser room uses a broker gateway. The broker runs its authority in 
 
 Leave the client open during a brief outage. A silent connection times out after 12 seconds. When the gateway detects an unexpected WebSocket close, it holds the seats for three seconds so the same browser page can reconnect. The original seats, colors and pause ownership stay together. Leaving explicitly releases them immediately. Reloading the page or restarting a client loses its in-memory reservation.
 
-The host resends missing frames and transfers a fresh checkpoint for a longer gap. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues. For a saved match use `bulanci_client --join 192.168.1.20:34568 --record match.obrp`, then `bulanci_client --verify-replay match.obrp`.
+The host resends missing frames and transfers a fresh checkpoint for a longer gap. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues. For a saved match use `bulanci_client --join 192.168.1.20:34568 --record match.obr`, then `bulanci_client --verify-replay match.obr`.
 
 ## Connection checks
 
