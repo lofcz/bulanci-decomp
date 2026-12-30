@@ -156,7 +156,7 @@ struct Registration {
 pub struct GameHost {
     socket: UdpSocket,
     instance: Token,
-    advertisement: u64,
+    lobby_sequence: u64,
     name: String,
     config: MatchConfig,
     source: Option<LevelSource>,
@@ -219,7 +219,7 @@ impl GameHost {
         Ok(Self {
             socket,
             instance: random_token()?,
-            advertisement: 0,
+            lobby_sequence: 0,
             name: name.into(),
             config,
             source: source.filter(|level| !level.is_stock()),
@@ -324,13 +324,15 @@ impl GameHost {
         self.next_snapshot
     }
 
-    fn send_lobby(&self, now: Instant) -> io::Result<()> {
+    fn send_lobby(&mut self, now: Instant) -> io::Result<()> {
+        self.lobby_sequence += 1;
         let roster = self.roster();
         for client in &self.clients {
             client.send(
                 &self.socket,
                 now,
                 Message::Lobby {
+                    sequence: self.lobby_sequence,
                     slot: client.slot,
                     roster: roster.clone(),
                     config: self.config.clone(),
@@ -946,7 +948,7 @@ impl GameHost {
                 )?;
             }
             Packet::Discover { query } if self.public_lobby() => {
-                self.advertisement += 1;
+                self.lobby_sequence += 1;
                 let roster = self.roster();
                 let name = roster
                     .first()
@@ -958,7 +960,7 @@ impl GameHost {
                     &Packet::Advertise {
                         query,
                         instance: self.instance,
-                        sequence: self.advertisement,
+                        sequence: self.lobby_sequence,
                         accepting: self.authority.is_none(),
                         name: name.clone(),
                         roster,

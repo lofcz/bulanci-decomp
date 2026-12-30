@@ -407,6 +407,7 @@ enum RoundEnd {
 
 pub struct NetworkClient {
     lobby: lobby::Lobby,
+    lobby_sequence: u64,
     socket: Socket,
     #[cfg(not(target_arch = "wasm32"))]
     host: Option<GameHost>,
@@ -469,6 +470,7 @@ impl NetworkClient {
             link: None,
             rendezvous: None,
             lobby: lobby::Lobby::default(),
+            lobby_sequence: 0,
             profiles: profiles.into(),
             slots: Vec::new(),
             roster: Vec::new(),
@@ -1516,6 +1518,7 @@ impl NetworkClient {
                 self.lobby.acknowledge(revision, next, now)
             }
             Message::Lobby {
+                sequence,
                 slot,
                 roster,
                 config,
@@ -1542,6 +1545,7 @@ impl NetworkClient {
                     }
                 }
                 self.completed = canceled_through;
+                self.lobby_sequence = sequence;
                 self.initial = None;
                 self.incoming = None;
                 if self.config.is_none()
@@ -1796,6 +1800,9 @@ impl NetworkClient {
                 .config
                 .as_ref()
                 .map(|config| (config.capacity, config.capacity));
+        }
+        if matches!(&message, Message::Lobby { sequence, .. } if *sequence <= self.lobby_sequence) {
+            return Ok(());
         }
         link.observe(now, &message, relay);
         if self.recovering {

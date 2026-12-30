@@ -1138,6 +1138,10 @@ fn lan_selection_follows_the_session_and_cancels_connect_when_its_address_is_reu
     assert!(!menu.enabled(Target::Start));
     click(&mut menu, 335, 252);
     press(&mut menu, KeyCode::Enter);
+    let Some(MenuAction::Join(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.address, replacement.address.to_string());
     assert_eq!(
         menu.lan_session(replacement.address),
         Some(replacement.instance)

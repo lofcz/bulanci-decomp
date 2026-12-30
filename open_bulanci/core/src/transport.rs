@@ -225,6 +225,7 @@ pub enum Message {
         expected: Option<MatchConfig>,
     },
     Lobby {
+        sequence: u64,
         slot: u8,
         roster: Vec<LocalPlayer>,
         config: MatchConfig,

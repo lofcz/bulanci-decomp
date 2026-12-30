@@ -198,6 +198,62 @@ fn lan_discovery_tracks_host_renames_full_rooms_and_reopened_seats() {
 }
 
 #[test]
+fn delayed_lobby_cannot_restore_a_departed_player_or_move_their_successor_back() {
+    let config = MatchConfig {
+        capacity: 4,
+        ..MatchConfig::default()
+    };
+    let mut host = Player::new(NetworkClient::host(local(), "Host", config).unwrap());
+    let addr = host.client.local_addr().unwrap();
+    let mut leaving = Player::new(NetworkClient::join(addr, "First").unwrap());
+    wait(|| {
+        host.poll();
+        leaving.poll();
+        leaving.client.local_slots() == [1]
+    });
+    let mut proxy = PacketProxy::new(addr);
+    let mut remaining = Player::new(NetworkClient::join(proxy.addr(), "Second").unwrap());
+    let mut delayed = None;
+    wait(|| {
+        host.poll();
+        leaving.poll();
+        proxy.forward(|packet| {
+            if matches!(
+                packet,
+                Packet::Direct {
+                    message: Message::Lobby { slot: 2, .. },
+                    ..
+                }
+            ) {
+                delayed = Some(packet.clone());
+            }
+            true
+        });
+        remaining.poll();
+        remaining.client.local_slots() == [2]
+    });
+    leaving.client.disconnect();
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        remaining.poll();
+        remaining.client.local_slots() == [1] && host.client.roster().len() == 2
+    });
+    send(&proxy.socket, proxy.other.unwrap(), &delayed.unwrap()).unwrap();
+    remaining.poll();
+    assert_eq!(remaining.client.local_slots(), [1]);
+    assert_eq!(remaining.client.roster(), host.client.roster());
+    remaining.client.send_chat_as(1, "Still here").unwrap();
+    wait(|| {
+        remaining.poll();
+        proxy.forward(|_| true);
+        host.poll();
+        !host.chats.is_empty()
+    });
+    assert_eq!(host.chats, [(1, "Still here".to_string())]);
+}
+
+#[test]
 fn hosted_lobby_resumes_a_partial_upload_and_reuses_a_lost_offer_after_rebinding() {
     let mut broker = Broker::bind(local()).unwrap();
     broker.set_hosted_limit(1).unwrap();
