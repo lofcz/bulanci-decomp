@@ -127,7 +127,7 @@ impl Client {
         assert_eq!(self.app.menus.settings.history_page, page);
         assert!(self.app.menus.movie.is_none());
         let capture = |client: &mut Client, name: &str| -> Result<_> {
-            client.input.mouse = (195., 510.);
+            client.input.mouse = (170., 555.);
             client.frame(2000)?;
             let frame = client.capture(&format!("history-{page}-{name}"))?;
             Ok((
@@ -335,8 +335,16 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     assert!(night != history);
     assert_eq!(history[(690, 50)], night[(690, 50)]);
     client.app.night = Some(false);
+    client.input.mouse = (170., 555.);
+    client.frame(240)?;
     let daylight = client.capture("history-day")?;
     assert_eq!(daylight[(690, 50)], main[(690, 50)]);
+    let rgb565 = |x, y| {
+        let [r, g, b, _] = daylight[(x, y)].0;
+        [r & 248, g & 252, b & 248]
+    };
+    assert_eq!(rgb565(281, 67), [128, 132, 128]);
+    assert_eq!(rgb565(289, 67), [152, 152, 152]);
     client.watch_history_page(1)?;
     client.watch_history_page(2)?;
     client.key(Escape)?;

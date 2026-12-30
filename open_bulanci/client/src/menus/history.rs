@@ -1,7 +1,7 @@
 use super::movie::MovieView;
 use super::render::{Painter, STATIC_TEXT};
 use super::Menus;
-use crate::gfx::Color;
+use crate::font::{GlyphPalette, CONTROL_COLORS};
 use mlua::{AnyUserData, Function, Lua, Result, UserData};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -22,7 +22,7 @@ pub(super) enum Item {
         text: String,
         spacing: i32,
         font: u32,
-        color: Option<u32>,
+        palette: GlyphPalette,
     },
     Movie(MovieView),
 }
@@ -42,7 +42,7 @@ pub(super) fn load() -> Result<Vec<Vec<Item>>> {
                     text,
                     spacing,
                     font,
-                    color: None,
+                    palette: CONTROL_COLORS,
                 })
             },
         )?,
@@ -50,8 +50,11 @@ pub(super) fn load() -> Result<Vec<Vec<Item>>> {
     engine.set(
         "set_text_colors",
         lua.create_function(|_, (item, count, colors): (AnyUserData, usize, Vec<u32>)| {
-            if let Item::Text { color, .. } = &mut *item.borrow_mut::<Item>()? {
-                *color = colors.iter().take(count).nth(1).copied();
+            if let Item::Text { palette, .. } = &mut *item.borrow_mut::<Item>()? {
+                if count > palette.len() || count > colors.len() {
+                    return Err(mlua::Error::external("invalid history label palette"));
+                }
+                palette[..count].copy_from_slice(&colors[..count]);
             }
             Ok(item)
         })?,
@@ -100,24 +103,17 @@ impl Menus {
                     text,
                     spacing,
                     font,
-                    color,
+                    palette,
                 } => {
                     let size = if *font == 0x100ae { 16 } else { 14 };
-                    let face = p.fonts.pick(size);
-                    let color = color.map_or(STATIC_TEXT, |value| {
-                        let [_, r, g, b] = value.to_be_bytes();
-                        Color::new(r, g, b, STATIC_TEXT.a)
-                    });
-                    for (line, text) in text.lines().enumerate() {
-                        face.draw_cell_top(
-                            p.canvas,
-                            text,
-                            *x as f32,
-                            (y + line as i32 * face.line_height as i32) as f32,
-                            color,
-                            *spacing,
-                        );
-                    }
+                    p.fonts.pick(size).draw_label(
+                        p.canvas,
+                        text,
+                        (*x, *y),
+                        *palette,
+                        STATIC_TEXT.a,
+                        *spacing,
+                    );
                 }
                 Item::Movie(view) => {
                     if let Some(texture) = p

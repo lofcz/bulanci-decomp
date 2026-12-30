@@ -1,5 +1,17 @@
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use serde::Deserialize;
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+pub(crate) type GlyphPalette = [u32; 4];
+pub(crate) const CONTROL_COLORS: GlyphPalette = [0, 0xcecece, 0xadadad, 0x949494];
+const MIDTONE: u8 = relative_brightness(CONTROL_COLORS[2]);
+const SHADE: u8 = relative_brightness(CONTROL_COLORS[3]);
+
+const fn relative_brightness(gray: u32) -> u8 {
+    let ink = CONTROL_COLORS[1] & 255;
+    ((gray & 255) * 255).div_ceil(ink) as u8
+}
 
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
 pub struct GlyphMetric {
@@ -33,6 +45,8 @@ struct RawCharEntry {
 
 pub struct BitmapFont {
     pub atlas: Texture,
+    monochrome: bool,
+    palettes: RefCell<HashMap<GlyphPalette, Texture>>,
     pub line_height: u32,
     pub default_width: u32,
     pub glyphs: [GlyphMetric; 256],
@@ -75,6 +89,58 @@ impl BitmapFont {
         color: Color,
         char_spacing: i32,
     ) {
+        self.draw_line(d, &self.atlas, text, (x, y), color, char_spacing);
+    }
+
+    fn palette_atlas(&self, palette: GlyphPalette) -> Texture {
+        let mut pixels = self.atlas.0.rgba.clone();
+        for pixel in pixels.chunks_exact_mut(4) {
+            let slot = match pixel[0] {
+                0 => continue,
+                MIDTONE => 2,
+                SHADE => 3,
+                _ => 1,
+            };
+            pixel[..3].copy_from_slice(&palette[slot].to_be_bytes()[1..]);
+        }
+        Texture::from_rgba(self.atlas.width(), self.atlas.height(), pixels)
+            .expect("A palette change preserves the atlas size")
+    }
+
+    pub(crate) fn draw_label(
+        &self,
+        canvas: &mut Canvas,
+        text: &str,
+        (x, y): (i32, i32),
+        palette: GlyphPalette,
+        opacity: u8,
+        spacing: i32,
+    ) {
+        let mut palettes = self.palettes.borrow_mut();
+        let (atlas, tint) = if self.monochrome || palette == CONTROL_COLORS {
+            let [_, r, g, b] = palette[1].to_be_bytes();
+            (&self.atlas, Color::new(r, g, b, opacity))
+        } else {
+            let atlas = palettes
+                .entry(palette)
+                .or_insert_with(|| self.palette_atlas(palette));
+            (&*atlas, Color::new(255, 255, 255, opacity))
+        };
+        for (row, line) in text.lines().enumerate() {
+            let top = y + row as i32 * self.line_height as i32;
+            self.draw_line(canvas, atlas, line, (x as f32, top as f32), tint, spacing);
+        }
+    }
+
+    fn draw_line(
+        &self,
+        d: &mut Canvas,
+        atlas: &Texture,
+        text: &str,
+        (x, y): (f32, f32),
+        color: Color,
+        char_spacing: i32,
+    ) {
         let mut pen_x = x.round();
         let y = y.round();
         for ch in text.chars() {
@@ -84,7 +150,7 @@ impl BitmapFont {
                 let src_h = (m.height as u16 - m.offset_y as u16) as f32;
                 let src = Rect::new(m.offset_x as f32, m.offset_y as f32, m.width as f32, src_h);
                 let dest = Rect::new(pen_x, y + m.offset_y as f32, src.width, src.height);
-                d.sprite(&self.atlas, Some(src), dest, color);
+                d.sprite(atlas, Some(src), dest, color);
             }
             pen_x += (self.char_advance(b) + char_spacing) as f32;
         }
@@ -118,17 +184,14 @@ fn estimate_baseline(glyphs: &[GlyphMetric; 256]) -> f32 {
 }
 
 fn atlas_png_to_texture(bytes: &[u8]) -> anyhow::Result<Texture> {
-    const TEXT: u16 = 206;
-    const MIDTONE: u16 = 173;
-    const SHADE: u16 = 148;
     let decoded = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)?.to_rgba8();
     let (w, h) = decoded.dimensions();
     let mut rgba = decoded.into_raw();
     for px in rgba.chunks_exact_mut(4) {
         match px[..3] {
             [0, 0, 0] => px[3] = 0,
-            [204, 204, 204] => px[..3].fill((MIDTONE * 255).div_ceil(TEXT) as u8),
-            [173, 173, 173] => px[..3].fill((SHADE * 255).div_ceil(TEXT) as u8),
+            [204, 204, 204] => px[..3].fill(MIDTONE),
+            [173, 173, 173] => px[..3].fill(SHADE),
             _ => {}
         }
     }
@@ -143,8 +206,16 @@ pub fn load_bitmap_font_from_bytes(
         .map_err(|e| anyhow::anyhow!("font metrics JSON is not UTF-8: {e}"))?;
     let (default_width, line_height, glyphs) = parse_metrics(json_str)?;
     let baseline = estimate_baseline(&glyphs);
+    let atlas = atlas_png_to_texture(png_bytes)?;
+    let monochrome = atlas
+        .0
+        .rgba
+        .chunks_exact(4)
+        .all(|px| px[3] == 0 || px[..3] == [255; 3]);
     Ok(BitmapFont {
-        atlas: atlas_png_to_texture(png_bytes)?,
+        atlas,
+        monochrome,
+        palettes: RefCell::default(),
         line_height,
         default_width,
         glyphs,

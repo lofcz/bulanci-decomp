@@ -111,6 +111,30 @@ fn button_font_preserves_separate_ink_shades_and_color_key() {
     assert_eq!(shades, [0, 148, 173, 206].into());
 }
 
+#[test]
+fn repeated_labels_share_ink_textures_and_preserve_line_spacing() {
+    let large = load_bitmap_font_from_bytes(LARGE_PNG, LARGE_JSON.as_bytes()).unwrap();
+    let medium = load_bitmap_font_from_bytes(MEDIUM_PNG, MEDIUM_JSON.as_bytes()).unwrap();
+    let mut canvas = Canvas::new();
+    let palette = [0, 0xffffff, 0x112233, 0x445566];
+    large.draw_label(&mut canvas, "H\nH", (3, 5), palette, 144, 2);
+    large.draw_label(&mut canvas, "u", (23, 5), palette, 144, 2);
+    assert_eq!(canvas.batches.len(), 1);
+    assert_eq!(canvas.quads[0].origin, [3., 9.]);
+    assert_eq!(canvas.quads[1].origin, [3., 25.]);
+    let pixels = &canvas.batches[0].texture.0.rgba;
+    let colors: std::collections::BTreeSet<_> = pixels.chunks_exact(4).collect();
+    assert_eq!(colors.len(), 4);
+    for ink in [[0; 4], [255; 4], [17, 34, 51, 255], [68, 85, 102, 255]] {
+        assert!(colors.contains(ink.as_slice()));
+    }
+    medium.draw_label(&mut canvas, "A", (0, 0), palette, 144, 1);
+    medium.draw_label(&mut canvas, "B", (8, 0), CONTROL_COLORS, 144, 1);
+    assert_eq!(canvas.batches.len(), 2);
+    assert_eq!(canvas.quads[3].tint, Color::new(255, 255, 255, 144));
+    assert_eq!(canvas.quads[4].tint, Color::new(206, 206, 206, 144));
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 #[ignore = "requires a wgpu adapter"]
