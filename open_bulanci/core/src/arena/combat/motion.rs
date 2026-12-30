@@ -9,9 +9,15 @@ const WALK_SPEED: i32 = RUN_SPEED / 2;
 const SNIPER_SPEED: i32 = 3;
 const STOP_ACCELERATION: i32 = SUBPIXEL;
 const GROUND_ACCELERATION: i32 = 2 * SUBPIXEL;
-const AIR_ACCELERATION: i32 = SUBPIXEL / 4;
+const AIR_ACCELERATION: i32 = SUBPIXEL / 5;
+const AIR_STRAFE_SPEED: i32 = 5 * SUBPIXEL / 4;
+const MAX_KNOCKBACK: i32 = 10 * SUBPIXEL;
+const MAX_LIFT: i32 = 6 * SUBPIXEL;
 const GRAVITY: i32 = SUBPIXEL / 2;
 const JUMP_SPEED: i32 = 5 * SUBPIXEL;
+const RUN_JUMP_SPEED: i32 = JUMP_SPEED + 3 * SUBPIXEL / 4;
+const JUMP_RECOVERY: u32 = super::HZ / 2;
+const BUFFER_TICKS: u32 = super::HZ / 20;
 const TERMINAL_SPEED: i32 = 14 * SUBPIXEL;
 const CONTACT: i32 = 2 * RADIUS;
 const STEP: i32 = RADIUS / 2;
@@ -30,11 +36,22 @@ pub(super) fn limit_speed(velocity: Point, limit: i32) -> Point {
     scale(velocity, limit.into(), length)
 }
 
-fn walk_velocity(actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Point {
+pub(super) fn knockback(actor: &mut Actor, impulse: Point) {
+    let velocity = actor.velocity + impulse;
+    actor.velocity = limit_speed(Point::new(velocity.x, velocity.y, 0), MAX_KNOCKBACK);
+    actor.velocity.z = velocity.z.clamp(-TERMINAL_SPEED, MAX_LIFT);
+    actor.motion.airborne |= actor.velocity.z > 0;
+    actor.dash_until = 0;
+}
+
+fn walk_velocity(frame: &Frame, actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Point {
     let mut velocity = Point::new(actor.velocity.x, actor.velocity.y, 0);
     let speed = dot(velocity, velocity).isqrt() as i32;
     if grounded && speed > 0 {
-        let reduced = (speed - STOP_ACCELERATION).max(0);
+        let terrain = frame.terrain();
+        let surface = terrain.ground_material(actor.pos).unwrap_or(terrain.ground);
+        let friction = i32::from(terrain.surface(surface).friction);
+        let reduced = (speed - STOP_ACCELERATION * (100 + friction) / 200).max(0);
         velocity = scale(velocity, reduced.into(), speed.into());
     }
     let top = if walk {
@@ -46,14 +63,20 @@ fn walk_velocity(actor: &Actor, wish: Point, grounded: bool, walk: bool) -> Poin
     } * SUBPIXEL;
     let direction = normalized(wish, SUBPIXEL);
     let forward = (dot(velocity, direction) / i64::from(SUBPIXEL)) as i32;
-    let acceleration = if grounded {
-        GROUND_ACCELERATION
+    let remaining = dot(velocity, velocity).isqrt() as i32;
+    let (added, limit) = if grounded {
+        if forward < 0 && remaining <= GROUND_ACCELERATION && remaining + forward <= 2 {
+            return Point::default();
+        }
+        let push = (top - forward).clamp(0, GROUND_ACCELERATION);
+        (push, remaining.max(top))
     } else {
-        AIR_ACCELERATION
+        let push = (AIR_STRAFE_SPEED - forward).clamp(0, AIR_ACCELERATION);
+        let drag = (remaining - RUN_SPEED * SUBPIXEL).max(0) / 10;
+        (push, (remaining - drag).max(top))
     };
-    let added = (top - forward).clamp(0, acceleration);
     velocity = velocity + scale(direction, added.into(), SUBPIXEL.into());
-    limit_speed(velocity, top)
+    limit_speed(velocity, limit)
 }
 
 fn horizontal_distance(a: Point, b: Point) -> i32 {
@@ -74,7 +97,7 @@ fn blocker(players: &[Actor], nearby: u128, from: Point, to: Point) -> Option<Po
 }
 
 fn support(frame: &Frame, nearby: u128, pos: Point) -> i32 {
-    let mut floor = frame.map().support(pos);
+    let mut floor = frame.terrain().support(pos);
     for i in indices(nearby) {
         let player = &frame.players[i];
         let head = player.pos.z + HEIGHT;
@@ -91,7 +114,7 @@ fn support(frame: &Frame, nearby: u128, pos: Point) -> i32 {
 }
 
 fn ceiling(frame: &Frame, nearby: u128, pos: Point) -> i32 {
-    let mut ceiling = frame.map().ceiling(pos);
+    let mut ceiling = frame.terrain().ceiling(pos);
     for i in indices(nearby) {
         let player = &frame.players[i];
         if player.pos.z >= pos.z + HEIGHT
@@ -107,7 +130,7 @@ fn ceiling(frame: &Frame, nearby: u128, pos: Point) -> i32 {
 }
 
 fn slide(frame: &Frame, nearby: u128, actor: &mut Actor, movement: Point, grounded: bool) -> Point {
-    let map = frame.map();
+    let map = frame.terrain();
     let mut pos = actor.pos;
     let mut left = Point::new(movement.x, movement.y, 0);
     let mut contacts = 0;
@@ -177,7 +200,7 @@ pub(super) fn advance(
 ) -> bool {
     let nearby = nearby & !(1 << actor.id);
     let from = actor.pos;
-    let grounded = from.z <= support(frame, nearby, from);
+    let grounded = actor.velocity.z <= 0 && from.z <= support(frame, nearby, from);
     let wish = Point::new(cmd.mx.signum().into(), cmd.my.signum().into(), 0);
     face(actor, cmd.aim);
     let mut dashed = false;
@@ -198,20 +221,45 @@ pub(super) fn advance(
         let speed = DASH_SPEED * SUBPIXEL;
         limit_speed(normalized(direction, speed), speed)
     } else {
-        if actor.dash_until == frame.tick {
+        if actor.dash_until != 0 && actor.dash_until == frame.tick {
             actor.velocity.x = 0;
             actor.velocity.y = 0;
         }
-        walk_velocity(actor, wish, grounded, cmd.walk)
+        walk_velocity(frame, actor, wish, grounded, cmd.walk)
     };
     actor.velocity.x = horizontal.x;
     actor.velocity.y = horizontal.y;
-    let jump = grounded && !busy && cmd.jump && frame.tick >= actor.dash_until;
+    let motion = &mut actor.motion;
+    let can_jump = !busy && frame.tick >= actor.dash_until;
+    let pressed = can_jump && cmd.jump && !motion.jump_down;
+    motion.jump_down = can_jump && cmd.jump;
+    if !can_jump || frame.tick > motion.jump_buffer {
+        motion.jump_buffer = 0;
+    }
+    if !grounded && pressed && actor.velocity.z < 0 {
+        motion.jump_buffer = frame.tick + BUFFER_TICKS;
+    }
+    let jump = grounded && (pressed || motion.jump_buffer != 0);
     if grounded {
-        actor.velocity.z = if jump { JUMP_SPEED } else { 0 };
+        actor.velocity.z = 0;
+        if jump {
+            let rested = motion.last_jump == 0 || frame.tick - motion.last_jump >= JUMP_RECOVERY;
+            let running = !cmd.walk
+                && dot(horizontal, horizontal) >= i64::from(RUN_SPEED * SUBPIXEL - 2).pow(2);
+            actor.velocity.z = if !rested {
+                JUMP_SPEED - SUBPIXEL
+            } else if running {
+                RUN_JUMP_SPEED
+            } else {
+                JUMP_SPEED
+            };
+            motion.jump_buffer = 0;
+            motion.last_jump = frame.tick;
+        }
         actor.remainder.z = 0;
     }
     let airborne = !grounded || jump;
+    motion.airborne = airborne;
     if airborne {
         actor.velocity.z = (actor.velocity.z - GRAVITY / 2).max(-TERMINAL_SPEED);
     }
@@ -236,11 +284,21 @@ pub(super) fn advance(
             (pos.z + delta.z).max(limit)
         };
         if pos.z == limit {
+            if !rising {
+                let speed = -actor.velocity.z;
+                actor.motion.airborne = false;
+                if speed >= 3 * SUBPIXEL {
+                    let penalty = (speed * 2 / SUBPIXEL) as u32;
+                    actor.motion.landing = frame.tick + penalty.min(super::HZ / 4);
+                }
+            }
             actor.velocity.z = 0;
             actor.remainder.z = 0;
         } else {
             actor.velocity.z = (actor.velocity.z - GRAVITY / 2).max(-TERMINAL_SPEED);
         }
+    } else if pos.z > 0 && pos.z > support(frame, nearby, pos) {
+        actor.motion.airborne = true;
     }
     if cmd.aim == Point::default() {
         actor.aim = actor.aim + (pos - from);

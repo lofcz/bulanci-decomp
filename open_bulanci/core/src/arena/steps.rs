@@ -1,6 +1,7 @@
 use super::{
     combat::{HEIGHT, RADIUS, SUBPIXEL},
-    map::{Map, Material},
+    destruction::Terrain,
+    map::Material,
     Actor, Point, HZ,
 };
 use serde::{Deserialize, Serialize};
@@ -78,7 +79,7 @@ impl Default for Stride {
 impl Stride {
     pub fn advance(
         &mut self,
-        map: &Map,
+        map: Terrain<'_>,
         tick: u32,
         start: Point,
         fraction: Point,

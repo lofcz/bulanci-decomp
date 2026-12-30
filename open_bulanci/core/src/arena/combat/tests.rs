@@ -1,6 +1,9 @@
 use super::*;
 use crate::arena::{Mode, Phase, MAX_HEALTH, SOLO};
 
+#[path = "control_tests.rs"]
+mod controls;
+
 fn scene(positions: &[Point]) -> Frame {
     let players = positions
         .iter()

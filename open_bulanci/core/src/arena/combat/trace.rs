@@ -25,11 +25,14 @@ struct Segment {
 
 impl Segment {
     fn new<const HULL: i32>(frame: &Frame, from: Point, to: Point) -> Self {
-        let hit = frame.map().trace_box::<HULL>(from, to).map(|surface| Hit {
-            pos: surface.pos,
-            normal: surface.normal,
-            target: Target::Wall,
-        });
+        let hit = frame
+            .terrain()
+            .trace_box::<HULL>(from, to)
+            .map(|surface| Hit {
+                pos: surface.pos,
+                normal: surface.normal,
+                target: Target::Wall,
+            });
         Self {
             from,
             change: hit.map_or(to, |wall| wall.pos) - from,

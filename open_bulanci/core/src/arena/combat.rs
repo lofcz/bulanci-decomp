@@ -1,9 +1,11 @@
+use super::destruction::Terrain;
 use super::{
     map::Map, steps::Stride, Actor, Command, Event, Frame, Point, Projectile, Smoke, Weapon, HZ,
 };
 use spatial::{indices, Partition, Positions};
 use std::collections::VecDeque;
 
+mod accuracy;
 #[cfg(test)]
 mod jump_tests;
 mod motion;
@@ -13,6 +15,7 @@ mod spatial;
 mod tests;
 mod trace;
 
+pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
 pub(super) use ordnance::predict_throw;
 pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};
 
@@ -34,6 +37,19 @@ pub const RADIUS: i32 = 13;
 pub const LIGHT_RADIUS: i32 = 8;
 pub const MINE_ARM_TICKS: u32 = 2 * HZ;
 pub const PISTOL_RELOAD: u32 = 3 * HZ / 2;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Motion {
+    recoil: u8,
+    last_weapon: Weapon,
+    fired: u32,
+    landing: u32,
+    last_jump: u32,
+    jump_buffer: u32,
+    jump_down: bool,
+    airborne: bool,
+    scoped: bool,
+}
 
 pub fn aim_at(actor: &Actor) -> Point {
     actor.pos + Point::new(0, 0, HEIGHT / 2)
@@ -74,7 +90,7 @@ fn integrate(velocity: Point, remainder: &mut Point) -> Point {
 }
 
 pub fn obscured(frame: &Frame, from: Point, to: Point) -> bool {
-    through_smoke(frame.map(), &frame.smokes, frame.tick, from, to)
+    through_smoke(frame.terrain(), &frame.smokes, frame.tick, from, to)
 }
 
 pub fn smoke_radius(cloud: &Smoke, tick: u32) -> i32 {
@@ -88,7 +104,7 @@ pub fn smoke_radius(cloud: &Smoke, tick: u32) -> i32 {
         - (SMOKE_RADIUS - SMOKE_INITIAL_RADIUS) * opening.pow(3) as i32 / SMOKE_BLOOM.pow(3) as i32
 }
 
-fn through_smoke(map: &Map, clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
+fn through_smoke(map: Terrain<'_>, clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
     let direction = to - from;
     let length2 = dot(direction, direction);
     let mut covered = 0;
@@ -133,7 +149,7 @@ fn through_smoke(map: &Map, clouds: &[Smoke], tick: u32, from: Point, to: Point)
 }
 
 pub fn visible(frame: &Frame, from: Point, to: Point) -> bool {
-    let map = frame.map();
+    let map = frame.terrain();
     map.potentially_visible(from, to) && !obscured(frame, from, to) && map.clear(from, to)
 }
 
@@ -177,6 +193,7 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> bool
             actor.weapon = Weapon::Pistol;
         }
     }
+    actor.motion.scoped = !busy && cmd.scoped && actor.weapon == Weapon::Sniper;
     motion::advance(frame, actor, cmd, nearby, busy)
 }
 
@@ -188,7 +205,7 @@ fn trigger(frame: &Frame, actor: &mut Actor, cmd: Command) -> bool {
     if *ammo == 0 {
         return false;
     }
-    if actor.weapon == Weapon::Mine && actor.pos.z > frame.map().support(actor.pos) {
+    if actor.weapon == Weapon::Mine && actor.pos.z > frame.terrain().support(actor.pos) {
         return false;
     }
     if actor.weapon == Weapon::Detonator {
@@ -217,6 +234,7 @@ impl Combat {
         for (actor, cmd) in frame.players.iter_mut().zip(commands) {
             if actor.alive() {
                 equip(actor, cmd.weapon);
+                actor.motion.scoped = cmd.scoped && actor.weapon == Weapon::Sniper;
                 motion::face(actor, cmd.aim);
             }
         }
@@ -227,7 +245,9 @@ impl Combat {
             return;
         }
         prepare(frame, actor, cmd, (1 << frame.players.len()) - 1);
-        trigger(frame, actor, cmd);
+        if trigger(frame, actor, cmd) {
+            accuracy::fired(frame.tick, actor);
+        }
     }
 
     fn record(&mut self, frame: &Frame) {
@@ -271,7 +291,7 @@ impl Combat {
                 frame.events.push(Event::Dash { player: player.id });
             }
             if let Some(step) = self.strides[i].advance(
-                frame.map(),
+                frame.terrain(),
                 frame.tick,
                 start,
                 fraction,
@@ -296,6 +316,7 @@ impl Combat {
             frame.players[i] = player;
             if fired {
                 self.shoot(frame, i, cmd.rewind);
+                accuracy::fired(frame.tick, &mut frame.players[i]);
             }
         }
         self.advance_ordnance(frame);

@@ -1,0 +1,117 @@
+use super::{
+    aim_at, dot, fire_interval, motion::RUN_SPEED, Actor, Frame, Point, Weapon, HZ, SUBPIXEL,
+};
+
+const BURST_RECOVERY: u32 = HZ / 3;
+const PISTOL: &[i32] = &[0, -6, -12, -9, 6];
+const MACHINE_GUN: &[i32] = &[
+    0, 7, 17, 31, 49, 64, 57, 35, 10, -16, -41, -62, -74, -61, -32, -12,
+];
+pub const SLOPE_UNIT: i32 = 1000;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Accuracy {
+    pub recoil: i32,
+    pub spread: i32,
+}
+
+fn burst(tick: u32, actor: &Actor) -> u8 {
+    let motion = actor.motion;
+    if motion.last_weapon != actor.weapon || motion.recoil == 0 {
+        return 0;
+    }
+    let cycle = fire_interval(actor.weapon);
+    let elapsed = tick
+        .saturating_sub(motion.fired)
+        .saturating_sub(cycle + cycle / 10);
+    let remaining = BURST_RECOVERY.saturating_sub(elapsed);
+    (remaining * u32::from(motion.recoil) / BURST_RECOVERY) as u8
+}
+
+pub(super) fn fired(tick: u32, actor: &mut Actor) {
+    match actor.weapon {
+        Weapon::MachineGun | Weapon::Pistol => {
+            actor.motion.recoil = burst(tick, actor).saturating_add(1);
+            actor.motion.last_weapon = actor.weapon;
+            actor.motion.fired = tick;
+        }
+        _ => actor.motion.recoil = 0,
+    }
+}
+
+pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
+    let count = usize::from(burst(frame.tick, actor));
+    let (pattern, standing, running, air) = match actor.weapon {
+        Weapon::Pistol => (PISTOL, 0, 47, 110),
+        Weapon::MachineGun => (MACHINE_GUN, 0, 62, 130),
+        Weapon::Shotgun => (&[][..], 0, 32, 90),
+
+        Weapon::Sniper if actor.motion.scoped => (&[][..], 0, 68, 160),
+        Weapon::Sniper => (&[][..], 8, 84, 180),
+        _ => return Accuracy::default(),
+    };
+    let recoil = pattern
+        .get(count)
+        .or(pattern.last())
+        .copied()
+        .unwrap_or_default();
+    let v = actor.velocity;
+    let speed = (i64::from(v.x).pow(2) + i64::from(v.y).pow(2)).isqrt() as i32;
+    let run = RUN_SPEED * SUBPIXEL;
+    let moving = (100 * speed / run - 34).clamp(0, 61);
+    let mut spread = standing + moving * running / 61 + count.min(10) as i32 * 2;
+    if actor.motion.airborne {
+        let vertical = v.z.unsigned_abs().min(5 * SUBPIXEL as u32);
+        let rise = (vertical * 10000 / (5 * SUBPIXEL as u32)).isqrt() as i32;
+        spread += air * (25 + (rise - 25).max(0)) / 100;
+    } else {
+        let landing = actor.motion.landing.saturating_sub(frame.tick);
+        spread += landing.min(HZ / 4) as i32 * 5;
+    }
+    if frame.tick < actor.dash_until {
+        spread += air;
+    }
+    Accuracy { recoil, spread }
+}
+
+fn offset(actor: &Actor, target: Point, lateral: i32, vertical: i32) -> Point {
+    let dir = target - aim_at(actor);
+    let distance = dot(dir, dir).isqrt() as i32;
+    let tilt = |n: i32| (n + n.signum() * (SLOPE_UNIT / 2)) / SLOPE_UNIT;
+    target
+        + Point::new(
+            tilt(-dir.y * lateral),
+            tilt(dir.x * lateral),
+            tilt(distance * vertical),
+        )
+}
+
+pub fn compensate(frame: &Frame, actor: &Actor, target: Point) -> Point {
+    offset(actor, target, -accuracy(frame, actor).recoil, 0)
+}
+
+fn sample(frame: &Frame, actor: &Actor, spread: i32) -> (i32, i32) {
+    if spread == 0 {
+        return (0, 0);
+    }
+    let mut seed = frame.seed ^ (u64::from(frame.tick) << 8) ^ u64::from(actor.id);
+    loop {
+        seed = seed.wrapping_add(0x9e3779b97f4a7c15);
+        let mut bits = seed;
+        bits = (bits ^ (bits >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        bits = (bits ^ (bits >> 27)).wrapping_mul(0x94d049bb133111eb);
+        bits ^= bits >> 31;
+        let x = i32::from(bits as i16);
+        let y = i32::from((bits >> 16) as i16);
+        let unit = i32::from(i16::MAX);
+        if x * x <= unit * unit - y * y {
+            return (x * spread / unit, y * spread / unit);
+        }
+    }
+}
+
+pub(super) fn destination(frame: &Frame, actor: &Actor) -> Point {
+    let cone = accuracy(frame, actor);
+    let (x, y) = sample(frame, actor, cone.spread);
+    offset(actor, actor.aim, cone.recoil + x, y)
+}

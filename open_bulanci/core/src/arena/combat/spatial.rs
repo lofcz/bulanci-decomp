@@ -2,6 +2,7 @@ use super::ordnance::GRENADE_RADIUS;
 use super::{
     through_smoke, view_range, Actor, Frame, Map, Point, Smoke, HEIGHT, LIGHT_RADIUS, RADIUS,
 };
+use crate::arena::destruction::{State, Terrain};
 use std::ops::BitOrAssign;
 
 const VOXEL: i32 = 128;
@@ -177,6 +178,7 @@ pub(super) struct Positions {
     pub actors: Partition<u128>,
     poses: Vec<Pose>,
     smokes: Vec<Smoke>,
+    destruction: State,
 }
 
 impl Positions {
@@ -211,6 +213,7 @@ impl Positions {
 
     pub fn record_view(&mut self, frame: &Frame) {
         self.smokes.clone_from(&frame.smokes);
+        self.destruction.clone_from(&frame.destruction);
         for (pose, player) in self.poses.iter_mut().zip(&frame.players) {
             if player.alive() && player.flash_until <= frame.tick {
                 pose.range = view_range(player.weapon);
@@ -228,6 +231,7 @@ impl Positions {
         let height = Point::new(0, 0, HEIGHT / 2);
         let eye = viewer.feet + height;
         let center = target + height;
+        let map = Terrain::new(map, &self.destruction);
         !through_smoke(map, &self.smokes, self.tick, eye, center) && map.clear(eye, center)
     }
 }
