@@ -166,3 +166,27 @@ fn rays_stay_in_the_world_and_can_leave_a_surface() {
         );
     }
 }
+
+#[test]
+fn lights_and_decorations_are_exposed_to_the_room() {
+    for id in 0..MAP_COUNT {
+        let map = Map::get(id);
+        for prop in &map.props {
+            assert!(map.clear(prop.pos, prop.pos), "{} {prop:?}", map.name);
+        }
+        for light in &map.lights {
+            let mut bottom = light.pos;
+            bottom.z -= super::super::combat::LIGHT_RADIUS;
+            assert!(map.clear(bottom, light.pos), "{} {light:?}", map.name);
+        }
+    }
+}
+
+#[test]
+fn approaching_a_wall_from_either_side_leaves_the_same_clearance() {
+    let map = Map::get(0);
+    let west = map.walk(Point::new(442, 688, 0), 60, 0);
+    let east = map.walk(Point::new(539, 688, 0), -60, 0);
+    assert_eq!(west.x, 480 - RADIUS);
+    assert_eq!(east.x, 512 + RADIUS);
+}

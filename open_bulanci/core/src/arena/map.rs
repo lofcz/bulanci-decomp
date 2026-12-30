@@ -95,9 +95,10 @@ impl Solid {
     }
 
     fn overlaps(&self, pos: Point, radius: i32) -> bool {
-        pos.x + radius >= self.min.x
+        let far = (radius - 1).max(0);
+        pos.x + far >= self.min.x
             && pos.x - radius < self.max.x
-            && pos.y + radius >= self.min.y
+            && pos.y + far >= self.min.y
             && pos.y - radius < self.max.y
     }
 }
@@ -193,7 +194,7 @@ impl Map {
     }
 
     pub fn support(&self, pos: Point) -> i32 {
-        self.ground_at(pos, RADIUS - 1)
+        self.ground_at(pos, RADIUS)
     }
 
     fn ground_at(&self, pos: Point, radius: i32) -> i32 {
@@ -217,7 +218,7 @@ impl Map {
             && pos.z >= 0
             && !self.nearby(pos).any(|solid| {
                 solid.min.z < pos.z + HEIGHT
-                    && solid.overlaps(pos, RADIUS - 1)
+                    && solid.overlaps(pos, RADIUS)
                     && solid.top(pos.x, pos.y) > pos.z
             })
     }

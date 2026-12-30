@@ -70,6 +70,6 @@ def fair():
     market.wall(65, 41, 1, 9, "Stone")
     market.wall(45, 51, 9, 1, "Stone")
     for x, y in ((6, 25), (65, 30), (11, 7), (35, 27), (42, 40), (54, 24),
-                 (26, 31), (24, 13), (35, 46), (36, 19)):
+                 (26, 31), (24, 13), (35, 46), (33, 19)):
         market.light(x, y, 69, 211, apricot)
     return market

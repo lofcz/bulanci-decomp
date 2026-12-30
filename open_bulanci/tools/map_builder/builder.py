@@ -127,6 +127,10 @@ class Arena:
         for index, (low, high, _, _) in enumerate(self.solids):
             for x in range(low[0] // UNIT, high[0] // UNIT):
                 for y in range(low[1] // UNIT, high[1] // UNIT):
+                    for other in columns[x, y]:
+                        base, top, _, _ = self.solids[other]
+                        if low[2] < top[2] and high[2] > base[2]:
+                            raise ValueError(f"{self.name}: solids {index} and {other} overlap at {x},{y}")
                     columns[x, y].append(index)
         floors = {}
         for y in range(self.height):
