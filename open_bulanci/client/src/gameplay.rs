@@ -606,6 +606,7 @@ impl ClientApp {
                     level,
                     level.now_ms as u32,
                     session.locals(),
+                    &session.hud,
                 );
             }
         }

@@ -130,6 +130,7 @@ enum Timeline {
 }
 
 pub struct Session {
+    pub(super) hud: crate::arena::Hud,
     timeline: Timeline,
     pub recording: Option<Replay>,
     controls: Controls,
@@ -198,6 +199,7 @@ impl Session {
         first_tick: u64,
     ) -> Self {
         Self {
+            hud: crate::arena::Hud::default(),
             timeline,
             recording,
             controls,
