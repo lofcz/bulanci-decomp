@@ -582,3 +582,81 @@ fn packed_backdrops_and_cutouts_survive_a_round_trip_through_the_editor() -> any
     assert!(tested > 0);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn overhead_foliage_reveals_the_whole_duel_as_the_spectator_turns() -> anyhow::Result<()> {
+    use crate::competition::studio::Cast;
+    use bulanci_core::arena::{Actor, Phase};
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let cast = Cast::load()?;
+    let map = (0..Map::count())
+        .map(Map::get)
+        .find(|m| m.slug == "retail_malaria")
+        .unwrap();
+    let feet = map.spawns[0][0];
+    let other = feet + Point::new(192, 0, 0);
+    let mut frame = Frame {
+        map: map.id,
+        mode: Mode::Tdm,
+        phase: Phase::Live,
+        tick: 521,
+        ..Default::default()
+    };
+    for (i, (pos, aim)) in [(feet, other), (other, feet)].into_iter().enumerate() {
+        let mut actor = Actor {
+            id: i as u8,
+            team: i as u8,
+            connected: true,
+            ..Default::default()
+        };
+        actor.spawn(pos, 0);
+        actor.aim = aim;
+        frame.players.push(actor);
+    }
+    let mut corridor = 0;
+    for degrees in [0_f32, 90., 180., 270.] {
+        let camera = Camera {
+            center: vector(feet + Point::new(96, 0, 16)),
+            zoom: 1.35,
+            yaw: degrees.to_radians(),
+            ..Default::default()
+        };
+        let mut scene = Scene::new(camera, &frame);
+        scene.clearings.clear();
+        let hidden = draw(scene, &mut canvas, &mut renderer)?;
+        let clear = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        let mut duel = Scene::new(camera, &frame);
+        cast.scene(&mut duel, camera, &frame, None);
+        let fight = draw(duel, &mut canvas, &mut renderer)?;
+        let changed = |a: &image::RgbaImage, b: &image::RgbaImage, xy: [f32; 2], span: u32| {
+            let [x, y] = xy.map(|p| p.round() as u32);
+            (y - span..y + span)
+                .flat_map(|j| (x - span..x + span).map(move |i| (i, j)))
+                .filter(|&(i, j)| {
+                    let p = a.get_pixel(i, j);
+                    let q = b.get_pixel(i, j);
+                    p.0.iter().zip(q.0).any(|(&s, t)| s.abs_diff(t) > 14)
+                })
+                .count()
+        };
+        for actor in &frame.players {
+            let xy = camera.project(actor.pos + Point::new(0, 0, 16));
+            assert!(
+                changed(&clear, &fight, xy, 28) > 450,
+                "hidden actor {} at {degrees} degrees",
+                actor.id
+            );
+        }
+        corridor += changed(&hidden, &clear, [400., 300.], 65);
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            fight.save(std::path::PathBuf::from(dir).join(format!("duel_{degrees}.png")))?;
+        }
+    }
+    assert!(
+        corridor > 1800,
+        "only {corridor} pixels cleared between the two combatants"
+    );
+    Ok(())
+}

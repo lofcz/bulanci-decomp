@@ -114,6 +114,7 @@ fn floor_gradient(map: Terrain<'_>, foot: Point) -> [f32; 2] {
 
 struct Pipelines {
     terrain: gpu::RenderPipeline,
+    canopy: gpu::RenderPipeline,
     ground: gpu::RenderPipeline,
     shadow: gpu::RenderPipeline,
     sky: gpu::RenderPipeline,
@@ -201,6 +202,14 @@ impl Pipelines {
                 None,
                 depth(true),
             ),
+            canopy: build(
+                "mesh",
+                "canopy",
+                &[Some(Vertex::format()), Some(Instance::format())],
+                COLOR,
+                Some(gpu::BlendState::ALPHA_BLENDING),
+                depth(false),
+            ),
             ground: build(
                 "mesh",
                 "ground",
@@ -286,6 +295,7 @@ struct Level {
     models: Vec<Batch>,
     instances: gpu::Buffer,
     surface: gpu::BindGroup,
+    canopy: gpu::BindGroup,
     floor: gpu::BindGroup,
     actors: gpu::BindGroup,
     marks: gpu::BindGroup,
@@ -354,6 +364,12 @@ impl Level {
             surface: bind(
                 device,
                 &pipelines.terrain,
+                uniforms,
+                &masks(artwork.cutouts()),
+            ),
+            canopy: bind(
+                device,
+                &pipelines.canopy,
                 uniforms,
                 &masks(artwork.cutouts()),
             ),
@@ -520,6 +536,7 @@ pub(crate) struct Renderer {
     sky: gpu::BindGroup,
     level: Option<Level>,
     materials: [gpu::BindGroup; 2],
+    leaves: gpu::BindGroup,
     sheets: Sheets,
     sprites: Vec<Billboard>,
     batches: Vec<(Key, Range<u32>)>,
@@ -533,6 +550,14 @@ impl Renderer {
         let pipelines = Pipelines::new(device);
         let materials =
             textures::materials(device, queue, [&pipelines.terrain, &pipelines.ground])?;
+        let leaves = device.create_bind_group(&gpu::BindGroupDescriptor {
+            label: Some("Overhead foliage"),
+            layout: &pipelines.canopy.get_bind_group_layout(1),
+            entries: &[gpu::BindGroupEntry {
+                binding: 2,
+                resource: gpu::BindingResource::Sampler(&textures::sampler(device)),
+            }],
+        });
         let sheets = Sheets::new(device, queue, &pipelines.sprites);
         let depth = device
             .create_texture(&descriptor(
@@ -571,6 +596,7 @@ impl Renderer {
         let sky = bind(device, &pipelines.sky, &uniforms, &[]);
         Ok(Self {
             materials,
+            leaves,
             pipelines,
             depth,
             depth_reader,
@@ -806,6 +832,14 @@ impl Renderer {
         pass.set_pipeline(&self.pipelines.sky);
         pass.set_bind_group(0, &self.sky, &[]);
         pass.draw(0..3, 0..1);
+        if level.uniforms.show_canopy() {
+            pass.set_pipeline(&self.pipelines.canopy);
+            pass.set_bind_group(0, &level.canopy, &[]);
+            pass.set_bind_group(1, &self.leaves, &[]);
+            Chunk::visible(&level.chunks, camera, &level.scenery, |range| {
+                pass.draw_indexed(range, 0, 0..1)
+            });
+        }
     }
 
     pub fn draw(

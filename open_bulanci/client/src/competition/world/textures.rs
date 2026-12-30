@@ -75,6 +75,18 @@ fn tiles(device: &gpu::Device, queue: &gpu::Queue, data: &[u8]) -> Result<gpu::T
     Ok(image(device, queue, &desc, &pixels))
 }
 
+pub(super) fn sampler(device: &gpu::Device) -> gpu::Sampler {
+    device.create_sampler(&gpu::SamplerDescriptor {
+        label: Some("Woven surfaces"),
+        address_mode_u: gpu::AddressMode::Repeat,
+        address_mode_v: gpu::AddressMode::Repeat,
+        mag_filter: gpu::FilterMode::Linear,
+        min_filter: gpu::FilterMode::Linear,
+        mipmap_filter: gpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    })
+}
+
 pub(super) fn materials(
     device: &gpu::Device,
     queue: &gpu::Queue,
@@ -90,15 +102,7 @@ pub(super) fn materials(
         queue,
         include_bytes!("../../../../assets/studio/materials_normals.png"),
     )?;
-    let sampler = device.create_sampler(&gpu::SamplerDescriptor {
-        label: Some("Woven surfaces"),
-        address_mode_u: gpu::AddressMode::Repeat,
-        address_mode_v: gpu::AddressMode::Repeat,
-        mag_filter: gpu::FilterMode::Linear,
-        min_filter: gpu::FilterMode::Linear,
-        mipmap_filter: gpu::MipmapFilterMode::Linear,
-        ..Default::default()
-    });
+    let sampler = sampler(device);
     Ok(pipelines.map(|pipeline| {
         device.create_bind_group(&gpu::BindGroupDescriptor {
             label: Some("Arena surface materials"),

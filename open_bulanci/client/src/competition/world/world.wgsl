@@ -21,6 +21,8 @@ struct Scene {
     motion: vec4f,
     lights: array<Light, 96>,
     tiles: array<vec4u, 160>,
+    coverage:array<vec4u,160>,
+    clearings:array<vec4f,100>,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -337,7 +339,7 @@ fn foliage(p:vec3f, weight:f32) -> vec3f {
 fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
         @location(3) color:vec4f,@location(4) kind:u32,item:Placement) -> Surface {
     var pos=transform(p,item);
-    if kind==wind_cutout {pos=foliage(pos,color.a);}
+    if (kind & 255u)==wind_cutout {pos=foliage(pos,color.a);}
     let normal=normalize(rotate(n/item.size,item.angle));
     let paint=select(color.rgb*item.tint.rgb,color.rgb,color.a>0.);
     let slot=u32(round(item.tint.a*255.));
@@ -354,6 +356,7 @@ const woodland = 22u;
 const window = 23u;
 const lantern = 24u;
 const painted_ground = 128u;
+const foreground_flag = 256u;
 const cutout = 129u;
 const wind_cutout = 130u;
 const heat_cutout = 131u;
@@ -484,7 +487,7 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     let pigment=tint*relief_shade/mix(vec3f(1.),incident,0.84);
     let exposure=0.14+0.86*sunshine(v.pos+1.25*n);
     var rgb=illuminate(v.pos,n,v.pixel.xy,pigment,0.095,exposure);
-    if v.kind==wind_cutout {
+    if (v.kind & 255u)==wind_cutout {
         let flicker=sin(dot(v.pos,vec3f(0.054,0.032,0.067))-scene.motion.x*7.);
         rgb*=1.+v.tint.a*0.058*flicker;
     } else if v.kind==heat_cutout {
@@ -525,12 +528,55 @@ fn shaded(p:vec3f, rgb:vec3f) -> vec4f {
     return vec4f(danger(p.xy,rgb*(1.-contact*0.49)),1.);
 }
 
+fn foreground(v:Surface)->bool {
+    return scene.motion.w>0. && v.kind>=foreground_flag && v.pos.z>33.;
+}
+
+fn opacity(v:Surface)->f32 {
+    let slot=vec2u(v.pixel.xy/vec2f(80.,75.));
+    let tile=(slot.x+slot.y*10u)*2u;
+    let interest=mix(midpoint,project(scene.focus.xyz),select(0.,0.22,scene.focus.w>0.));
+    let field=(v.pixel.xy-interest)/vec2f(425.,302.);
+    let gust=noise(v.pos.xy/107.);
+    let d=length(field)+0.085*(gust-0.5);
+    let rim=smoothstep(0.42,1.22,d);
+    let low=smoothstep(38.,126.,v.pos.z);
+    let tint=0.075+0.74*rim*rim;
+    var alpha=mix(0.68,tint,low);
+    for (var j=0u;j<8u;j++) {
+        let handle=scene.coverage[tile+j/4u][j%4u];
+        if handle==0u {
+            break;
+        }
+        let opening=scene.clearings[handle-1u];
+        if v.pos.z<opening.z+34. {
+            continue;
+        }
+        let shift=(v.pixel.xy-opening.xy)/opening.w;
+        let edge=length(shift)+0.09*(gust-0.5);
+        alpha=min(alpha,0.015+0.96*smoothstep(0.12,1.,edge));
+    }
+    return alpha;
+}
+
+@fragment
+fn canopy(v:Surface)->@location(0) vec4f {
+    let dx=dpdx(v.uv);
+    let dy=dpdy(v.uv);
+    let px=dpdx(v.pos);
+    let py=dpdy(v.pos);
+    if !foreground(v) {discard;}
+    let c=illustration(v,dx,dy,px,py);
+    return vec4f(c.rgb,opacity(v));
+}
+
 @fragment
 fn surface(v:Surface) -> @location(0) vec4f {
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
     let px = dpdx(v.pos);
     let py = dpdy(v.pos);
+    if foreground(v) {discard;}
     let outside=max(-v.pos.xy,v.pos.xy-scene.bounds.zw);
     let shore=max(outside.x,outside.y);
     if v.kind==canal || v.kind==woodland {

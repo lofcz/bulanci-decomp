@@ -38,6 +38,7 @@ impl Uniforms {
             || self.zone != previous.zone
             || self.next_zone != previous.next_zone
             || self.motion != previous.motion
+            || self.clearings != previous.clearings
             || self.lights[..LAMPS] != previous.lights[..LAMPS]
         {
             return None;

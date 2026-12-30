@@ -50,6 +50,8 @@ pub(super) struct Uniforms {
     motion: Vector,
     lights: [Light; LAMPS + FLASHES],
     tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
+    coverage: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
+    clearings: [Vector; bulanci_core::arena::MAX_PLAYERS],
 }
 
 fn extend([x, y, z]: Vec3, w: f32) -> Vector {
@@ -184,6 +186,34 @@ impl Uniforms {
         frame
     }
 
+    pub(super) fn show_canopy(&self) -> bool {
+        self.motion[3] > 0.
+    }
+
+    fn clearings(&mut self, scene: &Scene) {
+        if self.motion[3] == 0. && scene.clearings.is_empty() {
+            return;
+        }
+        self.motion[3] = 0.;
+        self.coverage.fill([0; LIGHTS_PER_TILE]);
+        self.clearings.fill([0.; 4]);
+        let mut tiles = Tiles::default();
+        for (index, &feet) in scene
+            .clearings
+            .iter()
+            .take(self.clearings.len())
+            .enumerate()
+        {
+            let at = feet + Point::new(0, 0, 14);
+            let xy = scene.camera.project(at);
+            let r = (scene.camera.zoom * 118.).max(66.);
+            if tiles.rank(&mut self.coverage, xy, r, 1., index) {
+                self.clearings[index] = [xy[0], xy[1], feet.z as f32, r];
+                self.motion[3] = 1.;
+            }
+        }
+    }
+
     pub fn update(&mut self, scene: &Scene, map: &Map) -> usize {
         let cam = scene.camera;
         let [right, down, eye] = cam.axes();
@@ -195,6 +225,7 @@ impl Uniforms {
             const PERIOD: u32 = 16 * HZ;
             self.motion[0] = std::f32::consts::TAU * (scene.tick % PERIOD) as f32 / PERIOD as f32;
         }
+        self.clearings(scene);
         self.focus = scene.cutaway();
         self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);
@@ -258,11 +289,26 @@ impl Tiles {
         light: Light,
         index: usize,
     ) -> bool {
+        let [x, y, z, radius] = light.origin;
+        self.rank(
+            slots,
+            camera.project_f32([x, y, z]),
+            radius * camera.zoom,
+            light.color[3],
+            index,
+        )
+    }
+
+    fn rank(
+        &mut self,
+        slots: &mut [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
+        [u, v]: [f32; 2],
+        r: f32,
+        strength: f32,
+        index: usize,
+    ) -> bool {
         const W: f32 = WIDTH as f32 / COLUMNS as f32;
         const H: f32 = HEIGHT as f32 / ROWS as f32;
-        let [x, y, z, radius] = light.origin;
-        let [u, v] = camera.project_f32([x, y, z]);
-        let r = radius * camera.zoom;
         let left = ((u - r) / W).floor() as usize;
         let right = (((u + r) / W).ceil() as usize).min(COLUMNS);
         let top = ((v - r) / H).floor() as usize;
@@ -277,7 +323,7 @@ impl Tiles {
                 if dx * dx + dy * dy >= r * r {
                     continue;
                 }
-                let weight = light.color[3] * r * r / (x * x + y * y + r * r);
+                let weight = strength * r * r / (x * x + y * y + r * r);
                 let i = col + row * COLUMNS;
                 let weights = &mut self.weights[i];
                 let lane = &mut slots[i];
