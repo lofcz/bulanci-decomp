@@ -57,4 +57,4 @@ rustup target add wasm32-unknown-unknown
 python3 web/build_wasm.py
 ```
 
-The builder uses Python 3.12 or later and caches its pinned WASI SDK and wasm-bindgen tools under `../build/rust/wasm`. The output is in `../build/rust/wasm/site`. The CI smoke test loads the emitted JavaScript and WebAssembly together in Node and reads the initial replay buffer through Rust. Interactive rendering and audio still require a browser with WebGPU.
+The builder uses Python 3.12 or later and caches its pinned WASI SDK and wasm-bindgen tools under `../build/rust/wasm`. The output is in `../build/rust/wasm/site`. The CI smoke test loads the emitted JavaScript and WebAssembly together in Node and reads the initial replay buffer through Rust. The browser client uses WebGPU when the browser exposes a working adapter and falls back to WebGL 2 otherwise. The same wgpu sprite pipelines render both paths. Audio uses the Web Audio API.

@@ -167,10 +167,6 @@ async function play(event) {
         el('exe').focus()
         return
     }
-    if (!navigator.gpu) {
-        report('WebGPU is unavailable. Use a WebGPU browser on localhost or HTTPS.')
-        return
-    }
     el('launch').disabled = true
     el('status').textContent = 'Loading game…'
     try {

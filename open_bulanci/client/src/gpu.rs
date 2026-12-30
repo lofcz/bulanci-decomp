@@ -349,7 +349,7 @@ impl Renderer {
             }
             None => gpu::InstanceDescriptor::new_without_display_handle_from_env(),
         };
-        let instance = gpu::Instance::new(descriptor);
+        let instance = gpu::util::new_instance_with_webgpu_detection(descriptor).await;
         let surface = window
             .as_ref()
             .map(|w| instance.create_surface(w.clone()))
@@ -363,11 +363,15 @@ impl Renderer {
             .context("no compatible graphics adapter")?;
         let info = adapter.get_info();
         eprintln!("Graphics {:?} {}", info.backend, info.name);
+        let limits = if info.backend == gpu::Backend::Gl {
+            gpu::Limits::downlevel_webgl2_defaults()
+        } else {
+            gpu::Limits::downlevel_defaults()
+        };
         let (device, queue) = adapter
             .request_device(&gpu::DeviceDescriptor {
                 label: Some("OpenBulanci"),
-                required_limits: gpu::Limits::downlevel_defaults()
-                    .using_resolution(adapter.limits()),
+                required_limits: limits.using_resolution(adapter.limits()),
                 memory_hints: gpu::MemoryHints::MemoryUsage,
                 ..Default::default()
             })
