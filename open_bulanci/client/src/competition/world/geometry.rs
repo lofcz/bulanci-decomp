@@ -1,9 +1,10 @@
 use super::{delta, dot, unit, vector, Camera, Vec3, HEIGHT, WIDTH};
-use bulanci_core::arena::map::{Map, Material, Ramp, Solid};
+use bulanci_core::arena::map::{Map, Material, Ramp, Solid, Theme};
 use bytemuck::{Pod, Zeroable};
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+mod castle;
 mod fittings;
 mod lantern;
 mod models;
@@ -104,7 +105,11 @@ impl Geometry {
             m.block(
                 [0., 0., -48.],
                 [map.width as f32, map.height as f32, 0.],
-                Paint::tile(map.ground),
+                if map.theme == Theme::Castle {
+                    castle::QUILT
+                } else {
+                    Paint::tile(map.ground)
+                },
                 1.,
             );
         });
@@ -115,6 +120,10 @@ impl Geometry {
                     (solid.min.y + solid.max.y) / 2 / CELL,
                 ),
                 |m| {
+                    if map.theme == Theme::Castle {
+                        m.fortification(solid);
+                        return;
+                    }
                     if !Builder::tree_footing(map, solid) && !m.crate_stack(solid) {
                         m.solid(solid, map.ground);
                     }

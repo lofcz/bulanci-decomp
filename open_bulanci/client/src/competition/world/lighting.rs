@@ -134,6 +134,13 @@ impl Uniforms {
             map.height as f32,
         ];
         let direction = match map.theme {
+            Theme::Castle => {
+                frame.ambient = [0.35, 0.35, 0.59, 1.];
+                frame.daylight = [0.66, 0.57, 0.69, 1.];
+                frame.sky = [0.13, 0.125, 0.32, 1.];
+                frame.haze = [0.68, 0.43, 0.76, 1.];
+                [-0.74, -0.55, 1.]
+            }
             Theme::Mill => {
                 frame.ambient = [0.37, 0.40, 0.53, 1.];
                 frame.daylight = [0.37, 0.42, 0.51, 1.];
@@ -186,6 +193,7 @@ impl Uniforms {
                     Theme::Mill => 1.04,
                     Theme::Grove => 0.60,
                     Theme::Fair => 0.92,
+                    Theme::Castle => 1.15,
                 }
             } else {
                 0.

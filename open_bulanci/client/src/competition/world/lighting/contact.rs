@@ -29,6 +29,8 @@ impl Contacts {
         for prop in scenery.props() {
             let footprint = match prop.kind {
                 PropKind::Pillow => prop.size * 3 / 10,
+                PropKind::Tower => prop.size / 3,
+                PropKind::Crown => prop.size / 7,
                 PropKind::Mushroom | PropKind::Pine => continue,
                 PropKind::Spool => prop.size / 4,
                 PropKind::Banner => 3,

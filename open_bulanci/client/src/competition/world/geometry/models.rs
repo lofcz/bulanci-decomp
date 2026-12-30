@@ -77,6 +77,11 @@ macro_rules! models {
 }
 
 models!(
+    TOWER => "tower",
+    CROWN => "crown",
+    PORTAL => "portal",
+    PARAPET => "parapet",
+    WINDOW => "window",
     PINE => "pine",
     MUSHROOM => "mushroom",
     BELL_CAP => "mushroom_bell",
@@ -252,6 +257,18 @@ impl Builder {
         let size = prop.size as f32;
         let height = size + prop.pos.z as f32;
         let model = match prop.kind {
+            PropKind::Tower => {
+                return TOWER.place(
+                    self,
+                    vector(prop.pos),
+                    [size; 3],
+                    0.,
+                    [[255, 247, 255], [226, 193, 252], [160, 237, 251]][seed % 3],
+                )
+            }
+            PropKind::Crown => {
+                return CROWN.place(self, vector(prop.pos), [size; 3], 0., [119, 62, 203])
+            }
             PropKind::Mushroom => return self.mushroom(root, size, height, Variation(seed as u32)),
             PropKind::Pine => return self.pine(root, size, height, Variation(seed as u32)),
             PropKind::Pillow => &PILLOW,
@@ -368,6 +385,11 @@ mod tests {
             &BRICK,
             &STONE,
             &FLOWERS,
+            &CROWN,
+            &TOWER,
+            &PORTAL,
+            &PARAPET,
+            &WINDOW,
         ] {
             let mut mesh = Builder::default();
             model.place(
@@ -391,7 +413,7 @@ mod tests {
             for v in &geometry.vertices {
                 assert!(v.pos.into_iter().chain(v.uv).all(f32::is_finite));
                 assert!((dot(v.normal, v.normal) - 1.).abs() < 1e-3);
-                assert!(v.surface < PAVING);
+                assert!(v.surface < PAVING || matches!(v.surface, 20 | 23));
                 assert!(matches!(v.tint[3], 0 | 255));
             }
             for cell in &geometry.models[0].chunks {

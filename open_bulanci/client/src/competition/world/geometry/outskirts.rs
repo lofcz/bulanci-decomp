@@ -82,6 +82,11 @@ impl Builder {
         ];
         for edge in borders {
             let surface = match map.theme {
+                Theme::Castle => Paint {
+                    surface: CANAL,
+                    color: [46, 59, 135],
+                    period: 1.,
+                },
                 Theme::Mill => Paint {
                     surface: CANAL,
                     color: [55, 81, 123],
@@ -127,6 +132,7 @@ impl Builder {
             Theme::Mill => (Material::Brick, Material::Steel),
             Theme::Grove => (Material::Timber, Material::Timber),
             Theme::Fair => (Material::Stone, Material::Tile),
+            Theme::Castle => (Material::Stone, Material::Steel),
         };
         let count = (edge.length / 116.).round();
         let stride = edge.length / count;
