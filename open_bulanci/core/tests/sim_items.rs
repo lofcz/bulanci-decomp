@@ -169,6 +169,38 @@ fn movement_acquires_a_new_weapon_before_the_same_poll_fire_command() {
 }
 
 #[test]
+fn training_intro_counts_toward_the_first_bonus_only() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 400);
+    sim.start_round(RoundRules::training(), 7240);
+    sim.advance_level_intro(2380);
+    sim.advance_level_intro(5000);
+    assert_eq!(sim.elapsed_ms(), 0);
+    assert_eq!(sim.state.tick, 0);
+    assert_eq!(sim.state.round.remaining_seconds, 150);
+    assert_eq!(sim.state.round.next_pickup_ms, 10000);
+    assert_eq!(sim.state.round.next_bonus_ms, 17620);
+    for bot in 125..=127 {
+        sim.remove_player(bot);
+    }
+    for _ in 0..880 {
+        sim.tick_with_elapsed(&[], 20);
+    }
+    assert!(sim.state.bonuses.is_empty());
+    sim.tick_with_elapsed(&[], 20);
+    assert_eq!(sim.state.bonuses[0].spawned_ms, 17620);
+    for _ in 0..500 {
+        sim.tick_with_elapsed(&[], 20);
+    }
+    assert!(sim.state.bonuses.is_empty());
+    assert_eq!(sim.state.round.next_bonus_ms, 52620);
+    let mut multiplayer = two_players();
+    let before = multiplayer.clone();
+    multiplayer.advance_level_intro(5000);
+    assert_eq!(multiplayer, before);
+}
+
+#[test]
 fn training_resolves_the_minute_weapon_roll_before_the_bonus_roll() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 400);

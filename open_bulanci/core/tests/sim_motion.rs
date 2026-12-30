@@ -198,6 +198,7 @@ fn crowded_training_corridors_keep_the_recorded_spawn_sequence() {
         sim.add_obstacle(left, top, right, bottom);
     }
     sim.insert_players();
+    sim.prepare_level_start(false);
     sim.finish_level_setup();
     let actual = sim
         .state

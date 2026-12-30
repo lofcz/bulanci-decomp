@@ -232,17 +232,37 @@ impl EngineSimulation {
         }
     }
 
-    pub fn finish_level_setup(&mut self) {
+    pub fn prepare_level_start(&mut self, cursor_track_ended: bool) {
         if !self.preparing_level {
             return;
         }
-        self.preparing_level = false;
         let rules = self.state.round.rules;
         if rules.weapon_mode == WeaponMode::BasicWeapons && !rules.training {
             self.state.pickups.retain(|p| p.weapon != Weapon::Shotgun);
             self.spawn_pickup(Weapon::Shotgun);
         }
+        if cursor_track_ended {
+            self.next_cursor_track();
+        }
+        self.next_cursor_track();
+    }
+
+    fn next_cursor_track(&mut self) {
         self.state.round.cursor_track = self.rand_range(0, 2) as u8;
+    }
+
+    pub fn advance_level_intro(&mut self, elapsed_ms: u32) {
+        let round = &mut self.state.round;
+        if self.state.game_started && self.state.tick == 0 && round.rules.training {
+            round.next_bonus_ms = round.next_bonus_ms.saturating_sub(u64::from(elapsed_ms));
+        }
+    }
+
+    pub fn finish_level_setup(&mut self) {
+        if !self.preparing_level {
+            return;
+        }
+        self.preparing_level = false;
         let mut bots: Vec<_> = self
             .state
             .players
