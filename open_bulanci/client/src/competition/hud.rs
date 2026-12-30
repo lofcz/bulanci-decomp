@@ -4,13 +4,16 @@ pub(super) mod radar;
 mod status;
 #[cfg(test)]
 mod tests;
+mod weapons;
 pub(super) mod widgets;
 
-use super::{world::Camera, Font};
+use super::{studio::Cast, world::Camera, Font};
 use crate::gfx::Canvas;
 use crate::input::Input;
 use ballot::Ballot;
-use bulanci_core::arena::{net, rules::ObjectiveEvent, Event, Frame, Mode, Phase, VoteCommand, HZ};
+use bulanci_core::arena::{
+    net, rules::ObjectiveEvent, Event, Frame, Mode, Phase, VoteCommand, Weapon, HZ,
+};
 pub(crate) use callouts::callouts;
 use radar::Radar;
 use std::collections::VecDeque;
@@ -24,6 +27,7 @@ enum Panel {
     Scores,
     Help,
     Vote,
+    Weapons,
 }
 
 const DROP_X: i32 = 576;
@@ -45,6 +49,9 @@ pub(super) struct Hud {
     hurt: Option<u32>,
     capture: bool,
     drop_requested: bool,
+    weapon_requested: Option<Weapon>,
+    picker: weapons::Picker,
+    touch: bool,
 }
 
 impl Hud {
@@ -55,6 +62,9 @@ impl Hud {
             self.hurt = None;
             self.notice = None;
             self.following = target;
+            if self.panel == Panel::Weapons {
+                self.dismiss();
+            }
         }
     }
 
@@ -68,6 +78,10 @@ impl Hud {
             }
         }
         local
+    }
+
+    pub fn chosen_weapon(&self) -> Option<Weapon> {
+        self.weapon_requested
     }
 
     pub fn dropped(&self) -> bool {
@@ -84,6 +98,8 @@ impl Hud {
 
     pub fn dismiss(&mut self) -> bool {
         self.drop_requested = false;
+        self.weapon_requested = None;
+        self.picker = weapons::Picker::default();
         let open = self.panel != Panel::Play;
         self.panel = Panel::Play;
         open
@@ -94,6 +110,9 @@ impl Hud {
     }
 
     pub fn observe(&mut self, frame: &Frame, local: u8) {
+        if self.panel == Panel::Weapons && !self.can_choose(frame, local) {
+            self.dismiss();
+        }
         let now = frame.tick;
         if let Some((seed, map, tick)) = self.seen {
             if seed != frame.seed || map != frame.map || now < tick {
@@ -169,6 +188,7 @@ impl Hud {
     }
 
     fn toggle(&mut self, panel: Panel) {
+        self.picker = weapons::Picker::default();
         self.panel = if self.panel == panel {
             Panel::Play
         } else {
@@ -180,6 +200,11 @@ impl Hud {
     pub fn update(&mut self, frame: &Frame, local: u8, input: &Input) -> VoteCommand {
         use KeyCode::*;
         self.drop_requested = false;
+        self.weapon_requested = None;
+        self.touch = input.touch_active();
+        if self.panel == Panel::Weapons && !self.can_choose(frame, local) {
+            self.dismiss();
+        }
         let click = if input.left_pressed && !input.pointer_cancelled {
             let (x, y) = input.pressed_at.unwrap_or(input.mouse);
             Some((x.floor() as i32, y.floor() as i32))
@@ -187,8 +212,16 @@ impl Hud {
             None
         };
         let key = |key| input.just_pressed(key);
-        self.capture =
-            (self.capture && input.left_down) || (self.panel != Panel::Play && click.is_some());
+        self.capture = (self.capture && input.left_down)
+            || (self.panel != Panel::Play && (input.left_down || click.is_some()));
+        if matches!(self.panel, Panel::Play | Panel::Weapons)
+            && self.can_choose(frame, local)
+            && (key(KeyI) || click.is_some_and(weapons::strip))
+        {
+            self.capture |= click.is_some() || input.left_down;
+            self.toggle(Panel::Weapons);
+            return VoteCommand::None;
+        }
         if click.is_some_and(|(x, y)| {
             (DROP_X..DROP_X + DROP_WIDTH).contains(&x)
                 && (DROP_Y..DROP_Y + DROP_HEIGHT).contains(&y)
@@ -229,7 +262,7 @@ impl Hud {
             if self.panel == Panel::Vote {
                 self.panel = Panel::Play;
             }
-            let choice = if self.panel == Panel::Play {
+            let choice = if matches!(self.panel, Panel::Play | Panel::Weapons) {
                 ballot::choice(click)
             } else {
                 None
@@ -265,13 +298,27 @@ impl Hud {
                     self.panel = Panel::Play;
                 }
             }
+            Panel::Weapons if key(Backspace) => self.panel = Panel::Play,
+            Panel::Weapons => {
+                if let Some(actor) = frame.player(local) {
+                    self.choose(actor, input, click);
+                }
+            }
             Panel::Help if click.is_some() || key(Backspace) => self.panel = Panel::Play,
             _ => {}
         }
         VoteCommand::None
     }
 
-    pub fn draw(&self, canvas: &mut Canvas, font: &Font, frame: &Frame, local: u8, camera: Camera) {
+    pub fn draw(
+        &self,
+        canvas: &mut Canvas,
+        font: &Font,
+        frame: &Frame,
+        local: u8,
+        camera: Camera,
+        cast: &Cast,
+    ) {
         let Some(player) = frame.player(self.pov(frame, local)) else {
             return;
         };
@@ -295,7 +342,14 @@ impl Hud {
         }
         match self.panel {
             Panel::Scores => d.scores(frame, self.page, Some(local), "Tab or tap to close"),
-            Panel::Help => d.player_help(),
+            Panel::Help => d.player_help(self.touch, frame.mode.team_play()),
+            Panel::Weapons => {
+                self.picker
+                    .draw(&mut d, cast, player, frame.tick, self.touch);
+                if let Some(vote) = frame.objectives.vote {
+                    ballot::prompt(&mut d, frame, local, vote);
+                }
+            }
             Panel::Vote => self.ballot.draw(&mut d, frame, local, &self.radar),
             Panel::Play => {
                 if self.drop_button(frame, local) {
@@ -312,6 +366,12 @@ impl Hud {
                 }
             }
         }
-        d.vitals(frame, player, camera);
+        d.vitals(
+            frame,
+            player,
+            camera,
+            self.can_choose(frame, local) && matches!(self.panel, Panel::Play | Panel::Weapons),
+            self.touch,
+        );
     }
 }

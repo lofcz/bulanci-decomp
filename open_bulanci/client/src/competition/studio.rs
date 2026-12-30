@@ -140,6 +140,36 @@ impl Sheet {
         Ok(sheet)
     }
 
+    fn silhouette(&self, row: usize, column: usize) -> Rect {
+        let side = CELL as usize;
+        let x = column * side;
+        let y = row * side;
+        let mut left = x + side;
+        let mut top = y + side;
+        let mut right = x;
+        let mut bottom = y;
+        for v in y..y + side {
+            let start = (v * self.color.width() as usize + x) * 4;
+            for (offset, px) in self.color.0.rgba[start..start + side * 4]
+                .chunks_exact(4)
+                .enumerate()
+            {
+                if px[3] != 0 {
+                    left = left.min(x + offset);
+                    right = right.max(x + offset + 1);
+                    top = top.min(v);
+                    bottom = v + 1;
+                }
+            }
+        }
+        Rect::new(
+            left as f32,
+            top as f32,
+            right.saturating_sub(left) as f32,
+            bottom.saturating_sub(top) as f32,
+        )
+    }
+
     fn emit(&self, scene: &mut Scene, pose: Pose, row: usize, tint: Color) {
         let source = Rect::new(pose.column as f32 * CELL, row as f32 * CELL, CELL, CELL);
         scene.relief(
@@ -206,6 +236,7 @@ pub(super) struct Cast {
     jump: Sheet,
     weapons: Sheet,
     gear: Sheet,
+    icons: [Rect; Weapon::ALL.len()],
     objectives: Sheet,
 }
 
@@ -231,14 +262,49 @@ fn site_boundary(scene: &mut Scene, frame: &Frame, site: Point) {
     }
 }
 
+fn gear_row(weapon: Weapon) -> Option<usize> {
+    match weapon {
+        Weapon::Sniper => Some(0),
+        Weapon::Explosive => Some(1),
+        Weapon::Smoke => Some(2),
+        Weapon::Flash => Some(3),
+        _ => None,
+    }
+}
+
 impl Cast {
+    pub fn weapon_icon(&self, weapon: Weapon) -> (&Texture, Rect) {
+        let sheet = if gear_row(weapon).is_some() {
+            &self.gear
+        } else {
+            &self.weapons
+        };
+        (&sheet.color, self.icons[weapon as usize])
+    }
+
     pub fn load() -> Result<Self> {
+        let weapons = sheet!("weapons", 6);
+        let gear = sheet!("gear", 4);
+        let icons = Weapon::ALL.map(|weapon| {
+            let (sheet, row) =
+                gear_row(weapon).map_or((&weapons, weapon as usize), |row| (&gear, row));
+            let column = usize::from(matches!(
+                weapon,
+                Weapon::Detonator | Weapon::Flash | Weapon::Smoke | Weapon::Explosive
+            ));
+            sheet.silhouette(row, column)
+        });
+        ensure!(
+            icons.iter().all(|rect| rect.width > 0. && rect.height > 0.),
+            "empty weapon sprite"
+        );
         Ok(Self {
             sockets: Sockets::load()?,
             body: sheet!("actors", 8),
             jump: sheet!("jump", 3),
-            weapons: sheet!("weapons", 6),
-            gear: sheet!("gear", 4),
+            weapons,
+            gear,
+            icons,
             objectives: sheet!("objectives", 9),
         })
     }
@@ -319,13 +385,7 @@ impl Cast {
         floor.z = frame.map().support(floor);
         let motion = Motion::select(frame, actor, floor);
         let primary = actor.weapon as usize;
-        let special = match actor.weapon {
-            Weapon::Sniper => Some(0),
-            Weapon::Explosive => Some(1),
-            Weapon::Smoke => Some(2),
-            Weapon::Flash => Some(3),
-            _ => None,
-        };
+        let special = gear_row(actor.weapon);
         let tint = dye(if frame.mode.team_play() {
             usize::from(actor.team)
         } else {

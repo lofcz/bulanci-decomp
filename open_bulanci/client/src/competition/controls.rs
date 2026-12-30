@@ -31,6 +31,18 @@ pub(super) struct Controls {
     touch_pad: bool,
 }
 
+pub(super) fn available(actor: &Actor, weapon: Weapon) -> bool {
+    weapon == Weapon::Pistol || actor.ammo[weapon as usize] > 0
+}
+
+pub(super) fn weapon_key(actor: &Actor, input: &Input) -> Option<Weapon> {
+    WEAPON_KEYS
+        .into_iter()
+        .zip(Weapon::ALL)
+        .rev()
+        .find_map(|(key, w)| (input.just_pressed(key) && available(actor, w)).then_some(w))
+}
+
 fn select(actor: &Actor, cmd: &Command) -> Weapon {
     cmd.weapon.unwrap_or(actor.weapon)
 }
@@ -40,7 +52,7 @@ fn next_weapon(actor: &Actor, cmd: &Command) -> Weapon {
     let all = Weapon::ALL;
     (1..=all.len())
         .map(|i| all[(current + i) % all.len()])
-        .find(|&w| actor.ammo[w as usize] > 0 || w == Weapon::Pistol)
+        .find(|&w| available(actor, w))
         .unwrap_or_default()
 }
 
@@ -178,6 +190,7 @@ impl Controls {
             self.command = Command {
                 vote: self.command.vote,
                 drop_bomb: active && self.command.drop_bomb,
+                weapon: self.command.weapon.filter(|_| active),
                 ..Command::default()
             };
             self.scoped = false;
@@ -225,10 +238,8 @@ impl Controls {
         if pressed(KeyQ) || pressed(KeyC) || touch.cycle {
             cmd.weapon = Some(next_weapon(actor, cmd));
         }
-        for (key, weapon) in WEAPON_KEYS.into_iter().zip(Weapon::ALL) {
-            if pressed(key) && (weapon == Weapon::Pistol || actor.ammo[weapon as usize] > 0) {
-                cmd.weapon = Some(weapon);
-            }
+        if let Some(weapon) = weapon_key(actor, input) {
+            cmd.weapon = Some(weapon);
         }
         if pending_mark {
             return;
@@ -305,6 +316,10 @@ impl Controls {
 
     pub fn magnification(&self) -> f32 {
         self.camera.zoom / self.zoom
+    }
+
+    pub fn equip(&mut self, weapon: Weapon) {
+        self.command.weapon = Some(weapon);
     }
 
     pub fn drop_bomb(&mut self) {

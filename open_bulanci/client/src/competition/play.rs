@@ -359,6 +359,9 @@ impl Feed {
                 }
                 self.controls
                     .sample(frame, player, input, self.hud.modal(), vote);
+                if let Some(weapon) = self.hud.chosen_weapon() {
+                    self.controls.equip(weapon);
+                }
                 if self.hud.dropped() {
                     self.controls.drop_bomb();
                 }
@@ -407,7 +410,7 @@ impl Feed {
                 }
                 crosshair(canvas, &self.controls);
             }
-            self.hud.draw(canvas, font, frame, id, camera);
+            self.hud.draw(canvas, font, frame, id, camera, cast);
             if let Perspective::Following(target) = self.route {
                 if !self.hud.modal() && frame.phase == Phase::Live {
                     watch::ribbon(canvas, font, frame, target);

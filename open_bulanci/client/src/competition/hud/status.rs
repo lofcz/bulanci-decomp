@@ -94,7 +94,14 @@ impl Deck<'_> {
         self.center(400, y, &text, color);
     }
 
-    pub(super) fn vitals(&mut self, frame: &Frame, p: &Actor, camera: Camera) {
+    pub(super) fn vitals(
+        &mut self,
+        frame: &Frame,
+        p: &Actor,
+        camera: Camera,
+        choose: bool,
+        touch: bool,
+    ) {
         let hp = p.hp.clamp(0, MAX_HEALTH);
         let now = frame.tick;
         self.panel(12, 520, 776, 68, INK);
@@ -128,7 +135,17 @@ impl Deck<'_> {
         let charge = DASH_COOLDOWN.saturating_sub(dash) * 84 / DASH_COOLDOWN;
         self.fill(202, 550, charge as i32, 7, if ready { GOLD } else { PALE });
         self.center(244, 571, &status, if ready { GOLD } else { PALE });
-        self.text(314, 538, p.weapon.name(), WHITE);
+        if choose {
+            self.fill(314, 528, 20, 19, LINE);
+            if touch {
+                for side in [-1., 1.] {
+                    self.canvas.line(324., 535., side * 5., 5., 2., AQUA);
+                }
+            } else {
+                self.center(324, 538, "I", AQUA);
+            }
+        }
+        self.text(if choose { 342 } else { 314 }, 538, p.weapon.name(), WHITE);
         let reload = p.weapon == Weapon::Pistol && p.reload_ready > now;
         if reload {
             self.text(453, 538, "Reload", GOLD);
@@ -319,7 +336,11 @@ impl Deck<'_> {
         }
     }
 
-    pub(super) fn player_help(&mut self) {
+    pub(super) fn player_help(&mut self, touch: bool, team_play: bool) {
+        if touch {
+            self.touch_help(team_play);
+            return;
+        }
         self.panel(158, 82, 484, 432, INK);
         self.text(182, 108, "Arena controls", GOLD);
         self.fill(182, 126, 436, 1, LINE);
@@ -335,7 +356,7 @@ impl Deck<'_> {
             ("F   /   X", "Team marker   /   Danger"),
             ("Hold E", "Plant or defuse while still"),
             ("G   or tap Drop bomb", "Drop the bomb for a teammate"),
-            ("Q   or   C", "Cycle weapons"),
+            ("I   /   Q or C", "Weapon panel   /   Cycle weapons"),
             ("1   2   3   4", "Pistol, shotgun, machine gun, rocket"),
             ("5   6   7", "Mine, detonator, sniper rifle"),
             ("8   9   0", "Flash, smoke, HE grenade"),
@@ -352,5 +373,36 @@ impl Deck<'_> {
             self.text(182, y, keys, AQUA);
             self.text(353, y, action, WHITE);
         }
+    }
+}
+
+impl Deck<'_> {
+    fn touch_help(&mut self, team_play: bool) {
+        self.panel(136, 82, 528, 432, INK);
+        self.text(160, 108, "Touch controls", GOLD);
+        self.fill(160, 126, 480, 1, LINE);
+        let mut y = 148;
+        let mut row = |key: &str, action: &str| {
+            self.text(160, y, key, AQUA);
+            self.text(345, y, action, WHITE);
+            y += 24;
+        };
+        row("Left stick", "Move in any direction");
+        row("Inner left stick", "Walk quietly");
+        row("Right stick", "Drag to aim and fire");
+        row("Up arrow   /   V", "Jump");
+        row("Double arrow", "Dash when ready");
+        row("Crosshair   /   + and -", "Toggle scope or zoom");
+        row("Opposing arrows", "Cycle weapons");
+        row("Weapon numbers", "Tap to open the weapon panel");
+        if team_play {
+            row("Pin above left stick", "Tap to mark your position");
+            row("Drag the pin", "Mark a location or warn of an enemy");
+            row("Hand", "Hold still to plant or defuse");
+            row("Drop bomb", "Pass the bomb to a teammate");
+        }
+        row("Vote", "Choose a map or kick a player");
+        row("Scores   /   Menu", "Standings or game menu");
+        row("Tap anywhere", "Close this guide");
     }
 }
