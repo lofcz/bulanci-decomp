@@ -63,7 +63,7 @@ Choose **Konec hry** in the pause menu to end the round for everyone. On the sco
 
 ## Watch and verify a match
 
-The client predicts local input and corrects its simulation when the host confirms each tick. A replay stores the starting state, confirmed input and commands, and a state hash for every tick. Use `--record FILE` to keep a recording. Rematches receive separate filenames. You can play a recording on another platform with a compatible build and the same game data.
+The client predicts local input and corrects its simulation when the host confirms each tick. A replay stores the starting state, confirmed input and commands, and a state hash for every tick. Use `--record FILE` to keep a recording. A dedicated server or browser-room broker can [record the matches it runs](server/README.md#server-recordings) with `--record-dir DIR`. Rematches receive separate filenames. You can play a recording on another platform with a compatible build and the same game data.
 
 Matches longer than four hours continue in numbered files. Each part plays independently from the preceding part’s final state. With `--record steel.obr`, the second file is `steel-2.obr`. In the desktop menu, earlier parts are stored as `last-match-part-1.obr` and so on beside `last-match.obr`. In the browser, download each part from the toolbar before leaving the page or starting another match. Only the final part is kept for the next visit.
 
