@@ -421,7 +421,7 @@ impl Session {
                     for frame in self.controls.frames(tick, input) {
                         endpoint.submit_predicted(peer, frame)?;
                     }
-                    peer.advance()?;
+                    peer.advance_to(tick)?;
                 }
                 Timeline::Playback(player) => {
                     player.advance()?;

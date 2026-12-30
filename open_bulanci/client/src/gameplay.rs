@@ -202,6 +202,14 @@ impl ClientApp {
                         .open(&format!("setup/create/{count}/{count}/lan"));
                 }
             }
+            MenuAction::NetworkPause(paused) => {
+                if let Some(session) = self.game.session.as_mut() {
+                    session.pause(self.game.client.as_mut(), paused)?;
+                }
+                if !paused && !self.direct {
+                    self.save_preferences();
+                }
+            }
             MenuAction::Resume => {
                 if let Some(session) = self.game.session.as_mut() {
                     session.pause(self.game.client.as_mut(), false)?;
@@ -587,6 +595,10 @@ impl ClientApp {
         )?;
         self.update_game_audio();
         let session = self.game.session.as_ref().unwrap();
+        if self.game.client.is_some() && !session.complete() {
+            self.menus
+                .sync_network_pause(session.world().round.paused_slots, session.locals());
+        }
         if session.complete() && !self.game.score_shown {
             self.game.score_shown = true;
             let world = session.world();
@@ -663,10 +675,6 @@ impl ClientApp {
                 self.fonts
                     .draw_text(canvas, &status, 18., 26., 14, Color::WHITE, 0);
             }
-        }
-        if session.world().round.paused && self.game.client.is_some() {
-            self.fonts
-                .draw_text(canvas, "Pauza", 365., 300., 30, Color::WHITE, 0);
         }
         if let Some((now, end, paused, speed)) = session.replay_status() {
             let status = if now == end {
