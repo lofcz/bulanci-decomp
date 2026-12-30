@@ -145,16 +145,30 @@ fn run(app: AndroidApp) -> Result<()> {
         None => Vec::new(),
     };
     let mut options = Options::parse(args)?;
-    let mut file = assets
-        .open(c"bulanci.dat")
-        .context("missing game archive")?;
-    let mut archive = Vec::with_capacity(file.length());
-    file.read_to_end(&mut archive)?;
-    options.archive = archive.into();
+    let root = shared().context("missing Android game directory")?;
+    options.resolve_files(&root);
+    if options.print_report()? {
+        return Ok(());
+    }
+    options.archive = if let Some(path) = &options.data {
+        let file = crate::arena::RetailAssets::game_file(path);
+        bulanci_core::eap::read_pack(&file)?
+    } else {
+        let mut file = assets
+            .open(c"bulanci.dat")
+            .context("missing game archive")?;
+        let mut archive = Vec::with_capacity(file.length());
+        file.read_to_end(&mut archive)?;
+        archive.into()
+    };
     if options.maps.is_none() {
-        options.maps = shared()
-            .map(|dir| dir.join("Maps"))
-            .filter(|maps| std::fs::create_dir_all(maps).is_ok());
+        let maps = root.join("Maps");
+        if std::fs::create_dir_all(&maps).is_ok() {
+            options.maps = Some(maps);
+        }
+    }
+    if options.headless {
+        return crate::window::headless(options);
     }
     app.set_window_flags(
         WindowManagerFlags::KEEP_SCREEN_ON,

@@ -195,6 +195,55 @@ impl Options {
         !self.headless || self.capture.is_some() || self.frames.is_some()
     }
 
+    #[cfg(any(test, target_os = "android"))]
+    pub(crate) fn resolve_files(&mut self, root: &std::path::Path) {
+        for path in [
+            &mut self.data,
+            &mut self.maps,
+            &mut self.record,
+            &mut self.replay,
+            &mut self.verify,
+            &mut self.capture,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if path.is_relative() {
+                *path = root.join(&*path);
+            }
+        }
+        if let Some(path) = self.level_file().filter(|path| path.is_relative()) {
+            let file = root.join(path);
+            if file.is_file() {
+                self.level = Some(file.to_string_lossy().into_owned());
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn print_report(&self) -> Result<bool> {
+        if self.help {
+            println!("{}", HELP);
+            return Ok(true);
+        }
+        if let Some(path) = &self.verify {
+            let replay = bulanci_core::replay::Replay::load(path)?;
+            let snapshot = replay.verify()?;
+            let hash = snapshot
+                .hash
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>();
+            println!(
+                "Verified {} frames through tick {}   {hash}",
+                replay.len(),
+                snapshot.tick
+            );
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     pub fn network(&self) -> bool {
         self.host.is_some() || self.join.is_some()
     }
@@ -207,11 +256,15 @@ impl Options {
         }
     }
 
+    fn level_file(&self) -> Option<&std::path::Path> {
+        let path = std::path::Path::new(self.level.as_deref()?);
+        path.extension()?
+            .eq_ignore_ascii_case("eap")
+            .then_some(path)
+    }
+
     pub fn map_path(&self) -> Option<PathBuf> {
-        let path = PathBuf::from(self.level.as_ref()?);
-        if !path.extension()?.eq_ignore_ascii_case("eap") {
-            return None;
-        }
+        let path = self.level_file()?.to_owned();
         if path.is_relative() && !path.exists() {
             if let Some(maps) = &self.maps {
                 return Some(maps.join(path));
@@ -318,6 +371,26 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn android_launch_paths_use_the_game_files_directory() -> Result<()> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut game =
+            parse("--maps extras --level Arena.eap --record score.obr --capture final.png")?;
+        game.resolve_files(root);
+        assert_eq!(game.map_path(), Some(root.join("extras/Arena.eap")));
+        assert_eq!(game.record, Some(root.join("score.obr")));
+        assert_eq!(game.capture, Some(root.join("final.png")));
+
+        let mut replay = parse("--replay score.obr --level 2")?;
+        let absolute = root.parent().unwrap().join("other.obr");
+        replay.verify = Some(absolute.clone());
+        replay.resolve_files(root);
+        assert_eq!(replay.replay, Some(root.join("score.obr")));
+        assert_eq!(replay.verify, Some(absolute));
+        assert_eq!(replay.level_id(), Some(2));
+        Ok(())
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]

@@ -50,7 +50,7 @@ python3 -B scripts/package_android.py --data ../orig/bulanci.exe --out ../build/
 adb install -r ../build/rust/dist/bulanci.apk
 ```
 
-The packager uses the Android debug key for local installation. Use `--unsigned` to sign separately or `--abi arm64-v8a` to build for ARM alone. For silent testing append `--launch --mute` to the packaging command. Arguments following `--launch` are stored in that APK.
+The packager uses the Android debug key for local installation. Use `--unsigned` to sign separately or `--abi arm64-v8a` to build for ARM alone. For silent testing append `--launch --mute` to the packaging command. Arguments following `--launch` are stored in that APK. Relative paths start in the game's files directory. For example, `--launch --mute --level 2 --players 2 --record round.obr --ticks 600` saves a ten-second recording next to `last-match.obr`. A relative `.eap` filename also looks in the selected maps folder.
 
 Tap a text field to edit it with the Android keyboard. Use the left stick to move, the crosshair to shoot and the arrows to switch weapons. Android Back opens pause during play.
 

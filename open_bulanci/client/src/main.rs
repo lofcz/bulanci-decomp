@@ -1,32 +1,12 @@
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use anyhow::Result;
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-use bulanci_client::options;
 #[cfg(not(target_os = "android"))]
 use bulanci_client::{options::Options, window};
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-use bulanci_core::replay::Replay;
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn main() -> Result<()> {
     let options = Options::parse(std::env::args().skip(1))?;
-    if options.help {
-        println!("{}", options::HELP);
-        return Ok(());
-    }
-    if let Some(path) = &options.verify {
-        let replay = Replay::load(path)?;
-        let snapshot = replay.verify()?;
-        let hash = snapshot
-            .hash
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>();
-        println!(
-            "Verified {} frames through tick {}   {hash}",
-            replay.len(),
-            snapshot.tick
-        );
+    if options.print_report()? {
         return Ok(());
     }
     if options.headless {
