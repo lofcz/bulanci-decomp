@@ -314,6 +314,12 @@ fn discovery_probes_each_connected_subnet_without_relying_on_a_default_gateway()
         lan_destinations(DEFAULT_PORT, subnets, [4, 4, 0, 9]),
         expected
     );
+    let port = DEFAULT_PORT + 1;
+    let probes = LanBrowser::destinations(port);
+    assert!(probes.iter().all(|addr| addr.port() == port));
+    for fallback in lan_destinations(port, [], []) {
+        assert!(probes.contains(&fallback));
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
