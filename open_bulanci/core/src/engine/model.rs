@@ -161,6 +161,7 @@ pub struct RoundState {
     pub elimination_order: Vec<u8>,
     pub next_bonus_ms: u64,
     pub bonus_last_y: [i32; 4],
+    pub bonus_frames: [u8; 4],
     pub next_pickup_ms: u64,
     pub next_vampire_ms: u64,
 }

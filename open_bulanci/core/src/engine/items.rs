@@ -1,5 +1,7 @@
 use super::{BonusKeys, EngineSimulation};
-use crate::{Bonus, BonusKind, GameEvent, MapObstacle, Pickup, Position, Weapon, WeaponMode};
+use crate::{
+    Bonus, BonusKind, GameEvent, MapObstacle, Pickup, Position, RoundState, Weapon, WeaponMode,
+};
 
 impl Weapon {
     pub fn pickup_track(self) -> u32 {
@@ -18,6 +20,30 @@ impl BonusKind {
 
     pub fn dimensions(self) -> (i32, i32) {
         [(19, 18), (20, 38), (22, 15), (15, 34)][self as usize]
+    }
+}
+
+impl Bonus {
+    const LIFETIME_MS: u64 = 10_000;
+    const FRAME_MS: u64 = 71;
+
+    pub fn bounds(self) -> MapObstacle {
+        let (w, h) = self.kind.dimensions();
+        self.pos.rect(w, h)
+    }
+
+    pub fn frame(self, round: &RoundState, now_ms: u64) -> u8 {
+        let index = self.kind as usize;
+        let frames = [20, 23, 20, 10][index];
+        let elapsed = now_ms
+            .saturating_sub(self.spawned_ms)
+            .min(Self::LIFETIME_MS);
+        ((u64::from(round.bonus_frames[index]) + elapsed / Self::FRAME_MS) % frames) as u8
+    }
+
+    fn detach(self, round: &mut RoundState, now_ms: u64) {
+        round.bonus_frames[self.kind as usize] = self.frame(round, now_ms);
+        round.next_bonus_ms = now_ms + 25_000;
     }
 }
 
@@ -53,13 +79,6 @@ impl BonusKeys {
 impl Pickup {
     pub fn bounds(self) -> MapObstacle {
         let (w, h) = self.weapon.pickup_size();
-        self.pos.rect(w, h)
-    }
-}
-
-impl Bonus {
-    pub fn bounds(self) -> MapObstacle {
-        let (w, h) = self.kind.dimensions();
         self.pos.rect(w, h)
     }
 }
@@ -244,13 +263,14 @@ impl EngineSimulation {
                 }
             }
         }
-        let count = self.state.bonuses.len();
-        self.state
-            .bonuses
-            .retain(|b| now.saturating_sub(b.spawned_ms) < 10000);
-        if count != self.state.bonuses.len() {
-            self.state.round.next_bonus_ms = now + 25000;
-        }
+        let round = &mut self.state.round;
+        self.state.bonuses.retain(|bonus| {
+            if now.saturating_sub(bonus.spawned_ms) < Bonus::LIFETIME_MS {
+                return true;
+            }
+            bonus.detach(round, now);
+            false
+        });
         if !self.state.game_started && !self.animating_round_end {
             return;
         }
@@ -299,13 +319,53 @@ impl EngineSimulation {
                 .overlaps(self.state.bonuses[index].bounds())
             {
                 let item = self.state.bonuses.remove(index);
+                item.detach(&mut self.state.round, self.clock_ms);
                 self.give_bonus(id, item.kind);
                 self.state.events.push(GameEvent::BonusPickup {
                     player: id,
                     kind: item.kind,
                 });
-                self.state.round.next_bonus_ms = self.elapsed_ms() + 25000;
             }
         }
     }
+}
+
+#[test]
+fn collected_and_expired_bonuses_resume_their_own_frames_after_restore() -> anyhow::Result<()> {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.place_bonus(BonusKind::Invisibility, Position::new(100, 100));
+    sim.tick_with_elapsed(&[], 400);
+    sim.collect_items(0);
+    assert!(sim.state.bonuses.is_empty());
+    assert!(sim.player(0).unwrap().invisible);
+    assert_eq!(sim.state.round.next_bonus_ms, 25_400);
+
+    sim.tick_with_elapsed(&[], 25_000);
+    let pos = Position::new(300, 100);
+    sim.place_bonus(BonusKind::Invulnerability, pos);
+    sim.tick_with_elapsed(&[], 9_999);
+    assert_eq!(sim.state.bonuses.len(), 1);
+    sim.tick_with_elapsed(&[], 1);
+    assert!(sim.state.bonuses.is_empty());
+    assert_eq!(sim.state.round.next_bonus_ms, 60_400);
+
+    let mut restored: EngineSimulation = postcard::from_bytes(&postcard::to_allocvec(&sim)?)?;
+    restored.tick_with_elapsed(&[], 25_000);
+    restored.place_bonus(BonusKind::Invisibility, pos);
+    restored.place_bonus(BonusKind::Invulnerability, pos);
+    restored.place_bonus(BonusKind::Time, pos);
+    let frames = |sim: &EngineSimulation| {
+        sim.state
+            .bonuses
+            .iter()
+            .map(|b| b.frame(&sim.state.round, sim.elapsed_ms()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(frames(&restored), [5, 2, 0]);
+    restored.tick_with_elapsed(&[], 70);
+    assert_eq!(frames(&restored), [5, 2, 0]);
+    restored.tick_with_elapsed(&[], 1);
+    assert_eq!(frames(&restored), [6, 3, 1]);
+    Ok(())
 }

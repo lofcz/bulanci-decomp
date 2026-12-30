@@ -236,23 +236,21 @@ fn playfield<'a>(
     for view in level.views.iter().filter(|v| v.is_visible()) {
         scene.level_view(level_pack, view);
     }
-    let animated =
-        |id, time| assets.frame_at(id, u64::from(elapsed_ms).saturating_sub(time) as u32);
+    let now = u64::from(elapsed_ms);
     for pickup in &world.pickups {
         let id = pickup.weapon.pickup_track();
         scene.object(
             id,
-            animated(id, pickup.spawned_ms),
+            assets.frame_at(id, now.saturating_sub(pickup.spawned_ms) as u32),
             pickup.pos,
             0,
             pickup.depth_order,
         );
     }
     for bonus in &world.bonuses {
-        let id = bonus.kind.track();
         scene.object(
-            id,
-            animated(id, bonus.spawned_ms),
+            bonus.kind.track(),
+            usize::from(bonus.frame(&world.round, now)),
             bonus.pos,
             0,
             bonus.depth_order,
@@ -603,6 +601,51 @@ mod tests {
         assert_eq!(frame[(200, 0)].0, [255; 4]);
         assert_eq!(frame[(160, 160)].0, [255; 4]);
         assert_eq!(frame[(280, 160)].0, [0, 0, 0, 255]);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn returning_bonuses_resume_their_visible_pixels_on_a_fresh_timer() -> anyhow::Result<()> {
+        use bulanci_core::BonusKind::{Invisibility, Invulnerability};
+        let assets = super::super::tests::supplied_game()?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.clear();
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.place_bonus(Invisibility, Position::new(300, 200));
+        assert!(sim.teleport(0, 300, 200, true));
+        sim.tick_with_elapsed(&[], 400);
+        assert!(sim.player(0).unwrap().invisible);
+        sim.place_bonus(Invulnerability, Position::new(500, 100));
+        sim.tick_with_elapsed(&[], 10_000);
+        assert!(sim.state.bonuses.is_empty());
+        sim.tick_with_elapsed(&[], 25_000);
+        sim.place_bonus(Invisibility, Position::new(100, 50));
+        sim.place_bonus(Invulnerability, Position::new(200, 50));
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        for (elapsed, cloak, shield) in [
+            (0, [239; 3], [255, 219, 195]),
+            (70, [239; 3], [255, 219, 195]),
+            (1, [7, 115, 0], [199, 151, 131]),
+        ] {
+            sim.tick_with_elapsed(&[], elapsed);
+            let mut canvas = Canvas::new();
+            playfield(
+                &assets,
+                None,
+                &sim.state,
+                &level,
+                sim.elapsed_ms() as u32,
+                &[0],
+            )
+            .paint(&mut canvas);
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            assert_eq!(frame[(112, 55)].0[..3], cloak);
+            assert_eq!(frame[(204, 66)].0[..3], shield);
+        }
         Ok(())
     }
 
