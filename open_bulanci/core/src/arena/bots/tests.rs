@@ -217,7 +217,7 @@ fn complete_matches_contest_objectives_and_finish() {
         (Mode::Lives, 2, 460),
         (Mode::BattleRoyale, 600, 601),
     ] {
-        for (seed, map) in [(1, 0), (2, 2), (5, 0)] {
+        for (seed, map) in [(1, 0), (2, 2), (5, 0), (4, 1)] {
             let map = if mode == Mode::BattleRoyale {
                 mode.default_map()
             } else {
@@ -504,4 +504,40 @@ fn teammates_turn_from_visible_flashbangs_and_dodge_imminent_explosives() {
     frame.players[0].pos = Point::new(140, 268, 0);
     frame.ordnance[0].pos = Point::new(300, 268, 1);
     assert_eq!(react(&frame), shot);
+}
+
+#[test]
+fn the_last_two_players_search_common_ground_on_a_large_map() {
+    let frame = Arena::new(Settings {
+        map: Mode::BattleRoyale.default_map(),
+        seats: super::super::MAX_PLAYERS as u8,
+        ..Settings::new(Mode::Lives)
+    })
+    .unwrap()
+    .frame;
+    let mut duel = frame.clone();
+    for player in &mut duel.players[2..] {
+        player.lives = 0;
+        player.hp = 0;
+    }
+    let spread = |mut world: Frame| {
+        let map = world.map();
+        let center = Point::new(map.width / 2, map.height / 2, 0);
+        let mut mind = Mind::default();
+        let mut sum = 0;
+        let mut sites = Vec::new();
+        for _ in 0..24 {
+            let actor = &world.players[0];
+            let point = mind.roam(&world, actor, Style::at(&world, actor));
+            if !sites.contains(&point) {
+                sites.push(point);
+            }
+            assert!(map.fits(point));
+            sum += flat_sq(point, center);
+            world.tick += 10 * HZ;
+        }
+        assert!(sites.len() > 1);
+        sum
+    };
+    assert!(spread(duel) < spread(frame));
 }

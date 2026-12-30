@@ -120,10 +120,40 @@ fn staggered(frame: &Frame, actor: &Actor, period: u32) -> bool {
     (frame.tick + u32::from(actor.id)).is_multiple_of(period)
 }
 
-fn roam(frame: &Frame, actor: &Actor) -> Point {
-    let places = &frame.map().loot;
-    let offset = usize::from(actor.id) * 7 + (frame.tick / (HZ * 7)) as usize;
-    places[offset % places.len()]
+impl Mind {
+    fn roam(&mut self, frame: &Frame, actor: &Actor, style: Style) -> Point {
+        const PATROL: u32 = 7 * HZ;
+        if let Some((point, _)) = self.scout.filter(|&(_, until)| frame.tick < until) {
+            return point;
+        }
+        let map = frame.map();
+        let places = &map.loot;
+        let change = frame.tick / PATROL;
+        let offset = usize::from(actor.id) * 7 + change as usize;
+        let mut goal = places[offset % places.len()];
+        let sight = super::combat::view_range(Weapon::Pistol);
+        let playing = frame
+            .players
+            .iter()
+            .filter(|p| p.connected && (frame.mode != Mode::Lives || p.lives > 0))
+            .count();
+        let radius = sight * playing.isqrt().max(2) as i32 / 2;
+        if map.width.max(map.height) > 2 * radius + sight {
+            let center = Point::new(map.width / 2, map.height / 2, 0);
+            let mut nearby = places
+                .iter()
+                .copied()
+                .filter(|&p| within(center, p, radius));
+            let count = nearby.clone().count();
+            if count != 0 {
+                goal = nearby
+                    .nth(style.roll(change, count as u32) as usize)
+                    .unwrap();
+            }
+        }
+        self.scout = Some((goal, (change + 1) * PATROL));
+        goal
+    }
 }
 
 fn flag_goal(frame: &Frame, actor: &Actor) -> Point {
@@ -299,7 +329,9 @@ impl Mind {
             Mode::Competitive => self.competitive_goal(frame, actor, style),
             Mode::Ctf => flag_goal(frame, actor),
             Mode::BattleRoyale => self.royale_goal(frame, actor, style),
-            Mode::Tdm | Mode::Lives => pursue.map_or_else(|| roam(frame, actor), |pair| pair.0),
+            Mode::Tdm | Mode::Lives => {
+                pursue.map_or_else(|| self.roam(frame, actor, style), |pair| pair.0)
+            }
         };
         let weapon = target
             .filter(|&t| self.engage(frame, actor, t, style))
