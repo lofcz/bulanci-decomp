@@ -11,8 +11,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const TAIL_TICKS: u32 = SPECTATOR_DELAY + HZ;
 const POLL: Duration = Duration::from_millis(1);
 pub const HELP: &str = "  Arena            --arena tdm|ctf|competitive|lives|royale
-                   [--players N] [--map mill|grove|fair|castle] [--wait N]
-                   [--seed N] [--limit N] [--economy] [--once] [--ticks N]
+                   [--players N] [--map NAME] [--pack FILE.pack] [--wait N]
+                   [--seed N] [--bot-skill 0|100..500] [--limit N] [--economy] [--once] [--ticks N]
                    [--bind IP:PORT] [--ws IP:PORT | --no-ws] [--record-dir DIR]
                    [--name NAME] [--no-lan] [--rendezvous IP:PORT --room CODE]
                    Direct arenas appear in the LAN browser on the UDP port.
@@ -35,6 +35,7 @@ impl Options {
         let mut mode = Mode::default();
         let mut players = None;
         let mut map = None;
+        let mut pack: Option<PathBuf> = None;
         let mut seed = 1;
         let mut limit = 0;
         let mut economy = false;
@@ -57,7 +58,13 @@ impl Options {
             };
             match arg.as_str() {
                 "--arena" => mode = value()?.parse().map_err(invalid)?,
-                "--map" => map = Some(arena::map_id(&value()?).map_err(invalid)?),
+                "--map" => map = Some(value()?),
+                "--pack" => {
+                    if pack.is_some() {
+                        return Err(invalid("choose one pack"));
+                    }
+                    pack = Some(value()?.into());
+                }
                 "--players" | "--total" => players = Some(value()?.parse().map_err(invalid)?),
                 "--bind" => bind = value()?.parse().map_err(invalid)?,
                 "--ws" => ws = Some(value()?.parse().map_err(invalid)?),
@@ -77,6 +84,14 @@ impl Options {
                 _ => return Err(invalid(format!("unknown arena option {arg}"))),
             }
         }
+        if let Some(path) = pack {
+            arena::content::mount(&path).map_err(invalid)?;
+        }
+        let map = map
+            .as_deref()
+            .map(arena::map_id)
+            .transpose()
+            .map_err(invalid)?;
         let settings = Settings {
             mode,
             bot_skill,

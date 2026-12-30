@@ -5,7 +5,7 @@ use bulanci_core::{
         host::Host,
         net::{SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
         wire::{broker::Hosting, Refusal},
-        Command, Phase, Settings, HZ, WIRE_ID,
+        wire_id, Command, Phase, Settings, HZ,
     },
     transport::{random_token, valid_room, Packet, Token},
 };
@@ -109,7 +109,7 @@ impl Broker {
                 cookie,
                 build,
             } => {
-                if build != WIRE_ID {
+                if build != wire_id() {
                     return self.deny(from, key, Refusal::Version.message());
                 }
                 (room, key, settings, watch, cookie)

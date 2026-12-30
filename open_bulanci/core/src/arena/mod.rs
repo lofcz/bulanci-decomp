@@ -19,12 +19,16 @@ pub mod scenery;
 pub mod steps;
 pub mod tape;
 pub mod wire;
-pub use game::{
-    map_id, Arena, Pilot, Settings, COMPETITIVE_SEATS, DEFAULT_PORT, MAX_LIMIT, SIMULATION_ID,
-};
+pub use game::{map_id, Arena, Pilot, Settings, COMPETITIVE_SEATS, DEFAULT_PORT, MAX_LIMIT};
 pub use rules::{Radio, VoteCommand};
 
-pub const WIRE_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/wire.id"));
+pub fn wire_id() -> [u8; 32] {
+    content::wire_id()
+}
+
+pub fn simulation_id() -> [u8; 32] {
+    content::simulation_id()
+}
 pub const HZ: u32 = 60;
 pub const MAX_PLAYERS: usize = 100;
 pub const SOLO: u8 = u8::MAX;
@@ -184,6 +188,8 @@ pub enum Event {
 
 #[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Frame {
+    #[serde(skip)]
+    pub playtest: Option<content::Playtest>,
     pub tick: u32,
     pub bot_skill: u16,
     pub seed: u64,
@@ -282,12 +288,22 @@ impl Actor {
 }
 
 impl Frame {
-    pub fn level(&self)->std::sync::Arc<map::Map>{
-        content::map(self.map).clone()
+    pub fn working_map(&self) -> Option<&std::sync::Arc<map::Map>> {
+        self.playtest
+            .as_ref()
+            .map(|test| &test.0)
+            .filter(|map| map.id == self.map)
     }
 
-    pub fn map(&self) -> &'static map::Map {
-        map::Map::get(self.map)
+    pub fn level(&self) -> std::sync::Arc<map::Map> {
+        self.working_map()
+            .unwrap_or_else(|| content::map(self.map))
+            .clone()
+    }
+
+    pub fn map(&self) -> &map::Map {
+        self.working_map()
+            .map_or_else(|| map::Map::get(self.map), |m| m.as_ref())
     }
 
     pub fn player(&self, id: u8) -> Option<&Actor> {

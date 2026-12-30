@@ -99,7 +99,7 @@ fn toss(map: &Map, player: &Actor, aim: Point) -> Point {
 }
 
 fn handoff(frame: &mut Frame, commands: &[Command]) {
-    let map = frame.map();
+    let map = &*frame.level();
     let bomb = &mut frame.objectives.bomb;
     if let Some(id) = bomb.pickup_lock {
         let p = &frame.players[id as usize];
@@ -122,7 +122,7 @@ fn handoff(frame: &mut Frame, commands: &[Command]) {
 
 pub(super) fn use_action(frame: &mut Frame, commands: &[Command]) {
     handoff(frame, commands);
-    let map = frame.map();
+    let map = &*frame.level();
     let bomb = &mut frame.objectives.bomb;
     let user = frame
         .players
@@ -161,7 +161,7 @@ pub(super) fn use_action(frame: &mut Frame, commands: &[Command]) {
 }
 
 fn update_carrier(frame: &mut Frame) {
-    let map = frame.map();
+    let map = &*frame.level();
     let mut bomb = frame.objectives.bomb;
     if let Some(player) = bomb.carrier {
         let p = &frame.players[player as usize];
@@ -195,7 +195,7 @@ fn update_carrier(frame: &mut Frame) {
 }
 
 fn complete_action(frame: &mut Frame) -> Option<EndReason> {
-    let map = frame.map();
+    let map = &*frame.level();
     let bomb = &mut frame.objectives.bomb;
     let player = bomb.user?;
     let p = &frame.players[player as usize];

@@ -2,7 +2,7 @@ use super::{widgets::*, Radar};
 use crate::gfx::{Color, Rect};
 use crate::input::Input;
 use bulanci_core::arena::{
-    map::{Map, MAP_COUNT},
+    map::Map,
     rules::{Cooldown, Vote},
     Frame, Phase, VoteCommand, HZ,
 };
@@ -14,7 +14,7 @@ const LINE_HEIGHT: i32 = 32;
 
 pub(super) fn label(frame: &Frame, issue: VoteCommand) -> String {
     match issue {
-        VoteCommand::Map(map) if map < MAP_COUNT => format!("Change to {}", Map::get(map).name),
+        VoteCommand::Map(map) if map < Map::count() => format!("Change to {}", Map::get(map).name),
         VoteCommand::Kick(id) => frame
             .player(id)
             .map_or_else(|| "Remove player".into(), |p| format!("Kick {}", p.name)),
@@ -78,7 +78,7 @@ pub(super) struct Ballot {
 
 fn options(frame: &Frame, local: u8, kick: bool) -> Vec<VoteCommand> {
     if !kick {
-        return (0..MAP_COUNT)
+        return (0..Map::count())
             .filter(|id| *id != frame.map)
             .map(VoteCommand::Map)
             .collect();

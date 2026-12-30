@@ -8,7 +8,7 @@ use super::Camera;
 use crate::gfx::{Color, Rect, Texture};
 use bulanci_core::arena::{
     combat,
-    map::{Map, Ramp, MAP_COUNT},
+    map::{Map, Ramp},
     Actor, Frame, Mode, Point,
 };
 use terrain::{Atlas, SCALE};
@@ -18,7 +18,7 @@ const HEIGHT: i32 = 112;
 
 #[derive(Default)]
 pub(crate) struct Radar {
-    charts: [std::cell::OnceCell<Atlas>; MAP_COUNT as usize],
+    charts: std::cell::OnceCell<Vec<std::cell::OnceCell<Atlas>>>,
 }
 
 struct Plot {
@@ -100,7 +100,10 @@ pub(crate) struct Chart<'a> {
 
 impl Radar {
     fn atlas(&self, map: &Map) -> &Atlas {
-        self.charts[map.id as usize].get_or_init(|| Atlas::new(map))
+        self.charts
+            .get_or_init(|| (0..=u8::MAX).map(|_| std::cell::OnceCell::new()).collect())
+            [map.id as usize]
+            .get_or_init(|| Atlas::new(map))
     }
 
     pub fn chart(&self, map: &Map) -> &Texture {

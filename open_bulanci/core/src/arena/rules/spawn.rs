@@ -2,7 +2,7 @@ use super::super::combat::{HEIGHT, RADIUS};
 use super::*;
 
 pub(super) fn start(frame: &mut Frame) {
-    let map = frame.map();
+    let map = &*frame.level();
     let economy = economy::enabled(frame);
     let mut drops = if frame.mode.team_play() {
         Vec::new()
@@ -49,7 +49,7 @@ pub(super) fn start(frame: &mut Frame) {
 }
 
 pub(super) fn respawns(frame: &mut Frame) {
-    let map = frame.map();
+    let map = &*frame.level();
     for slot in 0..frame.players.len() {
         let p = &frame.players[slot];
         if p.respawn_at == 0 || p.respawn_at > frame.tick || !p.connected || p.kicked || p.alive() {

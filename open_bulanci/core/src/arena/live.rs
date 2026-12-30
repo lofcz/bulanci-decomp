@@ -17,8 +17,21 @@ impl Match {
     }
 
     pub fn with_bots(settings: Settings, record: bool, policy: Program) -> Result<Self> {
+        Self::start(settings, record, policy, None)
+    }
+
+    pub fn playtest(settings: Settings, test: super::content::Playtest) -> Result<Self> {
+        Self::start(settings, false, Program::load()?, Some(test))
+    }
+
+    fn start(
+        settings: Settings,
+        record: bool,
+        policy: Program,
+        test: Option<super::content::Playtest>,
+    ) -> Result<Self> {
         Ok(Self {
-            arena: Arena::new(settings)?,
+            arena: Arena::create(settings, test)?,
             commands: vec![Command::default(); settings.seats as usize],
             bots: Squad::new(policy, settings.bot_skill),
             changes: Vec::new(),

@@ -99,6 +99,9 @@ impl Replicator {
                 .collect();
             self.standby = Some(Sample::new(Frame {
                 tick: frame.tick,
+                playtest: frame.playtest.clone(),
+                bot_skill: frame.bot_skill,
+                economy: frame.economy,
                 map: frame.map,
                 mode: frame.mode,
                 limit: frame.limit,

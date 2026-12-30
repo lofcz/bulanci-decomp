@@ -49,7 +49,7 @@ pub(super) fn tick(frame: &mut Frame, commands: &[Command], held: &mut u128) {
         frame.objectives.radio.clear();
         return;
     }
-    let map = frame.map();
+    let map = &*frame.level();
     let active = enabled(frame);
     frame.objectives.radio.retain(|call| {
         active && call.expires > frame.tick && frame.players[call.player as usize].connected
@@ -95,7 +95,7 @@ pub(crate) fn valid_radio(frame: &Frame, listener: Option<u8>) -> bool {
     if !enabled(frame) || calls.len() > TEAM_LIMIT * 2 {
         return false;
     }
-    let map = frame.map();
+    let map = &*frame.level();
     let mut count = [0; 2];
     let mut seen = 0u128;
     for call in calls {

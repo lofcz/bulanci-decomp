@@ -148,8 +148,8 @@ fn network_matches_replay_across_platforms() -> Result<()> {
         let replay = record_match(map_key)?;
         digest.update(postcard::to_allocvec(&replay)?);
     }
-    digest.update(bulanci_core::arena::SIMULATION_ID);
-    digest.update(bulanci_core::arena::WIRE_ID);
+    digest.update(bulanci_core::arena::simulation_id());
+    digest.update(bulanci_core::arena::wire_id());
     for mode in ["tdm", "ctf", "competitive", "lives", "royale", "economy"] {
         record_arena(&mut digest, mode)?;
     }

@@ -1,4 +1,4 @@
-use super::{Packet, Token, WIRE_ID};
+use super::{wire_id, Packet, Token};
 use blake2::{
     digest::{KeyInit, Mac},
     Blake2sMac256,
@@ -17,7 +17,7 @@ impl Session {
             .expect("fixed size session key");
         mac.update(b"OBAN resume");
         mac.update(stage);
-        mac.update(&WIRE_ID);
+        mac.update(&wire_id());
         mac.update(&self.id);
         mac.update(&nonce);
         mac

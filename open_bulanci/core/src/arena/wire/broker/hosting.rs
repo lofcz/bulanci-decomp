@@ -1,4 +1,4 @@
-use crate::arena::{Settings, WIRE_ID};
+use crate::arena::{wire_id, Settings};
 use crate::transport::{Token, DATAGRAM_LIMIT};
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -55,7 +55,7 @@ impl Creation {
             key,
             settings: self.settings,
             watch: self.watch,
-            build: WIRE_ID,
+            build: wire_id(),
             cookie: self.cookie,
         }
         .encode()

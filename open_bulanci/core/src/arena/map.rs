@@ -119,6 +119,15 @@ struct Sector {
     areas: Vec<u16>,
 }
 
+#[derive(Debug, Copy, Clone, Deserialize)]
+pub struct View {
+    pub center: [f32; 3],
+    pub pitch: f32,
+    pub yaw: f32,
+    pub zoom: f32,
+    pub orbit: f32,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Map {
     pub id: u8,
@@ -141,6 +150,10 @@ pub struct Map {
     #[serde(default)]
     pub interactions: super::interactions::Layout,
     pub name: String,
+    #[serde(default)]
+    pub short_name: String,
+    #[serde(default)]
+    pub preview: Option<View>,
     pub theme: Theme,
     pub ground: Material,
     pub width: i32,
@@ -164,6 +177,14 @@ pub struct Map {
 }
 
 impl Map {
+    pub fn title(&self) -> &str {
+        if self.short_name.trim().is_empty() {
+            &self.name
+        } else {
+            &self.short_name
+        }
+    }
+
     pub fn count() -> u8 {
         super::content::map_count()
     }

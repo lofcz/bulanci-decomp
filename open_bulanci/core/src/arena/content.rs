@@ -4,6 +4,10 @@ use std::sync::OnceLock;
 
 pub(super) mod bake;
 mod catalog;
+mod compiler;
+#[cfg(test)]
+mod tests;
+pub use compiler::{build, compile, inspect, mount, playtest, Playtest};
 mod format;
 
 static BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arenas.pack"));
@@ -30,6 +34,8 @@ struct Library {
     maps: Vec<catalog::Entry>,
     assets: Entries,
     id: [u8; 32],
+    simulation: [u8; 32],
+    wire: [u8; 32],
 }
 
 fn number(bytes: &[u8], cursor: &mut usize) -> Result<usize> {
@@ -94,7 +100,20 @@ impl Library {
         if verify {
             catalog::validate_assets(&assets, &maps)?;
         }
-        Ok(Self { assets, id, maps })
+        let bind = |stamp: &[u8; 32]| {
+            use blake2::{Blake2s256, Digest};
+            let mut key = Blake2s256::new();
+            key.update(stamp);
+            key.update(id);
+            key.finalize().into()
+        };
+        Ok(Self {
+            wire: bind(include_bytes!(concat!(env!("OUT_DIR"), "/wire.id"))),
+            simulation: bind(include_bytes!(concat!(env!("OUT_DIR"), "/arena.id"))),
+            assets,
+            id,
+            maps,
+        })
     }
 }
 
@@ -129,4 +148,16 @@ pub(super) fn find(label: &str) -> Option<u8> {
                 .find(|m| m.name.to_lowercase() == label.to_lowercase())
         })
         .map(|m| m.id)
+}
+
+pub fn id() -> [u8; 32] {
+    active().id
+}
+
+pub(super) fn wire_id() -> [u8; 32] {
+    active().wire
+}
+
+pub(super) fn simulation_id() -> [u8; 32] {
+    active().simulation
 }

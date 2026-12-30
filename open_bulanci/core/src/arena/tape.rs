@@ -1,4 +1,4 @@
-use super::{Arena, Command, Frame, Pilot, Settings, HZ, MAX_PLAYERS, SIMULATION_ID};
+use super::{simulation_id, Arena, Command, Frame, Pilot, Settings, HZ, MAX_PLAYERS};
 use anyhow::{ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,7 @@ impl Tape {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(MAGIC);
         bytes.extend_from_slice(&VERSION.to_le_bytes());
-        bytes.extend_from_slice(&SIMULATION_ID);
+        bytes.extend_from_slice(&simulation_id());
         let body = postcard::to_allocvec(self)?;
         bytes.extend_from_slice(&Blake2s256::digest(&body));
         bytes.extend_from_slice(&body);
@@ -48,14 +48,14 @@ impl Tape {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self> {
-        const DATA: usize = 6 + SIMULATION_ID.len();
+        const DATA: usize = 6 + std::mem::size_of::<[u8; 32]>();
         const BODY: usize = DATA + size_of::<Digest32>();
         ensure!(
             bytes.len() > BODY && bytes.len() <= MAX_FILE && bytes.starts_with(MAGIC),
             "invalid arena recording"
         );
         ensure!(
-            bytes[4..6] == VERSION.to_le_bytes() && bytes[6..DATA] == SIMULATION_ID,
+            bytes[4..6] == VERSION.to_le_bytes() && bytes[6..DATA] == simulation_id(),
             "use the matching Open Bulánci arena build"
         );
         ensure!(

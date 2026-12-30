@@ -1,5 +1,5 @@
 use super::net::Client;
-use super::{Command, Pilot, Settings, WIRE_ID};
+use super::{wire_id, Command, Pilot, Settings};
 use crate::transport::{Token, DATAGRAM_LIMIT};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
@@ -195,7 +195,7 @@ impl Link {
         }
         Packet::Hello {
             nonce: self.nonce,
-            build: WIRE_ID,
+            build: wire_id(),
             name: &self.name,
             watch: self.watch,
         }

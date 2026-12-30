@@ -1,6 +1,6 @@
 use super::super::{
     combat,
-    map::Acoustics,
+    map::{Acoustics, Material},
     rules::{Bomb, ObjectiveEvent},
     steps::{self, Step},
     Actor, Event, Frame, Mode, Point, Weapon, MAX_PLAYERS,
@@ -24,6 +24,7 @@ pub enum SoundKind {
     Blast(Weapon),
     Dash,
     Light,
+    Break(Material),
     Step,
 }
 
@@ -57,6 +58,11 @@ impl SoundKind {
             Self::Blast(_) => BLAST_RANGE,
             Self::Dash => DASH_RANGE,
             Self::Light => GLASS_RANGE,
+            Self::Break(material) => match material {
+                Material::Glass | Material::Steel => 640,
+                Material::Canvas | Material::Carpet | Material::Grass | Material::Sand => 256,
+                _ => 448,
+            },
             Self::Step => steps::RANGE,
         }
     }
@@ -383,6 +389,7 @@ impl Scope<'_> {
         let frame = self.frame;
         let mut state = Frame {
             tick: frame.tick,
+            playtest: frame.playtest.clone(),
             map: frame.map,
             phase: frame.phase,
             phase_end: frame.phase_end,
@@ -476,7 +483,7 @@ impl Scope<'_> {
                         continue;
                     };
                     let pos = Step::origin(actor);
-                    let Some(path) = self.frame.map().acoustics(ear, pos, step.range()) else {
+                    let Some(path) = self.frame.terrain().acoustics(ear, pos, step.range()) else {
                         continue;
                     };
                     if !self.has(player) {
@@ -535,7 +542,7 @@ impl Scope<'_> {
                     if !hit.broken {
                         continue;
                     }
-                    Some((hit.pos, SoundKind::Light))
+                    Some((hit.pos, SoundKind::Break(hit.material)))
                 }
                 Event::Light { index } => {
                     let Some(light) = self.frame.map().lights.get(usize::from(index)) else {
@@ -578,7 +585,7 @@ impl Scope<'_> {
         if !listener.alive() {
             return None;
         }
-        let path = self.frame.map().acoustics(ear, pos, kind.range())?;
+        let path = self.frame.terrain().acoustics(ear, pos, kind.range())?;
         Some(Sound::from_path(self.frame.tick, kind, pos - ear, path))
     }
 }

@@ -2,7 +2,7 @@ use super::lan::host::Advertiser;
 use super::net::{Peer, Replicator, SNAPSHOT_INTERVAL};
 use super::tape::Tape;
 use super::wire::{broker::MAX_SPECTATORS, Packet, Refusal, Session, RECONNECT_TIMEOUT};
-use super::{Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS, WIRE_ID};
+use super::{wire_id, Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS};
 use crate::transport::{random_token, receive, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT};
 use anyhow::{ensure, Result};
 use registration::{Incoming, Registration};
@@ -393,11 +393,12 @@ impl Host {
                 return Ok(());
             }
             match packet {
-                Packet::Hello {
-                    nonce,
-                    build: WIRE_ID,
-                    ..
-                } if !c.ready && c.nonce == nonce && c.session.id == nonce => {
+                Packet::Hello { nonce, build, .. }
+                    if build == wire_id()
+                        && !c.ready
+                        && c.nonce == nonce
+                        && c.session.id == nonce =>
+                {
                     return self.challenge(addr, nonce, c.cookie)
                 }
                 Packet::Enter { nonce, cookie }
@@ -428,7 +429,7 @@ impl Host {
                 watch,
                 build,
             } => {
-                if build != WIRE_ID {
+                if build != wire_id() {
                     return self.reject(addr, nonce, Refusal::Version);
                 }
                 if self.kicked.contains_key(&addr)

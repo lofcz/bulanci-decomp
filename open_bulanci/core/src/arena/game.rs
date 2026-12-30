@@ -9,7 +9,6 @@ use std::str::FromStr;
 pub const MAX_LIMIT: u16 = 9999;
 pub const COMPETITIVE_SEATS: u8 = 10;
 pub const DEFAULT_PORT: u16 = 34571;
-pub const SIMULATION_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/arena.id"));
 
 impl FromStr for Mode {
     type Err = anyhow::Error;
@@ -132,13 +131,24 @@ pub struct Arena {
 
 impl Arena {
     pub fn new(settings: Settings) -> Result<Self> {
+        Self::create(settings, None)
+    }
+
+    pub(super) fn create(
+        mut settings: Settings,
+        playtest: Option<super::content::Playtest>,
+    ) -> Result<Self> {
+        if playtest.is_some() {
+            settings.map = 0;
+        }
         settings.validate()?;
         let mut frame = Frame {
             seed: settings.seed,
             bot_skill: settings.bot_skill,
             mode: settings.mode,
             economy: settings.economy,
-            map: settings.map,
+            map: playtest.as_ref().map_or(settings.map, |test| test.0.id),
+            playtest,
             limit: settings.limit,
             players: (0..settings.seats)
                 .map(|id| Actor {

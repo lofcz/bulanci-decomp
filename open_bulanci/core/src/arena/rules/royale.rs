@@ -86,7 +86,7 @@ pub struct Supply {
 }
 
 pub(super) fn prepare(frame: &mut Frame) {
-    let map = frame.map();
+    let map = &*frame.level();
     let mut rng = Random(frame.seed);
     let center = Point::new(map.width / 2, map.height / 2, 0);
     let radius = distance(center, Point::default()).isqrt() as i32 + 2;
@@ -133,7 +133,7 @@ fn stock(player: &mut Actor, supply: &mut Supply, tick: u32) -> bool {
 }
 
 fn collect(frame: &mut Frame) {
-    let map = frame.map();
+    let map = &*frame.level();
     let supplies = &mut frame.objectives.supplies;
     for player in frame.players.iter_mut().filter(|p| p.alive()) {
         let start = supplies.partition_point(|s| s.pos.x < player.pos.x - TOUCH_RADIUS);
@@ -157,7 +157,7 @@ fn collect(frame: &mut Frame) {
 }
 
 pub(super) fn tick(frame: &mut Frame) {
-    let map = frame.map();
+    let map = &*frame.level();
     let zone = &mut frame.objectives.zone;
     zone.interpolate(frame.tick);
     if zone.stage < STAGES && frame.tick >= zone.closes_at {

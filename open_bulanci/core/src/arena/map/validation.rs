@@ -4,6 +4,16 @@ use std::collections::HashSet;
 
 impl Map {
     pub(super) fn check_shape(&self) -> Result<()> {
+        if let Some(view) = self.preview {
+            ensure!(
+                (0.05..=6.).contains(&view.zoom)
+                    && (10.0..=90.0).contains(&view.pitch)
+                    && view.orbit.abs() <= 180.
+                    && view.yaw.is_finite()
+                    && view.center.iter().all(|c| c.abs() < 65536.),
+                "invalid lobby camera"
+            );
+        }
         ensure!(
             [self.width, self.height]
                 .iter()
@@ -42,7 +52,7 @@ impl Map {
                 "invalid light"
             );
         }
-        Ok(())
+        self.validate_artwork()
     }
 
     pub(super) fn validate(&self) -> Result<()> {
@@ -58,6 +68,28 @@ impl Map {
             super::super::MAX_PLAYERS
         );
         ensure!(self.loot.len() <= u8::MAX as usize, "too many supplies");
+        for &p in self
+            .spawns
+            .iter()
+            .flatten()
+            .chain(&self.sites)
+            .chain(&self.flags)
+            .chain(&self.drops)
+            .chain(&self.loot)
+        {
+            ensure!(
+                (0..self.width).contains(&p.x)
+                    && (0..self.height).contains(&p.y)
+                    && (0..=4096).contains(&p.z)
+                    && self.fits(p)
+                    && self.floor(p) == p.z,
+                "marker does not fit at {p:?}"
+            );
+        }
+        Ok(())
+    }
+
+    fn validate_artwork(&self) -> Result<()> {
         let mut materials = HashSet::new();
         for surface in &self.surfaces {
             ensure!(
@@ -118,24 +150,6 @@ impl Map {
             ensure!(
                 c.covered_solids().all(|i| i < self.solids.len()),
                 "unknown cutout owner"
-            );
-        }
-        for &p in self
-            .spawns
-            .iter()
-            .flatten()
-            .chain(&self.sites)
-            .chain(&self.flags)
-            .chain(&self.drops)
-            .chain(&self.loot)
-        {
-            ensure!(
-                (0..self.width).contains(&p.x)
-                    && (0..self.height).contains(&p.y)
-                    && (0..=4096).contains(&p.z)
-                    && self.fits(p)
-                    && self.floor(p) == p.z,
-                "marker does not fit at {p:?}"
             );
         }
         Ok(())

@@ -40,7 +40,7 @@ pub(super) fn tick(frame: &mut Frame) {
 }
 
 fn update(frame: &mut Frame, team: usize) {
-    let map = frame.map();
+    let map = &*frame.level();
     let mut flag = frame.objectives.flags[team];
     if let Some(player) = flag.carrier {
         let p = &frame.players[player as usize];

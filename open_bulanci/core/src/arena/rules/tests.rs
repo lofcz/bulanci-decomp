@@ -50,7 +50,7 @@ fn snipe(arena: &mut Arena, killer: u8, victim: u8) {
     let target = &arena.frame.players[victim as usize];
     let aim = aim_at(target);
     let pos = target.pos;
-    let map = arena.frame.map();
+    let map = &*arena.frame.level();
     let delta = if pos.x < map.width / 2 { 32 } else { -32 };
     let shooter = &mut arena.frame.players[killer as usize];
     shooter.spawn(pos + Point::new(delta, 0, 0), arena.frame.tick);
@@ -758,7 +758,7 @@ fn the_charge_stays_on_the_throwers_side_of_a_wall_until_recovered() {
     let mut arena = game(Mode::Competitive, 2);
     next_phase(&mut arena);
     let id = arena.frame.objectives.bomb.carrier.unwrap();
-    let map = arena.frame.map();
+    let map = &*arena.frame.level();
     let player = &mut arena.frame.players[id as usize];
     let against_wall = map.walk(player.pos, map.width, 0);
     player.pos = against_wall;

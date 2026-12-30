@@ -14,7 +14,10 @@ pub const HELP: &str = "Open Bulánci
   --level 1..6|ID|TITLE|EAP   start a match on this level
   --arena MODE                tdm, ctf, competitive, lives or royale
   --arenas                    open the arena lobby (F4 from the menu)
-  --map mill|grove|fair|castle  choose a 3D arena
+  --map NAME                   select an arena by slug, number or title
+  --pack FILE.pack             load a compiled arena pack
+  --editor [MAP.json]          open the desktop map editor
+  --bot-skill 100..500         set bot strength or use 0 for mixed skill
   --economy                   buy and save gear between competitive rounds
   --observer                  join the delayed spectator feed or watch bots
   --camera MODE               auto, follow, overview, free or macro
@@ -48,6 +51,9 @@ pub const HELP: &str = "Open Bulánci
 pub struct Options {
     pub(crate) arena: Option<arena::Mode>,
     pub(crate) arenas: bool,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    pub(crate) editor: Option<PathBuf>,
+    pub(crate) bot_skill: u16,
     pub(crate) economy: bool,
     pub(crate) observer: bool,
     pub(crate) camera: Option<u8>,
@@ -119,6 +125,7 @@ impl Options {
         root: Option<&Path>,
     ) -> Result<Self> {
         let mut opts = Self::default();
+        let mut pack: Option<PathBuf> = None;
         let mut args = args.into_iter().peekable();
         while let Some(flag) = args.next() {
             let mut value = || {
@@ -130,6 +137,20 @@ impl Options {
                 "--data" => opts.data = Some(value()?.into()),
                 "--arena" => opts.arena = Some(value()?.parse()?),
                 "--arenas" => opts.arenas = true,
+                "--pack" => {
+                    ensure!(pack.is_none(), "choose one pack");
+                    pack = Some(value()?.into());
+                }
+                "--bot-skill" => opts.bot_skill = value()?.parse()?,
+                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+                "--editor" => {
+                    opts.arenas = true;
+                    opts.editor = Some(
+                        args.next_if(|v| !v.starts_with("--"))
+                            .unwrap_or_default()
+                            .into(),
+                    );
+                }
                 "--economy" => opts.economy = true,
                 "--observer" | "--spectate" => opts.observer = true,
                 "--camera" => {
@@ -186,6 +207,20 @@ impl Options {
                 other => bail!("unknown option {other}, run with --help for usage"),
             }
         }
+        if let Some(path) = pack {
+            let path = root.map_or_else(|| path.clone(), |root| root.join(&path));
+            arena::content::mount(&path)?;
+        }
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        ensure!(
+            opts.editor.is_none()
+                || opts.arena.is_none()
+                    && !opts.network()
+                    && opts.replay.is_none()
+                    && opts.record.is_none()
+                    && !opts.observer,
+            "run the editor separately from a match"
+        );
         if let Some(root) = root {
             opts.resolve_files(root);
         }
@@ -353,6 +388,7 @@ impl Options {
     pub(crate) fn arena_settings(&self) -> Result<arena::Settings> {
         let mut settings = arena::Settings::new(self.arena.unwrap_or_default());
         settings.economy = self.economy;
+        settings.bot_skill = self.bot_skill;
         if let Some(total) = self.total {
             settings.seats = total;
         }

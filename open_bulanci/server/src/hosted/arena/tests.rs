@@ -9,7 +9,7 @@ fn open(cookie: Option<Token>) -> Hosting<'static> {
     Hosting::Create {
         room: "cellar",
         key: OWNER,
-        build: WIRE_ID,
+        build: wire_id(),
         settings: Settings::new(Mode::Tdm),
         watch: false,
         cookie,

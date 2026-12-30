@@ -30,15 +30,12 @@ pub(crate) fn stamp(seconds: u32) -> String {
 }
 
 pub(crate) fn outcome(frame: &Frame) -> Option<String> {
-    use bulanci_core::arena::{
-        map::{Map, MAP_COUNT},
-        rules::EndReason,
-    };
+    use bulanci_core::arena::{map::Map, rules::EndReason};
     if !matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
         return None;
     }
     let result = &frame.objectives;
-    if let Some(map) = result.next_map.filter(|id| *id < MAP_COUNT) {
+    if let Some(map) = result.next_map.filter(|id| *id < Map::count()) {
         return Some(format!("Next map   {}", Map::get(map).name));
     }
     let Some(winner) = result.winner else {
