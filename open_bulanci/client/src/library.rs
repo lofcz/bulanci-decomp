@@ -8,6 +8,7 @@ use crate::options::Options;
 #[cfg(not(target_arch = "wasm32"))]
 use anyhow::Context;
 use anyhow::{ensure, Result};
+use bulanci_core::eap::Archive;
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime, LevelSource, STOCK_LEVELS};
 use bulanci_core::lockstep::MatchConfig;
 #[cfg(not(target_arch = "wasm32"))]
@@ -18,8 +19,8 @@ use std::path::{Path, PathBuf};
 const CZECH: i32 = 1;
 
 pub fn describe_map(bytes: &[u8]) -> Result<LevelDescriptor> {
-    let source = LevelSource::from_eap(bytes)?;
-    LevelRuntime::describe(&source, CZECH)
+    let (archive, _) = Archive::parse(bytes)?;
+    archive.describe_level(CZECH)
 }
 
 #[derive(Default)]

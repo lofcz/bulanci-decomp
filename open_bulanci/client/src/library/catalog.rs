@@ -1,5 +1,6 @@
 use super::describe_map;
 use anyhow::{Context, Result};
+use bulanci_core::eap::COMMUNITY_MAP_FLAG;
 use bulanci_core::levels::LevelDescriptor;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -69,7 +70,10 @@ fn load(paths: Vec<PathBuf>, index: Option<&Path>) -> Vec<(PathBuf, LevelDescrip
     let mut pending = Vec::new();
     for path in paths {
         let stamp = FileStamp::read(&path);
-        if let Some(record) = entries.get(&path).filter(|r| Some(r.stamp) == stamp) {
+        if let Some(record) = entries
+            .get(&path)
+            .filter(|r| Some(r.stamp) == stamp && r.descriptor.key & COMMUNITY_MAP_FLAG != 0)
+        {
             ready.insert(path, record.descriptor.clone());
         } else {
             pending.push((path, stamp, None));

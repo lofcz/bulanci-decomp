@@ -1,4 +1,4 @@
-use crate::levels::{LevelAssets, LevelSource};
+use crate::levels::{LevelAssets, LevelDescriptor, LevelRuntime, LevelSource};
 use anyhow::{ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
 use flate2::read::ZlibDecoder;
@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 pub mod image;
 
 pub const CHUNK_SIZE: usize = 32768;
+pub const COMMUNITY_MAP_FLAG: u32 = 1 << 31;
+const LEVEL_SCRIPT_CLASS: u32 = 2026;
 const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
@@ -165,6 +167,7 @@ struct Entry {
 
 pub struct Archive {
     blocks: Blocks,
+    key: OnceLock<u32>,
     entries: BTreeMap<u32, Entry>,
 }
 
@@ -209,7 +212,14 @@ impl Archive {
                 },
             );
         }
-        Ok((Self { blocks, entries }, &image[..offset]))
+        Ok((
+            Self {
+                blocks,
+                entries,
+                key: OnceLock::new(),
+            },
+            &image[..offset],
+        ))
     }
 
     pub fn get(&self, id: u32) -> Option<(u32, &[u8])> {
@@ -250,19 +260,37 @@ impl Archive {
         Ok(assets)
     }
 
-    pub fn level_source(&self) -> Result<LevelSource> {
+    fn map_key(&self) -> u32 {
+        *self.key.get_or_init(|| map_key(&self.blocks.bytes))
+    }
+
+    fn level_script(&self) -> Result<&[u8]> {
         let id = self
             .ids()
-            .find(|&id| self.class(id) == Some(2026))
+            .find(|&id| self.class(id) == Some(LEVEL_SCRIPT_CLASS))
             .context("missing EAP level script")?;
         let (_, script) = self.get(id).context("invalid EAP level script")?;
-        LevelSource::community(map_key(&self.blocks.bytes), script, self.level_assets()?)
+        Ok(script)
+    }
+
+    pub fn describe_level(&self, language: i32) -> Result<LevelDescriptor> {
+        let key = self.map_key();
+        let script = self.level_script()?;
+        let description = LevelSource::community(key, script, LevelAssets::new())?;
+        LevelRuntime::describe(&description, language).or_else(|_| {
+            let full = LevelSource::community(key, script, self.level_assets()?)?;
+            LevelRuntime::describe(&full, language)
+        })
+    }
+
+    pub fn level_source(&self) -> Result<LevelSource> {
+        LevelSource::community(self.map_key(), self.level_script()?, self.level_assets()?)
     }
 }
 
 pub fn map_key(bytes: &[u8]) -> u32 {
     let digest = Blake2s256::digest(bytes);
-    u32::from_le_bytes(digest[..4].try_into().unwrap()) | 0x80000000
+    u32::from_le_bytes(digest[..4].try_into().unwrap()) | COMMUNITY_MAP_FLAG
 }
 
 impl LevelSource {
@@ -275,6 +303,44 @@ impl LevelSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_level_descriptions_match_the_menu_without_reading_images() -> Result<()> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+        let (mut archive, _) = Archive::parse(&std::fs::read(path)?)?;
+        let key = archive.map_key();
+        assert_ne!(key & COMMUNITY_MAP_FLAG, 0);
+        for mut expected in LevelRuntime::catalog(1)? {
+            let resource = expected.key;
+            expected.key = key;
+            assert_eq!(archive.describe_level(1)?, expected);
+            let script = archive.entries.remove(&resource).unwrap();
+            assert!(script.bytes.get().is_some());
+        }
+        assert!(archive
+            .entries
+            .values()
+            .all(|entry| entry.bytes.get().is_none()));
+        Ok(())
+    }
+
+    #[test]
+    fn map_list_reads_scripts_without_inflating_images() -> Result<()> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig");
+        for name in ["autobusy.eap", "myLevel.eap"] {
+            let bytes = std::fs::read(root.join(name))?;
+            let (archive, _) = Archive::parse(&bytes)?;
+            let descriptor = archive.describe_level(1)?;
+            assert!(archive.entries.values().all(|entry| {
+                (entry.class == LEVEL_SCRIPT_CLASS) == entry.bytes.get().is_some()
+            }));
+            assert_eq!(
+                descriptor,
+                LevelRuntime::describe(&archive.level_source()?, 1)?
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn corrupt_audio_does_not_prevent_hosting_a_level() -> Result<()> {
