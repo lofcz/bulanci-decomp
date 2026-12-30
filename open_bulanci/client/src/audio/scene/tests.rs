@@ -56,6 +56,62 @@ fn lights_pause_return_and_score_are_edge_triggered() {
 }
 
 #[test]
+fn joining_a_running_level_skips_both_actor_and_script_events_in_the_snapshot() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    let (_, mut level) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
+    let world = &mut sim.state;
+    world.level_id = level.map_key();
+    world.tick = 100;
+    world.events = vec![GameEvent::Fired {
+        player: 0,
+        weapon: Weapon::Pistol,
+    }];
+    level.effects = vec![LevelEffect::Sound { index: 1, slot: 10 }];
+    scene.synchronize(world);
+    assert_eq!(
+        scene.schedule(world, Some(&level), None, |_, _| None),
+        [Cue::Music(level.music)]
+    );
+    world.tick += 1;
+    assert_eq!(
+        scene.schedule(world, Some(&level), None, |_, _| None),
+        [
+            sample(Sample::PistolFire, actor_pan(world, 0)),
+            Cue::Sample {
+                bank: level.sound_bank,
+                index: 1,
+                pan: slot_pan(world, &level, 10),
+            },
+        ]
+    );
+}
+
+#[test]
+fn opening_a_match_during_the_intro_keeps_the_first_live_cues() {
+    let mut world = WorldState::default();
+    world.events.push(GameEvent::Countdown { seconds: 5 });
+    for intro in [true, false] {
+        let mut scene = MatchAudio::default();
+        world.tick = u64::from(!intro);
+        scene.synchronize(&world);
+        if intro {
+            assert_eq!(
+                scene.schedule(&world, None, Some(4), |_, _| None),
+                [sample(Sample::StartStop, 0)]
+            );
+            world.tick += 1;
+        }
+        assert_eq!(
+            scene.schedule(&world, None, None, |_, _| None),
+            [sample(Sample::Countdown, 0)]
+        );
+        scene.synchronize(&world);
+        assert!(scene.schedule(&world, None, None, |_, _| None).is_empty());
+    }
+}
+
+#[test]
 fn weapon_markers_pickups_and_bonuses_use_their_own_banks_and_spatial_bounds() {
     let mut scene = MatchAudio::default();
     let mut sim = EngineSimulation::new();
@@ -125,6 +181,120 @@ fn silent_voice() -> (Voice, impl Iterator) {
         vec![0.0f32; 8000],
     ));
     (Voice(std::sync::Arc::new(sink)), queue)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn snapshot_replacement_stops_pending_voices_and_rebases_a_paused_match() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(1, 1, 500, 100);
+    let world = &mut sim.state;
+    world.tick = 100;
+    world.events = vec![
+        GameEvent::Death {
+            victim: 0,
+            attacker: 1,
+            flags: 0,
+            weapon: Some(Weapon::Pistol),
+        },
+        GameEvent::Fired {
+            player: 1,
+            weapon: Weapon::Pistol,
+        },
+    ];
+    let mut voices = Vec::new();
+    scene.dispatch(world, None, None, |_| {
+        let (voice, queue) = silent_voice();
+        voices.push((voice.0.clone(), queue));
+        Some(voice)
+    });
+    assert_eq!(voices.len(), 2);
+    for (sink, queue) in &mut voices {
+        queue.by_ref().take(1000).for_each(drop);
+        assert!(!sink.empty());
+    }
+    world.round.paused = true;
+    assert_eq!(scene.schedule(world, None, None, |_, _| None), [Cue::Pause]);
+    world.tick = 65;
+    world.round.paused = false;
+    scene.synchronize(world);
+    assert_eq!(
+        scene.schedule(world, None, None, |_, _| panic!()),
+        [Cue::Resume]
+    );
+    for (sink, queue) in voices {
+        queue.take(1000).for_each(drop);
+        assert!(sink.empty());
+    }
+    world.tick += 1;
+    world.events = vec![GameEvent::Reloaded { player: 1 }];
+    assert_eq!(
+        scene.schedule(world, None, None, |_, _| panic!()),
+        [sample(Sample::Reload, actor_pan(world, 1))]
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn pause_dialog_controls_effects_immediately_and_respects_replay_pause() -> anyhow::Result<()> {
+    use crate::{app::ClientApp, input::Input, menus::MenuAction, options::Options};
+    use std::time::Duration;
+    use winit::keyboard::KeyCode;
+
+    let options =
+        Options::reference(["--level", "1", "--players", "2", "--mute"].map(String::from))?;
+    let mut client = ClientApp::new(&options)?;
+    let audio = AudioManager::with_output(crate::audio::output::Output::idle());
+    let clip = Pcm::new(&[0, 0], 1, 16, 22050).unwrap();
+    let voice = audio.play_voice(clip, 0).unwrap();
+    client.audio = Some(audio);
+    assert!(!voice.0.is_paused());
+    client.open_pause()?;
+    assert!(voice.0.is_paused());
+    client.perform(MenuAction::Resume)?;
+    assert!(!voice.0.is_paused());
+    client.perform(MenuAction::Replay)?;
+    let voice = client.audio.as_ref().unwrap().play_voice(clip, 0).unwrap();
+    let mut toggle = Input::default();
+    toggle.key(KeyCode::Space, true);
+    client.update_game(&toggle, Duration::ZERO, false)?;
+    assert!(voice.0.is_paused());
+    client.open_pause()?;
+    client.perform(MenuAction::Resume)?;
+    assert!(voice.0.is_paused());
+    client.update_game(&toggle, Duration::ZERO, false)?;
+    assert!(!voice.0.is_paused());
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn pausing_a_replay_does_not_consume_a_completed_death_callback() {
+    let audio = AudioManager::with_output(crate::audio::output::Output::idle());
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(1, 1, 500, 100);
+    assert!(sim.hit(0, 1, 0));
+    let mut lines = Vec::new();
+    scene.schedule(&sim.state, None, None, |index, _| {
+        let (voice, queue) = silent_voice();
+        lines.push((index, queue));
+        Some(voice)
+    });
+    assert_eq!(lines[0].0, Sample::Death as usize);
+    lines[0].1.by_ref().take(8100).for_each(drop);
+    scene.set_replay_transport(&audio, true, false);
+    scene.schedule(&sim.state, None, None, |_, _| panic!());
+    scene.set_replay_transport(&audio, false, false);
+    scene.schedule(&sim.state, None, None, |index, _| {
+        let (voice, queue) = silent_voice();
+        lines.push((index, queue));
+        Some(voice)
+    });
+    assert_eq!(lines[1].0, quip_base(sim.player(0).unwrap()) + 2);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -308,6 +478,9 @@ fn death_and_quips_follow_voice_completion_across_pause() {
     scene.schedule(world, None, None, play);
     assert_eq!(*lines.borrow(), [(Sample::ShotgunDeath as usize, left)]);
     queues.borrow_mut()[0].by_ref().take(8100).for_each(drop);
+    world.tick -= 1;
+    scene.schedule(world, None, None, |_, _| panic!());
+    world.tick += 1;
     scene.schedule(world, None, None, play);
     assert_eq!(lines.borrow()[1], (3, left));
     world.round.paused = true;
@@ -407,6 +580,7 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
     let mut sim = EngineSimulation::new();
     let (runtime, mut stage) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
     runtime.hit(&mut stage, &mut sim, 10, 0, 2).unwrap();
+    let pipe = stage.view_at_slot(10).unwrap().id;
     assert_eq!(
         scene.schedule(&sim.state, Some(&stage), None, |_, _| None),
         [
@@ -418,4 +592,8 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
             }
         ]
     );
+    let emitter = &mut stage.views[pipe as usize - 1];
+    emitter.active = false;
+    emitter.x += 50;
+    assert_eq!(slot_pan(&sim.state, &stage, 10), pan(202));
 }

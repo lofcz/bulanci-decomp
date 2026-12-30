@@ -288,17 +288,13 @@ impl ClientApp {
                 }
             }
             MenuAction::NetworkPause(paused) => {
-                if let Some(session) = self.game.session.as_mut() {
-                    session.pause(self.game.client.as_mut(), paused)?;
-                }
+                self.set_match_pause(paused)?;
                 if !paused && !self.direct {
                     self.save_preferences();
                 }
             }
             MenuAction::Resume => {
-                if let Some(session) = self.game.session.as_mut() {
-                    session.pause(self.game.client.as_mut(), false)?;
-                }
+                self.set_match_pause(false)?;
                 self.menus.close();
             }
             MenuAction::Restart => {
@@ -463,8 +459,9 @@ impl ClientApp {
         self.game.ending = None;
         self.game.pack = pack;
         self.game.score_shown = false;
-        self.game.session = Some(session);
         self.game.audio_state = Default::default();
+        self.game.audio_state.synchronize(session.world());
+        self.game.session = Some(session);
         self.phase = AppPhase::Playing;
         self.menus.begin_round();
         self.scheduler.pause(SLOT_AUDIO_FADE);
@@ -699,7 +696,11 @@ impl ClientApp {
                 }
                 NetworkEvent::Snapshot(snapshot) => {
                     if let Some(s) = self.game.session.as_mut() {
+                        let previous = s.confirmed();
                         s.sync(snapshot)?;
+                        if previous != s.confirmed() {
+                            self.game.audio_state.synchronize(s.world());
+                        }
                         if s.needs_history() {
                             net.request_replay()?;
                         }
@@ -745,19 +746,27 @@ impl ClientApp {
         Ok(())
     }
 
-    pub fn open_pause(&mut self) -> Result<()> {
-        if self.phase == AppPhase::Playing && !self.menus.active() {
-            if let Some(game) = &mut self.game.session {
-                game.pause(self.game.client.as_mut(), true)?;
-                if game.playback_active() {
-                    if let Some(audio) = self.audio.as_ref() {
-                        self.game
-                            .audio_state
-                            .set_replay_transport(audio, true, false);
-                    }
-                }
-                self.menus.pause();
+    fn set_match_pause(&mut self, paused: bool) -> Result<()> {
+        let Some(session) = self.game.session.as_mut() else {
+            return Ok(());
+        };
+        session.pause(self.game.client.as_mut(), paused)?;
+        if let Some((_, _, held, _)) = session.replay_status() {
+            if let Some(audio) = self.audio.as_ref() {
+                self.game
+                    .audio_state
+                    .set_replay_transport(audio, paused || held, false);
             }
+        } else if self.game.client.is_none() {
+            self.update_game_audio();
+        }
+        Ok(())
+    }
+
+    pub fn open_pause(&mut self) -> Result<()> {
+        if self.phase == AppPhase::Playing && !self.menus.active() && self.game.session.is_some() {
+            self.set_match_pause(true)?;
+            self.menus.pause();
         }
         Ok(())
     }

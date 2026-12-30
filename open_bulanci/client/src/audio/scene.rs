@@ -97,8 +97,9 @@ fn slot_pan(world: &WorldState, level: &LevelState, slot: u8) -> i32 {
         return actor_pan(world, slot);
     };
     if view.kind == ViewKind::Obstacle {
-        view.world_collision()
-            .map_or(0, |bounds| pan(bounds.center().x))
+        view.collision
+            .filter(|_| view.is_visible())
+            .map_or(0, |bounds| pan(view.x.saturating_add(bounds.center().x)))
     } else {
         pan(view.x.saturating_add(view.width / 2))
     }
@@ -134,6 +135,7 @@ pub struct MatchAudio {
     level: u32,
     track: u32,
     paused: bool,
+    replay_paused: bool,
     phase: ArenaPhase,
     countdown: Option<u8>,
     effects: Vec<Voice>,
@@ -141,6 +143,20 @@ pub struct MatchAudio {
 }
 
 impl MatchAudio {
+    pub(crate) fn synchronize(&mut self, world: &WorldState) {
+        self.effects.clear();
+        self.speech.clear();
+        self.level = world.level_id;
+        if world.tick > 1 {
+            self.tick = Some(world.tick);
+        } else if self.tick.is_some_and(|last| last > world.tick) {
+            self.tick = None;
+        }
+        if !world.round.finished && self.phase == ArenaPhase::Closing {
+            self.phase = ArenaPhase::Playing;
+        }
+    }
+
     pub(crate) fn set_replay_transport(&mut self, audio: &AudioManager, paused: bool, seek: bool) {
         if seek {
             *self = Self::default();
@@ -148,6 +164,7 @@ impl MatchAudio {
         } else {
             audio.set_replay_paused(paused);
         }
+        self.replay_paused = paused;
     }
 
     fn close(&mut self) -> bool {
@@ -248,6 +265,7 @@ impl MatchAudio {
         {
             *self = Self {
                 level: world.level_id,
+                replay_paused: self.replay_paused,
                 ..Default::default()
             };
         }
@@ -283,8 +301,13 @@ impl MatchAudio {
             self.phase = ArenaPhase::Closing;
             cues.push(sample(Sample::StartStop, 0));
         }
-        self.advance_voices(world, &mut play_voice);
-        if self.tick.is_some_and(|last| last >= world.tick) {
+        if self.tick.is_some_and(|last| last > world.tick) {
+            return cues;
+        }
+        if !self.replay_paused {
+            self.advance_voices(world, &mut play_voice);
+        }
+        if self.tick == Some(world.tick) {
             return cues;
         }
         self.tick = Some(world.tick);
