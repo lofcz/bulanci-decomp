@@ -102,7 +102,9 @@ impl EngineSimulation {
         }
         self.state.players.push(p);
         self.state.players.sort_by_key(|p| p.id);
-        self.reset_bot_timers(id);
+        if !self.preparing_level {
+            self.arm_bot_timers(id);
+        }
         self.update_scores();
     }
 
@@ -174,6 +176,14 @@ impl EngineSimulation {
         self.state.round.paused = paused;
     }
 
+    pub fn begin_level_setup(&mut self, level_id: u32, seed: u32) {
+        self.set_seed(seed);
+        self.preparing_level = true;
+        self.state.level_id = level_id;
+        self.state.script_obstacles.clear();
+        self.state.players.retain(|p| !p.is_roaming());
+    }
+
     pub fn insert_players(&mut self) {
         let participants = self
             .state
@@ -201,19 +211,22 @@ impl EngineSimulation {
     }
 
     pub fn finish_level_setup(&mut self) {
+        self.preparing_level = false;
         let rules = self.state.round.rules;
         if rules.weapon_mode == WeaponMode::BasicWeapons && !rules.training {
             self.state.pickups.retain(|p| p.weapon != Weapon::Shotgun);
             self.spawn_pickup(Weapon::Shotgun);
         }
-        for id in 125..=127 {
-            if self.player(id).is_some() {
-                self.reset_bot_timers(id);
+        for i in 0..self.state.players.len() {
+            let p = &self.state.players[i];
+            if p.is_alive && p.is_bot() {
+                self.arm_bot_timers(p.id);
             }
         }
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        self.preparing_level = false;
         let old = std::mem::take(&mut self.state);
         let rules = RoundRules {
             limit: rules.limit.max(1),

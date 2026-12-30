@@ -177,6 +177,49 @@ fn training_and_vampire_slots_follow_distinct_rules() {
 }
 
 #[test]
+fn touching_hitboxes_still_intersect_the_corresponding_aim_zone() {
+    for (x, y, dir) in [
+        (249, 200, LEFT),
+        (351, 200, RIGHT),
+        (300, 163, UP),
+        (300, 237, DOWN),
+    ] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, x, y);
+        sim.add_player(125, 1, 300, 200);
+        sim.set_seed(6592);
+        sim.tick(&[]);
+        let bot = sim.player(125).unwrap();
+        assert_eq!(bot.bot.target_dir, Some(dir));
+        assert_eq!(bot.facing_dir, dir);
+    }
+}
+
+#[test]
+fn scripted_weapon_and_color_rolls_precede_placement_and_timer_activation() {
+    for (requested_color, actual_color) in [(-1, 4), (1, 1)] {
+        let mut sim = EngineSimulation::new();
+        sim.begin_level_setup(31, 6592);
+        let first = sim.add_opponent(requested_color, 2, 100, -1).unwrap();
+        let second = sim.add_opponent(3, 2, 100, Weapon::Pistol as i32).unwrap();
+        let p = sim.player(first).unwrap();
+        assert_eq!(p.color, actual_color);
+        assert_eq!(p.weapon, Weapon::MachineGun);
+        assert_eq!(p.pos, Position::new(727, 205));
+        assert_eq!(p.facing_dir, RIGHT);
+        assert_eq!(p.bot.wander_ms, 0);
+        let p = sim.player(second).unwrap();
+        assert_eq!(p.pos, Position::new(99, 194));
+        assert_eq!(p.facing_dir, DOWN);
+        sim.finish_level_setup();
+        assert_eq!(sim.player(first).unwrap().bot.wander_ms, 2000);
+        assert_eq!(sim.player(second).unwrap().bot.wander_ms, 5000);
+        sim.begin_level_setup(32, 12);
+        assert!(sim.state.players.is_empty());
+    }
+}
+
+#[test]
 fn training_bot_waits_for_a_visible_clear_line_of_fire() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 100, 100);

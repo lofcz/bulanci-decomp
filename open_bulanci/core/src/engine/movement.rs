@@ -179,7 +179,7 @@ impl EngineSimulation {
         });
         self.state.events.push(GameEvent::Teleport { player: id });
         if id >= 125 {
-            self.reset_bot_timers(id);
+            self.arm_bot_timers(id);
         }
         true
     }

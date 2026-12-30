@@ -49,6 +49,7 @@ pub struct EngineSimulation {
     pub state: WorldState,
     pub pending_spawn_points: Vec<Position>,
     pub tunables: SimTunables,
+    preparing_level: bool,
 }
 
 impl EngineSimulation {

@@ -1,5 +1,5 @@
 use super::EngineSimulation;
-use crate::{BotState, MapObstacle, Weapon, DOWN, LEFT, RIGHT, UP};
+use crate::{MapObstacle, Weapon, DOWN, LEFT, RIGHT, UP};
 
 impl EngineSimulation {
     pub fn add_training_bots(&mut self) {
@@ -19,11 +19,6 @@ impl EngineSimulation {
         weapon: i32,
     ) -> Option<u8> {
         let id = (36..40).find(|&slot| self.player(slot).is_none())?;
-        let color = if (0..8).contains(&color) {
-            color as u8
-        } else {
-            self.rand_range(0, 7) as u8
-        };
         let weapon = if weapon < 0 {
             [
                 Weapon::Pistol,
@@ -33,6 +28,12 @@ impl EngineSimulation {
             ][self.rand_range(0, 3) as usize]
         } else {
             *Weapon::ALL.get(weapon as usize)?
+        };
+        let rolled_color = self.rand_range(0, 7) as u8;
+        let color = if (0..8).contains(&color) {
+            color as u8
+        } else {
+            rolled_color
         };
         if !self.spawn_player(id, color) {
             return None;
@@ -47,26 +48,26 @@ impl EngineSimulation {
 
     pub fn add_vampires(&mut self) {
         for id in 32..36 {
-            if self.spawn_player(id, 7) && id != 32 {
+            let team = self.rand_range(0, 7) as u8;
+            if self.spawn_player(id, team) && id != 32 {
                 self.player_mut(id).unwrap().is_alive = false;
             }
         }
     }
 
-    pub(super) fn reset_bot_timers(&mut self, id: u8) {
+    pub(super) fn arm_bot_timers(&mut self, id: u8) {
         if id < 4 {
             return;
         }
         let now = self.elapsed_ms();
-        let mut bot = BotState::default();
+        let Some(i) = self.player_index(id) else {
+            return;
+        };
         if id >= 125 {
-            bot.teleport_ms = now + self.rand_range(5, 15) as u64 * 1000;
+            self.state.players[i].bot.teleport_ms = now + self.rand_range(5, 15) as u64 * 1000;
         } else {
-            bot.aim_ms = now + 2000;
-            bot.wander_ms = now + self.rand_range(1, 10) as u64 * 1000;
-        }
-        if let Some(p) = self.player_mut(id) {
-            p.bot = bot;
+            self.state.players[i].bot.aim_ms = now + 2000;
+            self.state.players[i].bot.wander_ms = now + self.rand_range(1, 10) as u64 * 1000;
         }
     }
 
@@ -109,7 +110,12 @@ impl EngineSimulation {
                 x2: actor.x2.min(victim.x2),
             }
         };
-        if gap.x1 >= gap.x2 || gap.y1 >= gap.y2 {
+        let aligned = if dir < UP {
+            gap.y1 < gap.y2 && gap.x1 <= gap.x2
+        } else {
+            gap.x1 < gap.x2 && gap.y1 <= gap.y2
+        };
+        if !aligned {
             return false;
         }
         let cover = self
@@ -144,7 +150,7 @@ impl EngineSimulation {
         let idle = p.firing_since_ms.is_none();
         if idle && roaming && now >= p.bot.wander_ms {
             self.wander(i);
-            self.reset_bot_timers(id);
+            self.arm_bot_timers(id);
         } else if idle && !roaming && now >= p.bot.teleport_ms {
             self.teleport(id, -1, -1, false);
         }

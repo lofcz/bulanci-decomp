@@ -1,10 +1,10 @@
-use super::EngineSimulation;
+use super::{EngineSimulation, SimTunables};
 use crate::{Death, GameEvent, Player, RoundMode, Weapon, DOWN, LEFT, NO_OWNER, RIGHT, UP};
 
 const BLAST: u8 = 0x80;
 
 impl Death {
-    fn new(actor: &Player, track: u32, now: u64) -> Self {
+    fn new(actor: &Player, track: u32, now: u64, tunables: SimTunables) -> Self {
         let (anchor_x, anchor_y, frames, frame_ms) = match track {
             0x100cc | 0x100cd => (71, 63, 31, 71),
             0x100ce | 0x100cf => (68, 66, 31, 71),
@@ -29,7 +29,7 @@ impl Death {
             started_ms: now,
             pos: actor.animation_anchor().offset(-anchor_x, -anchor_y),
             duration_ms: (frames as u64 - 1) * frame_ms,
-            collision: (track != 0x100da).then(|| actor.hitbox()),
+            collision: (track != 0x100da).then(|| actor.hitbox_with(tunables)),
             collision_end_frame: if track < 0x10127 { 3 } else { frames * 3 / 4 },
         }
     }
@@ -105,7 +105,7 @@ impl EngineSimulation {
         p.weapon_frame = 0;
         p.ammo[1..].fill(0);
         let release_shotgun = std::mem::take(&mut p.holds_shotgun);
-        let death = Death::new(p, track, now);
+        let death = Death::new(p, track, now, self.tunables);
         let rules = self.state.round.rules;
         if !p.is_bot() && rules.mode == RoundMode::DeathLimit && p.deaths as u32 >= rules.limit {
             self.state.round.elimination_order.push(victim);
@@ -115,7 +115,9 @@ impl EngineSimulation {
         }
         self.state.deaths.push(death);
         if vampire {
-            self.state.deaths.push(Death::new(p, 0x100da, now));
+            self.state
+                .deaths
+                .push(Death::new(p, 0x100da, now, self.tunables));
         }
         if !p.is_bot() {
             p.weapon = Weapon::Pistol;
@@ -175,7 +177,8 @@ impl EngineSimulation {
             p.ammo = Weapon::MAX_AMMO;
         }
         self.state.deaths.retain(|d| d.player_id != id);
-        self.reset_bot_timers(id);
+        p.bot = Default::default();
+        self.arm_bot_timers(id);
         self.state.events.push(GameEvent::Respawn { player: id });
         true
     }
