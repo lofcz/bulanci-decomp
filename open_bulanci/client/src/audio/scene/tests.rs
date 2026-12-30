@@ -1,6 +1,16 @@
 use super::*;
 use bulanci_core::{engine::EngineSimulation, levels::LevelRuntime};
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires the supplied executable in orig"]
+fn closing_animation_follows_the_start_stop_sample_without_an_audio_device() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+    let assets = RetailAssets::load(&path).unwrap();
+    let cue = Pcm::bank(&assets, DEFAULT_BANK, Sample::StartStop as usize).unwrap();
+    assert_eq!(cue.duration_ms(), bulanci_core::engine::ROUND_END_SOUND_MS);
+}
+
 #[test]
 fn lights_pause_return_and_score_are_edge_triggered() {
     let mut scene = MatchAudio::default();
