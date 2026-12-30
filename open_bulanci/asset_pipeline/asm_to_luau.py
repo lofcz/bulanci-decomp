@@ -630,6 +630,203 @@ def _snake(name: str) -> str:
 _INV_OP = {"==": "~=", "~=": "==", "<": ">=", ">": "<=", "<=": ">", ">=": "<"}
 
 
+def expressions(node):
+    yield node
+    if isinstance(node, Op):
+        for arg in node.args:
+            yield from expressions(arg)
+    elif isinstance(node, Sw):
+        yield from expressions(node.scrut)
+    elif isinstance(node, Anim):
+        yield from expressions(node.x)
+        yield from expressions(node.y)
+
+
+def _integer(value):
+    return Op("IntConst", [Num(value)])
+
+
+def _local(index):
+    return Op("GetLocalVar", [Num(index)])
+
+
+def _literal(node):
+    if isinstance(node, Op) and node.name == "IntConst" and len(node.args) == 1:
+        node = node.args[0]
+    return node.value if isinstance(node, Num) else None
+
+
+def _destination(call, teleport, actor):
+    if not isinstance(call, Op) or call.name != "Call" or len(call.args) != 4:
+        return None
+    if call.args[:2] != [FnRef(teleport), actor]:
+        return None
+    x, y = map(_literal, call.args[2:])
+    if x is not None and y is not None:
+        return x, y
+
+
+def _returns(block, value):
+    return not block.stmts and block.term[0] == "return" and _literal(block.term[1]) == value
+
+
+def _exit_rotation(cfg, teleport):
+    blocks = cfg.blocks
+    entry = blocks[cfg.entry]
+    if cfg.func.var_count != 2 or entry.term[0] != "fallthrough":
+        return None
+    first, index, actor = map(_local, range(3))
+    switch = blocks[entry.term[1]]
+    if switch.stmts or switch.term[:2] != ("switch", index):
+        return None
+    cases = dict(switch.term[2])
+    count = len(cases)
+    if not 2 <= count <= 255 or len(switch.term[2]) != count or set(cases) != set(range(count)):
+        return None
+    if entry.stmts != [
+        Op("SetLocalVar", [Num(0), Op("Rand", [_integer(0), _integer(count - 1)])]),
+        Op("SetLocalVar", [Num(1), first]),
+    ]:
+        return None
+    destinations = []
+    increment = None
+    for key in range(count):
+        attempt = blocks[cases[key]]
+        if attempt.stmts or attempt.term[:2] != ("if", "IfEqual"):
+            return None
+        _, _, call, success, hit, miss = attempt.term
+        point = _destination(call, teleport, actor)
+        if point is None or success != _integer(1) or not _returns(blocks[hit], 1):
+            return None
+        advance = blocks[miss]
+        if advance.stmts or advance.term[0] != "goto":
+            return None
+        if increment is not None and increment.off != advance.term[1]:
+            return None
+        increment = blocks[advance.term[1]]
+        destinations.append(point)
+    if increment.stmts != [Op("SetLocalVar", [Num(1), Op("Add", [index, _integer(1)])])]:
+        return None
+    if increment.term[:4] != ("if", "IfNotEqual", index, _integer(count)):
+        return None
+    check, reset = (blocks[target] for target in increment.term[4:])
+    if reset.stmts != [Op("SetLocalVar", [Num(1), _integer(0)])] or reset.term != ("fallthrough", check.off):
+        return None
+    if check.stmts or check.term[:5] != ("if", "IfNotEqual", index, first, switch.off):
+        return None
+    if _returns(blocks[check.term[5]], 0):
+        return destinations
+
+
+@dataclass
+class Portals:
+    teleport: Function
+    routes: dict
+    fallback: int
+    rotations: set
+
+    def emit(self):
+        multiple = any(len(route) > 1 for route in self.routes.values())
+        lines = ["local portalExits = {"]
+        for zone, route in self.routes.items():
+            points = [f"{{x = {x}, y = {y}}}" for x, y in route]
+            if not multiple:
+                lines.append(f"    [{zone}] = {points[0]},")
+            elif len(points) <= 3:
+                lines.append(f"    [{zone}] = {{" + ", ".join(points) + "},")
+            else:
+                lines.append(f"    [{zone}] = {{")
+                lines.extend("        " + ", ".join(group) + "," for group in _chunk_names(points))
+                lines.append("    },")
+        lines += ["}", "", "function EnterZone(zoneId, actorSlot)"]
+        lookup = f"portalExits[zoneId] or portalExits[{self.fallback}]"
+        if multiple:
+            lines += [
+                f"    local exits = {lookup}",
+                "    local first = if #exits == 1 then 0 else engine.rand(0, #exits - 1)",
+                "    for offset = 0, #exits - 1 do",
+                "        local destination = exits[(first + offset) % #exits + 1]",
+                "        if tryTeleport(actorSlot, destination.x, destination.y) == 1 then",
+                "            break",
+                "        end",
+                "    end",
+            ]
+        else:
+            lines += [
+                f"    local destination = {lookup}",
+                "    tryTeleport(actorSlot, destination.x, destination.y)",
+            ]
+        return lines + ["    return 0", "end", ""]
+
+
+def recover_portals(graphs):
+    enter = next((cfg for cfg in graphs if cfg.func.name == "EnterZone" and cfg.func.is_export), None)
+    if enter is None or enter.func.var_count:
+        return None
+    if any(cfg.func.name in {"tryTeleport", "portalExits"} for cfg in graphs):
+        return None
+    entry = enter.blocks[enter.entry]
+    if entry.stmts or entry.term[:2] != ("switch", _local(0)):
+        return None
+    helpers = {cfg.func.start: cfg for cfg in graphs if not cfg.func.is_export}
+    action = Op("TeleportPlayerTo", [_local(0), _local(1), _local(2), _integer(0)])
+    teleport = next((cfg.func for cfg in helpers.values() if not cfg.func.var_count
+                     and cfg.func.name.startswith("fn_0x") and cfg.blocks[cfg.entry].term[:4] == ("if", "IfEqual", action, _integer(0))), None)
+    if teleport is None:
+        return None
+    routes, rotations = {}, set()
+    fallback = None
+    for zone, target in entry.term[2]:
+        if zone in routes:
+            continue
+        if target == entry.term[3]:
+            fallback = zone
+        arm = enter.blocks[target]
+        if len(arm.stmts) != 1 or arm.term[0] != "goto" or not _returns(enter.blocks[arm.term[1]], 0):
+            return None
+        call = arm.stmts[0]
+        point = _destination(call, teleport.start, _local(1))
+        if point is not None:
+            routes[zone] = [point]
+            continue
+        if not isinstance(call, Op) or call.name != "Call" or call.args[1:] != [_local(1)]:
+            return None
+        ref = call.args[0]
+        if not isinstance(ref, FnRef) or ref.addr not in helpers:
+            return None
+        route = _exit_rotation(helpers[ref.addr], teleport.start)
+        if route is None:
+            return None
+        rotations.add(ref.addr)
+        routes[zone] = route
+    if fallback is None:
+        return None
+    if any(cfg.func.is_export and cfg.func.start in rotations | {teleport.start} for cfg in graphs):
+        return None
+    for cfg in graphs:
+        if cfg is not enter:
+            for ins in cfg.func.instrs:
+                if any(isinstance(expr, FnRef) and expr.addr in rotations for expr in expressions(ins.node)):
+                    return None
+    return Portals(teleport, routes, fallback, rotations)
+
+
+PLACEMENTS = {
+    "CreateObstacle": ("block", ["left", "top", "right", "bottom"]),
+    "CreateMine": ("placeMine", ["x", "y"]),
+    "CreateImage": ("placeImage", ["x", "y", "resource"]),
+}
+
+
+def _placement(node):
+    if isinstance(node, Op) and node.name == "InsertView" and len(node.args) == 1:
+        view = node.args[0]
+        if isinstance(view, Op) and view.name in PLACEMENTS:
+            _, params = PLACEMENTS[view.name]
+            if len(view.args) == len(params) and all(_literal(arg) is not None for arg in view.args):
+                return view
+
+
 class Emitter:
     """Per-script emitter; holds the fn-address -> Lua-name map."""
 
@@ -637,6 +834,20 @@ class Emitter:
         self.fn_names = {fn.start: fn.name for fn in reversed(funcs)}
         self.exports = {fn.export_index: fn.name for fn in funcs if fn.is_export}
         self.helpers = set()
+        self.placements = {}
+        streams = set()
+        for fn in funcs:
+            for ins in fn.instrs:
+                view = _placement(ins.node)
+                if view:
+                    self.placements[view.name] = self.placements.get(view.name, 0) + 1
+                node = ins.node
+                if isinstance(node, Op) and node.name == "SetCommStrm" and node.args:
+                    stream = node.args[0]
+                    if isinstance(stream, Op) and stream.name == "GetGlobalVar":
+                        streams.add(_literal(stream.args[0]))
+        self.reserved = set(self.fn_names.values()) | {p for fn in funcs for p in fn.params}
+        self.stream = streams.pop() if len(streams) == 1 and "NETWORK_STREAM" not in self.reserved else None
 
     def fname(self, addr: int) -> str:
         n = self.fn_names.get(addr)
@@ -714,10 +925,18 @@ class Emitter:
             if name.startswith("Shift"):
                 rhs = f"({rhs} % 32)"
             return f"signed(bit32.{fnmap[name]}({E(args[0])}, {rhs}))"
-        if name == "GetGlobalVar":
-            return f"engine.get_global({E(args[0])})"
-        if name == "SetGlobalVar":
-            return f"engine.set_global({E(args[0])}, {E(args[1])})"
+        if name == "SetInsertMode" and len(args) == 1:
+            layer = _literal(args[0])
+            if layer in (0, 1, 2) and self.reserved.isdisjoint({"BACKGROUND", "DEPTH", "FOREGROUND"}):
+                self.helpers.add("layers")
+                return "engine.set_insert_mode(" + ("BACKGROUND", "DEPTH", "FOREGROUND")[layer] + ")"
+        if name in ("GetGlobalVar", "SetGlobalVar"):
+            slot = E(args[0])
+            if self.stream is not None and _literal(args[0]) == self.stream:
+                slot = "NETWORK_STREAM"
+            if name == "GetGlobalVar":
+                return f"engine.get_global({slot})"
+            return f"engine.set_global({slot}, {E(args[1])})"
         if name == "GetLocalVar":
             return fn.local_ref(args[0].value)
         if name == "SetLocalVar":
@@ -744,8 +963,16 @@ class Emitter:
         return f"engine.{_snake(name)}(" + ", ".join(E(a) for a in args) + ")"
 
     def expr_stmt(self, node, fn):
+        view = _placement(node)
+        if view and self.placements.get(view.name, 0) >= 3:
+            name, _ = PLACEMENTS[view.name]
+            if name not in self.reserved:
+                self.helpers.add(view.name)
+                return name + "(" + ", ".join(self.expr(arg, fn) for arg in view.args) + ")"
         if isinstance(node, Op) and node.name == "SetLocalVar":
-            return f"{fn.local_ref(node.args[0].value)} = {self.expr(node.args[1], fn)}"
+            index = node.args[0].value
+            prefix = "local " if fn.inline.get(index) is node else ""
+            return f"{prefix}{fn.local_ref(index)} = {self.expr(node.args[1], fn)}"
         result = self.expr(node, fn)
         if not re.match(r"^[A-Za-z_]\w*(?:\.\w+)?\(", result):
             return "local _ = " + result
@@ -769,14 +996,53 @@ def _indent(lines, n=1):
 class FnEmit:
     """Resolves local/parameter references for one function."""
 
-    def __init__(self, func: Function, nparams: int, param_names: list):
-        self.var_count = func.var_count
-        self.nparams = nparams
+    def __init__(self, cfg: CFG, param_names: list):
+        self.var_count = cfg.func.var_count
         self.param_names = param_names
+        self.names = {}
+        self.inline = {}
+        if not self.var_count:
+            return
+
+        uses = {}
+        for block in cfg.blocks.values():
+            for i, stmt in enumerate([*block.stmts, *block.term]):
+                for node in expressions(stmt):
+                    if isinstance(node, Op) and node.name in ("GetLocalVar", "SetLocalVar"):
+                        uses.setdefault(node.args[0].value, []).append((block.off, i, node))
+        for index, sites in uses.items():
+            off, first, node = sites[0]
+            block = cfg.blocks[off]
+            if (index < self.var_count and node.name == "SetLocalVar"
+                    and first < len(block.stmts) and block.stmts[first] is node
+                    and all(b == off and i > first for b, i, _ in sites[1:])):
+                self.inline[index] = node
+        if cfg.func.name == "Receive":
+            self.names = self.stream_fields(cfg)
+
+    def stream_fields(self, cfg):
+        fields = {}
+        for block in cfg.blocks.values():
+            if block.term[:2] in (("if", "IfEqual"), ("if", "IfNotEqual")):
+                fields["message"] = block.term[2]
+            for stmt in block.stmts:
+                if isinstance(stmt, Op) and stmt.name == "TeleportPlayerTo":
+                    fields.update(zip(("actorSlot", "x", "y"), stmt.args[:3]))
+        names = {}
+        for name, value in fields.items():
+            if not isinstance(value, Op) or value.name != "GetLocalVar":
+                continue
+            index = value.args[0].value
+            assignment = self.inline.get(index)
+            if not assignment or name in self.param_names:
+                continue
+            if isinstance(assignment.args[1], Op) and assignment.args[1].name == "StrmRead":
+                names[index] = name
+        return names
 
     def local_ref(self, idx: int) -> str:
         if idx < self.var_count:
-            return f"local{idx}"
+            return self.names.get(idx, f"local{idx}")
         pos = idx - self.var_count
         if 0 <= pos < len(self.param_names):
             return self.param_names[pos]
@@ -809,6 +1075,8 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
     def stmts(blk):
         out = []
         for s in blk.stmts:
+            if isinstance(s, Op) and s.name == "SetInsertMode" and out and not out[-1].startswith("engine.set_insert_mode("):
+                out.append("")
             out.append(em.expr_stmt(s, fnem))
         return out
 
@@ -949,59 +1217,59 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
 # --------------------------------------------------------------------------
 def _collect_call_arities(funcs):
     arity = {}
-
-    def walk(node):
-        if isinstance(node, Op):
-            if node.name == "Call" and node.args and isinstance(node.args[0], FnRef):
-                a = node.args[0].addr
-                arity[a] = max(arity.get(a, 0), len(node.args) - 1)
-            for x in node.args:
-                walk(x)
-        elif isinstance(node, Sw):
-            walk(node.scrut)
-        elif isinstance(node, Anim):
-            walk(node.x); walk(node.y)
     for fn in funcs:
         for ins in fn.instrs:
-            if ins.node is not None:
-                walk(ins.node)
+            for node in expressions(ins.node):
+                if isinstance(node, Op) and node.name == "Call" and node.args and isinstance(node.args[0], FnRef):
+                    target = node.args[0].addr
+                    arity[target] = max(arity.get(target, 0), len(node.args) - 1)
     return arity
 
 
 def _max_local_index(func: Function) -> int:
-    hi = -1
-
-    def walk(node):
-        nonlocal hi
-        if isinstance(node, Op):
-            if node.name in ("GetLocalVar", "SetLocalVar") and node.args and isinstance(node.args[0], Num):
-                hi = max(hi, node.args[0].value)
-            for x in node.args:
-                walk(x)
-        elif isinstance(node, Sw):
-            walk(node.scrut)
-        elif isinstance(node, Anim):
-            walk(node.x); walk(node.y)
-    for ins in func.instrs:
-        if ins.node is not None:
-            walk(ins.node)
-    return hi
+    return max((
+        node.args[0].value
+        for ins in func.instrs
+        for node in expressions(ins.node)
+        if isinstance(node, Op) and node.name in ("GetLocalVar", "SetLocalVar")
+        and node.args and isinstance(node.args[0], Num)
+    ), default=-1)
 
 
 def transpile_asm(text: str, kind=None) -> str:
     funcs = parse_asm(text, kind)
     if not funcs:
         raise ValueError("No entry points in script")
+    graphs = [build_cfg(fn) for fn in funcs]
     arities = _collect_call_arities(funcs)
+    portals = recover_portals(graphs)
+    if portals:
+        portals.teleport.name = "tryTeleport"
+        portals.teleport.params = ["actorSlot", "x", "y"]
+        graphs = [cfg for cfg in graphs if cfg.func.start not in portals.rotations]
+        graphs.sort(key=lambda cfg: cfg.func is not portals.teleport)
     em = Emitter(funcs)
     out = []
-    local_names = [fn.name for fn in funcs if not fn.is_export]
+    ignored = [
+        cfg.func.name for cfg in graphs
+        if cfg.func.is_export and not cfg.func.var_count and _returns(cfg.blocks[cfg.entry], 0)
+    ]
+    if len(ignored) < 2 or "ignore" in em.reserved:
+        ignored = []
+    local_names = [cfg.func.name for cfg in graphs if not cfg.func.is_export
+                   and not (portals and cfg.func is portals.teleport)]
     for chunk in _chunk_names(local_names):
         out.append("local " + ", ".join(chunk))
     if local_names:
         out.append("")
 
-    for fn in funcs:
+    for cfg in graphs:
+        fn = cfg.func
+        if portals and fn.name == "EnterZone":
+            out += portals.emit()
+            continue
+        if fn.name in ignored:
+            continue
         nparams = max(
             _max_local_index(fn) - fn.var_count + 1,
             arities.get(fn.start, 0),
@@ -1010,20 +1278,38 @@ def transpile_asm(text: str, kind=None) -> str:
         pnames = [fn.params[i] if i < len(fn.params) else f"arg{i}" for i in range(nparams)]
         varargs = any(re.search(r"\b(?:ArgCount|GetArg)\(", ins.raw) for ins in fn.instrs)
         params = "..." if varargs else ", ".join(pnames)
-        out.append(f"function {fn.name}({params})")
         decls = []
         if varargs:
             decls += ['local argCount = select("#", ...)', "local args = {...}"]
             pnames = [f"args[{i + 1}]" for i in range(nparams)]
-        fnem = FnEmit(fn, nparams, pnames)
-        if fn.var_count:
-            names = ", ".join(f"local{i}" for i in range(fn.var_count))
-            zeros = ", ".join("0" for _ in range(fn.var_count))
-            decls.append(f"local {names} = {zeros}")
-        out += _indent(decls + structure_function(build_cfg(fn), em, fnem))
+        fnem = FnEmit(cfg, pnames)
+        slots = [fnem.local_ref(i) for i in range(fn.var_count) if i not in fnem.inline]
+        if slots:
+            decls.append("local " + ", ".join(slots) + " = " + ", ".join("0" for _ in slots))
+        body = decls + structure_function(cfg, em, fnem)
+        scope = "local " if portals and fn is portals.teleport else ""
+        out.append(f"{scope}function {fn.name}({params})")
+        out += _indent(body)
         out += ["end", ""]
 
-    header = ['local engine = require("@engine")', ""]
+    if ignored:
+        out += ["local function ignore()", "    return 0", "end", ""]
+        out += [name + " = ignore" for name in ignored] + [""]
+
+    header = ['local engine = require("@engine")']
+    if "layers" in em.helpers:
+        header.append("local BACKGROUND, DEPTH, FOREGROUND = 0, 1, 2")
+    if em.stream is not None:
+        header.append(f"local NETWORK_STREAM = {em.stream}")
+    header.append("")
+    for operation, (helper, params) in PLACEMENTS.items():
+        if operation in em.helpers:
+            args = ", ".join(params)
+            header += [
+                f"local function {helper}({args})",
+                f"    engine.insert_view(engine.{_snake(operation)}({args}))",
+                "end", "",
+            ]
     if "signed" in em.helpers:
         header += [
             "local function signed(value)",

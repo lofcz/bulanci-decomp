@@ -1,6 +1,6 @@
 local engine = {}
 local globals, slots, timers, incoming, outgoing, packets, trace
-local seed, network, nextId, nextTimer, active, attempts
+local seed, network, nextId, nextTimer, active, attempts, zones, blocked
 
 local function record(name, ...)
     local args = {...}
@@ -108,17 +108,23 @@ function engine.strm_read(stream, bytes)
         local byte = assert(table.remove(incoming, 1), "short level message")
         value += bit32.lshift(byte, offset * 8)
     end
-    return value
+    return if value >= 2147483648 then value - 4294967296 else value
 end
 
 function engine.is_animation_playing(view)
     return active and 1 or 0
 end
 
+function engine.define_trace_area(zone, ...)
+    record("define_trace_area", zone, ...)
+    table.insert(zones, zone)
+    return 0
+end
+
 function engine.teleport_player_to(actor, x, y, allowOccupied)
     record("teleport_player_to", actor, x, y, allowOccupied)
     attempts = attempts + 1
-    return (allowOccupied == 1 or attempts % 3 == 0) and 1 or 0
+    return (allowOccupied == 1 or (not blocked and attempts % 3 == 0)) and 1 or 0
 end
 
 local function bind(names, result)
@@ -131,7 +137,7 @@ local function bind(names, result)
 end
 
 bind("create_anim create_image create_obstacle strm_create_mem new_collection get_resource create_mine", handle)
-bind("load_preface set_music insert_bulanci insert_vampires insert_opponent define_trace_area " ..
+bind("load_preface set_music insert_bulanci insert_vampires insert_opponent " ..
      "define_simple_trace_area strm_destroy free_object play_slot_sound fire_shot fire_shot_ex",
      function() return 0 end)
 bind("set_insert_mode insert_view set_order_axis set_obstacle_bounds enable_fire_through " ..
@@ -146,6 +152,7 @@ end
 
 local function start(initialSeed, role)
     globals, slots, timers, incoming, outgoing = {}, {}, {}, {}, {}
+    zones, blocked = {}, false
     seed, network, nextId, nextTimer, active, attempts = initialSeed, role, 0, 0, false, 0
     invoke("Describe", Describe, 1)
     assert(type(globals[0]) == "string" and type(globals[1]) == "number" and type(globals[2]) == "string")
@@ -207,10 +214,18 @@ local function run(initialSeed, role, full)
         invoke("ImageNotify", ImageNotify, 0, 0)
         invoke("Hit", Hit, 0, 1, 2)
         invoke("Timer", Timer, 0)
-        for actor = 0, 3 do
-            invoke("EnterZone", EnterZone, 0, actor)
-            invoke("LeaveZone", LeaveZone, 0, actor)
+        if #zones == 0 then
+            table.insert(zones, 0)
         end
+        table.insert(zones, -1)
+        for _, zone in ipairs(zones) do
+            for actor = 0, 3 do
+                blocked = actor == 3
+                invoke("EnterZone", EnterZone, zone, actor)
+                invoke("LeaveZone", LeaveZone, zone, actor)
+            end
+        end
+        blocked = false
     end
     local sent = packets
     packets = {}
