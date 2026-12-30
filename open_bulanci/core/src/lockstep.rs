@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, VecDeque};
 pub const PROTOCOL_VERSION: u16 = 1;
 pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
 pub const MAX_PLAYERS: u8 = 4;
-pub const HISTORY_TICKS: usize = 240;
+pub const HISTORY_TICKS: usize = 4 * TICK_RATE as usize;
+pub const RECOVERY_TICKS: usize = 16 * TICK_RATE as usize;
 pub const MAX_PREDICTION: u64 = 24;
 pub const MAX_INPUT_LEAD: u64 = 120;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
@@ -327,7 +328,7 @@ impl Snapshot {
             "invalid snapshot state hash"
         );
         ensure!(
-            self.recent.len() <= HISTORY_TICKS,
+            self.recent.len() <= RECOVERY_TICKS,
             "oversized snapshot history"
         );
         if let Some(last) = self.recent.back() {
@@ -649,10 +650,21 @@ impl Inputs {
 }
 
 fn remember(history: &mut VecDeque<AuthoritativeFrame>, frame: AuthoritativeFrame) {
-    if history.len() >= HISTORY_TICKS {
+    if history.len() >= RECOVERY_TICKS {
         history.pop_front();
     }
     history.push_back(frame);
+}
+
+fn after(
+    history: &VecDeque<AuthoritativeFrame>,
+    tick: u64,
+) -> impl Iterator<Item = &AuthoritativeFrame> {
+    let remaining = history
+        .back()
+        .map_or(0, |frame| frame.tick.saturating_sub(tick));
+    let count = remaining.min(history.len() as u64) as usize;
+    history.iter().skip(history.len() - count)
 }
 
 pub struct Authority {
@@ -740,10 +752,18 @@ impl Authority {
     }
 
     pub fn sync_snapshot(&self) -> Snapshot {
+        self.sync_snapshot_since(0)
+    }
+
+    pub fn sync_snapshot_since(&self, through: u64) -> Snapshot {
         let mut snapshot = self.snapshot();
-        snapshot.recent = self.history.clone();
+        snapshot.recent = self
+            .frames_since(through.saturating_sub(1))
+            .cloned()
+            .collect();
         snapshot
     }
+
     pub fn hash(&self) -> StateHash {
         self.game.snapshot.hash
     }
@@ -764,12 +784,15 @@ impl Authority {
     }
 
     pub fn frame(&self, tick: u64) -> Option<&AuthoritativeFrame> {
+        if self.tick().saturating_sub(tick) >= HISTORY_TICKS as u64 {
+            return None;
+        }
         let first = self.history.front()?.tick;
         self.history.get(tick.checked_sub(first)?.try_into().ok()?)
     }
 
     pub fn frames_since(&self, tick: u64) -> impl Iterator<Item = &AuthoritativeFrame> {
-        self.history.iter().filter(move |frame| frame.tick > tick)
+        after(&self.history, tick)
     }
 
     pub fn schedule(&mut self, tick: u64, command: Command) -> Result<()> {
@@ -931,7 +954,7 @@ impl Predictor {
     }
 
     pub fn confirmed_frames_since(&self, tick: u64) -> impl Iterator<Item = &AuthoritativeFrame> {
-        self.history.iter().filter(move |frame| frame.tick > tick)
+        after(&self.history, tick)
     }
 
     pub fn predict(&mut self, input: InputFrame) -> Result<()> {

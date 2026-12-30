@@ -3,7 +3,7 @@ use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::{LevelRole, LevelSource};
 use bulanci_core::lockstep::{
     Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry, Snapshot,
-    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION,
+    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION, RECOVERY_TICKS,
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::{FrameInputs, GameEvent, RoundRules};
@@ -198,12 +198,12 @@ fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<(
     let mut replay = Replay::new(host.snapshot());
     let mut peer = Predictor::new(host.snapshot())?;
     host.schedule(1, Command::Start)?;
-    for _ in 0..=HISTORY_TICKS {
+    for _ in 0..=RECOVERY_TICKS {
         host.advance()?;
         peer.advance()?;
     }
     assert_eq!(peer.tick(), MAX_PREDICTION);
-    assert_eq!(host.frames_since(0).count(), HISTORY_TICKS);
+    assert_eq!(host.frames_since(0).count(), RECOVERY_TICKS);
     assert!(host.frame(1).is_none());
     assert!(peer
         .receive(host.frame(host.tick()).unwrap().clone())
@@ -219,6 +219,37 @@ fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<(
     assert_eq!(late.record_confirmed(&peer)?, 0);
     assert_eq!(late.verify()?, host.snapshot());
     assert_eq!(peer.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn resync_beyond_retransmit_window_restores_all_missed_replay_frames() -> Result<()> {
+    let mut host = room(MatchConfig::for_map(65857)?)?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    let gap = 10 * TICK_RATE;
+    for tick in 1..=25 * TICK_RATE {
+        host.submit(controls(tick, 0))?;
+        host.submit(controls(tick, 1))?;
+        let frame = host.advance()?;
+        if tick % gap == 0 {
+            let through = peer.confirmed_tick();
+            assert!(tick - through > HISTORY_TICKS as u64);
+            assert!(host.frame(through + 1).is_none());
+            let snapshot = host.sync_snapshot_since(through);
+            peer.sync(Snapshot::decode(&snapshot.encode()?)?)?;
+            assert_eq!(replay.record_confirmed(&peer)?, gap as usize);
+        } else if tick > 2 * gap {
+            peer.receive(frame)?;
+            replay.record_confirmed(&peer)?;
+        }
+    }
+    assert_eq!(replay.last_tick(), host.tick());
+    assert_eq!(
+        Replay::decode(&replay.encode()?)?.verify()?,
+        host.snapshot()
+    );
     Ok(())
 }
 
