@@ -223,46 +223,60 @@ impl Tiles {
 impl Scene {
     fn cutaway(&self, map: &Map) -> Vector {
         let camera = self.camera;
-        if camera.zoom < 0.28 {
-            return [0.; 4];
-        }
-        let [_, _, eye] = camera.axes();
-        let mut nearest = 88. * 88.;
-        let mut focus = [0.; 4];
-        for &(foot, _) in &self.shadows {
-            let d = delta(vector(foot), camera.center);
-            let separation = dot(d, d);
-            if separation >= nearest {
-                continue;
+        let foot = if let Some(foot) = self.focus {
+            let [x, y] = camera.project(foot);
+            let width = 24. * camera.zoom;
+            let height = 46. * camera.zoom;
+            if x + width < 0.
+                || y + width < 0.
+                || x - width >= WIDTH as f32
+                || y - height >= HEIGHT as f32
+            {
+                return [0.; 4];
             }
-            nearest = separation;
-            let [x, y, z] = eye.map(|c| (c * 768.) as i32);
-            let blocked = [4, 18, 29].into_iter().any(|h| {
-                let p = foot + Point::new(0, 0, h);
-                map.trace(p, p + Point::new(x, y, z)).is_some_and(|hit| {
-                    hit.pos.x > 0
-                        && hit.pos.y > 0
-                        && hit.pos.x < map.width
-                        && hit.pos.y < map.height
-                })
-            });
-            let overhang = self.scenery.props().any(|prop| {
-                let center = prop.pos + Point::new(0, 0, prop.size * 2 / 3);
-                let path = delta(vector(center), vector(foot));
-                let along = dot(path, eye);
-                let reach = prop.size as f32 * 0.52 + 18.;
-                along > 15. && dot(path, path) - along * along < reach * reach
-            });
-            let radius = if blocked {
-                70.
-            } else if overhang {
-                43.
-            } else {
-                23.
+            foot
+        } else {
+            if camera.zoom < 0.28 {
+                return [0.; 4];
+            }
+            let mut nearest = 88. * 88.;
+            let mut candidate = None;
+            for &(foot, _) in &self.shadows {
+                let d = delta(vector(foot), camera.center);
+                let separation = dot(d, d);
+                if separation < nearest {
+                    nearest = separation;
+                    candidate = Some(foot);
+                }
+            }
+            let Some(foot) = candidate else {
+                return [0.; 4];
             };
-            focus = extend(vector(foot), camera.zoom * radius);
-        }
-        focus
+            foot
+        };
+        let [_, _, eye] = camera.axes();
+        let [x, y, z] = eye.map(|c| (c * 768.) as i32);
+        let blocked = [4, 18, 29].into_iter().any(|h| {
+            let p = foot + Point::new(0, 0, h);
+            map.trace(p, p + Point::new(x, y, z)).is_some_and(|hit| {
+                hit.pos.x > 0 && hit.pos.y > 0 && hit.pos.x < map.width && hit.pos.y < map.height
+            })
+        });
+        let overhang = self.scenery.props().any(|prop| {
+            let center = prop.pos + Point::new(0, 0, prop.size * 2 / 3);
+            let path = delta(vector(center), vector(foot));
+            let along = dot(path, eye);
+            let reach = prop.size as f32 * 0.52 + 18.;
+            along > 15. && dot(path, path) - along * along < reach * reach
+        });
+        let radius = if blocked {
+            70.
+        } else if overhang {
+            43.
+        } else {
+            23.
+        };
+        extend(vector(foot), camera.zoom * radius)
     }
 }
 

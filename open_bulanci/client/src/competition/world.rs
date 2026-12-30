@@ -123,6 +123,7 @@ struct Flash {
 
 pub struct Scene {
     camera: Camera,
+    focus: Option<Point>,
     scenery: Scenery,
     broken_lights: u64,
     zone: Option<(Zone, u32)>,
@@ -138,6 +139,7 @@ impl Scene {
         let royale = frame.mode == Mode::BattleRoyale && (zone.radius > 0 || zone.deadline != 0);
         Self {
             camera,
+            focus: None,
             scenery: Scenery {
                 map: frame.map,
                 banners: frame.mode != Mode::Ctf,
@@ -149,6 +151,10 @@ impl Scene {
             streaks: Vec::new(),
             flashes: Vec::new(),
         }
+    }
+
+    pub fn focus(&mut self, feet: Point) {
+        self.focus = Some(feet);
     }
 
     pub fn billboard(

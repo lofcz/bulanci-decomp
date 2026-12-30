@@ -58,6 +58,32 @@ fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyho
     behind.billboard(&tag, None, area, Color::WHITE, foot);
     let covered = draw(behind, &mut canvas, &mut renderer)?;
     assert_eq!(baseline.get_pixel(400, 288), covered.get_pixel(400, 288));
+    for (offset, zoom) in [(114, 2.7), (254, 1.35), (816, 0.22)] {
+        let teammate = foot + Point::new(offset, 0, 0);
+        let camera = Camera {
+            center: vector(teammate),
+            zoom,
+            ..camera
+        };
+        let [x, y] = camera.project(foot);
+        let banner = Rect::new(x - 4., y - 8., 8., 8.);
+        for selected in [false, true] {
+            let mut scene = Scene::new(camera, &frame);
+            scene.shadow(teammate, 15.);
+            scene.shadow(foot, 15.);
+            if selected {
+                scene.focus(foot);
+            }
+            scene.billboard(&tag, None, banner, Color::WHITE, foot);
+            let image = draw(scene, &mut canvas, &mut renderer)?;
+            let [r, g, b, _] = image.get_pixel(x as u32, y as u32 - 4).0;
+            assert_eq!(
+                r > 100 && b > 100 && g < 40,
+                selected,
+                "zoom={zoom} offset={offset} {r}/{g}/{b}"
+            );
+        }
+    }
     for (z, expected) in [(12, false), (deck.max.z + 12, true)] {
         let mut scene = Scene::new(camera, &frame);
         scene.streak(
