@@ -6,16 +6,58 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Deserialize)]
-pub(super) struct Entry {
+pub struct Badge {
+    pub color: [u8; 3],
+    pub strokes: Vec<Vec<(i32, i32)>>,
+    #[serde(default)]
+    pub dots: Vec<(i32, i32, f32)>,
+}
+
+impl Badge {
+    fn load(name: &str, data: &[u8]) -> Result<Self> {
+        let icon: Self = serde_json::from_slice(data).with_context(|| format!("read {name}"))?;
+        let fits = |x: i32, y: i32| (-30..=30).contains(&x) && (-11..=11).contains(&y);
+        ensure!(
+            (1..=64).contains(&icon.strokes.len())
+                && icon
+                    .strokes
+                    .iter()
+                    .all(|line| (2..=128).contains(&line.len())
+                        && line.iter().all(|&(x, y)| fits(x, y)))
+                && icon.dots.len() <= 64
+                && icon
+                    .dots
+                    .iter()
+                    .all(|&(x, y, r)| fits(x, y) && (0.25..=8.).contains(&r)),
+            "invalid badge in {name}"
+        );
+        Ok(icon)
+    }
+}
+
+#[derive(Deserialize)]
+pub struct Entry {
     pub id: u8,
     pub slug: String,
     pub name: String,
+    #[serde(default)]
+    pub short_name: String,
+    #[serde(skip)]
+    pub badge: Option<Badge>,
     #[serde(skip)]
     map: OnceLock<Arc<Map>>,
 }
 
 impl Entry {
-    pub fn from_source(path: &str, bytes: &[u8]) -> Result<Self> {
+    pub fn title(&self) -> &str {
+        if self.short_name.trim().is_empty() {
+            &self.name
+        } else {
+            &self.short_name
+        }
+    }
+
+    pub(super) fn from_source(path: &str, bytes: &[u8]) -> Result<Self> {
         let entry: Self =
             serde_json::from_slice(bytes).with_context(|| format!("read map {path}"))?;
         ensure!(
@@ -34,25 +76,31 @@ impl Entry {
         ensure!(
             !entry.name.trim().is_empty()
                 && entry.name.len() <= 128
-                && !entry.name.chars().any(char::is_control),
+                && !entry.name.chars().any(char::is_control)
+                && entry.short_name.len() <= 128
+                && !entry.short_name.chars().any(char::is_control),
             "invalid map name in {path}"
         );
         Ok(entry)
     }
-    pub fn source(&self) -> String {
+    pub(super) fn source(&self) -> String {
         format!("maps/{}.json", self.slug)
     }
-    pub fn routes(&self) -> String {
+    pub(super) fn routes(&self) -> String {
         format!("navigation/{}.nav", self.slug)
     }
-    pub fn level<'a>(&'a self, assets: &Entries) -> Result<&'a Arc<Map>> {
+    pub(super) fn level<'a>(&'a self, assets: &Entries) -> Result<&'a Arc<Map>> {
         if let Some(level) = self.map.get() {
             return Ok(level);
         }
+        let map = self.load(assets)?;
+        Ok(self.map.get_or_init(|| Arc::new(map)))
+    }
+
+    fn load(&self, assets: &Entries) -> Result<Map> {
         let nav = assets.get(&self.routes()).context("missing navigation")?;
         let source = assets.get(&self.source()).context("missing map geometry")?;
-        let map = Map::load(source, nav).with_context(|| format!("load {}", self.slug))?;
-        Ok(self.map.get_or_init(|| Arc::new(map)))
+        Map::load(source, nav).with_context(|| format!("load {}", self.slug))
     }
 }
 
@@ -64,7 +112,12 @@ pub(super) fn catalog(assets: &Entries) -> Result<Vec<Entry>> {
     let mut maps = Vec::new();
     let mut names = BTreeSet::new();
     for (path, data) in assets.iter().filter(|(p, _)| is_map(p)) {
-        let entry = Entry::from_source(path, data)?;
+        let mut entry = Entry::from_source(path, data)?;
+        let badge = format!("maps/{}/badge.json", entry.slug);
+        entry.badge = assets
+            .get(&badge)
+            .map(|data| Badge::load(&badge, data))
+            .transpose()?;
         ensure!(
             names.insert(entry.slug.to_ascii_lowercase()),
             "duplicate map slug in {path}"
@@ -103,7 +156,7 @@ pub(super) fn validate_assets(assets: &Entries, maps: &[Entry]) -> Result<()> {
         }
     }
     for entry in maps {
-        let map = entry.level(assets)?;
+        let map = entry.load(assets)?;
         for name in map
             .scenery
             .iter()

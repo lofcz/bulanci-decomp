@@ -1,5 +1,5 @@
 use crate::gfx::{Canvas, Color};
-use bulanci_core::arena::{map::Theme, Mode};
+use bulanci_core::arena::{content::Badge, Mode};
 
 fn stroke(d: &mut Canvas, x: i32, y: i32, points: &[(i32, i32)], color: Color) {
     for pair in points.windows(2) {
@@ -110,67 +110,34 @@ pub(super) fn mode(d: &mut Canvas, x: i32, y: i32, mode: Mode, color: Color) {
     }
 }
 
-pub(super) fn map(d: &mut Canvas, x: i32, y: i32, theme: Theme, color: Color) {
-    match theme {
-        Theme::Mill => {
-            stroke(d, x, y, &[(-13, -1), (0, -10), (13, -1)], color);
-            stroke(d, x, y, &[(-10, -2), (-10, 9), (10, 9), (10, -2)], color);
-            d.draw_rectangle_lines(x - 5, y, 10, 9, color);
-            d.draw_rectangle(x - 5, y + 4, 10, 1, color);
+pub(super) fn map(d: &mut Canvas, x: i32, y: i32, icon: Option<&Badge>, color: Color) {
+    if let Some(icon) = icon {
+        for line in &icon.strokes {
+            stroke(d, x, y, line, color);
         }
-        Theme::Grove => {
-            stroke(
-                d,
-                x,
-                y,
-                &[
-                    (-12, 1),
-                    (-7, -8),
-                    (-2, -10),
-                    (2, -10),
-                    (7, -8),
-                    (12, 1),
-                    (-12, 1),
-                ],
-                color,
-            );
-            stroke(d, x, y, &[(-4, 1), (-5, 9), (5, 9), (4, 1)], color);
-            d.draw_circle(x - 3, y - 4, 2., color);
-            d.draw_circle(x + 4, y - 2, 1.5, color);
+        for &(u, v, r) in &icon.dots {
+            d.draw_circle(x + u, y + v, r, color);
         }
-        Theme::Fair => {
-            stroke(
-                d,
-                x,
-                y,
-                &[(-12, -1), (-7, -9), (7, -9), (12, -1), (-12, -1)],
-                color,
-            );
-            stroke(d, x, y, &[(-9, 0), (-9, 9), (9, 9), (9, 0)], color);
-            stroke(d, x, y, &[(-9, 5), (9, 5)], color);
-            for dir in [-1, 1] {
-                stroke(d, x, y, &[(3 * dir, -9), (4 * dir, -1)], color);
-            }
-        }
-        Theme::Castle => {
-            stroke(d, x, y, &[(-10, -5), (10, -5)], color);
-            for dir in [-1, 1] {
-                stroke(
-                    d,
-                    x,
-                    y,
-                    &[
-                        (10 * dir, -10),
-                        (10 * dir, 9),
-                        (3 * dir, 9),
-                        (3 * dir, 4),
-                        (0, 1),
-                    ],
-                    color,
-                );
-                d.draw_rectangle(x + 5 * dir - 1, y - 10, 2, 5, color);
-            }
-            d.draw_rectangle(x - 1, y - 10, 2, 5, color);
+    } else {
+        stroke(
+            d,
+            x,
+            y,
+            &[
+                (-12, -7),
+                (-4, -10),
+                (4, -7),
+                (12, -10),
+                (12, 7),
+                (4, 10),
+                (-4, 7),
+                (-12, 10),
+                (-12, -7),
+            ],
+            color,
+        );
+        for i in [-4, 4] {
+            stroke(d, x + i, y, &[(0, -8), (0, 8)], color);
         }
     }
 }

@@ -227,8 +227,11 @@ impl Ballot {
                     let map = Map::get(id);
                     let h = (row_height - 18) as f32;
                     let thumbnail = radar.chart(map);
-                    let w = h * thumbnail.width() as f32 / thumbnail.height() as f32;
-                    let area = Rect::new(243. - w * 0.5, (y + 8) as f32, w, h);
+                    let ratio = thumbnail.width() as f32 / thumbnail.height() as f32;
+                    let w = (h * ratio).min(100.);
+                    let h = w / ratio;
+                    let area =
+                        Rect::new(243. - w * 0.5, (y + row_height / 2) as f32 - h * 0.5, w, h);
                     d.canvas.sprite(thumbnail, None, area, Color::WHITE);
                     let center = y + row_height / 2;
                     let details = format!(
@@ -238,11 +241,12 @@ impl Ballot {
                         map.lights.len()
                     );
                     if row_height >= 64 {
-                        d.text(321, center - 13, &map.name, color);
+                        d.text(321, center - 13, &d.fit(&map.name, 269), color);
                         d.text(321, center + 12, &details, PALE);
                     } else {
-                        d.text(302, center, &map.name, color);
-                        d.text(604 - d.font.width(&details), center, &details, PALE);
+                        let start = 592 - d.font.width(&details);
+                        d.text(302, center, &d.fit(&map.name, start - 316), color);
+                        d.text(start, center, &details, PALE);
                     }
                     if selected {
                         d.canvas.draw_circle(608, center, 4., GOLD);

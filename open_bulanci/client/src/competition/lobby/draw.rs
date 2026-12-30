@@ -5,10 +5,7 @@ use super::super::world::{Camera, Scene};
 use super::{layout::*, *};
 use crate::font::utf32_to_cp1250;
 use crate::gfx::{Color, Rect};
-use bulanci_core::arena::{
-    map::{Map, Theme},
-    Frame,
-};
+use bulanci_core::arena::{content, map::Map, Frame};
 
 const PAPER: Color = Color::new(13, 20, 29, 245);
 const DARK: Color = Color::new(11, 17, 25, 255);
@@ -68,13 +65,11 @@ fn accent(mode: Mode) -> Color {
     }
 }
 
-fn map_color(theme: Theme) -> Color {
-    match theme {
-        Theme::Mill => BLUE,
-        Theme::Grove => AQUA,
-        Theme::Fair => GOLD,
-        Theme::Castle => Color::new(200, 176, 255, 255),
-    }
+fn map_color(id: u8) -> Color {
+    content::info(id).badge.as_ref().map_or(BLUE, |icon| {
+        let [r, g, b] = icon.color;
+        Color::new(r, g, b, 255)
+    })
 }
 
 impl Lobby {
@@ -234,7 +229,7 @@ impl Lobby {
         d.fill(276, 34, 1, 25, Color::new(255, 255, 255, 110));
         d.text(297, 47, "A R E N A S", GOLD);
         let map = Map::get(self.settings().map);
-        let color = map_color(map.theme);
+        let color = map_color(map.id);
         d.fill(24, 356, 4, 58, color);
         let title = d.fit(&map.name, 172);
         label(d, 41, 356, &title, DARK);
@@ -296,13 +291,13 @@ impl Lobby {
             for id in self.maps() {
                 let t = Target::Map(id);
                 let a = t.area();
-                let level = Map::get(id);
-                let tint = map_color(level.theme);
+                let level = content::info(id);
+                let tint = map_color(id);
                 let selected = id == map.id;
                 let hot = self.highlight(t);
                 d.panel(a.x, a.y, a.w, a.h, if hot { SOFT } else { REST });
                 let mark = if selected || hot { tint } else { MUTED };
-                icons::map(d.canvas, a.cx(), a.y + 13, level.theme, mark);
+                icons::map(d.canvas, a.cx(), a.y + 13, level.badge.as_ref(), mark);
                 let title = d.fit(level.title(), a.w - 6);
                 d.center(
                     a.cx(),
@@ -582,7 +577,7 @@ impl Lobby {
                 &seats,
                 if info.available(false) { AQUA } else { GOLD },
             );
-            let map = Map::get(info.settings.map).title();
+            let map = content::info(info.settings.map).title();
             let label = if info.settings.economy {
                 "5v5 with buys"
             } else {

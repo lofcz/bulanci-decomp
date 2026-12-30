@@ -145,3 +145,24 @@ fn standalone_sources_round_trip_without_stock_maps_or_navigation_sidecars() -> 
     fs::remove_dir_all(root)?;
     Ok(())
 }
+
+#[test]
+fn the_map_browser_reads_custom_badges_and_rejects_out_of_bounds_art() -> Result<()> {
+    let mut files = active().assets.clone();
+    compiler::replace(&mut files, &copy())?;
+    let path = "maps/workshop/badge.json";
+    let levels = catalog::catalog(&files)?;
+    assert!(levels.last().unwrap().badge.is_none());
+    let icon = json!({"color":[200,100,50],"strokes":[[[-10,0],[10,0]]],"dots":[[1,2,2.5]]});
+    files.insert(path.into(), serde_json::to_vec(&icon)?.into());
+    let levels = catalog::catalog(&files)?;
+    let workshop = levels.last().unwrap();
+    let badge = workshop.badge.as_ref().unwrap();
+    assert_eq!(badge.dots, vec![(1, 2, 2.5)]);
+    assert_eq!(badge.strokes[0][1], (10, 0));
+    let mut broken = icon;
+    broken["strokes"][0][1][1] = json!(12);
+    files.insert(path.into(), serde_json::to_vec(&broken)?.into());
+    assert!(catalog::catalog(&files).is_err());
+    Ok(())
+}

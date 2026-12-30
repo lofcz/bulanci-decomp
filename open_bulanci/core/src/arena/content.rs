@@ -6,10 +6,14 @@ use std::sync::OnceLock;
 
 pub(super) mod bake;
 mod catalog;
+pub use catalog::{Badge, Entry as MapInfo};
 mod compiler;
 #[cfg(test)]
 mod tests;
-pub use compiler::{build, compile, export, inspect, mount, playtest, standalone, Playtest};
+pub use compiler::{
+    build, compile, export, inspect, mount, mount_bytes, playtest, standalone, Playtest,
+};
+pub use format::MAX_BYTES as MAX_PACK_BYTES;
 mod format;
 
 static BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arenas.pack"));
@@ -146,6 +150,10 @@ fn rotation(assets: &Entries, maps: &[catalog::Entry]) -> Result<[u8; Mode::ALL.
 
 pub(super) fn default_map(mode: Mode) -> u8 {
     active().rotation[mode as usize]
+}
+
+pub fn info(id: u8) -> &'static MapInfo {
+    &active().maps[usize::from(id)]
 }
 
 pub(super) fn map_count() -> u8 {

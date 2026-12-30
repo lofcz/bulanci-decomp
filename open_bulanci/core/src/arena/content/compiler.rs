@@ -40,7 +40,14 @@ fn open(path: &Path) -> Result<Library> {
 }
 
 pub fn mount(path: &Path) -> Result<()> {
-    let library = open(path)?;
+    activate(open(path)?)
+}
+
+pub fn mount_bytes(bytes: Vec<u8>) -> Result<()> {
+    activate(Library::open(bytes.into(), true)?)
+}
+
+fn activate(library: Library) -> Result<()> {
     if let Err(library) = ACTIVE.set(library) {
         ensure!(
             active().id == library.id,

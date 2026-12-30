@@ -7,7 +7,7 @@ def preview(data):
         "grove": ("Grove", [4096, 4096, 42], -23.49, 43, 0.79, 2.58),
         "fair": ("Market", [1152, 896, 42], -37.24, 43, 0.81, 2.58),
         "castle": ("Castle", [1072, 862, 81], -23.49, 43, 0.85, 2.58),
-        "retail_dj_slaughter": ("DJ Slaughter", [1030, 459, 55], 0, 55, 0.68, 0),
+        "retail_dj_slaughter": ("DJ Club", [1030, 459, 55], 0, 55, 0.68, 0),
         "retail_bedtime_story": ("Bedtime", [1180, 652, 60], 0, 55, 0.66, 0),
         "retail_steel_works": ("Steelworks", [606, 704, 66], 0, 55, 0.59, 0),
         "retail_malaria": ("Malaria", [1250, 676, 75], 0, 55, 0.55, 0),
