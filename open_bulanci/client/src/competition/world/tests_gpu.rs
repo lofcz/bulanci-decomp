@@ -181,3 +181,46 @@ fn royale_boundary_crosses_each_floor_and_disappears_when_switching_modes() -> a
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn uphill_sprite_and_contact_shadow_clear_the_same_inclined_surface() -> anyhow::Result<()> {
+    use bulanci_core::arena::map::Ramp;
+    let frame = Frame::default();
+    let map = frame.map();
+    let ramp = map.solids.iter().find(|s| s.ramp == Ramp::East).unwrap();
+    let x = (ramp.min.x + ramp.max.x) / 2;
+    let y = (ramp.min.y + ramp.max.y) / 2;
+    let foot = Point::new(x, y, ramp.top(x, y));
+    let camera = Camera {
+        center: vector(foot),
+        yaw: std::f32::consts::FRAC_PI_2,
+        pitch: std::f32::consts::FRAC_PI_2,
+        zoom: 1.,
+    };
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let tag = Texture::from_rgba(1, 1, vec![255, 0, 255, 255])?;
+    let baseline = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+    for focused in [false, true] {
+        let mut scene = Scene::new(camera, &frame);
+        scene.billboard(
+            &tag,
+            None,
+            Rect::new(394., 264., 12., 36.),
+            Color::WHITE,
+            foot,
+        );
+        if focused {
+            scene.shadow(foot, 11.);
+        }
+        let view = draw(scene, &mut canvas, &mut renderer)?;
+        let [r, g, b, _] = view.get_pixel(400, 270).0;
+        assert!(
+            r > 100 && b > 100 && g < 40,
+            "slope obscured actor ({r}/{g}/{b})"
+        );
+        assert_eq!(view.get_pixel(388, 276), baseline.get_pixel(388, 276));
+    }
+    Ok(())
+}

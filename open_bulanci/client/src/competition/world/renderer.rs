@@ -27,12 +27,13 @@ struct Billboard {
     feet: Vec3,
     tint: Color,
     kind: u32,
+    slope: [f32; 2],
 }
 
 impl Billboard {
     fn format() -> gpu::VertexBufferLayout<'static> {
-        const ATTRIBUTES: [gpu::VertexAttribute; 5] = gpu::vertex_attr_array![
-            0=>Float32x4,1=>Float32x4,2=>Float32x3,3=>Unorm8x4,4=>Uint32
+        const ATTRIBUTES: [gpu::VertexAttribute; 6] = gpu::vertex_attr_array![
+            0=>Float32x4,1=>Float32x4,2=>Float32x3,3=>Unorm8x4,4=>Uint32,5=>Float32x2
         ];
         gpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Self>() as _,
@@ -40,6 +41,20 @@ impl Billboard {
             attributes: &ATTRIBUTES,
         }
     }
+}
+
+fn floor_gradient(map: &Map, foot: Point) -> [f32; 2] {
+    let top = foot + Point::new(0, 0, 5);
+    let gradient = |offset: Point| {
+        let a = map.floor(top + offset);
+        let b = map.floor(top - offset);
+        if a.abs_diff(foot.z) <= 5 && b.abs_diff(foot.z) <= 5 {
+            (a - b) as f32 / 12.
+        } else {
+            0.
+        }
+    };
+    [gradient(Point::new(6, 0, 0)), gradient(Point::new(0, 6, 0))]
 }
 
 struct Pipelines {
@@ -332,19 +347,9 @@ impl Renderer {
         self.order.clear();
         self.sheets.prune();
         for &(foot, radius) in &scene.shadows {
-            let gradient = |offset: Point| {
-                let top = foot + Point::new(0, 0, 5);
-                let rise = map.floor(top + offset) - map.floor(top - offset);
-                if rise.abs() <= 8 {
-                    rise as f32 / 12.
-                } else {
-                    0.
-                }
-            };
-            let dx = gradient(Point::new(6, 0, 0));
-            let dy = gradient(Point::new(0, 6, 0));
             let shadow = Billboard {
-                area: [radius * 1.35, radius, dx, dy],
+                area: [radius * 1.35, radius, 0., 0.],
+                slope: floor_gradient(map, foot),
                 source: [0.; 4],
                 feet: vector(foot),
                 tint: Color::new(21, 13, 22, 187),
@@ -369,6 +374,7 @@ impl Renderer {
                 feet: vector(lamp.pos),
                 tint: Color::new(r, g, b, 180),
                 kind: GLOW,
+                slope: [0.; 2],
             });
         }
         for &(from, to, width, tint) in &scene.streaks {
@@ -379,6 +385,7 @@ impl Renderer {
                 feet: vector(from),
                 tint,
                 kind: STREAK,
+                slope: [0.; 2],
             });
         }
         let count = self.sprites.len() as u32;
@@ -404,6 +411,7 @@ impl Renderer {
                 feet: vector(item.feet),
                 tint: item.tint,
                 kind: u32::from(item.relief.is_some()),
+                slope: floor_gradient(map, item.feet),
             });
             if let Some((_, range)) = self.batches.last_mut().filter(|(k, _)| *k == key) {
                 range.end += 1;

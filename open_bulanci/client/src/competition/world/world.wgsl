@@ -124,7 +124,8 @@ struct Sprite {
 @vertex
 fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
              @location(1) source:vec4f, @location(2) feet:vec3f,
-             @location(3) color:vec4f, @location(4) kind:u32) -> Sprite {
+             @location(3) color:vec4f, @location(4) kind:u32,
+             @location(5) slope:vec2f) -> Sprite {
     let c = vec2f(f32(n&1u),f32(n>>1u));
     let disc = c*2.-1.;
     var p = feet;
@@ -138,7 +139,7 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
             plane = cast_axis * (18.+disc.x*16.) +
                 (axis*disc.x+vec2f(-axis.y,axis.x)*disc.y)*area.y*0.87;
         }
-        p = feet + vec3f(plane, 1.15+dot(plane,area.zw));
+        p = feet + vec3f(plane, 1.15+dot(plane,slope));
     } else if kind==3u {
         let reach = disc*area.xy;
         p = feet + scene.right.xyz*reach.x + scene.down.xyz*reach.y + scene.eye.xyz*12.;
@@ -152,7 +153,10 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         let screen = area.xy + area.zw*c;
         let shift = (screen-project(feet))/scene.center.w;
         p = feet + scene.right.xyz*shift.x + scene.down.xyz*shift.y;
-        p += scene.eye.xyz * max(0.65, (feet.z+0.65-p.z)/max(scene.eye.z,0.07));
+        let floor_normal=vec3f(-slope,1.);
+        let height=dot(p-feet,floor_normal);
+        let advance=(1.15-height)/max(dot(scene.eye.xyz,floor_normal),0.07);
+        p += scene.eye.xyz * max(0.65,advance);
     }
     let mip=max(0.,log2(max(1.,source.z/max(0.001,abs(area.z))))-0.58);
     return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw),mip);
@@ -323,7 +327,8 @@ fn surface(v:Surface) -> @location(0) vec4f {
     let dy = dpdy(v.uv);
     let sight = v.pos-scene.focus.xyz;
     let focus = v.pixel.xy-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
-    if sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
+    let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
+    if !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
        dot(focus,focus)<scene.focus.w*scene.focus.w {
         let border = dot(focus,focus)/(scene.focus.w*scene.focus.w);
         if smoothstep(0.7,1.,border)<grain(v.pixel.xy) {
