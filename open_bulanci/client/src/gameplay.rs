@@ -26,6 +26,10 @@ pub const LAST_REPLAY: &str = "LastMatch";
 pub struct Game {
     pub retail: Option<RetailAssets>,
     pub maps: MapLibrary,
+    #[cfg(target_arch = "wasm32")]
+    pending_action: Option<MenuAction>,
+    #[cfg(target_arch = "wasm32")]
+    pending_events: Vec<NetworkEvent>,
     pack: Option<RetailAssets>,
     pub session: Option<Session>,
     setup: Option<MatchSetup>,
@@ -67,6 +71,10 @@ impl Game {
         let game = Self {
             retail,
             maps,
+            #[cfg(target_arch = "wasm32")]
+            pending_action: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_events: Vec::new(),
             pack: None,
             session: None,
             setup: None,
@@ -93,6 +101,11 @@ impl Game {
         }
     }
     fn disconnect(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.pending_action = None;
+            self.pending_events.clear();
+        }
         if let Some(mut net) = self.client.take() {
             net.disconnect();
         }
@@ -207,6 +220,25 @@ fn web_gateways_use_sibling_port_or_explicit_url() {
 
 impl ClientApp {
     pub fn perform(&mut self, action: MenuAction) -> Result<()> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let key = match &action {
+                MenuAction::StartLocal(setup) | MenuAction::Host(setup) => Some(setup.level),
+                MenuAction::Join(_) => self.game.maps.custom,
+                MenuAction::Replay => self
+                    .game
+                    .last_replay
+                    .as_ref()
+                    .map(|r| r.initial.config.map_key),
+                _ => None,
+            };
+            if let Some(key) = key {
+                if !self.game.maps.ready(key)? {
+                    self.game.pending_action = Some(action);
+                    return Ok(());
+                }
+            }
+        }
         match action {
             MenuAction::StartLocal(setup) | MenuAction::Host(setup) => {
                 self.start_game(setup, false)?
@@ -475,6 +507,10 @@ impl ClientApp {
 
     pub fn update_browser(&mut self) -> Result<()> {
         if let Some(key) = self.menus.requested_preview() {
+            #[cfg(target_arch = "wasm32")]
+            if !self.game.maps.ready(key)? {
+                return Ok(());
+            }
             let image = self.game.maps.open(key).ok().and_then(|(source, pack)| {
                 let mut sim = bulanci_core::engine::EngineSimulation::new();
                 let (_, level) = LevelRuntime::load_source(source, 0, &mut sim).ok()?;
@@ -508,10 +544,29 @@ impl ClientApp {
     }
 
     pub fn poll_network(&mut self) -> Result<()> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(action) = self.game.pending_action.take() {
+            return self.perform(action);
+        }
         let Some(net) = &mut self.game.client else {
             return Ok(());
         };
+        #[cfg(not(target_arch = "wasm32"))]
         let events = net.poll()?;
+        #[cfg(target_arch = "wasm32")]
+        let events = {
+            if self.game.pending_events.is_empty() {
+                self.game.pending_events = net.poll()?;
+            }
+            for event in &self.game.pending_events {
+                if let NetworkEvent::Started { config, .. } = event {
+                    if !self.game.maps.ready(config.map_key)? {
+                        return Ok(());
+                    }
+                }
+            }
+            std::mem::take(&mut self.game.pending_events)
+        };
         self.menus.set_network_chat(Some(net));
         for event in events {
             let Some(net) = &mut self.game.client else {

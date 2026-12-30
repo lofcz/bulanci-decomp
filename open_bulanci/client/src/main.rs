@@ -45,10 +45,31 @@ pub fn simulation_id() -> Vec<u8> {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub struct MapCatalog(Vec<(web_sys::File, bulanci_core::levels::LevelDescriptor)>);
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+impl MapCatalog {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add(&mut self, file: web_sys::File, bytes: &[u8]) -> Result<(), wasm_bindgen::JsValue> {
+        let level = bulanci_client::library::describe_map(bytes)
+            .map_err(|error| format!("{}: {error:#}", file.name()))?;
+        self.0.push((file, level));
+        Ok(())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn start_game(
     executable: Vec<u8>,
-    maps: js_sys::Array,
+    maps: MapCatalog,
     replay: Vec<u8>,
     arguments: js_sys::Array,
 ) -> Result<(), wasm_bindgen::JsValue> {
@@ -60,13 +81,7 @@ pub fn start_game(
     let random = js_sys::Math::random() * (u64::MAX as f64);
     fastrand::seed(random as u64);
     options.files.executable = executable;
-    use wasm_bindgen::JsCast;
-    for file in maps.iter() {
-        let file = file.dyn_into::<js_sys::Array>()?;
-        let name = file.get(0).as_string().ok_or("Missing map filename")?;
-        let bytes = file.get(1).dyn_into::<js_sys::Uint8Array>()?;
-        options.files.maps.push((name, bytes.to_vec().into()));
-    }
+    options.files.maps = maps.0;
     options.files.replay = replay;
     window::run(options).map_err(|e| format!("{e:#}").into())
 }

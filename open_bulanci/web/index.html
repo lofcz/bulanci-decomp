@@ -116,6 +116,20 @@ async function gameData() {
     if (!response.ok) throw new Error('Could not load bulanci.dat. Choose a local copy to play.')
     return new Uint8Array(await response.arrayBuffer())
 }
+async function mapCatalog() {
+    const catalog = new runtime.MapCatalog()
+    const files = Array.from(el('maps').files)
+    try {
+        for (const [index, file] of files.entries()) {
+            el('status').textContent = `Indexing map ${index + 1} of ${files.length} · ${file.name}`
+            catalog.add(file, await read(file))
+        }
+        return catalog
+    } catch (error) {
+        catalog.free()
+        throw error
+    }
+}
 function report(error) {
     const message = error?.message || String(error)
     if (el('game').hidden) {
@@ -160,13 +174,13 @@ async function play(event) {
     el('launch').disabled = true
     el('status').textContent = 'Loading game…'
     try {
-        const [game, maps, replay] = await Promise.all([gameData(),
-            Promise.all(Array.from(el('maps').files, async file => [file.name, await read(file)])),
-            read(el('replay').files[0]), runtimeReady])
+        const args = argumentsForGame()
+        const [game, replay] = await Promise.all([gameData(), read(el('replay').files[0]), runtimeReady])
         if (!runtime) return
+        const maps = await mapCatalog()
         el('game').hidden = false
         el('loader').hidden = true
-        runtime.start_game(game, maps, replay, argumentsForGame())
+        runtime.start_game(game, maps, replay, args)
         if (preview) runtime.ob_goto_scene(preview)
         if (runtime.ob_set_master_volume && !el('mute').checked) {
             el('volume').hidden = el('sound').hidden = false

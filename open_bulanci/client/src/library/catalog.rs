@@ -1,6 +1,6 @@
-use super::CZECH;
+use super::describe_map;
 use anyhow::{Context, Result};
-use bulanci_core::levels::{LevelDescriptor, LevelRuntime, LevelSource};
+use bulanci_core::levels::LevelDescriptor;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -35,9 +35,7 @@ type Catalog = BTreeMap<PathBuf, CachedLevel>;
 
 pub(super) fn describe(path: &Path) -> Result<LevelDescriptor> {
     let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-    let source =
-        LevelSource::from_eap(&bytes).with_context(|| format!("loading {}", path.display()))?;
-    LevelRuntime::describe(&source, CZECH).with_context(|| format!("describing {}", path.display()))
+    describe_map(&bytes).with_context(|| format!("describing {}", path.display()))
 }
 
 fn save(index: &Path, entries: &Catalog) -> Result<()> {

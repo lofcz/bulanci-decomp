@@ -1,22 +1,33 @@
+#[cfg(target_arch = "wasm32")]
+mod browser;
 #[cfg(not(target_arch = "wasm32"))]
 mod catalog;
 
 use crate::arena::RetailAssets;
 use crate::options::Options;
-use anyhow::{ensure, Context, Result};
+#[cfg(not(target_arch = "wasm32"))]
+use anyhow::Context;
+use anyhow::{ensure, Result};
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime, LevelSource, STOCK_LEVELS};
 use bulanci_core::lockstep::MatchConfig;
+#[cfg(not(target_arch = "wasm32"))]
 use std::collections::BTreeMap;
 #[cfg(not(target_arch = "wasm32"))]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const CZECH: i32 = 1;
+
+pub fn describe_map(bytes: &[u8]) -> Result<LevelDescriptor> {
+    let source = LevelSource::from_eap(bytes)?;
+    LevelRuntime::describe(&source, CZECH)
+}
+
 #[derive(Default)]
 pub struct MapLibrary {
+    #[cfg(not(target_arch = "wasm32"))]
     paths: BTreeMap<u32, PathBuf>,
     #[cfg(target_arch = "wasm32")]
-    memory: BTreeMap<u32, std::sync::Arc<[u8]>>,
+    browser: browser::Maps,
     pub custom: Option<u32>,
 }
 
@@ -47,21 +58,16 @@ impl MapLibrary {
         let mut catalog = LevelRuntime::catalog(CZECH)?;
         let mut maps = Self::default();
         #[cfg(target_arch = "wasm32")]
-        for (name, bytes) in &options.files.maps {
-            let source = LevelSource::from_eap(bytes).with_context(|| format!("loading {name}"))?;
+        for (file, level) in &options.files.maps {
             if options
                 .level
                 .as_deref()
-                .is_some_and(|level| level.eq_ignore_ascii_case(name))
+                .is_some_and(|arg| arg.eq_ignore_ascii_case(&file.name()))
             {
-                maps.custom = Some(source.map_key());
+                maps.custom = Some(level.key);
             }
-            if maps
-                .memory
-                .insert(source.map_key(), bytes.clone())
-                .is_none()
-            {
-                catalog.push(LevelRuntime::describe(&source, CZECH)?);
+            if maps.browser.files.insert(level.key, file.clone()).is_none() {
+                catalog.push(level.clone());
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -140,25 +146,27 @@ impl MapLibrary {
         Ok(())
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn ready(&self, key: u32) -> Result<bool> {
+        self.browser.ready(key)
+    }
+
     pub fn open(&self, key: u32) -> Result<(LevelSource, Option<RetailAssets>)> {
         if STOCK_LEVELS.contains(&key) {
             return Ok((LevelSource::stock(key)?, None));
         }
         #[cfg(target_arch = "wasm32")]
-        if let Some(bytes) = self.memory.get(&key) {
-            let pack = RetailAssets::from_bytes(bytes)?;
-            let source = pack.level_source()?;
-            return Ok((source, Some(pack)));
-        }
+        let pack = self.browser.open(key)?;
+        #[cfg(not(target_arch = "wasm32"))]
         let path = self.paths.get(&key).with_context(|| {
             format!("Community map {key:08x} is missing, install its .eap in Maps")
         })?;
+        #[cfg(not(target_arch = "wasm32"))]
         let pack = RetailAssets::load(path)?;
         let source = pack.level_source()?;
         ensure!(
             source.map_key() == key,
-            "{} changed after the map list was opened",
-            path.display()
+            "Community map {key:08x} changed after the map list was opened"
         );
         Ok((source, Some(pack)))
     }
