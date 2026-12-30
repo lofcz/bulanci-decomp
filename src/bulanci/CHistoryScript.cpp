@@ -46,7 +46,7 @@ int CHistoryScript::CreateTextBox(CDSScript* script) {
 int CHistoryScript::CreateBitmapView(CDSScript* script) {
     CDSScript& stream = *script;
     POINT origin = stream.ReadPosition();
-    CDSImage::RasterRef image(dsApp->resources->GetResource(stream.ReadI32(), 0));
+    CDSImage::RasterRef image(dsApp->resources->GetResource(stream.ReadI32(), NULL));
     return ScriptValue(new CDSBitmap(origin.x, origin.y, image));
 }
 

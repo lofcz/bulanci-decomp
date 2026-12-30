@@ -152,8 +152,10 @@ public:
     CBulanciConfigStore& Settings() { return config; }
     const CBulanciConfigStore::RoundSettings& GetRoundSettings() const { return round; }
     const CDsString& LevelGuid() const { return levelGuid; }
-    int LevelCount() const { return sharedLevelGuids.count; }
-    CBulanciConfigStore::Level* GetLevel(int index) { return FindLevelByGuid(sharedLevelGuids.entries[index]); }
+    int SharedLevelCount() const { return sharedLevelGuids.count; }
+    CBulanciConfigStore::Level* SharedLevelAt(int index) {
+        return FindLevelByGuid(sharedLevelGuids.entries[index]);
+    }
     CBulanciConfigStore::LobbyOptions* LobbySettings() { return &config.lobby; }
     CBulanciConfigStore::GameType GetModeAndScoreLimit(uint& limit) const;
     void SetPlayerDeathCount(uchar slot, int deaths);

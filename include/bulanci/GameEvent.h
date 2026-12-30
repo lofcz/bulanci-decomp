@@ -12,6 +12,7 @@ namespace GameBonus {
 }
 
 namespace GameEvent {
+    enum HostStatus : uchar { StartEnabled = 1 };
     enum { FirstGameMessage = 200 };
     enum Message {
         SwitchPressed = FirstGameMessage,
@@ -39,7 +40,7 @@ namespace GameEvent {
         GameType,
         Chat,
         Countdown,
-        Progress,
+        HostStatusChanged,
         FirstPage = 229,
         PreviousPage,
         NextPage,
@@ -142,7 +143,7 @@ namespace GameEvent {
 }
 
 namespace ScriptLanguage {
-    enum { Czech = 1 };
+    enum { Czech = 1, English = 2, Current = Czech };
 }
 
 namespace LevelEvent {

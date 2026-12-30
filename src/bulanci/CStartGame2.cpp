@@ -76,8 +76,8 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
     case GameEvent::Level:
         levelList->SelectLevel(game->LevelGuid());
         return;
-    case GameEvent::Progress:
-        if (first == GamePeer::LoadingLevel) {
+    case GameEvent::HostStatusChanged:
+        if (first == GameEvent::StartEnabled) {
             startButton->Enable();
             ResumeSlot(PromptTimer, EventSlot::Now);
         }
@@ -93,7 +93,7 @@ void CStartGame2::OnBroadcast(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::SelectionChanged:
         if (EventSender(first) == levelList && levelList->SelectedCount() == 1) {
-            CBulanciConfigStore::Level* level = levelList->SelectedLevel();
+            const CBulanciConfigStore::Level* level = levelList->SelectedLevel();
             game->SetSelectedLevel(level->guid, this);
         }
         break;
@@ -246,9 +246,9 @@ CStartGame2::CStartGame2(CGame* owner)
         new CStaticText(Point(Margin, headingTop), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
 
     levelList = new CLevelList;
-    int levelCount = game->LevelCount();
+    const int levelCount = game->SharedLevelCount();
     for (int i = 0; i < levelCount; ++i)
-        levelList->AddLevel(game->GetLevel(i));
+        levelList->AddLevel(game->SharedLevelAt(i));
 #if BULANCI_RELEASE >= 182
     levelList->SelectLevel(game->LevelGuid());
 #endif

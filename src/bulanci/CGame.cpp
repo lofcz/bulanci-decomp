@@ -47,7 +47,7 @@ namespace {
         NetChat = 6,
         NetCountdownStep = 7,
         NetReady = 8,
-        NetProgress = 9,
+        NetHostStatus = 9,
         NetPauseState = 10,
         NetEndRound = 11,
         NetEquipWeapon = 12,
@@ -158,10 +158,10 @@ namespace {
         CBulanciConfigStore::GameType gameType;
         uint limit;
     };
-    struct ProgressMessage {
+    struct HostStatusMessage {
         NetCommand type;
-        GamePeer::State state;
-        uint value;
+        GameEvent::HostStatus status;
+        uint data;
     };
     struct WeaponModeMessage {
         NetCommand type;
@@ -253,7 +253,7 @@ namespace {
         CountdownStepMessage countdown;
         ReadyMessage ready;
         PauseMessage pause;
-        ProgressMessage progress;
+        HostStatusMessage hostStatus;
         WeaponMessage weapon;
         PlayerStateMessage playerState;
         RespawnMessage respawn;
@@ -281,7 +281,7 @@ namespace {
     C_ASSERT(sizeof(CountdownStepMessage) == 2);
     C_ASSERT(sizeof(EndRoundMessage) == 2);
     C_ASSERT(sizeof(ColorMessage) == 3);
-    C_ASSERT(sizeof(ProgressMessage) == 6);
+    C_ASSERT(sizeof(HostStatusMessage) == 6);
     C_ASSERT(sizeof(GameTypeMessage) == 6);
     C_ASSERT(sizeof(WeaponModeMessage) == 2);
     C_ASSERT(sizeof(LevelMessage) == 38);
@@ -1254,9 +1254,9 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             child->PostEvent(CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
         break;
     }
-    case NetProgress: {
-        const ProgressMessage& progress = incoming.progress;
-        BroadcastEvent(GameEvent::Progress, progress.state, progress.value, 0);
+    case NetHostStatus: {
+        const HostStatusMessage& host = incoming.hostStatus;
+        BroadcastEvent(GameEvent::HostStatusChanged, host.status, host.data, 0);
         break;
     }
     case NetEquipWeapon:
@@ -1533,10 +1533,10 @@ void CGame::StartGame() {
         }
         nextEliminationOrder = 0;
         if (IsHost() && network) {
-            ProgressMessage message;
-            message.type = NetProgress;
-            message.state = GamePeer::LoadingLevel;
-            message.value = 0;
+            HostStatusMessage message;
+            message.type = NetHostStatus;
+            message.status = GameEvent::StartEnabled;
+            message.data = 0;
             network->Broadcast(message);
         }
 

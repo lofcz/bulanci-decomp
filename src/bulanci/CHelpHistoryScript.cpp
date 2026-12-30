@@ -25,6 +25,6 @@ int CHelpHistoryScript::SetTextColors(CDSScript* script) {
 int CHelpHistoryScript::SetBitmapOpacity(CDSScript* script) {
     CDSBitmap* bitmap = script->ReadPointer<CDSBitmap>();
     IDSImage* image = bitmap->GetImage();
-    image->opacity = static_cast<uchar>(script->ReadSubExpr());
+    image->opacity = script->ReadByteExpr();
     return CDSScript::ScriptValue(bitmap);
 }

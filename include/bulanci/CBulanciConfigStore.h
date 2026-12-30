@@ -11,7 +11,7 @@
 #pragma pack(push, 1)
 struct GamePeer {
     enum { CompatibilityVersion = 180, FirstWeaponModeVersion = 11 };
-    enum State : uchar { InLobby, LoadingLevel, LevelReady };
+    enum State : uchar { InLobby = 0, LevelReady = 2 };
     DPID playerId;
     uchar version;
     uchar firstLocalPlayer;
