@@ -1,4 +1,5 @@
 mod icons;
+pub(super) mod images;
 mod overlay;
 mod panel;
 
@@ -87,7 +88,10 @@ impl Button {
         let [x, y, w, h] = self.rect;
         let over = self.enabled && contains(self.rect, mouse);
         let danger = matches!(self.cmd, Cmd::Delete | Cmd::Confirm | Cmd::Locate);
-        let primary = matches!(self.cmd, Cmd::Play | Cmd::Accept | Cmd::Confirm);
+        let primary = matches!(
+            self.cmd,
+            Cmd::Play | Cmd::Accept | Cmd::Confirm | Cmd::Sprite
+        );
         let tab = matches!(self.cmd, Cmd::Tab(_));
         let color = if !self.enabled {
             FRAME
@@ -132,7 +136,10 @@ impl Button {
         let mid = [x + w / 2, y + h / 2];
         if self.label.is_empty() {
             icons::draw(c, self.cmd, mid, fg);
-        } else if matches!(self.cmd, Cmd::Select(_) | Cmd::Asset(_) | Cmd::Load(_)) {
+        } else if matches!(
+            self.cmd,
+            Cmd::Select(_) | Cmd::Asset(_) | Cmd::Image(_) | Cmd::Load(_)
+        ) {
             let label = trim(f, &self.label, w - 22);
             c.draw_circle(x + 9, mid[1], 2.5, if self.active { ACCENT } else { MUTED });
             f.text(c, x + 17, mid[1] - f.height() / 2, &label, fg);
@@ -161,6 +168,7 @@ impl Editor {
         if let Some(modal) = &self.modal {
             let mut b = Vec::with_capacity(FILE_ROWS + 4);
             match modal {
+                Modal::Image(sheet) => sheet.buttons(self, &mut b),
                 Modal::Help => b.push(Button::new([337, 491, 126, 30], "Close", Cmd::Cancel, "")),
                 Modal::Confirm(_) => {
                     b.push(Button::new([261, 326, 130, 30], "Cancel", Cmd::Cancel, ""));
@@ -452,6 +460,7 @@ impl Editor {
     fn dialog(&self, c: &mut Canvas, f: &Font, modal: &Modal) {
         fill(c, [0, 0, 800, 600], Color::new(4, 8, 14, 188));
         match modal {
+            Modal::Image(sheet) => sheet.draw(self, c, f),
             Modal::Confirm(_) => {
                 panel(c, [195, 224, 410, 154]);
                 f.center(c, 400, 245, "Unsaved map", GOLD);

@@ -56,7 +56,7 @@ impl Bounds {
         }
     }
 
-    fn rotate(self, p: Vec3) -> Vec3 {
+    pub fn rotate(self, p: Vec3) -> Vec3 {
         let [x, y, z] = self.pivot;
         let (s, c) = self.tilt.sin_cos();
         transform(
@@ -70,7 +70,7 @@ impl Bounds {
         )
     }
 
-    fn unrotate(self, p: Vec3, o: Vec3) -> Vec3 {
+    pub fn unrotate(self, p: Vec3, o: Vec3) -> Vec3 {
         let [x, y, z] = transform(p, o, -self.yaw);
         let (s, c) = self.tilt.sin_cos();
         [
@@ -326,6 +326,16 @@ impl View {
                     hits.push((id, f32::MAX, -d));
                 }
             } else if let Some(depth) = b.hit(ray) {
+                let depth = if id.0 == Kind::Cutout {
+                    let Some(hit) =
+                        super::cutout::hit(id.value(&doc.source), self.camera, p, depth)
+                    else {
+                        continue;
+                    };
+                    hit
+                } else {
+                    depth
+                };
                 hits.push((id, depth, 0.));
             }
         }

@@ -1,4 +1,5 @@
 mod audit;
+mod cutout;
 mod document;
 mod input;
 mod project;
@@ -45,6 +46,7 @@ enum Leave {
 }
 
 enum Modal {
+    Image(ui::images::Sheet),
     Help,
     Open {
         entries: Vec<(Location, String)>,
@@ -90,6 +92,12 @@ enum Cmd {
     Tool(Tool),
     Select(Id),
     Asset(usize),
+    BrowseImages(bool),
+    Image(usize),
+    FullImage,
+    Atlas,
+    FloorArt,
+    Sprite,
     Property(usize, i32),
     Scroll(i32),
     Unlink,
@@ -106,6 +114,9 @@ pub(super) struct Editor {
     doc: Document,
     view: View,
     meshes: Vec<&'static str>,
+    images: Vec<&'static str>,
+    browse_images: bool,
+    stamp: Option<ui::images::Stamp>,
     asset: usize,
     mode: Mode,
     tool: Tool,
@@ -131,6 +142,12 @@ impl Editor {
             doc,
             view,
             meshes: scenery::meshes(),
+            images: bulanci_core::arena::content::files("")
+                .into_iter()
+                .filter(|name| name.ends_with(".png"))
+                .collect(),
+            browse_images: false,
+            stamp: None,
             asset: 0,
             mode: Mode::default(),
             tool: Tool::Select,
@@ -176,6 +193,7 @@ impl Editor {
     }
 
     fn reset(&mut self) {
+        self.stamp = None;
         self.tab = Tab::Inspect;
         self.scroll = 0;
         self.tool = Tool::Select;

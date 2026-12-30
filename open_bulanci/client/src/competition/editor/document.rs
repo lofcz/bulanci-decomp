@@ -224,14 +224,7 @@ impl Id {
                 b.lo = std::array::from_fn(|i| p[i] + (lo[i] * size[i]).min(hi[i] * size[i]));
                 b.hi = std::array::from_fn(|i| p[i] + (lo[i] * size[i]).max(hi[i] * size[i]));
             }
-            Kind::Cutout => {
-                let [w, h, _] = vector(&v["size"]);
-                b.pivot = p;
-                b.yaw = v["yaw"].as_f64().unwrap_or_default() as f32;
-                b.tilt = v["tilt"].as_f64().unwrap_or_default() as f32;
-                b.lo = [p[0] - w * 0.5, p[1] - 1., p[2]];
-                b.hi = [p[0] + w * 0.5, p[1] + 1., p[2] + h];
-            }
+            Kind::Cutout => b = super::cutout::bounds(v),
             _ => {}
         }
         b
@@ -254,7 +247,7 @@ impl Id {
     fn translate(self, level: &mut Value, delta: Vec3) -> Result<()> {
         let v = &mut self.0.items(level)?[self.1];
         if matches!(self.0, Kind::Mesh | Kind::Cutout) {
-            shift(&mut v["origin"], delta, true);
+            for_point(v, |p| shift(p, delta, true));
         } else {
             shift(
                 v.pointer_mut(self.0.location())
@@ -375,9 +368,11 @@ fn for_point(art: &mut Value, mut f: impl FnMut(&mut Value)) {
             f(p);
         }
     }
-    if let Some(points) = art.get_mut("points").and_then(Value::as_array_mut) {
-        for p in points {
-            f(p);
+    for key in ["points", "vertices"] {
+        if let Some(points) = art.get_mut(key).and_then(Value::as_array_mut) {
+            for p in points {
+                f(p);
+            }
         }
     }
 }

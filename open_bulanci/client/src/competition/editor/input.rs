@@ -137,6 +137,43 @@ impl Editor {
                 self.asset = i;
                 self.tool = Tool::Mesh;
             }
+            Cmd::BrowseImages(images) => {
+                self.browse_images = images;
+                self.scroll = 0;
+                self.stamp = None;
+                self.tool = Tool::Select;
+            }
+            Cmd::Image(i) => {
+                let path = self.images.get(i).context("No such image")?;
+                self.modal = Some(Modal::Image(super::ui::images::Sheet::open(path)?));
+            }
+            Cmd::FullImage => {
+                if let Some(Modal::Image(sheet)) = &mut self.modal {
+                    sheet.clear();
+                }
+            }
+            Cmd::FloorArt | Cmd::Atlas | Cmd::Sprite => {
+                if let Some(Modal::Image(sheet)) = &self.modal {
+                    let stamp = sheet.stamp();
+                    if cmd == Cmd::Sprite {
+                        self.stamp = Some(stamp);
+                        self.tool = Tool::Sprite;
+                    } else {
+                        let field = if cmd == Cmd::FloorArt {
+                            "ground_texture"
+                        } else {
+                            "atlas"
+                        };
+                        self.doc.edit("Change artwork", |s, _| {
+                            s[field] = serde_json::json!(stamp.atlas);
+                            Ok(())
+                        })?;
+                        self.doc.selected.clear();
+                        self.reset();
+                    }
+                    self.modal = None;
+                }
+            }
             Cmd::Property(i, d) => self.modify(i, d, None)?,
             Cmd::Locate => {
                 let issues = &self.doc.issues;
@@ -285,6 +322,10 @@ impl Editor {
         }
         if let Some(cmd) = press.and_then(|at| self.button_at(at)) {
             return self.perform(cmd, false);
+        }
+        if let Some(Modal::Image(sheet)) = &mut self.modal {
+            sheet.select(press, self.cursor, input.left_down);
+            return Ok(Action::None);
         }
         if input.just_pressed(Enter) || input.just_pressed(NumpadEnter) {
             match self.modal {

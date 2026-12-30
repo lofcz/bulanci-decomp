@@ -16,6 +16,7 @@ pub(super) enum Tool {
     Deck,
     Breakable,
     Mesh,
+    Sprite,
     Light,
     Supply,
 }
@@ -44,6 +45,7 @@ impl Tool {
             Self::Deck => "Platform  ·  Drag to add an elevated floor",
             Self::Breakable => "Breakable  ·  Drag to place a destructible part",
             Self::Mesh => "Mesh  ·  Choose an asset, then click the map",
+            Self::Sprite => "Sprite  ·  Click to place or drag to scale",
             Self::Light => "Light  ·  Click to place, drag for a custom radius",
             Self::Supply => "Supply  ·  Place a pickup for battle royale",
         }
@@ -87,6 +89,7 @@ impl Editor {
         self.drag = None;
         if tool == Tool::Mesh {
             self.tab = Tab::Assets;
+            self.browse_images = false;
             self.scroll = self.asset.saturating_sub(3);
         }
     }
@@ -180,6 +183,18 @@ impl Editor {
             Tool::Supply => {
                 b = Bounds::point(point);
                 (Kind::Loot, json!(int(point)))
+            }
+            Tool::Sprite => {
+                let stamp = self.stamp.context("Choose an image in Assets")?;
+                let [w, h] = stamp.size;
+                let scale = if drag {
+                    dist([end[0], end[1]], [point[0], point[1]]).max(1.) / w
+                } else {
+                    96. / w.max(h)
+                };
+                let value = json!({"origin":point,"size":[w*scale,h*scale],"uv":stamp.uv});
+                b = super::cutout::bounds(&value);
+                (Kind::Cutout, value)
             }
             Tool::Mesh => {
                 let name = *self
@@ -340,7 +355,20 @@ impl Editor {
         match drag {
             Drag::Place { point, start } => {
                 let draft = self.draft(point, start)?;
-                self.doc.put(draft.kind, draft.value, draft.walkable)?;
+                if draft.kind == Kind::Cutout {
+                    let stamp = self.stamp.context("Choose an image in Assets")?;
+                    self.doc.edit("Place sprite", |level, selected| {
+                        ensure!(
+                            Kind::Cutout.list(level).is_empty() || level["atlas"] == stamp.atlas,
+                            "Choose the current sprite atlas"
+                        );
+                        level["atlas"] = json!(stamp.atlas);
+                        *selected = vec![insert(level, Kind::Cutout, draft.value)?];
+                        Ok(())
+                    })?;
+                } else {
+                    self.doc.put(draft.kind, draft.value, draft.walkable)?;
+                }
                 if !repeat {
                     self.reset();
                 }

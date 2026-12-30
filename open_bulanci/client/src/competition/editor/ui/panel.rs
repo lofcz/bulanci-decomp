@@ -2,6 +2,11 @@ use super::*;
 use crate::competition::editor::document::Id;
 
 impl Editor {
+    fn art_actions(&self) -> bool {
+        self.tab == Tab::Inspect
+            && matches!(self.doc.active(), Some(Id(Kind::Mesh | Kind::Cutout, _)))
+    }
+
     fn scene_ids(&self) -> impl Iterator<Item = Id> + '_ {
         self.doc
             .marks
@@ -14,6 +19,7 @@ impl Editor {
         match self.tab {
             Tab::Scene => self.scene_ids().count(),
             Tab::Inspect => self.rows().len(),
+            Tab::Assets if self.browse_images => self.images.len(),
             Tab::Assets => self.meshes.len(),
         }
     }
@@ -50,7 +56,7 @@ impl Editor {
                     match tab {
                         Tab::Inspect => "Inspect a selection or change map settings",
                         Tab::Scene => "Select and frame an object by name",
-                        Tab::Assets => "Choose any mesh in this content pack",
+                        Tab::Assets => "Browse meshes and textures from this pack",
                     },
                 )
                 .active(self.tab == tab),
@@ -60,12 +66,13 @@ impl Editor {
         let scroll = self.offset(count);
         let y = |i: usize| FIRST + (i - scroll) as i32 * ROW;
         if count > VISIBLE {
+            let top = if self.art_actions() { 91 } else { 521 };
             b.push(
-                Button::new([596, 521, 29, 25], "<", Cmd::Scroll(-10), "Previous rows")
+                Button::new([596, top, 29, 25], "<", Cmd::Scroll(-10), "Previous rows")
                     .on(scroll != 0),
             );
             b.push(
-                Button::new([760, 521, 29, 25], ">", Cmd::Scroll(10), "More rows")
+                Button::new([760, top, 29, 25], ">", Cmd::Scroll(10), "More rows")
                     .on(scroll + VISIBLE < count),
             );
         }
@@ -96,6 +103,48 @@ impl Editor {
                 }
             }
             Tab::Assets => {
+                b.push(
+                    Button::new(
+                        [596, 91, 93, 24],
+                        format!("Meshes {}", self.meshes.len()),
+                        Cmd::BrowseImages(false),
+                        "Place a 3D model",
+                    )
+                    .active(!self.browse_images),
+                );
+                b.push(
+                    Button::new(
+                        [696, 91, 93, 24],
+                        format!("Images {}", self.images.len()),
+                        Cmd::BrowseImages(true),
+                        "Browse art and select sprite regions",
+                    )
+                    .active(self.browse_images),
+                );
+                if self.browse_images {
+                    for (i, &path) in self.images.iter().enumerate().skip(scroll).take(VISIBLE) {
+                        let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
+                        let parent = parent
+                            .rsplit('/')
+                            .next()
+                            .unwrap_or("")
+                            .trim_start_matches("retail_");
+                        let filename = name.strip_suffix(".png").unwrap_or(name);
+                        let title = if parent.is_empty() {
+                            filename.to_owned()
+                        } else {
+                            format!("{parent} / {filename}")
+                        };
+                        b.push(
+                            Button::new([596, y(i), 193, 24], title, Cmd::Image(i), path).active(
+                                self.stamp.is_some_and(|s| s.atlas == path)
+                                    || self.doc.map.atlas == path
+                                    || self.doc.map.ground_texture == path,
+                            ),
+                        );
+                    }
+                    return;
+                }
                 for (i, name) in self.meshes.iter().enumerate().skip(scroll).take(VISIBLE) {
                     b.push(
                         Button::new(
@@ -166,7 +215,7 @@ impl Editor {
         let active = self.doc.active();
         if self.tab == Tab::Inspect && active.is_some() {
             let id = active.unwrap();
-            if matches!(id.0, Kind::Mesh | Kind::Cutout) && count <= VISIBLE {
+            if self.art_actions() {
                 if id.owner(&self.doc.source).is_some() {
                     b.push(Button::new(
                         [596, 521, 93, 24],
@@ -238,7 +287,7 @@ impl Editor {
         let scroll = self.offset(count);
         let mut title = match self.tab {
             Tab::Scene => self.filter.map_or("All items", Kind::label).to_owned(),
-            Tab::Assets => format!("Pack meshes   {count}"),
+            Tab::Assets => String::new(),
             Tab::Inspect => self
                 .doc
                 .active()
@@ -247,11 +296,17 @@ impl Editor {
         if self.tab == Tab::Inspect && self.doc.selected.len() > 1 {
             title = format!("{} selected", self.doc.selected.len());
         }
-        let max = if self.tab == Tab::Scene { 139 } else { 191 };
+        let max = if self.tab == Tab::Scene || self.art_actions() {
+            129
+        } else {
+            191
+        };
         f.center(c, 692, 95, &trim(f, &title, max), ACCENT);
         if count > VISIBLE {
-            let range = format!("{} - {}  /  {count}", scroll + 1, scroll + VISIBLE);
-            f.center(c, 692, 526, &trim(f, &range, 129), MUTED);
+            if !self.art_actions() {
+                let range = format!("{} - {}  /  {count}", scroll + 1, scroll + VISIBLE);
+                f.center(c, 692, 526, &trim(f, &range, 129), MUTED);
+            }
             let height = VISIBLE as i32 * ROW;
             let grip = (height * VISIBLE as i32 / count as i32).max(10);
             let pos = (height - grip) * scroll as i32 / (count - VISIBLE) as i32;
@@ -281,6 +336,9 @@ impl Editor {
                     .to_string_lossy()
                     .into_owned(),
                 Tab::Scene => "Shift adds to selection".into(),
+                Tab::Assets if self.browse_images && self.stamp.is_none() => {
+                    "Click an image to preview".into()
+                }
                 Tab::Assets => "Click the map to place".into(),
             };
             f.center(c, 692, 551, &trim(f, &status, 193), MUTED);

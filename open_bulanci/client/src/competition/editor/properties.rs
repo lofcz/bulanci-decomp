@@ -125,11 +125,17 @@ fn write(src: &mut Value, path: &str, value: Value) -> Result<()> {
         *slot = value;
     } else {
         let (parent, key) = path.rsplit_once('/').context("Missing attribute path")?;
-        if parent.ends_with("/tint") {
-            let base = parent.strip_suffix("/tint").unwrap();
-            let target = src.pointer_mut(base).context("No such mesh")?;
-            target["tint"] = json!([255, 255, 255]);
-            target["tint"][key.parse::<usize>()?] = value;
+        if let Ok(index) = key.parse::<usize>() {
+            let (base, attr) = parent.rsplit_once('/').context("Missing attribute")?;
+            let target = src.pointer_mut(base).context("No such item")?;
+            target[attr] = match attr {
+                "tint" => json!([255, 255, 255]),
+                "uv" => json!([0, 0, 1, 1]),
+                "size" if base.starts_with("/cutouts/") => json!([1, 1]),
+                "size" => json!([1, 1, 1]),
+                _ => anyhow::bail!("Missing attribute"),
+            };
+            *target[attr].get_mut(index).context("Missing component")? = value;
         } else {
             let target = src.pointer_mut(parent).context("Missing object")?;
             target
@@ -237,7 +243,11 @@ impl Editor {
                         }
                         rows.extend(color("tint"));
                         if mesh {
-                            for (key, label) in [("contact", "Contact"), ("canopy", "Canopy")] {
+                            for (key, label) in [
+                                ("contact", "Contact"),
+                                ("canopy", "Canopy"),
+                                ("canopy_z", "Canopy Z"),
+                            ] {
                                 rows.push(Row::numeric(label, num(&path(key), 0.), path(key), 1.));
                             }
                             for (key, label) in [("replace", "Replace"), ("banner", "Banner")] {
@@ -248,6 +258,17 @@ impl Editor {
                                 ));
                             }
                         } else {
+                            rows.push(Row::choice(
+                                "Effect",
+                                path("fx"),
+                                src,
+                                names(["None", "Wind", "Heat", "Water"]),
+                            ));
+                            rows.push(Row::toggle(
+                                "Canopy",
+                                v["canopy"].as_bool().unwrap_or_default(),
+                                Field::Toggle(path("canopy")),
+                            ));
                             rows.push(Row::toggle(
                                 "Shadow",
                                 v["cast_shadow"].as_bool().unwrap_or(true),
@@ -257,7 +278,12 @@ impl Editor {
                                 ["U min", "V min", "U max", "V max"].into_iter().enumerate()
                             {
                                 let attr = path(&format!("uv/{i}"));
-                                rows.push(Row::numeric(label, num(&attr, 0.), attr, 0.01));
+                                rows.push(Row::numeric(
+                                    label,
+                                    num(&attr, if i < 2 { 0. } else { 1. }),
+                                    attr,
+                                    0.01,
+                                ));
                             }
                         }
                     }
@@ -436,7 +462,7 @@ impl Editor {
                     .source
                     .pointer(&path)
                     .and_then(Value::as_str)
-                    .unwrap_or_default()
+                    .unwrap_or_else(|| if path.ends_with("/fx") { "None" } else { "" })
                     .to_owned();
                 (path, json!(step(&choices, &current, by)?))
             }
@@ -465,6 +491,14 @@ impl Editor {
             Field::Angle(path) => (path, json!(numeric(15.)?.to_radians())),
             Field::Heading => return Ok(()),
         };
-        self.doc.edit(row.label, |src, _| write(src, &path, value))
+        self.doc.edit(row.label, |src, selected| {
+            if let Some(&super::Id(Kind::Cutout, i)) = selected.last() {
+                let before = src["cutouts"][i].clone();
+                write(src, &path, value)?;
+                super::cutout::reshape(&before, &mut src["cutouts"][i])
+            } else {
+                write(src, &path, value)
+            }
+        })
     }
 }

@@ -312,6 +312,102 @@ fn multi_block_sprites_keep_their_full_shape_across_edits() -> Result<()> {
 }
 
 #[test]
+fn textured_surfaces_follow_edits_and_reject_empty_space_in_their_bounds() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    let atlas = (0..Map::count())
+        .map(Map::get)
+        .find(|m| !m.atlas.is_empty())
+        .unwrap()
+        .atlas
+        .clone();
+    let id = Id(Kind::Cutout, 0);
+    editor.doc.edit("Set surface", |source, selected| {
+        source["atlas"] = json!(atlas);
+        source["cutouts"] = json!([{
+            "origin":[320,320,0], "size":[64,64], "indices":[0,1,2], "vertices":[
+                [288,320,0,0,1],[352,320,0,1,1],[288,256,64,0,0]
+            ]
+        }]);
+        *selected = vec![id];
+        Ok(())
+    })?;
+    editor.view.top();
+    editor.view.focus([320., 288., 0.], 1.);
+    let p = editor.view.camera.project_f32([304., 304., 0.]);
+    let q = editor.view.camera.project_f32([336., 272., 0.]);
+    assert!(editor.view.under(&editor.doc, p).contains(&id));
+    assert!(!editor.view.under(&editor.doc, q).contains(&id));
+    let b = id.bounds(&editor.doc.source);
+    assert_eq!(b.lo, [288., 256., 0.]);
+    assert_eq!(b.hi, [352., 320., 64.]);
+    editor.doc.translate([32., 32., 32.])?;
+    assert_eq!(
+        editor.doc.map.cutouts[0].vertices[1],
+        [384., 352., 32., 1., 1.]
+    );
+    editor.modify(field(&editor, "Width"), 0, Some("128"))?;
+    assert_eq!(
+        editor.doc.map.cutouts[0].vertices[1],
+        [416., 352., 32., 1., 1.]
+    );
+    editor.modify(field(&editor, "Yaw"), 0, Some("90"))?;
+    let p = editor.doc.map.cutouts[0].vertices[1];
+    assert!(dist([p[0], p[1]], [352., 416.]) < 0.001);
+    editor.modify(field(&editor, "U max"), 0, Some("0.5"))?;
+    assert_eq!(editor.doc.map.cutouts[0].vertices[1][3], 0.5);
+    editor.modify(field(&editor, "Effect"), 1, None)?;
+    assert_eq!(editor.doc.map.cutouts[0].fx, scenery::CutoutFx::Wind);
+    editor.modify(field(&editor, "Canopy"), 0, None)?;
+    assert!(editor.doc.map.cutouts[0].canopy);
+    assert_eq!(
+        editor.button_at([605., 533.]),
+        Some(Cmd::Collider(Kind::Solid))
+    );
+    editor.collider(Kind::Part)?;
+    editor.doc.translate([16., 16., 16.])?;
+    let moved = editor.doc.map.cutouts[0].vertices[1];
+    assert!(dist([moved[0], moved[1]], [368., 432.]) < 0.001);
+    editor.project.save(&mut editor.doc)?;
+    let reopened = Editor::open(&editor.project.path, 0)?;
+    assert_eq!(reopened.doc.map.cutouts, editor.doc.map.cutouts);
+    Ok(())
+}
+
+#[test]
+fn region_picker_places_a_pack_image_and_preserves_its_source_on_undo() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    let click = |editor: &mut Editor, p| drag(editor, p, p);
+    let initial = editor.doc.source.clone();
+    click(&mut editor, [752., 65.])?;
+    click(&mut editor, [744., 102.])?;
+    assert!(editor.browse_images);
+    click(&mut editor, [670., 134.])?;
+    assert!(matches!(editor.modal, Some(Modal::Image(_))));
+    drag(&mut editor, [378., 270.], [490., 291.])?;
+    click(&mut editor, [668., 522.])?;
+    let stamp = editor.stamp.unwrap();
+    assert!(stamp.uv[0] > 0. && stamp.uv[2] < 1.);
+    assert_eq!(editor.doc.source, initial);
+    click(&mut editor, CENTER)?;
+    let sprite = &editor.doc.map.cutouts[0];
+    assert_eq!(sprite.uv, stamp.uv);
+    assert_eq!(editor.doc.map.atlas, stamp.atlas);
+    assert!((sprite.size[0] / sprite.size[1] - stamp.size[0] / stamp.size[1]).abs() < 0.001);
+    click(&mut editor, [752., 65.])?;
+    click(&mut editor, [670., 161.])?;
+    assert_ne!(editor.button_at([668., 522.]), Some(Cmd::Sprite));
+    click(&mut editor, [415., 522.])?;
+    assert_eq!(editor.doc.map.ground_texture, editor.images[1]);
+    assert_eq!(editor.doc.map.atlas, stamp.atlas);
+    editor.doc.undo(false)?;
+    editor.doc.undo(false)?;
+    assert_eq!(editor.doc.source, initial);
+    Ok(())
+}
+
+#[test]
 fn invalid_sources_never_replace_the_last_drawable_map() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;
@@ -524,6 +620,27 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     assert!(changed(&selected, &edited) > 50000);
     editor.doc.undo(false)?;
     let restored = draw(&editor, "restored")?;
+    assert_eq!(changed(&before, &restored), 0);
+    let (map, sprite) = (0..Map::count())
+        .find_map(|index| {
+            Map::get(index)
+                .cutouts
+                .iter()
+                .position(|v| !v.vertices.is_empty())
+                .map(|i| (index, i))
+        })
+        .unwrap();
+    let mut editor = Editor::open(&dir.0, map)?;
+    editor.doc.selected = vec![Id(Kind::Cutout, sprite)];
+    editor.view.frame_selection(&editor.doc);
+    draw(&editor, "surface_inspect")?;
+    editor.clean_view = true;
+    let before = draw(&editor, "surface")?;
+    editor.doc.translate([128., 0., 0.])?;
+    let moved = draw(&editor, "surface_shifted")?;
+    assert!(changed(&before, &moved) > 4000);
+    editor.doc.undo(false)?;
+    let restored = draw(&editor, "surface_restored")?;
     assert_eq!(changed(&before, &restored), 0);
     Ok(())
 }
