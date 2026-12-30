@@ -235,7 +235,7 @@ struct Inner {
     /// Keys held this frame (for `key_down` queries).
     keys_down: Vec<String>,
     /// Current pointer position (for `bulanci.pointer()`).
-    pointer: (f32, f32),
+    pointer: Option<(f32, f32)>,
     /// Latest monotonic time fed to [`SceneHost::tick`]. Used as the
     /// anchor for `after`/`every` so a timer registered mid-run fires
     /// relative to *now*, not the epoch.
@@ -291,7 +291,7 @@ impl Inner {
             char_handlers: Vec::new(),
             keys_pressed: Vec::new(),
             keys_down: Vec::new(),
-            pointer: (0.0, 0.0),
+            pointer: None,
             now_ms: 0,
             dt_ms: 0,
             ptr_down: false,
@@ -407,6 +407,7 @@ impl SceneHost {
     }
 
     pub fn tick_background(&self, now_ms: u64) -> LuaResult<()> {
+        self.inner.borrow_mut().pointer = None;
         self.advance_clock(now_ms);
         self.run_phase(Phase::PreUpdate)?;
         self.run_timers(now_ms)?;
@@ -560,7 +561,7 @@ impl SceneHost {
         // Pointer + keyboard frame state for queries.
         {
             let mut inner = self.inner.borrow_mut();
-            inner.pointer = (input.x, input.y);
+            inner.pointer = Some((input.x, input.y));
             inner.keys_pressed = input.keys_pressed.clone();
             inner.keys_down = input.keys_down.clone();
         }
@@ -1126,14 +1127,14 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
     // --- queries: pointer / time / hover ----------------------------------
     let s = shared!();
     b.set("pointer", lua.create_function(move |_, ()| {
-        let p = s.borrow().pointer;
+        let p = s.borrow().pointer.unwrap_or_default();
         Ok((p.0, p.1))
     })?)?;
     let s = shared!();
     b.set("cursor_dot", lua.create_function(move |_, ()| {
         let inner = s.borrow();
-        let dot = inner.services.cursor_dot.as_ref()
-            .and_then(|sample| sample(inner.now_ms, inner.pointer));
+        let dot = inner.services.cursor_dot.as_ref().zip(inner.pointer)
+            .and_then(|(sample, pointer)| sample(inner.now_ms, pointer));
         Ok(match dot {
             Some((track, frame, x, y)) => (Some(track + 1), frame, x, y),
             None => (None, 0, 0, 0),
@@ -1718,12 +1719,24 @@ mod tests {
     #[test]
     fn background_scenes_refresh_visibility_without_accepting_input() {
         let host = SceneHost::new().unwrap();
+        let samples = Rc::new(RefCell::new(Vec::new()));
+        let observed = samples.clone();
+        host.set_services(HostServices {
+            cursor_dot: Some(Rc::new(move |time, point| {
+                observed.borrow_mut().push((time, point));
+                None
+            })),
+            ..HostServices::default()
+        });
         host.run_script(
             br#"
             local ui = require("@bulanci")
             _G.updates = 0
             ui.subscribe("update", function() _G.updates += 1 end)
-            ui.subscribe("draw", function() _G.showSetup = not ui.state.active("in_lobby") end)
+            ui.subscribe("draw", function()
+                ui.cursor_dot()
+                _G.showSetup = not ui.state.active("in_lobby")
+            end)
             "#,
         )
         .unwrap();
@@ -1733,6 +1746,8 @@ mod tests {
         host.tick_background(16).unwrap();
         assert!(!host.lua().globals().get::<bool>("showSetup").unwrap());
         assert_eq!(host.lua().globals().get::<u32>("updates").unwrap(), 1);
+        host.tick(32, FrameInput { x: 90.0, y: 62.0, ..Default::default() }).unwrap();
+        assert_eq!(&*samples.borrow(), &[(0, (0.0, 0.0)), (32, (90.0, 62.0))]);
     }
 
     #[test]
