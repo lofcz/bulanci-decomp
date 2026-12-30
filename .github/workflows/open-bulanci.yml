@@ -89,6 +89,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config libvulkan1 mesa-vulkan-drivers
       - name: Build client, dedicated server and tools
         run: cargo build --locked --workspace
+      - name: Check that the shipped scripts and menus are current
+        if: matrix.host == 'x86_64-unknown-linux-gnu'
+        run: |
+          python3 -B asset_pipeline/build_paks.py --no-registry
+          git diff --exit-code -- paks/dist paks/profile.shipped.json
       - name: Run unit and integration tests
         id: tests
         env:
@@ -111,7 +116,7 @@ jobs:
           drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
           export VK_DRIVER_FILES="${drivers[0]}"
           if [[ "$RUNNER_ARCH" == X64 ]]; then
-            cargo test --locked -p bulanci_client --lib --test guard_reference -- --ignored --test-threads=1
+            cargo test --locked -p bulanci_client --lib --test guard_reference --test training_reference -- --ignored --test-threads=1
           fi
           game="$RUNNER_TEMP/desktop"
           python3 -B scripts/package.py --data ../orig/bulanci.exe --out-dir "$game" --bin-dir target/debug
@@ -145,7 +150,12 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-          sparse-checkout: open_bulanci
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /open_bulanci/
+            /orig/bulanci.exe
+            /tools/bulanci_unpack/
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: "22.23.2"
@@ -154,12 +164,22 @@ jobs:
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown --no-self-update
           python3 web/build_wasm.py
-      - name: Instantiate the shipped module and call its Rust API
+      - name: Run browser tests and replay native matches from the extracted ZIP
         id: smoke
+        env:
+          BULANCI_CROSSPLAY_TRACE: ${{ runner.temp }}/browser-trace.txt
+          BULANCI_CROSSPLAY_REPLAYS: ${{ runner.temp }}/replays
         run: |
-          cmp web/index.html ../build/rust/wasm/site/index.html
-          cmp assets/images/bg_start.jpg ../build/rust/wasm/site/bg_start.jpg
-          cd ../build/rust/wasm/site
+          node --test web/*.test.mjs
+          site=../build/rust/wasm/site
+          cmp web/index.html "$site/index.html"
+          cmp assets/images/bg_start.jpg "$site/bg_start.jpg"
+          python3 -B scripts/package.py --data ../orig/bulanci.exe --web-dir "$site" --out-dir "$RUNNER_TEMP/package" --zip "$RUNNER_TEMP/browser.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/browser.zip" "$RUNNER_TEMP/browser"
+          diff -qr "$RUNNER_TEMP/package" "$RUNNER_TEMP/browser"
+          CARGO_HOME="$PWD/../build/rust/cargo" cargo test --locked -p bulanci_core --test crossplay
+          node web/verify_replays.mjs "$RUNNER_TEMP/browser"
+          cd "$RUNNER_TEMP/browser"
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
           import { appendFileSync, readFileSync } from "node:fs";
