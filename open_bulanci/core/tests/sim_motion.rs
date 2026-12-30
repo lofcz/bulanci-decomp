@@ -115,6 +115,53 @@ fn teleport_reserves_the_destination_and_moves_only_at_the_authored_marker() {
 }
 
 #[test]
+fn newly_inserted_actor_rejects_its_initial_body_while_seeking_a_spawn() {
+    let mut sim = EngineSimulation::new();
+    sim.set_seed(33);
+    assert!(sim.spawn_player(0, 2));
+    let actor = sim.player(0).unwrap();
+    assert_eq!(actor.pos, Position::new(256, 311));
+    assert_eq!(actor.facing_dir, UP);
+}
+
+#[test]
+fn crowded_training_corridors_keep_the_recorded_spawn_sequence() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 124, 235);
+    sim.start_round(bulanci_core::RoundRules::training(), 6592);
+    sim.begin_level_setup(100004, 6592);
+    for [left, top, right, bottom] in [
+        [230, 153, 234, 305],
+        [517, 150, 522, 304],
+        [476, 147, 480, 304],
+        [282, 153, 286, 302],
+        [0, 147, 135, 317],
+        [607, 158, 800, 320],
+        [2, 0, 800, 164],
+        [0, 285, 800, 515],
+    ] {
+        sim.add_obstacle(left, top, right, bottom);
+    }
+    sim.insert_players();
+    sim.finish_level_setup();
+    let actual = sim
+        .state
+        .players
+        .iter()
+        .map(|p| (p.id, p.pos, p.facing_dir))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        actual,
+        [
+            (0, Position::new(563, 209), DOWN),
+            (125, Position::new(406, 224), DOWN),
+            (126, Position::new(388, 173), DOWN),
+            (127, Position::new(190, 186), LEFT),
+        ]
+    );
+}
+
+#[test]
 fn blocked_map_has_no_random_spawn_and_does_not_hang() {
     let mut sim = EngineSimulation::new();
     sim.add_obstacle(0, 0, 800, 515);

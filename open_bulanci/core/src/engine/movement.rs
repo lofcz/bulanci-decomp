@@ -46,7 +46,11 @@ impl EngineSimulation {
         if max_x < 0 || max_y < 0 {
             return None;
         }
-        for _ in 0..128 {
+        let mut fallback = None;
+        for attempt in 0..=i16::MAX {
+            if attempt == 128 {
+                fallback = Some(self.find_free_rectangle(w, h, max_x, max_y)?);
+            }
             let y = self.rand_range(0, max_y);
             let x = self.rand_range(0, max_x);
             let p = Position::new(x, y);
@@ -54,6 +58,10 @@ impl EngineSimulation {
                 return Some(p);
             }
         }
+        fallback
+    }
+
+    fn find_free_rectangle(&self, w: i32, h: i32, max_x: i32, max_y: i32) -> Option<Position> {
         let mut rows = vec![0];
         rows.extend(
             self.colliders(false)
@@ -98,13 +106,17 @@ impl EngineSimulation {
     }
 
     pub fn place_player(&mut self, id: u8) -> bool {
+        let Some(index) = self.player_index(id) else {
+            return false;
+        };
+        let previous = self.state.players[index].pos;
+        self.state.players[index].pos = Position::new(27, 31);
         if !self.relocate_player(id) {
+            self.state.players[index].pos = previous;
             return false;
         }
         let facing = self.rand_range(0, 3) as u8;
-        if let Some(player) = self.player_mut(id) {
-            player.facing_dir = facing;
-        }
+        self.state.players[index].facing_dir = facing;
         true
     }
 
@@ -113,7 +125,7 @@ impl EngineSimulation {
             return false;
         };
         let prev = self.state.players[index].is_alive;
-        self.state.players[index].is_alive = false;
+        self.state.players[index].is_alive = true;
         let t = self.tunables;
         let mut pos = None;
         while let Some(p) = self.pending_spawn_points.pop() {
