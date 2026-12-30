@@ -448,9 +448,9 @@ int CLevelScript::OpTeleportPlayer(CDSScript* script) {
 int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     uchar slot = script->ReadByteExpr();
     POINT position = script->ReadPosition();
-    bool force = script->ReadBoolExpr();
+    bool allowOccupied = script->ReadBoolExpr();
     CBulanek* player = AsLevel(script)->FindPlayer(slot);
-    return player ? player->TeleportTo(position.x, position.y, force) : 0;
+    return player ? player->TeleportTo(position.x, position.y, allowOccupied) : 0;
 }
 
 int CLevelScript::OpInsertOpponent(CDSScript* script) {

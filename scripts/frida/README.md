@@ -38,7 +38,7 @@ readers. Two names describe earlier guesses about the hooked methods.
 
 | Event | Actual call and fields |
 |---|---|
-| `OnTakeDamage` | `CBulanek::TeleportTo(x, y, force)` at `0x0041db00`. `conditionsMet` checks entry guards. `started` is the boolean return value. A successful teleport requests default slot 36 before this event is emitted. |
+| `OnTakeDamage` | `CBulanek::TeleportTo(x, y, allowOccupied)` at `0x0041db00`. The logged `force` flag skips the fixed destination occupancy check. `conditionsMet` checks entry guards. `started` is the boolean return value. A successful teleport requests default slot 36 before this event is emitted. |
 | `GetHitQuipSlot` | `CBulanek::GetAttackerQuipSlot` at `0x004166b0`. `bulanek.slot` is the actor slot, `quipIndex` selects an entry, and `slot` is the resulting sample number. |
 | `Shot_ResolveHit` | `CShot::ResolveHit` at `0x0041dd70`. `target` identifies the contacted view. Only a `CBulanek` has a `victim` snapshot. `shot.shotType` is the projectile kind. |
 | `TriggerBankSample` | `GameSound::CreateSamplePlayer` at `0x00422430`. The inputs are `channel`, `bankPtr`, `slot`, `pan`, `receiver` and `useStaticBuffer`. Looping is set separately when playback starts. |

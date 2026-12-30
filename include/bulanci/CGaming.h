@@ -203,7 +203,7 @@ public:
     void PlaceAtSafeLocation(CGameView* actor);
     void RegisterEntity(CGameView* entity);
     void CreateAnimation(CAnim** result, uint resourceId, bool registerEntity);
-    bool CreateTeleportPair(CBulanek* actor, int x, int y, bool force);
+    bool CreateTeleportPair(CBulanek* actor, int x, int y, bool allowOccupied);
     int CollectMinesInRect(const RECT* area, CGameView** hits);
     void AddEntity(CGameView* entity, GameLayer::Type layer);
     TraceArea* AddTraceArea(uint id, const CDSRect* area, uint flags, CGameView* owner);

@@ -20,7 +20,7 @@ class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
 
 public:
     DS_DECLARE_CLASS(CBulanek);
-    enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
+    enum Timer { ReloadTimer, FireTimer, BotTeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
     enum { RandomColor = PlayerColor::Random, ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
 
     uchar GetColor() const { return color; }
@@ -54,7 +54,7 @@ public:
     void GetAnimationAnchor(CDSImage::Point* result) const;
     void RefreshHudWeaponStrip();
     bool IsLocalPlayer() const;
-    void ArmTeleportTimer();
+    void ArmBotTeleportTimer();
     void ArmRoamingTimers();
     virtual void OnShow(bool shown);
     uchar GetCurrentWeaponAmmo() const;
@@ -82,7 +82,7 @@ public:
     bool StepMovementAndCollision();
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
     enum { RandomDestination = -1 };
-    bool TeleportTo(int x, int y, bool force);
+    bool TeleportTo(int x, int y, bool allowOccupied);
     bool Teleport() { return TeleportTo(RandomDestination, RandomDestination, false); }
     void EquipWeapon(CWeapon::Kind kind);
     void ApplyPickup(uchar kind, uchar itemSlot);
@@ -143,6 +143,7 @@ private:
     bool invulnerable;
 
     enum { ReactionDelayMs = 200, AimIntervalMs = 2000 };
+    enum { MinTeleportSeconds = 5, MaxTeleportSeconds = 15, MinWanderSeconds = 1, MaxWanderSeconds = 10 };
     double ScaledDelayMs(double delayMs) const {
         return 1.0 / (speedPercent / static_cast<double>(NormalSpeedPercent)) * delayMs;
     }

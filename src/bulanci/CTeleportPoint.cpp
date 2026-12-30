@@ -10,8 +10,8 @@ DS_IMPLEMENT_CLASS(CTeleportPoint, CAnim);
 
 CTeleportPoint::CTeleportPoint() {}
 
-CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
-    : target(actor), centerOnTarget(center) {
+CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool source)
+    : target(actor), isSource(source) {
     enum { PortalDepth = -11 };
     CDSReference<IDSVideoSource> animation(
         dsApp->resources->GetResource(GameResource::TeleportSequence, NULL), IDSVideoSource::interfaceInfo);
@@ -22,7 +22,7 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     SetDepthOffset(PortalDepth);
     int dx = (Width() - (area.right - area.left)) / 2;
     int dy = (Height() - (area.bottom - area.top)) / 2;
-    if (centerOnTarget) {
+    if (isSource) {
         CDSImage::Point origin(area.left - dx, area.top - dy);
         const CDSRect& rect = GetBounds();
         bounds.SetCorner(rect.right - rect.left + origin.x, rect.bottom - rect.top + origin.y);
@@ -35,7 +35,7 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
 }
 
 void CTeleportPoint::OnFrameMarker(CDSImage::Raster*, ushort marker) {
-    if (centerOnTarget) {
+    if (isSource) {
         if (marker != ODSImage::EndOfTrack || gaming->MissingFlags(Modal))
             return;
         target->FinishTeleport();

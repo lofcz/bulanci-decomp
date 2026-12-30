@@ -1686,11 +1686,11 @@
           "address": "385"
         },
         {
-          "name": "?ArmTeleportTimer@CBulanek@@QAEXXZ",
+          "name": "?ArmBotTeleportTimer@CBulanek@@QAEXXZ",
           "size": "108",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CBulanek::ArmTeleportTimer(void)",
+            "demangled_name": "public: void __thiscall CBulanek::ArmBotTeleportTimer(void)",
             "virtual_address": "4289120"
           },
           "address": "423"

@@ -115,7 +115,8 @@ bool CBulanek::IsLocalPlayer() const {
 }
 
 static inline uint RandomDelayMs(int minSeconds, int maxSeconds) {
-    return DSRandom::Between(minSeconds, maxSeconds) * 1000;
+    enum { MillisecondsPerSecond = 1000 };
+    return DSRandom::Between(minSeconds, maxSeconds) * MillisecondsPerSecond;
 }
 
 static inline void RestartTimer(IDSUpdated* scheduler, CBulanek::Timer timer, uint delayMs) {
@@ -125,14 +126,14 @@ static inline void RestartTimer(IDSUpdated* scheduler, CBulanek::Timer timer, ui
         scheduler->ResumeSlot(timer, IDSUpdated::EventSlot::Now);
 }
 
-void CBulanek::ArmTeleportTimer() {
+void CBulanek::ArmBotTeleportTimer() {
     if (IsTrainingBot())
-        RestartTimer(this, TeleportTimer, RandomDelayMs(5, 15));
+        RestartTimer(this, BotTeleportTimer, RandomDelayMs(MinTeleportSeconds, MaxTeleportSeconds));
 }
 
 void CBulanek::ArmRoamingTimers() {
     if (IsRoamingSlot()) {
-        RestartTimer(this, WanderTimer, RandomDelayMs(1, 10));
+        RestartTimer(this, WanderTimer, RandomDelayMs(MinWanderSeconds, MaxWanderSeconds));
         RestartTimer(this, AimTimer, AimIntervalMs);
     }
 }
@@ -143,7 +144,7 @@ void CBulanek::OnShow(bool shown) {
         if (GameSlot::IsPlayer(slot))
             color = game->GetPlayerColor(GetSlot());
         CGame::BuildPlayerPalette(image->GetPaletteEntries(), color);
-        ArmTeleportTimer();
+        ArmBotTeleportTimer();
         ArmRoamingTimers();
     }
 }
@@ -549,17 +550,17 @@ void CBulanek::OnDirty(CDSImage::Raster*, const RECT*, uint) {
     StepMovementAndCollision();
 }
 
-bool CBulanek::TeleportTo(int x, int y, bool force) {
+bool CBulanek::TeleportTo(int x, int y, bool allowOccupied) {
     if (death || teleporting || !gaming || gaming->MissingFlags(Modal) || !IsVisible())
         return false;
-    bool started = gaming->CreateTeleportPair(this, x, y, force);
+    bool started = gaming->CreateTeleportPair(this, x, y, allowOccupied);
     if (started) {
         GameSound::PlayAndRelease(GameSound::CreateSamplePlayer(
             GameSound::EffectsChannel, NULL, GameSample::Teleport, GameSound::GetPan(&bounds)));
         if (IsRoamingOpponent())
             SetFacingTrack(GetFacing(), false);
         teleporting = true;
-        ArmTeleportTimer();
+        ArmBotTeleportTimer();
     }
     return started;
 }
@@ -622,7 +623,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
         CDSImage::Point spawn(bounds.left, bounds.top);
         SetFacingTrack(direction, false);
         game->SendRespawn(slot, direction, &spawn);
-        ArmTeleportTimer();
+        ArmBotTeleportTimer();
     }
     GameSound::PlayAndRelease(GameSound::CreateSamplePlayer(
         GameSound::EffectsChannel, NULL, GetSpawnQuipSlot(), GameSound::GetPan(&bounds)));
@@ -667,8 +668,8 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         arena->AddEntity(risingGhost, GameLayer::ByDepth);
     }
     FinishTeleport();
-    if (IsTrainingBot() && !GetEventSlot(TeleportTimer)->IsSuspended())
-        SuspendSlot(TeleportTimer);
+    if (IsTrainingBot() && !GetEventSlot(BotTeleportTimer)->IsSuspended())
+        SuspendSlot(BotTeleportTimer);
     if (!HasAimZones() && IsLocalPlayer() && weapon->GetKind() != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);
     if (holdsShotgunPickup)
@@ -770,7 +771,7 @@ void CBulanek::OnTimer(uint index) {
     case FireTimer:
         TriggerPrimaryActionAndBroadcast();
         break;
-    case TeleportTimer: {
+    case BotTeleportTimer: {
         CWeapon* current = weapon;
         if (current->IsIdle())
             Teleport();

@@ -563,7 +563,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
         if (point->Targets(actor)) {
             teleportPoints.RemoveRange(i, 1);
             DestroyEntity(point);
-            if (++removed == 2)
+            if (++removed == CTeleportPoint::PointsPerPair)
                 break;
         }
     }
@@ -965,7 +965,7 @@ void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEnti
         RegisterEntity(*result);
 }
 
-bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
+bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool allowOccupied) {
     CDSRect previous(0, 0, 0, 0), proposed(0, 0, 0, 0), overlap(0, 0, 0, 0);
     if (x != CBulanek::RandomDestination) {
         actor->GetWorldCollisionRect(&previous);
@@ -973,17 +973,17 @@ bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
         CDSImage::Point pos(x, y);
         proposed.SetCorner(pos.x + previous.Width(), pos.y + height);
         proposed.SetOrigin(pos);
-        if (!force) {
+        if (!allowOccupied) {
             CGameView* hit = SpatialQuery(proposed, proposed, &overlap, true, false);
             if (hit)
                 return false;
         }
     }
 
-    CTeleportPoint* source = new CTeleportPoint(actor, this, true);
+    CTeleportPoint* source = new CTeleportPoint(actor, this, CTeleportPoint::Source);
     teleportPoints.Insert(source, 0, true);
     AddEntity(source, GameLayer::ByDepth);
-    CTeleportPoint* destination = new CTeleportPoint(actor, this, false);
+    CTeleportPoint* destination = new CTeleportPoint(actor, this, CTeleportPoint::Destination);
     teleportPoints.Insert(destination, 0, true);
     AddEntity(destination, GameLayer::Current);
     if (x == CBulanek::RandomDestination) {

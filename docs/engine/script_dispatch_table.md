@@ -130,7 +130,7 @@ call sites.
 | 82 | `GetTimerData(index)` | `0x4189e0` | `0x4189d0` |
 | 83 | `DefineTraceArea(zone, left, top, right, bottom, flags)` | `0x41bb80` | `0x41bb80` |
 | 84 | `TeleportPlayer(slot)` | `0x41e3e0` | `0x41e3e0` |
-| 85 | `TeleportPlayerTo(slot, x, y, force)` | `0x41e430` | `0x41e430` |
+| 85 | `TeleportPlayerTo(slot, x, y, allowOccupied)` | `0x41e430` | `0x41e430` |
 | 86 | `RemoveView(view, release)` | `0x41a4d0` | `0x41a4c0` |
 | 87 | `IsAnimationPlaying(view)` | `0x418a00` | `0x4189f0` |
 | 88 | `SeekAnim(anim, frame)` | `0x416df0` | `0x416de0` |

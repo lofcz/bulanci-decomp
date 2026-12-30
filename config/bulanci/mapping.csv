@@ -710,7 +710,7 @@
 ;_Globals::CDSView_DtorTeardownAnimInner;0x416510;0x5d;__fastcall;;uchar;int
 ;CGameView::CGameView_InitGamingFields;0x416590;0x16;__fastcall;;void;CGameView*
 ;_Globals::CDSView_PostEntityDetachMessage_f9;0x4165b0;0x17;__fastcall;;uchar;int
-;_Globals::CTeleportPoint_TryActivateFromOverlap;0x4165d0;0x34;__fastcall;;uchar;uint
+;CBulanek::FinishTeleport;0x4165d0;0x34;__thiscall;;void;CBulanek*
 ;_Globals::CBulanek_NetSendTeamScoreOnCollect;0x416610;0x1a;__thiscall;;uchar;void*;uint
 ;CBulanek::CBulanek_GetActiveWeaponKind;0x416630;0xa;__fastcall;;uint;int
 ;_Globals::CBulanek_GetAmmoForKind;0x416640;0xf;__thiscall;;uchar;void*;uchar
@@ -725,7 +725,7 @@
 ;CBulanci::CDSView_OnMouseStub;0x416770;0x3;__stdcall;;uchar
 ;_Globals::CWeapon_PlayFireAnim;0x416780;0xb;__fastcall;;uchar;int
 ;CMina::CMina_RenderAnimFrame;0x416790;0x37;__thiscall;;uchar;CMina*;char
-;_Globals::DefineTraceArea_PostTransitionEvent;0x4167e0;0x2d;__stdcall;;uchar;int;char
+;CGaming::SendZoneEvent;0x4167e0;0x2d;__thiscall;;void;CGaming*;TraceArea*;bool
 ;CGaming::CGaming_GetObjectAtSlotSafe;0x416810;0x1a;__thiscall;;uint;CGaming*;uchar
 ;CBulanek::CBulanek_PostScriptEvent;0x416830;0x29;__thiscall;;uchar;CBulanek*;uchar;ushort;uint;uint
 ;CGaming::CGaming_OnKeyDown;0x416860;0x3a;__thiscall;;uchar;CGaming*;char
@@ -779,13 +779,13 @@
 ;CShot::CShot_DtorScalar_thunk_Sub10;0x417180;0x8;__thiscall;;uchar;CShot*;uchar
 ;CShot::CShot_DtorScalar;0x417190;0x1e;__thiscall;;uchar;CShot*;uchar
 ;_Globals::CAnim_dtor;0x4171b0;0x60;__fastcall;;uchar;int
-;CGameView::CGameView_GetWorldCollisionRect;0x417210;0x46;__thiscall;;uchar;CGameView*;int*
-;_Globals::CBulanek_ArmFireDelayScheduler;0x417260;0x6c;__fastcall;;uchar;int
+;CGameView::GetWorldCollisionRect;0x417210;0x46;__thiscall;;RECT*;CGameView*;RECT*
+;CBulanek::ArmBotTeleportTimer;0x417260;0x6c;__thiscall;;void;CBulanek*
 ;CBulanek::CBulanek_ArmRoamingTimers;0x4172d0;0xa5;__thiscall;;void;CBulanek*
 ;CBulanek::CBulanek_OnShow;0x417380;0x62;__thiscall;;uchar;CBulanek*;char
 ;_Globals::CBulanek_HasAmmoForCurrentWeapon;0x4173f0;0x11;__fastcall;;uchar;void*
-;CBulanek::CBulanek_CopyCollisionRectLocal;0x417410;0x44;__thiscall;;void;CBulanek*;int*
-;CBulanek::CBulanek_OffsetCollisionRectByFacing;0x417460;0x3e;__thiscall;;uchar;CBulanek*;int*;int*;int
+;CBulanek::CopyCollisionRectLocal;0x417410;0x44;__thiscall;;void;CBulanek*;RECT*
+;CBulanek::OffsetCollisionRectByFacing;0x417460;0x3e;__thiscall;;RECT*;CBulanek*;const RECT*;RECT*;int
 ;_Globals::CBulanek_CanDispatchPlayerAction;0x4174a0;0x5a;__thiscall;;uint;void*;int;char
 ;_Globals::CBulanek_DecrementWeaponAmmo;0x417500;0x62;__fastcall;;uchar;void*
 ;CBulanek::CBulanek_ResetAmmoAndPlayReload;0x417570;0x76;__fastcall;;void;uchar
@@ -808,9 +808,9 @@
 ;CShot::CShot_ComputePelletRect;0x417b30;0x96;__thiscall;;uchar;CShot*;int*;int*;int
 ;CShot::CShot_Draw;0x417bd0;0xa1;__thiscall;;void;CShot*
 ;CBulanci_SetAmbientAnimMode;0x417c80;0x59;__thiscall;;uchar;void*;int
-;_Globals::CGaming_FreeDangerZoneNodes;0x417ce0;0x37;__fastcall;;uchar;int
-;_Globals::CLevelScript_DispatchTraceAreaTransition;0x417d20;0xaf;__thiscall;;uchar;void*;uint;uint*;char
-;_Globals::CGaming_DispatchTraceAreaTransitionIfMasked;0x417dd0;0x69;__thiscall;;uchar;void*;uint;char;uint*;char
+;CGaming::ClearTraceAreas;0x417ce0;0x37;__thiscall;;void;CGaming*
+;CGaming::DispatchZoneTransition;0x417d20;0xaf;__thiscall;;void;CGaming*;uint;TraceArea*;bool
+;CGaming::UpdateZoneState;0x417dd0;0x69;__thiscall;;void;CGaming*;uint;bool;TraceArea*;bool
 ;CBulanek::CGaming_IsPlayerSlotOccupied;0x417e40;0x36;__thiscall;;bool;CBulanek*;uchar
 ;CGaming::ResolvePlayerHit;0x417e80;0xb5;__thiscall;;void;CGaming*;uchar;uchar;uchar;IDSImage::Point*;bool
 ;CGameView::CGameView_LookupBulletFrameStrip;0x417f40;0x34;__thiscall;;uint;CGameView*;uchar;int;uchar
@@ -885,7 +885,7 @@
 ;CBulanek::CBulanek_CheckSlotMaskCollisions;0x4194c7;0x5e;__stdcall;;uint;uint;uint;uint
 ;_Globals::CBulanek_TestRectOverlapWithEntity;0x419530;0x22;__thiscall;;uint;void*;uint
 ;CBulanek::CBulanek_GetSpatialBucketKey;0x419560;0x59;__fastcall;;int;uchar
-;CBulanek::CBulanek_GetWorldCollisionRect;0x4195c0;0x26;__thiscall;;uchar;CBulanek*;int*
+;CBulanek::GetWorldCollisionRect;0x4195c0;0x26;__thiscall;;RECT*;CBulanek*;RECT*
 ;_Globals::CBulanek_ClampMoveRectByCollision;0x4195f0;0x1aa;__thiscall;;uchar;void*;uint;int*;int*;int*
 ;CBulanek::CBulanek_SetFacingTrack;0x4197b0;0xbe;__thiscall;;uint;CBulanek*;int;char
 ;CAnim::CAnim_SubobjectCtor;0x419870;0xa1;__fastcall;;uchar;uchar
@@ -905,9 +905,9 @@
 ;CGaming::CGaming_ClearAllEntities;0x419d20;0x40;__fastcall;;uchar;CGaming*
 ;_Globals::CGaming_OnTimerCountdown;0x419d60;0xda;__thiscall;;uchar;void*;short;uint;int
 ;CGaming::CGaming_UnregisterRoundHudObjects;0x419e40;0x44;__fastcall;;uchar;uchar
-;_Globals::CGaming_CheckTraceAreasForEntity;0x419e90;0xdb;__thiscall;;uchar;void*;uint*;uint;int*;char
-;CMina::CMina_CheckTraceAreasForSlot;0x419f70;0x5a;__thiscall;;uchar;CMina*;uint*
-;CMina::CMina_UpdateTraceAreas;0x419fd0;0x4c;__fastcall;;void;CMina*
+;CGaming::CheckTraceArea;0x419e90;0xdb;__thiscall;;void;CGaming*;TraceArea*;uint;CDSRect*;bool
+;CGaming::CheckTraceAreaForSlot;0x419f70;0x5a;__thiscall;;void;CGaming*;uint;TraceArea*
+;CGaming::RefreshTraceArea;0x419fd0;0x4c;__thiscall;;void;CGaming*;TraceArea*
 ;CGaming::CGaming_OnPlayerCollectItem;0x41a020;0x8a;__thiscall;;void;CGaming*;void*;void*;uint
 ;CGame::CGame_DestroyObjectAtSlot;0x41a0c0;0x28;__thiscall;;uchar;CGame*;uchar
 ;_Globals::CGaming_TryGetPlayerCoords;0x41a0f0;0x4b;__thiscall;;uint;void*;uchar;uint*
@@ -940,8 +940,8 @@
 ;_Globals::CreateObject;0x41a7f0;0x67;__stdcall;;uint
 ;CDeath::CDeath_SubobjectCtor;0x41a860;0x53;__thiscall;;void;CDeath*
 ;CDeath2::CDeath2_SubobjectCtor;0x41a8c0;0x53;__thiscall;;CDeath2*;CDeath2*
-;CTeleportPoint::CTeleportPoint_InitVtables;0x41a920;0x45;__fastcall;;uint*;uint*
-;CTeleportPoint::CTeleportPoint_GetClassTable;0x41a970;0x6;__stdcall;;uchar*
+;CTeleportPoint::CTeleportPoint;0x41a920;0x45;__thiscall;;CTeleportPoint*;CTeleportPoint*
+;CTeleportPoint::GetObjectClassTable;0x41a970;0x6;__thiscall;;ClassRegEntry*;CTeleportPoint*
 ;CShot::CDSChain_AdjustThisOffset_ThisMinus84;0x41a980;0xb;__fastcall;;uchar;int
 ;CMina::CMina_DefaultCtor;0x41a990;0x96;__fastcall;;uchar;uchar;uint
 ;CMina::CMina_GetClassTable;0x41aa30;0x6;__stdcall;;uchar*
@@ -976,11 +976,11 @@
 ;CMina::CMina_OnSchedulerHook;0x41b210;0x3d;__thiscall;;uchar;CMina*;void*
 ;CExplosion::CExplosion_DamageAtPoint;0x41b250;0x133;__thiscall;;uint;CExplosion*;tagRECT*;int*;int;char;uchar
 ;CBulanci::CBulanci_RegisterPlayerAndRespawn;0x41b390;0x1d;__thiscall;;uchar;CBulanci*;CBulanek*
-;CGaming::CGaming_OnCustomEvent_0xF5_RemoveEntitiesBySlotId;0x41b3b0;0x67;__thiscall;;uchar;CGaming*;int
-;CGaming::CGaming_AppendDangerZoneNode;0x41b420;0x80;__thiscall;;uint*;CGaming*;uint;uint*;uint;int
-;CMina::CMina_ReleaseDangerZoneNode;0x41b4a0;0x60;__thiscall;;uchar;CMina*;void*
+;CGaming::RemoveTeleportPoints;0x41b3b0;0x67;__thiscall;;void;CGaming*;CBulanek*
+;CGaming::AddTraceArea;0x41b420;0x80;__thiscall;;TraceArea*;CGaming*;uint;const CDSRect*;uint;CGameView*
+;CGaming::RemoveTraceArea;0x41b4a0;0x60;__thiscall;;void;CGaming*;TraceArea*
 ;CGaming::CGaming_TickAmbientAnimations;0x41b500;0x90;__fastcall;;void;uchar
-;CGaming::CGaming_RetestTraceAreasForEntity;0x41b5a0;0x7a;__thiscall;;uchar;CGaming*;int*
+;CGaming::RetestTraceAreasForEntity;0x41b5a0;0x7a;__thiscall;;void;CGaming*;CBulanek*
 ;CGaming::CGaming_SeedMatchSchedulerEvents;0x41b620;0xb0;__thiscall;;uchar;CGaming*;void*
 ;CGaming::CGaming_LoadBackgroundMusic;0x41b6d0;0x151;__thiscall;;uchar;CGaming*;uchar
 ;CBulanci::Catch@0041b821;0x41b821;0x22;__stdcall;;uchar
@@ -988,14 +988,14 @@
 ;CGaming::CGaming_SetMusicAndSoundBank;0x41ba60;0x46;__thiscall;;uchar;CGaming*;uint;uint
 ;CGaming::CGaming_EnqueuePreMatchSchedulerSlots;0x41bab0;0x4b;__thiscall;;uchar;CGaming*;void*
 ;CLevelScript::CLevelScriptOpExt_SetMusic;0x41bb00;0x28;__cdecl;;uint;int
-;CLevelScript::CLevelScriptOpExt_DefineDangerZone;0x41bb30;0x45;__cdecl;;uint;uchar
-;CLevelScript::CLevelScriptOpExt_DefineTraceArea;0x41bb80;0x52;__cdecl;;uint;CLevelScript*
+;CLevelScript::OpDefineSimpleTraceArea;0x41bb30;0x45;__cdecl;;int;CDSScript*
+;CLevelScript::OpDefineTraceArea;0x41bb80;0x52;__cdecl;;int;CDSScript*
 ;CDSWav::CDSWav_ScalarDeletingDtor;0x41bbe0;0x1e;__thiscall;;CDSWav*;CDSWav*;uchar
 ;CDSWavStream::CDSWavStream_ScalarDeletingDtor;0x41bc00;0x1e;__thiscall;;CDSWavStream*;CDSWavStream*;uchar
 ;CBulanek::CBulanek_DtorScalar;0x41bc20;0x1e;__thiscall;;CBulanek*;CBulanek*;uchar
 ;_Globals::CreateObject;0x41bc40;0x67;__stdcall;;uint
 ;_Globals::CreateObject;0x41bcb0;0x67;__stdcall;;uint*
-;_Globals::CreateObject;0x41bd20;0x67;__stdcall;;uint*
+;CTeleportPoint::CreateObject;0x41bd20;0x67;__cdecl;;void*
 ;_Globals::CreateObject;0x41bd90;0x67;__stdcall;;uint
 ;_Globals::CreateObject;0x41be00;0x67;__stdcall;;uint*
 ;_Globals::CGaming_CreateObject;0x41be70;0x67;__stdcall;;uint
@@ -1012,12 +1012,12 @@
 ;CWeapon::Init;0x41c600;0x10;__thiscall;;uchar;CWeapon*;uint;int*
 ;CBulanek::CBulanek_ResolveAndBindAnimTrack;0x41c610;0x247;__fastcall;;void;CDeath*;void*
 ;CBulanek::CBulanek_BindDeathTombstoneAnim;0x41c860;0x133;__fastcall;;void;CDeath2*
-;CTeleportPoint::CTeleportPoint_Ctor;0x41c9a0;0x1c2;__thiscall;;CTeleportPoint*;CTeleportPoint*;CTeleportPoint*;uchar;uchar
+;CTeleportPoint::CTeleportPoint;0x41c9a0;0x1c2;__thiscall;;CTeleportPoint*;CTeleportPoint*;CBulanek*;CGaming*;bool
 ;CMina::CMina_Ctor;0x41cb70;0x163;__thiscall;;uchar;CMina*;uchar
 ;CMina::InitMine;0x41cce0;0x14e;__thiscall;;uchar;CMina*;int
 ;CExplosion::CExplosion_Ctor;0x41ce30;0x179;__thiscall;;void*;CExplosion*;void*;uchar
 ;CBulanci::CBulanci_AllocAnimFromSprite;0x41cfb0;0xdd;__thiscall;;uchar;CBulanci*;uint*;uint;char
-;CBulanek::CBulanek_CreateRespawnTeleportPair;0x41d090;0x1b0;__thiscall;;uint;CBulanek*;int*;int;int;char
+;CGaming::CreateTeleportPair;0x41d090;0x1b0;__thiscall;;bool;CGaming*;CBulanek*;int;int;bool
 ;_Globals::CGame_SpawnPickupObject;0x41d240;0x3c;__thiscall;;uint;void*;uint;uint
 ;CGaming::PlaceWorldPickup;0x41d280;0x3e;__thiscall;;void;CGaming*;uchar;uchar;const IDSImage::Point*
 ;CGaming::PlaceShotgunPickup;0x41d2c0;0x11;__thiscall;;void;CGaming*;const IDSImage::Point*
@@ -1032,7 +1032,7 @@
 ;CLevelScript::CLevelScriptOpExt_SetViewImage;0x41d990;0xb2;__cdecl;;int;CDSScript*
 ;CLevelScript::CLevelScriptOpExt_CreateMine;0x41da50;0x8e;__cdecl;;uchar;CLevelScript*
 ;CWeapon::CWeapon_ScalarDeletingDtor;0x41dae0;0x1e;__thiscall;;CWeapon*;CWeapon*;uchar
-;CBulanek::CBulanek_OnTakeDamage;0x41db00;0xb9;__thiscall;;uint;CBulanek*;int;int;char
+;CBulanek::TeleportTo;0x41db00;0xb9;__thiscall;;bool;CBulanek*;int;int;bool
 ;CWeapon::CWeapon_ctor;0x41dbc0;0x1ad;__thiscall;;void;CWeapon*;CBulanek*;uchar
 ;CShot::CShot_ResolveHit;0x41dd70;0xec;__thiscall;;uchar;CShot*;int;void*
 ;CShot::TraceCollision;0x41de60;0x100;__thiscall;;uint;CShot*;int*;int*;uchar*
@@ -1041,8 +1041,8 @@
 ;CExplosion::CExplosion_ApplyAreaDamage;0x41e140;0x17c;__thiscall;;void;CExplosion*
 ;_Globals::CGaming_SpawnPickupAndBroadcast;0x41e2c0;0x86;__thiscall;;uchar;void*;uint
 ;CGaming::CGaming_RandomPickupSpawner_Tick;0x41e350;0x8a;__fastcall;;int;CGaming*
-;CLevelScript::CLevelScriptOpExt_KillObject;0x41e3e0;0x4d;__cdecl;;uint;uchar
-;CLevelScript::CLevelScriptOpExt_TeleportPlayerTo;0x41e430;0x79;__cdecl;;uint;CLevelScript*
+;CLevelScript::OpTeleportPlayer;0x41e3e0;0x4d;__cdecl;;int;CDSScript*
+;CLevelScript::OpTeleportPlayerTo;0x41e430;0x79;__cdecl;;int;CDSScript*
 ;CBulanek::CBulanekCtor;0x41e4b0;0x5d7;__thiscall;;uchar;CBulanek*;CGame*;uchar;void*;int;void*;int;int;int
 ;CBulanek::CBulanek_ApplyPickupEffect;0x41ea90;0x10d;__thiscall;;uchar;CBulanek*;uchar
 ;_Globals::CGame_ApplyPickup;0x41eba0;0x100;__thiscall;;uchar;void*;uchar;uchar
@@ -1068,10 +1068,10 @@
 ;_Globals::CGaming_RespawnPlayer;0x41f770;0x182;__thiscall;;uchar;void*;char;uchar;int*
 ;CBulanek::CBulanek_OnDeath;0x41f900;0x28e;__thiscall;;uchar;CBulanek*;uchar;uchar
 ;CBulanek::CBulanek_Update;0x41fb90;0x110;__thiscall;;void;CBulanek*;int*
-;CTeleportPoint::TriggerTeleportFX;0x41fca0;0x31;__fastcall;;void;CTeleportPoint*
+;CBulanek::UpdateFacingAxisAfterTeleport;0x41fca0;0x31;__thiscall;;void;CBulanek*
 ;CWeapon::CWeapon_FirePistol;0x41fce0;0x104;__thiscall;;void;CWeapon*
 ;_Globals::CWeapon_FireGrenade;0x41fdf0;0xd9;__fastcall;;uchar;CWeapon*
-;CTeleportPoint::CTeleportPoint_OnEvent;0x41fed0;0xbe;__thiscall;;uchar;CTeleportPoint*;uint;short
+;CTeleportPoint::OnFrameMarker;0x41fed0;0xbe;__thiscall;;void;ODSImage*;IDSImage*;ushort
 ;CGaming::CGaming_ctor;0x41ff90;0x4c5;__thiscall;;CGaming*;CGaming*;CGame*
 ;CBulanci::Catch@00420455;0x420455;0x20;__stdcall;;uchar
 ;CGaming::CGaming_OnCustomEvent_0xF6_RespawnPlayer;0x420480;0x89;__thiscall;;uchar;CGaming*;int*

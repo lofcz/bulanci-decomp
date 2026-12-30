@@ -287,7 +287,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     } else if (opponent) {
         RegisterRoamingTimers();
     } else if (IsBotSlot(playerSlot)) {
-        RegisterEventSlot(TeleportTimer, 0, flags);
+        RegisterEventSlot(BotTeleportTimer, 0, flags);
     }
 }
 
