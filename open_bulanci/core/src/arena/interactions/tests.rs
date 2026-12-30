@@ -139,6 +139,57 @@ fn pipe_contacts_reemit_a_real_bullet_after_two_seconds_at_the_paired_outlet() {
     }
 }
 
+#[test]
+fn bullets_cannot_hit_a_withdrawn_sentry_or_pass_a_closed_guard_shield() {
+    for slug in ["retail_eight_bit", "retail_bedtime_story"] {
+        let start = scene(slug);
+        let map = start.level();
+        let sentry = &map.interactions.sentries[0];
+        let body = &map.parts[usize::from(sentry.body)];
+        let target = Point::new(body.center().x, body.center().y, HEIGHT / 2);
+        let lane = &sentry.lanes[usize::from(sentry.shield.is_some())];
+        let from = Point::new(
+            target.x + 168 * lane.facing.x,
+            target.y + 168 * lane.facing.y,
+            0,
+        );
+        let shoot = |frame: &mut Frame| {
+            let mut combat = Combat::default();
+            let input = Command {
+                aim: target,
+                fire: true,
+                ..Command::default()
+            };
+            for i in 0..18 {
+                combat.step(frame, &[if i == 0 { input } else { Command::default() }]);
+                frame.tick += 1;
+            }
+        };
+        let mut frame = start.clone();
+        add_player(&mut frame, from);
+        if let Some(shield) = sentry.shield {
+            shoot(&mut frame);
+            assert!(frame.destruction.damage(shield.into()) > 0);
+            assert!(!frame.destruction.broken(shield.into()));
+            shoot(&mut frame);
+            assert!(frame.destruction.broken(shield.into()));
+        }
+        shoot(&mut frame);
+        assert!(frame
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::Impact(hit) if hit.part == Some(sentry.body))));
+        assert_eq!(frame.destruction.damage(sentry.body.into()), 0);
+        frame.tick = sentry.interval;
+        tick(&mut frame);
+        let exposed = sentry.exposure.unwrap()[0];
+        frame.tick += exposed;
+        assert!(can_damage(&frame, sentry.body));
+        shoot(&mut frame);
+        assert_eq!(frame.destruction.damage(sentry.body.into()), 34);
+    }
+}
+
 fn sentry_target(frame: &mut Frame, lane: &Lane) {
     add_player(
         frame,
