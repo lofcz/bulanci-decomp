@@ -64,6 +64,7 @@ impl EngineSimulation {
         self.update_items();
         for index in 0..self.state.players.len() {
             self.advance_weapon(index);
+            self.advance_walk(index);
             let player = &self.state.players[index];
             if player.is_bot() {
                 self.advance_bot(index);
@@ -75,7 +76,6 @@ impl EngineSimulation {
                     .unwrap_or_default();
                 self.controls(index, input);
             }
-            self.advance_walk(index);
             self.collect_items(index);
         }
         self.advance_mines();

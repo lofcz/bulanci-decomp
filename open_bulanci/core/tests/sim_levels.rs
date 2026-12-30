@@ -4,7 +4,7 @@ use bulanci_core::levels::{LevelRuntime, STOCK_LEVELS};
 use bulanci_core::{FrameInputs, Position, RoundRules, LEFT, RIGHT, UP};
 
 #[test]
-fn training_matches_the_recorded_seeded_spawn_sequence() -> Result<()> {
+fn training_reproduces_recorded_placements_and_every_change_in_player_bounds() -> Result<()> {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 0, 0);
     sim.start_round(RoundRules::training(), 6592);
@@ -24,25 +24,49 @@ fn training_matches_the_recorded_seeded_spawn_sequence() -> Result<()> {
             (127, 3, Position::new(114, 461), RIGHT),
         ]
     );
-    let expected = [
-        [737, 22, 801, 84],
-        [744, 22, 805, 84],
-        [747, 22, 807, 84],
-        [747, 23, 807, 85],
-        [747, 20, 810, 82],
-        [747, 22, 811, 84],
-    ];
-    for (frame, bounds) in expected.iter().enumerate() {
-        for _ in 0..if frame == 0 { 1 } else { 3 } {
-            let expired = sim.tick(&[Some(FrameInputs {
-                right: frame < 5,
-                ..Default::default()
-            })]);
-            runtime.tick(&mut level, &mut sim, &expired)?;
-        }
+    let mut changes = Vec::new();
+    for frame in 0..=248 {
+        let held = frame % 31 < 15;
+        let action = frame / 31;
+        let expired = sim.tick(&[Some(FrameInputs {
+            right: held && action == 0,
+            left: held && action == 3,
+            up: held && action == 6,
+            down: held && action == 8,
+            shoot: held && matches!(action, 1 | 2 | 4 | 5 | 7),
+            ..Default::default()
+        })]);
+        runtime.tick(&mut level, &mut sim, &expired)?;
         let r = sim.player(0).unwrap().bounds();
-        assert_eq!([r.x1, r.y1, r.x2, r.y2], *bounds, "step {frame}");
+        let bounds = [r.x1, r.y1, r.x2, r.y2];
+        if changes.last().map(|(_, b)| *b) != Some(bounds) {
+            changes.push((frame, bounds));
+        }
     }
+    assert_eq!(
+        changes,
+        [
+            (0, [737, 22, 801, 84]),
+            (3, [744, 22, 805, 84]),
+            (6, [747, 22, 807, 84]),
+            (9, [747, 23, 807, 85]),
+            (12, [747, 20, 810, 82]),
+            (15, [747, 22, 811, 84]),
+            (93, [739, 22, 802, 84]),
+            (96, [735, 22, 796, 84]),
+            (99, [726, 22, 786, 84]),
+            (102, [720, 23, 779, 85]),
+            (105, [709, 20, 771, 82]),
+            (108, [703, 22, 766, 84]),
+            (186, [711, 22, 766, 84]),
+            (189, [712, 18, 767, 80]),
+            (192, [714, 8, 769, 70]),
+            (195, [713, 0, 768, 62]),
+            (198, [711, -4, 766, 58]),
+            (201, [711, -8, 766, 54]),
+            (248, [711, -8, 766, 76]),
+        ]
+    );
     Ok(())
 }
 
