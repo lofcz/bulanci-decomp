@@ -995,6 +995,7 @@ impl Menus {
         if let Some(origin) = self.chat_origin(page) {
             let over_chat = self.chat.hit(input, origin);
             if input.left_pressed && over_chat {
+                self.editing = None;
                 self.focus = Some(Target::Chat);
                 self.press = Some(Target::Chat);
             } else if input.left_pressed && self.focus == Some(Target::Chat) {

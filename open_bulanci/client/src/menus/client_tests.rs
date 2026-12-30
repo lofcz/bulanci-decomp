@@ -883,7 +883,12 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     guest.input.text = "Žofka".to_owned();
     guest.frame(20)?;
     guest.key(KeyCode::Enter)?;
-    guest.click(222, 120)?;
+    guest.click(532, 477)?;
+    assert_eq!(guest.app.menus.focus, Some(Target::Chat));
+    assert!(guest.app.menus.editing.is_none());
+    guest.input.text = "Vzhůru do boje!".to_owned();
+    guest.frame(20)?;
+    guest.key(KeyCode::Enter)?;
     host.click(336, 329)?;
     host.input.mouse = (222., 120.);
     guest.input.mouse = (222., 120.);
@@ -900,6 +905,9 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
         assert!(before.view(x, y, w, h).to_image() != after.view(x, y, w, h).to_image());
     }
     assert!(a.view(390, 190, 80, 18).to_image() == after.view(390, 190, 80, 18).to_image());
+    let messages = |image: &RgbaImage| image.view(484, 322, 230, 18).to_image();
+    assert!(messages(&after) != messages(&before));
+    assert!(messages(&after) == messages(&a));
     host.click(307, 528)?;
     pump(&mut host, &mut guest, |a, b| {
         !a.app.menus.enabled(Target::Start) && b.app.menus.enabled(Target::Start)
@@ -910,6 +918,13 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     assert_eq!(host.app.menus.settings.level, STOCK_LEVELS[1]);
     let ready = guest.capture("room-ready")?;
     assert!(ready.view(270, 516, 82, 25).to_image() != after.view(270, 516, 82, 25).to_image());
+    let prompt = |image: &RgbaImage| image.view(270, 493, 209, 18).to_image();
+    guest.frame(500)?;
+    let hidden = guest.capture("room-prompt-off")?;
+    guest.frame(500)?;
+    let again = guest.capture("room-prompt-on")?;
+    assert!(prompt(&ready) != prompt(&hidden));
+    assert!(prompt(&again) == prompt(&ready));
     guest.click(307, 528)?;
     pump(&mut host, &mut guest, |a, b| {
         [a, b].iter().all(|client| {

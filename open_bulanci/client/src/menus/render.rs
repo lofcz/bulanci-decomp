@@ -624,7 +624,7 @@ impl Menus {
         }
     }
 
-    fn paint_lobby(&self, p: &mut Painter, lobby: Lobby) {
+    fn paint_lobby(&self, p: &mut Painter, lobby: Lobby, now_ms: u64) {
         for (i, player) in self.entries.iter().enumerate() {
             let x = 264 + i as i32 * 130;
             p.resource(0x1001b, x, 103, 128);
@@ -721,7 +721,7 @@ impl Menus {
         if self.room.is_some() {
             if self.page() == Some(Page::Lobby(lobby)) {
                 let notice = if self.message.is_empty() {
-                    self.room_notice(p.now)
+                    self.room_notice(now_ms)
                 } else {
                     self.message.clone()
                 };
@@ -920,16 +920,16 @@ impl Menus {
                     255,
                 );
             }
-            self.paint_page(&mut p, page);
+            self.paint_page(&mut p, page, now_ms);
             for control in self.controls(page) {
                 self.paint_control(&mut p, control, page, now_ms);
             }
         }
     }
 
-    fn paint_page(&self, p: &mut Painter, page: Page) {
+    fn paint_page(&self, p: &mut Painter, page: Page, now_ms: u64) {
         match page {
-            Page::Lobby(lobby) => self.paint_lobby(p, lobby),
+            Page::Lobby(lobby) => self.paint_lobby(p, lobby, now_ms),
             Page::LanAddress(_) => {
                 p.bezel(300, 220, 312, 160, 191, true);
                 let font = p.fonts.pick(16);

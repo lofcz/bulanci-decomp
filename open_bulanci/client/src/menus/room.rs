@@ -15,6 +15,7 @@ pub(super) struct Room {
     sent: Vec<LocalPlayer>,
     choice: GameChoice,
     pending: bool,
+    prompt_since: u64,
 }
 
 impl Room {
@@ -38,7 +39,7 @@ impl Menus {
         self.levels.iter().map(|map| map.key)
     }
 
-    pub(crate) fn sync_room(&mut self, net: &NetworkClient, network: Network) {
+    pub(crate) fn sync_room(&mut self, net: &NetworkClient, network: Network, now_ms: u64) {
         let Some(status) = net.room_status() else {
             return;
         };
@@ -62,6 +63,7 @@ impl Menus {
                 sent: roster[seats.clone()].to_owned(),
                 choice: status.choice,
                 pending: net.room_pending(),
+                prompt_since: now_ms,
             });
             self.push(Page::Lobby(Lobby {
                 join: first != 0,
@@ -112,6 +114,8 @@ impl Menus {
         room.pending = net.room_pending();
         room.status = status;
         if starting {
+            room.prompt_since = now_ms;
+            self.chat.blur();
             self.editing = None;
             self.press = None;
             if self.page().is_some_and(|p| matches!(p, Page::Lobby(_))) {
@@ -183,7 +187,7 @@ impl Menus {
         setup.limit = self.settings.limit();
     }
 
-    pub(super) fn room_notice(&self, now: u32) -> String {
+    pub(super) fn room_notice(&self, now: u64) -> String {
         let room = self.room.as_ref().unwrap();
         let seats = self.lobby().unwrap().total as usize;
         if self.entries.len() < seats {
@@ -195,11 +199,13 @@ impl Menus {
         if room.shared.is_none() {
             return "Porovnávám levely...".into();
         }
-        const PROMPT_BLINK_MS: u32 = 500;
+        const PROMPT_BLINK_MS: u64 = 500;
         if room.status.confirmed {
             return "Čekám na ostatní hráče...".into();
         }
-        if room.status.started && (now / PROMPT_BLINK_MS).is_multiple_of(2) {
+        if room.status.started
+            && (now.saturating_sub(room.prompt_since) / PROMPT_BLINK_MS).is_multiple_of(2)
+        {
             return "Hra je vytvořena, stiskněte Start...".into();
         }
         if !room.status.started && room.seats.start != 0 {

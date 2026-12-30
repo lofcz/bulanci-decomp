@@ -703,7 +703,8 @@ impl ClientApp {
         if let Some(client) = &self.game.client {
             if self.phase == AppPhase::Connecting && !self.direct {
                 if let Some(setup) = self.game.setup.as_ref() {
-                    self.menus.sync_room(client, setup.network);
+                    self.menus
+                        .sync_room(client, setup.network, self.clock.elapsed_ms);
                 }
             }
             if let Some((ready, total)) = client.rematch_status() {
