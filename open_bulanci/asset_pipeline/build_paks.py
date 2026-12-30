@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -96,10 +97,10 @@ class _LuauCompiler:
 
     def _candidate_paths(self) -> list[Path]:
         exe_name = "luau_compile.exe" if sys.platform == "win32" else "luau_compile"
-        out = []
-        for profile in ("release", "debug"):
-            out.append(_REPO_ROOT / "open_bulanci" / "target" / profile / exe_name)
-        return out
+        target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+        if not target.is_absolute():
+            target = _REPO_ROOT / "open_bulanci" / target
+        return [target / profile / exe_name for profile in ("release", "debug")]
 
     def _locate_or_build(self) -> Path | None:
         for cand in self._candidate_paths():
@@ -109,7 +110,7 @@ class _LuauCompiler:
         print("  [luau] building luau_compile helper (cargo build -p bulanci_core --bin luau_compile --release)")
         try:
             subprocess.run(
-                ["cargo", "build", "-p", "bulanci_core", "--bin", "luau_compile", "--release"],
+                ["cargo", "build", "--locked", "-p", "bulanci_core", "--bin", "luau_compile", "--release"],
                 cwd=_REPO_ROOT / "open_bulanci",
                 check=True,
             )

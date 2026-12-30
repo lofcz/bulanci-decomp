@@ -6,7 +6,7 @@
   "version": "0.1.0",
   "kind": "mod",
   "engine": "^0.1",
-  "description": "Engine-shipped gameplay levels: sim-adjacent content (collision obstacles, spawn points, gamemode tunables) authored as declarative *.level.json docs. Each level is an HMR surface, so the editor can hot-patch obstacles/spawns/params live. Mods override or add levels by shadowing/extending these from a higher pak.",
+  "description": "Luau scripts for the six original arenas and a declarative test arena for the level editor.",
   "dependsOn": ["master"],
   "loadAfter": ["master"],
   "assets": {},

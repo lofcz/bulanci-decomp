@@ -80,6 +80,55 @@ fn key(name: &str) -> FrameInput {
 }
 
 #[test]
+fn binary_paks_boot_the_menu_and_include_every_stock_script() {
+    use bulanci_core::assets::AssetFileSystem;
+    use bulanci_core::levels::STOCK_LEVELS;
+    use std::{fs, path::Path};
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../paks");
+    let profile: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("profile.shipped.json")).unwrap()).unwrap();
+    let files = AssetFileSystem::from_bytes(include_bytes!("../../assets.pack")).unwrap();
+    for pak in profile["paks"].as_array().unwrap() {
+        if let Some(path) = pak["file"].as_str() {
+            let bytes = fs::read(root.join(path)).unwrap();
+            files.mount_pack_bytes(pak["id"].as_str().unwrap(), &bytes).unwrap();
+        }
+    }
+
+    let menu = SceneManager::load("main_menu", &|path| files.read(path), LIBS, stub_services()).unwrap();
+    let host = menu.host();
+    host.tick(0, input_at(400.0, 300.0, false)).unwrap();
+    let cursor = bulanci_core::assets::hash_path("menu/cursor/cursor_reticle");
+    let visible = || host.draw_list().iter().any(|item| {
+        matches!(&item.kind, NodeKind::Sprite { handle, .. } if *handle == cursor)
+    });
+    assert!(visible());
+    host.set_state("menu_cursor", false);
+    assert!(!visible());
+    host.set_state("menu_cursor", true);
+    host.tick(16, key("h")).unwrap();
+    assert!(host.drain_commands().iter().any(
+        |cmd| matches!(cmd, HostCommand::PushScene(name) if name == "history")
+    ));
+
+    let compiler = mlua::chunk::Compiler::new().set_optimization_level(2).set_debug_level(0);
+    let mut count = 0;
+    for file in fs::read_dir(root.join("base_levels/levels")).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("luau") {
+            continue;
+        }
+        let name = format!("levels/{}", path.file_name().unwrap().to_str().unwrap());
+        let script = files.read(&name).unwrap();
+        let compiled = compiler.compile(fs::read(path).unwrap()).unwrap();
+        assert!(script == compiled, "rebuild the shipped version of {name}");
+        count += 1;
+    }
+    assert_eq!(count, STOCK_LEVELS.len());
+}
+
+#[test]
 fn shipped_main_menu_loads_and_builds_a_tree() {
     let mgr = load_menu();
     let host = mgr.host();

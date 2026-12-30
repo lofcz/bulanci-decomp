@@ -14,9 +14,15 @@
       "file": "dist/base_ui.pak"
     },
     {
-      "id": "dev_overrides",
+      "id": "base_levels",
       "kind": "mod",
       "order": 3,
+      "file": "dist/base_levels.pak"
+    },
+    {
+      "id": "dev_overrides",
+      "kind": "mod",
+      "order": 4,
       "file": "dist/dev_overrides.pak"
     }
   ]
