@@ -1,17 +1,24 @@
-use super::{delta, dot, unit, vector, Camera, Vec3, HEIGHT, WIDTH};
-use bulanci_core::arena::map::{Map, Material, Ramp, Solid, Theme};
+use super::{delta, dot, unit, vector, Camera, Scenery, Vec3, HEIGHT, WIDTH};
+use bulanci_core::arena::map::{Map, Material, Ramp, Solid};
 use bytemuck::{Pod, Zeroable};
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-mod castle;
-mod fittings;
-mod grove;
-mod landmarks;
+mod brushes;
 mod lantern;
-mod market;
 mod models;
-mod outskirts;
+mod runner;
+#[cfg(test)]
+mod tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests_gpu;
+#[cfg(test)]
+fn map_by_slug(slug: &str) -> &'static Map {
+    (0..Map::count())
+        .map(Map::get)
+        .find(|map| map.slug == slug)
+        .unwrap()
+}
 pub(super) use models::{Batch, Instance};
 
 const CELL: i32 = 256;
@@ -47,31 +54,59 @@ pub(super) struct Chunk {
     center: Vec3,
     half: Vec3,
     range: Range<u32>,
+    part: Option<u16>,
+    cast_shadow: bool,
 }
 
 impl Chunk {
-    fn new(lo: Vec3, hi: Vec3, range: Range<u32>) -> Self {
+    fn new(lo: Vec3, hi: Vec3, range: Range<u32>, part: Option<u16>, cast_shadow: bool) -> Self {
         let center = offset(lo, hi).map(|p| p * 0.5);
         Self {
             center,
             half: delta(hi, center),
             range,
+            part,
+            cast_shadow,
         }
     }
 
-    pub fn visible(chunks: &[Self], camera: Camera, mut submit: impl FnMut(Range<u32>)) {
+    pub fn intact(chunks: &[Self], scenery: &Scenery, submit: impl FnMut(Range<u32>)) {
+        Self::ranges(chunks, scenery, |chunk| chunk.cast_shadow, submit)
+    }
+
+    pub fn visible(
+        chunks: &[Self],
+        camera: Camera,
+        scenery: &Scenery,
+        submit: impl FnMut(Range<u32>),
+    ) {
         let [right, down, _] = camera.axes();
         let radius = [right.map(f32::abs), down.map(f32::abs)];
         let limits = [
             WIDTH as f32 / (2. * camera.zoom),
             HEIGHT as f32 / (2. * camera.zoom),
         ];
+        Self::ranges(
+            chunks,
+            scenery,
+            |chunk| {
+                let d = delta(chunk.center, camera.center);
+                dot(d, right).abs() <= limits[0] + dot(chunk.half, radius[0])
+                    && dot(d, down).abs() <= limits[1] + dot(chunk.half, radius[1])
+            },
+            submit,
+        );
+    }
+
+    fn ranges(
+        chunks: &[Self],
+        scenery: &Scenery,
+        include: impl Fn(&Self) -> bool,
+        mut submit: impl FnMut(Range<u32>),
+    ) {
         let mut batch: Option<Range<u32>> = None;
         for chunk in chunks.iter().rev() {
-            let d = delta(chunk.center, camera.center);
-            if dot(d, right).abs() > limits[0] + dot(chunk.half, radius[0])
-                || dot(d, down).abs() > limits[1] + dot(chunk.half, radius[1])
-            {
+            if chunk.part.is_some_and(|p| scenery.broken(p as usize)) || !include(chunk) {
                 continue;
             }
             if let Some(active) = &mut batch {
@@ -94,6 +129,7 @@ pub(super) struct Geometry {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub chunks: Vec<Chunk>,
+    #[cfg(test)]
     pub terrain: Range<u32>,
     pub ground: Range<u32>,
     pub models: Vec<Batch>,
@@ -101,64 +137,98 @@ pub(super) struct Geometry {
 }
 
 impl Geometry {
-    pub fn new(scenery: super::Scenery) -> Self {
-        let map = Map::get(scenery.map);
+    pub fn new(scenery: &Scenery) -> Self {
+        let map = scenery.level();
         let mut mesh = Builder::default();
-        mesh.add((-1, -1), |m| {
-            m.block(
-                [0., 0., -48.],
-                [map.width as f32, map.height as f32, 0.],
-                if map.theme == Theme::Castle {
-                    castle::QUILT
-                } else {
-                    Paint::tile(map.ground)
-                },
-                1.,
-            );
-        });
-        for solid in &map.solids {
-            mesh.add(
-                (
-                    (solid.min.x + solid.max.x) / 2 / CELL,
-                    (solid.min.y + solid.max.y) / 2 / CELL,
-                ),
-                |m| {
-                    if map.theme == Theme::Castle {
-                        m.fortification(map, solid);
-                        return;
-                    }
-                    if map.theme == Theme::Grove && m.woodland(map, solid) {
-                        return;
-                    }
-                    if !Builder::tree_footing(map, solid)
-                        && !m.crate_stack(solid)
-                        && !m.bedding(map, solid)
-                    {
-                        m.solid(solid, map.ground);
-                    }
-                    m.fittings(map, solid);
-                },
-            );
-        }
-        for prop in scenery.props() {
-            mesh.add((prop.pos.x / CELL, prop.pos.y / CELL), |m| m.prop(prop));
-        }
-        for (index, lamp) in map.lights.iter().enumerate() {
-            mesh.add((lamp.pos.x / CELL, lamp.pos.y / CELL), |m| {
-                if map.theme == Theme::Grove {
-                    m.clearing(map, lamp.pos);
+        let mut covered = vec![false; map.solids.len()];
+        let mut dressed = vec![false; map.parts.len()];
+        let mut fixtures = vec![false; map.lights.len()];
+        let mut cover = |solid: Option<u16>, part: Option<u16>| {
+            if let Some(flag) = solid.and_then(|i| covered.get_mut(usize::from(i))) {
+                *flag = true;
+            }
+            if let Some(flag) = part.and_then(|i| dressed.get_mut(usize::from(i))) {
+                *flag = true;
+            }
+        };
+
+        mesh.floor(map);
+        for item in &map.scenery {
+            if item.banner && !scenery.banners {
+                continue;
+            }
+            if let Some(model) = models::model(&item.mesh) {
+                if let Some(slot) = item
+                    .light
+                    .filter(|_| item.replace)
+                    .and_then(|i| fixtures.get_mut(usize::from(i)))
+                {
+                    *slot = true;
                 }
-                m.lantern(
-                    vector(lamp.pos),
-                    map.floor(lamp.pos) as f32,
-                    index as u32,
-                    lamp.color,
+                cover(item.solid.filter(|_| item.replace), item.part);
+                model.instance(&mut mesh, item);
+            }
+        }
+        for brush in &map.brushes {
+            if brush.replace {
+                cover(brush.solid, brush.part);
+            }
+        }
+        if !map.atlas.is_empty() {
+            for cutout in &map.cutouts {
+                if cutout.validate().is_err() {
+                    continue;
+                }
+                cover(cutout.solid, cutout.part);
+                for &solid in &cutout.solids {
+                    cover(Some(solid), None);
+                }
+                mesh.add(
+                    cutout.origin,
+                    cutout.part,
+                    cutout.cast_shadow && cutout.tilt.cos().abs() > 0.05,
+                    |builder| builder.cutout(cutout),
                 );
+            }
+        }
+        for (index, solid) in map.solids.iter().enumerate() {
+            if !covered[index] {
+                mesh.add(midpoint(solid), None, true, |m| m.solid(solid, map.ground));
+            }
+        }
+        for brush in &map.brushes {
+            mesh.brush(brush, map);
+        }
+        for (index, part) in map.parts.iter().enumerate() {
+            if dressed[index] {
+                continue;
+            }
+            let lo = vector(part.min);
+            let hi = vector(part.max);
+            if let Some(model) = models::model(&part.mesh) {
+                model.fit(&mut mesh, lo, hi, index as u16);
+            } else {
+                mesh.add(vector(part.center()), Some(index as u16), true, |m| {
+                    m.block(lo, hi, Paint::tile(part.material), 1.5)
+                });
+            }
+        }
+
+        for (index, lamp) in map.lights.iter().enumerate() {
+            if fixtures[index] {
+                continue;
+            }
+            let pos = vector(lamp.pos);
+            mesh.add(pos, None, true, |m| {
+                m.lantern(pos, map.floor(lamp.pos) as f32, index as u32, lamp.color)
             });
         }
-        mesh.outskirts(map);
         mesh.finish()
     }
+}
+
+fn midpoint(solid: &Solid) -> Vec3 {
+    offset(vector(solid.min), vector(solid.max)).map(|n| n * 0.5)
 }
 
 #[derive(Clone, Copy)]
@@ -238,8 +308,8 @@ impl Bounds {
         })
     }
 
-    fn chunk(self, range: Range<u32>) -> Chunk {
-        Chunk::new(self.lo, self.hi, range)
+    fn chunk(self, range: Range<u32>, part: Option<u16>, cast_shadow: bool) -> Chunk {
+        Chunk::new(self.lo, self.hi, range, part, cast_shadow)
     }
 }
 
@@ -254,7 +324,7 @@ struct Builder {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     ground: Vec<u32>,
-    cells: BTreeMap<(i32, i32), Cell>,
+    cells: BTreeMap<(Option<u16>, bool, i32, i32), Cell>,
     groups: BTreeMap<&'static str, models::Group>,
 }
 
@@ -267,7 +337,19 @@ fn offset(p: Vec3, d: Vec3) -> Vec3 {
 }
 
 impl Builder {
-    fn add(&mut self, sector: (i32, i32), build: impl FnOnce(&mut Self)) {
+    fn add(
+        &mut self,
+        origin: Vec3,
+        part: Option<u16>,
+        cast_shadow: bool,
+        build: impl FnOnce(&mut Self),
+    ) {
+        let sector = (
+            part,
+            cast_shadow,
+            (origin[0] as i32).div_euclid(CELL),
+            (origin[1] as i32).div_euclid(CELL),
+        );
         let start = self.vertices.len();
         build(self);
         if self.indices.is_empty() {
@@ -282,14 +364,18 @@ impl Builder {
 
     fn finish(mut self) -> Geometry {
         let mut chunks = Vec::new();
-        for mut cell in self.cells.into_values() {
+        for ((part, cast_shadow, _, _), mut cell) in self.cells {
             let start = self.indices.len() as u32;
             self.indices.append(&mut cell.indices);
-            chunks.push(cell.bounds.chunk(start..self.indices.len() as u32));
+            chunks.push(
+                cell.bounds
+                    .chunk(start..self.indices.len() as u32, part, cast_shadow),
+            );
         }
         let deck = self.indices.len() as u32;
         self.indices.append(&mut self.ground);
         let mut geometry = Geometry {
+            #[cfg(test)]
             terrain: 0..self.indices.len() as u32,
             ground: deck..self.indices.len() as u32,
             vertices: self.vertices,

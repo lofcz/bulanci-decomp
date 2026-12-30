@@ -98,9 +98,21 @@ fn valid_size<const N: usize>(size: [f32; N]) -> bool {
     size.iter().all(|&n| n > 0. && n <= MAX_TRANSFORM)
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u32)]
+pub enum CutoutFx {
+    #[default]
+    None,
+    Wind,
+    Heat,
+    Water,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Cutout {
+    pub fx: CutoutFx,
+    pub cast_shadow: bool,
     pub origin: [f32; 3],
     pub size: [f32; 2],
     pub uv: [f32; 4],
@@ -117,6 +129,8 @@ pub struct Cutout {
 impl Default for Cutout {
     fn default() -> Self {
         Self {
+            fx: CutoutFx::None,
+            cast_shadow: true,
             origin: [0.; 3],
             size: [1.; 2],
             uv: [0., 0., 1., 1.],
@@ -326,6 +340,11 @@ pub struct Brush {
 #[serde(tag = "shape", rename_all = "snake_case")]
 pub enum Shape {
     Ground,
+    Lathe {
+        origin: [f32; 3],
+        profile: Vec<[f32; 3]>,
+        sides: u8,
+    },
     Block {
         lo: [f32; 3],
         hi: [f32; 3],
@@ -375,6 +394,19 @@ impl Brush {
                 "invalid brush cap"
             ),
             Shape::Runner => ensure!(self.solid.is_some(), "runner needs a linked solid"),
+            Shape::Lathe {
+                origin,
+                profile,
+                sides,
+            } => ensure!(
+                valid_position(*origin)
+                    && (3..=64).contains(sides)
+                    && (2..=64).contains(&profile.len())
+                    && profile
+                        .iter()
+                        .all(|&row| valid_position(row) && row[1] >= 0. && row[2] >= 0.),
+                "invalid lathe profile"
+            ),
         }
         Ok(())
     }

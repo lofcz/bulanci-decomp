@@ -70,14 +70,14 @@ impl Group {
     pub(super) fn distant(&self, mesh: &mut Geometry) -> Option<Distant> {
         let model = self.model;
         if model.indices.len() < 3 * MIN_TRIANGLES
-            || model.indices.len() * self.placements.len() < 3 * MIN_BATCH
+            || model.indices.len().saturating_mul(self.placements.len()) < 3 * MIN_BATCH
         {
             return None;
         }
         let scale: Vec3 = std::array::from_fn(|i| {
             self.placements
                 .iter()
-                .map(|p| p.size[i].abs())
+                .map(|(p, _)| p.size[i].abs())
                 .fold(0., f32::max)
         });
         let span = (0..3)
@@ -130,16 +130,18 @@ impl Group {
 
 #[test]
 fn distant_mesh_preserves_seams_and_stays_within_half_a_pixel() {
-    use super::{Builder, PINE};
+    use super::Builder;
+    let pine = super::model("pine").unwrap();
     let mut scene = Builder::default();
     for i in 0..48 {
         let height = 96. + i as f32 * 2.;
-        PINE.place(
+        pine.place(
             &mut scene,
             [i as f32 * 200., 0., 0.],
             [height, height, 202.],
             i as f32,
-            [255; 3],
+            [255; 4],
+            None,
         );
     }
     let geometry = scene.finish();
@@ -147,7 +149,7 @@ fn distant_mesh_preserves_seams_and_stays_within_half_a_pixel() {
     let distant = model.distant.as_ref().unwrap();
     assert_eq!(model.indices_at(1.), model.indices);
     assert!(model.indices_at(distant.threshold).len() < model.indices.len());
-    let (near, far) = geometry.vertices.split_at(PINE.vertices.len());
+    let (near, far) = geometry.vertices.split_at(pine.vertices.len());
     assert_eq!(near.len(), far.len());
     for (a, b) in near.iter().zip(far) {
         assert_eq!(

@@ -1,0 +1,8 @@
+[
+  {"mesh":"firefly","origin":[816,528,143],"size":[39,39,42],"yaw":1.68,"tint":[255,228,115],"light":0,"replace":true},
+  {"mesh":"firefly","origin":[848,624,44],"size":[39,39,42],"yaw":-1.12,"tint":[204,246,147],"light":1,"replace":true},
+  {"mesh":"firefly","origin":[272,784,53],"size":[39,39,42],"yaw":-2.59,"tint":[214,230,111],"light":2,"replace":true},
+  {"mesh":"firefly","origin":[1296,656,67],"size":[39,39,42],"yaw":0.05,"tint":[127,185,87],"light":3,"replace":true},
+  {"mesh":"firefly","origin":[1136,1072,74],"size":[39,39,42],"yaw":0.67,"tint":[232,247,147],"light":4,"replace":true},
+  {"mesh":"firefly","origin":[1232,272,103],"size":[39,39,42],"yaw":2.42,"tint":[154,216,117],"light":5,"replace":true}
+]

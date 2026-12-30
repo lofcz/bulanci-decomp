@@ -1,0 +1,8 @@
+[
+  {"mesh":"neon_cube","origin":[144,592,122],"size":[38,38,38],"yaw":0.53,"tint":[91,233,255],"light":0,"replace":true},
+  {"mesh":"neon_cube","origin":[1072,272,122],"size":[38,38,38],"yaw":0.53,"tint":[254,121,177],"light":1,"replace":true},
+  {"mesh":"neon_cube","origin":[1648,1136,122],"size":[38,38,38],"yaw":0.53,"tint":[165,141,255],"light":2,"replace":true},
+  {"mesh":"neon_cube","origin":[432,976,122],"size":[38,38,38],"yaw":0.53,"tint":[165,202,255],"light":3,"replace":true},
+  {"mesh":"neon_cube","origin":[496,272,122],"size":[38,38,38],"yaw":0.53,"tint":[255,75,96],"light":4,"replace":true},
+  {"mesh":"neon_cube","origin":[1456,368,122],"size":[38,38,38],"yaw":0.53,"tint":[185,225,255],"light":5,"replace":true}
+]

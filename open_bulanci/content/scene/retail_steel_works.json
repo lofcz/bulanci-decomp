@@ -1,0 +1,17 @@
+[
+  {"mesh":"signal","origin":[1648,560,116],"size":[30,30,30],"yaw":0.23,"tint":[255,104,51],"light":0,"replace":true},
+  {"mesh":"tripod","origin":[1648,560,89],"size":[24,24,13],"light":0,"contact":6},
+  {"mesh":"signal","origin":[1744,304,128],"size":[30,30,30],"yaw":0.23,"tint":[255,224,159],"light":1,"replace":true},
+  {"mesh":"tripod","origin":[1744,304,0],"size":[24,24,114],"light":1,"contact":6},
+  {"mesh":"signal","origin":[560,688,174],"size":[30,30,30],"yaw":0.23,"tint":[187,208,247],"light":2,"replace":true},
+  {"mesh":"tripod","origin":[560,688,143],"size":[24,24,17],"light":2,"contact":6},
+  {"mesh":"signal","origin":[752,432,174],"size":[30,30,30],"yaw":0.23,"tint":[192,209,250],"light":3,"replace":true},
+  {"mesh":"tripod","origin":[752,432,143],"size":[24,24,17],"light":3,"contact":6},
+  {"mesh":"signal","origin":[816,304,139],"size":[30,30,30],"yaw":0.23,"tint":[123,191,255],"light":4,"replace":true},
+  {"mesh":"tripod","origin":[816,304,96],"size":[24,24,29],"light":4,"contact":6},
+  {"mesh":"signal","origin":[1200,304,139],"size":[30,30,30],"yaw":0.23,"tint":[123,191,255],"light":5,"replace":true},
+  {"mesh":"tripod","origin":[1200,304,96],"size":[24,24,29],"light":5,"contact":6},
+  {"mesh":"signal","origin":[1072,1296,78],"size":[30,30,30],"yaw":0.23,"tint":[241,150,100],"light":6,"replace":true},
+  {"mesh":"signal","origin":[112,1104,82],"size":[30,30,30],"yaw":0.23,"tint":[193,237,247],"light":7,"replace":true},
+  {"mesh":"tripod","origin":[112,1104,0],"size":[24,24,68],"light":7,"contact":6}
+]

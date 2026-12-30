@@ -1,0 +1,16 @@
+[
+  {"mesh":"footlight","origin":[208,592,96],"size":[40,40,40],"yaw":0.2,"tint":[133,149,255],"light":0,"replace":true},
+  {"mesh":"tripod","origin":[208,592,0],"size":[22,22,77],"light":0,"contact":6},
+  {"mesh":"footlight","origin":[560,656,124],"size":[40,40,40],"yaw":0.7,"tint":[230,246,145],"light":1,"replace":true},
+  {"mesh":"tripod","origin":[560,656,0],"size":[22,22,105],"light":1,"contact":6},
+  {"mesh":"mirror_ball","origin":[1072,464,177],"size":[46,46,46],"yaw":0.19,"tint":[195,141,255],"light":2,"replace":true},
+  {"mesh":"footlight","origin":[1424,496,127],"size":[40,40,40],"yaw":0.3,"tint":[255,186,72],"light":3,"replace":true},
+  {"mesh":"tripod","origin":[1424,496,0],"size":[22,22,108],"light":3,"contact":6},
+  {"mesh":"mirror_ball","origin":[1008,1040,123],"size":[46,46,46],"yaw":0.19,"tint":[255,144,71],"light":4,"replace":true},
+  {"mesh":"footlight","origin":[1648,592,112],"size":[40,40,40],"yaw":-0.2,"tint":[133,149,255],"light":5,"replace":true},
+  {"mesh":"tripod","origin":[1648,592,0],"size":[22,22,93],"light":5,"contact":6},
+  {"mesh":"footlight","origin":[400,816,68],"size":[40,40,40],"yaw":0.48,"tint":[91,225,251],"light":6,"replace":true},
+  {"mesh":"tripod","origin":[400,816,0],"size":[22,22,49],"light":6,"contact":6},
+  {"mesh":"footlight","origin":[1392,816,68],"size":[40,40,40],"yaw":-0.48,"tint":[255,117,184],"light":7,"replace":true},
+  {"mesh":"tripod","origin":[1392,816,0],"size":[22,22,49],"light":7,"contact":6}
+]

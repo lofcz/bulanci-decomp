@@ -14,6 +14,7 @@ from shape import sculta
 
 
 TIMBER = 1
+STEEL = 3
 CANVAS = 4
 STONE = 6
 PAINT = 10
