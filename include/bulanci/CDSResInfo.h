@@ -4,12 +4,19 @@
 #include "CDSClassRegistry.h"
 
 class CDSResInfo;
+class IDSStorage;
 
 class __declspec(novtable) IDSResource : public IDSInterface {
+    friend class CDSResInfo;
+    CDSResInfo* info;
+
+    void Attach(CDSResInfo* entry, IDSStorage* storage, CDSObject* resource);
+
+protected:
+    IDSStorage* GetStorage() const;
+
 public:
     DS_DECLARE_INTERFACE(IDSResource);
-
-    CDSResInfo* info;
 
     IDSResource() : info(0) {}
     ~IDSResource() { Detach(); }
@@ -19,26 +26,25 @@ public:
 
 C_ASSERT(sizeof(IDSResource) == 8);
 
-class IDSStorage;
-
 class CDSResInfo : public CDSObject, public IDSStreamable {
+    friend class IDSResource;
     static CDSInterfaceLink streamableLink;
 
     uint resourceId;
     uint classId;
+    IDSStorage* storage;
+    CDSObject* cachedResource;
 
 public:
     DS_DECLARE_CLASS(CDSResInfo);
 
-    IDSStorage* owner;
-    CDSObject* resource;
-
-    CDSResInfo() : owner(0), resource(0) {}
-    explicit CDSResInfo(uint key) : resourceId(key), classId(0), owner(0), resource(0) {}
+    CDSResInfo() : storage(0), cachedResource(0) {}
+    explicit CDSResInfo(uint key) : resourceId(key), classId(0), storage(0), cachedResource(0) {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     uint GetResourceId() const { return resourceId; }
     uint GetClassId() const { return classId; }
+    bool IsCached() const { return cachedResource != 0; }
     CDSObject* RetainResource();
     CDSObject* LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG length, IDSStorage* storage);
 
@@ -49,3 +55,7 @@ public:
 };
 
 C_ASSERT(sizeof(CDSResInfo) == 0x18);
+
+inline IDSStorage* IDSResource::GetStorage() const {
+    return info ? info->storage : 0;
+}

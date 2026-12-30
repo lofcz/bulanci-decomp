@@ -43,7 +43,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
     try {
         uint sourceKey;
         stream->ReadValue(sourceKey);
-        IDSStorage* storage = info ? info->owner : 0;
+        IDSStorage* storage = GetStorage();
         CDSObject* resource = storage->GetResource(sourceKey, 0);
         source.Attach(resource, IDSAudioSource::interfaceInfo);
 

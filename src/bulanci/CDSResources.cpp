@@ -93,7 +93,7 @@ CDSStrmStgLoadingInfo* CDSStreamStorage::GetThreadLoader() {
 
 CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage) {
     CDSLockGuard guard(&lock);
-    if (info->resource)
+    if (info->IsCached())
         return info->RetainResource();
     if (!storage)
         storage = this;
@@ -137,11 +137,17 @@ bool IDSResource::RequiresSeparateStream() {
     return false;
 }
 
+inline void IDSResource::Attach(CDSResInfo* entry, IDSStorage* storage, CDSObject* resource) {
+    entry->storage = storage;
+    entry->cachedResource = resource;
+    info = entry;
+}
+
 void IDSResource::Detach() {
-    CDSResInfo* linked = info;
-    if (linked) {
-        linked->resource = 0;
-        linked->owner = 0;
+    CDSResInfo* entry = info;
+    if (entry) {
+        entry->cachedResource = 0;
+        entry->storage = 0;
         info = 0;
     }
 }
@@ -161,13 +167,13 @@ void CDSResInfo::Deserialize(IDSStream* stream) {
 }
 
 CDSObject* CDSResInfo::RetainResource() {
-    resource->CheckedCast<IDSReferenced>()->AddRef();
-    return resource;
+    cachedResource->CheckedCast<IDSReferenced>()->AddRef();
+    return cachedResource;
 }
 
 void CDSResInfo::DetachResource() {
-    if (resource)
-        resource->CheckedCast<IDSResource>()->Detach();
+    if (cachedResource)
+        cachedResource->CheckedCast<IDSResource>()->Detach();
 }
 
 CDSObject* CDSResInfo::LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG length,
@@ -176,9 +182,7 @@ CDSObject* CDSResInfo::LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG
     try {
         IDSResource* linkedResource = object->CheckedCast<IDSResource>();
         IDSStreamable* streamable = object->CheckedCast<IDSStreamable>();
-        owner = storage;
-        resource = object;
-        linkedResource->info = this;
+        linkedResource->Attach(this, storage, object);
         if (linkedResource->RequiresSeparateStream()) {
             CDSReference<CDSFilterStream> slice(new CDSFilterStream(stream, offset, offset + length));
             CDSReference<CDSSafeStream> threadStream(new CDSSafeStream(slice));
