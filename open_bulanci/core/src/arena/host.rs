@@ -1,3 +1,4 @@
+use super::lan::host::Advertiser;
 use super::net::{Peer, Replicator, SNAPSHOT_INTERVAL};
 use super::tape::Tape;
 use super::wire::{broker::MAX_SPECTATORS, Packet, Refusal};
@@ -42,6 +43,7 @@ struct Participant {
 pub struct Host {
     socket: UdpSocket,
     registration: Option<Registration>,
+    lan: Option<Advertiser>,
     settings: Settings,
     game: Match,
     publisher: Replicator,
@@ -104,6 +106,7 @@ impl Host {
         Ok(Self {
             socket,
             registration: None,
+            lan: None,
             settings,
             game,
             publisher: Replicator::default(),
@@ -117,12 +120,20 @@ impl Host {
         })
     }
 
+    pub fn advertise(&mut self, name: &str, wait: u8) -> Result<()> {
+        ensure!(self.registration.is_none(), "registered rooms are private");
+        ensure!(wait <= self.settings.seats, "more players than seats");
+        self.lan = Some(Advertiser::new(name, wait)?);
+        Ok(())
+    }
+
     pub fn register(&mut self, broker: SocketAddr, room: &str) -> Result<()> {
         ensure!(
             self.registration.is_none() && self.clients.is_empty(),
             "arena is already active"
         );
         self.registration = Some(Registration::new(&self.socket, broker, room)?);
+        self.lan = None;
         self.pending.clear();
         Ok(())
     }
@@ -331,6 +342,12 @@ impl Host {
                     None => continue,
                 }
             } else {
+                if let Some(reply) = self.lan.as_mut().and_then(|lan| {
+                    lan.reply(&bytes[..size], self.game.frame(), self.spectators, now)
+                }) {
+                    let _ = self.socket.send_to(&reply, from);
+                    continue;
+                }
                 (Endpoint::Direct(from), &bytes[..size])
             };
             if let Some(packet) = Packet::decode(data) {

@@ -6,6 +6,7 @@ pub mod combat;
 mod game;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod host;
+pub mod lan;
 mod live;
 pub use live::Match;
 pub mod map;
