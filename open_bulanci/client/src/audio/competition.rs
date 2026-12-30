@@ -7,9 +7,9 @@ use crate::arena::RetailAssets;
 use bulanci_core::arena::{
     combat::{aim_at, HEIGHT},
     net::{Sound, SoundKind, SNAPSHOT_INTERVAL},
-    rules::{ObjectiveEvent, BOMB_TIMER},
+    rules::{ObjectiveEvent, BOMB_TIMER, RADIO_LIFETIME},
     steps::{Step, Surface},
-    Event, Frame, Mode, Phase, Point, Weapon, HZ,
+    Event, Frame, Mode, Phase, Point, Radio, Weapon, HZ,
 };
 use std::f32::consts::FRAC_PI_4;
 
@@ -81,6 +81,9 @@ impl AudioManager {
         } else {
             last
         };
+        if let Some(cue) = listener.radio(last_heard) {
+            audio.queue(cue);
+        }
         for &sound in extra {
             if sound.tick <= frame.tick && last_heard.is_none_or(|tick| sound.tick > tick) {
                 if let Some(cue) = listener.hidden(sound) {
@@ -378,18 +381,53 @@ impl Listener<'_> {
         self.frame.player(id).filter(|p| p.visible).map(aim_at)
     }
 
+    fn direction(&self, pos: Point, distance: f32) -> f32 {
+        let delta = pos - self.ear;
+        let (s, c) = self.yaw.sin_cos();
+        (delta.x as f32 * c + delta.y as f32 * s) / distance.max(HEIGHT as f32)
+    }
+
     fn spatial(&self, mut cue: Cue, pos: Point, range: i32) -> Option<Cue> {
         let path = self.frame.map().acoustics(self.ear, pos, range)?;
         let distance = path.distance as f32;
-        let delta = pos - self.ear;
-        let (s, c) = self.yaw.sin_cos();
-        let right = (delta.x as f32 * c + delta.y as f32 * s) / distance.max(HEIGHT as f32);
+        let right = self.direction(pos, distance);
         let fraction = distance / path.range as f32;
         cue.muffled = path.muffled || fraction > 0.75;
         Some(cue.pan(
             right,
             (1. - fraction) * if path.muffled { 0.72 } else { 1. },
         ))
+    }
+
+    fn radio(&self, last: Option<u32>) -> Option<Cue> {
+        let tick = self.frame.tick;
+        let call = self
+            .frame
+            .objectives
+            .radio
+            .iter()
+            .filter(|call| {
+                let sent = call.expires.saturating_sub(RADIO_LIFETIME);
+                sent <= tick && tick - sent < HZ / 2 && last.is_none_or(|t| sent > t)
+            })
+            .max_by_key(|call| (call.kind == Radio::Danger, call.expires))?;
+        let click = Cue::new(Clip {
+            bank: DEFAULT_BANK,
+            index: MenuCue::RadioPress as usize,
+        });
+        let cue = match call.kind {
+            Radio::Mark => click.tune(97, 122),
+            Radio::Danger => {
+                let mut alert = sample(Sample::Countdown).tune(127, 165);
+                alert.texture = Some((click.clip, 0.6));
+                alert
+            }
+        };
+        let distance = self.ear.distance_squared(call.pos).isqrt() as f32;
+        Some(
+            cue.announce()
+                .pan(0.65 * self.direction(call.pos, distance), 0.55),
+        )
     }
 
     fn hidden(&self, sound: Sound) -> Option<Cue> {
@@ -799,6 +837,49 @@ mod tests {
         audio.stop_arena();
         frame.tick += 1;
         assert_eq!(play(&frame), 0);
+    }
+
+    #[test]
+    #[ignore = "requires the supplied executable in orig"]
+    fn radio_is_once_only_team_audio_with_pan_independent_of_weapon_hearing_range() {
+        use bulanci_core::arena::{net::perspective, Arena, Command, Settings};
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+        let assets = RetailAssets::load(&path).unwrap();
+        let mut waves = Vec::new();
+        for kind in [Radio::Mark, Radio::Danger] {
+            let settings = Settings {
+                map: 1,
+                seats: 4,
+                ..Settings::new(Mode::Tdm)
+            };
+            let mut game = Arena::new(settings).unwrap();
+            let mut commands = vec![Command::default(); 4];
+            commands[0].radio = Some(kind);
+            commands[0].aim = aim_at(&game.frame.players[0]) + Point::new(30, 0, 0);
+            game.step(&commands);
+            let ear = game.frame.objectives.radio[0].pos + Point::new(3200, 0, 0);
+            game.step(&[Command::default(); 4]);
+            let (mut ally, _) = perspective(&game.frame, 2);
+            let (enemy, _) = perspective(&game.frame, 1);
+            let audio = AudioManager::idle_arena();
+            audio.arena_frame(&assets, &enemy, &[], ear, 0.);
+            assert_eq!(audio.arena_mix().0, 0);
+            audio.stop_arena();
+            audio.arena_frame(&assets, &ally, &[], ear, 0.);
+            let (count, samples) = audio.arena_mix();
+            assert_eq!(count, 1);
+            assert!(samples.iter().any(|&b| b != 0));
+            assert!(audio.competition.borrow().voices[0].1.pan < -FULL_PAN / 2);
+            waves.push(samples);
+            ally.tick += 1;
+            audio.arena_frame(&assets, &ally, &[], ear, 0.);
+            assert_eq!(audio.arena_mix().0, 1);
+            audio.stop_arena();
+            ally.tick += HZ;
+            audio.arena_frame(&assets, &ally, &[], ear, 0.);
+            assert_eq!(audio.arena_mix().0, 0);
+        }
+        assert_ne!(waves[0], waves[1]);
     }
 
     #[test]
