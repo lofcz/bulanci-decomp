@@ -468,12 +468,17 @@ void CBulanek::ClampMoveRectByCollision(
         PostEvent(CDSEventRecord::Notify, GameEvent::BotBlocked, 0, 0);
 }
 
+inline void CBulanek::SendMovementState(uchar state) {
+    if (IsLocalPlayer())
+        game->SendPlayerState(slot, state, &bounds);
+}
+
 inline void CBulanek::StopWalking() {
     SnapPositionToFacingAxis();
     player.ResetTrack();
 }
 
-bool CBulanek::SetFacingTrack(int direction, bool play) {
+bool CBulanek::SetFacingTrack(int direction, bool walk) {
     if (teleporting)
         return false;
     if (!player.IsSuspended())
@@ -485,12 +490,10 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
         player.SetCurrentTrack(direction, true);
         FreeSlotIfLive(FireTimer);
     }
-    if (!play) {
-        if (IsLocalPlayer())
-            game->SendPlayerState(slot, direction | PlayerState::Face, &bounds);
-    } else {
+    if (!walk)
+        SendMovementState(direction | PlayerState::Face);
+    else
         player.Play(true);
-    }
     return true;
 }
 
@@ -725,14 +728,12 @@ void CBulanek::ApplyAction(int action, bool pressed) {
         else if (action == GameAction::Fire)
             TriggerPrimaryActionAndBroadcast();
         else {
-            if (IsLocalPlayer())
-                game->SendPlayerState(slot, action, &bounds);
+            SendMovementState(action + PlayerState::Move);
             SetFacingTrack(action, true);
         }
     } else {
         StopWalking();
-        if (IsLocalPlayer())
-            game->SendPlayerState(slot, action + PlayerState::Stop, &bounds);
+        SendMovementState(action + PlayerState::Stop);
     }
 }
 

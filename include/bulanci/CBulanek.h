@@ -76,7 +76,7 @@ public:
     virtual RECT* GetWorldCollisionRect(RECT* rect) const;
     void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed, CDSRect& hitbox,
                                   const CDSRect& previousHitbox);
-    bool SetFacingTrack(int direction, bool play);
+    bool SetFacingTrack(int direction, bool walk);
     virtual ~CBulanek();
     virtual void QueuePlayback(CDynPtrArray* entries);
     bool StepMovementAndCollision();
@@ -149,6 +149,7 @@ private:
 
     bool HasAimZones() const { return aimZones[GameDirection::Left] != NULL; }
     void RegisterRoamingTimers();
+    void SendMovementState(uchar state);
     void StopWalking();
     void SetFacingAxis(const RECT& rect, int direction) {
         if (direction >= GameDirection::Up)
