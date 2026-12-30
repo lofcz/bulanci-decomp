@@ -1,5 +1,6 @@
 use super::super::{
     combat,
+    map::Acoustics,
     rules::{Bomb, ObjectiveEvent},
     steps::{self, Step},
     Actor, Event, Frame, Mode, Point, Weapon, MAX_PLAYERS,
@@ -36,6 +37,16 @@ pub struct Sound {
 
 impl Sound {
     pub const CENTER: u8 = 8;
+
+    pub(crate) fn from_path(tick: u32, kind: SoundKind, offset: Point, path: Acoustics) -> Self {
+        let band = (path.distance * 4 / path.range) as u8;
+        Self {
+            tick,
+            kind,
+            bearing: bearing(offset),
+            strength: u8::MAX - band * 64,
+        }
+    }
 }
 
 impl SoundKind {
@@ -52,11 +63,26 @@ impl SoundKind {
 }
 
 fn bearing(delta: Point) -> u8 {
-    if i64::from(delta.x).pow(2) + i64::from(delta.y).pow(2) < i64::from(combat::HEIGHT).pow(2) {
+    let x = u64::from(delta.x.unsigned_abs());
+    let y = u64::from(delta.y.unsigned_abs());
+    if x * x + y * y < (combat::HEIGHT as u64).pow(2) {
         return Sound::CENTER;
     }
-    let octants = (delta.y as f32).atan2(delta.x as f32) / std::f32::consts::FRAC_PI_4;
-    (octants.round() as i32).rem_euclid(8) as u8
+    let minor = x.min(y);
+    let major = x.max(y);
+    let octant = if minor * (minor + 2 * major) > major * major {
+        1
+    } else if x > y {
+        0
+    } else {
+        2
+    };
+    let octant = if delta.x < 0 { 4 - octant } else { octant };
+    if delta.y < 0 {
+        (8 - octant) % 8
+    } else {
+        octant
+    }
 }
 
 pub(super) fn facing(actor: &Actor) -> Point {
@@ -324,8 +350,9 @@ impl Scope<'_> {
                         continue;
                     };
                     if !self.has(player) {
-                        let amplitude = &mut hidden_steps[bearing(pos - ear) as usize];
-                        *amplitude = (*amplitude).max(strength(path));
+                        let cue = Sound::from_path(tick, SoundKind::Step, pos - ear, path);
+                        let amplitude = &mut hidden_steps[cue.bearing as usize];
+                        *amplitude = (*amplitude).max(cue.strength);
                     } else if count < NEAREST_STEPS {
                         visible_steps[count] = (path.distance, out.len());
                         out.push((tick, event));
@@ -416,18 +443,8 @@ impl Scope<'_> {
             return None;
         }
         let path = self.frame.map().acoustics(ear, pos, kind.range())?;
-        Some(Sound {
-            tick: self.frame.tick,
-            kind,
-            bearing: bearing(pos - ear),
-            strength: strength(path),
-        })
+        Some(Sound::from_path(self.frame.tick, kind, pos - ear, path))
     }
-}
-
-fn strength(path: super::super::map::Acoustics) -> u8 {
-    let band = (path.distance * 4 / path.range) as u8;
-    u8::MAX - band * 64
 }
 
 #[cfg(test)]
@@ -438,6 +455,21 @@ mod tests {
         steps::Surface,
         Arena, Settings, SOLO,
     };
+
+    #[test]
+    fn sound_octants_follow_the_nearest_compass_direction_in_every_quadrant() {
+        for x in -170..=170 {
+            for y in -170..=170 {
+                let expected = if x * x + y * y < combat::HEIGHT.pow(2) {
+                    Sound::CENTER
+                } else {
+                    let angle = f64::from(y).atan2(f64::from(x));
+                    ((angle / std::f64::consts::FRAC_PI_4).round() as i32).rem_euclid(8) as u8
+                };
+                assert_eq!(bearing(Point::new(x, y, 0)), expected, "{x}, {y}");
+            }
+        }
+    }
 
     fn crowd() -> Frame {
         let mut settings = Settings::new(Mode::Lives);
