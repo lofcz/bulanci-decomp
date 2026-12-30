@@ -619,6 +619,14 @@ impl SceneHost {
         self.inner.borrow().scene.draw_list()
     }
 
+    pub fn first_child_in_draw_list(&self, group: &str, items: &[DrawItem]) -> Option<usize> {
+        let inner = self.inner.borrow();
+        let layer = inner.scene.node(*inner.names.get(group)?)?;
+        items
+            .iter()
+            .position(|item| layer.children.contains(&item.id))
+    }
+
     /// Drain queued `bulanci.audio.play(handle)` requests for the client
     /// to actually play.
     pub fn drain_audio(&self) -> Vec<u64> {

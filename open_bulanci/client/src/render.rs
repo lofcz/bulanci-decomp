@@ -48,6 +48,7 @@ impl ClientApp {
 
     pub fn draw(&self, canvas: &mut Canvas) {
         canvas.clear();
+        let mut foreground = Vec::new();
         match self.phase {
             AppPhase::Playing => self.draw_gameplay(canvas),
             _ if self.surfaces.is_empty() => {
@@ -62,13 +63,20 @@ impl ClientApp {
             _ => {
                 for surface in self.surfaces.iter() {
                     use bulanci_core::scene::NodeKind;
-                    if let Some(menu) = surface
+                    let menu = surface
                         .as_scene()
-                        .filter(|_| surface.name() == crate::scene_runtime::MENU_SCENE_NAME)
-                    {
+                        .filter(|_| surface.name() == crate::scene_runtime::MENU_SCENE_NAME);
+                    if let Some(menu) = menu {
                         menu.host().set_state("menu_cursor", !self.menus.active());
                     }
-                    let items = surface.draw_list();
+                    let mut items = surface.draw_list();
+                    if self.menus.showing_history() {
+                        if let Some(first) = menu.and_then(|menu| {
+                            menu.host().first_child_in_draw_list("ruch_layer", &items)
+                        }) {
+                            foreground = items.split_off(first);
+                        }
+                    }
                     let background = items.iter().position(|item| matches!(
                         item.kind,
                         NodeKind::Sprite { handle, .. } if handle == menu::backgrounds::BG_QUIT.raw()
@@ -95,6 +103,7 @@ impl ClientApp {
                 self.game.retail.as_ref(),
                 self.clock.elapsed_ms,
             );
+            crate::scene_runtime::draw_items(self, &foreground, canvas);
             self.cursor.draw(
                 canvas,
                 &self.cursor_atlas,

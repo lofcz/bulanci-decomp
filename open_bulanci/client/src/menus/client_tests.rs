@@ -596,7 +596,8 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     assert!(upper(&client.capture("exit-upper-loop")?) == upper(&exit));
     client.click(400, 530)?;
     client.input.mouse = (215., 491.);
-    client.frame(20)?;
+    let scratch_flash_ms = 100;
+    client.frame(scratch_flash_ms + 20)?;
     let button = |frame: &RgbaImage| frame.view(270, 516, 82, 25).to_image();
     assert!(button(&exit) == button(&client.capture("exit-blank")?));
     client.click(67, 69)?;
@@ -648,5 +649,41 @@ fn quit_keeps_the_cursor_and_credits_live_until_the_sound_ends() -> Result<()> {
     assert_eq!(credits(&end), [0xbdd7, 0x8430]);
     assert_eq!(rgb565(&end, 355, 555), crosshair);
     assert_eq!(client.app.exit_at_ms, Some(client.app.clock.elapsed_ms));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn history_scratches_resume_over_the_page_when_the_music_recovers() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.app.night = Some(false);
+    client.frame(320)?;
+    client.click(59, 146)?;
+    client.click(312, 526)?;
+    client.click(635, 165)?;
+    client.frame(6000)?;
+    assert!(client.app.menus.movie.is_some());
+    client.input.button(true);
+    client.frame(120)?;
+    assert!(client.app.menus.movie.is_none());
+    client.input.button(false);
+    client.input.mouse = (170., 555.);
+    for _ in 1..35 {
+        client.frame(120)?;
+    }
+
+    let sample = |frame: &RgbaImage| {
+        [92, 580].map(|y| {
+            let [r, g, b, _] = frame[(555, y)].0.map(u16::from);
+            (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
+        })
+    };
+    let before = sample(&client.capture("history-before-scratch")?);
+    assert_eq!(before[0], 0x7bef);
+    client.frame(120)?;
+    let flash = sample(&client.capture("history-scratch")?);
+    assert_eq!(flash, [0x39e7; 2]);
+    client.frame(120)?;
+    assert_eq!(sample(&client.capture("history-after-scratch")?), before);
     Ok(())
 }

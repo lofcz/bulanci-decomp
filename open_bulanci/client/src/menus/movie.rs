@@ -173,6 +173,14 @@ impl Playback {
 }
 
 impl Menus {
+    pub(crate) fn movie_playing(&self) -> bool {
+        self.movie.is_some()
+    }
+
+    pub(crate) fn stop_history_movie(&mut self) -> Option<MovieEvent> {
+        self.movie.take().map(|_| MovieEvent::Stop)
+    }
+
     pub fn update_movie(
         &mut self,
         input: &Input,
@@ -187,9 +195,10 @@ impl Menus {
             return self.movie.take().map(|_| MovieEvent::Stop);
         };
         if input.left_pressed {
+            let cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
             for item in items {
                 let Item::Movie(view) = item else { continue };
-                if !view.hit(assets, self.movie.as_ref(), self.cursor) {
+                if !view.hit(assets, self.movie.as_ref(), cursor) {
                     continue;
                 }
                 if self

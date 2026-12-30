@@ -25,10 +25,15 @@ function M.ruch(opts)
   local volume = FADED_VOLUME
   local last_step
   local enabled = false
+  local was_fading = false
   b.subscribe("preupdate", function()
     local now = b.now()
     last_step = last_step or now
     local fading = b.state.active("history_playing") or b.state.active("closing")
+    if fading ~= was_fading and (volume == FULL_VOLUME or volume == FADED_VOLUME) then
+      last_step = now - b.dt()
+    end
+    was_fading = fading
     local steps = math.floor((now - last_step) / FADE_STEP_MS)
     last_step += steps * FADE_STEP_MS
     if fading then

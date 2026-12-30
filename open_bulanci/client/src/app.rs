@@ -431,6 +431,10 @@ impl ClientApp {
         if blocked {
             self.update_browser()?;
             let history = self.phase == AppPhase::Menu && self.menus.showing_history();
+            let page = self.menus.settings.history_page;
+            let mut movie = self
+                .menus
+                .update_movie(input, self.game.retail.as_ref(), now_ms);
             if history {
                 self.update_surfaces(input, now_ms);
             }
@@ -441,27 +445,21 @@ impl ClientApp {
             if volume != (self.menus.settings.music, self.menus.settings.effects) {
                 self.set_volumes();
             }
-            let movie = self
-                .menus
-                .update_movie(input, self.game.retail.as_ref(), now_ms);
-            if self.phase == AppPhase::Menu {
+            if history
+                && (!self.menus.showing_history() || self.menus.settings.history_page != page)
+            {
+                movie = self.menus.stop_history_movie().or(movie);
+            }
+            if self.phase == AppPhase::Menu && self.menus.active() && !history {
                 if let Some(menu) = self
                     .surfaces
                     .iter()
                     .find(|surface| surface.name() == crate::scene_runtime::MENU_SCENE_NAME)
                     .and_then(Surface::as_scene)
                 {
-                    if let Some(event) = &movie {
-                        menu.host().set_state(
-                            "history_playing",
-                            matches!(event, crate::menus::MovieEvent::Play(_)),
-                        );
-                    }
-                    if self.menus.active() && !history {
-                        menu.host().tick_background(now_ms).map_err(|error| {
-                            anyhow::anyhow!("updating the menu behind a dialog: {error}")
-                        })?;
-                    }
+                    menu.host().tick_background(now_ms).map_err(|error| {
+                        anyhow::anyhow!("updating the menu behind a dialog: {error}")
+                    })?;
                 }
             }
             if let (Some(event), Some(audio)) = (movie, &self.audio) {
@@ -557,6 +555,8 @@ impl ClientApp {
                 menu.host()
                     .set_state("reading_history", self.menus.showing_history());
                 menu.host().set_state("closing", self.exit_at_ms.is_some());
+                menu.host()
+                    .set_state("history_playing", self.menus.movie_playing());
             }
             let input = bulanci_core::scene::FrameInput {
                 x: mx,
