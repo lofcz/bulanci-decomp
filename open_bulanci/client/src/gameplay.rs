@@ -373,7 +373,7 @@ impl ClientApp {
                 let mut addr = resolve(&setup.address, DEFAULT_PORT)?;
                 if !join && !self.direct {
                     addr.set_ip(if addr.is_ipv4() {
-                        std::net::Ipv4Addr::UNSPECIFIED.into()
+                        network::lan_host_ip()
                     } else {
                         std::net::Ipv6Addr::UNSPECIFIED.into()
                     });

@@ -16,9 +16,9 @@ pub use bulanci_core::transport::{LocalPlayer, Route, AUTO_COLOR, BROKER_PORT, D
 use bulanci_core::FrameInputs;
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 #[cfg(not(target_arch = "wasm32"))]
-use std::net::{SocketAddrV6, UdpSocket};
+use std::net::{IpAddr, SocketAddrV6, UdpSocket};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -189,6 +189,53 @@ pub struct LanBrowser {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn lan_interfaces() -> Option<impl Iterator<Item = if_addrs::Interface>> {
+    Some(
+        if_addrs::get_if_addrs()
+            .ok()?
+            .into_iter()
+            .filter(|interface| interface.is_oper_up() && !interface.is_p2p()),
+    )
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn lan_bind_ip(addresses: impl IntoIterator<Item = IpAddr>) -> IpAddr {
+    let mut bind = Ipv4Addr::UNSPECIFIED.into();
+    for ip in addresses {
+        if ip.is_loopback() || ip.is_unspecified() {
+            continue;
+        }
+        if ip.is_ipv4() {
+            return Ipv4Addr::UNSPECIFIED.into();
+        }
+        bind = Ipv6Addr::UNSPECIFIED.into();
+    }
+    bind
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn lan_host_ip() -> IpAddr {
+    lan_bind_ip(
+        lan_interfaces()
+            .into_iter()
+            .flatten()
+            .map(|interface| interface.ip()),
+    )
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn a_lan_host_uses_ipv6_when_ipv4_only_has_loopback() {
+    let local = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    let v4 = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+    let v6 = IpAddr::V6("fe80::a".parse().unwrap());
+    assert_eq!(lan_bind_ip([local, v6]), IpAddr::V6(Ipv6Addr::UNSPECIFIED));
+    for ips in [[v4, v6], [v6, v4], [local, IpAddr::V6(Ipv6Addr::LOCALHOST)]] {
+        assert_eq!(lan_bind_ip(ips), IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn lan_destinations(
     port: u16,
     subnets: impl IntoIterator<Item = (Ipv4Addr, u8)>,
@@ -300,10 +347,13 @@ fn dual_stack_discovery_refreshes_rooms_independently_and_joins_the_ipv6_session
             step != 3
         );
     }
-    let game = browser.games.values().find(|e| e.game.addr == v6).unwrap();
-    let address = socket_literal(&game.game.addr.to_string(), DEFAULT_PORT).unwrap();
-    let mut guest =
-        NetworkClient::join_lan_session(address, game.game.instance, &[LocalPlayer::new("Guest")])?;
+    let listing = browser.games.values().find(|e| e.game.addr == v6).unwrap();
+    let address = socket_literal(&listing.game.addr.to_string(), DEFAULT_PORT).unwrap();
+    let mut guest = NetworkClient::join_lan_session(
+        address,
+        listing.game.instance,
+        &[LocalPlayer::new("Guest")],
+    )?;
     let deadline = Instant::now() + Duration::from_secs(2);
     while !second.has_players() {
         second.poll()?;
@@ -390,10 +440,7 @@ impl LanBrowser {
     fn connected_destinations(port: u16) -> Option<Vec<SocketAddr>> {
         let mut subnets = Vec::new();
         let mut interfaces = Vec::new();
-        for interface in if_addrs::get_if_addrs().ok()? {
-            if !interface.is_oper_up() || interface.is_p2p() {
-                continue;
-            }
+        for interface in lan_interfaces()? {
             match interface.addr {
                 if_addrs::IfAddr::V4(addr) => subnets.push((addr.ip, addr.prefixlen)),
                 if_addrs::IfAddr::V6(addr) => {
