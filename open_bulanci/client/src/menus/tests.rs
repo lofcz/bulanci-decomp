@@ -4,11 +4,11 @@ use bulanci_core::scene::{FrameInput, HostCommand, HostServices, SceneManager};
 use bulanci_core::WorldState;
 use std::path::Path;
 
-fn menus() -> Menus {
+pub(super) fn menus() -> Menus {
     Menus::new(Settings::default(), LevelRuntime::catalog(1).unwrap())
 }
 
-fn click(menu: &mut Menus, x: i32, y: i32) -> Option<MenuAction> {
+pub(super) fn click(menu: &mut Menus, x: i32, y: i32) -> Option<MenuAction> {
     let mut input = Input::default();
     input.mouse = (x as f32, y as f32);
     input.button(true);
@@ -18,13 +18,13 @@ fn click(menu: &mut Menus, x: i32, y: i32) -> Option<MenuAction> {
     menu.update(&input)
 }
 
-fn press(menu: &mut Menus, key: KeyCode) -> Option<MenuAction> {
+pub(super) fn press(menu: &mut Menus, key: KeyCode) -> Option<MenuAction> {
     let mut input = Input::default();
     input.key(key, true);
     menu.update(&input)
 }
 
-fn type_text(menu: &mut Menus, text: &str) {
+pub(super) fn type_text(menu: &mut Menus, text: &str) {
     let mut input = Input::default();
     input.text = text.into();
     menu.update(&input);
@@ -233,7 +233,7 @@ fn default_keys_apply_to_only_the_selected_player() {
     assert_eq!(menu.settings.players(2)[1].keys[4], KeyCode::KeyZ);
 }
 
-fn replace_text(menu: &mut Menus, value: &str) {
+pub(super) fn replace_text(menu: &mut Menus, value: &str) {
     let mut input = Input::default();
     input.key(KeyCode::ControlLeft, true);
     input.key(KeyCode::KeyA, true);
@@ -1169,6 +1169,35 @@ fn browser_lan_join_takes_an_address_and_network_hosting_takes_a_room() {
     assert_eq!(setup.room, "periny-5");
     let local = Lobby::parse("setup/create/2/2/lan", true).unwrap();
     assert_eq!(local.network, Network::Local);
+}
+
+#[test]
+fn gateway_and_room_editors_accept_the_default_action_from_the_keyboard() {
+    use crate::input::keyboard::ob_text_edit;
+
+    let mut menu = menus();
+    menu.push(Page::Lobby(
+        Lobby::parse("setup/join/4/1/lan", true).unwrap(),
+    ));
+    click(&mut menu, 300, 460);
+    ob_text_edit("insert", "wss://host.test/play");
+    ob_text_edit("Enter", "");
+    let Some(MenuAction::Join(setup)) = menu.update(&Input::default()) else {
+        panic!()
+    };
+    assert_eq!(setup.address, "wss://host.test/play");
+    menu.close();
+    menu.push(Page::Lobby(
+        Lobby::parse("setup/create/4/1/internet", true).unwrap(),
+    ));
+    click(&mut menu, 500, 330);
+    type_text(&mut menu, "ws://localhost:34570");
+    click(&mut menu, 500, 390);
+    type_text(&mut menu, "periny-5");
+    let Some(MenuAction::Host(setup)) = press(&mut menu, KeyCode::NumpadEnter) else {
+        panic!()
+    };
+    assert_eq!(setup.room, "periny-5");
 }
 
 #[test]

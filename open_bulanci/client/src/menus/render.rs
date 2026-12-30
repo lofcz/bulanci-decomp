@@ -17,6 +17,16 @@ const WARNING: Color = Color::new(255, 202, 143, 255);
 const GLYPH: Color = Color::new(206, 206, 206, 255);
 pub(super) const STATIC_TEXT: Color = Color::new(206, 206, 206, 144);
 
+fn control_opacity(enabled: bool, focused: bool) -> u8 {
+    if !enabled {
+        48
+    } else if focused {
+        STATIC_TEXT.a
+    } else {
+        133
+    }
+}
+
 pub(crate) fn draw_poem_line(
     canvas: &mut Canvas,
     font: &BitmapFont,
@@ -335,7 +345,7 @@ impl Painter<'_> {
         }
     }
 
-    fn list_frame(&mut self, list: super::layout::ListView, focused: bool) {
+    fn list_frame(&mut self, list: super::layout::ListView, enabled: bool, focused: bool) {
         let Control { x, y, w, h, .. } = list.area;
         let width = w + if list.bottom() > 0 {
             super::layout::SCROLL_WIDTH
@@ -347,7 +357,7 @@ impl Painter<'_> {
         } else {
             0
         };
-        let opacity = if focused { 144 } else { 133 };
+        let opacity = control_opacity(enabled, focused);
         self.bezel(x - 3, y - 3, width + 6, height + 6, opacity, false);
         self.canvas
             .draw_rectangle(x, y, w, h, Color::new(0, 0, 0, opacity));
@@ -425,7 +435,7 @@ impl Menus {
                     ),
                     _ => (self.rules.text(), &self.rules.entry, focused, false),
                 };
-                let opacity = if edit { 144 } else { 133 };
+                let opacity = control_opacity(enabled, edit);
                 p.bezel(x, y, w, h, opacity, true);
                 if edit && editor.selected {
                     p.canvas
@@ -520,7 +530,7 @@ impl Menus {
             }
             Target::Color(slot) => {
                 let player = &self.entries[slot];
-                let opacity = if focused { 144 } else { 133 };
+                let opacity = control_opacity(enabled, focused);
                 if !p.resource(0x10013, x + 1, y + 1, opacity) {
                     for i in 0..ColorSet::COUNT {
                         let (x, y) = ColorSet::origin(control, i);
@@ -628,12 +638,10 @@ impl Menus {
                 } else {
                     0
                 };
-                let opacity = if !enabled {
-                    48
-                } else if focused {
+                let opacity = if focused {
                     255
                 } else {
-                    133
+                    control_opacity(enabled, false)
                 };
                 p.image(&self.art.buttons[state], x, y, opacity);
                 let size = if p.fonts.pick(16).measure(label, 1) <= w as f32 - 6. {
@@ -691,6 +699,7 @@ impl Menus {
                 .draw_cell_top(p.canvas, "Levely:", 250., 294., STATIC_TEXT, 2);
             p.list_frame(
                 self.level_list(),
+                self.enabled(Target::Levels),
                 matches!(
                     self.focus,
                     Some(
@@ -997,6 +1006,7 @@ impl Menus {
                     .draw_cell_top(p.canvas, heading, 320., 198., STATIC_TEXT, 2);
                 p.list_frame(
                     self.server_list(),
+                    self.enabled(Target::Servers),
                     matches!(
                         self.focus,
                         Some(Target::Servers | Target::Scroll(super::scroll::Bar::Servers))

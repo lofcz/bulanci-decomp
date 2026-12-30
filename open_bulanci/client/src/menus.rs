@@ -668,6 +668,9 @@ impl Menus {
         }
         self.parent_focus.push(self.focus);
         self.pages.push(page);
+        if page == Page::Help && self.focus == Some(Target::Chat) {
+            self.focus = None;
+        }
         self.reset_focus();
         self.focus = match page {
             Page::Settings | Page::Keys(_) => Some(Target::Save),
@@ -806,7 +809,9 @@ impl Menus {
         }
         self.level_left = 0;
         self.reveal_level();
-        self.message.clear();
+        if matches!(self.page(), Some(Page::Lobby(_))) {
+            self.message.clear();
+        }
     }
 
     fn select_level(&mut self, row: usize) {
@@ -1212,8 +1217,14 @@ impl Menus {
         let ctrl = input.down(ControlLeft) || input.down(ControlRight);
         if matches!(
             page,
-            Page::Settings | Page::Keys(_) | Page::Rules | Page::Help
-        ) && ((ctrl && enter)
+            Page::Settings
+                | Page::Keys(_)
+                | Page::Rules
+                | Page::Help
+                | Page::Lobby(_)
+                | Page::LanGames(_)
+                | Page::LanAddress(_)
+        ) && ((ctrl && enter && self.focus != Some(Target::Chat))
             || ((input.down(AltLeft) || input.down(AltRight))
                 && (enter || key(Escape) || key(Tab))))
         {
@@ -1243,6 +1254,11 @@ impl Menus {
                 .iter()
                 .find(|c| c.contains(self.cursor))
                 .map(|c| (page, c.target));
+        }
+        if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) && !(page == Page::Pause && ctrl)
+        {
+            self.push(Page::Help);
+            return None;
         }
         if let Some(origin) = self.chat_origin(page) {
             let over_chat = self.chat.hit(input, origin);
@@ -1284,10 +1300,6 @@ impl Menus {
         if page == Page::Pause && (ctrl || key(Space)) {
             return None;
         }
-        if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {
-            self.push(Page::Help);
-            return None;
-        }
         if self.focus == Some(Target::Limit) {
             self.rules.edit(input, event_ms);
             return if enter {
@@ -1301,7 +1313,7 @@ impl Menus {
             if enter && matches!(page, Page::LanAddress(_)) {
                 return self.activate(Target::Save);
             }
-            if enter && matches!(field, Field::Name(_)) {
+            if enter && matches!(field, Field::Name(_) | Field::Address | Field::Room) {
                 return self.start();
             }
             if enter {

@@ -1128,10 +1128,17 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     for (x, y, w, h) in [(388, 188, 82, 23), (524, 103, 78, 73), (263, 323, 193, 35)] {
         assert!(before.view(x, y, w, h).to_image() != after.view(x, y, w, h).to_image());
     }
-    assert!(a.view(390, 190, 80, 18).to_image() == after.view(390, 190, 80, 18).to_image());
+    let guest_name = |image: &RgbaImage| image.view(390, 190, 80, 18).to_image();
+    assert!(guest_name(&a) != guest_name(&after));
     let messages = |image: &RgbaImage| image.view(484, 322, 230, 18).to_image();
     assert!(messages(&after) != messages(&before));
     assert!(messages(&after) == messages(&a));
+    guest.click(558, 200)?;
+    guest.input.mouse = (222., 120.);
+    guest.key(KeyCode::F1)?;
+    assert_eq!(guest.app.menus.page(), Some(Page::Help));
+    let help = guest.capture("room-help-before-start")?;
+    assert!(help.view(200, 125, 400, 40).to_image() != after.view(200, 125, 400, 40).to_image());
     host.click(307, 528)?;
     pump(&mut host, &mut guest, |a, b| {
         !a.app.menus.enabled(Target::Start) && b.app.menus.enabled(Target::Start)
@@ -1140,7 +1147,11 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
     assert!(guest.app.game.session.is_none());
     host.key(KeyCode::End)?;
     assert_eq!(host.app.menus.selected_round().level, STOCK_LEVELS[1]);
+    guest.key(KeyCode::Escape)?;
+    assert_eq!(guest.app.menus.focus, Some(Target::Start));
+    assert_eq!(guest.app.menus.text_input_mode(), None);
     let ready = guest.capture("room-ready")?;
+    assert!(guest_name(&a) == guest_name(&ready));
     assert!(ready.view(270, 516, 82, 25).to_image() != after.view(270, 516, 82, 25).to_image());
     let prompt = |image: &RgbaImage| image.view(270, 545, 209, 18).to_image();
     guest.frame(500)?;

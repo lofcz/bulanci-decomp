@@ -124,7 +124,7 @@ impl Menus {
     ) -> Option<MenuAction> {
         let bars = self.chat.scrollbars(origin);
         if input.left_pressed {
-            if let Some(control) = bars.iter().find(|c| c.contains(self.cursor)) {
+            if let Some(control) = bars.iter().find(|c| c.contains(super::press_point(input))) {
                 self.chat.focus_list();
                 self.press = Some(control.target);
             }
@@ -203,10 +203,8 @@ impl Chat {
     }
 
     pub(super) fn hit(&self, input: &Input, (x, y): (i32, i32)) -> bool {
-        let (mx, my) = input.mouse;
-        self.enabled()
-            && (x..x + 270).contains(&(mx.floor() as i32))
-            && (y..y + 206).contains(&(my.floor() as i32))
+        let (mx, my) = super::press_point(input);
+        self.enabled() && (x..x + 270).contains(&mx) && (y..y + 206).contains(&my)
     }
 
     pub(super) fn blur(&mut self) {
@@ -339,9 +337,9 @@ impl Chat {
     }
 
     fn input(&mut self, input: &Input, (x, y): (i32, i32)) -> Option<MenuAction> {
-        let mx = input.mouse.0.floor() as i32 - x;
-        let my = input.mouse.1.floor() as i32 - y;
         if input.left_pressed {
+            let (left, top) = super::press_point(input);
+            let (mx, my) = (left - x, top - y);
             let strip = (270 - self.switch_width())..270;
             if strip.contains(&mx) && (178..193).contains(&my) {
                 self.selected = (((mx - strip.start) / 7) as usize).min(self.players.len() - 1);
