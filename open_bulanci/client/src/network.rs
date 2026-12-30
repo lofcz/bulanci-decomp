@@ -161,6 +161,7 @@ struct LanListing {
 pub struct LanBrowser {
     socket: UdpSocket,
     destinations: Vec<SocketAddr>,
+    discovery_port: Option<u16>,
     queries: VecDeque<(Token, Instant)>,
     next_query: Instant,
     games: BTreeMap<Token, LanListing>,
@@ -213,18 +214,87 @@ fn discovery_probes_each_connected_subnet_without_relying_on_a_default_gateway()
     );
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn lan_discovery_tracks_adapter_changes_and_keeps_fixed_destinations() {
+    let first = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let second = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let instance = random_token().unwrap();
+    let advertise = |socket: &UdpSocket, sequence| {
+        socket
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let mut bytes = [0; DATAGRAM_LIMIT];
+        let (n, to) = socket.recv_from(&mut bytes).unwrap();
+        let Some(Packet::Discover { query }) = Packet::decode(&bytes[..n]) else {
+            panic!("expected discovery query");
+        };
+        send(
+            socket,
+            to,
+            &Packet::Advertise {
+                query,
+                instance,
+                sequence,
+                accepting: true,
+                name: "Arena".into(),
+                roster: Vec::new(),
+                config: MatchConfig {
+                    networked: true,
+                    ..Default::default()
+                },
+            },
+        )
+        .unwrap();
+    };
+    let mut browser = LanBrowser::new(DEFAULT_PORT).unwrap();
+    let start = Instant::now();
+    for (step, socket) in [&first, &second, &second].into_iter().enumerate() {
+        let now = start + Duration::from_secs(step as u64);
+        let address = socket.local_addr().unwrap();
+        browser
+            .poll_with(now, |port| {
+                assert_eq!(port, DEFAULT_PORT);
+                (step != 2).then_some(vec![address])
+            })
+            .unwrap();
+        advertise(socket, step as u64 + 1);
+        let games = browser
+            .poll_with(now, |_| panic!("unexpected adapter scan"))
+            .unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].instance, instance);
+        assert_eq!(games[0].addr, address);
+    }
+    let address = first.local_addr().unwrap();
+    let mut fixed = LanBrowser::with_destinations(vec![address]).unwrap();
+    let now = Instant::now();
+    fixed
+        .poll_with(now, |_| panic!("unexpected adapter scan"))
+        .unwrap();
+    advertise(&first, 1);
+    assert_eq!(fixed.poll().unwrap()[0].addr, address);
+}
+
 impl LanBrowser {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(port: u16) -> io::Result<Self> {
+        let mut browser = Self::with_destinations(lan_destinations(port, []))?;
+        browser.discovery_port = Some(port);
+        Ok(browser)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn connected_destinations(port: u16) -> Option<Vec<SocketAddr>> {
         let subnets = if_addrs::get_if_addrs()
-            .unwrap_or_default()
+            .ok()?
             .into_iter()
             .filter(|interface| interface.is_oper_up() && !interface.is_p2p())
             .filter_map(|interface| match interface.addr {
                 if_addrs::IfAddr::V4(addr) => Some((addr.ip, addr.prefixlen)),
                 if_addrs::IfAddr::V6(_) => None,
             });
-        Self::with_destinations(lan_destinations(port, subnets))
+        Some(lan_destinations(port, subnets))
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -253,6 +323,7 @@ impl LanBrowser {
         Ok(Self {
             socket,
             destinations,
+            discovery_port: None,
             queries: VecDeque::new(),
             next_query: Instant::now(),
             games: BTreeMap::new(),
@@ -261,9 +332,17 @@ impl LanBrowser {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn poll(&mut self) -> io::Result<Vec<LanGame>> {
+        self.poll_with(Instant::now(), Self::connected_destinations)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_with(
+        &mut self,
+        now: Instant,
+        connected: impl FnOnce(u16) -> Option<Vec<SocketAddr>>,
+    ) -> io::Result<Vec<LanGame>> {
         const REFRESH: Duration = Duration::from_secs(1);
         const EXPIRY: Duration = Duration::from_secs(3);
-        let now = Instant::now();
         self.queries
             .retain(|(_, sent)| now.duration_since(*sent) < EXPIRY);
         self.games
@@ -331,6 +410,9 @@ impl LanBrowser {
             }
         }
         if now >= self.next_query {
+            if let Some(destinations) = self.discovery_port.and_then(connected) {
+                self.destinations = destinations;
+            }
             let query = random_token()?;
             self.queries.push_back((query, now));
             self.next_query = now + REFRESH;
