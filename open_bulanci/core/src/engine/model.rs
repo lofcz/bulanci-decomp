@@ -183,6 +183,7 @@ pub struct Bonus {
 pub struct Mine {
     pub owner_id: u8,
     pub pos: Position,
+    pub depth_order: i64,
     pub armed: bool,
     pub placed_ms: u64,
     pub frame: u8,

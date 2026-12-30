@@ -14,6 +14,7 @@ pub struct Player {
     pub id: u8,
     pub name: String,
     pub pos: Position,
+    pub depth_order: i64,
     pub velocity_x: i32,
     pub velocity_y: i32,
     pub facing_dir: u8,

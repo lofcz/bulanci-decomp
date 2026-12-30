@@ -36,6 +36,7 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.depth_sequence = 0;
         self.posted.clear();
         self.clock_ms = 0;
         self.preparing_level = false;
@@ -45,6 +46,11 @@ impl EngineSimulation {
 
     pub fn elapsed_ms(&self) -> u64 {
         self.clock_ms
+    }
+
+    pub(super) fn next_depth_order(&mut self) -> i64 {
+        self.depth_sequence = self.depth_sequence.saturating_add(1);
+        self.depth_sequence
     }
 
     pub fn set_seed(&mut self, seed: u32) {
@@ -85,6 +91,7 @@ impl EngineSimulation {
             team,
             color: team,
             pos: Position::new(x, y),
+            depth_order: self.next_depth_order(),
             facing_dir: RIGHT,
             is_alive: true,
             speed_percent: 100,
@@ -237,15 +244,16 @@ impl EngineSimulation {
             .players
             .iter()
             .filter(|p| p.is_bot())
-            .map(|p| (p.hitbox_with(self.tunables).y2, p.id))
+            .map(|p| (p.hitbox_with(self.tunables).y2, p.depth_order, p.id))
             .collect();
-        bots.sort_by_key(|&(depth, _)| depth);
-        for (_, id) in bots {
+        bots.sort_unstable();
+        for (_, _, id) in bots {
             self.arm_bot_timers(id);
         }
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        self.depth_sequence = 0;
         self.posted.clear();
         self.clock_ms = 0;
         self.preparing_level = false;
@@ -407,6 +415,7 @@ impl EngineSimulation {
             |r: &MapObstacle| valid_pos(r.origin()) && valid_pos(Position::new(r.x2, r.y2));
         if self.preparing_level
             || self.clock_ms > u64::MAX / 2
+            || !(0..=i64::MAX / 2).contains(&self.depth_sequence)
             || world.tick > u64::MAX / 2000
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
             || world.round.cursor_track >= 3
@@ -428,6 +437,7 @@ impl EngineSimulation {
             if !matches!(p.id, 0..=3 | 32..=39 | 125..=127)
                 || seen[p.id as usize]
                 || !valid_pos(p.pos)
+                || p.depth_order.unsigned_abs() > self.depth_sequence as u64
                 || p.facing_dir > 3
                 || p.walk_frame > 7
                 || p.weapon_frame > p.weapon.last_frame()
@@ -457,7 +467,10 @@ impl EngineSimulation {
                 || b.step > 65536
                 || b.velocity_x.unsigned_abs() > 1024
                 || b.velocity_y.unsigned_abs() > 1024
-        }) || world.mines.iter().any(|m| !valid_pos(m.pos))
+        }) || world
+            .mines
+            .iter()
+            .any(|m| !valid_pos(m.pos) || !(0..=self.depth_sequence).contains(&m.depth_order))
             || world.pickups.iter().any(|p| !valid_pos(p.pos))
             || world.bonuses.iter().any(|b| !valid_pos(b.pos))
             || world.explosions.iter().any(|e| !valid_pos(e.pos))

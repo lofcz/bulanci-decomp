@@ -105,6 +105,15 @@ impl EngineSimulation {
         corner.offset(self.tunables.player_w / 2, self.tunables.player_h - 31)
     }
 
+    fn move_player_to(&mut self, index: usize, pos: Position) {
+        let old_y = self.state.players[index].pos.y;
+        if old_y != pos.y {
+            let order = self.next_depth_order();
+            self.state.players[index].depth_order = if pos.y > old_y { -order } else { order };
+        }
+        self.state.players[index].pos = pos;
+    }
+
     pub fn place_player(&mut self, id: u8) -> bool {
         let Some(index) = self.player_index(id) else {
             return false;
@@ -147,7 +156,7 @@ impl EngineSimulation {
         });
         self.state.players[index].is_alive = prev;
         if let Some(pos) = pos {
-            self.state.players[index].pos = pos;
+            self.move_player_to(index, pos);
             return true;
         }
         false
@@ -204,7 +213,7 @@ impl EngineSimulation {
             if point.frame < 3 && frame >= 3 {
                 let pos = self.center_for_hitbox(point.destination);
                 if let Some(index) = self.player_index(point.player_id) {
-                    self.state.players[index].pos = pos;
+                    self.move_player_to(index, pos);
                     self.collect_items(index);
                 }
             }
@@ -317,8 +326,8 @@ impl EngineSimulation {
             DOWN => dy = dy.min(wall.map_or(t.arena_h, |r| r.y1) - prev.y2),
             _ => return,
         }
+        self.move_player_to(index, self.state.players[index].pos.offset(dx, dy));
         let p = &mut self.state.players[index];
-        p.pos = p.pos.offset(dx, dy);
         p.velocity_x = dx;
         p.velocity_y = dy;
         p.steps = step;

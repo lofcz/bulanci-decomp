@@ -169,8 +169,10 @@ impl EngineSimulation {
     }
 
     pub(super) fn plant_mine(&mut self, pos: Position, owner_id: u8) {
+        let depth_order = self.next_depth_order();
         self.state.mines.push(Mine {
             pos,
+            depth_order,
             owner_id,
             placed_ms: self.elapsed_ms(),
             armed: false,

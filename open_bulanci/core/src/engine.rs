@@ -57,6 +57,7 @@ pub struct EngineSimulation {
     pub tunables: SimTunables,
     preparing_level: bool,
     clock_ms: u64,
+    depth_sequence: i64,
     posted: Vec<(u8, ActorMessage)>,
 }
 

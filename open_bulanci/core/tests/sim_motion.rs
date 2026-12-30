@@ -12,6 +12,42 @@ fn moving(dir: u8) -> FrameInputs {
 }
 
 #[test]
+fn crossing_players_keep_their_relative_depth_when_tied_with_a_mine() {
+    let mut sim = EngineSimulation::new();
+    let inputs = [DOWN, UP, DOWN, UP].map(|dir| Some(moving(dir)));
+    for (id, y) in [100, 115, 100, 115].into_iter().enumerate() {
+        sim.add_player(id as u8, 0, id as i32 * 200 + 100, y);
+    }
+    sim.place_mine(400, 158);
+    let order = |sim: &EngineSimulation| {
+        let mine = sim.state.mines[0];
+        let mut entries = vec![(mine.bounds().y2 - 14, mine.depth_order, 255)];
+        entries.extend(
+            sim.state
+                .players
+                .iter()
+                .map(|p| (p.hitbox().y2, p.depth_order, p.id)),
+        );
+        entries.sort();
+        entries.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>()
+    };
+    assert_eq!(order(&sim), [0, 2, 255, 1, 3]);
+    for _ in 0..4 {
+        sim.tick(&inputs);
+    }
+    assert!(sim.state.players.iter().all(|p| p.hitbox().y2 == 142));
+    assert_eq!(order(&sim), [2, 0, 255, 1, 3]);
+    let bytes = postcard::to_allocvec(&sim).unwrap();
+    let mut restored: EngineSimulation = postcard::from_bytes(&bytes).unwrap();
+    restored.tick(&[]);
+    assert_eq!(order(&restored), [2, 0, 255, 1, 3]);
+    for _ in 0..3 {
+        sim.tick(&inputs);
+    }
+    assert_eq!(order(&sim), [1, 3, 255, 2, 0]);
+}
+
+#[test]
 fn one_walk_cycle_preserves_the_perpendicular_coordinate() {
     for (dir, dx, dy) in [(LEFT, -59, 0), (RIGHT, 59, 0), (UP, 0, -52), (DOWN, 0, 52)] {
         let mut sim = EngineSimulation::new();
