@@ -13,6 +13,8 @@ pub struct Sentry {
     pub interval: u32,
     pub windup: u32,
     pub duration: u32,
+    #[serde(default)]
+    pub exposure: Option<[u32; 2]>,
     pub lanes: Vec<Lane>,
 }
 
@@ -43,6 +45,10 @@ impl Sentry {
                 && self.windup < self.duration
                 && self.duration <= self.interval
                 && self.interval <= HZ * 60
+                && self.exposure.is_none_or(|[start, end]| start <= self.windup
+                    && self.windup < end
+                    && end <= self.duration)
+                && (self.shield.is_none() || self.exposure.is_some())
                 && matches!(self.weapon, Weapon::Pistol | Weapon::Shotgun),
             "invalid sentry settings"
         );
@@ -76,6 +82,30 @@ impl Sentry {
                     .clear(lane.muzzle, super::super::combat::aim_at(actor))
         })
     }
+}
+
+pub fn can_damage(frame: &Frame, id: u16) -> bool {
+    can_damage_at(frame.map(), &frame.interactions, id, frame.tick)
+}
+
+pub fn can_damage_at(map: &Map, state: &super::State, id: u16, tick: u32) -> bool {
+    let Some((index, sentry)) = map
+        .interactions
+        .sentries
+        .iter()
+        .enumerate()
+        .find(|(_, s)| s.body == id)
+    else {
+        return true;
+    };
+    sentry.exposure.is_none_or(|[start, end]| {
+        state.watches.iter().any(|w| {
+            usize::from(w.index) == index
+                && tick
+                    .checked_sub(w.start)
+                    .is_some_and(|t| (start..end).contains(&t))
+        })
+    })
 }
 
 pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {

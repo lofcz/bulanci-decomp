@@ -172,6 +172,7 @@ fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
                 frame.tick += sentry.interval;
             }
             let start_tick = frame.tick;
+            assert!(!can_damage(&frame, sentry.body));
             assert!(layout
                 .animations
                 .iter()
@@ -218,10 +219,15 @@ fn sentries_telegraph_every_shot_then_fire_visible_world_projectiles() {
             invalid.watches.push(watch);
             assert!(!invalid.valid(&map, 1, frame.tick));
             let hit_points = frame.players[0].hp;
+            let [expose, retract] = sentry.exposure.unwrap();
             while frame.tick < start_tick + sentry.duration {
                 frame.tick += 1;
                 frame.events.clear();
                 combat.step(&mut frame, input);
+                assert_eq!(
+                    can_damage(&frame, sentry.body),
+                    (expose..retract).contains(&(frame.tick - start_tick))
+                );
                 let due = frame.tick == start_tick + sentry.windup;
                 assert_eq!(frame.events.iter().any(|e| matches!(e, Event::Shot { player, weapon, from, .. }
                     if usize::from(*player) == MAX_PLAYERS && *weapon == sentry.weapon && *from == lane.muzzle)), due);

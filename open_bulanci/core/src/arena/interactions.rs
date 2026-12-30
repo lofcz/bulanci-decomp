@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 mod animation;
 mod sentry;
 pub use animation::{Animation, Cel};
-pub use sentry::{Lane, Sentry, Watch};
+pub use sentry::{can_damage, can_damage_at, Lane, Sentry, Watch};
 
 #[cfg(test)]
 mod tests;
