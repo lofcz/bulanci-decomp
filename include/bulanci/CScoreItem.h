@@ -19,6 +19,9 @@ public:
 
     struct ColumnBounds {
         int left, right;
+
+        int LabelLeft() const { return BoardLeft + left; }
+        int LabelRight() const { return BoardLeft + right; }
     };
 
     int NetScore() const { return kills - deaths; }

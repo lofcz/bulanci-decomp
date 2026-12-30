@@ -115,9 +115,7 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
         CScore score(&game);
         if (score.DoModal(this) == CDSEventRecord::Quit)
             PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
-        const CBulanciConfigStore::LobbyOptions* lobby = game.LobbySettings();
-        if (lobby->sessionMode == CBulanciConfigStore::CreateGame &&
-            lobby->playerCountIndex == lobby->localCountIndex)
+        if (game.LobbySettings()->IsLocalGame())
             reopenLocalSession = true;
     }
     return !quit;

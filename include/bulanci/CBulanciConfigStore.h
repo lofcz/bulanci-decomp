@@ -34,6 +34,10 @@ struct CBulanciConfigStore : GamePeer {
         uchar playerCountIndex;
         uchar localCountIndex;
         Protocol provider;
+
+        bool IsLocalGame() const {
+            return sessionMode == CreateGame && playerCountIndex == localCountIndex;
+        }
     };
 
     struct RoundSettings {

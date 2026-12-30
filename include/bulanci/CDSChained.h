@@ -5,16 +5,16 @@
 class CDSChained : public CDSObject, public IDSStreamable {
     static CDSInterfaceLink streamableLink;
 
-    void Link(CDSChained*& leftNext, CDSChained*& rightPrevious);
-
-protected:
     CDSChained* previous;
     CDSChained* next;
+
+    void Link(CDSChained*& leftNext, CDSChained*& rightPrevious);
 
 public:
     DS_DECLARE_CLASS(CDSChained);
 
     CDSChained() : previous(0), next(0) {}
+    bool IsLinked() const { return next != NULL; }
     CDSChained* NextLink() const { return next; }
     CDSChained* PreviousLink() const { return previous; }
     virtual void ReleaseObject() { delete this; }

@@ -65,6 +65,7 @@ private:
     }
     void InvalidateScreen() { Invalidate(&bounds, true); }
     static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
+    static CDSView* FindMouseButtonTarget(const CDSEventRecord* event, CDSEventRecord::Category category);
 
 public:
     CDSReference<IDSStorage> resources;
@@ -78,8 +79,8 @@ private:
     CDSRasterBlit::Format requestedFormat;
     bool windowed;
 
-    CDSReference<CDSMouse> currentMouse;
-    CDSReference<CDSMouse> pendingMouse;
+    CDSReference<CDSMouse> activeCursor;
+    CDSReference<CDSMouse> selectedCursor;
     IDSImage::Point mousePosition;
     IDSImage::Point queuedMousePosition;
     uchar keyState[KeyCount];

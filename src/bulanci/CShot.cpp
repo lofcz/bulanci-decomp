@@ -145,12 +145,12 @@ void CShot::SetBounds(CDSRect* destination) {
 }
 
 void CShot::ResolveHit(CGameView* target, CGaming* world) {
-    uchar player = target->GetSlot();
+    uchar victim = target->GetSlot();
     if (shotType == Rocket) {
         target->GetGaming()->AddEntity(new CExplosion(&bounds, shooter), GameLayer::ByDepth);
     } else {
-        CDSImage::Point coords;
-        if (world->TryGetPlayerCoords(player, &coords))
-            world->ResolvePlayerHit(player, shooter, facing, &coords, true);
+        CDSImage::Point position;
+        if (world->PrepareLocalHit(victim, &position))
+            world->ResolvePlayerHit(victim, shooter, facing, &position, true);
     }
 }

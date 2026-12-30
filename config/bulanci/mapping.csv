@@ -305,14 +305,14 @@
 ;CListBox::CListBox__CListBox_BuildAt;0x408cc0;0x123;__thiscall;;CListBox*;CListBox*;int;int;uint;int;int;uint
 ;CListBox::CListBox::CListBox_Allocate;0x408df0;0xa3;__stdcall;;uint*
 ;_Globals::CreateObject;0x408ea0;0x67;__stdcall;;CLevelScript*
-;CScoreItem::Deserialize;0x408f50;0x34;__thiscall;;void;CScoreItem*;int*
-;CScoreItem::Serialize;0x408f90;0x34;__thiscall;;void;CScoreItem*;int*
-;CScoreItem_CompareByNetScore;0x408fd0;0x19;__cdecl;;int;int*;int*
+;CScoreItem::Deserialize;0x408f50;0x34;__thiscall;;void;IDSStreamable*;IDSStream*
+;CScoreItem::Serialize;0x408f90;0x34;__thiscall;;void;IDSStreamable*;IDSStream*
+;CLevelScore::CompareScores;0x408fd0;0x19;__cdecl;;int;const void*;const void*
 ;CGame_LevelResourceQsortCmp;0x408ff0;0x15;__cdecl;;int;CLevelScriptResource**;CLevelScriptResource**
 ;eh_ctor_ZeroDword;0x409010;0x9;__fastcall;;void;uint*
 ;CDSGZipStream::CloseStream;0x409030;0x14;__fastcall;;uchar;int
 ;CLevelScore::Deserialize;0x409050;0x22;__thiscall;;uchar;CLevelScore*;int*
-;CScoreItem::CScoreItem_MatchesKillsDeathsAndName;0x409080;0x31;__thiscall;;int;CScoreItem*;CScoreItem*;CScoreItem*
+;CScoreItem::Matches;0x409080;0x31;__thiscall;;bool;CScoreItem*;const CScoreItem*
 ;_Globals::CBulanci_ClearProfileKeyList;0x4090c0;0x3e;__fastcall;;uchar;int
 ;CPoem::CPoem::Deserialize;0x409100;0x8;__thiscall;;uchar;CPoem*;int*
 ;_Globals::CDsString_WriteHandleToStream;0x409110;0x5c;__thiscall;;uchar;void*;int
@@ -329,7 +329,7 @@
 ;CLevelScore::GetClassIdentifier;0x409310;0x6;__stdcall;;uchar*
 ;CLevelScore::CLevelScore_ScalarDeletingDtor_thunk_n0x4;0x409320;0x8;__thiscall;;uchar;CLevelScore*;uchar
 ;CLevelScore::CLevelScore_dtor;0x409330;0x6c;__thiscall;;void;CLevelScore*
-;CScoreItem::GetClassIdentifier;0x4093a0;0x6;__stdcall;;uchar*
+;CScoreItem::GetObjectClassTable;0x4093a0;0x6;__thiscall;;ClassRegEntry*;CScoreItem*
 ;CScoreItem::CScoreItem_ScalarDeletingDtor_thunk_n0x4;0x4093b0;0x8;__thiscall;;uchar;CScoreItem*;uchar
 ;CScoreItem::CScoreItem_dtor;0x4093c0;0x5f;__fastcall;;uchar;uint*
 ;CPoem::GetClassIdentifier;0x409420;0x6;__stdcall;;uchar*
@@ -345,7 +345,7 @@
 ;_Globals::CDSRegKeyQueryScope_dtor;0x4095b0;0x62;__fastcall;;uchar;int*
 ;CLevelScore::CLevelScore_InitializeDefaultScores;0x409620;0x70;__thiscall;;void;CLevelScore*
 ;CLevelScore::Serialize;0x409690;0x38;__thiscall;;void;CLevelScore*;int*
-;CBulanci::CScore_AllocStaticTextAt;0x4096d0;0xf5;__stdcall;;void;CScoreItem*;int*;int*;uint*;char;char
+;CScoreItem::AddScoreLabel;0x4096d0;0xf5;__thiscall;;void;CScoreItem*;CDSView*;const CScoreItem::ColumnBounds*;ViewRect*;const CDsString*;bool;bool
 ;CGame_PlayerRec_ctor;0x4097d0;0xa;__fastcall;;uchar;int
 ;CGame_PlayerRec_dtor;0x4097e0;0x10;__fastcall;;uchar;int
 ;CLevelScriptResource::CLevelScriptResource_dtor;0x4097f0;0x7a;__fastcall;;void;CLevelScriptResource*
@@ -363,7 +363,7 @@
 ;CPoem::CPoem_factory;0x409ab0;0x3c;__stdcall;;CPoem*
 ;CPoem::CPoem_ScalarDeletingDtor;0x409af0;0x1e;__thiscall;;CPoem*;CPoem*;uchar
 ;CLevelScore::CLevelScore_AddPlayerScore;0x409b10;0xa9;__thiscall;;CDSChain*;CLevelScore*;uint*;uchar*;uchar*
-;CBulanci::CScore_RenderHighScoreRow;0x409bc0;0x10c;__thiscall;;void;CBulanci*;CScoreItem*;int*;int*;char*;char
+;CScoreItem::RenderHighScoreRow;0x409bc0;0x10c;__thiscall;;void;CScoreItem*;CDSView*;const CScoreItem::ColumnBounds*;ViewRect*;int;bool
 ;CBulanci::SaveConfigToRegistry;0x409cd0;0x23d;__fastcall;;void;CBulanciConfigStore*
 ;CBulanci::Catch@00409f0d;0x409f0d;0x10;__stdcall;;uint
 ;_Globals::CBulanci_ClearLevelScriptList;0x409f20;0x3d;__fastcall;;uchar;int
@@ -393,8 +393,8 @@
 ;CGameTypeDlg::CGameTypeDlg_OnNotify;0x40ab00;0x82;__thiscall;;void;CGameTypeDlg*;short;int;uint
 ;CBulanci_StoreAndInvalidate;0x40ab90;0x25;__thiscall;;uchar;void*;uint;uint
 ;CBulanci::CLoadingLevel_SetProgress;0x40abc0;0x8;__thiscall;;uchar;CBulanci*;uint;uint
-;CScore_PlayerRankComparator;0x40abd0;0xf;__cdecl;;int;int;int
-;CScore::OnKeyPress;0x40abe0;0x32;__thiscall;;uint;CScore*;char;char
+;CScore::ComparePlayers;0x40abd0;0xf;__cdecl;;int;const void*;const void*
+;CScore::OnKeyDown;0x40abe0;0x32;__thiscall;;bool;CScore*;uchar;bool
 ;CPauseDlg::CPauseDlg_OnKeyDown;0x40ac20;0x2d;__thiscall;;uint;CPauseDlg*;char;char
 ;CPauseDlg_ShowSetup;0x40ac50;0x4a;__fastcall;;uchar;int
 ;CAdvertising::ArmDismissTimer;0x40aca0;0x14;__thiscall;;uchar;CAdvertising*;uint
@@ -586,7 +586,7 @@
 ;_Globals::CStartGame2_BuildLobbyChatPanel;0x4102d0;0x213;__cdecl;;void;CStartGame2*;uchar;int;int
 ;CStartGame2::CStartGame2_ctor;0x4104f0;0x92c;__thiscall;;CStartGame2*;CStartGame2*;uchar
 ;CBulanci::CGameCounterCtor;0x410e20;0x1f0;__fastcall;;uchar;uchar
-;CScore::CScore_ctor;0x411010;0xb3b;__thiscall;;uchar;CScore*;uchar
+;CScore::CScore;0x411010;0xb3b;__thiscall;;CScore*;CScore*;CGame*
 ;CExitDlg::CExitDlg_ctor;0x411b50;0x283;__fastcall;;CExitDlg*;CExitDlg*
 ;CExitDlg::CExitDlg_GetClassTable;0x411de0;0x6;__stdcall;;uchar*
 ;CPauseDlg::CPauseDlg_Build;0x411df0;0x2f6;__thiscall;;CPauseDlg*;CPauseDlg*;CGame*
@@ -714,7 +714,7 @@
 ;_Globals::CBulanek_NetSendTeamScoreOnCollect;0x416610;0x1a;__thiscall;;uchar;void*;uint
 ;CBulanek::CBulanek_GetActiveWeaponKind;0x416630;0xa;__fastcall;;uint;int
 ;_Globals::CBulanek_GetAmmoForKind;0x416640;0xf;__thiscall;;uchar;void*;uchar
-;CDeath::CDeath_UpdateLastManStandingState;0x416650;0x18;__thiscall;;void;CDeath*
+;CBulanek::HasReachedDeathLimit;0x416650;0x18;__thiscall;;bool;CBulanek*
 ;_Globals::CBulanek_GetSpawnQuipSlot;0x416670;0x20;__fastcall;;uint;int
 ;CBulanek::CBulanek_GetVictimQuipSlot;0x416690;0x20;__thiscall;;uint;CBulanek*
 ;CBulanek::CBulanek_GetAttackerQuipSlot;0x4166b0;0x20;__thiscall;;uint;CBulanek*
@@ -818,10 +818,10 @@
 ;_Globals::CGaming_RegisterObjectAtSlot;0x417fb0;0x45;__thiscall;;uchar;void*;int;uchar
 ;_Globals::TriggerLevelScriptSound;0x418000;0xb3;__thiscall;;uchar;void*;uchar;int
 ;CGaming::OnRemoteReload;0x4180c0;0x14;__thiscall;;void;CGaming*;uchar
-;CGaming::CGaming_OnKillCredit_UpdateScoreHud;0x4180e0;0x175;__thiscall;;void;CGaming*;CBulanek*
+;CGaming::UpdateScoreHud;0x4180e0;0x175;__thiscall;;void;CGaming*;CBulanek*
 ;CBitmap::CLevelScript_FireOnBitmapEvt_FromView;0x418260;0x30;__thiscall;;uchar;CBitmap*;int;ushort
-;CGameView::CLevelScript_FireOnSlotPlaced_FromView;0x418290;0x39;__thiscall;;uchar;CGameView*;uchar;uchar;uchar
-;CGameView::CGameView_FireOnSlotDisplaced;0x4182d0;0x2d;__thiscall;;uchar;CGameView*;uchar;uchar
+;CGaming::OnScriptHit;0x418290;0x39;__thiscall;;int;CGaming*;uchar;uchar;uchar
+;CGaming::OnScriptHitSuccess;0x4182d0;0x2d;__thiscall;;void;CGaming*;uchar;uchar
 ;_Globals::_Globals::SpatialQuery;0x418300;0xc1;__thiscall;;int*;void*;uint*;void*;tagRECT*;char;char
 ;CGaming::CExplosion_CollectEntitiesInBlastRect;0x4183d0;0xcc;__thiscall;;int;CGaming*;int*;int*;char
 ;CGaming::CGaming_InsertEntityByDepth;0x4184a0;0xf5;__thiscall;;uchar;CGaming*;void*
@@ -910,7 +910,7 @@
 ;CGaming::RefreshTraceArea;0x419fd0;0x4c;__thiscall;;void;CGaming*;TraceArea*
 ;CGaming::CGaming_OnPlayerCollectItem;0x41a020;0x8a;__thiscall;;void;CGaming*;void*;void*;uint
 ;CGame::CGame_DestroyObjectAtSlot;0x41a0c0;0x28;__thiscall;;uchar;CGame*;uchar
-;_Globals::CGaming_TryGetPlayerCoords;0x41a0f0;0x4b;__thiscall;;uint;void*;uchar;uint*
+;CGaming::PrepareLocalHit;0x41a0f0;0x4b;__thiscall;;bool;CGaming*;uchar;IDSImage::Point*
 ;CGaming::CGaming_RespawnPlayerAtSafeLocation;0x41a140;0x126;__thiscall;;uchar;CGaming*;CBulanek*
 ;CGaming::CGaming_ReleaseAndClearSlotRef;0x41a270;0x24;__thiscall;;uchar;CGaming*;int*
 ;CGaming::CGaming_CleanupInactiveBullets;0x41a2a0;0x4c;__fastcall;;uchar;CGaming*
@@ -1034,7 +1034,7 @@
 ;CWeapon::CWeapon_ScalarDeletingDtor;0x41dae0;0x1e;__thiscall;;CWeapon*;CWeapon*;uchar
 ;CBulanek::TeleportTo;0x41db00;0xb9;__thiscall;;bool;CBulanek*;int;int;bool
 ;CWeapon::CWeapon_ctor;0x41dbc0;0x1ad;__thiscall;;void;CWeapon*;CBulanek*;uchar
-;CShot::CShot_ResolveHit;0x41dd70;0xec;__thiscall;;uchar;CShot*;int;void*
+;CShot::ResolveHit;0x41dd70;0xec;__thiscall;;void;CShot*;CGameView*;CGaming*
 ;CShot::TraceCollision;0x41de60;0x100;__thiscall;;uint;CShot*;int*;int*;uchar*
 ;CShot::CShot_Update;0x41df60;0x105;__thiscall;;uchar;CShot*;int*
 ;_Globals::_Globals::ExplodeMine;0x41e070;0xc5;__fastcall;;uchar*;int*
@@ -1066,7 +1066,7 @@
 ;CLevelScript::CLevelScriptOpExt_SpawnOpponentEx;0x41f6a0;0x8e;__cdecl;;uint;CLevelScript*
 ;CLevelScript::CLevelScriptOpExt_InsertOpponent;0x41f730;0x40;__cdecl;;uint;CLevelScriptCtx*
 ;_Globals::CGaming_RespawnPlayer;0x41f770;0x182;__thiscall;;uchar;void*;char;uchar;int*
-;CBulanek::CBulanek_OnDeath;0x41f900;0x28e;__thiscall;;uchar;CBulanek*;uchar;uchar
+;CBulanek::OnDeath;0x41f900;0x28e;__thiscall;;void;CBulanek*;uchar;uchar
 ;CBulanek::CBulanek_Update;0x41fb90;0x110;__thiscall;;void;CBulanek*;int*
 ;CBulanek::UpdateFacingAxisAfterTeleport;0x41fca0;0x31;__thiscall;;void;CBulanek*
 ;CWeapon::CWeapon_FirePistol;0x41fce0;0x104;__thiscall;;void;CWeapon*
@@ -1408,13 +1408,13 @@
 ;CBulanci::CBulanci_ReleasePrimarySurface;0x429b90;0x20;__fastcall;;uchar;int
 ;CBulanci::CDSApp_OnDestroy;0x429bb0;0x1b;__fastcall;;uchar;uchar
 ;CDSApp::CDSApp_RestoreLostSurfaces;0x429bd0;0x26;__thiscall;;bool;CDSApp*
-;_Globals::CDSApp_WndProc;0x429c00;0xb6;__stdcall;;LRESULT;HWND;UINT;WPARAM;LPARAM
+;CDSApp::WindowProc;0x429c00;0xb6;__stdcall;;LRESULT;HWND;UINT;WPARAM;LPARAM
 ;_Globals::Catch@00429c8d;0x429c8d;0x10;__stdcall;;uint
 ;_Globals::CDSApp_KeybQueue;0x429cc0;0x39;__thiscall;;uchar;void*;ushort;uchar;uchar
 ;CBulanci::CDSApp_OnActivateApp;0x429d00;0x56;__thiscall;;void;CBulanci*;char
 ;CBulanci::CDSApp_Run;0x429d60;0x26;__fastcall;;ushort;void*
 ;CGaming::CGaming_ClearSchedulerSlotFlags;0x429d90;0x1d;__fastcall;;uchar;int
-;CDSApp::CDSApp_DispatchInputEvent;0x429db0;0x1bd;__thiscall;;uchar;CDSApp*;CDSEventRecord*
+;CDSApp::HandleEvent;0x429db0;0x1bd;__thiscall;;void;IDSEventHandler*;CDSEventRecord*
 ;CGaming::CGaming_SyncKeyLatchAfterModal;0x429f70;0x8b;__thiscall;;uchar;CGaming*;uint*
 ;CBulanci::CDSView_OnKeyDown;0x42a000;0x3c;__thiscall;;uint;CBulanci*;char;char
 ;_Globals::TArray16_ZeroRange;0x42a040;0x2a;__cdecl;;uchar;uint*;int
@@ -1423,11 +1423,11 @@
 ;CBulanci::CBulanci_RebuildBackBufferSurface;0x42a1c0;0x48;__fastcall;;uchar;uchar
 ;CBulanci::CDSApp_OnCreate;0x42a210;0x114;__thiscall;;void;CBulanci*
 ;CBulanci::CBulanci_ResizeClientAndDisplayMode;0x42a330;0x1c5;__thiscall;;uchar;CBulanci*;int*;int;int;int*
-;CBulanci::CDSApp_SetWindowed;0x42a500;0x4e;__thiscall;;uchar;CBulanci*;uchar
+;CDSApp::SetWindowed;0x42a500;0x4e;__thiscall;;void;CDSApp*;bool
 ;CBulanci::CBulanci_HandleDirtyRectBitBltHresult;0x42a550;0x3d;__thiscall;;uint;CBulanci*;int
 ;_Globals::CDSApp_TryBindBackBufferSurface;0x42a590;0x29;__fastcall;;uchar
-;CBulanci::CDSApp_MouseQueue;0x42a5c0;0x9d;__thiscall;;uchar;CBulanci*;ushort;ushort;uint
-;CBulanci::CDSApp_WndProcDispatch;0x42a660;0x23e;__thiscall;;uint;CBulanci*;uint;ushort;uint
+;CDSApp::QueueMouseEvent;0x42a5c0;0x9d;__thiscall;;void;CDSApp*;ushort;ushort;LPARAM
+;CDSApp::WndProcDispatch;0x42a660;0x23e;__thiscall;;int;CDSApp*;UINT;WPARAM;LPARAM
 ;_Globals::CDSApp_DirtyRectList_SetSize;0x42a910;0x61;__thiscall;;uchar;void*;int
 ;_Globals::CDSApp_DirtyRectList_EnsureCapacity;0x42a980;0x3b;__thiscall;;uchar;void*;uint
 ;_Globals::Catch_0042ab28_WriteExceptionLog;0x42a9c0;0x61;__thiscall;;void;void*;void*;int*;wchar_t*
@@ -1445,7 +1445,7 @@
 ;CDSBackBuffer::CDSBackBuffer_OnEvent;0x42ad30;0x8;__thiscall;;uchar;CDSBackBuffer*;uchar
 ;CDSBackBuffer::CDSBackBuffer_dtor;0x42ad40;0x6b;__fastcall;;void;CDSBackBuffer*
 ;CDSBackBuffer::CDSBackBuffer_DtorScalar;0x42adb0;0x1e;__thiscall;;CDSBackBuffer*;CDSBackBuffer*;uchar
-;_Globals::CDSApp_SetPendingChildView;0x42add0;0x64;__thiscall;;uchar;void*;int
+;CDSApp::SetMouseIndex;0x42add0;0x64;__thiscall;;void;CDSApp*;uint
 ;_Globals::CDSApp_DirtyRectList_Clear;0x42ae40;0xf;__fastcall;;uchar;void*
 ;_Globals::CDSApp_DirtyRectList_UpsertRect;0x42ae50;0xaa;__thiscall;;int;void*;int*;uchar*;int
 ;CDSImageMouse_CreateObject;0x42af00;0x58;__stdcall;;CDSImageMouse*
@@ -1474,9 +1474,9 @@
 ;CDSImageMouse::CDSImageMouse_Erase;0x42ba90;0x42;__fastcall;;void;CDSImageMouse*
 ;CDSApp_FlushDirtyRects;0x42bae0;0xf9;__fastcall;;uchar;uchar
 ;_Globals::CDSApp_FlushDirtyRectsIfFlagged;0x42bbe0;0x15;__fastcall;;uchar;uchar
-;_Globals::CDSApp_RenderFrame;0x42bc00;0x163;__fastcall;;uchar;uchar
+;CDSApp::RenderFrame;0x42bc00;0x163;__thiscall;;void;CDSApp*
 ;CBulanci::CDSView_Invalidate;0x42bd70;0x2a;__thiscall;;uchar;CBulanci*;int*;char
-;_Globals::CDSApp_FrameBody;0x42bda0;0xb1;__fastcall;;uchar;uchar
+;CDSApp::FrameBody;0x42bda0;0xb1;__thiscall;;void;CDSApp*
 ;_Globals::CDSApp_PumpTick;0x42be60;0x26;__fastcall;;uchar;uchar
 ;CBulanci::CBulanci_PollEventsAndRunFrame;0x42be90;0x1b;__fastcall;;uchar;uchar
 ;CDSChained::CDSChained_ResetChainCounters;0x42beb0;0x1e;__fastcall;;uchar;int
@@ -1504,7 +1504,7 @@
 ;CDSView::CDSView_SetRect;0x42c480;0xbf;__thiscall;;void;CDSView*;int*
 ;CBulanci::CDSView_AdjustAnchoredEdge;0x42c540;0x3b;__thiscall;;uchar;CBulanci*;int*;int;int
 ;CDSView::CDSView_ComputeAnchoredRect;0x42c580;0xd8;__thiscall;;void;CDSView*;int*;int*
-;CWindow::CWindow_FindNextFocusable;0x42c660;0x60;__thiscall;;uint;CWindow*;char
+;CDSView::FindNextFocusable;0x42c660;0x60;__thiscall;;CDSView*;CDSView*;bool
 ;_Globals::CMenu_ClearAllChildren;0x42c6c0;0x37;__fastcall;;uchar;uchar
 ;_Globals::CDSApp_RefreshInputChainHitTest;0x42c700;0x68;__stdcall;;uchar
 ;CDSView::CDSApp_BroadcastSyntheticEventToChildren;0x42c770;0x5d;__thiscall;;uchar;CDSView*;ushort;uint;uint
@@ -1613,8 +1613,8 @@
 ;CDSUpdatedItem::Scheduler_RegisterEventSlot;0x42f210;0x75;__thiscall;;void;CDSUpdatedItem*;uint;uint;uint
 ;CDSUpdatedItem::Scheduler_SetEventLastFireMs;0x42f290;0x31;__thiscall;;void;CDSUpdatedItem*;uint;int
 ;CDSUpdatedItem::Scheduler_SetEventDelayMs;0x42f2d0;0x26;__thiscall;;void;CDSUpdatedItem*;uint;uint
-;CDSUpdatedItem::Scheduler_ArmSlot;0x42f300;0x2a;__thiscall;;uchar;CDSUpdatedItem*;uint
-;CDSUpdatedItem::Scheduler_AckSlot;0x42f330;0x58;__thiscall;;uchar;CDSUpdatedItem*;uint;int
+;IDSUpdated::SuspendSlot;0x42f300;0x2a;__thiscall;;void;IDSUpdated*;uint
+;IDSUpdated::ResumeSlot;0x42f330;0x58;__thiscall;;void;IDSUpdated*;uint;int
 ;_Globals::CDSView__PostMessage;0x42f390;0x4d;__thiscall;;uint;void*;ushort;ushort;uint;uint
 ;CBulanci::CDSEventHandler_EnqueueEvent;0x42f3e0;0x24;__thiscall;;uint;CBulanci*;uint*
 ;_Globals::CDSApp_PollEventQueue;0x42f410;0x4a;__stdcall;;uint

@@ -27,8 +27,8 @@ void CScoreItem::AddScoreLabel(CDSView* parent, const ColumnBounds& column, View
     int options = CDSFont::TextStyle::Middle;
     if (centered)
         options |= CDSFont::TextStyle::Center;
-    rect.topLeft.x = BoardLeft + column.left;
-    rect.bottomRight.x = BoardLeft + column.right;
+    rect.topLeft.x = column.LabelLeft();
+    rect.bottomRight.x = column.LabelRight();
     CStaticText* label = new CStaticText(rect, text, 1, options, GameResource::DefaultFont);
     if (highlighted)
         label->UseGlyphColors();

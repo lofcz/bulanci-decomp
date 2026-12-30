@@ -239,7 +239,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
     if (playerSlot > GameSlot::PlayerCount)
         ammo[CWeapon::Shotgun] = game->GetMaxAmmoForKind(CWeapon::Shotgun);
-    score = 0;
+    kills = 0;
     deathCount = 0;
     color = IsBotSlot(playerSlot)
                 ? static_cast<uchar>(DSRandom::Below(CGame::PlayerColorCount))
@@ -255,7 +255,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
         track->CloseStream();
         player.AddTrackSource(track);
         track.Clear();
-        scoreBySlot[i] = 0;
+        killsByVictim[i] = 0;
     }
 
     gaming = arena;

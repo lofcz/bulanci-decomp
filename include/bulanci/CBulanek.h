@@ -116,8 +116,8 @@ private:
     uchar reloadProgress;
     uchar color;
     uchar quipIndex;
-    int score;
-    uint scoreBySlot[GameSlot::PlayerCount];
+    int kills;
+    uint killsByVictim[GameSlot::PlayerCount];
     int deathCount;
     int opacity;
     uchar pendingAttackerSlot;

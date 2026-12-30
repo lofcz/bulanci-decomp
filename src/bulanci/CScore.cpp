@@ -44,7 +44,7 @@ static int scoreTop[GameSlot::PlayerCount] = { 240, 270, 300, 330 };
 static CScoreItem::ColumnBounds scoreColumns[CScoreItem::ColumnCount] = {
     {3, 49}, {57, 150}, {158, 217}, {222, 281}, {286, 345}
 };
-static int scoreCaptions[CScoreItem::ColumnCount] = {
+static GameText::Id scoreCaptions[CScoreItem::ColumnCount] = {
     GameText::Rank, GameText::Name, GameText::Kills, GameText::Deaths, GameText::Difference
 };
 
@@ -130,9 +130,9 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             GameResource::DefaultFont);
         deaths->UseGlyphColors();
         AddChild(deaths);
-        const uint score = game->GetPlayerKills(slot);
-        const wchar_t* scoreText = gameTexts[GameText::KillsFormat];
-        label.Format(scoreText, score);
+        const uint killCount = game->GetPlayerKills(slot);
+        const wchar_t* killText = gameTexts[GameText::KillsFormat];
+        label.Format(killText, killCount);
         CStaticText* kills = new CStaticText(
             StandLabelBounds(i, standWidth, KillsTop, TotalLabelHeight), label, 1, CenterText,
             GameResource::DefaultFont);
@@ -172,8 +172,8 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         rect.topLeft.y = BoardTop + 1;
         rect.bottomRight.y = rect.topLeft.y + HeaderHeight;
         for (int col = 0; col < CScoreItem::ColumnCount; ++col) {
-            rect.topLeft.x = scoreColumns[col].left + CScoreItem::BoardLeft;
-            rect.bottomRight.x = scoreColumns[col].right + CScoreItem::BoardLeft;
+            rect.topLeft.x = scoreColumns[col].LabelLeft();
+            rect.bottomRight.x = scoreColumns[col].LabelRight();
             CStaticText* text = new CStaticText(
                 rect, gameTexts[scoreCaptions[col]], 1, CenterText, GameResource::DefaultFont);
             text->UseGlyphColors();

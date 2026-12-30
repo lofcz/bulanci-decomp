@@ -22720,11 +22720,11 @@
           "address": "3431"
         },
         {
-          "name": "?TryGetPlayerCoords@CGaming@@QAE_NEPAUPoint@IDSImage@@@Z",
+          "name": "?PrepareLocalHit@CGaming@@QAE_NEPAUPoint@IDSImage@@@Z",
           "size": "75",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall CGaming::TryGetPlayerCoords(unsigned char, struct IDSImage::Point *)",
+            "demangled_name": "public: bool __thiscall CGaming::PrepareLocalHit(unsigned char, struct IDSImage::Point *)",
             "virtual_address": "4301040"
           },
           "address": "3587"

@@ -72,6 +72,15 @@ uint CDSApp::GetCursor(const IDSImage::Point*) {
     return NoCursor;
 }
 
+__forceinline CDSView* CDSApp::FindMouseButtonTarget(const CDSEventRecord* event, CDSEventRecord::Category category) {
+    if (event->category & category) {
+        for (CDSView* target = mouseOverView; target; target = target->GetParent())
+            if (target->AcceptsEvent(category))
+                return target;
+    }
+    return NULL;
+}
+
 void CDSApp::HandleEvent(CDSEventRecord* event) {
     if (event->category & CDSEventRecord::MouseEvents) {
         mousePosition = event->mouse;
@@ -85,30 +94,12 @@ void CDSApp::HandleEvent(CDSEventRecord* event) {
         }
         if (!mouseOverView)
             return;
-        if (event->category & CDSEventRecord::MouseDown) {
-            for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->AcceptsEvent(CDSEventRecord::MouseDown)) {
-                    target->OnMouseDown(&event->mouse, event->buttons);
-                    break;
-                }
-            }
-        }
-        if (event->category & CDSEventRecord::MouseUp) {
-            for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->AcceptsEvent(CDSEventRecord::MouseUp)) {
-                    target->OnMouseUp(&event->mouse, event->buttons);
-                    break;
-                }
-            }
-        }
-        if (event->category & CDSEventRecord::DoubleClick) {
-            for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->AcceptsEvent(CDSEventRecord::DoubleClick)) {
-                    target->OnDoubleClick(&event->mouse, event->buttons);
-                    break;
-                }
-            }
-        }
+        if (CDSView* target = FindMouseButtonTarget(event, CDSEventRecord::MouseDown))
+            target->OnMouseDown(&event->mouse, event->buttons);
+        if (CDSView* target = FindMouseButtonTarget(event, CDSEventRecord::MouseUp))
+            target->OnMouseUp(&event->mouse, event->buttons);
+        if (CDSView* target = FindMouseButtonTarget(event, CDSEventRecord::DoubleClick))
+            target->OnDoubleClick(&event->mouse, event->buttons);
     } else if ((event->category & CDSEventRecord::KeyboardEvents) && modalView &&
                modalView->AcceptsEvent(event->category)) {
         switch (event->category) {
@@ -369,10 +360,10 @@ bool CDSApp::TryLockBackBuffer() {
 void CDSApp::SetMouseIndex(uint index) {
     if (index == mouseIndex)
         return;
-    pendingMouse.Clear();
+    selectedCursor.Clear();
     if (index != NoCursor) {
-        pendingMouse.Reset(registeredResources.Get<CDSMouse>(index));
-        pendingMouse->AddRef();
+        selectedCursor.Reset(registeredResources.Get<CDSMouse>(index));
+        selectedCursor->AddRef();
     }
     mouseIndex = index;
 }
@@ -425,27 +416,27 @@ void CDSApp::RenderFrame() {
     canPresent = false;
     if (TryLockBackBuffer()) {
         canPresent = true;
-        if (currentMouse)
-            currentMouse->Erase();
+        if (activeCursor)
+            activeCursor->Erase();
         int count = pendingRedraws.count;
         for (int i = 0; i < count; ++i) {
             renderClip = pendingRedraws[i];
             if (!renderClip.IsEmpty())
                 Render();
         }
-        if (currentMouse != pendingMouse) {
-            if (currentMouse) {
-                currentMouse->Deactivate();
-                currentMouse.Clear();
+        if (activeCursor != selectedCursor) {
+            if (activeCursor) {
+                activeCursor->Deactivate();
+                activeCursor.Clear();
             }
-            currentMouse = pendingMouse.Get();
-            if (currentMouse) {
-                currentMouse->AddRef();
-                currentMouse->Activate();
+            activeCursor = selectedCursor.Get();
+            if (activeCursor) {
+                activeCursor->AddRef();
+                activeCursor->Activate();
             }
         }
-        if (currentMouse)
-            currentMouse->Draw();
+        if (activeCursor)
+            activeCursor->Draw();
         backBuffer.UnlockSurface();
     }
     renderClip = bounds;
@@ -764,8 +755,8 @@ void CDSApp::SetWindowed(bool enabled) {
         windowed = enabled;
         InitDirectDraw();
         if (format != CDSRasterBlit::InvalidFormat) {
-            IDSImage::Point size(Width(), Height());
-            ResizeClientAndDisplayMode(size.x, size.y, format, true, true);
+            CDSRect::Size size = bounds.GetSize();
+            ResizeClientAndDisplayMode(size.width, size.height, format, true, true);
         }
     }
 }
@@ -787,18 +778,22 @@ void CDSApp::QueueMouseEvent(CDSEventRecord::Category category, ushort buttons, 
     PostEvent(&event);
 }
 
+static inline ushort MouseEventButtons(WPARAM state, ushort changedButton) {
+    return (state & (MK_SHIFT | MK_CONTROL)) | changedButton;
+}
+
 BOOL CDSApp::WndProcDispatch(UINT message, WPARAM wParam, LPARAM lParam) {
-    const WORD modifiers = MK_SHIFT | MK_CONTROL;
+    enum { MessageHandled = FALSE, UseDefaultWindowProc = TRUE };
     switch (message) {
     case WM_CLOSE:
         if (modalView)
             modalView->PostEvent(CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
-        return FALSE;
+        return MessageHandled;
     case WM_DESTROY:
         OnDestroy();
         mainWindow = NULL;
         PostQuitMessage(0);
-        return FALSE;
+        return MessageHandled;
     case WM_ACTIVATEAPP:
         OnActivateApp(LOWORD(wParam) != FALSE);
         break;
@@ -831,23 +826,23 @@ BOOL CDSApp::WndProcDispatch(UINT message, WPARAM wParam, LPARAM lParam) {
         QueueMouseEvent(CDSEventRecord::MouseMove, 0, lParam);
         break;
     case WM_RBUTTONDOWN:
-        QueueMouseEvent(CDSEventRecord::MouseDown, (wParam & modifiers) | MK_RBUTTON, lParam);
-        return FALSE;
+        QueueMouseEvent(CDSEventRecord::MouseDown, MouseEventButtons(wParam, MK_RBUTTON), lParam);
+        return MessageHandled;
     case WM_LBUTTONDOWN:
-        QueueMouseEvent(CDSEventRecord::MouseDown, (wParam & modifiers) | MK_LBUTTON, lParam);
-        return FALSE;
+        QueueMouseEvent(CDSEventRecord::MouseDown, MouseEventButtons(wParam, MK_LBUTTON), lParam);
+        return MessageHandled;
     case WM_RBUTTONUP:
-        QueueMouseEvent(CDSEventRecord::MouseUp, (wParam & modifiers) | MK_RBUTTON, lParam);
-        return FALSE;
+        QueueMouseEvent(CDSEventRecord::MouseUp, MouseEventButtons(wParam, MK_RBUTTON), lParam);
+        return MessageHandled;
     case WM_LBUTTONUP:
-        QueueMouseEvent(CDSEventRecord::MouseUp, (wParam & modifiers) | MK_LBUTTON, lParam);
-        return FALSE;
+        QueueMouseEvent(CDSEventRecord::MouseUp, MouseEventButtons(wParam, MK_LBUTTON), lParam);
+        return MessageHandled;
     case WM_LBUTTONDBLCLK:
-        QueueMouseEvent(CDSEventRecord::DoubleClick, (wParam & modifiers) | MK_LBUTTON, lParam);
-        return FALSE;
+        QueueMouseEvent(CDSEventRecord::DoubleClick, MouseEventButtons(wParam, MK_LBUTTON), lParam);
+        return MessageHandled;
     case WM_RBUTTONDBLCLK:
-        QueueMouseEvent(CDSEventRecord::DoubleClick, (wParam & modifiers) | MK_RBUTTON, lParam);
-        return FALSE;
+        QueueMouseEvent(CDSEventRecord::DoubleClick, MouseEventButtons(wParam, MK_RBUTTON), lParam);
+        return MessageHandled;
     }
-    return TRUE;
+    return UseDefaultWindowProc;
 }

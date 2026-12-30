@@ -28,13 +28,13 @@ bool CExplosion::DamageAtPoint(const CDSRect& probe, CGameView* entities[], int 
         entity->GetWorldCollisionRect(&hitbox);
         if (!CDSRect(probe).Intersect(hitbox).IsEmpty()) {
             CGaming* arena = gaming;
-            CDSImage::Point coords;
-            if (arena->TryGetPlayerCoords(slot, &coords)) {
+            CDSImage::Point position;
+            if (arena->PrepareLocalHit(slot, &position)) {
                 if (closeRange)
                     hitFlags |= CDeath::Blast;
                 int hits = 0;
                 while (entities[count]) {
-                    arena->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(hitFlags), &coords, true);
+                    arena->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(hitFlags), &position, true);
                     entities[count] = arena->FindEntity(slot);
                     if (++hits == MaxHitsPerProbe)
                         return true;

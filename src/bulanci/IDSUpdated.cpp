@@ -151,15 +151,18 @@ void IDSUpdated::SetEventDelayMs(uint index, uint delayMs) {
 }
 
 void IDSUpdated::SuspendSlot(uint index) {
-    if (IsSlotLive(index))
-        GetEventSlot(index)->Suspend();
+    if (!IsSlotLive(index))
+        return;
+    EventSlot* slot = GetEventSlot(index);
+    slot->flags |= EventSlot::Suspended;
+    ++slot->suspendDepth;
 }
 
 void IDSUpdated::ResumeSlot(uint index, int pausedAtMs) {
     if (!IsSlotLive(index))
         return;
     EventSlot* slot = GetEventSlot(index);
-    if (!(slot->flags & EventSlot::Suspended) || --slot->suspendDepth != 0)
+    if (!slot->IsSuspended() || --slot->suspendDepth != 0)
         return;
 
     slot->flags &= ~EventSlot::Suspended;

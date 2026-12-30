@@ -828,9 +828,9 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     case GameEvent::Kill: {
         uchar victim = static_cast<uchar>(first);
         if (gaming->IsPlayerSlotOccupied(victim)) {
-            ++score;
+            ++kills;
             if (GameSlot::IsPlayer(victim))
-                ++scoreBySlot[victim];
+                ++killsByVictim[victim];
             gaming->UpdateScoreHud(this);
         }
         return;

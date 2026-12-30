@@ -131,9 +131,9 @@ public:
     void TickPlayerCollisions(CBulanek* actor);
     void SendScriptEvent(uchar slot, ushort message, uint first, uint second);
     bool IsPlayerSlotOccupied(uchar slot);
-    void ResolvePlayerHit(uchar slot, uchar owner, uchar hitFlags, CDSImage::Point* coords, bool notify);
+    void ResolvePlayerHit(uchar victim, uchar attacker, uchar hitFlags, CDSImage::Point* position, bool localHit);
     CWeapon::Kind GetWeaponKindAtSlot(uchar slot);
-    bool TryGetPlayerCoords(uchar slot, CDSImage::Point* coords);
+    bool PrepareLocalHit(uchar victim, CDSImage::Point* position);
     void OnRemoteReload(uchar slot);
     void OnRemotePickup(uchar slot, uchar kind, uchar itemSlot);
     void OnRemoteShotgunPickup(uchar slot);

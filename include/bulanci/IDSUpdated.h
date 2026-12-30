@@ -34,11 +34,8 @@ public:
         uint userData;
 
         bool IsSuspended() const { return (flags & Suspended) == Suspended; }
-
-        void Suspend() {
-            flags |= Suspended;
-            ++suspendDepth;
-        }
+        void Suspend() { owner->SuspendSlot(index); }
+        void Resume(int pausedAtMs) { owner->ResumeSlot(index, pausedAtMs); }
     };
 
 private:

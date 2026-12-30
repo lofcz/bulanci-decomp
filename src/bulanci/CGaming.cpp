@@ -274,7 +274,7 @@ void CGaming::CheckTraceAreaForSlot(uint slot, TraceArea* zone) {
 }
 
 void CGaming::RefreshTraceArea(TraceArea* zone) {
-    if (next) {
+    if (IsLinked()) {
         for (uint slot = game->PlayerCount(); slot;)
             CheckTraceAreaForSlot(--slot, zone);
         for (uint slot = GameSlot::Count; slot > GameSlot::Bot;)
@@ -333,19 +333,19 @@ bool CGaming::IsPlayerSlotOccupied(uchar slot) {
     return false;
 }
 
-void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar hitFlags, CDSImage::Point* coords,
-                               bool notify) {
-    if (notify && IsPlayerSlotOccupied(slot))
-        game->SendPlayerHit(slot, owner, hitFlags, coords);
+void CGaming::ResolvePlayerHit(uchar victim, uchar attacker, uchar hitFlags, CDSImage::Point* position,
+                               bool localHit) {
+    if (localHit && IsPlayerSlotOccupied(victim))
+        game->SendPlayerHit(victim, attacker, hitFlags, position);
     int credit = 1;
-    if (slot != GameSlot::None) {
-        if (IsPlayerSlotOccupied(slot) && !notify)
-            EntityAt(slot)->SetPosition(coords->x, coords->y);
+    if (victim != GameSlot::None) {
+        if (IsPlayerSlotOccupied(victim) && !localHit)
+            EntityAt(victim)->SetPosition(position->x, position->y);
         SendScriptEvent(
-            slot, GameEvent::Hit, GameEvent::HitData(owner, hitFlags), GameEvent::HitCreditData(credit));
+            victim, GameEvent::Hit, GameEvent::HitData(attacker, hitFlags), GameEvent::HitCreditData(credit));
     }
-    if (owner != GameSlot::None && credit)
-        SendScriptEvent(owner, GameEvent::Kill, slot, 0);
+    if (attacker != GameSlot::None && credit)
+        SendScriptEvent(attacker, GameEvent::Kill, victim, 0);
 }
 
 CWeapon::Kind CGaming::GetWeaponKindAtSlot(uchar slot) {
@@ -354,13 +354,13 @@ CWeapon::Kind CGaming::GetWeaponKindAtSlot(uchar slot) {
     return CWeapon::Pistol;
 }
 
-bool CGaming::TryGetPlayerCoords(uchar slot, CDSImage::Point* coords) {
-    if (IsPlayerSlotOccupied(slot)) {
-        if (!PlayerAt(slot)->IsLocalPlayer())
+bool CGaming::PrepareLocalHit(uchar victim, CDSImage::Point* position) {
+    if (IsPlayerSlotOccupied(victim)) {
+        if (!PlayerAt(victim)->IsLocalPlayer())
             return false;
-        const RECT& rect = EntityAt(slot)->bounds;
-        coords->x = rect.left;
-        coords->y = rect.top;
+        const RECT& rect = EntityAt(victim)->bounds;
+        position->x = rect.left;
+        position->y = rect.top;
     }
     return true;
 }
@@ -590,7 +590,7 @@ void CGaming::ShowRandomBonus() {
 }
 
 void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
-    if (next) {
+    if (IsLinked()) {
         CDSRect area(0, 0, 0, 0);
         actor->GetWorldCollisionRect(&area);
         bool invisible = actor->invisible;
@@ -685,11 +685,9 @@ void CGaming::RunPauseDialog() {
         case PauseEntry::Video:
             entry->VideoPlayer()->SuspendClock();
             break;
-        case PauseEntry::Timer: {
-            IDSUpdated::EventSlot* slot = entry->TimerSlot();
-            slot->owner->SuspendSlot(slot->index);
+        case PauseEntry::Timer:
+            entry->TimerSlot()->Suspend();
             break;
-        }
         case PauseEntry::Audio: {
             CDSAudioPlayer* player = entry->AudioPlayer();
             player->AddRef();
@@ -714,11 +712,9 @@ void CGaming::RunPauseDialog() {
         case PauseEntry::Video:
             entry->VideoPlayer()->ResumeClock();
             break;
-        case PauseEntry::Timer: {
-            IDSUpdated::EventSlot* slot = entry->TimerSlot();
-            slot->owner->ResumeSlot(slot->index, pausedAt);
+        case PauseEntry::Timer:
+            entry->TimerSlot()->Resume(pausedAt);
             break;
-        }
         case PauseEntry::Audio: {
             CDSAudioPlayer* player = entry->AudioPlayer();
             player->ResumePlayback();
@@ -821,8 +817,8 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
 
 void CGaming::UpdateScoreHud(CBulanek* actor) {
     uchar slot = actor->GetSlot();
-    int score = actor->score;
-    game->CopyScoreBlockToSlot(slot, score, actor->scoreBySlot);
+    int kills = actor->kills;
+    game->CopyScoreBlockToSlot(slot, kills, actor->killsByVictim);
     uint limit;
     CBulanciConfigStore::GameType mode = game->GetModeAndScoreLimit(limit);
     if (mode != CBulanciConfigStore::DeathLimit && scorePanel)
@@ -831,19 +827,19 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
         return;
 
     CBulanek* leader = 0;
-    int best = 0;
+    int mostKills = 0;
     for (uchar i = game->PlayerCount(); i;) {
         --i;
-        if (PlayerAt(i)->score > best) {
+        if (PlayerAt(i)->kills > mostKills) {
             leader = PlayerAt(i);
-            best = leader->score;
+            mostKills = leader->kills;
         }
     }
     if (leader == actor && scorePanel) {
         CDsString text;
-        text.Format(L"\x01 %s \n\x01 %d ", game->GetPlayerName(slot).Buffer(), best);
+        text.Format(L"\x01 %s \n\x01 %d ", game->GetPlayerName(slot).Buffer(), mostKills);
         scorePanel->SetRoundTimerText(text);
-        if (game->IsHost() && static_cast<uint>(best) == limit)
+        if (game->IsHost() && static_cast<uint>(mostKills) == limit)
             PostEvent(CDSEventRecord::Command, GameEvent::RoundComplete, 1, 0);
     }
 }

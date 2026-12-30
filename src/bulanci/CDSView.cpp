@@ -134,7 +134,7 @@ CDSView* CDSView::FindNextFocusable(bool forward) {
     }
     CDSView* start = current;
     do {
-        current = static_cast<CDSView*>(forward ? current->next : current->previous);
+        current = static_cast<CDSView*>(forward ? current->NextLink() : current->PreviousLink());
         if (current->CanReceiveFocus())
             break;
     } while (start != current);

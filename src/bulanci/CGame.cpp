@@ -343,7 +343,7 @@ CBulanciConfigStore::GameType CGame::GetModeAndScoreLimit(uint& limit) const {
 }
 
 void CGame::SetPlayerDeathCount(uchar slot, int deaths) {
-    if (slot < GameSlot::PlayerCount) {
+    if (GameSlot::IsPlayer(slot)) {
         players[slot].deathCount = deaths;
         if (round.gameType == CBulanciConfigStore::DeathLimit && DeathLimit() == deaths)
             players[slot].eliminationOrder = nextEliminationOrder++;
@@ -567,7 +567,7 @@ int CGame::GetPlayerScoreForMode(uchar slot) const {
 
 int CGame::GetPlayerScoreForRanking(uchar slot) const {
     int score = GetPlayerScoreForMode(slot);
-    if (round.gameType == CBulanciConfigStore::DeathLimit && !score)
+    if (round.gameType == CBulanciConfigStore::DeathLimit && score == 0)
         score = players[slot].eliminationOrder - Player::NotEliminated;
     return score;
 }
@@ -865,7 +865,7 @@ void CGame::SendPlayerHit(uchar victim, uchar attacker, uchar flags, const CDSIm
 }
 
 bool CGame::HasReachedDeathLimit(uchar slot) const {
-    if (round.gameType == CBulanciConfigStore::DeathLimit && slot < GameSlot::PlayerCount)
+    if (round.gameType == CBulanciConfigStore::DeathLimit && GameSlot::IsPlayer(slot))
         return players[slot].deathCount == DeathLimit();
     return false;
 }
@@ -1645,9 +1645,9 @@ CScoreItem* CGame::RecordLevelScore() {
         scores->levelGuid = entry->guid;
         config.levelScores.Append(scores);
     }
-    int deaths = players[0].deathCount;
-    int kills = players[0].kills;
-    return scores->AddPlayerScore(GetPlayerName(0), kills, deaths);
+    int deaths = players[GameSlot::FirstPlayer].deathCount;
+    int kills = players[GameSlot::FirstPlayer].kills;
+    return scores->AddPlayerScore(GetPlayerName(GameSlot::FirstPlayer), kills, deaths);
 }
 
 CLevelScore* CGame::FindLevelScore() {
@@ -1677,7 +1677,7 @@ void CGame::ShowLobby() {
 }
 
 void CGame::CopyScoreBlockToSlot(uchar slot, uint kills, const uint* killsByVictim) {
-    if (slot < GameSlot::PlayerCount) {
+    if (GameSlot::IsPlayer(slot)) {
         players[slot].kills = kills;
         for (int victim = 0; victim < GameSlot::PlayerCount; ++victim)
             players[slot].killsByVictim[victim] = killsByVictim[victim];
