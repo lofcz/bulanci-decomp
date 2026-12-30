@@ -3,6 +3,8 @@ use std::ops::{Add, Sub};
 
 pub mod bots;
 pub mod combat;
+pub mod content;
+pub mod destruction;
 mod game;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod host;
@@ -12,6 +14,7 @@ pub use live::Match;
 pub mod map;
 pub mod net;
 pub mod rules;
+pub mod scenery;
 pub mod steps;
 pub mod tape;
 pub mod wire;
@@ -78,6 +81,7 @@ pub struct Command {
     pub dash: bool,
     pub jump: bool,
     pub walk: bool,
+    pub scoped: bool,
     pub interact: bool,
     pub drop_bomb: bool,
     pub weapon: Option<Weapon>,
@@ -114,6 +118,7 @@ pub struct Actor {
     pub weapon: Weapon,
     pub velocity: Point,
     pub remainder: Point,
+    pub motion: combat::Motion,
     pub dash_until: u32,
     pub dash_ready: u32,
     pub fire_ready: u32,
@@ -125,6 +130,7 @@ pub struct Actor {
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Projectile {
     pub id: u32,
+    pub penetration: u8,
     pub owner: u8,
     pub weapon: Weapon,
     pub pos: Point,
@@ -141,6 +147,7 @@ pub struct Smoke {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Event {
+    Impact(destruction::Impact),
     Kill {
         killer: u8,
         victim: u8,
@@ -177,6 +184,7 @@ pub enum Event {
 #[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Frame {
     pub tick: u32,
+    pub bot_skill: u16,
     pub seed: u64,
     pub mode: Mode,
     pub economy: bool,
@@ -190,6 +198,7 @@ pub struct Frame {
     pub ordnance: Vec<Projectile>,
     pub smokes: Vec<Smoke>,
     pub broken_lights: u64,
+    pub destruction: destruction::State,
     pub events: Vec<Event>,
     pub objectives: rules::Objectives,
 }
@@ -254,6 +263,7 @@ impl Actor {
         self.pos = pos;
         self.aim = pos + Point::new(if self.team == 1 { -128 } else { 128 }, 0, 16);
         self.velocity = Point::default();
+        self.motion = combat::Motion::default();
         self.remainder = Point::default();
         self.weapon = Weapon::Pistol;
         self.ammo = combat::SPAWN_AMMO;

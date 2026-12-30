@@ -146,7 +146,7 @@ impl Radar {
         let level = chart.level.unwrap_or(0);
         d.panel(12, 12, 148, 146, INK);
         chart.draw(d, Some(local), true);
-        d.center(71, 144, &d.fit(map.name, 104), WHITE);
+        d.center(71, 144, &d.fit(&map.name, 104), WHITE);
         d.fill(126, 135, 1, 18, LINE);
         d.center(141, 144, &format!("L{}", level + 1), AQUA);
     }

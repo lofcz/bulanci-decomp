@@ -5,7 +5,9 @@ use std::sync::OnceLock;
 
 mod acoustics;
 mod collision;
+pub mod materials;
 mod navigation;
+mod terrain;
 #[cfg(test)]
 mod tests;
 mod visibility;
@@ -34,7 +36,7 @@ pub enum Theme {
     Castle,
 }
 
-#[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq, Hash)]
+#[derive(Debug, Copy, Clone, Deserialize, serde::Serialize, Eq, PartialEq, Hash)]
 pub enum Material {
     Brick,
     Timber,
@@ -119,6 +121,7 @@ pub struct Hit {
 
 #[derive(Debug, Default, Clone)]
 struct Sector {
+    parts: Vec<u16>,
     solids: Vec<u16>,
     areas: Vec<u16>,
 }
@@ -126,7 +129,23 @@ struct Sector {
 #[derive(Debug, Deserialize)]
 pub struct Map {
     pub id: u8,
-    pub name: &'static str,
+    #[serde(default)]
+    pub slug: String,
+    #[serde(default)]
+    pub ground_texture: String,
+    #[serde(default)]
+    pub atlas: String,
+    #[serde(default)]
+    pub parts: Vec<materials::Part>,
+    #[serde(default)]
+    pub surfaces: Vec<materials::Surface>,
+    #[serde(default)]
+    pub scenery: Vec<super::scenery::MeshInstance>,
+    #[serde(default)]
+    pub cutouts: Vec<super::scenery::Cutout>,
+    #[serde(default)]
+    pub brushes: Vec<super::scenery::Brush>,
+    pub name: String,
     pub theme: Theme,
     pub ground: Material,
     pub width: i32,
@@ -148,6 +167,10 @@ pub struct Map {
 }
 
 impl Map {
+    pub fn count() -> u8 {
+        MAP_COUNT
+    }
+
     pub fn get(id: u8) -> &'static Self {
         static MAPS: [OnceLock<Map>; SOURCES.len()] = [const { OnceLock::new() }; SOURCES.len()];
         MAPS[id as usize].get_or_init(|| {
@@ -187,6 +210,13 @@ impl Map {
                 }
             }
         }
+        for (i, part) in self.parts.iter().enumerate() {
+            for y in bins(part.min.y, part.max.y, height) {
+                for x in bins(part.min.x, part.max.x, width) {
+                    self.sectors[(x + y * width) as usize].parts.push(i as u16);
+                }
+            }
+        }
         for (i, area) in self.areas.iter().enumerate() {
             for y in bins(area.top, area.bottom, height) {
                 for x in bins(area.left, area.right, width) {
@@ -207,93 +237,5 @@ impl Map {
             .solids
             .iter()
             .map(|&id| &self.solids[id as usize])
-    }
-
-    pub fn floor(&self, pos: Point) -> i32 {
-        self.ground_at(pos, 0)
-    }
-
-    pub fn support(&self, pos: Point) -> i32 {
-        self.ground_at(pos, RADIUS)
-    }
-
-    fn ground_at(&self, pos: Point, radius: i32) -> i32 {
-        let mut height = 0;
-        for solid in self.nearby(pos) {
-            if solid.overlaps(pos, radius) && solid.min.z <= pos.z {
-                let z = solid.top(pos.x, pos.y);
-                if z <= pos.z {
-                    height = height.max(z);
-                }
-            }
-        }
-        height
-    }
-
-    pub fn fits(&self, pos: Point) -> bool {
-        pos.x >= RADIUS
-            && pos.y >= RADIUS
-            && pos.x + RADIUS <= self.width
-            && pos.y + RADIUS <= self.height
-            && pos.z >= 0
-            && !self.nearby(pos).any(|solid| {
-                solid.min.z < pos.z + HEIGHT
-                    && solid.overlaps(pos, RADIUS)
-                    && solid.top(pos.x, pos.y) > pos.z
-            })
-    }
-
-    pub(super) fn ceiling(&self, feet: Point) -> i32 {
-        self.nearby(feet)
-            .filter(|s| s.min.z >= feet.z + HEIGHT && s.overlaps(feet, RADIUS))
-            .map(|s| s.min.z)
-            .min()
-            .unwrap_or(i32::MAX)
-    }
-
-    fn step(&self, from: Point, dx: i32, dy: i32, grounded: bool) -> Option<Point> {
-        if !grounded {
-            let pos = from + Point::new(dx, dy, 0);
-            return self.fits(pos).then_some(pos);
-        }
-        let mut pos = Point::new(from.x + dx, from.y + dy, from.z + STEP);
-        let below = self.support(pos);
-        pos.z = if below >= from.z - STEP {
-            below
-        } else {
-            from.z
-        };
-        self.fits(pos).then_some(pos)
-    }
-
-    pub fn walk(&self, from: Point, dx: i32, dy: i32) -> Point {
-        self.slide(from, dx, dy, true)
-    }
-
-    pub(super) fn slide(&self, from: Point, dx: i32, dy: i32, grounded: bool) -> Point {
-        let steps = (dx.abs().max(dy.abs()) + STEP - 1) / STEP;
-        let mut pos = from;
-        let mut last = (0, 0);
-        for i in 1..=steps {
-            let next = (dx * i / steps, dy * i / steps);
-            let (x, y) = (next.0 - last.0, next.1 - last.1);
-            last = next;
-            if let Some(full) = self.step(pos, x, y, grounded) {
-                pos = full;
-            } else {
-                for (a, b) in [(x, 0), (0, y)] {
-                    let length = a.abs() + b.abs();
-                    for j in (1..=length).rev() {
-                        if let Some(slide) =
-                            self.step(pos, a.signum() * j, b.signum() * j, grounded)
-                        {
-                            pos = slide;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        pos
     }
 }

@@ -150,7 +150,7 @@ impl Grid {
     }
 }
 
-fn sets(map: &Value) -> Vec<u8> {
+pub fn sets(map: &Value) -> Vec<u8> {
     let grid = Grid::build(map);
     let regions: Vec<_> = map["areas"]
         .as_array()

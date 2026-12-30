@@ -448,6 +448,12 @@ impl Listener<'_> {
         let (kind, pos) = match event {
             Event::Shot { weapon, from, .. } => (SoundKind::Shot(weapon), from),
             Event::Blast { weapon, pos } => (SoundKind::Blast(weapon), pos),
+            Event::Impact(hit) => {
+                if !hit.broken {
+                    return None;
+                }
+                (SoundKind::Light, hit.pos)
+            }
             Event::Dash { player } => (SoundKind::Dash, self.actor(player)?),
             Event::Step { player, step } => {
                 let actor = self.frame.player(player).filter(|p| p.visible)?;

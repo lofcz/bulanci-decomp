@@ -234,8 +234,8 @@ impl Lobby {
         let map = Map::get(self.settings().map);
         let (color, _) = map_style(map.theme);
         d.fill(24, 356, 4, 58, color);
-        label(d, 41, 356, map.name, DARK);
-        label(d, 40, 354, map.name, WHITE);
+        label(d, 41, 356, &map.name, DARK);
+        label(d, 40, 354, &map.name, WHITE);
         let sub = if self.route == Route::Join {
             "Preview    /    The host chooses the map".to_owned()
         } else {

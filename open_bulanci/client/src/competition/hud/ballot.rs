@@ -238,10 +238,10 @@ impl Ballot {
                         map.lights.len()
                     );
                     if row_height >= 64 {
-                        d.text(321, center - 13, map.name, color);
+                        d.text(321, center - 13, &map.name, color);
                         d.text(321, center + 12, &details, PALE);
                     } else {
-                        d.text(302, center, map.name, color);
+                        d.text(302, center, &map.name, color);
                         d.text(604 - d.font.width(&details), center, &details, PALE);
                     }
                     if selected {

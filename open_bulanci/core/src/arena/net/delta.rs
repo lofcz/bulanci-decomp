@@ -26,8 +26,8 @@ const SMOKE: u8 = 8;
 const ZONE: u8 = 16;
 const RESTOCKS: u8 = 32;
 const RADIO: u8 = 64;
-const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE;
-const KNOWN_FIELDS: u8 = ENTIRE_SCENE | ZONE | RESTOCKS | RADIO;
+const DESTRUCTION: u8 = 128;
+const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE | DESTRUCTION;
 
 fn objective_delta(prev: &Objectives, next: &Objectives) -> u8 {
     let Objectives {
@@ -283,6 +283,7 @@ impl<'a> Reader<'a> {
                         p.fire_ready,
                         p.reload_ready,
                         p.flash_until,
+                        p.motion,
                     ) = self.take()?;
                 }
                 if flags & STATS != 0 {
@@ -324,6 +325,7 @@ impl Snapshot {
         let round = |f: &Frame| {
             (
                 f.seed,
+                f.bot_skill,
                 f.mode,
                 f.economy,
                 f.map,
@@ -348,6 +350,9 @@ impl Snapshot {
             if prev.smokes != frame.smokes {
                 fields |= SMOKE;
             }
+            if prev.destruction != frame.destruction {
+                fields |= DESTRUCTION;
+            }
             (players, saved.mask, fields)
         } else {
             (&[][..], 0, ENTIRE_SCENE)
@@ -364,6 +369,9 @@ impl Snapshot {
         }
         if fields & RADIO != 0 {
             writer.push(&frame.objectives.radio)?;
+        }
+        if fields & DESTRUCTION != 0 {
+            writer.push(&frame.destruction)?;
         }
         if fields & RESTOCKS != 0 {
             let prior = &base
@@ -401,8 +409,7 @@ impl Snapshot {
         let mut reader = Reader(data);
         let (tick, fields, feed, events, sounds) = reader.take::<(u32, u8, Feed, _, _)>()?;
         ensure!(
-            fields & !KNOWN_FIELDS == 0
-                && (fields & OBJECTIVES == 0 || fields & (RESTOCKS | ZONE | RADIO) == 0)
+            (fields & OBJECTIVES == 0 || fields & (RESTOCKS | ZONE | RADIO) == 0)
                 && (old.is_some() || fields == ENTIRE_SCENE),
             "missing scene baseline"
         );
@@ -412,6 +419,7 @@ impl Snapshot {
         if fields & ROUND != 0 {
             (
                 state.seed,
+                state.bot_skill,
                 state.mode,
                 state.economy,
                 state.map,
@@ -431,6 +439,9 @@ impl Snapshot {
         }
         if fields & RADIO != 0 {
             state.objectives.radio = reader.take()?;
+        }
+        if fields & DESTRUCTION != 0 {
+            state.destruction = reader.take()?;
         }
         if fields & RESTOCKS != 0 {
             let count = reader.take::<usize>()?;
@@ -461,6 +472,10 @@ impl Snapshot {
         };
         let n = usize::from(reader.take::<u8>()?);
         ensure!(snap.state.map < MAP_COUNT, "invalid map number");
+        ensure!(
+            snap.state.destruction.valid(snap.state.map()),
+            "invalid damage table"
+        );
         ensure!(
             snap.sounds
                 .iter()

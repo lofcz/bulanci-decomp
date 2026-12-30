@@ -10,6 +10,7 @@ serde_json = "1.0"
 postcard = { version = "1.0", features = ["alloc"] }
 zstd = "0.13"
 web-time = "1"
+rapier3d = { version = "0.36.1", features = ["enhanced-determinism"] }
 flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 anyhow = "1.0"
 blake2 = { version = "0.10", default-features = false }
@@ -30,6 +31,8 @@ getrandom = "0.3"
 socket2 = "0.6"
 
 [build-dependencies]
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 blake2 = { version = "0.10", default-features = false }
 zstd = "0.13"

@@ -1,3 +1,7 @@
+#[path = "src/arena/content/bake.rs"]
+mod bake;
+#[path = "src/arena/content/format.rs"]
+mod pack;
 #[path = "../tools/map_builder/visibility.rs"]
 mod visibility;
 
@@ -151,8 +155,53 @@ fn arena_ids() -> ([u8; 32], [u8; 32]) {
     (simulation.finalize().into(), wire.finalize().into())
 }
 
+fn navigation(output: &Path, entries: &mut pack::Entries) {
+    let maps = entries
+        .keys()
+        .filter(|name| {
+            name.starts_with("maps/") && name.ends_with(".json") && name.matches('/').count() == 1
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    for path in &maps {
+        let name = path
+            .strip_prefix("maps/")
+            .unwrap()
+            .strip_suffix(".json")
+            .unwrap();
+        let cache = output.join(format!("{name}.nav"));
+        let key = cache.with_extension("stamp");
+        let source = &entries[path];
+        let mut digest = Blake2s256::new();
+        digest.update(source);
+        digest.update(include_bytes!("src/arena/content/bake.rs"));
+        digest.update(include_bytes!("../tools/map_builder/visibility.rs"));
+        let stamp = digest.finalize();
+        if !cache.is_file() || fs::read(&key).as_deref().ok() != Some(&stamp[..]) {
+            let map = serde_json::from_slice(source).unwrap();
+            let result = bake::compile(&map).unwrap_or_else(|e| panic!("{path}: {e:#}"));
+            fs::write(&cache, result).unwrap();
+            fs::write(key, stamp).unwrap();
+        }
+        entries.insert(format!("navigation/{name}.nav"), fs::read(cache).unwrap());
+    }
+    fs::write(output.join("map_count"), maps.len().to_string()).unwrap();
+}
+
 fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let mut assets = pack::Entries::new();
+    for (path, prefix) in [
+        ("../content", ""),
+        ("../assets/studio", "studio/"),
+        ("../assets/arenas", "geometry/"),
+    ] {
+        println!("cargo:rerun-if-changed={path}");
+        pack::collect(Path::new(path), prefix, &mut assets).unwrap();
+    }
+    navigation(&output, &mut assets);
+    let library = pack::encode(&assets).unwrap();
+    fs::write(output.join("arenas.pack"), library).unwrap();
     println!("cargo:rerun-if-changed=../tools/map_builder/visibility.rs");
     visibility::compile(Path::new("../assets/arenas"), &output);
     let (simulation, wire) = arena_ids();

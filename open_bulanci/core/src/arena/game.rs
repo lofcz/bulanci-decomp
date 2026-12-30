@@ -43,6 +43,7 @@ pub fn map_id(label: &str) -> Result<u8> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Settings {
     pub mode: Mode,
+    pub bot_skill: u16,
     pub economy: bool,
     pub map: u8,
     pub seats: u8,
@@ -54,6 +55,7 @@ impl Settings {
     pub fn new(mode: Mode) -> Self {
         Self {
             mode,
+            bot_skill: 0,
             economy: false,
             map: mode.default_map(),
             seats: mode.seats(),
@@ -63,6 +65,10 @@ impl Settings {
     }
 
     pub fn validate(self) -> Result<()> {
+        ensure!(
+            self.bot_skill == 0 || (100..=500).contains(&self.bot_skill),
+            "bot skill must be 100 to 500, or 0 for mixed skill"
+        );
         ensure!(self.map < MAP_COUNT, "no such arena");
         ensure!(
             !self.economy || self.mode == Mode::Competitive,
@@ -140,6 +146,7 @@ impl Arena {
         settings.validate()?;
         let mut frame = Frame {
             seed: settings.seed,
+            bot_skill: settings.bot_skill,
             mode: settings.mode,
             economy: settings.economy,
             map: settings.map,
@@ -194,6 +201,7 @@ impl Arena {
         self.rules.before(frame, commands);
         if was != (frame.map, frame.round) {
             self.combat = Combat::default();
+            frame.destruction = Default::default();
         }
         match frame.phase {
             Phase::Warmup => Combat::ready(frame, commands),

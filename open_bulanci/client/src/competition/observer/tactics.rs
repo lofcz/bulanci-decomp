@@ -87,7 +87,7 @@ impl Observer {
             .filter(|_| !matches!(self.director.view(), View::Free | View::Overview));
         chart.draw(d, focus, !m.hide_sight);
         d.fill(576, 72, 1, 448, LINE);
-        d.text(LEFT, 82, &d.fit(map.name, WIDTH), WHITE);
+        d.text(LEFT, 82, &d.fit(&map.name, WIDTH), WHITE);
         d.text(LEFT, 105, "Floor", PALE);
         d.center(749, 105, "Alive", PALE);
         let height = m.row_height(frame);

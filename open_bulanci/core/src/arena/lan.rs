@@ -127,6 +127,7 @@ pub(super) mod host {
                 instance: self.instance,
                 name: self.name.clone(),
                 settings: Settings {
+                    bot_skill: frame.bot_skill,
                     mode: frame.mode,
                     economy: frame.economy,
                     map: frame.map,

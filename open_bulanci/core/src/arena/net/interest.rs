@@ -131,9 +131,16 @@ impl Access {
         }
     }
 
-    pub fn timers(self, p: &Actor) -> (u32, u32, u32, u32, u32) {
+    pub fn timers(self, p: &Actor) -> (u32, u32, u32, u32, u32, combat::Motion) {
         if self == Self::Opponent {
-            (p.dash_until, 0, 0, 0, p.flash_until)
+            (
+                p.dash_until,
+                0,
+                0,
+                0,
+                p.flash_until,
+                combat::Motion::default(),
+            )
         } else {
             (
                 p.dash_until,
@@ -141,6 +148,7 @@ impl Access {
                 p.fire_ready,
                 p.reload_ready,
                 p.flash_until,
+                p.motion,
             )
         }
     }
@@ -155,6 +163,7 @@ impl Access {
             state.fire_ready,
             state.reload_ready,
             state.flash_until,
+            state.motion,
         ) = self.timers(p);
         state
     }
@@ -354,6 +363,22 @@ impl Scope<'_> {
         visible
     }
 
+    fn part_known(&self, id: usize) -> bool {
+        let Some(viewer) = self.viewer else {
+            return true;
+        };
+        let Some(part) = self.frame.map().parts.get(id) else {
+            return false;
+        };
+        let eye = combat::aim_at(viewer);
+        let near = part.closest(eye);
+        if viewer.alive() && within(eye, near, 8 * combat::RADIUS) {
+            return true;
+        }
+        let d = eye - near;
+        self.sees(near + Point::new(d.x.signum(), d.y.signum(), d.z.signum()))
+    }
+
     pub fn state(&self) -> Frame {
         let frame = self.frame;
         let mut state = Frame {
@@ -363,11 +388,13 @@ impl Scope<'_> {
             phase_end: frame.phase_end,
             mode: frame.mode,
             economy: frame.economy,
+            bot_skill: frame.bot_skill,
             seed: frame.seed,
             round: frame.round,
             scores: frame.scores,
             limit: frame.limit,
             broken_lights: self.broken_lights(),
+            destruction: frame.destruction.visible(|index| self.part_known(index)),
             objectives: frame.objectives.clone(),
             ..Frame::default()
         };
@@ -502,6 +529,12 @@ impl Scope<'_> {
                 }
                 Event::Blast { pos, weapon } if !self.sees(pos) => {
                     Some((pos, SoundKind::Blast(weapon)))
+                }
+                Event::Impact(hit) if !self.sees(hit.pos + hit.normal) => {
+                    if !hit.broken {
+                        continue;
+                    }
+                    Some((hit.pos, SoundKind::Light))
                 }
                 Event::Light { index } => {
                     let Some(light) = self.frame.map().lights.get(usize::from(index)) else {

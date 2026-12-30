@@ -38,6 +38,7 @@ impl Options {
         let mut seed = 1;
         let mut limit = 0;
         let mut economy = false;
+        let mut bot_skill = 0;
         let mut wait = 1;
         let mut once = false;
         let mut bind: SocketAddr = (Ipv4Addr::UNSPECIFIED, DEFAULT_PORT).into();
@@ -66,6 +67,7 @@ impl Options {
                 "--seed" => seed = value()?.parse().map_err(invalid)?,
                 "--limit" => limit = value()?.parse().map_err(invalid)?,
                 "--economy" => economy = true,
+                "--bot-skill" => bot_skill = value()?.parse().map_err(invalid)?,
                 "--wait" => wait = value()?.parse().map_err(invalid)?,
                 "--once" => once = true,
                 "--ticks" => ticks = Some(value()?.parse().map_err(invalid)?),
@@ -77,6 +79,7 @@ impl Options {
         }
         let settings = Settings {
             mode,
+            bot_skill,
             economy,
             map: map.unwrap_or_else(|| mode.default_map()),
             seats: players.unwrap_or_else(|| mode.seats()),
