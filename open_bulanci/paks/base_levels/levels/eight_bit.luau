@@ -6,27 +6,46 @@ local PLAY_ON_SHOW, PERIODIC = 1, 6
 local INCLUDE_INVISIBLE, REQUIRE_CONTAINMENT, INCLUDE_OPPONENTS = 2, 4, 8
 local RIGHT, DOWN, BUCKSHOT = 1, 3, 2
 
-local PILLOW_HITS, UPPER_CRATE_HITS, LOWER_CRATE_HITS, COVER_HITS = 3, 4, 5, 6
+local LEFT_WALL_HITS, UPPER_CRATE_HITS, LOWER_CRATE_HITS, COVER_HITS = 3, 4, 5, 6
 local INSIDE, BELOW, BESIDE, TRACK = 7, 8, 9, 10
 local NETWORK_STREAM, SHOT_FRAMES, GUARD_HITS, ABOVE = 11, 12, 13, 14
 
-local GUARD, COVER, BLOCKER, TARGET, FALL = 9, 16, 18, 19, 20
-local PEEK_RIGHT, PEEK_DOWN, SHOOT_RIGHT, SHOOT_DOWN, DEAD = 0, 1, 4, 5, 10
+local GUARD, LEFT_WALL, UPPER_CRATE, LOWER_CRATE = 9, 10, 12, 14
+local COVER, BLOCKER, TARGET, FALL = 16, 18, 19, 20
+local PEEK_RIGHT, PEEK_DOWN, LOOK_RIGHT, LOOK_DOWN = 0, 1, 2, 3
+local SHOOT_RIGHT, SHOOT_DOWN, DEAD = 4, 5, 10
+local EXPOSE_MARKER, FIRE_MARKER = 0, 1
 local COVER_LIMIT, GUARD_LIMIT = 2, 8
 local HOST, GUARD_MESSAGE, HIT_MESSAGE, TELEPORT_MESSAGE = 1, 1, 2, 3
 local SHOT_SOUND, HURT_SOUND, FALL_SOUND, CRACK_SOUND, BREAK_SOUND = 0, 1, 2, 3, 4
 
+local TITLE_CARD, MUSIC, SOUNDS = 65641, 65864, 65536
+local PORTAL_FLOOR, BOX, DOME, PYRAMID, UPRIGHT = 65636, 65631, 65637, 65629, 65630
+local shotSprites = {65633, 65634, 65635, 65632}
+local guardTracks = {65795, 65798, 65796, 65799, 65794, 65797}
+local GUARD_FALL = 65800
+
+local portals = {
+    {left = 30, top = 185, right = 105, bottom = 243, exits = {1, 2}},
+    {left = 442, top = 67, right = 515, bottom = 131, exits = {0, 2}},
+    {left = 694, top = 377, right = 770, bottom = 440, exits = {0, 1}},
+}
+local LANDING_INSET = 10
+
 local breakables = {
-    [10] = {hits = PILLOW_HITS, limit = 9, hitsPerFrame = 3},
-    [12] = {hits = UPPER_CRATE_HITS, limit = 4, hitsPerFrame = 2},
-    [14] = {hits = LOWER_CRATE_HITS, limit = 4, hitsPerFrame = 2},
-    [COVER] = {hits = COVER_HITS, limit = COVER_LIMIT},
+    [LEFT_WALL] = {track = 65790, hits = LEFT_WALL_HITS, limit = 9, hitsPerFrame = 3},
+    [UPPER_CRATE] = {track = 65792, hits = UPPER_CRATE_HITS, limit = 4, hitsPerFrame = 2},
+    [LOWER_CRATE] = {track = 65793, hits = LOWER_CRATE_HITS, limit = 4, hitsPerFrame = 2},
+    [COVER] = {track = 65791, hits = COVER_HITS, limit = COVER_LIMIT},
 }
 
+local TITLE, VERSION, GUID = 0, 1, 2
+local CZECH = 1
+
 function Describe(language)
-    set(1, 5)
-    set(2, "C7B4C92B-5196-4b24-A090-0BF090A95DB3")
-    set(0, language == 1 and "V zajetí 8-bitu" or "8-bit")
+    set(VERSION, 5)
+    set(GUID, "C7B4C92B-5196-4b24-A090-0BF090A95DB3")
+    set(TITLE, language == CZECH and "V zajetí 8-bitu" or "8-bit")
     return 0
 end
 
@@ -44,6 +63,10 @@ local function animation(slot, x, y, tracks, depth, hidden)
     engine.insert_view(view)
 end
 
+local function breakable(slot, x, y, depth)
+    animation(slot, x, y, {breakables[slot].track}, depth)
+end
+
 local function block(left, top, right, bottom, slot, hidden)
     local view = engine.create_obstacle(left, top, right, bottom)
     if slot then
@@ -56,10 +79,10 @@ local function block(left, top, right, bottom, slot, hidden)
 end
 
 local function defineZones()
-    local portal = INCLUDE_INVISIBLE + REQUIRE_CONTAINMENT
-    engine.define_trace_area(0, 30, 185, 105, 243, portal)
-    engine.define_trace_area(1, 442, 67, 515, 131, portal)
-    engine.define_trace_area(2, 694, 377, 770, 440, portal)
+    local flags = INCLUDE_INVISIBLE + REQUIRE_CONTAINMENT
+    for index, zone in ipairs(portals) do
+        engine.define_trace_area(index - 1, zone.left, zone.top, zone.right, zone.bottom, flags)
+    end
     engine.define_trace_area(3, 191, 73, 251, 123, INCLUDE_INVISIBLE + INCLUDE_OPPONENTS)
     engine.define_trace_area(4, 200, 128, 243, 322, INCLUDE_OPPONENTS)
     engine.define_trace_area(5, 257, 80, 785, 116, INCLUDE_OPPONENTS)
@@ -67,7 +90,7 @@ local function defineZones()
 end
 
 function Initialize()
-    set(PILLOW_HITS, 0)
+    set(LEFT_WALL_HITS, 0)
     set(UPPER_CRATE_HITS, 0)
     set(LOWER_CRATE_HITS, 0)
     set(COVER_HITS, 0)
@@ -81,7 +104,7 @@ function Initialize()
 
     local frames = engine.new_collection()
     set(SHOT_FRAMES, frames)
-    for _, resource in ipairs({65633, 65634, 65635, 65632}) do
+    for _, resource in ipairs(shotSprites) do
         engine.collection_insert(frames, -1, engine.get_resource(resource))
     end
     if engine.is_net() ~= 0 then
@@ -89,31 +112,31 @@ function Initialize()
         engine.set_comm_strm(get(NETWORK_STREAM))
     end
 
-    engine.load_preface(65641)
-    engine.set_music(65864, 65536)
+    engine.load_preface(TITLE_CARD)
+    engine.set_music(MUSIC, SOUNDS)
     engine.set_insert_mode(BACKGROUND)
-    engine.insert_view(engine.create_image(0, 0, 65636))
+    engine.insert_view(engine.create_image(0, 0, PORTAL_FLOOR))
     engine.set_insert_mode(DEPTH)
-    scenery(58, 250, 65631, -25)
-    scenery(576, 80, 65637, -25)
-    scenery(300, 106, 65629, -67)
-    scenery(133, 55, 65630, -30)
-    animation(GUARD, 199, 77, {65795, 65798, 65796, 65799, 65794, 65797}, -17)
-    animation(FALL, 175, 22, {65800}, -17, true)
-    animation(10, 54, 49, {65790}, -35)
-    animation(12, 506, 256, {65792}, -17)
-    animation(14, 507, 376, {65793}, -17)
-    animation(COVER, 175, 55, {65791}, -25)
+    scenery(58, 250, BOX, -25)
+    scenery(576, 80, DOME, -25)
+    scenery(300, 106, PYRAMID, -67)
+    scenery(133, 55, UPRIGHT, -30)
+    animation(GUARD, 199, 77, guardTracks, -17)
+    animation(FALL, 175, 22, {GUARD_FALL}, -17, true)
+    breakable(LEFT_WALL, 54, 49, -35)
+    breakable(UPPER_CRATE, 506, 256, -17)
+    breakable(LOWER_CRATE, 507, 376, -17)
+    breakable(COVER, 175, 55, -25)
 
     engine.set_insert_mode(FOREGROUND)
     block(95, 320, 245, 402)
     block(577, 109, 702, 166)
     block(303, 150, 422, 257)
     block(126, 73, 174, 123)
-    block(58, 73, 110, 123, 11)
-    block(522, 262, 598, 305, 13)
-    block(533, 390, 609, 429, 15)
-    block(191, 73, 251, 123, 17)
+    block(58, 73, 110, 123, LEFT_WALL + 1)
+    block(522, 262, 598, 305, UPPER_CRATE + 1)
+    block(533, 390, 609, 429, LOWER_CRATE + 1)
+    block(191, 73, 251, 123, COVER + 1)
     block(191, 73, 251, 123, BLOCKER, true)
     block(191, 73, 251, 123, TARGET, true)
     if engine.is_server() ~= 0 then
@@ -160,14 +183,15 @@ end
 
 local function guardMarker(marker)
     local track = get(TRACK)
-    if track < 2 then
+    local shooting = track >= SHOOT_RIGHT
+    if track < LOOK_RIGHT then
         engine.hide_view(engine.get_slot(BLOCKER))
-    elseif marker == 0 then
+    elseif marker == EXPOSE_MARKER then
         engine.show_view(engine.get_slot(TARGET))
         engine.hide_view(engine.get_slot(BLOCKER))
-    elseif track > 3 and marker == 1 then
+    elseif shooting and marker == FIRE_MARKER then
         fire(track)
-    elseif marker == (track > 3 and 2 or 1) then
+    elseif marker == (shooting and 2 or 1) then
         engine.hide_view(engine.get_slot(TARGET))
         engine.show_view(engine.get_slot(BLOCKER))
     else
@@ -294,18 +318,15 @@ function Timer(index)
     elseif get(BELOW) ~= 0 then
         startGuard(engine.rand(0, 3) == 0 and SHOOT_DOWN or PEEK_DOWN)
     else
-        startGuard(engine.rand(2, 3))
+        startGuard(engine.rand(LOOK_RIGHT, LOOK_DOWN))
     end
     return 0
 end
 
 local function teleport(actor, destination, allowOccupied)
-    if destination == 0 then
-        return engine.teleport_player_to(actor, 40, 195, allowOccupied)
-    elseif destination == 1 then
-        return engine.teleport_player_to(actor, 452, 77, allowOccupied)
-    end
-    return engine.teleport_player_to(actor, 704, 387, allowOccupied)
+    local portal = portals[destination + 1] or portals[#portals]
+    local x, y = portal.left + LANDING_INSET, portal.top + LANDING_INSET
+    return engine.teleport_player_to(actor, x, y, allowOccupied)
 end
 
 local function usePortal(actor, first, second)
@@ -322,12 +343,9 @@ end
 local occupants = {[3] = INSIDE, [4] = BELOW, [5] = BESIDE, [6] = ABOVE}
 
 function EnterZone(zoneId, actorSlot)
-    if zoneId == 0 then
-        usePortal(actorSlot, 1, 2)
-    elseif zoneId == 1 then
-        usePortal(actorSlot, 0, 2)
-    elseif zoneId == 2 then
-        usePortal(actorSlot, 0, 1)
+    local portal = portals[zoneId + 1]
+    if portal then
+        usePortal(actorSlot, portal.exits[1], portal.exits[2])
     else
         local count = occupants[zoneId]
         if count then

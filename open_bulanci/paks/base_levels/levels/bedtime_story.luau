@@ -14,15 +14,33 @@ local BIRD, BIRD_TARGET, RABBIT, RABBIT_TARGET = 4, 5, 6, 7
 local BUTTERFLY, MOUSE, EXPOSED_MOUSE = 8, 9, 10
 local BIRD_DEAD, RABBIT_DEAD, MOUSE_DEAD = 1, 2, 4
 
+local TITLE_CARD, MUSIC, SOUNDS = 65848, 65868, 65537
+local MEADOW, FALLEN_LOG, ROCKS = 65619, 65609, 65606
+local TOADSTOOL, DOORSTEP, NEST_BUSH, BERRY_BUSH = 65642, 65643, 65607, 65608
+local rabbitTracks = {65759, 65760, 65761, 65763, 65762}
+local birdTracks = {65775, 65776, 65777, 65779, 65778}
+local butterflyTracks = {65764, 65765, 65766}
+local mouseTracks = {
+    65767, 65768, 65769, 65770,
+    65771, 65772, 65773, 65774,
+}
+local CHIRP, DEATH = 1, 4
+local CHIRP_SOUND, RABBIT_HIT_SOUND, BIRD_HIT_SOUND = 0, 1, 2
+local MOUSE_HIT_SOUND, MOUSE_SHOT_SOUND = 3, 4
+
 local MOUSE_TIMER = 0
+local LEFT_ZONE, RIGHT_ZONE = 0, 1
 local FACE_RIGHT, FACE_LEFT, TRACKS_PER_SIDE = 0, 1, 4
 local PEEK, HIDE, SHOOT = 0, 1, 2
 local HIT_ANIMAL, MOUSE_PEEK, MOUSE_SHOOT, MOUSE_HIDE = 0, 1, 2, 3
 
+local TITLE, VERSION, GUID = 0, 1, 2
+local CZECH = 1
+
 function Describe(language)
-    set(1, 1)
-    set(2, "0DDB62C1-2E2E-430c-A914-73AD2669796A")
-    set(0, language == 1 and "Na dobrou noc" or "Bedtime story")
+    set(VERSION, 1)
+    set(GUID, "0DDB62C1-2E2E-430c-A914-73AD2669796A")
+    set(TITLE, language == CZECH and "Na dobrou noc" or "Bedtime story")
     return 0
 end
 
@@ -43,8 +61,8 @@ local function placeLog(x, y)
     engine.insert_view(obstacle(x, y, 87, 0, 134, 42))
 
     engine.set_insert_mode(BACKGROUND)
-    engine.insert_view(engine.create_image(x, y, 65609))
-    local rabbit = engine.create_anim(x + 49, y - 15, PLAY_ON_SHOW, {65759, 65760, 65761, 65763, 65762})
+    engine.insert_view(engine.create_image(x, y, FALLEN_LOG))
+    local rabbit = engine.create_anim(x + 49, y - 15, PLAY_ON_SHOW, rabbitTracks)
     engine.bind_to_slot(rabbit, RABBIT)
     engine.insert_view(rabbit)
 end
@@ -60,8 +78,8 @@ local function placeRocks(x, y, rightEdge)
     set(RIGHT_COUNT, 0)
     set(MOUSE_HIDDEN, 0)
     if engine.is_server() ~= 0 then
-        engine.define_simple_trace_area(0, 0, y - 3, x, y + 27)
-        engine.define_simple_trace_area(1, x + 66, y - 3, rightEdge, y + 27)
+        engine.define_simple_trace_area(LEFT_ZONE, 0, y - 3, x, y + 27)
+        engine.define_simple_trace_area(RIGHT_ZONE, x + 66, y - 3, rightEdge, y + 27)
         engine.register_timer(MOUSE_TIMER, 0, PAUSED_PERIODIC)
     end
 
@@ -73,25 +91,22 @@ local function placeRocks(x, y, rightEdge)
     engine.insert_view(obstacle(x, y, 36, 14, 59, 58))
 
     engine.set_insert_mode(DEPTH)
-    engine.insert_view(engine.set_order_axis(engine.create_image(x, y, 65606), -25))
-    local mouse = engine.create_anim(x + 17, y - 29, PLAY_ON_SHOW, {
-        65767, 65768, 65769, 65770,
-        65771, 65772, 65773, 65774,
-    })
+    engine.insert_view(engine.set_order_axis(engine.create_image(x, y, ROCKS), -25))
+    local mouse = engine.create_anim(x + 17, y - 29, PLAY_ON_SHOW, mouseTracks)
     engine.bind_to_slot(engine.set_order_axis(mouse, 35), MOUSE)
     engine.insert_view(mouse)
 end
 
 local function placeHouse(x, y)
     engine.set_insert_mode(BACKGROUND)
-    engine.insert_view(engine.create_image(x + 8, y + 141, 65643))
+    engine.insert_view(engine.create_image(x + 8, y + 141, DOORSTEP))
     engine.set_insert_mode(DEPTH)
-    local house = engine.set_order_axis(engine.create_image(x, y, 65642), -39)
+    local house = engine.set_order_axis(engine.create_image(x, y, TOADSTOOL), -39)
     engine.insert_view(engine.set_obstacle_bounds(house, 27, 180, 180, 216))
 
     engine.set_insert_mode(FOREGROUND)
     engine.insert_view(obstacle(x, y, 27, 97, 175, 133))
-    local butterfly = engine.create_anim(x + 50, y + 50, PLAY_ON_SHOW, {65764, 65765, 65766})
+    local butterfly = engine.create_anim(x + 50, y + 50, PLAY_ON_SHOW, butterflyTracks)
     engine.bind_to_slot(butterfly, BUTTERFLY)
     engine.insert_view(engine.set_anim_stop_frame(butterfly, 1))
 end
@@ -107,8 +122,8 @@ local function placeNest(x, y)
     engine.insert_view(obstacle(x, y, 49, 20, 93, 35))
 
     engine.set_insert_mode(DEPTH)
-    engine.insert_view(engine.set_order_axis(engine.create_image(x, y, 65607), -25))
-    local bird = engine.create_anim(x + 82, y + 1, PLAY_ON_SHOW, {65775, 65776, 65777, 65779, 65778})
+    engine.insert_view(engine.set_order_axis(engine.create_image(x, y, NEST_BUSH), -25))
+    local bird = engine.create_anim(x + 82, y + 1, PLAY_ON_SHOW, birdTracks)
     engine.bind_to_slot(engine.set_order_axis(bird, 50), BIRD)
     engine.insert_view(bird)
 end
@@ -116,7 +131,7 @@ end
 local function placeBush(x, y)
     if engine.rand(0, 6) ~= 0 then
         engine.set_insert_mode(DEPTH)
-        local bush = engine.set_order_axis(engine.create_image(x, y, 65608), -40)
+        local bush = engine.set_order_axis(engine.create_image(x, y, BERRY_BUSH), -40)
         engine.insert_view(engine.set_obstacle_bounds(bush, 9, 23, 90, 60))
     end
 end
@@ -128,10 +143,10 @@ function Initialize()
         engine.set_comm_strm(get(NETWORK_STREAM))
     end
     set(DEAD_ANIMALS, 0)
-    engine.load_preface(65848)
-    engine.set_music(65868, 65537)
+    engine.load_preface(TITLE_CARD)
+    engine.set_music(MUSIC, SOUNDS)
     engine.set_insert_mode(BACKGROUND)
-    engine.insert_view(engine.create_image(0, 0, 65619))
+    engine.insert_view(engine.create_image(0, 0, MEADOW))
 
     local layout = engine.rand(0, 1)
     set(LAYOUT, layout)
@@ -199,7 +214,7 @@ local function shoot(side)
     else
         engine.fire_shot(x + 65, y, RIGHT, MOUSE, BULLET)
     end
-    engine.play_slot_sound(4, MOUSE)
+    engine.play_slot_sound(MOUSE_SHOT_SOUND, MOUSE)
     if engine.is_server() ~= 0 then
         engine.bind_to_slot(get(MOUSE_TARGET), EXPOSED_MOUSE)
         broadcast(MOUSE_SHOOT, side)
@@ -217,7 +232,8 @@ end
 local function advanceMouse()
     local track = get(MOUSE_TRACK)
     local side = track < TRACKS_PER_SIDE and FACE_RIGHT or FACE_LEFT
-    if track == HIDE or track == TRACKS_PER_SIDE + HIDE then
+    local action = track % TRACKS_PER_SIDE
+    if action == HIDE then
         set(MOUSE_HIDDEN, 1)
         if engine.is_server() ~= 0 then
             engine.set_timer_delay(MOUSE_TIMER, engine.rand(3, 15) * 1000)
@@ -225,7 +241,7 @@ local function advanceMouse()
         end
     elseif engine.is_server() ~= 0 then
         local targets = get(side == FACE_LEFT and LEFT_COUNT or RIGHT_COUNT)
-        if track == SHOOT or track == TRACKS_PER_SIDE + SHOOT or targets < 1 then
+        if action == SHOOT or targets < 1 then
             hide(side)
         else
             shoot(side)
@@ -235,15 +251,15 @@ end
 
 function ImageNotify(slot, marker)
     if slot == BIRD and isAlive(BIRD_DEAD) then
-        local track = engine.rand(0, 3)
-        if track == 1 then
-            engine.play_slot_sound(0, BIRD)
+        local track = engine.rand(0, DEATH - 1)
+        if track == CHIRP then
+            engine.play_slot_sound(CHIRP_SOUND, BIRD)
         end
         engine.set_anim(engine.get_slot(BIRD), track, PLAY_ON_SHOW)
     elseif slot == RABBIT and isAlive(RABBIT_DEAD) then
-        engine.set_anim(engine.get_slot(RABBIT), engine.rand(0, 3), PLAY_ON_SHOW)
+        engine.set_anim(engine.get_slot(RABBIT), engine.rand(0, DEATH - 1), PLAY_ON_SHOW)
     elseif slot == BUTTERFLY then
-        engine.set_anim(engine.get_slot(BUTTERFLY), engine.rand(0, 2), PLAY_ON_SHOW)
+        engine.set_anim(engine.get_slot(BUTTERFLY), engine.rand(0, #butterflyTracks - 1), PLAY_ON_SHOW)
     elseif slot == MOUSE and isAlive(MOUSE_DEAD) then
         advanceMouse()
     end
@@ -256,14 +272,14 @@ local function hitAnimal(target)
         local slot = bird and BIRD or RABBIT
         set(DEAD_ANIMALS, bit32.bor(get(DEAD_ANIMALS), bird and BIRD_DEAD or RABBIT_DEAD))
         engine.bind_to_slot(engine.get_slot(target), NO_SLOT)
-        engine.set_anim(engine.get_slot(slot), 4, PLAY_ON_SHOW)
-        engine.play_slot_sound(bird and 2 or 1, slot)
+        engine.set_anim(engine.get_slot(slot), DEATH, PLAY_ON_SHOW)
+        engine.play_slot_sound(bird and BIRD_HIT_SOUND or RABBIT_HIT_SOUND, slot)
     elseif target == EXPOSED_MOUSE then
         set(DEAD_ANIMALS, bit32.bor(get(DEAD_ANIMALS), MOUSE_DEAD))
         engine.bind_to_slot(get(MOUSE_TARGET), NO_SLOT)
         set(MOUSE_TRACK, get(MOUSE_TRACK) + 1)
         engine.set_anim(engine.get_slot(MOUSE), get(MOUSE_TRACK), PLAY_ON_SHOW)
-        engine.play_slot_sound(3, MOUSE)
+        engine.play_slot_sound(MOUSE_HIT_SOUND, MOUSE)
     else
         return
     end
@@ -287,10 +303,10 @@ end
 
 function EnterZone(zoneId, actorSlot)
     if isAlive(MOUSE_DEAD) then
-        local count = zoneId == 0 and LEFT_COUNT or RIGHT_COUNT
+        local count = zoneId == LEFT_ZONE and LEFT_COUNT or RIGHT_COUNT
         set(count, get(count) + 1)
         if engine.rand(0, 3) == 0 then
-            peek(zoneId == 0 and FACE_LEFT or FACE_RIGHT)
+            peek(zoneId == LEFT_ZONE and FACE_LEFT or FACE_RIGHT)
         end
     end
     return 0
@@ -298,7 +314,7 @@ end
 
 function LeaveZone(zoneId, actorSlot)
     if isAlive(MOUSE_DEAD) then
-        local count = zoneId == 0 and LEFT_COUNT or RIGHT_COUNT
+        local count = zoneId == LEFT_ZONE and LEFT_COUNT or RIGHT_COUNT
         set(count, get(count) - 1)
     end
     return 0

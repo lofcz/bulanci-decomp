@@ -204,7 +204,7 @@ fn a_pipe_hit_schedules_the_exit_shot_and_the_client_reproduces_it() -> Result<(
 }
 
 #[test]
-fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
+fn crane_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     let (mut runtime, mut state, mut sim) = start(65857, LevelRole::Host)?;
     let first = state.timers[0].as_ref().unwrap().delay_ms;
     advance(
@@ -216,9 +216,9 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     assert!(state.effects.contains(&LevelEffect::Packet(vec![0])));
     assert!(state.view_at_slot(6).unwrap().playing);
     advance(&mut runtime, &mut state, &mut sim, 258)?;
-    let furnace = state.view_at_slot(6).unwrap();
+    let crane = state.view_at_slot(6).unwrap();
     assert_eq!(
-        (furnace.frame, furnace.y, furnace.playing),
+        (crane.frame, crane.y, crane.playing),
         (60, -100, false)
     );
     let timer = state.timers[0].as_ref().unwrap();
@@ -227,9 +227,9 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
     advance(&mut runtime, &mut state, &mut sim, 600)?;
     assert!(state.view_at_slot(6).unwrap().playing);
     advance(&mut runtime, &mut state, &mut sim, 260)?;
-    let furnace = state.view_at_slot(6).unwrap();
+    let crane = state.view_at_slot(6).unwrap();
     assert_eq!(
-        (furnace.frame, furnace.y, furnace.playing),
+        (crane.frame, crane.y, crane.playing),
         (119, -364, false)
     );
     let timer = state.timers[0].as_ref().unwrap();
@@ -242,8 +242,8 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
         &mut sim,
         (remaining * 60 / 1000) as usize + 6,
     )?;
-    let furnace = state.view_at_slot(6).unwrap();
-    assert_eq!((furnace.frame, furnace.y, furnace.playing), (0, -347, true));
+    let crane = state.view_at_slot(6).unwrap();
+    assert_eq!((crane.frame, crane.y, crane.playing), (0, -347, true));
     Ok(())
 }
 
@@ -339,15 +339,15 @@ fn malaria_restarts_playback_before_a_simultaneous_frame_deadline() -> Result<()
 }
 
 #[test]
-fn steel_works_starts_the_furnace_before_arming_bots_in_depth_order() -> Result<()> {
+fn steel_works_starts_the_crane_before_arming_bots_in_depth_order() -> Result<()> {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 0, 0);
     let seed = 7240;
     sim.start_round(RoundRules::training(), seed);
     let (_, level) = LevelRuntime::load(65857, seed, &mut sim)?;
-    let furnace = level.timers[0].as_ref().unwrap();
-    assert_eq!(furnace.delay_ms, 50_000);
-    assert_eq!(furnace.suspend_depth, 0);
+    let crane = level.timers[0].as_ref().unwrap();
+    assert_eq!(crane.delay_ms, 50_000);
+    assert_eq!(crane.suspend_depth, 0);
     let teleport_times = [126, 127, 125].map(|id| sim.player(id).unwrap().bot.teleport_ms);
     assert_eq!(teleport_times, [6_000, 14_000, 9_000]);
     Ok(())
