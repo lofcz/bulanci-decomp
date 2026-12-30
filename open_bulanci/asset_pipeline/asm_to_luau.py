@@ -1,47 +1,24 @@
 #!/usr/bin/env python3
-"""Generate goto-free **Luau** from a curated Bulanci ``*.script.asm``.
-
-Pipeline (one unified path)::
-
-    res_XXXX_Script.bin  --(bulanci_unpack disassembler)-->  *.script.asm
-    *.script.asm         --(this module)-->                   *.lua  (Luau)
-
-Why parse the ``.asm`` (and not the raw bytecode)?  The ``.asm`` is the
-*human source of truth*: it carries the curated semantic function names
-(``place_bunny_on_log(x, y)``) and the docstrings that only exist there.
-Generating from it means an analyst editing the ``.asm`` (renaming a helper,
-fixing a comment) directly shapes the emitted Luau, and there is a single
-decode path instead of two divergent ones.
-
-Luau has **no ``goto``** (it is Lua 5.1 + extensions; ``goto`` arrived in Lua
-5.2 and Luau deliberately omits it).  An earlier bytecode->Lua transpiler
-emitted ``goto``/labels, so its output could never compile under ``mlua``'s
-Luau compiler.  This module instead reconstructs structured control flow
-(``if/elseif/else`` + ``while``/``break``/``continue`` + early ``return``)
-from the per-function control-flow graph, so the result is valid Luau.
-
-The module is split into stages, each independently testable:
-
-  1. ``parse_asm``      : ``.asm`` text  -> list[Function] (IR + raw instrs)
-  2. ``build_cfg``      : Function       -> CFG (basic blocks, reachable only)
-  3. ``structure``      : CFG            -> structured AST (no goto)   [stage 2]
-  4. ``emit_luau``      : AST            -> Luau source                [stage 2]
-
-Run ``python asm_to_luau.py --self-test`` to parse+CFG every script under
-``unpacked/`` and report anomalies (unparsed reachable instrs, dangling
-branch targets, detected loops).
-"""
+"""Compile Bulánci script resources or disassemblies into structured Luau."""
 
 from __future__ import annotations
 
+import argparse
 import json
+import mmap
 import re
+import struct
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Union
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools" / "bulanci_unpack"))
+import bulanci_unpack as unpack
+
+OPCODES = {name for table in unpack._SCRIPT_OPCODES.values() for name, _ in table.values()}
+SCRIPT_KINDS = {"Script": "level_script", "HelpScript": "help_script", "HistoryScript": "history_script"}
 
 # Comparison opcodes: name -> Lua operator. ``IfX(a, b, target)`` means
 # "if a <op> b then goto target; else fall through".
@@ -56,12 +33,6 @@ IF_OPS = {
     "IfNotEqual": "~=",
 }
 
-# Export index -> lifecycle role name (matches bulanci_unpack export table).
-EXPORT_NAMES = {
-    0: "GetInfo", 1: "OnInit", 2: "OnDeinit", 3: "OnBitmapEvt",
-    4: "OnSlotPlaced", 5: "OnSlotDisplaced", 6: "OnTimer", 7: "OnEnter",
-    8: "OnLeave", 9: "OnNetCustom", 10: "OnGameStart",
-}
 
 
 # --------------------------------------------------------------------------
@@ -111,6 +82,7 @@ _TOKEN_RE = re.compile(
       (?P<WS>\s+)
     | (?P<STRING>"(?:\\.|[^"\\])*")
     | (?P<FNREF>fn@0x[0-9A-Fa-f]+)
+    | (?P<EXPORT>export\#\d+)
     | (?P<ARROW>=>)
     | (?P<NUMBER>-?0x[0-9A-Fa-f]+|-?\d+)
     | (?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)
@@ -218,6 +190,9 @@ def parse_expr(p: _P) -> Expr:
     if t.kind == "FNREF":
         p.next()
         return FnRef(int(t.text[len("fn@"):], 16))
+    if t.kind == "EXPORT":
+        p.next()
+        return Op("Export", [Num(int(t.text.split("#")[1]))])
     if t.kind == "IDENT":
         name = t.text
         p.next()
@@ -344,9 +319,12 @@ def _parse_header(line: str):
     return addr, idx, name, params, doc
 
 
-def parse_asm(text: str) -> list:
+def parse_asm(text: str, kind=None) -> list:
     """Parse ``.asm`` text into a list of :class:`Function` (offset-bounded)."""
     lines = text.splitlines()
+    if kind is None:
+        kind = "help_script" if "BuildPage(" in text else "level_script"
+    exports = unpack._LEVEL_SCRIPT_EXPORTS if kind == "level_script" else unpack._PAGE_SCRIPT_EXPORTS
 
     # Pass 1: locate every function header (addr + metadata + body line span).
     headers = []  # (addr, idx, name, params, doc, body_line_start)
@@ -385,13 +363,18 @@ def parse_asm(text: str) -> list:
             try:
                 node = parse_command(cmd)
                 instrs.append(Instr(ioff, cmd, node))
-            except Exception as exc:  # noqa: BLE001 - defer; may be unreachable
+            except (ValueError, IndexError, TypeError) as exc:
                 instrs.append(Instr(ioff, cmd, None, str(exc)))
         instrs.sort(key=lambda x: x.off)
 
         is_export = idx is not None
         if is_export:
-            disp = EXPORT_NAMES.get(idx, f"export_{idx}")
+            if idx in exports:
+                signature = _SIG_RE.fullmatch(exports[idx][0])
+                disp = signature["name"]
+                params = [arg.strip() for arg in signature["params"].split(",") if arg.strip()]
+            else:
+                disp = f"export_{idx}"
         elif name:
             disp = name
         else:
@@ -408,7 +391,7 @@ def parse_asm(text: str) -> list:
 # --------------------------------------------------------------------------
 def classify(node: Expr):
     """Return a terminator/stmt tuple for a top-level instruction node."""
-    if isinstance(node, Sw):
+    if isinstance(node, Sw) and node.name == "Switch" and node.cases:
         return ("switch", node.scrut, node.cases)
     if isinstance(node, Op):
         if node.name == "Goto":
@@ -447,12 +430,10 @@ class CFG:
 def build_cfg(func: Function) -> CFG:
     instrs = func.instrs
     if not instrs:
-        b = Block(off=func.start + 1, term=("return", Num(0)))
-        return CFG(func, b.off, {b.off: b}, [b.off])
+        raise ValueError(f"{func.name}: empty function at {func.start:#x}")
 
     offs = [ins.off for ins in instrs]
     off_set = set(offs)
-    by_off = {ins.off: ins for ins in instrs}
     entry = offs[0]
 
     # ---- find leaders ----
@@ -528,9 +509,17 @@ def build_cfg(func: Function) -> CFG:
             continue
         reachable.add(o)
         for _lbl, t in blocks[o].succs:
-            if t is not None and t in blocks and t not in reachable:
+            if t not in blocks:
+                raise ValueError(f"{func.name}: invalid branch from {o:#x} to {t}")
+            if t not in reachable:
                 stack.append(t)
 
+    for off in reachable:
+        if None in blocks[off].stmts:
+            bad = next(ins for ins in instrs if ins.off >= off and ins.err)
+            raise ValueError(f"{func.name} at {bad.off:#x}: {bad.raw} ({bad.err})")
+        if blocks[off].term == ("fallthrough", None):
+            raise ValueError(f"{func.name}: unterminated block at {off:#x}")
     rblocks = {o: b for o, b in blocks.items() if o in reachable}
     rorder = [o for o in sorted(reachable)]
     return CFG(func, entry, rblocks, rorder)
@@ -594,26 +583,13 @@ def _build_succ(cfg: CFG):
     return succ
 
 
-def _build_postdom_succ(cfg: CFG, succ):
-    """Successor map augmented with the virtual EXIT (for post-doms)."""
-    psucc = {EXIT: []}
-    for o, blk in cfg.blocks.items():
-        ss = list(succ[o])
-        if not ss:  # return / sink -> exit
-            ss = [EXIT]
-        psucc[o] = ss
-    return psucc
-
-
-def _post_idoms(cfg: CFG, succ):
+def _post_idoms(succ):
     """Immediate post-dominators (dominators on the reversed graph)."""
-    psucc = _build_postdom_succ(cfg, succ)
-    # reverse edges
-    rev = {n: [] for n in psucc}
-    for n, ss in psucc.items():
-        for s in ss:
-            rev.setdefault(s, []).append(n)
-            rev.setdefault(n, rev.get(n, []))
+    rev = {n: [] for n in succ}
+    rev[EXIT] = []
+    for n, ss in succ.items():
+        for s in ss or [EXIT]:
+            rev[s].append(n)
     pidom, _ = _idoms(EXIT, rev)
     return pidom
 
@@ -657,24 +633,32 @@ _INV_OP = {"==": "~=", "~=": "==", "<": ">=", ">": "<=", "<=": ">", ">=": "<"}
 class Emitter:
     """Per-script emitter; holds the fn-address -> Lua-name map."""
 
-    def __init__(self, fn_names: dict):
-        self.fn_names = fn_names  # addr -> lua name
-        self.warnings = []
+    def __init__(self, funcs):
+        self.fn_names = {fn.start: fn.name for fn in reversed(funcs)}
+        self.exports = {fn.export_index: fn.name for fn in funcs if fn.is_export}
+        self.helpers = set()
 
     def fname(self, addr: int) -> str:
         n = self.fn_names.get(addr)
         if n is None:
-            self.warnings.append(f"unresolved fn@{addr:#x}")
-            return f"fn_0x{addr:04x}"
+            raise ValueError(f"unresolved fn@{addr:#x}")
         return n
 
     def expr(self, node, fn: "FnEmit") -> str:
         if isinstance(node, Num):
             return str(node.value)
         if isinstance(node, Str):
-            return json.dumps(node.value, ensure_ascii=False)
+            literal = json.dumps(node.value, ensure_ascii=False)
+            return re.sub(r"\\(?:\\|u00([0-9a-f]{2}))",
+                          lambda m: f"\\{int(m[1], 16):03}" if m[1] else m[0], literal)
         if isinstance(node, FnRef):
             return self.fname(node.addr)
+        if isinstance(node, Sw):
+            if node.name == "Select":
+                entries = ", ".join(f"[{key}] = {value}" for key, value in dict(node.cases).items())
+                return f"(({{{entries}}})[{self.expr(node.scrut, fn)}] or -1)"
+            if not node.cases:
+                return self.expr(node.scrut, fn)
         if isinstance(node, Anim):
             tracks = "{" + ", ".join(map(str, node.tracks)) + "}"
             return (f"engine.create_anim({self.expr(node.x, fn)}, "
@@ -686,12 +670,17 @@ class Emitter:
     def _op(self, node: Op, fn: "FnEmit") -> str:
         name, args = node.name, node.args
         E = lambda a: self.expr(a, fn)
-        if name == "IntConst":
+        if name in ("IntConst", "StrConst"):
             return E(args[0])
+        if name == "Export":
+            index = args[0].value
+            if index not in self.exports:
+                raise ValueError(f"unresolved export#{index}")
+            return self.exports[index]
         if name == "__list__":
             return "{" + ", ".join(E(a) for a in args) + "}"
         if name == "Rand":
-            return f"math.random({E(args[0])}, {E(args[1])})"
+            return f"engine.rand({E(args[0])}, {E(args[1])})"
         if name == "Add":
             return f"({E(args[0])} + {E(args[1])})"
         if name == "Sub":
@@ -699,20 +688,27 @@ class Emitter:
         if name == "Mul":
             return f"({E(args[0])} * {E(args[1])})"
         if name == "Div":
-            return f"math.floor({E(args[0])} / {E(args[1])})"
+            self.helpers.add("divide")
+            return f"divide({E(args[0])}, {E(args[1])})"
         if name == "Min":
             return f"math.min({E(args[0])}, {E(args[1])})"
         if name == "Max":
             return f"math.max({E(args[0])}, {E(args[1])})"
         if name == "Clamp":
-            return f"engine.clamp({E(args[0])}, {E(args[1])}, {E(args[2])})"
+            self.helpers.add("clamp")
+            return f"clamp({E(args[0])}, {E(args[1])}, {E(args[2])})"
         if name == "Negate":
             return f"(-{E(args[0])})"
         if name == "Not":
-            return f"bit32.bnot({E(args[0])})"
+            self.helpers.add("signed")
+            return f"signed(bit32.bnot({E(args[0])}))"
         if name in ("And", "Or", "ShiftLeft", "ShiftRight"):
             fnmap = {"And": "band", "Or": "bor", "ShiftLeft": "lshift", "ShiftRight": "rshift"}
-            return f"bit32.{fnmap[name]}({E(args[0])}, {E(args[1])})"
+            self.helpers.add("signed")
+            rhs = E(args[1])
+            if name.startswith("Shift"):
+                rhs = f"({rhs} % 32)"
+            return f"signed(bit32.{fnmap[name]}({E(args[0])}, {rhs}))"
         if name == "GetGlobalVar":
             return f"engine.get_global({E(args[0])})"
         if name == "SetGlobalVar":
@@ -720,16 +716,35 @@ class Emitter:
         if name == "GetLocalVar":
             return fn.local_ref(args[0].value)
         if name == "SetLocalVar":
-            # value form (rare; reachable code never nests it -- guarded below)
-            return f"engine.__setlocal_expr({fn.local_ref(args[0].value)}, {E(args[1])})"
-        if name == "ThisId":
-            return "engine.this_id()"
+            local = fn.local_ref(args[0].value)
+            return f"(function() {local} = {E(args[1])} return {local} end)()"
+        if name == "ArgCount":
+            return "argCount"
+        if name == "GetArg":
+            return f"args[{E(args[0])} + 1]"
         if name == "Call":
-            tgt = self.fname(args[0].addr)
+            tgt = E(args[0])
             rest = ", ".join(E(a) for a in args[1:])
             return f"{tgt}({rest})"
-        # generic engine call
+        if name == "StrDup":
+            return f"({E(args[0])})"
+        if name == "StrFree":
+            self.helpers.add("releaseString")
+            return f"releaseString({E(args[0])})"
+        if name in ("StrLen", "StrCharAt"):
+            self.helpers.add("wideString")
+            return "wideString(" + ", ".join(E(a) for a in args) + ")"
+        if name not in OPCODES:
+            raise ValueError(f"unknown opcode {name}")
         return f"engine.{_snake(name)}(" + ", ".join(E(a) for a in args) + ")"
+
+    def expr_stmt(self, node, fn):
+        if isinstance(node, Op) and node.name == "SetLocalVar":
+            return f"{fn.local_ref(node.args[0].value)} = {self.expr(node.args[1], fn)}"
+        result = self.expr(node, fn)
+        if not re.match(r"^[A-Za-z_]\w*(?:\.\w+)?\(", result):
+            return "local _ = " + result
+        return result
 
     def cond(self, opname, a, b, fn, invert=False) -> str:
         op = IF_OPS[opname]
@@ -756,7 +771,7 @@ class FnEmit:
 
     def local_ref(self, idx: int) -> str:
         if idx < self.var_count:
-            return f"v{idx}"
+            return f"local{idx}"
         pos = idx - self.var_count
         if 0 <= pos < len(self.param_names):
             return self.param_names[pos]
@@ -772,10 +787,19 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
     blocks = cfg.blocks
     succ = _build_succ(cfg)
     idom, dom = _idoms(cfg.entry, succ)
-    pidom = _post_idoms(cfg, succ)
+    pidom = _post_idoms(succ)
     loops = _natural_loops(cfg, succ, idom, dom)
     loop_headers = set(loops)
-    sw_counter = [0]
+    loop_joins = {}
+    for header, body in loops.items():
+        iteration = {n: [s for s in succ[n] if s in body and s != header] for n in body}
+        loop_joins[header] = _post_idoms(iteration)
+
+    def continuation(off, loopctx):
+        join = pidom.get(off, EXIT)
+        if loopctx is not None and join == EXIT:
+            join = loop_joins[loopctx[0]].get(off, EXIT)
+        return None if join == EXIT else join
 
     def stmts(blk):
         out = []
@@ -813,8 +837,7 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
             if kind == "if":
                 _, opname, a, b, tgt, nxt = t
                 then_off, else_off = tgt, nxt
-                join = pidom.get(off, EXIT)
-                joinp = None if join == EXIT else join
+                joinp = continuation(off, loopctx)
                 then_lines, then_fell = emit_region(then_off, joinp, loopctx)
                 else_lines, else_fell = emit_region(else_off, joinp, loopctx)
                 # Guard idiom: a branch that always exits (return/break/continue)
@@ -851,33 +874,38 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                 continue
             if kind == "switch":
                 _, scrut, cases, nxt = t
-                join = pidom.get(off, EXIT)
-                joinp = None if join == EXIT else join
-                sw_counter[0] += 1
-                tmp = "_sw" if sw_counter[0] == 1 else f"_sw{sw_counter[0]}"
-                lines.append(f"local {tmp} = {em.expr(scrut, fnem)}")
-                arm_fell_any = False
-                first_arm = True
+                joinp = continuation(off, loopctx)
+                tmp = em.expr(scrut, fnem)
+                if not tmp.isidentifier():
+                    lines.append(f"local choice = {tmp}")
+                    tmp = "choice"
+                arms = []
+                seen = set()
                 for val, tgt in cases:
-                    kw = "if" if first_arm else "elseif"
-                    first_arm = False
-                    arm_lines, fell = emit_region(tgt, joinp, loopctx)
-                    arm_fell_any = arm_fell_any or fell
-                    lines.append(f"{kw} {tmp} == {val} then")
-                    lines += _indent(arm_lines)
-                # default arm
-                def_lines, def_fell = emit_region(nxt, joinp, loopctx)
-                arm_fell_any = arm_fell_any or def_fell
-                if def_lines:
-                    lines.append("else")
-                    lines += _indent(def_lines)
-                lines.append("end")
+                    if val in seen:
+                        continue
+                    seen.add(val)
+                    if tgt == nxt:
+                        continue
+                    arms.append((val, *emit_region(tgt, joinp, loopctx)))
+                default, falls_through = emit_region(nxt, joinp, loopctx)
+                emitted = False
+                for val, body, fell in arms:
+                    falls_through |= fell
+                    if body != default:
+                        kw = "elseif" if emitted else "if"
+                        lines.append(f"{kw} {tmp} == {val} then")
+                        lines += _indent(body)
+                        emitted = True
+                if emitted:
+                    if default:
+                        lines.append("else")
+                        lines += _indent(default)
+                    lines.append("end")
+                else:
+                    lines += default
                 if joinp is None:
-                    if not arm_fell_any:
-                        return lines, False
-                    # some arm fell through to exit without explicit return:
-                    # nothing more to emit.
-                    return lines, True
+                    return lines, falls_through
                 off = joinp
                 continue
             # unknown terminator -> stop defensively
@@ -893,7 +921,7 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
         real_exits = [e for e in exits if not _is_return_block(blocks[e])]
         loop_exit = real_exits[0] if real_exits else None
         if len(real_exits) > 1:
-            em.warnings.append(f"loop@{h:#x} has {len(real_exits)} real exits; using first")
+            raise ValueError(f"loop at {h:#x} has {len(real_exits)} distinct exits")
         ctx = (h, loop_exit)
         body, _ = emit_region(h, None, ctx, is_body_root=True)
         out = ["while true do"]
@@ -909,14 +937,6 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
     return body
 
 
-# Attach a statement-context expression emitter to Emitter (assignments etc.)
-def _expr_stmt(self: Emitter, node, fn: FnEmit) -> str:
-    if isinstance(node, Op) and node.name == "SetLocalVar":
-        return f"{fn.local_ref(node.args[0].value)} = {self.expr(node.args[1], fn)}"
-    return self.expr(node, fn)
-
-
-Emitter.expr_stmt = _expr_stmt  # type: ignore[attr-defined]
 
 
 # --------------------------------------------------------------------------
@@ -963,34 +983,17 @@ def _max_local_index(func: Function) -> int:
     return hi
 
 
-def transpile_asm(text: str) -> str:
-    funcs = parse_asm(text)
-    # name map
-    fn_names = {}
-    for fn in funcs:
-        fn_names[fn.start] = fn.name
+def transpile_asm(text: str, kind=None) -> str:
+    funcs = parse_asm(text, kind)
+    if not funcs:
+        raise ValueError("No entry points in script")
     arities = _collect_call_arities(funcs)
-    em = Emitter(fn_names)
-
-    out = [
-        "--!nonstrict",
-        "-- Generated by asm_to_luau.py from the curated *.script.asm.",
-        "-- DO NOT EDIT BY HAND: edit the .asm and regenerate. Luau has no goto;",
-        "-- control flow is reconstructed as if/elseif/else + while/break/continue.",
-        'local engine = require("engine")',
-        "",
-    ]
-
-    # Forward-declare every helper (non-export) as a local up front.  Lua does
-    # not hoist `local function`, so without this an earlier function calling a
-    # helper defined later in the file would bind to a (nil) global.  With the
-    # names declared here, the later `function NAME(...)` bodies assign to these
-    # locals and all cross-references resolve.  Exports stay global entry points.
+    em = Emitter(funcs)
+    out = []
     local_names = [fn.name for fn in funcs if not fn.is_export]
+    for chunk in _chunk_names(local_names):
+        out.append("local " + ", ".join(chunk))
     if local_names:
-        out.append("-- forward declarations (helpers are file-locals)")
-        for chunk in _chunk_names(local_names):
-            out.append("local " + ", ".join(chunk))
         out.append("")
 
     for fn in funcs:
@@ -998,137 +1001,231 @@ def transpile_asm(text: str) -> str:
             _max_local_index(fn) - fn.var_count + 1,
             arities.get(fn.start, 0),
             len(fn.params),
-            0,
         )
-        pnames = [fn.params[i] if i < len(fn.params) else f"p{i}" for i in range(nparams)]
-        fnem = FnEmit(fn, nparams, pnames)
-        cfg = build_cfg(fn)
-
-        if fn.doc:
-            for dl in _wrap_doc(fn.doc):
-                out.append("-- " + dl)
-        sig = ", ".join(pnames)
-        # Both exports and helpers use `function NAME(...)`; helper names were
-        # forward-declared as locals above, so this assigns to the local (not a
-        # new global) while exports remain global engine entry points.
-        out.append(f"function {fn.name}({sig})")
+        pnames = [fn.params[i] if i < len(fn.params) else f"arg{i}" for i in range(nparams)]
+        varargs = any(re.search(r"\b(?:ArgCount|GetArg)\(", ins.raw) for ins in fn.instrs)
+        params = "..." if varargs else ", ".join(pnames)
+        out.append(f"function {fn.name}({params})")
         decls = []
-        if fn.var_count > 0:
-            names = ", ".join(f"v{i}" for i in range(fn.var_count))
+        if varargs:
+            decls += ['local argCount = select("#", ...)', "local args = {...}"]
+            pnames = [f"args[{i + 1}]" for i in range(nparams)]
+        fnem = FnEmit(fn, nparams, pnames)
+        if fn.var_count:
+            names = ", ".join(f"local{i}" for i in range(fn.var_count))
             zeros = ", ".join("0" for _ in range(fn.var_count))
             decls.append(f"local {names} = {zeros}")
-        body = decls + structure_function(cfg, em, fnem)
-        out += _indent(body)
-        out.append("end")
-        out.append("")
+        out += _indent(decls + structure_function(build_cfg(fn), em, fnem))
+        out += ["end", ""]
 
-    if em.warnings:
-        out.append("-- emitter warnings: " + "; ".join(sorted(set(em.warnings))))
-    return "\n".join(out) + "\n"
-
-
-def _chunk_names(names, width: int = 92):
-    """Group names so each `local a, b, c` line stays within `width` chars."""
-    lines, cur, cur_len = [], [], len("local ")
-    for n in names:
-        add = len(n) + (2 if cur else 0)
-        if cur and cur_len + add > width:
-            lines.append(cur)
-            cur, cur_len = [n], len("local ") + len(n)
-        else:
-            cur.append(n)
-            cur_len += add
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def _wrap_doc(doc: str, width: int = 96):
-    words = doc.split()
-    lines, cur = [], ""
-    for w in words:
-        if cur and len(cur) + 1 + len(w) > width:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = (cur + " " + w).strip()
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-# --------------------------------------------------------------------------
-# CLI
-# --------------------------------------------------------------------------
-def _iter_asm_files():
-    """All curated script .asm under unpacked/, deduped by resource name.
-
-    Covers level (``*_Script``), history (``*_HistoryScript``) and help
-    (``*_HelpScript``) scripts -- a single ``.asm -> .lua`` path for every
-    kind, since the emitter is driven by the rendered opcode *names* and
-    needs no per-kind opcode table.  When the same resource appears in
-    several pack folders the ``overlay`` copy wins (the built-in master pack).
-    """
-    seen = {}
-    for p in sorted((REPO / "unpacked").glob("**/*Script.script.asm")):
-        prev = seen.get(p.name)
-        if prev is None or ("overlay" in p.parts and "overlay" not in prev.parts):
-            seen[p.name] = p
-    return [seen[k] for k in sorted(seen)]
+    header = ['local engine = require("@engine")', ""]
+    if "signed" in em.helpers:
+        header += [
+            "local function signed(value)",
+            "    return (value + 2147483648) % 4294967296 - 2147483648",
+            "end", "",
+        ]
+    if "divide" in em.helpers:
+        header += [
+            "local function divide(dividend, divisor)",
+            "    local quotient = math.modf(dividend / divisor)",
+            "    return quotient",
+            "end", "",
+        ]
+    if "clamp" in em.helpers:
+        header += [
+            "local function clamp(upper, lower, value)",
+            "    return math.max(lower, math.min(upper, value))",
+            "end", "",
+        ]
+    if "releaseString" in em.helpers:
+        header += ["local function releaseString(value)", "    return 0", "end", ""]
+    if "wideString" in em.helpers:
+        header += [
+            "local function wideString(text, index)",
+            "    if text == 0 then return 0 end",
+            "    local length = 0",
+            "    for _, code in utf8.codes(text) do",
+            "        if code > 65535 then",
+            "            code -= 65536",
+            "            if length == index then return 55296 + math.floor(code / 1024) end",
+            "            length += 1",
+            "            code = 56320 + code % 1024",
+            "        end",
+            "        if length == index then return code end",
+            "        length += 1",
+            "    end",
+            "    return index == nil and length or 0",
+            "end", "",
+        ]
+    return "\n".join(header + out)
 
 
-def _resname(asm_path: Path) -> str:
-    return asm_path.name[: -len(".script.asm")]
+def _chunk_names(names, width=92):
+    chunk = []
+    for name in names:
+        if chunk and len(", ".join(chunk + [name])) + len("local ") > width:
+            yield chunk
+            chunk = []
+        chunk.append(name)
+    if chunk:
+        yield chunk
 
 
-def batch(out_dir: Path) -> int:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    n = 0
-    for path in _iter_asm_files():
-        lua = transpile_asm(path.read_text(encoding="utf-8"))
-        dst = out_dir / (_resname(path) + ".lua")
-        dst.write_text(lua, encoding="utf-8")
-        print(f"  {path.name} -> {dst.name}")
-        n += 1
-    print(f"asm_to_luau: wrote {n} Luau level scripts to {out_dir}")
-    return 0
+def disassemble_resource(raw: bytes, kind="level_script") -> str:
+    if len(raw) < 12:
+        raise ValueError("Truncated CDSScript header")
+    size, count, globals_count = struct.unpack_from("<iii", raw)
+    end = 12 + size
+    if size <= 0 or count <= 0 or globals_count < 0 or end + 4 * count > len(raw):
+        raise ValueError("Invalid CDSScript header")
+    exports = struct.unpack_from(f"<{count}i", raw, end)
+    if any(entry < 0 or entry >= size for entry in exports):
+        raise ValueError("Export offset outside CDSScript bytecode")
+    return unpack._disassemble_script(raw[12:end], exports, kind=kind)
 
 
-def _self_test():
-    nfiles = nfuncs = 0
-    gotos = 0
-    for path in _iter_asm_files():
-        nfiles += 1
+def transpile_resource(raw: bytes, kind="level_script") -> str:
+    return transpile_asm(disassemble_resource(raw, kind), kind)
+
+
+def level_scripts(path: Path):
+    with path.open("rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        info, offsets = unpack.container_directory(data, 0)
+        blocks = {}
+
+        def read(start, length):
+            end = start + length
+            if start < 0 or length < 0 or end > info.uncompressed_size:
+                raise ValueError(f"Invalid EAP range {start}..{end}")
+            first = start // unpack.CHUNK_SIZE
+            last = (end - 1) // unpack.CHUNK_SIZE
+            for index in range(first, last + 1):
+                if index not in blocks:
+                    blocks[index] = unpack.decompress_chunk(data, info, offsets, index)
+            chunk = b"".join(blocks[i] for i in range(first, last + 1))
+            offset = start % unpack.CHUNK_SIZE
+            return chunk[offset:offset + length]
+
+        count, = struct.unpack("<i", read(0, 4))
+        headers, origin, _ = unpack.parse_eap_bundle(read(0, 8 + count * unpack.HEADER_RECORD_STRIDE))
+        for header in headers:
+            if header.class_id == unpack.CLASS_SCRIPT:
+                start = origin + header.position
+                if header.position < 0 or struct.unpack("<I", read(start, 4))[0] != header.class_id:
+                    raise ValueError(f"Invalid script record {header.id}")
+                yield header.id, read(start + 4, header.size)
+
+
+def compile_maps(directory: Path, destination: Optional[Path]) -> int:
+    files = sorted(p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == ".eap")
+    if not files:
+        raise ValueError(f"No EAP maps in {directory}")
+    failures = scripts = 0
+    for path in files:
         try:
-            lua = transpile_asm(path.read_text(encoding="utf-8"))
-        except Exception as exc:  # noqa: BLE001
-            print(f"  FAIL {path.name}: {exc}")
-            continue
-        nfuncs += lua.count("\nfunction ") + lua.count("\nlocal function ")
-        code_lines = [l for l in lua.splitlines() if not l.lstrip().startswith("--")]
-        if any(re.search(r"\bgoto\b", l) or "::" in l for l in code_lines):
-            gotos += 1
-            print(f"  GOTO present in {path.name}")
-    print(f"\ntranspiled {nfiles} scripts, ~{nfuncs} functions, {gotos} with goto")
+            entries = list(level_scripts(path))
+            if not entries:
+                raise ValueError("No level scripts")
+            for resource, raw in entries:
+                output = transpile_resource(raw)
+                if destination:
+                    _write(destination / path.stem / f"{resource}.luau", output)
+                print(f"{path.name} {resource} {output.count('function ')} functions")
+                scripts += 1
+        except (ValueError, OSError, struct.error, RecursionError, IndexError) as error:
+            print(f"{path.name} failed: {error}")
+            failures += 1
+    print(f"{len(files)} EAP files, {scripts} scripts, {failures} failures")
+    return int(failures > 0)
+
+
+def _source_name(path):
+    return path.name.removesuffix(".script.asm").removesuffix(".bin")
+
+
+def compile_script(path: Path) -> str:
+    if path.suffix.lower() == ".eap":
+        scripts = list(level_scripts(path))
+        if len(scripts) != 1:
+            raise ValueError(f"Expected one level script in {path}, got {len(scripts)}")
+        return transpile_resource(scripts[0][1])
+    name = _source_name(path)
+    kind = SCRIPT_KINDS.get(name.split("_")[-1], "level_script")
+    if path.suffix == ".bin":
+        return transpile_resource(path.read_bytes(), kind)
+    text = path.read_text(encoding="utf-8-sig")
+    sibling = path.with_name(name + ".bin")
+    if path.name.endswith(".script.asm") and " ; GetInfo(" in text and sibling.exists():
+        return transpile_resource(sibling.read_bytes(), kind)
+    return transpile_asm(text, kind)
+
+
+def _scripts(root: Path):
+    scripts = {}
+    for suffix in ("script.asm", "bin"):
+        for path in sorted(root.glob(f"**/*Script.{suffix}")):
+            name = _source_name(path)
+            if name.split("_")[-1] in SCRIPT_KINDS:
+                scripts[path.parent, name] = path
+    yield from sorted(scripts.values(), key=lambda p: (p.parent != root / "overlay", str(p).casefold()))
 
 
 DEFAULT_OUT = REPO / "open_bulanci" / "assets" / "levels"
+STOCK_DIR = REPO / "open_bulanci" / "paks" / "base_levels" / "levels"
+
+
+def _write(path: Path, code: str):
+    if path.resolve().is_relative_to(STOCK_DIR.resolve()):
+        raise ValueError(f"Refusing to overwrite an authored level: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(code, encoding="utf-8", newline="\n")
+
+
+def batch(out_dir: Path, *, root: Path = REPO / "unpacked", check=False) -> int:
+    generated = set()
+    count = 0
+    for script in _scripts(root):
+        if not check and script.parent == root / "overlay" and _source_name(script).endswith("_Script"):
+            continue
+        try:
+            code = compile_script(script)
+        except ValueError as exc:
+            raise ValueError(f"{script}: {exc}") from exc
+        count += 1
+        if not check:
+            name = _source_name(script) + ".lua"
+            destination = script.parent.relative_to(root) / name if name in generated else Path(name)
+            _write(out_dir / destination, code)
+            generated.add(name)
+    print(f"{'Checked' if check else 'Generated'} {count} Luau scripts")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--maps", action="store_true", help="Check all EAP scripts, optionally emit per-map Luau")
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--all", "--batch", action="store_true")
+    parser.add_argument("source", type=Path, nargs="?")
+    parser.add_argument("destination", type=Path, nargs="?")
+    args = parser.parse_args()
+    if args.maps:
+        if args.source is None:
+            parser.error("--maps requires an EAP directory")
+        return compile_maps(args.source, args.destination)
+    if args.all or args.self_test or args.source is None:
+        return batch(args.source or DEFAULT_OUT, check=args.self_test)
+    code = compile_script(args.source)
+    if args.destination is None:
+        sys.stdout.write(code)
+    else:
+        _write(args.destination, code)
+    return 0
+
 
 if __name__ == "__main__":
-    if "--self-test" in sys.argv:
-        _self_test()
-    elif len(sys.argv) == 1:
-        # Drop-in batch mode (invoked by rebuild_assets.py): regenerate every
-        # level/history/help script .lua from its curated .asm.
-        sys.exit(batch(DEFAULT_OUT))
-    elif sys.argv[1] in ("--all", "--batch"):
-        out = Path(sys.argv[2]) if len(sys.argv) >= 3 else DEFAULT_OUT
-        sys.exit(batch(out))
-    else:
-        src = Path(sys.argv[1])
-        out = transpile_asm(src.read_text(encoding="utf-8"))
-        if len(sys.argv) >= 3:
-            Path(sys.argv[2]).write_text(out, encoding="utf-8")
-            print(f"wrote {sys.argv[2]} ({len(out.splitlines())} lines)")
-        else:
-            sys.stdout.write(out)
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, struct.error, RecursionError, IndexError) as exc:
+        sys.exit(f"Script conversion failed: {exc}")
