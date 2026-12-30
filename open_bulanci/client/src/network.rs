@@ -90,7 +90,6 @@ struct Latency {
 }
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
-const RECENT_INPUTS: usize = MAX_INPUTS / 2;
 const PING_INTERVAL: Duration = Duration::from_millis(250);
 
 impl Latency {
@@ -719,7 +718,7 @@ impl ReplayRequest {
 mod lobby;
 
 #[path = "network/clock.rs"]
-mod clock;
+pub(crate) mod clock;
 
 #[derive(Clone, Copy)]
 enum RoundEnd {
@@ -1257,23 +1256,48 @@ impl NetworkClient {
         send(&self.socket, addr, &packet)
     }
 
-    pub fn submit_held(&mut self, peer: &mut Predictor, mut frame: InputFrame) -> io::Result<()> {
-        let held = peer
-            .simulation()
-            .player(frame.player)
-            .map(|player| player.previous_input)
-            .unwrap_or_default();
-        frame.inputs = held.held_with(frame.inputs);
-        if let Some(Some(previous)) = self.last_controls.get(frame.player as usize) {
-            frame.inputs = previous.inputs.held_with(frame.inputs);
-        }
-        self.submit_predicted(peer, frame)
+    pub fn submit_held(&mut self, peer: &mut Predictor, frame: InputFrame) -> io::Result<()> {
+        self.submit_controls(peer, [frame], true)
     }
 
     pub fn submit_predicted(&mut self, peer: &mut Predictor, frame: InputFrame) -> io::Result<()> {
+        self.submit_controls(peer, [frame], false)
+    }
+
+    pub(crate) fn submit_controls(
+        &mut self,
+        peer: &mut Predictor,
+        frames: impl IntoIterator<Item = InputFrame>,
+        held_only: bool,
+    ) -> io::Result<()> {
         if matches!(self.round_end, RoundEnd::Confirmed) {
             return Ok(());
         }
+        let queued = self.inputs.len();
+        let mut presses = Vec::new();
+        for mut frame in frames {
+            if held_only {
+                let held = peer
+                    .simulation()
+                    .player(frame.player)
+                    .map(|player| player.previous_input)
+                    .unwrap_or_default();
+                frame.inputs = held.held_with(frame.inputs);
+                if let Some(Some(previous)) = self.last_controls.get(frame.player as usize) {
+                    frame.inputs = previous.inputs.held_with(frame.inputs);
+                }
+            }
+            self.queue_predicted(peer, frame, &mut presses)?;
+        }
+        self.flush_new_inputs(queued, presses)
+    }
+
+    fn queue_predicted(
+        &mut self,
+        peer: &mut Predictor,
+        frame: InputFrame,
+        presses: &mut Vec<InputFrame>,
+    ) -> io::Result<()> {
         let player = frame.player;
         if !self.playing
             || !self.slots.contains(&player)
@@ -1283,7 +1307,6 @@ impl NetworkClient {
             return Err(invalid("invalid local input slot or scheduling deadline"));
         }
         let slot = player as usize;
-        let queued = self.inputs.len();
         if let Some(previous) = &self.last_controls[slot] {
             let first = previous
                 .tick
@@ -1299,25 +1322,23 @@ impl NetworkClient {
                         player,
                         inputs: held,
                     };
-                    self.queue_input(bridge.clone())?;
+                    self.queue_input(bridge.clone(), presses)?;
                     peer.predict(bridge).map_err(invalid)?;
                 }
             }
         }
-        self.queue_input(frame.clone())?;
-        self.flush_new_inputs(queued)?;
-        peer.predict(frame.clone()).map_err(invalid)?;
-        self.last_controls[slot] = Some(frame);
-        Ok(())
+        self.queue_input(frame.clone(), presses)?;
+        peer.predict(frame).map_err(invalid)
     }
 
     pub fn submit(&mut self, input: InputFrame) -> io::Result<()> {
         let queued = self.inputs.len();
-        self.queue_input(input)?;
-        self.flush_new_inputs(queued)
+        let mut presses = Vec::new();
+        self.queue_input(input, &mut presses)?;
+        self.flush_new_inputs(queued, presses)
     }
 
-    fn queue_input(&mut self, input: InputFrame) -> io::Result<()> {
+    fn queue_input(&mut self, input: InputFrame, presses: &mut Vec<InputFrame>) -> io::Result<()> {
         if !self.playing || !self.slots.contains(&input.player) {
             return Err(invalid("input slot is not owned by this connection"));
         }
@@ -1338,14 +1359,16 @@ impl NetworkClient {
                 Err(invalid("input already submitted for this tick"))
             };
         }
-        let previous = self.last_controls[input.player as usize]
-            .as_ref()
-            .map(|frame| frame.inputs)
-            .unwrap_or_default();
-        if (input.inputs.shoot && !previous.shoot)
-            || (input.inputs.next_weapon && !previous.next_weapon)
-        {
-            self.send(Message::Inputs(vec![input.clone()]))?;
+        let last = &mut self.last_controls[input.player as usize];
+        if last.as_ref().is_none_or(|frame| frame.tick < input.tick) {
+            let previous = last.as_ref().map(|frame| frame.inputs).unwrap_or_default();
+            if !cfg!(target_arch = "wasm32")
+                && ((input.inputs.shoot && !previous.shoot)
+                    || (input.inputs.next_weapon && !previous.next_weapon))
+            {
+                presses.push(input.clone());
+            }
+            *last = Some(input.clone());
         }
         self.last_input_tick = self.last_input_tick.max(input.tick);
         self.deadlines
@@ -1354,26 +1377,38 @@ impl NetworkClient {
         Ok(())
     }
 
-    fn flush_new_inputs(&mut self, queued: usize) -> io::Result<()> {
-        let added = &self.inputs[queued..];
-        if added.is_empty() {
+    fn flush_new_inputs(&mut self, queued: usize, presses: Vec<InputFrame>) -> io::Result<()> {
+        let added = self.inputs.len() - queued;
+        if added == 0 {
             return Ok(());
         }
-        if added.len() > 1 {
-            let older = &added[..added.len().saturating_sub(RECENT_INPUTS)];
-            for batch in added.chunks(MAX_INPUTS).chain(older.chunks(MAX_INPUTS)) {
+        if added > self.slots.len() {
+            self.inputs[queued..].sort_unstable_by_key(|input| (input.tick, input.player));
+        }
+        if added > MAX_INPUTS {
+            let fresh = &self.inputs[queued..];
+            let older = &fresh[..added - MAX_INPUTS];
+            for batch in fresh.chunks(MAX_INPUTS).chain(older.chunks(MAX_INPUTS)) {
                 self.send(Message::Inputs(batch.to_vec()))?;
             }
         }
-        self.send_inputs(Instant::now())
+        self.send_inputs(Instant::now(), added)?;
+        if added <= MAX_INPUTS && !presses.is_empty() {
+            self.send(Message::Inputs(presses))?;
+        }
+        Ok(())
     }
 
-    fn send_inputs(&mut self, now: Instant) -> io::Result<()> {
-        self.retry_inputs = now + self.config.as_ref().unwrap().tick_duration();
+    fn send_inputs(&mut self, now: Instant, added: usize) -> io::Result<()> {
+        self.retry_inputs = now + self.config.as_ref().unwrap().tick_duration() * 2;
         if self.inputs.len() <= MAX_INPUTS {
             return self.send(Message::Inputs(self.inputs.clone()));
         }
-        let recent_start = self.inputs.len() - RECENT_INPUTS;
+        let recent_count = (self.slots.len() * INPUT_BACKUP_TICKS as usize)
+            .max(MAX_INPUTS / 2)
+            .max(added)
+            .min(MAX_INPUTS);
+        let recent_start = self.inputs.len() - recent_count;
         let (pending, recent) = self.inputs.split_at_mut(recent_start);
         let retries = MAX_INPUTS - recent.len();
         let mut batch = Vec::with_capacity(MAX_INPUTS);
@@ -1745,7 +1780,7 @@ impl NetworkClient {
             self.flush_bonus_keys(now)?;
         }
         if !self.inputs.is_empty() && now >= self.retry_inputs {
-            self.send_inputs(now)?;
+            self.send_inputs(now, 0)?;
         }
         if let Some((paused, retry)) = self.pending_pause {
             if now >= retry {
@@ -2533,7 +2568,7 @@ fn sudden_delay_growth_batches_split_controls_and_recovers_lost_packets() {
                     lost_bridge[player] = true;
                     continue;
                 }
-                if inputs.len() == 1 && inputs[0].inputs.next_weapon {
+                if !lost_tap && inputs.iter().any(|input| input.inputs.next_weapon) {
                     lost_tap = true;
                     continue;
                 }
@@ -2561,6 +2596,161 @@ fn sudden_delay_growth_batches_split_controls_and_recovers_lost_packets() {
         peer.receive(frame).unwrap();
     }
     assert_eq!(peer.rollbacks(), 0);
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn resubmitting_a_split_command_does_not_undo_a_later_release() {
+    let (mut host, mut guest, _socket) = split_guest(2);
+    host.schedule(1, Command::Start).unwrap();
+    host.advance().unwrap();
+    guest.through = host.tick();
+    let mut peer = Predictor::new(host.snapshot()).unwrap();
+    let right = |tick, right| InputFrame {
+        player: 2,
+        tick,
+        inputs: FrameInputs {
+            right,
+            ..Default::default()
+        },
+    };
+    for frame in [
+        right(4, true),
+        right(5, false),
+        right(4, true),
+        right(9, true),
+    ] {
+        guest.submit_predicted(&mut peer, frame).unwrap();
+    }
+    assert_eq!(
+        guest.inputs,
+        [right(4, true), right(5, false), right(9, true)]
+    );
+    guest.through = 5;
+    assert!(guest.submit_predicted(&mut peer, right(4, true)).is_err());
+    assert!(guest.submit_predicted(&mut peer, right(9, false)).is_err());
+    assert_eq!(guest.last_controls[2], Some(right(9, true)));
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn split_lead_jump_repeats_held_and_released_controls_after_a_lost_relay_burst() {
+    let (mut host, mut guest, socket) = split_guest(3);
+    guest.link = Some(Link::new(
+        [3; 16],
+        None,
+        Some(socket.local_addr().unwrap()),
+        Instant::now(),
+    ));
+    host.schedule(1, Command::Start).unwrap();
+    host.advance().unwrap();
+    guest.through = host.tick();
+    guest.high_water = host.tick();
+    let mut peer = Predictor::new(host.snapshot()).unwrap();
+    let delay = host.config().input_delay;
+    let first = guest.next_input_tick(peer.tick(), delay).unwrap();
+    let controls = |player, tick, changed| InputFrame {
+        tick,
+        player,
+        inputs: FrameInputs {
+            right: player == 1,
+            shoot: if changed { player == 3 } else { player == 1 },
+            next_weapon: !changed && player == 2,
+            left: player == 3,
+            ..Default::default()
+        },
+    };
+    let drain = || {
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let mut packets = Vec::new();
+        while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
+            if let Some(Packet::Relay {
+                message: Message::Inputs(inputs),
+                ..
+            }) = Packet::decode(&bytes[..n])
+            {
+                assert!((1..=MAX_INPUTS).contains(&inputs.len()));
+                packets.push(inputs);
+            }
+        }
+        packets
+    };
+    let initial = [1, 2, 3].map(|player| controls(player, first, false));
+    guest
+        .submit_controls(&mut peer, initial.clone(), false)
+        .unwrap();
+    assert_eq!(drain(), [initial.to_vec(), initial[..2].to_vec()]);
+    for frame in initial {
+        host.submit(frame).unwrap();
+    }
+    guest.latency.samples.push_back(1600);
+    let last = guest.next_input_tick(first, delay).unwrap();
+    let current = [1, 2, 3].map(|player| controls(player, last, true));
+    guest.submit_controls(&mut peer, current, false).unwrap();
+    let burst = drain();
+    let packets = (3 * (last - first) as usize).div_ceil(MAX_INPUTS);
+    assert_eq!(burst.len(), 2 * packets);
+    for frame in burst.into_iter().skip(packets).flatten() {
+        assert!(host.submit(frame).unwrap());
+    }
+    peer.advance_to(last).unwrap();
+    while host.tick() < last {
+        let frame = host.advance().unwrap();
+        if frame.tick >= first {
+            for player in 1..=3 {
+                let mut expected = controls(player, frame.tick, frame.tick == last);
+                if frame.tick > first && frame.tick < last {
+                    expected.inputs.shoot = false;
+                    expected.inputs.next_weapon = false;
+                }
+                assert_eq!(frame.inputs[player as usize], expected);
+            }
+        }
+        peer.receive(frame).unwrap();
+    }
+    assert_eq!(peer.rollbacks(), 0);
+    assert_eq!(peer.confirmed_hash(), host.hash());
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn single_submission_sends_immediately_and_retries_without_another_seat() {
+    let (mut host, mut guest, socket) = split_guest(3);
+    host.schedule(1, Command::Start).unwrap();
+    host.advance().unwrap();
+    guest.through = host.tick();
+    let mut peer = Predictor::new(host.snapshot()).unwrap();
+    let shot = InputFrame {
+        player: 2,
+        tick: 4,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    let drain = || {
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let mut sent = Vec::new();
+        while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
+            if let Some(Packet::Direct {
+                message: Message::Inputs(inputs),
+                ..
+            }) = Packet::decode(&bytes[..n])
+            {
+                sent.extend(inputs);
+            }
+        }
+        sent
+    };
+    guest.submit_predicted(&mut peer, shot.clone()).unwrap();
+    assert_eq!(drain(), [shot.clone(), shot.clone()]);
+    let deadline = guest.retry_inputs;
+    guest
+        .drive(deadline - host.config().tick_duration())
+        .unwrap();
+    assert!(drain().is_empty());
+    guest.drive(deadline).unwrap();
+    assert_eq!(drain(), [shot]);
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -2602,19 +2792,17 @@ fn split_taps_are_predicted_immediately_and_reach_the_authority_after_burst_loss
             let tick = guest
                 .next_input_tick(peer.tick(), config.input_delay)
                 .unwrap();
-            for player in 1..config.capacity {
-                let input = InputFrame {
-                    player,
-                    tick,
-                    inputs: FrameInputs {
-                        shoot: player == 1 && visible == tap,
-                        next_weapon: player == 2 && visible == tap,
-                        right: player == 3 && visible == tap,
-                        ..Default::default()
-                    },
-                };
-                guest.submit_predicted(&mut peer, input).unwrap();
-            }
+            let controls = (1..config.capacity).map(|player| InputFrame {
+                player,
+                tick,
+                inputs: FrameInputs {
+                    shoot: player == 1 && visible == tap,
+                    next_weapon: player == 2 && visible == tap,
+                    right: player == 3 && visible == tap,
+                    ..Default::default()
+                },
+            });
+            guest.submit_controls(&mut peer, controls, false).unwrap();
             peer.advance_to(tick).unwrap();
             if visible == tap {
                 assert_eq!(peer.tick(), tick, "{rtt}ms, {jitter}ms jitter");
@@ -2625,21 +2813,28 @@ fn split_taps_are_predicted_immediately_and_reach_the_authority_after_burst_loss
                     .any(|e| matches!(e, GameEvent::Fired { player: 1, .. })));
                 shot = Some((tick, peer.hash()));
             }
+            let mut packets = 0;
             while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
-                if (tap..tap + 2).contains(&visible) {
-                    continue;
-                }
                 if let Some(Packet::Direct {
                     message: Message::Inputs(inputs),
                     ..
                 }) = Packet::decode(&bytes[..n])
                 {
+                    packets += 1;
                     assert!(inputs.len() <= MAX_INPUTS);
+                    if (tap..tap + 2).contains(&visible) {
+                        continue;
+                    }
                     for input in inputs {
                         host.submit(input).unwrap();
                     }
                 }
             }
+            assert_eq!(
+                packets,
+                1 + usize::from(visible == tap),
+                "tick {visible}, rtt {rtt}, jitter {jitter}"
+            );
         }
         let (tick, hash) = shot.unwrap();
         while host.tick() < tick + 1 {
@@ -2693,17 +2888,15 @@ fn both_seats_respond_at_peak_delay_and_reconcile_after_a_sudden_drop() {
             assert!(!tap && visible > drop);
             continue;
         };
-        for player in 1..=2 {
-            let input = InputFrame {
-                tick,
-                player,
-                inputs: FrameInputs {
-                    shoot: tap,
-                    ..Default::default()
-                },
-            };
-            guest.submit_predicted(&mut peer, input).unwrap();
-        }
+        let controls = (1..=2).map(|player| InputFrame {
+            tick,
+            player,
+            inputs: FrameInputs {
+                shoot: tap,
+                ..Default::default()
+            },
+        });
+        guest.submit_controls(&mut peer, controls, false).unwrap();
         peer.advance_to(tick).unwrap();
         if tap {
             assert_eq!(peer.tick(), tick);

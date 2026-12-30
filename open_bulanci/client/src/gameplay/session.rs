@@ -765,13 +765,7 @@ impl Session {
                     else {
                         continue;
                     };
-                    for frame in self.controls.frames(tick) {
-                        if blocked {
-                            endpoint.submit_held(peer, frame)?;
-                        } else {
-                            endpoint.submit_predicted(peer, frame)?;
-                        }
-                    }
+                    endpoint.submit_controls(peer, self.controls.frames(tick), blocked)?;
                     self.predict_to(tick, &mut after_tick)?;
                     continue;
                 }
@@ -1010,6 +1004,59 @@ mod tests {
             }
             assert_eq!(game.confirmed(), (1, host.hash()));
             Ok((host, game, client, socket))
+        }
+
+        #[test]
+        fn split_session_sends_one_complete_packet_per_simulation_step() -> Result<()> {
+            let (mut client, socket, host) = crate::network::sparse_guest().unwrap();
+            socket.set_nonblocking(true)?;
+            let mut session = Session::online(host.snapshot(), &[2, 3], &two_players().players)?;
+            let mut input = Input::default();
+            let shoot = session.controls.keys[0][4];
+            let weapon = session.controls.keys[1][5];
+            input.key(shoot, true);
+            input.key(weapon, true);
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            let mut first = None;
+            for step in 0..3 {
+                session.update(
+                    host.config().tick_duration(),
+                    Some(&input),
+                    Some(&mut client),
+                    false,
+                    |_| {},
+                )?;
+                let mut packets = Vec::new();
+                while let Some((n, _)) = receive(&socket, &mut bytes)? {
+                    if let Some(Packet::Direct {
+                        message: Message::Inputs(inputs),
+                        ..
+                    }) = Packet::decode(&bytes[..n])
+                    {
+                        packets.push(inputs);
+                    }
+                }
+                assert_eq!(packets.len(), 1 + usize::from(step == 0));
+                if step == 0 {
+                    assert_eq!(packets[1], packets[0]);
+                }
+                let batch = &packets[0];
+                let start = *first.get_or_insert(batch[0].tick);
+                assert_eq!(batch.len(), 2 * (step + 1));
+                for (i, pair) in batch.chunks_exact(2).enumerate() {
+                    assert_eq!([pair[0].player, pair[1].player], [2, 3]);
+                    assert!(pair.iter().all(|f| f.tick == start + i as u64));
+                    assert_eq!(pair[0].inputs.shoot, i < 2);
+                    assert_eq!(pair[1].inputs.next_weapon, i < 2);
+                    assert!(!pair[1].inputs.shoot && !pair[0].inputs.next_weapon);
+                }
+                input.reset();
+                if step == 1 {
+                    input.key(shoot, false);
+                    input.key(weapon, false);
+                }
+            }
+            Ok(())
         }
 
         #[test]
