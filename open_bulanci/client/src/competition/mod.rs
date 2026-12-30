@@ -23,7 +23,7 @@ use play::{Media, Play, Source};
 use std::time::Duration;
 use studio::Cast;
 
-const SAVED_GAME: &str = "LastArena";
+pub(crate) const SAVED_GAME: &str = "LastArena";
 
 pub(crate) struct Competition {
     lobby: Lobby,
@@ -169,14 +169,16 @@ impl Competition {
                 watch,
                 host,
                 join,
+                room,
             } => (
                 Source::play(
                     settings,
                     &name,
                     watch,
-                    host.as_deref(),
+                    host.as_deref()
+                        .map(|bind| if room.is_some() { "0.0.0.0:0" } else { bind }),
                     join.as_deref(),
-                    None,
+                    host.as_deref().or(join.as_deref()).zip(room.as_deref()),
                 )?,
                 name,
             ),

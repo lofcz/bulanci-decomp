@@ -82,7 +82,10 @@ impl Backend for WindowsStore {
     }
 
     fn write(&self, change: Change<'_>) -> Result<()> {
-        if matches!(change, Change::Bytes(LAST_REPLAY, _)) {
+        if matches!(
+            change,
+            Change::Bytes(LAST_REPLAY | crate::competition::SAVED_GAME, _)
+        ) {
             return self.fallback.write(change);
         }
         let path = &self.fallback.0;

@@ -34,6 +34,13 @@ pub fn simulation_id() -> Vec<u8> {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn verify_replay(bytes: &[u8]) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    use bulanci_core::arena::tape;
+    if bytes.starts_with(tape::MAGIC) {
+        return tape::Tape::decode(bytes)
+            .and_then(|tape| tape.verify())
+            .map(|frame| tape::digest(&frame).to_vec())
+            .map_err(|error| format!("{error:#}").into());
+    }
     let snapshot = bulanci_core::replay::Replay::decode(bytes)
         .and_then(|replay| replay.verify())
         .map_err(|error| format!("{error:#}"))?;

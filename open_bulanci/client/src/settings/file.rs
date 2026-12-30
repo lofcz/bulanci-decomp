@@ -1,4 +1,5 @@
 use super::{Backend, Change, KEY_WINDOWED, PLAYER_SETTINGS, PORTABLE_FILENAME};
+use crate::competition::SAVED_GAME;
 use crate::gameplay::LAST_REPLAY;
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -10,6 +11,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 pub(super) const MATCH_FILENAME: &str = "last-match.obr";
+const ARENA_FILENAME: &str = "last-arena.obr";
 pub(super) const MAX_MATCH_BYTES: usize = MAX_REPLAY_CHUNKS * CHUNK_BYTES;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -157,15 +159,25 @@ impl FileStore {
         self.0.with_file_name(MATCH_FILENAME)
     }
 
-    fn last_match(&self) -> Result<Option<Vec<u8>>> {
-        let path = self.last_match_path();
+    fn last_match(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        let mut path = self.last_match_path();
+        if key == SAVED_GAME {
+            path.set_file_name(ARENA_FILENAME);
+        }
         let file = match File::open(path) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         };
         let size = usize::try_from(file.metadata()?.len())?;
-        check_match_size(size)?;
+        if key == SAVED_GAME {
+            ensure!(
+                (1..=bulanci_core::arena::tape::MAX_FILE).contains(&size),
+                "invalid arena replay size"
+            );
+        } else {
+            check_match_size(size)?;
+        }
         let mut bytes = Vec::with_capacity(size);
         file.take(size as u64 + 1).read_to_end(&mut bytes)?;
         ensure!(bytes.len() == size, "LastMatch changed during read");
@@ -179,6 +191,14 @@ impl FileStore {
     ) -> Result<()> {
         let _lock = lock(&self.0.with_extension("json.lock"))?;
         let path = self.last_match_path();
+        if let Change::Bytes(SAVED_GAME, bytes) = change {
+            ensure!(
+                (1..=bulanci_core::arena::tape::MAX_FILE).contains(&bytes.len()),
+                "invalid arena replay size"
+            );
+            let path = path.with_file_name(ARENA_FILENAME);
+            return replace(&path, bytes).with_context(|| path.display().to_string());
+        }
         if let Change::Bytes(LAST_REPLAY, bytes) = change {
             check_match_size(bytes.len())?;
             return replace(&path, bytes).with_context(|| path.display().to_string());
@@ -210,8 +230,8 @@ impl Backend for FileStore {
     }
 
     fn bytes(&self, key: &str) -> Option<Vec<u8>> {
-        if key == LAST_REPLAY {
-            if let Ok(Some(bytes)) = self.last_match() {
+        if key == LAST_REPLAY || key == SAVED_GAME {
+            if let Ok(Some(bytes)) = self.last_match(key) {
                 return Some(bytes);
             }
         }

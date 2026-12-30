@@ -94,7 +94,7 @@ footer button:hover { background:#ffdf8a; }
       <summary>Community maps and replays</summary>
       <div class="field"><label class="file"><input id="maps" type="file" accept=".eap" multiple>Choose maps</label><span id="maps-name">Optional .eap files</span></div>
       <p>To play a community map online, everyone needs the same file. Hosting a room shares the level data with the server.</p>
-      <div class="field"><label class="file"><input id="replay" type="file" accept=".obr">Watch replay</label><span id="replay-name">Optional .obr file</span></div>
+      <div class="field"><label class="file"><input id="replay" type="file" accept=".obr,.obra">Watch replay</label><span id="replay-name">Optional .obr file</span></div>
     </details>
     <footer>
       <label><input id="mute" type="checkbox" checked> Start muted</label>
@@ -215,7 +215,9 @@ function argumentsForGame() {
         if (room) result.push('--broker', server, '--room', room)
         else result.push(server)
     }
-    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit', 'weapons']) {
+    if (parameters.has('arenas')) result.push('--arenas')
+    if (parameters.has('observer')) result.push('--observer')
+    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit', 'weapons', 'arena', 'map', 'camera', 'zoom']) {
         const value = parameters.get(name)
         if (value) result.push('--' + name, value)
     }
@@ -233,11 +235,13 @@ async function play(event) {
     try {
         const args = argumentsForGame()
         const file = el('replay').files[0]
-        const [game, replay, previous] = await Promise.all([
-            gameData(), read(file), file || preview ? undefined : readLastMatch(), runtimeReady
+        const [game, replay, previous, arenaReplay] = await Promise.all([
+            gameData(), read(file), file || preview ? undefined : readLastMatch(),
+            file || preview ? undefined : readLastMatch(true), runtimeReady
         ])
         if (!runtime) return
         const maps = await mapCatalog()
+        if (arenaReplay) runtime.restore_arena(arenaReplay)
         el('game').hidden = false
         el('loader').hidden = true
         runtime.start_game(game, maps, replay, args, previous)

@@ -9,7 +9,7 @@ pub const MAGIC: &[u8; 4] = b"OBRA";
 const VERSION: u16 = 1;
 const BLOCK: u32 = HZ * 2;
 const MAX_TICKS: u32 = HZ * 60 * 60 * 4;
-const MAX_FILE: usize = 256 << 20;
+pub const MAX_FILE: usize = 256 << 20;
 const MAX_BLOCK: usize = 1024 * 1024;
 type Digest32 = [u8; 32];
 
@@ -154,6 +154,76 @@ impl Recorder {
     }
 }
 
+const MAX_CHECKPOINTS: u32 = 48;
+const CHECKPOINT_INTERVAL: u32 = 4 * BLOCK;
+
+struct Checkpoint {
+    arena: Arena,
+    commands: Vec<Command>,
+}
+
+pub struct IndexedPlayback {
+    tape: Tape,
+    player: Playback,
+    stride: u32,
+    checkpoints: Vec<Checkpoint>,
+}
+
+impl IndexedPlayback {
+    pub fn new(tape: Tape) -> Result<Self> {
+        let player = Playback::new(tape.settings)?;
+        let stride = tape.ticks.div_ceil(MAX_CHECKPOINTS).div_ceil(BLOCK) * BLOCK;
+        Ok(Self {
+            tape,
+            player,
+            stride: stride.max(CHECKPOINT_INTERVAL),
+            checkpoints: Vec::new(),
+        })
+    }
+
+    pub fn duration(&self) -> u32 {
+        self.tape.ticks
+    }
+
+    pub fn frame(&self) -> &Frame {
+        &self.player.arena.frame
+    }
+
+    pub fn advance(&mut self) -> Result<&Frame> {
+        if self.player.advance(&self.tape)? {
+            let tick = self.frame().tick;
+            let next = (self.checkpoints.len() as u32 + 1) * self.stride;
+            if tick == next && tick < self.duration() {
+                self.checkpoints.push(Checkpoint {
+                    arena: self.player.arena.clone(),
+                    commands: self.player.commands.clone(),
+                });
+            }
+        }
+        Ok(self.frame())
+    }
+
+    pub fn restore(&mut self, through: u32) -> Result<&Frame> {
+        ensure!(through <= self.duration(), "seek beyond arena recording");
+        let index = ((through / self.stride) as usize).min(self.checkpoints.len());
+        let tick = self.frame().tick;
+        if tick > through || tick < (index as u32) * self.stride {
+            self.player = if index == 0 {
+                Playback::new(self.tape.settings)?
+            } else {
+                let checkpoint = &self.checkpoints[index - 1];
+                Playback {
+                    arena: checkpoint.arena.clone(),
+                    commands: checkpoint.commands.clone(),
+                    buffer: Vec::new(),
+                    offset: 0,
+                }
+            };
+        }
+        Ok(self.frame())
+    }
+}
+
 pub struct Playback {
     pub arena: Arena,
     commands: Vec<Command>,
@@ -222,6 +292,53 @@ impl Playback {
 mod tests {
     use super::*;
     use crate::arena::{Mode, Point, Weapon};
+
+    #[test]
+    fn seeking_restores_input_combat_and_handoffs_at_block_boundaries() -> Result<()> {
+        let settings = Settings {
+            seats: 6,
+            ..Settings::new(Mode::Tdm)
+        };
+        let mut game = crate::arena::Match::new(settings, true)?;
+        let end = CHECKPOINT_INTERVAL * 3 + 9;
+        let mut expected = vec![digest(game.frame())];
+        for tick in 1..=end {
+            if tick == BLOCK {
+                game.assign(Pilot::human(5, "Míša"))?;
+            }
+            if tick == 2 * CHECKPOINT_INTERVAL + 1 {
+                game.assign(Pilot::bot(5))?;
+            }
+            if !game.frame().player(5).unwrap().bot {
+                game.set(
+                    5,
+                    Command {
+                        mx: 1,
+                        aim: Point::new(90, 180, 16),
+                        fire: true,
+                        ..Command::default()
+                    },
+                )?;
+            }
+            expected.push(digest(game.step()?));
+        }
+        let tape = game.finish()?.unwrap();
+        let mut archive = IndexedPlayback::new(tape)?;
+        for target in [end, 2 * CHECKPOINT_INTERVAL, 30, end - 1, 0, BLOCK + 1, end] {
+            let tick = archive.restore(target)?.tick;
+            assert!(
+                tick <= target && target - tick < CHECKPOINT_INTERVAL || target == end && tick == 0
+            );
+            while archive.frame().tick < target {
+                archive.advance()?;
+            }
+            assert_eq!(digest(archive.frame()), expected[target as usize]);
+        }
+        assert_eq!(archive.checkpoints.len(), 3);
+        assert!(archive.restore(end + 1).is_err());
+        Ok(())
+    }
+
     #[test]
     fn handoffs_and_held_input_across_blocks() -> Result<()> {
         let config = Settings::new(Mode::BattleRoyale);

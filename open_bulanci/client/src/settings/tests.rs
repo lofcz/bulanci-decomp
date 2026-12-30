@@ -437,6 +437,32 @@ fn last_match_reopens_as_a_replay_without_rewriting_preferences() -> Result<()> 
 }
 
 #[test]
+fn arena_and_classic_recordings_restore_independently() -> Result<()> {
+    use crate::competition::SAVED_GAME;
+    use bulanci_core::arena::{tape::Tape, Match, Mode, Settings};
+    let dir = Sandbox::open();
+    let storage = dir.session();
+    let mut game = Match::new(Settings::new(Mode::Ctf), true)?;
+    for _ in 0..21 {
+        game.step()?;
+    }
+    let bytes = game.finish()?.unwrap().encode()?;
+    storage.set_bytes(LAST_REPLAY, b"last classic match");
+    storage.set_bytes(SAVED_GAME, &bytes);
+    storage.set_u32(KEY_WINDOWED, 1);
+    let reopened = dir.session();
+    assert_eq!(
+        reopened.get_bytes(LAST_REPLAY).unwrap(),
+        b"last classic match"
+    );
+    let saved = reopened.get_bytes(SAVED_GAME).unwrap();
+    assert_eq!(Tape::decode(&saved)?.verify()?, *game.frame());
+    assert_eq!(fs::read(dir.0.join("last-arena.obr"))?, saved);
+    assert!(fs::metadata(dir.0.join(PORTABLE_FILENAME))?.len() < 1024);
+    Ok(())
+}
+
+#[test]
 fn long_last_match_and_legacy_config_have_independent_limits() -> Result<()> {
     let dir = Sandbox::open();
     let store = dir.session();

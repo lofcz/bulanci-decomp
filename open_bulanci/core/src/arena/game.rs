@@ -122,6 +122,7 @@ impl Pilot {
     }
 }
 
+#[derive(Clone)]
 pub struct Arena {
     pub frame: Frame,
     rules: Rules,

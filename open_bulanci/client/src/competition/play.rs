@@ -16,7 +16,7 @@ use bulanci_core::arena::host::Host;
 use bulanci_core::arena::{
     combat::aim_at,
     net::{self, Sound},
-    tape::{self, Playback, Tape},
+    tape::{self, IndexedPlayback, Tape},
     Command, Frame, Match, Phase, Pilot, Point, Settings, HZ,
 };
 use std::time::Duration;
@@ -31,10 +31,7 @@ pub(super) enum Source {
     #[cfg(not(target_arch = "wasm32"))]
     Host(Box<Host>),
     Remote(Box<Connection>),
-    Replay {
-        player: Playback,
-        tape: Tape,
-    },
+    Replay(Box<IndexedPlayback>),
 }
 
 impl Source {
@@ -77,10 +74,7 @@ impl Source {
     }
 
     pub fn replay(tape: Tape) -> Result<Self> {
-        Ok(Self::Replay {
-            player: Playback::new(tape.settings)?,
-            tape,
-        })
+        Ok(Self::Replay(Box::new(IndexedPlayback::new(tape)?)))
     }
 
     fn frame(&self) -> Option<&Frame> {
@@ -89,14 +83,14 @@ impl Source {
             #[cfg(not(target_arch = "wasm32"))]
             Self::Host(host) => host.frame(),
             Self::Remote(link) => return link.link.client.latest(),
-            Self::Replay { player, .. } => &player.arena.frame,
+            Self::Replay(player) => player.frame(),
         })
     }
 
     fn seat(&self) -> Option<u8> {
         match self {
             Self::Remote(link) => link.link.seat,
-            Self::Replay { .. } => None,
+            Self::Replay(_) => None,
             _ => self.frame()?.player(0).filter(|p| !p.bot).map(|p| p.id),
         }
     }
@@ -111,10 +105,7 @@ impl Source {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Self::Host(host) => host.step(command)?,
-            Self::Replay { player, tape } => {
-                player.advance(tape)?;
-                &player.arena.frame
-            }
+            Self::Replay(player) => player.advance()?,
             Self::Remote(_) => unreachable!(),
         })
     }
@@ -377,6 +368,7 @@ pub(super) struct Play {
     feed: Feed,
     elapsed: Duration,
     budget: u128,
+    seek: Option<u32>,
     finished: Option<u32>,
     name: String,
     stats: bool,
@@ -392,6 +384,9 @@ impl Play {
         camera: Option<u8>,
     ) -> Result<Self> {
         let mut feed = Feed::new(media, zoom, camera)?;
+        if let Source::Replay(archive) = &source {
+            feed.director.set_recording(archive.duration());
+        }
         if let Some(frame) = source.frame() {
             feed.from_game(media, frame, source.seat());
             feed.focus(media, Duration::ZERO);
@@ -401,6 +396,7 @@ impl Play {
             feed,
             elapsed: Duration::ZERO,
             budget: 0,
+            seek: None,
             finished: None,
             name,
             stats: false,
@@ -442,7 +438,7 @@ impl Play {
 
     fn ended(&self) -> bool {
         match &self.source {
-            Source::Replay { player, tape } => player.arena.frame.tick == tape.ticks,
+            Source::Replay(archive) => archive.frame().tick == archive.duration(),
             #[cfg(not(target_arch = "wasm32"))]
             Source::Host(host) => self.finished.is_some_and(|end| {
                 host.frame().tick >= end + net::SPECTATOR_DELAY + net::SNAPSHOT_INTERVAL
@@ -460,6 +456,50 @@ impl Play {
                 .source
                 .frame()
                 .is_some_and(|f| limit.is_some_and(|n| u64::from(f.tick) >= n))
+    }
+
+    fn seek_recording(&mut self, media: Media<'_>) -> Result<bool> {
+        let Source::Replay(archive) = &mut self.source else {
+            return Ok(false);
+        };
+        const PREVIEW: u32 = HZ * 6;
+        const SLICE: Duration = Duration::from_millis(6);
+        if let Some(target) = self.feed.director.take_seek() {
+            let now = archive.frame().tick;
+            let nearby = (now..=now + PREVIEW).contains(&target);
+            if !nearby || self.seek.is_some() {
+                let restored = archive.restore(target.saturating_sub(PREVIEW))?;
+                self.feed.director.reset_timeline();
+                self.feed.director.push_with_sound(restored, &[]);
+                self.feed.effects.observe(restored);
+            }
+            self.seek = Some(target);
+            self.feed.review_tick = None;
+            self.budget = 0;
+            if let Some(audio) = media.audio {
+                audio.stop_arena();
+            }
+        }
+        let Some(target) = self.seek else {
+            return Ok(false);
+        };
+        let started = web_time::Instant::now();
+
+        while archive.frame().tick < target {
+            let frame = archive.advance()?;
+            if frame.tick + PREVIEW >= target {
+                self.feed.director.push_with_sound(frame, &[]);
+                self.feed.effects.observe(frame);
+            }
+            if frame.tick.is_multiple_of(8) && started.elapsed() >= SLICE {
+                break;
+            }
+        }
+        if archive.frame().tick == target {
+            self.seek = None;
+            self.feed.focus(media, Duration::ZERO);
+        }
+        Ok(true)
     }
 
     pub fn update(
@@ -503,6 +543,9 @@ impl Play {
             }
             return Ok(true);
         }
+        if self.seek_recording(media)? {
+            return Ok(false);
+        }
         let mut command = self.feed.controls.pending();
         if let Source::Remote(link) = &mut self.source {
             if link.send(self.elapsed, command)? {
@@ -510,7 +553,12 @@ impl Play {
                 self.feed.screen = link.view(self.elapsed);
             }
         } else {
-            self.budget += dt.min(MAX_ADVANCE).as_nanos() * u128::from(HZ);
+            let speed = if matches!(self.source, Source::Replay(_)) {
+                self.feed.director.playback_speed()
+            } else {
+                4
+            };
+            self.budget += dt.min(MAX_ADVANCE).as_nanos() * u128::from(HZ) * u128::from(speed) / 4;
             while self.budget >= TICK_UNITS && !self.at_limit(limit) {
                 let seat = self.feed.local;
                 let frame = self.source.step(seat, command)?;
@@ -557,6 +605,22 @@ impl Play {
 
     pub fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
         self.feed.draw(canvas, font, cast);
+        if let Some(target) = self.seek {
+            canvas.draw_rectangle(264, 258, 272, 74, INK);
+            font.center(canvas, 400, 274, "Finding replay frame", WHITE);
+            font.center(
+                canvas,
+                400,
+                299,
+                &format!(
+                    "{}   /   {}",
+                    stamp(self.source.frame().unwrap().tick / HZ),
+                    stamp(target / HZ)
+                ),
+                GOLD,
+            );
+            return;
+        }
         if !self.stats {
             return;
         }
@@ -574,7 +638,7 @@ impl Play {
         ];
         match &self.source {
             Source::Local(_) => lines.push("Local".into()),
-            Source::Replay { tape, .. } => lines.push(format!("Tape   {} s", tape.ticks / HZ)),
+            Source::Replay(archive) => lines.push(format!("Tape   {} s", archive.duration() / HZ)),
             #[cfg(not(target_arch = "wasm32"))]
             Source::Host(host) => {
                 lines.push(format!("Host    {} online", host.active()));

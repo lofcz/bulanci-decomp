@@ -1,6 +1,7 @@
 const DATABASE = 'Open Bulanci'
 const STORE = 'matches'
 const LAST = 'last'
+const ARENA = 'arena'
 
 function open() {
     return new Promise((resolve, reject) => {
@@ -29,9 +30,9 @@ async function transaction(mode, action) {
     }
 }
 
-export async function readLastMatch() {
+export async function readLastMatch(arena = false) {
     try {
-        const bytes = await transaction('readonly', store => store.get(LAST))
+        const bytes = await transaction('readonly', store => store.get(arena ? ARENA : LAST))
         return bytes instanceof Uint8Array ? bytes : undefined
     } catch {
         return undefined
@@ -39,5 +40,6 @@ export async function readLastMatch() {
 }
 
 export function saveLastMatch(bytes) {
-    return transaction('readwrite', store => store.put(bytes, LAST))
+    const key = String.fromCharCode(...bytes.subarray(0, 4)) === 'OBRA' ? ARENA : LAST
+    return transaction('readwrite', store => store.put(bytes, key))
 }
