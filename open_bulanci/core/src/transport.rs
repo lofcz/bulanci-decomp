@@ -145,6 +145,7 @@ pub enum Packet {
     Register {
         room: String,
         key: Token,
+        sequence: u64,
     },
     Registered {
         key: Token,
@@ -196,6 +197,7 @@ pub enum Packet {
         key: Token,
         ticket: Token,
         relay_only: bool,
+        sequence: u64,
     },
 }
 

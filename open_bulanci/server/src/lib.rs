@@ -20,6 +20,7 @@ const MAX_CONNECTIONS_PER_ROOM: usize = 16;
 struct Member {
     addr: SocketAddr,
     key: Token,
+    sequence: u64,
     last_seen: Instant,
     detached: bool,
 }
@@ -109,11 +110,19 @@ impl Broker {
                 index,
                 data,
             } => self.upload(from, transfer, index, data, now)?,
-            Packet::Register { room, key } if valid_room(&room) => {
+            Packet::Register {
+                room,
+                key,
+                sequence,
+            } if valid_room(&room) => {
                 if let Some(current) = self.rooms.get_mut(&room) {
                     if current.host.key != key {
                         return self.deny(from, key, "Room name already in use");
                     }
+                    if sequence <= current.host.sequence {
+                        return Ok(());
+                    }
+                    current.host.sequence = sequence;
                     current.host.addr = from;
                     current.host.last_seen = now;
                 } else {
@@ -126,6 +135,7 @@ impl Broker {
                             host: Member {
                                 addr: from,
                                 key,
+                                sequence,
                                 last_seen: now,
                                 detached: false,
                             },
@@ -167,6 +177,7 @@ impl Broker {
                 key,
                 ticket,
                 relay_only,
+                sequence,
             } if valid_room(&room) => {
                 let Some(session) = self.rooms.get_mut(&room) else {
                     return self.deny(from, key, "Room not found");
@@ -178,6 +189,10 @@ impl Broker {
                 else {
                     return self.deny(from, key, "Your reservation expired");
                 };
+                if sequence <= guest.sequence {
+                    return Ok(());
+                }
+                guest.sequence = sequence;
                 if let Some(host) = &mut session.hosted {
                     host.reconnect(guest, from);
                 }
@@ -228,6 +243,7 @@ impl Broker {
                         Member {
                             addr: from,
                             key,
+                            sequence: 0,
                             last_seen: now,
                             detached: false,
                         },

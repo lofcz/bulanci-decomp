@@ -149,6 +149,7 @@ struct Registration {
     room: String,
     key: Token,
     refresh: Instant,
+    sequence: u64,
     last_seen: Instant,
 }
 
@@ -262,6 +263,7 @@ impl GameHost {
             room: room.to_owned(),
             key: random_token()?,
             refresh: Instant::now(),
+            sequence: 0,
             last_seen: Instant::now(),
         });
         self.refresh_registration(Instant::now())
@@ -271,12 +273,14 @@ impl GameHost {
         if let Some(registration) = &mut self.registration {
             if now >= registration.refresh {
                 registration.refresh = now + LEASE_REFRESH;
+                registration.sequence += 1;
                 send(
                     &self.socket,
                     registration.addr,
                     &Packet::Register {
                         room: registration.room.clone(),
                         key: registration.key,
+                        sequence: registration.sequence,
                     },
                 )?;
             }

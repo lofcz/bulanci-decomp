@@ -2065,6 +2065,80 @@ fn direct_probes_reject_expired_reordered_and_previous_endpoint_replies() {
 }
 
 #[test]
+fn late_lease_packets_cannot_redirect_a_reconnected_relay_match() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_relay_only(true);
+    let addr = broker.local_addr().unwrap();
+    let mut hosting = PacketProxy::new(addr);
+    let mut first = PacketProxy::new(addr);
+    let mut second = PacketProxy::new(addr);
+    let mut route = PacketProxy::new(first.addr());
+    let mut host = Player::new(
+        NetworkClient::broker_host(hosting.addr(), "lease", "Host", MatchConfig::default())
+            .unwrap(),
+    );
+    let mut guest =
+        Player::new(NetworkClient::broker_join(route.addr(), "lease", "Guest").unwrap());
+    let mut registration = None;
+    wait(|| {
+        hosting.forward(|packet| {
+            if matches!(packet, Packet::Register { .. }) {
+                registration = Some(packet.clone());
+            }
+            true
+        });
+        route.forward(|_| true);
+        first.forward(|_| true);
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        guest.tick() >= 3
+    });
+    guest.client.reconnect().unwrap();
+    let mut refresh = None;
+    wait(|| {
+        route.forward(|_| true);
+        first.forward(|packet| {
+            if matches!(packet, Packet::Refresh { .. }) {
+                refresh = Some(packet.clone());
+            }
+            false
+        });
+        refresh.is_some()
+    });
+    route.service = second.addr();
+    guest.client.reconnect().unwrap();
+    let resumed = guest.tick() + 3;
+    let mut pump = |broker: &mut Broker, host: &mut Player, guest: &mut Player| {
+        hosting.forward(|_| true);
+        route.forward(|_| true);
+        second.forward(|_| true);
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+    };
+    wait(|| {
+        pump(&mut broker, &mut host, &mut guest);
+        guest.tick() >= resumed
+    });
+    let old_host = UdpSocket::bind(local()).unwrap();
+    send(&old_host, addr, &registration.unwrap()).unwrap();
+    send(&first.socket, addr, &refresh.unwrap()).unwrap();
+    broker.poll().unwrap();
+    let tick = guest.tick() + 12;
+    guest.client.submit(input(1, tick)).unwrap();
+    wait(|| {
+        pump(&mut broker, &mut host, &mut guest);
+        host.tick() >= tick && guest.tick() >= tick
+    });
+    assert_eq!(host.frames[tick as usize - 1].inputs[1], input(1, tick));
+    assert_eq!(
+        host.frames[tick as usize - 1],
+        guest.frames[tick as usize - 1]
+    );
+}
+
+#[test]
 fn a_rebound_guest_relays_until_the_new_direct_path_is_confirmed() {
     let mut broker = Broker::bind(local()).unwrap();
     let addr = broker.local_addr().unwrap();

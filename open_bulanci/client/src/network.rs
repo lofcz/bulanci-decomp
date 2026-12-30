@@ -342,6 +342,7 @@ struct Rendezvous {
     room: String,
     key: Token,
     refresh: Instant,
+    sequence: u64,
     relay_only: bool,
     upload: Option<Vec<u8>>,
 }
@@ -661,6 +662,7 @@ impl NetworkClient {
             room: room.into(),
             key: random_token()?,
             refresh: now,
+            sequence: 0,
             relay_only: true,
             upload: Some(upload),
         });
@@ -686,6 +688,7 @@ impl NetworkClient {
                 room: room.into(),
                 key: random_token()?,
                 refresh: now,
+                sequence: 0,
                 relay_only,
                 upload: None,
             });
@@ -1109,12 +1112,16 @@ impl NetworkClient {
                         key: broker.key,
                         chunks: bytes.len().div_ceil(CHUNK_BYTES) as u16,
                     },
-                    (None, Some(link)) => Packet::Refresh {
-                        room: broker.room.clone(),
-                        key: broker.key,
-                        ticket: link.ticket,
-                        relay_only: broker.relay_only,
-                    },
+                    (None, Some(link)) => {
+                        broker.sequence += 1;
+                        Packet::Refresh {
+                            room: broker.room.clone(),
+                            key: broker.key,
+                            ticket: link.ticket,
+                            relay_only: broker.relay_only,
+                            sequence: broker.sequence,
+                        }
+                    }
                     (None, None) => Packet::Find {
                         room: broker.room.clone(),
                         key: broker.key,

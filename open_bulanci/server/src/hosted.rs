@@ -141,6 +141,7 @@ impl Broker {
             owner: Member {
                 addr: from,
                 key,
+                sequence: 0,
                 last_seen: now,
                 detached: false,
             },
@@ -208,6 +209,7 @@ impl Broker {
         let host = Member {
             addr: game.local_addr()?,
             key: host_key,
+            sequence: 0,
             last_seen: now,
             detached: false,
         };
