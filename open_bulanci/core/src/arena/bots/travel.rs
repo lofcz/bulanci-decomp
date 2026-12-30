@@ -20,6 +20,8 @@ pub(super) struct Travel {
     avoid: Option<(Point, u32)>,
     breach: Option<usize>,
     next_probe: u32,
+    next_portal: u32,
+    last_position: Option<Point>,
 }
 
 fn approach(actor: &Actor, goal: Point) -> (i8, i8) {
@@ -59,6 +61,7 @@ impl Jump {
             map: frame.map,
             playtest: frame.playtest.clone(),
             tick: frame.tick,
+            seed: frame.seed,
             destruction: frame.destruction.clone(),
             ..Frame::default()
         };
@@ -75,7 +78,11 @@ impl Jump {
             let mut input = Command::default();
             jump.apply(tick, &mut input);
             world.tick += 1;
+            let previous = traveler.pos;
             Combat::predict(&world, &mut traveler, input);
+            if !within(previous, traveler.pos, 2 * RADIUS) {
+                return None;
+            }
             let in_air = traveler.motion.airborne();
             if tick < launch {
                 if in_air {
@@ -337,10 +344,155 @@ impl Mind {
     }
 }
 
+fn transit(
+    frame: &Frame,
+    actor: &Actor,
+    goal: Point,
+    route: &[Point],
+    style: Style,
+) -> Option<Vec<Point>> {
+    let terrain = frame.terrain();
+    let portals = &terrain.interactions.portals;
+    if portals.is_empty() || route.is_empty() || tactics::urgent(frame, actor) {
+        return None;
+    }
+    let direct = route_length(actor.pos, route.iter().copied());
+    let mut best = None;
+    let mut shortest = direct;
+    for entrance in portals {
+        let start = entrance.landing;
+        let walk = actor.pos.distance_squared(start).isqrt();
+        if walk >= shortest || within(actor.pos, start, RADIUS) || !terrain.fits(start) {
+            continue;
+        }
+        let mut total = 0;
+        let mut worst = 0;
+        let mut count = 0;
+        for &index in &entrance.exits {
+            let exit = portals[usize::from(index)].landing;
+            if !landing_safe(frame, actor, exit) || !terrain.fits(exit) {
+                continue;
+            }
+            let remaining = goal.distance_squared(exit).isqrt();
+            total += remaining;
+            count += 1;
+            worst = worst.max(remaining);
+        }
+        if count == 0 {
+            continue;
+        }
+        let mean = total / count;
+        let risk = (worst - mean) * i64::from(style.patience) / 100;
+        let penalty = mean + risk + i64::from(CLOSE_QUARTERS);
+        if walk + penalty >= shortest {
+            continue;
+        }
+        let approach = terrain.route(actor.pos, start);
+        let cost = route_length(actor.pos, approach.iter().copied()) + penalty;
+        if !approach.is_empty() && cost < shortest {
+            shortest = cost;
+            best = Some(approach);
+        }
+    }
+    best
+}
+
+impl Mind {
+    pub(super) fn relocate(&mut self, frame: &Frame, actor: &Actor) {
+        let Some(last) = self.travel.last_position.replace(actor.pos) else {
+            return;
+        };
+        if within(last, actor.pos, 2 * RADIUS) {
+            return;
+        }
+        self.path.clear();
+        self.destination = None;
+        self.let_pass = None;
+        self.retreat = None;
+        self.target = None;
+        self.last_known = None;
+        self.steady_since = None;
+        self.lining_up = None;
+        self.next_route = frame.tick;
+        self.checkpoint = actor.pos;
+        self.stuck = 0;
+        self.travel = Travel {
+            last_position: Some(actor.pos),
+            next_portal: frame.tick + HZ * 2,
+            ..Travel::default()
+        };
+    }
+
+    pub(super) fn route(&mut self, frame: &Frame, actor: &Actor, goal: Point) {
+        let direct = frame.map().route(actor.pos, goal);
+        let alternate = self
+            .agent
+            .as_ref()
+            .filter(|_| frame.tick >= self.travel.next_portal && self.target.is_none())
+            .and_then(|agent| transit(frame, actor, goal, &direct, agent.style));
+        self.path = alternate.unwrap_or(direct).into();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::arena::bots::tests::encounter;
+
+    #[test]
+    fn portals_shorten_long_routes_and_invalidate_the_entry_path_after_transit() {
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.map = crate::arena::map_id("retail_eight_bit").unwrap();
+        frame.tick = HZ;
+        let map = frame.level();
+        let goal = map.spawns[1][0];
+        let mut actor = frame.players[0].clone();
+        actor.pos = map.spawns[0][0];
+        let mut mind = Mind {
+            agent: Some(
+                Rc::new(Program::load().unwrap())
+                    .spawn(
+                        &frame,
+                        &actor,
+                        &Character {
+                            name: "scout".into(),
+                            skill: 500,
+                        },
+                    )
+                    .unwrap(),
+            ),
+            ..Mind::default()
+        };
+        mind.relocate(&frame, &actor);
+        mind.navigate(&frame, &actor, goal, &mut Command::default());
+        let entrance = *mind.path.back().unwrap();
+        assert_ne!(entrance, goal);
+        assert!(map
+            .interactions
+            .portals
+            .iter()
+            .any(|entry| entry.landing == entrance));
+        for _ in 0..2 * HZ {
+            let from = actor.pos;
+            let mut input = Command::default();
+            mind.navigate(&frame, &actor, goal, &mut input);
+            frame.tick += 1;
+            Combat::predict(&frame, &mut actor, input);
+            mind.relocate(&frame, &actor);
+            if !within(from, actor.pos, 2 * RADIUS) {
+                assert!(map
+                    .interactions
+                    .portals
+                    .iter()
+                    .any(|entry| entry.landing == actor.pos));
+                assert!(mind.path.is_empty() && mind.destination.is_none());
+                assert!(mind.travel.next_portal > frame.tick);
+                return;
+            }
+        }
+        panic!("no portal entered on route to {entrance:?}");
+    }
 
     #[test]
     fn run_up_reaches_a_perch_above_the_standing_jump() {

@@ -159,3 +159,51 @@ fn seeded_profiles_reproduce_the_same_command_tape_across_threads() {
     assert_ne!(warmup, repeat);
     assert_eq!(repeat, worker.join().unwrap());
 }
+
+#[test]
+#[ignore = "plays paired home and away matches across the arena catalog"]
+fn skill_profiles_change_results_across_both_spawn_sides() {
+    let mut scores = [0u32; 2];
+    let mut kills = [0u32; 2];
+    let mut shots = [0u32; 2];
+    let mut count = 0;
+    for map in 0..crate::arena::map::Map::count() {
+        for side in [0u8, 1] {
+            let settings = Settings {
+                map,
+                seats: 10,
+                seed: u64::from(map) + 17,
+                limit: 16,
+                ..Settings::new(Mode::Tdm)
+            };
+            let mut game = Match::new(settings, true).unwrap();
+            let roles = ["entry", "anchor", "support", "scout", "sharpshooter"];
+            for seat in 0..settings.seats {
+                let role = roles[usize::from(seat / 2)];
+                let skill = if seat % 2 == side { 500 } else { 100 };
+                game.configure_bot(seat, role, skill).unwrap();
+            }
+            while game.frame().phase != Phase::Finished {
+                let frame = game.step().unwrap();
+                for event in &frame.events {
+                    if let crate::arena::Event::Shot { player, .. } = *event {
+                        let group = usize::from(frame.player(player).unwrap().team == side);
+                        shots[group] += 1;
+                    }
+                }
+            }
+            for team in 0..2 {
+                let group = usize::from(team == side);
+                scores[group] += u32::from(game.frame().scores[usize::from(team)]);
+            }
+            for player in &game.frame().players {
+                kills[usize::from(player.team == side)] += u32::from(player.kills);
+            }
+            let tape = game.finish().unwrap().unwrap();
+            assert_eq!(&tape.verify().unwrap(), game.frame());
+            count += 1;
+        }
+    }
+    eprintln!("{count} mirrored matches. Novice/expert totals: scores {scores:?}, kills {kills:?}, shots {shots:?}");
+    assert!(scores[1] > scores[0] && kills[1] > kills[0]);
+}

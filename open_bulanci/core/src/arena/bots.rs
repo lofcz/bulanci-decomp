@@ -360,7 +360,7 @@ impl Mind {
             && (frame.tick + u32::from(actor.id)).is_multiple_of(LOOK_INTERVAL)
         {
             self.destination = Some(goal);
-            self.path = map.route(actor.pos, goal).into();
+            self.route(frame, actor, goal);
             self.next_route = frame.tick + ROUTE_INTERVAL;
         }
 
@@ -414,6 +414,7 @@ impl Mind {
     }
 
     fn command(&mut self, frame: &Frame, actor: &Actor) -> mlua::Result<Command> {
+        self.relocate(frame, actor);
         let style = self.agent.as_ref().unwrap().style;
         let target = self.look(frame, actor, style);
         if should_use(frame, actor) {
