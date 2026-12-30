@@ -45,20 +45,21 @@ fn enabled(frame: &Frame) -> bool {
 
 pub(super) fn tick(frame: &mut Frame, commands: &[Command], held: &mut u128) {
     let previous = std::mem::take(held);
-    if !enabled(frame) {
+    if !frame.mode.team_play() {
         frame.objectives.radio.clear();
         return;
     }
     let map = frame.map();
-    frame
-        .objectives
-        .radio
-        .retain(|call| call.expires > frame.tick && frame.players[call.player as usize].connected);
+    let active = enabled(frame);
+    frame.objectives.radio.retain(|call| {
+        active && call.expires > frame.tick && frame.players[call.player as usize].connected
+    });
     for (actor, &command) in frame.players.iter().zip(commands) {
         let Some(kind) = command.radio else { continue };
         let bit = 1u128 << actor.id;
         *held |= bit;
-        if previous & bit != 0
+        if !active
+            || previous & bit != 0
             || !actor.alive()
             || actor.team >= 2
             || !command.valid()

@@ -121,6 +121,24 @@ fn team_capacity_is_independent_and_handoffs_and_rounds_drop_stale_markers() {
 }
 
 #[test]
+fn a_held_callout_cannot_cross_the_round_break_or_map_change() {
+    for next_map in [None, Some(2)] {
+        let mut game = game(Mode::Competitive);
+        let mark = request(Radio::Mark);
+        advance(&mut game, mark, 1);
+        assert_eq!(game.frame.objectives.radio.len(), 1);
+        game.frame.phase = Phase::RoundOver;
+        game.frame.phase_end = game.frame.tick + 3;
+        game.frame.objectives.next_map = next_map;
+        advance(&mut game, mark, 3);
+        assert!(game.frame.objectives.radio.is_empty());
+        advance(&mut game, Command::default(), 1);
+        advance(&mut game, mark, 1);
+        assert_eq!(game.frame.objectives.radio.len(), 1);
+    }
+}
+
+#[test]
 fn no_callouts_from_dead_disconnected_solo_or_invalid_senders() {
     let mark = request(Radio::Mark);
     for mode in [Mode::Lives, Mode::BattleRoyale] {
