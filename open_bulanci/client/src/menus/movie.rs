@@ -137,20 +137,22 @@ impl Playback {
         ))
     }
 
-    fn poll(&mut self, assets: &RetailAssets, now: u64) -> Result<bool> {
+    fn poll(&mut self, assets: &RetailAssets, now: u64, cursor: Option<u64>) -> Result<bool> {
         let poll = now / AUDIO_POLL_MS;
         if poll == self.last_audio_poll {
             return Ok(true);
         }
         self.last_audio_poll = poll;
-        self.advance(assets, now)
+        self.advance(assets, cursor.unwrap_or_else(|| self.elapsed_samples(now)))
     }
 
-    fn advance(&mut self, assets: &RetailAssets, now: u64) -> Result<bool> {
-        let position = now
-            .saturating_sub(self.start)
+    fn elapsed_samples(&self, now: u64) -> u64 {
+        now.saturating_sub(self.start)
             .saturating_mul(u64::from(self.rate))
-            / 1000;
+            / 1000
+    }
+
+    fn advance(&mut self, assets: &RetailAssets, position: u64) -> Result<bool> {
         if position >= self.sample_count {
             return Ok(false);
         }
@@ -186,6 +188,7 @@ impl Menus {
         input: &Input,
         assets: Option<&RetailAssets>,
         now: u64,
+        audio_cursor: Option<u64>,
     ) -> Option<MovieEvent> {
         let page = self
             .history
@@ -226,7 +229,7 @@ impl Menus {
             .iter()
             .any(|item| matches!(item, Item::Movie(view) if view.movie == player.id))
         {
-            match player.poll(assets, now) {
+            match player.poll(assets, now, audio_cursor) {
                 Ok(true) => return None,
                 Ok(false) => {}
                 Err(error) => eprintln!("Cannot advance movie {}: {error:#}", player.id),
@@ -263,19 +266,25 @@ fn history_movies_follow_the_sound_cursor_through_the_last_frame() -> Result<()>
         let samples = audio.samples.len() as u64 / (u64::from(audio.channels) * 2);
         for index in 0..player.frames.len() {
             let first = (index as u64 * samples).div_ceil(player.frames.len() as u64);
-            assert!(player.advance(&assets, (first * 1000).div_ceil(rate))?);
+            assert!(player.advance(&assets, first)?);
             assert_eq!(player.index, index);
         }
         let end = (samples * 1000).div_ceil(rate);
-        assert!(player.advance(&assets, end - 1)?);
-        assert!(!player.advance(&assets, end)?);
+        assert!(player.advance(&assets, player.elapsed_samples(end - 1))?);
+        assert!(!player.advance(&assets, player.elapsed_samples(end))?);
         let (mut delayed, _) = Playback::start(view.movie, data, 37)?;
-        assert!(delayed.poll(&assets, 160)?);
+        assert!(delayed.poll(&assets, 160, None)?);
         let held = delayed.index;
-        assert!(delayed.poll(&assets, 239)?);
+        assert!(delayed.poll(&assets, 239, None)?);
         assert_eq!(delayed.index, held);
-        assert!(delayed.poll(&assets, 240)?);
+        assert!(delayed.poll(&assets, 240, None)?);
         assert!(delayed.index > held);
+        let (mut synced, _) = Playback::start(view.movie, data, 0)?;
+        assert!(synced.poll(&assets, end, Some(0))?);
+        assert_eq!(synced.index, 0);
+        assert!(synced.poll(&assets, end + AUDIO_POLL_MS, Some(samples - 1))?);
+        assert_eq!(synced.index, synced.frames.len() - 1);
+        assert!(!synced.poll(&assets, end + AUDIO_POLL_MS * 2, Some(samples))?);
         assert!(Playback::start(view.movie, &data[..data.len() - 1], 0).is_err());
         view.movie = u32::MAX;
         assert!(view.image(&assets, None).is_some());

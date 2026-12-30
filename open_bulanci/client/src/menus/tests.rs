@@ -1186,7 +1186,8 @@ fn render_menu_pages() -> anyhow::Result<()> {
         input.mouse = (320., 380.);
         input.button(true);
         menu.update(&input);
-        let Some(MovieEvent::Play(track)) = menu.update_movie(&input, Some(&retail), clock.get())
+        let Some(MovieEvent::Play(track)) =
+            menu.update_movie(&input, Some(&retail), clock.get(), None)
         else {
             panic!("History movie did not start");
         };
@@ -1195,7 +1196,7 @@ fn render_menu_pages() -> anyhow::Result<()> {
         input.button(false);
         menu.update(&input);
         assert!(menu
-            .update_movie(&input, Some(&retail), clock.get() + 2000)
+            .update_movie(&input, Some(&retail), clock.get() + 2000, None)
             .is_none());
         let movie = capture(&menu, &format!("history-playing-{i}"))?;
         assert!(
@@ -1205,7 +1206,7 @@ fn render_menu_pages() -> anyhow::Result<()> {
         input.button(true);
         menu.update(&input);
         assert!(matches!(
-            menu.update_movie(&input, Some(&retail), clock.get() + 2100),
+            menu.update_movie(&input, Some(&retail), clock.get() + 2100, None),
             Some(MovieEvent::Stop)
         ));
         assert!(capture(&menu, &format!("history-stopped-{i}"))? == page);

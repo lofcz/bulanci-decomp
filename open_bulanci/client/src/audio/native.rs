@@ -2,9 +2,43 @@ use super::Pcm;
 use rodio::{buffer::SamplesBuffer, Decoder, OutputStream, OutputStreamHandle, Sink, Source};
 use std::cell::{Cell, RefCell};
 use std::io::Cursor;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+struct PcmCursor {
+    position: Arc<AtomicUsize>,
+    frames: u64,
+}
+
+impl PcmCursor {
+    fn track(buffer: SamplesBuffer<f32>) -> (Self, impl Source<Item = f32> + Send) {
+        let channels = usize::from(buffer.channels());
+        let samples = buffer.size_hint().0;
+        let position = Arc::new(AtomicUsize::new(0));
+        let cursor = Self {
+            frames: (samples / channels) as u64,
+            position: position.clone(),
+        };
+        let source = buffer.periodic_access(Duration::from_millis(1), move |remaining| {
+            let played = samples - remaining.size_hint().0;
+            position.store(played / channels, Ordering::Relaxed);
+        });
+        (cursor, source)
+    }
+
+    fn position(&self, sink: &Sink) -> u64 {
+        if sink.empty() {
+            self.frames
+        } else {
+            self.position.load(Ordering::Relaxed) as u64
+        }
+    }
+}
 
 pub(super) struct Output {
     track: RefCell<Option<Sink>>,
+    cursor: RefCell<Option<PcmCursor>>,
     preview: RefCell<Option<Sink>>,
     sounds: RefCell<Vec<Sink>>,
     music: Cell<f32>,
@@ -21,6 +55,7 @@ impl Output {
     fn with_stream(handle: OutputStreamHandle, _stream: Option<OutputStream>) -> Self {
         Self {
             track: RefCell::default(),
+            cursor: RefCell::default(),
             preview: RefCell::default(),
             sounds: RefCell::default(),
             music: Cell::new(1.0),
@@ -64,7 +99,13 @@ impl Output {
             }
         }
     }
+    pub fn pcm_position(&self) -> Option<u64> {
+        let cursor = self.cursor.borrow();
+        let track = self.track.borrow();
+        Some(cursor.as_ref()?.position(track.as_ref()?))
+    }
     pub fn stop_music(&self) {
+        self.cursor.take();
         if let Some(sink) = self.track.take() {
             sink.stop();
         }
@@ -125,13 +166,33 @@ impl Output {
         if !self.focused.get() {
             sink.pause();
         }
-        sink.append(
-            SamplesBuffer::new(2, pcm.rate, pcm.stereo(0))
-                .delay(std::time::Duration::from_millis(delay_ms)),
-        );
+        let (cursor, source) = PcmCursor::track(SamplesBuffer::new(2, pcm.rate, pcm.stereo(0)));
+        sink.append(source.delay(Duration::from_millis(delay_ms)));
+        self.cursor.replace(Some(cursor));
         self.track.replace(Some(sink));
     }
     pub fn update(&self) {
         self.sounds.borrow_mut().retain(|sink| !sink.empty());
     }
+}
+
+#[cfg(test)]
+#[test]
+fn pcm_cursor_tracks_consumption_across_pause_and_completion() {
+    let (sink, mut queue) = Sink::new_idle();
+    let buffer = SamplesBuffer::new(2, 22050, vec![0.0; 4410]);
+    let (cursor, source) = PcmCursor::track(buffer);
+    sink.append(source);
+    assert_eq!(cursor.position(&sink), 0);
+    queue.by_ref().take(1100).for_each(drop);
+    let playing = cursor.position(&sink);
+    assert!((500..=550).contains(&playing));
+    sink.pause();
+    queue.by_ref().take(1100).for_each(drop);
+    let paused = cursor.position(&sink);
+    queue.by_ref().take(1100).for_each(drop);
+    assert_eq!(cursor.position(&sink), paused);
+    sink.play();
+    queue.by_ref().take(4410).for_each(drop);
+    assert_eq!(cursor.position(&sink), 2205);
 }

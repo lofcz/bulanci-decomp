@@ -205,6 +205,10 @@ impl AudioManager {
         }
     }
 
+    pub(crate) fn movie_position(&self) -> Option<u64> {
+        self.movie.borrow().as_ref()?.pcm_position()
+    }
+
     pub fn stop_movie(&self) {
         if let Some(output) = self.movie.take() {
             output.stop_music();

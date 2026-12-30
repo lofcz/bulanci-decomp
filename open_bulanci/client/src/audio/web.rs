@@ -13,6 +13,7 @@ const GESTURES: [&str; 3] = ["pointerdown", "touchend", "keydown"];
 struct Track {
     generation: u64,
     source: Option<AudioBufferSourceNode>,
+    pcm_start: Option<(f64, u32)>,
 }
 
 pub(super) struct Output {
@@ -31,13 +32,13 @@ fn play(
     buffer: &AudioBuffer,
     gain: &GainNode,
     repeat: bool,
-    delay_ms: u64,
+    when: f64,
 ) -> Result<AudioBufferSourceNode, JsValue> {
     let source = context.create_buffer_source()?;
     source.set_buffer(Some(buffer));
     source.set_loop(repeat);
     source.connect_with_audio_node(gain)?;
-    source.start_with_when(context.current_time() + delay_ms as f64 / 1000.0)?;
+    source.start_with_when(when)?;
     Ok(source)
 }
 
@@ -72,6 +73,7 @@ impl Output {
             track: Rc::new(RefCell::new(Track {
                 generation: 0,
                 source: None,
+                pcm_start: None,
             })),
         };
         for event in GESTURES {
@@ -102,8 +104,14 @@ impl Output {
         }
     }
 
+    pub fn pcm_position(&self) -> Option<u64> {
+        let (start, rate) = self.track.borrow().pcm_start?;
+        Some(((self.context.current_time() - start) * f64::from(rate)) as u64)
+    }
+
     pub fn stop_music(&self) {
         let mut track = self.track.borrow_mut();
+        track.pcm_start = None;
         track.generation = track.generation.wrapping_add(1);
         if let Some(source) = track.source.take() {
             let _ = AudioScheduledSourceNode::stop(&source);
@@ -132,7 +140,7 @@ impl Output {
             };
             let mut track = track.borrow_mut();
             if track.generation == generation {
-                track.source = play(&context, &buffer, &gain, true, 0).ok();
+                track.source = play(&context, &buffer, &gain, true, 0.0).ok();
             }
         });
     }
@@ -150,7 +158,7 @@ impl Output {
     }
     pub fn play_sfx(&self, pcm: Pcm<'_>, pan: i32) {
         if let Ok(buffer) = self.pcm(pcm, pan) {
-            let _ = play(&self.context, &buffer, &self.effects, false, 0);
+            let _ = play(&self.context, &buffer, &self.effects, false, 0.0);
         }
     }
     pub fn stop_preview(&self) {
@@ -161,14 +169,18 @@ impl Output {
     pub fn start_preview(&self, pcm: Pcm<'_>, repeat: bool) {
         if let Ok(buffer) = self.pcm(pcm, 0) {
             self.preview
-                .replace(play(&self.context, &buffer, &self.effects, repeat, 0).ok());
+                .replace(play(&self.context, &buffer, &self.effects, repeat, 0.0).ok());
         }
     }
     pub fn play_pcm_track(&self, pcm: Pcm<'_>, delay_ms: u64) {
         self.stop_music();
         if let Ok(buffer) = self.pcm(pcm, 0) {
-            self.track.borrow_mut().source =
-                play(&self.context, &buffer, &self.music, false, delay_ms).ok();
+            let start = self.context.current_time() + delay_ms as f64 / 1000.0;
+            if let Ok(source) = play(&self.context, &buffer, &self.music, false, start) {
+                let mut track = self.track.borrow_mut();
+                track.source = Some(source);
+                track.pcm_start = Some((start, pcm.rate));
+            }
         }
     }
 }

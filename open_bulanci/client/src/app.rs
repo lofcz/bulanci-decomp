@@ -432,9 +432,12 @@ impl ClientApp {
             self.update_browser()?;
             let history = self.phase == AppPhase::Menu && self.menus.showing_history();
             let page = self.menus.settings.history_page;
-            let mut movie = self
-                .menus
-                .update_movie(input, self.game.retail.as_ref(), now_ms);
+            let mut movie = self.menus.update_movie(
+                input,
+                self.game.retail.as_ref(),
+                now_ms,
+                self.audio.as_ref().and_then(AudioManager::movie_position),
+            );
             if history {
                 self.update_surfaces(input, now_ms);
             }
