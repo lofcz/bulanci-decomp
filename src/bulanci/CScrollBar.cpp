@@ -15,6 +15,10 @@ uint CScrollBar::horizontalImages[ImageCount] = {
     GameResource::RightArrow, GameResource::RightHover, GameResource::RightPressed
 };
 
+static inline int ScalePosition(LONGLONG position, int from, int to) {
+    return int(position * to / from);
+}
+
 CDSObject* CScrollBar::GetOwner() {
     return this;
 }
@@ -83,7 +87,7 @@ void CScrollBar::Render() {
 
     int position = 0;
     if (Range())
-        position = int((LONGLONG(value) - minimum) * span / Range());
+        position = ScalePosition(LONGLONG(value) - minimum, Range(), span);
     int x, y;
     if (horizontal) {
         x = screenBounds.left + arrow.x + position;
@@ -120,7 +124,7 @@ CScrollBar::Part CScrollBar::HitPart(const IDSImage::Point* point) {
     if (position < trackEnd) {
         int start = arrow;
         if (Range())
-            start += int((LONGLONG(value) - minimum) * (trackEnd - thumb - arrow) / Range());
+            start += ScalePosition(LONGLONG(value) - minimum, Range(), trackEnd - thumb - arrow);
         if (position < start)
             return PageBack;
         return position < start + thumb ? Thumb : PageForward;
@@ -182,7 +186,7 @@ void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
             span = screenBounds.Height() - 2 * arrow - thumb;
             position = point->y - screenBounds.top - arrow - thumb / 2 + span / Range() / 2 + 1;
         }
-        const int offset = int(LONGLONG(Range()) * position / span);
+        const int offset = ScalePosition(position, span, Range());
         SetValue(minimum + ControlLayout::Clamp(offset, 0, Range()));
     } else if (pressedPart == NoPart) {
         UpdateHover(point);
