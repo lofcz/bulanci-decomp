@@ -240,6 +240,8 @@ fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
         mx: 1,
         fire: true,
         dash: true,
+        jump: true,
+        radio: Some(crate::arena::Radio::Danger),
         drop_bomb: true,
         vote: VoteCommand::Map(2),
         ..Command::default()
@@ -250,10 +252,13 @@ fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
     peer.accept(&last, at - 2)?;
     peer.accept(&last, at - 1)?;
     let issued = peer.command(at);
-    assert!(issued.dash && issued.fire && issued.drop_bomb);
+    assert!(issued.dash && issued.fire && issued.drop_bomb && issued.jump);
+    assert_eq!(issued.radio, cmd.radio);
     let held = peer::hold(issued, None);
     assert!(held.fire && !held.dash && !held.drop_bomb);
-    assert!(!peer::hold(issued, Some(&cmd)).drop_bomb);
+    assert!(!held.jump && held.radio.is_none());
+    let bridge = peer::hold(issued, Some(&cmd));
+    assert!(!bridge.drop_bomb && !bridge.jump && bridge.radio.is_none());
     assert_eq!(issued.vote, VoteCommand::Map(2));
     assert_eq!(issued.rewind, INTERPOLATION + 3);
     assert_eq!(peer.command(at + 1).vote, VoteCommand::None);

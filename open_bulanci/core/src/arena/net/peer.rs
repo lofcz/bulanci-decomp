@@ -63,6 +63,8 @@ pub(super) fn hold(previous: Command, next: Option<&Command>) -> Command {
     let mut cmd = Command {
         weapon: None,
         dash: false,
+        jump: false,
+        radio: None,
         drop_bomb: false,
         vote: VoteCommand::default(),
         ..previous
