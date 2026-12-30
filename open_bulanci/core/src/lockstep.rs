@@ -7,7 +7,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
-pub const PROTOCOL_VERSION: u16 = 3;
+pub const PROTOCOL_VERSION: u16 = 4;
 pub const SIMULATION_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/simulation.id"));
 pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
 pub const MAX_PLAYERS: u8 = 4;

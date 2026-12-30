@@ -283,3 +283,137 @@ fn chat_waits_for_the_latest_player_name_when_a_lobby_edit_is_lost() {
     assert_eq!(host.roster()[1], renamed("Žofka", 6));
     assert_eq!(chat, [("Žofka".to_owned(), "Ahoj".to_owned())]);
 }
+
+fn restart_after_guest_leaves_mid_transfer(hold_last_chunk: bool) {
+    let source = community_level("Bridge");
+    let key = source.map_key();
+    let mut config = MatchConfig::for_source(&source).unwrap();
+    config.countdown = false;
+    config.capacity = 3;
+    let mut owner = Player::new(
+        NetworkClient::host_source(local(), &[renamed("Alice", 0)], config, source.clone())
+            .unwrap(),
+    );
+    owner.client.open_lobby().unwrap();
+    let address = owner.client.local_addr().unwrap();
+    let mut path = PacketProxy::new(address);
+    let mut stalled = PacketProxy::new(address);
+    let mut guest = Player::new(NetworkClient::join(path.addr(), "Ben").unwrap());
+    let mut leaving = Player::new(NetworkClient::join(stalled.addr(), "Cara").unwrap());
+    for peer in [&mut owner, &mut guest, &mut leaving] {
+        peer.client.set_installed_maps([key]).unwrap();
+    }
+    wait(|| {
+        path.poll();
+        stalled.poll();
+        owner.poll();
+        guest.poll();
+        leaving.poll();
+        owner.client.room_status().is_some_and(|s| s.can_start)
+            && [&owner, &guest, &leaving]
+                .iter()
+                .all(|p| p.client.shared_maps() == Some(&[key][..]))
+    });
+    owner.client.start_room(source).unwrap();
+    let mut delayed = None;
+    let mut blocked = false;
+    wait(|| {
+        owner.poll();
+        path.forward(|p| {
+            if let Packet::Direct {
+                message: Message::SnapshotChunk { index, count, .. },
+                ..
+            } = p
+            {
+                assert!(*count > 1);
+                if *index + 1 == *count {
+                    delayed = Some(p.clone());
+                    return !hold_last_chunk;
+                }
+            }
+            true
+        });
+        stalled.forward(|p| {
+            if matches!(
+                p,
+                Packet::Direct {
+                    message: Message::ChunkAck { .. },
+                    ..
+                }
+            ) {
+                blocked = true;
+                return false;
+            }
+            true
+        });
+        guest.poll();
+        leaving.poll();
+        blocked && delayed.is_some()
+    });
+    assert!(owner.initial.is_none() && guest.initial.is_none());
+    leaving.client.disconnect();
+    stalled.forward(|p| {
+        !matches!(
+            p,
+            Packet::Direct {
+                message: Message::ChunkAck { .. },
+                ..
+            }
+        )
+    });
+    wait(|| {
+        owner.poll();
+        path.poll();
+        guest.poll();
+        [&owner, &guest]
+            .iter()
+            .all(|p| p.client.roster().len() == 2 && !p.client.room_status().unwrap().started)
+    });
+    send(&path.socket, path.other.unwrap(), &delayed.unwrap()).unwrap();
+    guest.poll();
+    assert!(guest.initial.is_none());
+    let mut replacement = Player::new(NetworkClient::join(address, "Dora").unwrap());
+    let mut pump = |owner: &mut Player, guest: &mut Player, newcomer: &mut Player| {
+        owner.poll();
+        path.poll();
+        guest.poll();
+        newcomer.poll();
+    };
+    wait(|| {
+        pump(&mut owner, &mut guest, &mut replacement);
+        owner.client.room_status().unwrap().can_start && guest.client.roster().len() == 3
+    });
+    let mut choice = owner.client.room_status().unwrap().choice;
+    choice.map_key = STOCK_LEVELS[3];
+    owner
+        .client
+        .edit_room(vec![renamed("Alice", 0)], Some(choice))
+        .unwrap();
+    wait(|| {
+        pump(&mut owner, &mut guest, &mut replacement);
+        !owner.client.room_pending() && guest.client.room_status().unwrap().choice == choice
+    });
+    owner
+        .client
+        .start_room(LevelSource::stock(choice.map_key).unwrap())
+        .unwrap();
+    wait(|| {
+        pump(&mut owner, &mut guest, &mut replacement);
+        [&owner, &guest, &replacement].iter().all(|p| p.tick() > 0)
+    });
+    assert_eq!(owner.initial, guest.initial);
+    assert_eq!(owner.initial, replacement.initial);
+    let match_start = owner.initial.unwrap();
+    assert_eq!(match_start.config.map_key, choice.map_key);
+    assert_eq!(match_start.roster[2].name, "Dora");
+}
+
+#[test]
+fn a_new_roster_can_launch_after_canceling_a_partial_initial_snapshot() {
+    restart_after_guest_leaves_mid_transfer(true)
+}
+
+#[test]
+fn a_new_roster_can_launch_after_canceling_an_acknowledged_initial_snapshot() {
+    restart_after_guest_leaves_mid_transfer(false)
+}

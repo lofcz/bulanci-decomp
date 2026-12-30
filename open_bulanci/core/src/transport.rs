@@ -222,6 +222,7 @@ pub enum Message {
         roster: Vec<LocalPlayer>,
         config: MatchConfig,
         room: Option<lobby::RoomStatus>,
+        canceled_through: u32,
     },
     Room(lobby::RoomCommand),
     SharedMaps {

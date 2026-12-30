@@ -1371,7 +1371,16 @@ impl NetworkClient {
                 roster,
                 config,
                 room,
-            } if !self.playing && self.initial.is_none() && self.incoming.is_none() => {
+                canceled_through,
+            } if !self.playing => {
+                if canceled_through < self.completed
+                    || self
+                        .incoming
+                        .as_ref()
+                        .is_some_and(|transfer| transfer.id > canceled_through)
+                {
+                    return Ok(());
+                }
                 if let Some(old) = self.lobby.status() {
                     if room.is_none_or(|new| {
                         new.revision < old.revision
@@ -1383,6 +1392,9 @@ impl NetworkClient {
                         return Ok(());
                     }
                 }
+                self.completed = canceled_through;
+                self.initial = None;
+                self.incoming = None;
                 if self.config.is_none()
                     || room != self.lobby.status()
                     || self.roster != roster

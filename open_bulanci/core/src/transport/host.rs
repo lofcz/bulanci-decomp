@@ -168,6 +168,7 @@ pub struct GameHost {
     next_tick: Option<Instant>,
     next_heartbeat: Instant,
     next_snapshot: u32,
+    canceled_through: u32,
     next_chat: u32,
 }
 
@@ -228,6 +229,7 @@ impl GameHost {
             next_tick: None,
             next_heartbeat: Instant::now(),
             next_snapshot: 0,
+            canceled_through: 0,
             next_chat: 0,
         })
     }
@@ -325,6 +327,7 @@ impl GameHost {
                     roster: roster.clone(),
                     config: self.config.clone(),
                     room: self.room_status(client),
+                    canceled_through: self.canceled_through,
                 },
             )?;
         }
@@ -517,7 +520,9 @@ impl GameHost {
             return Ok(());
         }
         if self.next_tick.is_none() {
-            self.authority = None;
+            if self.authority.take().is_some() {
+                self.canceled_through = self.next_snapshot;
+            }
             self.replay = None;
             let mut slot = 0;
             for participant in &mut self.clients {
