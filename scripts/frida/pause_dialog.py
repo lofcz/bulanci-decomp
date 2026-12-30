@@ -1,11 +1,10 @@
-"""Replay the training pause dialog against 41C290 rebuilt from CGaming.cpp.
+"""Replay the training pause dialog on the selected release and the rebuilt routine.
 
 Run python scripts/frida/pause_dialog.py on Linux with the Wine and Frida
 runtime described in trace_leaf.sh, xdotool and ImageMagick. Use --native to
-also check the linked game in build/native. Disposable copies use the same
-level seed. Escape resumes the first pause and the
-Continue button resumes the second. This checks behavior separately from
-the compiler byte-match ledger.
+also check the linked game. Set BULANCI_RELEASE=1.82 for the newer release.
+Disposable copies use the same level seed. Escape resumes the first pause
+and the Continue button resumes the second.
 """
 
 import argparse
@@ -20,40 +19,10 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ENTRY = 0x41C290
-SIZE = 0x295
 SYMBOL = "?RunPauseDialog@CGaming@@QAEXXZ"
 CURSOR_DRAW = "?Draw@CGunMouse@@UAEXXZ"
 ARENA_CTOR = "??0CGaming@@QAE@PAVCGame@@@Z"
-TARGETS = {
-    "__ehhandler$?RunPauseDialog@CGaming@@QAEXXZ": 0x4773FB,
-    "___security_cookie": 0x4B0E44,
-    "?BeginMessageBuffering@CGame@@QAEXXZ": 0x412520,
-    "?dsApp@@3PAVCDSApp@@A": 0x4B3B88,
-    "?CollectPauseTimers@CGaming@@QAEXPAVCDynPtrArray@@@Z": 0x41B620,
-    "?GetFirst@CDSChain@@QAEPAVCDSChained@@XZ": 0x42F7C0,
-    "?GetNext@CDSChain@@QAEPAVCDSChained@@PAV2@@Z": 0x42F920,
-    "?CollectPauseTimers@CGame@@QAEXPAVCDynPtrArray@@@Z": 0x412FA0,
-    "?QueueActiveTimers@CLevelScript@@QAEXPAVCDynPtrArray@@@Z": 0x41BAB0,
-    "?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A": 0x4B020C,
-    "?Append@PauseEntry@@CAXPAVCDynPtrArray@@W4Kind@1@PAX@Z": 0x41AD80,
-    "?Stop@CDSAudioPlayer@@QAEX_N@Z": 0x43A4A0,
-    "?SuspendSlot@IDSUpdated@@QAEXI@Z": 0x42F300,
-    "?SuspendClock@CDSVideoPlayer@@QAEXXZ": 0x439880,
-    "?elapsedMilliseconds@CDSApp@@0IA": 0x4B3BD8,
-    "?RefreshInputChainCursor@CDSView@@SAXXZ": 0x42C700,
-    "?Play@CDSAudioPlayer@@QAEX_N@Z": 0x43A9D0,
-    "?DoModal@CDSView@@QAEGPAV1@@Z": 0x42D1A0,
-    "?ResumePlayback@CDSAudioPlayer@@QAEXXZ": 0x43AA70,
-    "?ResumeSlot@IDSUpdated@@QAEXIH@Z": 0x42F330,
-    "?ResumeClock@CDSVideoPlayer@@QAEXXZ": 0x439970,
-    "?dsAllocator@@3VCDSAllocator@@A": 0x4B7C94,
-    "?Free@CDSAllocator@@QAEXPAX@Z": 0x42F720,
-    "?SyncKeyLatchAfterModal@CDSApp@@QAEXPBE@Z": 0x429F70,
-    "?DrainRecordedNetMessages@CGame@@QAEXXZ": 0x415F80,
-    "?Resize@CDSPtrSlotVec@@QAEXH@Z": 0x406340,
-    "@__security_check_cookie@4": 0x447BD5,
-}
+KEYBOARD_POLL = "?Poll@CDirectKeyb@@QAEXXZ"
 
 
 AGENT = """
@@ -63,7 +32,33 @@ const end = first.add(SIZE);
 let ready = false;
 let trace = null;
 let sounds = [];
+let collected = null;
 let pauses = 0;
+function pauseTargets(list) {
+    const data = list.readPointer();
+    const size = list.add(8).readU32();
+    if (size > list.add(4).readU32())
+        throw Error("invalid pause list size");
+    const targets = [];
+    for (let i = size; i > 0; --i) {
+        const entry = data.add(4 * (i - 1)).readPointer();
+        const target = entry.add(4).readPointer();
+        switch (entry.readU32()) {
+        case 0:
+            targets.push(["Clock", target.toString()]);
+            break;
+        case 1:
+            targets.push(["Slot", target.add(16).readPointer().toString(), target.add(20).readU32()]);
+            break;
+        case 2:
+            targets.push(["Playback", sounds.indexOf(target.toString())]);
+            break;
+        default:
+            throw Error("unrecognized pause target");
+        }
+    }
+    return targets;
+}
 Interceptor.attach(at(CURSOR_DRAW), {
     onEnter() {
         if (!ready) {
@@ -73,9 +68,11 @@ Interceptor.attach(at(CURSOR_DRAW), {
     }
 });
 Interceptor.attach(at(ARENA_CTOR), {
-    // Set the same CGame::seed before level initialization.
-    onEnter(args) { args[0].add(0xd4).writeU32(24591); },
-    onLeave() { send("gameplay"); }
+    onEnter(args) { args[0].add(0xd4).writeU32(24591); }
+});
+let polls = 0;
+Interceptor.attach(at(KEYBOARD_POLL), {
+    onLeave() { if (++polls === 12) send("gameplay"); }
 });
 Interceptor.attach(first, {
     onEnter() {
@@ -102,18 +99,28 @@ for (const [name, rva] of Object.entries(HOOKS)) {
                     this.returnAddress.compare(end) >= 0)
                 return;
             const call = [name];
-            if (name.startsWith("Scheduler_"))
-                call.push(args[0].toUInt32());
+            if (name === "CGaming.CollectPauseTimers")
+                collected = args[0];
+            if (collected && ["SuspendSlot", "SuspendClock", "Stop"].includes(name)) {
+                trace.push(["targets", pauseTargets(collected)]);
+                collected = null;
+            }
+            if (name === "SuspendSlot" || name === "ResumeSlot")
+                call.push(this.context.ecx.toString(), args[0].toUInt32());
+            else if (name === "SuspendClock" || name === "ResumeClock")
+                call.push(this.context.ecx.toString());
             else if (name === "Append")
                 call.push(args[1].toUInt32(), sounds.indexOf(args[2].toString()));
             else if (name === "SyncKeyLatchAfterModal")
                 call.push(args[0].add(27).readU8());
             else if (name === "ResumePlayback")
                 call.push(sounds.indexOf(this.context.ecx.toString()));
-            else if (name.startsWith("CDSAudioPlayer_")) {
+            else if (name === "Play" || name === "Stop") {
                 call.push(args[0].toUInt32() & 255);
                 if (name === "Stop" && call[1] === 0)
                     call.push(sounds.indexOf(this.context.ecx.toString()));
+                else
+                    call.push(this.context.ecx.toString());
             }
             else if (name === "DoModal") {
                 send("paused" + ++pauses);
@@ -135,20 +142,20 @@ for (const [name, rva] of Object.entries(HOOKS)) {
 def observe(work):
     import frida
 
-    offsets = json.loads((work / "offsets.json").read_text())
+    settings = json.loads((work / "offsets.json").read_text())
+    offsets = settings["offsets"]
     hooks = {}
-    for symbol, address in TARGETS.items():
-        if not symbol.startswith("?") or not 0x401000 <= address <= 0x447100:
-            continue
+    for symbol in settings["calls"]:
         name, owner = symbol[1:].split("@")[:2]
         if name == "Free":  # High-volume allocator used by every subsystem.
             continue
         if name == "CollectPauseTimers":
             name = owner + "." + name
         hooks[name] = offsets[symbol]
-    agent = AGENT.replace("ENTRY", str(offsets[SYMBOL])).replace("SIZE", str(SIZE))
+    agent = AGENT.replace("ENTRY", str(offsets[SYMBOL])).replace("SIZE", str(settings["size"]))
     agent = agent.replace("CURSOR_DRAW", str(offsets[CURSOR_DRAW]))
     agent = agent.replace("ARENA_CTOR", str(offsets[ARENA_CTOR]))
+    agent = agent.replace("KEYBOARD_POLL", str(offsets[KEYBOARD_POLL]))
     agent = agent.replace("ACTIVE_PLAYERS", str(offsets["?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A"]))
     agent = agent.replace("HOOKS", json.dumps(hooks))
     traces, errors = [], []
@@ -172,7 +179,7 @@ def observe(work):
         script.on("message", receive)
         script.load()
         frida.resume(pid)
-        for _ in range(900):
+        for _ in range(1800):
             if (work / "done").exists() or done.wait(0.1):
                 break
         if errors or len(traces) != 2 or not (work / "done").exists():
@@ -228,8 +235,7 @@ def drive(work, runtime):
             click(527, 410)
             click(544, 741)
             click(544, 741)
-            wait_for("gameplay", 20)
-            time.sleep(6)
+            wait_for("gameplay", 60)
             capture("playing")
             for number in (1, 2):
                 escape()
@@ -249,37 +255,47 @@ def drive(work, runtime):
             raise RuntimeError("Frida observer failed")
 
 
-def check_audio(calls):
-    # A sample can finish between two wall-clock runs. Verify each player's
-    # identity and order against the active list observed on that entry.
+def check_pause(calls):
     count = calls[0][1]
-    appended = [c[1:] for c in calls if c[0] == "Append"]
-    stopped = [c[2] for c in calls if c[:2] == ["Stop", 0]]
-    resumed = [c[1] for c in calls if c[0] == "ResumePlayback"]
-    if appended != [[2, i] for i in reversed(range(count))]:
+    snapshots = [(i, row[1]) for i, row in enumerate(calls) if row[0] == "targets"]
+    if len(snapshots) != 1:
+        raise AssertionError("missing or repeated pause target list")
+    index, targets = snapshots[0]
+    if not {"Slot", "Clock"}.issubset({t[0] for t in targets}):
+        raise AssertionError(("missing timers or video", targets))
+    if [t[1] for t in targets if t[0] == "Playback"] != list(range(count)):
+        raise AssertionError(("active player order", count, targets))
+    collected = calls[1:index - count]
+    appended = calls[index - count:index]
+    if appended != [["Append", 2, i] for i in reversed(range(count))]:
         raise AssertionError(("audio collection", count, appended))
-    if stopped != list(range(count)) or resumed != stopped:
-        raise AssertionError(("audio restoration", count, stopped, resumed))
-    return [c for c in calls[1:] if c[0] not in ("Append", "ResumePlayback")
-            and c[:2] != ["Stop", 0]]
+    if not collected or collected[0] != ["BeginMessageBuffering"]:
+        raise AssertionError(("pause start", collected))
+
+    suspend = [["Stop", 0, *args] if name == "Playback" else ["Suspend" + name, *args]
+               for name, *args in targets]
+    resume = [["Resume" + name, *args] for name, *args in targets]
+    loops = [call[2] for call in calls if call[:2] == ["Play", 1]]
+    if len(loops) != 1:
+        raise AssertionError(("pause loop", loops))
+    dialog = [["RefreshInputChainCursor"], ["Play", 1, loops[0]],
+              ["DoModal", 247, 255, 553, 345], ["result", 0x80CA],
+              ["Stop", 1, loops[0]], ["RefreshInputChainCursor"]]
+    expected = suspend + dialog + resume + [
+        ["SyncKeyLatchAfterModal", 1], ["EndMessageBuffering"], ["Resize"]]
+    if calls[index + 1:] != expected:
+        raise AssertionError(("pause target restoration", expected, calls[index + 1:]))
+    return collected
 
 
 def verify(ref, test):
     traces = json.loads((ref / "trace.json").read_text())
     actual = json.loads((test / "trace.json").read_text())
-    if list(map(check_audio, traces)) != list(map(check_audio, actual)):
-        raise AssertionError(f"pause call sequence changed\nreference {traces}\nrebuilt {actual}")
-    for number, calls in enumerate(traces, 1):
-        for stop, start in (("SuspendSlot", "ResumeSlot"),
-                            ("SuspendClock", "ResumeClock")):
-            before = [c[1:] for c in calls if c[0] == stop]
-            after = [c[1:] for c in calls if c[0] == start]
-            if not before or before != after:
-                raise AssertionError((stop, before, after))
-        for call in (["BeginMessageBuffering"], ["DoModal", 247, 255, 553, 345],
-                     ["result", 0x80CA], ["SyncKeyLatchAfterModal", 1], ["DrainRecordedNetMessages"]):
-            if call not in calls:
-                raise AssertionError(f"missing pause event {call}")
+    if len(traces) != 2 or len(actual) != 2:
+        raise AssertionError("expected Escape and Continue replays")
+    for number, (original, rebuilt) in enumerate(zip(traces, actual), 1):
+        if check_pause(original) != check_pause(rebuilt):
+            raise AssertionError(f"pause {number} collection sequence changed")
 
         # The world can advance at different rates behind the translucent panel.
         # Compare its caption and all three controls in the actual game frame.
@@ -294,12 +310,12 @@ def verify(ref, test):
             for work in (ref, test):
                 if expected in (crop(work / "playing"), crop(work / f"playing{number}")):
                     raise AssertionError("pause controls did not appear and clear")
-        print(f"{test.name} pause {number} matched {len(calls)} calls and the rendered title and buttons")
+        print(f"{test.name} pause {number} verified all targets and matched the rendered title and buttons")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", action="store_true", help="also test build/native/bulanci.exe")
+    parser.add_argument("--native", nargs="?", const=True, type=Path, help="also test the linked game")
     parser.add_argument("--observe", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--display", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -313,30 +329,42 @@ def main():
     if args.display:
         drive(args.display, runtime)
         return
+    import check_matches
+    import release
+    functions = check_matches.submissions()
+    sites = {row["symbol"]: va for va, row in functions.items()
+             if row["symbol"] in (SYMBOL, CURSOR_DRAW, ARENA_CTOR, KEYBOARD_POLL)}
+    entry = sites[SYMBOL]
+    routine = functions[entry]
+    targets = routine["bindings"]
+    calls = [name for name, va in targets.items() if va in functions and name.startswith("?")]
     reference = leaf.reference_image()
-    original = leaf.original(ENTRY, SIZE)
-    obj = leaf.compile_unit(ROOT / "src/bulanci/CGaming.cpp")
-    _, code = leaf.function(obj, ENTRY, SYMBOL, TARGETS)
-    if len(code) != SIZE or reference.count(original) != 1:
+    original = leaf.original(entry, routine["size"])
+    obj = leaf.compile_unit(ROOT / routine["source"])
+    _, code = leaf.function(obj, entry, SYMBOL, targets)
+    if len(code) != len(original) or reference.count(original) != 1:
         raise ValueError("unexpected pause routine extent")
     env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), WINEDEBUG="-all",
                LIBGL_ALWAYS_SOFTWARE="1")
     with tempfile.TemporaryDirectory() as temp:
         ref = Path(temp) / "reference"
-        addresses = {**TARGETS, SYMBOL: ENTRY, CURSOR_DRAW: 0x424610, ARENA_CTOR: 0x41FF90}
+        addresses = targets | sites
         offsets = {name: va - 0x400000 for name, va in addresses.items()}
         cases = [(ref, reference, offsets),
                  (Path(temp) / "rebuilt", reference.replace(original, code, 1), offsets)]
         if args.native:
             from native_registration import symbols
-            game = ROOT / "build/native/bulanci.exe"
+            game = args.native
+            if game is True:
+                game = ROOT / ("build/native" + release.SUFFIX) / "bulanci.exe"
             image = game.read_bytes()
             linked = symbols(image, game.with_suffix(".map"))
             cases.append((Path(temp) / "native", image, {name: linked[name] for name in offsets}))
         for work, image, locations in cases:
             work.mkdir()
             (work / "bulanci.exe").write_bytes(image)
-            (work / "offsets.json").write_text(json.dumps(locations))
+            settings = dict(offsets=locations, calls=calls, size=len(code))
+            (work / "offsets.json").write_text(json.dumps(settings))
             subprocess.run(["flock", "-o", runtime / "trace.lock", "xvfb-run", "-a", "-s",
                             "-screen 0 1280x1024x16", sys.executable, __file__,
                             "--display", str(work)], check=True, env=env)

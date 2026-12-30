@@ -1056,10 +1056,10 @@ void CGame::CollectPauseTimers(CDynPtrArray* entries) {
         PauseEntry::Append(entries, BonusTimerAt(--i));
 }
 
-void CGame::DrainRecordedNetMessages() {
+void CGame::EndMessageBuffering() {
     bufferingMessages = false;
     if (network) {
-        while (HasBufferedMessages()) {
+        while (HasUnreadMessages()) {
             DPID sender;
             DWORD length;
             bufferedMessages.ReadValue(sender);

@@ -7,6 +7,7 @@ The host runs locally. No socket, DirectPlay session or external peer is needed.
 import argparse
 import os
 from pathlib import Path
+import struct
 
 import display_loop as display
 
@@ -17,11 +18,39 @@ SITES = {
     "remoteReload": 0x4180C0, "placePickup": 0x41D280,
     "remotePickup": 0x41F010, "remoteSpecial": 0x41F030, "remoteHit": 0x417E80,
     "remoteRespawn": 0x420510,
+    "beginBuffer": 0x412520, "finishBuffer": 0x415F80, "gameTimer": 0x416030,
+    "initQueue": 0x430D60, "receive": 0x43AB70,
 }
+
+
+def verify_pause_buffer(rows):
+    states = [row for row in rows if row.get("event") == "pauseBuffer"]
+    expected = ["before-beginBuffer", "after-beginBuffer", "receive", "receive", "receive",
+                "before-finishBuffer", "after-finishBuffer"]
+    if [row["phase"] for row in states] != expected:
+        raise ValueError("incomplete pause buffer trace")
+    messages = [bytes(row["data"]) for row in states if row["phase"] == "receive"]
+    if [len(data) for data in messages] != [7, 3, 3] or [data[0] for data in messages] != [13, 18, 10]:
+        raise ValueError("missing movement, round time or resume message during pause")
+    if messages[2][2] or int.from_bytes(messages[1][1:], "little") == states[0]["seconds"]:
+        raise ValueError("expected a changed round time followed by resume")
+    queued = bytearray()
+    for row in states:
+        if row["phase"] == "receive" and row["data"][0] != 10:
+            data = bytes(row["data"])
+            queued.extend(struct.pack("<II", 2, len(data)))
+            queued.extend(data)
+        if row["phase"] == "after-finishBuffer":
+            queued.clear()
+        if bytes(row["contents"]) != queued or row["position"] != len(queued):
+            raise ValueError(f"unexpected pause buffer at {row['phase']}")
+        if (row["remoteInput"], row["seconds"]) != (states[0]["remoteInput"], states[0]["seconds"]):
+            raise ValueError("paused movement or round time was applied")
 
 
 def verify_packets(rows, directory):
     """Require actual simulation and visible UI changes in addition to parity."""
+    verify_pause_buffer(rows)
     events = [row for row in rows if row.get("event") == "packet"]
     for phase, expected in ((2, {0, 1}), (3, set(range(2, 26)) | {100}),
                             (6, set(range(10, 26)) - {11, 21})):

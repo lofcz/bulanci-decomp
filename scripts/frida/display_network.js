@@ -24,8 +24,6 @@ function trainingSession() {
               phase: game.add(0x30).readU8()});
     }
 
-    // The local session has no transport. Only the outgoing roster response
-    // is intercepted. The application still builds and consumes its own roster.
     for (const name of ["connect", "joinTcp"]) {
         Interceptor.attach(at(name), {onEnter() {
             send({failure: "offline replay attempted DirectPlay connection"});
@@ -44,7 +42,7 @@ function trainingSession() {
         recv("joined", () => {}).wait();
     }});
     function joinSession() {
-        const provider = game.add(0x1dc);
+        const provider = providerField();
         if (!provider.readPointer().isNull() || game.add(0xd8).readU8() !== 1)
             throw Error("expected an offline single-player game");
         const names = game.add(0xbc).readPointer();
@@ -84,27 +82,84 @@ function trainingSession() {
             provider.writePointer(ptr(0));
         }
         packet(response, 1);
+        initializeQueue(queue(), 2 * QueueGrowth, QueueGrowth);
         if (game.add(0xd9).readU8() !== 2 || game.add(0xda).readU8() !== 2 ||
                 game.add(0x175).readU32() !== 2 || game.add(0xc4).readS32() !== count)
             throw Error("invalid joined player slots");
     }
 
-    // Calling a NativeFunction from the frame interceptor suppresses nested
-    // Interceptor callbacks on that thread. Dispatch packets via RPC while
-    // the UI thread is parked so we can observe the real handler calls.
-    rpc.exports = {join: joinSession, packet: data => packet(data)};
+    const QueueGrowth = 4096;
+    const BufferTooSmall = 0x8877001e;
+    const queue = () => game.add(0x1b0);
+    const providerField = () => game.add(0x1dc);
+    const initializeQueue = new NativeFunction(at("initQueue"), "void",
+        ["pointer", "int", "int"], "thiscall");
+    const tickNetwork = new NativeFunction(at("gameTimer"), "void", ["pointer", "uint"],
+        {abi: "thiscall", traps: "all"});
+
+    function reportQueue(phase, data) {
+        const stream = queue();
+        const length = stream.add(0x18).readU32();
+        if (length > stream.add(0x1c).readU32()) throw Error("invalid pause buffer length");
+        send({event: "pauseBuffer", phase, data, position: stream.add(0x14).readU32(),
+              contents: length ? bytes(stream.add(0x28).readPointer(), length) : [],
+              remoteInput: stats.remoteInput, seconds: game.add(0x20e).readU16()});
+    }
+    for (const phase of ["beginBuffer", "finishBuffer"]) {
+        Interceptor.attach(at(phase), {
+            onEnter() {
+                if (!game.equals(this.context.ecx) || !providerField().readPointer().isNull())
+                    throw Error("expected an offline pause");
+                reportQueue("before-" + phase);
+                providerField().writePointer(peer);
+            },
+            onLeave() {
+                providerField().writePointer(ptr(0));
+                reportQueue("after-" + phase);
+            }
+        });
+    }
+
+    let pending;
+    Interceptor.replace(at("receive"), new NativeCallback((owner, sender, buffer, length) => {
+        if (!owner.equals(peer) || !pending) throw Error("unexpected receive");
+        const capacity = length.readU32();
+        length.writeU32(pending.length);
+        if (capacity < pending.length) return BufferTooSmall;
+        sender.writeU32(2);
+        buffer.writeByteArray(pending);
+        pending = null;
+        return 0;
+    }, "int", ["pointer", "pointer", "pointer", "pointer"], "thiscall"));
+
+    function peerPacket(data) {
+        if (!game.add(0x20d).readU8()) return packet(data);
+        if (!providerField().readPointer().isNull()) throw Error("unexpected peer");
+        providerField().writePointer(peer);
+        pending = data;
+        try {
+            tickNetwork(game.add(4), 0);
+            if (pending) throw Error("missing receive");
+            reportQueue("receive", data);
+            send({event: "packet", code: data[0], size: data.length, sender: 2,
+                  phase: game.add(0x30).readU8()});
+        } finally {
+            providerField().writePointer(ptr(0));
+        }
+    }
+    rpc.exports = {join: joinSession, packet: peerPacket};
 
     for (const stage of ["start", "lobby", "world"]) {
         Interceptor.attach(at(stage), {onEnter() {
             if (stage === "start") start = body;
             if (stage === "lobby") {
                 lobby = body;
-                game.add(0x1dc).writePointer(peer); // Enables the lobby chat controls.
+                providerField().writePointer(peer);
             }
             if (stage === "world") world = body;
             send({event: stage, body, tick, renders, locks});
         }, onLeave() {
-            if (stage === "lobby") game.add(0x1dc).writePointer(ptr(0));
+            if (stage === "lobby") providerField().writePointer(ptr(0));
         }});
     }
     Interceptor.attach(at("poll"), {onEnter() {
@@ -182,6 +237,8 @@ function trainingSession() {
             packet([10, 1, 1]);
             stats.stage = "paused";
         }
+        if (elapsed === 100) packet([13, 1, 1, ...position(310, 255)]);
+        if (elapsed === 104) packet([18, ...short(97)]);
         if (elapsed === 108) {
             packet([10, 1, 0]);
             stats.stage = "resumed";

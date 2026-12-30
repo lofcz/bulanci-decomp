@@ -730,7 +730,7 @@ void CGaming::RunPauseDialog() {
     }
 
     dsApp->SyncKeyLatchAfterModal(saved);
-    game->DrainRecordedNetMessages();
+    game->EndMessageBuffering();
 }
 
 void CGaming::OnCommand(ushort message, uint first, uint second) {

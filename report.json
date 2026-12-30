@@ -21807,11 +21807,11 @@
           "address": "13222"
         },
         {
-          "name": "?DrainRecordedNetMessages@CGame@@QAEXXZ",
+          "name": "?EndMessageBuffering@CGame@@QAEXXZ",
           "size": "165",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::DrainRecordedNetMessages(void)",
+            "demangled_name": "public: void __thiscall CGame::EndMessageBuffering(void)",
             "virtual_address": "4284288"
           },
           "address": "13252"

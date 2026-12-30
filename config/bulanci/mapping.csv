@@ -599,93 +599,93 @@
 ;CDirectKeyb::CDirectKeyb_dtor;0x412350;0x77;__fastcall;;uchar;uint*
 ;_Globals::CreateObject;0x4123d0;0x67;__stdcall;;uint*
 ;CDirectKeyb::CDirectKeyb_ScalarDeletingDtor;0x412440;0x1e;__thiscall;;CDirectKeyb*;CDirectKeyb*;uchar
-;_Globals::CGame_TeardownNetworkSession;0x412460;0x30;__fastcall;;uchar;int
-;_Globals::GetMaxAmmoForKind;0x412490;0xe;__stdcall;;uchar;uchar
-;_Globals::CGame_NetSendKick_t0a;0x4124a0;0x71;__thiscall;;uchar;void*;uint
-;CGaming::CGaming_BeginDemoRecording;0x412520;0x2a;__fastcall;;uchar;int
-;CPanel::CPanel_FindPlayerSlot;0x412550;0x3b;__thiscall;;uchar;CPanel*;uchar
-;_Globals::CGameGetPlayerMidGameStatusByte;0x412590;0x12;__thiscall;;uint;void*;uchar
-;_Globals::CGame_IsPlayerAliveForLastMan;0x4125b0;0x31;__thiscall;;uint;void*;uchar
-;_Globals::CGame_AllSlotsHaveState;0x4125f0;0x41;__thiscall;;bool;void*;char
-;_Globals::CMenu_GetProfileBindIndex;0x412640;0x17;__fastcall;;uint;int
-;_Globals::CGameGetModeAndScoreLimit;0x412660;0x1d;__thiscall;;uchar;void*;int*
-;CBulanci::CGameGetPlayerScoreForMode;0x412680;0x54;__thiscall;;int;CBulanci*;uchar
-;CBulanci::CGameGetPlayerScoreForRanking;0x4126e0;0x31;__thiscall;;int;CBulanci*;uchar
-;CMenu::CMenu_InitPlayerSlotFromDefaults;0x412720;0x3a;__thiscall;;uchar;CMenu*;int
-;CMenu::CMenu_GetDigitFromVirtualKey;0x412760;0x11;__thiscall;;uint;CMenu*;uchar
-;CMenu::CMenu_CleanupSlots;0x412780;0x42;__fastcall;;uchar;uchar
-;CMenu::CMenu_ThrowModalDone;0x4127d0;0x23;__fastcall;;uchar;int
-;CGame::CGame_OnSysMsg_DestroyPlayer;0x412800;0x4f;__thiscall;;uchar;CGame*;int
-;CBulanek::CBulanek_CopyScoreBlockToSlot;0x412850;0x44;__thiscall;;uchar;CBulanek*;uchar;uint;uint*
-;_Globals::CGame_SetTeamScore;0x4128a0;0x41;__thiscall;;uchar;void*;uchar;int
-;_Globals::CGame_IsLocalPlayerSlot;0x4128f0;0x1e;__thiscall;;uint;void*;uchar
-;_Globals::CGameGetPlayerNamePtr;0x412910;0x12;__thiscall;;wchar_t**;void*;uchar
-;_Globals::CGameGetPlayerColorByte;0x412930;0x12;__thiscall;;uchar;void*;uchar
-;_Globals::CGame_NetSendWorldEvent_t13;0x412950;0x3d;__thiscall;;uchar;void*;ushort*
-;_Globals::CGame_NetSendPlayerEvent2_t14;0x412990;0x2c;__thiscall;;uchar;void*;uchar
-;CGaming::CGaming_OnResumeSyncRoundTimer;0x4129c0;0x32;__fastcall;;uchar;int
-;_Globals::CGame_NetSendRoundTimer_t12;0x412a00;0x33;__thiscall;;uchar;void*;ushort
-;CBulanek::CGame_NetSendDamage_t0c;0x412a40;0x34;__thiscall;;uchar;CBulanek*;uchar;uchar
-;_Globals::CGame_NetSendTriByteEvent_t19;0x412a80;0x3c;__thiscall;;uchar;void*;uchar;uchar;uchar
-;_Globals::CGame_NetSendPlaceObject_t18;0x412ac0;0x4d;__thiscall;;uchar;void*;uchar;uchar;ushort*
-;CBulanek::CGame_NetSendPlayerState_t0d;0x412b10;0x4d;__thiscall;;uchar;CBulanek*;uchar;uchar;ushort*
-;_Globals::CGame_NetSendPlayerEvent1_t0e;0x412b60;0x2c;__thiscall;;uchar;void*;uchar
-;_Globals::CGame_NetSendShotSpawn_t0f;0x412b90;0x55;__thiscall;;uchar;void*;uchar;uchar;uchar;ushort*
-;_Globals::CGame_NetSendHit_t10;0x412bf0;0x4d;__thiscall;;uchar;void*;uchar;uchar;ushort*
-;CBulanek::CGame_NetSendPlayerDie_t11;0x412c40;0x2c;__thiscall;;uchar;CBulanek*;uchar
-;CStartGame2::CGame_NetSendSetAvatar_t03;0x412c70;0x5f;__thiscall;;uchar;CStartGame2*;uchar;void*;char
-;CStartGame2::CGame_NetSendSlotCount_t04;0x412cd0;0x61;__thiscall;;uchar;CStartGame2*;void*;char
-;CStartGame2::CGame_NetSendAdminByte_t64;0x412d40;0x56;__thiscall;;uchar;CStartGame2*;void*;char
-;CGame::CGame_NetSendCountdown_t07;0x412da0;0x50;__thiscall;;void;CGame*;char
-;_Globals::CGame_NetSendCustomScriptPayload_t15;0x412df0;0x98;__thiscall;;uchar;void*;int*
-;CStartGame2::CStartGame2_ApplySetAvatar;0x412e90;0x32;__thiscall;;uchar;CStartGame2*;uchar;char;void*
-;CStartGame2::CStartGame2_ApplySlotCountIfChanged;0x412ed0;0x3d;__thiscall;;uchar;CStartGame2*;uchar;int;void*
-;CStartGame2::CStartGame2_SetGameTypeAdminByte;0x412f10;0x21;__thiscall;;uchar;CStartGame2*;char;void*
+;CGame::TeardownNetworkSession;0x412460;0x30;__thiscall;;void;CGame*
+;CGame::GetMaxAmmoForKind;0x412490;0xe;__thiscall;;uchar;CGame*;uchar
+;CGame::SetLocalPauseState;0x4124a0;0x71;__thiscall;;void;CGame*;bool
+;CGame::BeginMessageBuffering;0x412520;0x2a;__thiscall;;void;CGame*
+;CGame::FindPeerForPlayer;0x412550;0x3b;__thiscall;;uchar;CGame*;uchar
+;CGame::IsPeerPaused;0x412590;0x12;__thiscall;;bool;CGame*;uchar
+;CGame::HasReachedDeathLimit;0x4125b0;0x31;__thiscall;;bool;CGame*;uchar
+;CGame::AllPeersInState;0x4125f0;0x41;__thiscall;;bool;CGame*;uchar
+;CGame::FirstBindingIndex;0x412640;0x17;__thiscall;;uchar;CGame*
+;CGame::GetModeAndScoreLimit;0x412660;0x1d;__thiscall;;uchar;CGame*;uint*
+;CGame::GetPlayerScoreForMode;0x412680;0x54;__thiscall;;int;CGame*;uchar
+;CGame::GetPlayerScoreForRanking;0x4126e0;0x31;__thiscall;;int;CGame*;uchar
+;CGame::InitPeerFromConfig;0x412720;0x3a;__thiscall;;void;CGame*;int
+;CGame::GetPeerVersion;0x412760;0x11;__thiscall;;uchar;CGame*;uchar
+;CGame::PrepareLobbySlots;0x412780;0x42;__thiscall;;void;CGame*
+;CGame::ThrowPendingException;0x4127d0;0x23;__thiscall;;void;CGame*
+;CGame::OnPlayerDestroyed;0x412800;0x4f;__thiscall;;void;CGame*;DPID
+;CGame::CopyScoreBlockToSlot;0x412850;0x44;__thiscall;;void;CGame*;uchar;uint;const uint*
+;CGame::SetPlayerDeathCount;0x4128a0;0x41;__thiscall;;void;CGame*;uchar;int
+;CGame::IsLocalPlayerSlot;0x4128f0;0x1e;__thiscall;;bool;CGame*;uchar
+;CGame::GetPlayerName;0x412910;0x12;__thiscall;;const CDsString*;CGame*;uchar
+;CGame::GetPlayerColor;0x412930;0x12;__thiscall;;uchar;CGame*;uchar
+;CGame::SendShotgunSpawn;0x412950;0x3d;__thiscall;;void;CGame*;const RECT*
+;CGame::SendShotgunPickup;0x412990;0x2c;__thiscall;;void;CGame*;uchar
+;CGame::StartCountdown;0x4129c0;0x32;__thiscall;;void;CGame*
+;CGame::SendCountdown;0x412a00;0x33;__thiscall;;void;CGame*;ushort
+;CGame::SendWeaponSelection;0x412a40;0x34;__thiscall;;void;CGame*;uchar;uchar
+;CGame::SendPickup;0x412a80;0x3c;__thiscall;;void;CGame*;uchar;uchar;uchar
+;CGame::SendPickupSpawn;0x412ac0;0x4d;__thiscall;;void;CGame*;uchar;uchar;const RECT*
+;CGame::SendPlayerState;0x412b10;0x4d;__thiscall;;void;CGame*;uchar;uchar;const RECT*
+;CGame::SendPlayerFire;0x412b60;0x2c;__thiscall;;void;CGame*;uchar
+;CGame::SendPlayerHit;0x412b90;0x55;__thiscall;;void;CGame*;uchar;uchar;uchar;const IDSImage::Point*
+;CGame::SendRespawn;0x412bf0;0x4d;__thiscall;;void;CGame*;uchar;uchar;const IDSImage::Point*
+;CGame::SendReload;0x412c40;0x2c;__thiscall;;void;CGame*;uchar
+;CGame::NotifyPlayerColor;0x412c70;0x5f;__thiscall;;void;CGame*;uchar;IDSEventHandler*;bool
+;CGame::NotifyGameType;0x412cd0;0x61;__thiscall;;void;CGame*;IDSEventHandler*;bool
+;CGame::NotifyWeaponMode;0x412d40;0x56;__thiscall;;void;CGame*;IDSEventHandler*;bool
+;CGame::NotifyCountdown;0x412da0;0x50;__thiscall;;void;CGame*;bool
+;CGame::SendCustomScriptPayload;0x412df0;0x98;__thiscall;;void;CGame*;IDSStream*
+;CGame::SetPlayerColor;0x412e90;0x32;__thiscall;;void;CGame*;uchar;uchar;IDSEventHandler*
+;CGame::SetGameType;0x412ed0;0x3d;__thiscall;;void;CGame*;uchar;uint;IDSEventHandler*
+;CGame::SetWeaponMode;0x412f10;0x21;__thiscall;;void;CGame*;uchar;IDSEventHandler*
 ;_Globals::CDsStringHandleVector_MoveTail;0x412f40;0x60;__cdecl;;uchar;void*;void*;int
-;CGaming::CGaming_RegisterPreMatchSchedulerHooks;0x412fa0;0x83;__thiscall;;uchar;CGaming*;void*
-;CGame::CMenu_DoModalChild;0x413030;0xad;__thiscall;;short;CGame*;void*;char
-;_Globals::CGame_ClearSchedulerChildren;0x4130e0;0x3c;__fastcall;;uchar;int
-;CGame::CGame_FindScheduledEventIndexByKey;0x413120;0x3c;__thiscall;;int;CGame*;uchar;uchar
-;CGame::CGame_GetControlBindingTable;0x413160;0x1c;__thiscall;;uint;CGame*;uchar
-;CGaming::CGame_NetSendRoundResult_t0b;0x413180;0x7a;__thiscall;;uchar;CGaming*;char;short
+;CGame::CollectPauseTimers;0x412fa0;0x83;__thiscall;;void;CGame*;CDynPtrArray*
+;CGame::DoModalChild;0x413030;0xad;__thiscall;;ushort;CGame*;CDSView*;bool
+;CGame::ClearSchedulerChildren;0x4130e0;0x3c;__thiscall;;void;CGame*
+;CGame::FindBonusTimerIndex;0x413120;0x3c;__thiscall;;int;CGame*;uchar;uchar
+;CGame::GetPlayerKeys;0x413160;0x1c;__thiscall;;uchar*;CGame*;uchar
+;CGame::EndRound;0x413180;0x7a;__thiscall;;void;CGame*;bool;ushort
 ;_Globals::CGame_CopyDefaultPaletteSeed;0x413200;0x12;__cdecl;;uchar;uint*;int
 ;_Globals::CGame_BuildPaletteLut;0x413220;0x169;__cdecl;;uchar;uint*;uint
-;CGaming::CGaming_AppendKeyToInputBuffer;0x413390;0x7d;__thiscall;;uchar;CGaming*;char;char
+;CGame::AppendKeyToInputBuffer;0x413390;0x7d;__thiscall;;bool;CGame*;uchar;bool
 ;_Globals::CLevelNameList_ZeroNewElements;0x413410;0x25;__cdecl;;uchar;uint*;int
 ;_Globals::CLevelNameList_FindIndex;0x413440;0xae;__thiscall;;int;void*;uint*;uchar*;int
 ;_Globals::Runtime_FreePointerFieldZero;0x4134f0;0x1c;__fastcall;;uchar;uint*
-;_Globals::CGame_ResetForLobby;0x413510;0x4d;__fastcall;;uchar;int
-;_Globals::CGame_FindResourceByName;0x413560;0xb1;__thiscall;;int;void*;int
-;CMenu::CGame_CopyPlayerBindingsFromProfile;0x413620;0x18a;__fastcall;;uchar;int
-;_Globals::CMenu_ShowConnectingDialog;0x4137b0;0x90;__fastcall;;uchar;uchar
-;CGame::CGame_RemoveScheduledEventByKey;0x413840;0x39;__thiscall;;uint;CGame*;uchar;uchar;char
-;CGame::CGame_FindScheduledEventByKey;0x413880;0x2b;__thiscall;;uint;CGame*;uchar;uchar
-;CGame::CGame_NetSendOpposingEvent_t17;0x4138b0;0x8f;__thiscall;;uchar;CGame*;uint;uint;uint
-;CBulanci::CGame_FindLevelScoreInChain;0x413940;0x64;__fastcall;;uint;uchar
-;CStartGame2::CGame_NetSendRename_t02;0x4139b0;0xc4;__thiscall;;uchar;CStartGame2*;uchar;void*;char
-;CStartGame2::CStartGame2_ApplyPlayerRename;0x413a80;0x96;__thiscall;;uchar;CStartGame2*;uchar;int;void*
-;CMenu::CMenuGetResourceById;0x413b20;0x6f;__thiscall;;uchar;CMenu*;uint
-;CGame::CGame_NetSendChat_t06;0x413b90;0xb1;__thiscall;;uchar;CGame*;uchar;int*;void*
+;CGame::ResetForLobby;0x413510;0x4d;__thiscall;;void;CGame*
+;CGame::FindLevelByGuid;0x413560;0xb1;__thiscall;;CBulanciConfigStore::Level*;CGame*;CDsString
+;CGame::LoadLocalPlayerBindings;0x413620;0x18a;__thiscall;;void;CGame*
+;CGame::ShowConnectingDialog;0x4137b0;0x90;__thiscall;;void;CGame*
+;CGame::RemoveBonusTimer;0x413840;0x39;__thiscall;;bool;CGame*;uchar;uchar;bool
+;CGame::FindBonusTimer;0x413880;0x2b;__thiscall;;IDSUpdated::EventSlot*;CGame*;uchar;uchar
+;CGame::EndBonus;0x4138b0;0x8f;__thiscall;;void;CGame*;uchar;uchar;bool
+;CGame::FindLevelScore;0x413940;0x64;__thiscall;;CLevelScore*;CGame*
+;CGame::NotifyPlayerName;0x4139b0;0xc4;__thiscall;;void;CGame*;uchar;IDSEventHandler*;bool
+;CGame::SetPlayerName;0x413a80;0x96;__thiscall;;void;CGame*;uchar;CDsString;IDSEventHandler*
+;CGame::GetResource;0x413b20;0x6f;__thiscall;;CDSObject*;CGame*;uint
+;CGame::SendChat;0x413b90;0xb1;__thiscall;;void;CGame*;uchar;const CDsString*;IDSEventHandler*
 ;_Globals::CGame_BuildTeamPaletteLut;0x413c50;0x1f;__cdecl;;uchar;uint*;int
 ;_Globals::CLevelNameList_FindIndexWithKey;0x413c70;0x6b;__thiscall;;int;void*;int;uchar*
-;CGame::CGame_StartGame;0x413ce0;0x3aa;__thiscall;;void;CGame*
+;CGame::StartGame;0x413ce0;0x3aa;__thiscall;;void;CGame*
 ;CBulanci::Catch@0041408a;0x41408a;0x70;__stdcall;;uchar
 ;_Globals::Catch@004140fa;0x4140fa;0x64;__stdcall;;uchar
 ;_Globals::Catch@0041415e;0x41415e;0x11;__stdcall;;uchar
-;CGame::CMenu_PickSession;0x414170;0xc2;__thiscall;;uchar;CGame*;uint*
+;CGame::PickSession;0x414170;0xc2;__thiscall;;void;CGame*;GUID*
 ;CMenu::Catch@00414232;0x414232;0x16;__stdcall;;uchar
-;_Globals::CGame_SetCommStrm;0x414250;0x2b;__thiscall;;uchar;void*;int*
-;CGame::CGame_GetOrCreateLevelScore;0x414280;0xb1;__thiscall;;void;CGame*
-;CStartGame2::CGame_NetSendSetLevel_t05;0x414340;0xdf;__thiscall;;uchar;CStartGame2*;void*;char
-;CStartGame2::CStartGame2_SetSelectedLevel;0x414420;0x92;__thiscall;;uchar;CStartGame2*;int;void*
+;CGame::SetCommStream;0x414250;0x2b;__thiscall;;void;CGame*;IDSStream*
+;CGame::RecordLevelScore;0x414280;0xb1;__thiscall;;CScoreItem*;CGame*
+;CGame::NotifySelectedLevel;0x414340;0xdf;__thiscall;;void;CGame*;IDSEventHandler*;bool
+;CGame::SetSelectedLevel;0x414420;0x92;__thiscall;;void;CGame*;CDsString;IDSEventHandler*
 ;_Globals::CDsStringPtrArray_ReleaseRange;0x4144c0;0x2b;__cdecl;;uchar;int;int
-;CGame::CGame_DeferTeamScoreSchedulerEvent;0x4144f0;0x56;__thiscall;;uchar;CGame*;uchar;uchar;uint;char
-;CGame::CGame_NetSendTeamScoreEvent_t16;0x414550;0xe8;__thiscall;;uchar;CGame*;uint;uint;uint
-;CMenu::CMenu_NetSendLobbySyncAll;0x414640;0x6c;__fastcall;;uchar;uchar
+;CGame::ScheduleBonusExpiration;0x4144f0;0x56;__thiscall;;void;CGame*;uchar;uchar;uint;bool
+;CGame::StartBonus;0x414550;0xe8;__thiscall;;void;CGame*;uchar;uchar;bool
+;CGame::SyncLobbySettings;0x414640;0x6c;__thiscall;;void;CGame*
 ;_Globals::CLevelNameList_Resize;0x4146b0;0x75;__thiscall;;uchar;void*;int
 ;_Globals::CGame_LevelList_EnsureCapacity;0x414730;0x3b;__thiscall;;uchar;void*;uint
 ;_Globals::CDSPtrSlotVec_ResetOnUnwind;0x414770;0x12;__fastcall;;uchar;int
-;CGame::CMenu_ShowLobby;0x414790;0xb7;__fastcall;;void;uchar
+;CGame::ShowLobby;0x414790;0xb7;__thiscall;;void;CGame*
 ;CMenu::Catch@00414847;0x414847;0x21;__stdcall;;uchar
 ;_Globals::CDsStringHandleVector_InsertAt;0x414870;0x97;__thiscall;;int;void*;int;int
 ;_Globals::CLevelNameList_Clear;0x414910;0xf;__fastcall;;uchar;void*
@@ -696,14 +696,14 @@
 ;CGame::CGame_ScalarDeletingDtor_thunk_Sub4;0x414c80;0x8;__thiscall;;uchar;CGame*;uchar
 ;CGame::CGame_GetTypeInfo_EventHandler;0x414c90;0x6;__stdcall;;uchar*
 ;CGame::CGame_dtor;0x414ca0;0x12c;__fastcall;;void;uchar
-;CMenu::CMenu_OpenNetworkSession;0x414dd0;0x43d;__fastcall;;void;CGame*
+;CGame::OpenNetworkSession;0x414dd0;0x43d;__thiscall;;void;CGame*
 ;CMenu::Catch@0041520d;0x41520d;0x11;__stdcall;;uchar
-;CGame::CGame_RebuildLevelListFromPlayerRecs;0x415220;0x64;__thiscall;;uchar;CGame*;uint*;int
-;CGame::CGame_ProcessNetMessage;0x415290;0xb81;__thiscall;;uchar;CGame*;int;int*
+;CGame::RebuildLevelList;0x415220;0x64;__thiscall;;void;CGame*;const CDsString*;int
+;CGame::ProcessNetworkMessage;0x415290;0xb81;__thiscall;;void;CGame*;DPID;const void*;DWORD
 ;_Globals::CreateObject;0x415ef0;0x67;__stdcall;;CGame*
 ;CGame::CGame_ScalarDeletingDtor;0x415f60;0x1e;__thiscall;;CGame*;CGame*;uchar
-;CGaming::CGaming_DrainRecordedNetMessages;0x415f80;0xa5;__fastcall;;void;uchar
-;CGame::CGame::SchedulerDispatch;0x416030;0x3d7;__thiscall;;uchar;CGame*;uint
+;CGame::EndMessageBuffering;0x415f80;0xa5;__thiscall;;void;CGame*
+;CGame::OnTimer;0x416030;0x3d7;__thiscall;;void;IDSUpdated*;uint
 ;CGame::Catch@00416407;0x416407;0x4f;__stdcall;;uint
 ;CBulanek::CBulanek_IsRoamingOpponent;0x416490;0x1c;__thiscall;;bool;CBulanek*
 ;CAnim::CAnim_RenderAnimFrame;0x4164f0;0x1f;__thiscall;;void;CAnim*;int
@@ -812,12 +812,12 @@
 ;_Globals::CLevelScript_DispatchTraceAreaTransition;0x417d20;0xaf;__thiscall;;uchar;void*;uint;uint*;char
 ;_Globals::CGaming_DispatchTraceAreaTransitionIfMasked;0x417dd0;0x69;__thiscall;;uchar;void*;uint;char;uint*;char
 ;CBulanek::CGaming_IsPlayerSlotOccupied;0x417e40;0x36;__thiscall;;bool;CBulanek*;uchar
-;_Globals::CGaming_OnSlotPlacementEvent;0x417e80;0xb5;__thiscall;;uchar;void*;uchar;uchar;uchar;int*;char
+;CGaming::ResolvePlayerHit;0x417e80;0xb5;__thiscall;;void;CGaming*;uchar;uchar;uchar;IDSImage::Point*;bool
 ;CGameView::CGameView_LookupBulletFrameStrip;0x417f40;0x34;__thiscall;;uint;CGameView*;uchar;int;uchar
 ;CBulanek::CBulanek_GetKillerGenderByteAtSlot;0x417f80;0x2d;__thiscall;;uint;CBulanek*;uchar
 ;_Globals::CGaming_RegisterObjectAtSlot;0x417fb0;0x45;__thiscall;;uchar;void*;int;uchar
 ;_Globals::TriggerLevelScriptSound;0x418000;0xb3;__thiscall;;uchar;void*;uchar;int
-;CGame::CGaming_OnNetMsg_t11_PlayerDie;0x4180c0;0x14;__thiscall;;uchar;CGame*;uchar
+;CGaming::OnRemoteReload;0x4180c0;0x14;__thiscall;;void;CGaming*;uchar
 ;CGaming::CGaming_OnKillCredit_UpdateScoreHud;0x4180e0;0x175;__thiscall;;void;CGaming*;CBulanek*
 ;CBitmap::CLevelScript_FireOnBitmapEvt_FromView;0x418260;0x30;__thiscall;;uchar;CBitmap*;int;ushort
 ;CGameView::CLevelScript_FireOnSlotPlaced_FromView;0x418290;0x39;__thiscall;;uchar;CGameView*;uchar;uchar;uchar
@@ -825,7 +825,7 @@
 ;_Globals::_Globals::SpatialQuery;0x418300;0xc1;__thiscall;;int*;void*;uint*;void*;tagRECT*;char;char
 ;CGaming::CExplosion_CollectEntitiesInBlastRect;0x4183d0;0xcc;__thiscall;;int;CGaming*;int*;int*;char
 ;CGaming::CGaming_InsertEntityByDepth;0x4184a0;0xf5;__thiscall;;uchar;CGaming*;void*
-;CGame::CGame_OnNetMsg_t15_FireOnNetCustom;0x4185a0;0x1f;__thiscall;;uchar;CGame*;uint
+;CGaming::ReceiveCustomScriptPayload;0x4185a0;0x1f;__thiscall;;void;CGaming*;IDSStream*
 ;CLevelScript::ctor;0x4185c0;0xb4;__fastcall;;CLevelScript*;CLevelScript*
 ;CLevelScript::CLevelScript_GetTypeInfo;0x418680;0x6;__stdcall;;uchar*
 ;CLevelScript::CLevelScript_ScalarDeletingDtor_thunk_Sub438;0x418690;0xb;__thiscall;;uchar;CLevelScript*;uchar
@@ -1006,7 +1006,7 @@
 ;CMina::CMina_dtor;0x41c010;0xbb;__fastcall;;void;uchar
 ;CMina::CMina_RegisterDangerZone;0x41c0d0;0x62;__fastcall;;uchar;int
 ;CGaming::CGaming_OnResumeOrStartGame;0x41c140;0x144;__thiscall;;uchar;CGaming*;char
-;CGaming::CGaming_RunPreMatchModal;0x41c290;0x295;__fastcall;;uchar;CGaming*
+;CGaming::RunPauseDialog;0x41c290;0x295;__thiscall;;void;CGaming*
 ;CMina::CMina_ScalarDeletingDtor;0x41c530;0x1e;__thiscall;;CMina*;CMina*;uchar
 ;CWeapon::CWeapon_dtor;0x41c550;0xa1;__fastcall;;uchar;uint*
 ;CWeapon::Init;0x41c600;0x10;__thiscall;;uchar;CWeapon*;uint;int*
@@ -1019,8 +1019,8 @@
 ;CBulanci::CBulanci_AllocAnimFromSprite;0x41cfb0;0xdd;__thiscall;;uchar;CBulanci*;uint*;uint;char
 ;CBulanek::CBulanek_CreateRespawnTeleportPair;0x41d090;0x1b0;__thiscall;;uint;CBulanek*;int*;int;int;char
 ;_Globals::CGame_SpawnPickupObject;0x41d240;0x3c;__thiscall;;uint;void*;uint;uint
-;CGame::CGame_OnNetMsg_t18_PlaceWorldPickup;0x41d280;0x3e;__thiscall;;uchar;CGame*;uint;uint;int*
-;CGame::CGame_OnNetMsg_t13_PlaceSpecialPickup;0x41d2c0;0x11;__thiscall;;uchar;CGame*;int*
+;CGaming::PlaceWorldPickup;0x41d280;0x3e;__thiscall;;void;CGaming*;uchar;uchar;const IDSImage::Point*
+;CGaming::PlaceShotgunPickup;0x41d2c0;0x11;__thiscall;;void;CGaming*;const IDSImage::Point*
 ;CBulanci::CGaming_LoadLevelAssetAndMusic;0x41d2e0;0x2a0;__fastcall;;void;uchar
 ;_Globals::Catch@0041d3c6;0x41d3c6;0x10;__stdcall;;uchar*
 ;CBulanci::Catch@0041d580;0x41d580;0x1d;__stdcall;;uchar
@@ -1052,12 +1052,12 @@
 ;CShot::CShot_Ctor;0x41edf0;0x1bb;__thiscall;;uchar;CShot*;int*;CGameView*;uchar;uchar;uchar;int
 ;CMina::CExplosion_OnEvent;0x41efb0;0x24;__thiscall;;uchar;CMina*;short;uint;uint*
 ;CExplosion::CExplosion_OnEvent;0x41efe0;0x2c;__thiscall;;uchar;CExplosion*;uint;short
-;CGame::CGame_OnNetMsg_t19_PlayerPickedUpWorldObj;0x41f010;0x1e;__thiscall;;uchar;CGame*;uchar;uchar;uchar
-;CGame::CGame_OnNetMsg_t14_PlayerPickedUpSpecial;0x41f030;0x18;__thiscall;;uchar;CGame*;uchar
-;CGaming::CGaming_OnSchedulerTimer;0x41f050;0x6e;__thiscall;;uchar;CGaming*;int
+;CGaming::OnRemotePickup;0x41f010;0x1e;__thiscall;;void;CGaming*;uchar;uchar;uchar
+;CGaming::OnRemoteShotgunPickup;0x41f030;0x18;__thiscall;;void;CGaming*;uchar
+;CGaming::OnTimer;0x41f050;0x6e;__thiscall;;void;IDSUpdated*;uint
 ;_Globals::CGaming_TickPlayerCollisions;0x41f0c0;0x10f;__thiscall;;uchar;void*;int*
 ;_Globals::CGaming_SpawnSpecialPickupIfAllowed;0x41f1d0;0x3b;__thiscall;;uchar;void*;char
-;CGame::CGame::OnNetMsg_t0c_ApplyWeaponLoadout;0x41f210;0x19;__thiscall;;uchar;CGame*;uchar;uchar
+;CGaming::EquipPlayerWeapon;0x41f210;0x19;__thiscall;;void;CGaming*;uchar;uchar
 ;_Globals::CGaming_SpawnBulletAndPlaySound;0x41f230;0x117;__thiscall;;uchar;void*;int*;uchar;uchar;uchar;int*;int
 ;_Globals::CGaming_TickRoundStateAndScoring;0x41f350;0x1ac;__thiscall;;uchar;void*;int*
 ;_Globals::CGaming_SpawnAndInitializePlayer;0x41f500;0xcb;__thiscall;;uchar;void*;uchar;void*;int;int;int
@@ -1075,7 +1075,7 @@
 ;CGaming::CGaming_ctor;0x41ff90;0x4c5;__thiscall;;CGaming*;CGaming*;CGame*
 ;CBulanci::Catch@00420455;0x420455;0x20;__stdcall;;uchar
 ;CGaming::CGaming_OnCustomEvent_0xF6_RespawnPlayer;0x420480;0x89;__thiscall;;uchar;CGaming*;int*
-;CGame::CGaming_OnNetMsg_t10_Hit;0x420510;0x20;__thiscall;;uchar;CGame*;uchar;uchar;int*
+;CGaming::OnRemoteRespawn;0x420510;0x20;__thiscall;;void;CGaming*;uchar;uchar;const IDSImage::Point*
 ;_Globals::CGaming_SpawnPlayerAtSlot;0x420530;0x15;__thiscall;;uchar;void*;uchar
 ;_Globals::CGaming_SpawnCoopPartnerSlots;0x420550;0x48;__fastcall;;uchar;void*
 ;_Globals::CBulanek_SpawnPlayerAndCampaignSlots;0x4205a0;0x6e;__fastcall;;uchar;CBulanek*
@@ -1086,8 +1086,8 @@
 ;_Globals::CBulanek_TriggerPrimaryActionAndBroadcast;0x4208c0;0x47;__fastcall;;uchar;int
 ;CBulanek::CBulanek_ApplyAction;0x420910;0x95;__thiscall;;uchar;CBulanek*;int;char
 ;CGame::CGame_DispatchPlayerAction;0x4209b0;0x3e;__thiscall;;uint;CGame*;uchar;uchar;char
-;CGame::CGaming_OnNetMsg_t0d_PlayerState;0x4209f0;0x74;__thiscall;;uchar;CGame*;uchar;uchar;int*
-;CGame::CGame_OnNetMsg_t0e_PrimaryAction;0x420a70;0x14;__thiscall;;uchar;CGame*;uchar
+;CGaming::ReceivePlayerState;0x4209f0;0x74;__thiscall;;void;CGaming*;uchar;uchar;const IDSImage::Point*
+;CGaming::OnRemotePrimaryAction;0x420a70;0x14;__thiscall;;void;CGaming*;uchar
 ;CBulanek::CBulanek_TryBotRandomAction;0x420a90;0x94;__fastcall;;uchar;CBulanek*
 ;CBulanek::CBulanek_WeaponSchedulerCallback;0x420b30;0x1f1;__thiscall;;void;CBulanek*;uint
 ;CBulanek::CBulanek_OnEvent;0x420d40;0x445;__thiscall;;void;CBulanek*;ushort;uint*;uint*
@@ -2151,21 +2151,21 @@
 ;CDSAudioPlayer::CDSAudioPlayer_Init;0x43a760;0x270;__thiscall;;void;CDSAudioPlayer*;IDSAudioSource*;uint;void*;uchar*
 ;CDSAudioPlayer::CDSAudioPlayer_Play;0x43a9d0;0x93;__thiscall;;uchar;CDSAudioPlayer*;uchar
 ;CGaming::CGaming_PreMatchModal_RestartDeferredAudio;0x43aa70;0x6e;__fastcall;;uchar;void*
-;_Globals::CDSDirectPlay_ResetMembers;0x43aae0;0x5d;__fastcall;;uchar;int
-;CDSDirectPlay::OnSession;0x43ab40;0x2c;__stdcall;;BOOL;const void*;uint*;uint;void*
-;CGame::CDSDirectPlay_Receive;0x43ab70;0x2e;__thiscall;;uchar;CGame*;uint;uint;uint
-;CMenu::CDSDirectPlaySender_Bind;0x43aba0;0x11;__thiscall;;uchar;CMenu*;uint;uint
-;_Globals::CDSDirectPlaySender_Unbind;0x43abc0;0x8;__fastcall;;uchar;int
-;CMenu::CDSDirectPlay_InitializeConnection;0x43abd0;0x2c;__fastcall;;uchar;int
-;CGame::CDSDirectPlay_EnumSessions;0x43ac00;0x97;__thiscall;;void;CGame*
-;CMenu::CDSDirectPlay_CreateLocalPlayer;0x43aca0;0x3e;__fastcall;;void;uchar
-;_Globals::CDSDirectPlay_CloseSession;0x43ace0;0x3e;__fastcall;;uchar;int
-;CDSDirectPlaySender::CDSDirectPlaySender_ThreadEntry;0x43ad20;0x35;__fastcall;;void;uchar
+;CDSDirectPlay::ResetMembers;0x43aae0;0x5d;__thiscall;;void;CDSDirectPlay*
+;CDSDirectPlay::OnSession;0x43ab40;0x2c;__stdcall;;BOOL;const DPSESSIONDESC2*;DWORD*;DWORD;void*
+;CDSDirectPlay::Receive;0x43ab70;0x2e;__thiscall;;HRESULT;CDSDirectPlay*;DPID*;void*;DWORD*
+;CDSDirectPlaySender::Bind;0x43aba0;0x11;__thiscall;;void;CDSDirectPlaySender*;IDirectPlay4A*;DPID
+;CDSDirectPlaySender::Unbind;0x43abc0;0x8;__thiscall;;void;CDSDirectPlaySender*
+;CDSDirectPlay::InitializeConnection;0x43abd0;0x2c;__thiscall;;void;CDSDirectPlay*
+;CDSDirectPlay::EnumSessions;0x43ac00;0x97;__thiscall;;HRESULT;CDSDirectPlay*;CDSDirectPlay::SessionVisitor;void*
+;CDSDirectPlay::CreateLocalPlayer;0x43aca0;0x3e;__thiscall;;void;CDSDirectPlay*
+;CDSDirectPlay::CloseSession;0x43ace0;0x3e;__thiscall;;void;CDSDirectPlay*
+;CDSDirectPlaySender::Run;0x43ad20;0x35;__thiscall;;void;IDSRunnable*
 ;_Globals::Catch@0043ade5;0x43ade5;0x19;__stdcall;;uchar
-;_Globals::CDSDirectPlay_Shutdown;0x43ae20;0x4b;__fastcall;;uchar;int
-;CMenu::CDSDirectPlay_SetGuids;0x43ae70;0x90;__thiscall;;uchar;CMenu*;uint*;uint*
-;CMenu::CDSDirectPlay_HostSession;0x43af00;0x9b;__thiscall;;uchar;CMenu*;uint
-;CMenu::CDSDirectPlay_JoinSession;0x43afa0;0xb2;__thiscall;;void;CMenu*;uint*
+;CDSDirectPlay::Shutdown;0x43ae20;0x4b;__thiscall;;void;CDSDirectPlay*
+;CDSDirectPlay::SetGuids;0x43ae70;0x90;__thiscall;;void;CDSDirectPlay*;const GUID*;const GUID*
+;CDSDirectPlay::HostSession;0x43af00;0x9b;__thiscall;;void;CDSDirectPlay*;char*
+;CDSDirectPlay::JoinSession;0x43afa0;0xb2;__thiscall;;void;CDSDirectPlay*;const GUID*
 ;CDSObject::CDSDirectPlaySender_ctor;0x43b060;0xb7;__fastcall;;uchar;uchar
 ;CDSDirectPlaySender::CDSDirectPlaySender_GetTypeID_thunk;0x43b120;0x6;__stdcall;;uchar*
 ;CDSDirectPlaySender::CDSDirectPlaySender_GetTypeID;0x43b130;0x6;__stdcall;;uchar*
@@ -2175,15 +2175,15 @@
 ;CDSDirectPlay::CDSDirectPlay_ctor;0x43b270;0x5e;__fastcall;;uchar;uchar
 ;CDSDirectPlay::CDSDirectPlay_GetClassTable;0x43b2d0;0x6;__stdcall;;uchar*
 ;CDSDirectPlay::CDSDirectPlay_dtor_body;0x43b2e0;0x76;__fastcall;;void;uchar
-;CMenu::CDSDirectPlay_ConnectTCP;0x43b360;0x151;__cdecl;;uchar;uchar;uint*;uint*;char*
-;CDSDirectPlay::OnProvider;0x43b4c0;0x68;__stdcall;;BOOL;const GUID*;const void*;uint;const void*;uint;void*
+;CDSDirectPlay::ConnectTCP;0x43b360;0x151;__cdecl;varargs;void;CDSDirectPlay*;const GUID*;const GUID*;const char*
+;CDSDirectPlay::OnProvider;0x43b4c0;0x68;__stdcall;;BOOL;const GUID*;const void*;DWORD;const DPNAME*;DWORD;void*
 ;CDSDirectPlaySender::CDSDirectPlaySender_scalar_deleting_dtor;0x43b530;0x1e;__thiscall;;CDSDirectPlaySender*;CDSDirectPlaySender*;uchar
-;_Globals::CDSDirectPlaySender_EnsureScratchBuffer;0x43b550;0x3c;__thiscall;;uchar;void*;uchar*
+;CDSDirectPlaySender::EnsureScratchBuffer;0x43b550;0x3c;__thiscall;;void;CDSDirectPlaySender*;uint
 ;_Globals::CreateObject;0x43b590;0x67;__stdcall;;uint
 ;CDSDirectPlay::CDSDirectPlay_scalar_deleting_dtor;0x43b600;0x1e;__thiscall;;CDSDirectPlay*;CDSDirectPlay*;uchar
-;CMenu::CDSDirectPlay_ConnectLobby;0x43b620;0x5d;__thiscall;;uchar;CMenu*;uint*;uint*
-;_Globals::CDSDirectPlaySender_EnqueueSend;0x43b680;0x4f;__thiscall;;uchar;void*;void*;uchar*
-;_Globals::CDSDirectPlay_Send;0x43b6d0;0x15;__thiscall;;uchar;void*;uint;void*;uchar*
+;CDSDirectPlay::ConnectLobby;0x43b620;0x5d;__thiscall;;void;CDSDirectPlay*;const GUID*;const GUID*
+;CDSDirectPlaySender::EnqueueSend;0x43b680;0x4f;__thiscall;;void;CDSDirectPlaySender*;const void*;uint
+;CDSDirectPlay::Send;0x43b6d0;0x15;__thiscall;;void;CDSDirectPlay*;DPID;const void*;DWORD;DWORD
 ;CDSDirectXException::CDSDirectXException_LookupStringIdForHresult;0x43b6f0;0x29;__cdecl;;uint;int
 ;CDSDirectXException::CDSDirectXException_ResolveMessageStringId;0x43b720;0x2e;__cdecl;;int;int;int
 ;CDSDirectXException::CDSDirectXException_GetClassTable;0x43b750;0x6;__stdcall;;uchar*

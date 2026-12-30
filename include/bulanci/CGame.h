@@ -95,7 +95,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         if (!GetEventSlot(index)->IsSuspended())
             SuspendSlot(index);
     }
-    bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
+    bool HasUnreadMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
     ScheduledEvent* BonusTimerAt(int index) const { return bonusTimers.Get<ScheduledEvent>(index); }
 
 public:
@@ -103,7 +103,7 @@ public:
     void BeginMessageBuffering();
     void StartCountdown();
     void CollectPauseTimers(CDynPtrArray* entries);
-    void DrainRecordedNetMessages();
+    void EndMessageBuffering();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     virtual void OnTimer(uint index);
