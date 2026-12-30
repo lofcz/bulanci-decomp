@@ -385,16 +385,17 @@ fn the_broker_authenticates_the_ticket_address_and_direction_and_bounds_rooms() 
     Ok(())
 }
 
-#[test]
-fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result {
-    use bulanci_server::WebSocketGateway;
+fn websocket_frame(
+    room: &mut Room,
+    gateway: &mut bulanci_server::WebSocketGateway,
+    link: &mut Link,
+    id: u8,
+    now: Instant,
+) -> Result {
     use std::{net::TcpStream, thread};
     use tungstenite::{client, Error, Message};
-    let now = Instant::now();
-    let mut room = Room::new(false)?;
-    room.add(false, false, now)?;
     let broker = room.broker.local_addr()?;
-    let mut gateway = WebSocketGateway::bind(LOCAL, broker)?;
+    let through = room.host.frame().tick + SNAPSHOT_INTERVAL;
     let addr = gateway.local_addr()?;
     let connect = thread::spawn(move || {
         let tcp = TcpStream::connect(addr).unwrap();
@@ -409,8 +410,7 @@ fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result 
     }
     let mut ws = connect.join().unwrap();
     ws.get_mut().set_nonblocking(true)?;
-    let mut path = Rendezvous::new(broker, ROOM, [131; 16], false, now)?;
-    let mut link = Link::new([221; 16], "Web viewer", true);
+    let mut path = Rendezvous::new(broker, ROOM, [id; 16], false, now)?;
     let mut sent = Vec::new();
     path.poll(now, |_, data| {
         sent.push(data.to_vec());
@@ -421,7 +421,7 @@ fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result 
     loop {
         room.broker.poll()?;
         room.host.poll()?;
-        if step && room.host.frame().tick < SNAPSHOT_INTERVAL {
+        if step && room.host.frame().tick < through {
             room.host.step(Command::default())?;
         }
         room.broker.poll()?;
@@ -466,13 +466,9 @@ fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result 
             }
         }
     }
-    assert!(link
-        .client
-        .latest()
-        .unwrap()
-        .players
-        .iter()
-        .all(|p| !p.visible));
+    assert_eq!(link.client.server_tick(), through);
+    assert_eq!(link.seat, None);
+    assert_eq!(room.host.connections(), 2);
     assert_eq!(room.host.observers(), 1);
     assert_eq!(room.host.active(), 1);
     ws.close(None)?;
@@ -480,6 +476,35 @@ fn websocket_guests_use_relay_only_and_release_their_lease_on_close() -> Result 
     assert_eq!(room.host.active(), 1);
     Ok(())
 }
+
+#[test]
+fn websocket_guests_use_relay_only_and_resume_delayed_views_after_closure() -> Result {
+    let now = Instant::now();
+    let mut room = Room::new(false)?;
+    room.add(false, false, now)?;
+    let mut gateway = bulanci_server::WebSocketGateway::bind(LOCAL, room.broker.local_addr()?)?;
+    let mut link = Link::new([221; 16], "Web viewer", true);
+    websocket_frame(&mut room, &mut gateway, &mut link, 131, now)?;
+    assert!(link
+        .client
+        .latest()
+        .unwrap()
+        .players
+        .iter()
+        .all(|p| !p.visible));
+    let expected = room.host.frame().clone();
+    for _ in SNAPSHOT_INTERVAL..SPECTATOR_DELAY {
+        room.host.step(Command::default())?;
+    }
+    link.reconnect([222; 16])?;
+    websocket_frame(&mut room, &mut gateway, &mut link, 132, now)?;
+    let recovered = link.client.latest().unwrap();
+    assert_eq!(recovered.tick, expected.tick);
+    assert_eq!(recovered.players, expected.players);
+    assert_eq!(link.client.server_tick() - recovered.tick, SPECTATOR_DELAY);
+    Ok(())
+}
+
 #[test]
 fn rebinding_preserves_the_seat_and_an_old_guest_address_cannot_take_it_back() -> Result {
     let now = Instant::now();
