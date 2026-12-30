@@ -283,9 +283,7 @@ impl LevelRuntime {
         let runtime = Self::open(&source)?;
         let mut state = LevelState::new(source, role);
         runtime.describe_into(&mut state, 0)?;
-        simulation.set_seed(seed);
-        simulation.state.level_id = state.map_key();
-        simulation.state.script_obstacles.clear();
+        simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
         runtime.call(&mut state, simulation, "Initialize", &[])?;
         simulation.finish_level_setup();

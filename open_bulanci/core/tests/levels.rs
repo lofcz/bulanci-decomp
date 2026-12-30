@@ -65,6 +65,42 @@ fn authored_scenes_initialize_and_replay_from_mid_animation() -> Result<()> {
 }
 
 #[test]
+fn switching_from_exitus_to_dj_slaughter_replaces_level_owned_actors_and_barriers() -> Result<()> {
+    let (mut runtime, mut state, mut sim) = start(65860, LevelRole::Host)?;
+    assert_eq!(
+        sim.state.players.iter().filter(|p| p.is_vampire()).count(),
+        4
+    );
+    assert!(sim.player(32).unwrap().is_alive);
+    assert_eq!(
+        sim.state
+            .script_obstacles
+            .iter()
+            .filter(|o| o.fire_through)
+            .count(),
+        6
+    );
+    runtime.shutdown(&mut state, &mut sim)?;
+    let (mut runtime, mut state) = LevelRuntime::load(65855, 17, &mut sim)?;
+    assert_eq!(
+        sim.state.players.iter().map(|p| p.id).collect::<Vec<_>>(),
+        [0, 1]
+    );
+    assert!(sim.state.script_obstacles.iter().all(|o| !o.fire_through));
+    let reel = state
+        .views
+        .iter()
+        .position(|view| view.resource() == Some(65752))
+        .unwrap();
+    advance(&mut runtime, &mut state, &mut sim, 45)?;
+    assert_eq!(state.views[reel].frame, 7);
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    assert_eq!(state.views[reel].frame, 0);
+    assert!(state.views[reel].playing);
+    Ok(())
+}
+
+#[test]
 fn scenery_bounds_activate_collision_in_both_bedtime_layouts() -> Result<()> {
     let mut layouts = std::collections::BTreeSet::new();
     for seed in [17, 10000] {
