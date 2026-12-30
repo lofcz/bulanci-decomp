@@ -1,4 +1,3 @@
-mod chat;
 mod session;
 
 use crate::app::ClientApp;
@@ -15,7 +14,6 @@ use crate::state::{AppPhase, SLOT_AUDIO_FADE};
 use anyhow::{bail, Context, Result};
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
 use bulanci_core::replay::Replay;
-use chat::Chat;
 use session::Session;
 #[cfg(not(target_arch = "wasm32"))]
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
@@ -35,7 +33,6 @@ pub struct Game {
     seed: Option<u32>,
     client: Option<NetworkClient>,
     discovery: Option<LanBrowser>,
-    chat: Chat,
     last_replay: Option<Replay>,
     replay_path: Option<PathBuf>,
     output: Option<PathBuf>,
@@ -77,7 +74,6 @@ impl Game {
             seed: options.seed,
             client: None,
             discovery: None,
-            chat: Chat::default(),
             last_replay,
             replay_path: options.replay.clone(),
             output: options.record.clone(),
@@ -100,7 +96,6 @@ impl Game {
         if let Some(mut net) = self.client.take() {
             net.disconnect();
         }
-        self.chat = Chat::default();
     }
 }
 
@@ -268,6 +263,11 @@ impl ClientApp {
                 }
             }
             MenuAction::Replay => self.watch_replay()?,
+            MenuAction::SendChat { slot, text } => {
+                if let Some(client) = &mut self.game.client {
+                    client.send_chat_as(slot, &text)?;
+                }
+            }
             MenuAction::ApplySettings => self.save_preferences(),
             MenuAction::Quit => self.begin_retail_exit(),
         }
@@ -281,6 +281,7 @@ impl ClientApp {
             .context("Chybí bulanci.exe. Zkopírujte ho vedle hry nebo použijte --data.")?;
         self.finish_recording()?;
         self.game.disconnect();
+        self.menus.set_network_chat(None);
         self.game.session = None;
         self.game.discovery = None;
         self.game.replay_path = None;
@@ -391,7 +392,6 @@ impl ClientApp {
         self.game.score_shown = false;
         self.game.session = Some(session);
         self.game.audio_state = Default::default();
-        self.game.chat = Chat::default();
         self.phase = AppPhase::Playing;
         self.menus.close();
         self.scheduler.pause(SLOT_AUDIO_FADE);
@@ -418,6 +418,7 @@ impl ClientApp {
         let pack = self.game.maps.for_match(&replay.initial.config)?;
         let session = Session::playback(replay)?;
         self.game.disconnect();
+        self.menus.set_network_chat(None);
         self.enter_play(session, pack);
         Ok(())
     }
@@ -453,6 +454,7 @@ impl ClientApp {
             eprintln!("Confirmed tick {tick}   {hash}");
         }
         self.game.disconnect();
+        self.menus.set_network_chat(None);
         self.finish_recording()
     }
     pub fn leave_match(&mut self) -> Result<()> {
@@ -511,6 +513,7 @@ impl ClientApp {
             return Ok(());
         };
         let events = net.poll()?;
+        self.menus.set_network_chat(Some(net));
         for event in events {
             let Some(net) = &mut self.game.client else {
                 break;
@@ -570,7 +573,7 @@ impl ClientApp {
                         .get(usize::from(slot))
                         .map(|p| p.name.as_str())
                         .unwrap_or("?");
-                    self.game.chat.push(sender, text, self.clock.elapsed_ms);
+                    self.menus.push_chat(sender, text);
                 }
                 NetworkEvent::Disconnected(reason) => {
                     if self.game.session.as_ref().is_some_and(Session::complete) {
@@ -579,6 +582,7 @@ impl ClientApp {
                             self.menus.error(reason);
                         }
                         self.game.disconnect();
+                        self.menus.set_network_chat(None);
                         break;
                     }
                     bail!("Disconnected: {reason}");
@@ -604,20 +608,12 @@ impl ClientApp {
         Ok(())
     }
     pub fn update_game(&mut self, input: &Input, delta: Duration, blocked: bool) -> Result<()> {
-        let chatting = if let (false, Some(client)) = (blocked, self.game.client.as_mut()) {
-            self.game.chat.input(input, client)?
-        } else {
-            false
-        };
-        if !blocked
-            && !chatting
-            && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause))
-        {
+        if !blocked && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause)) {
             self.open_pause()?;
             return Ok(());
         }
         let game = self.game.session.as_mut().context("missing game state")?;
-        let controls = (!blocked && !chatting && self.focused).then_some(input);
+        let controls = (!blocked && self.focused).then_some(input);
         if controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3)) {
             self.game.show_stats = !self.game.show_stats;
         }
@@ -748,8 +744,5 @@ impl ClientApp {
             self.fonts
                 .draw_text(canvas, &text, 18., 26., 14, Color::WHITE, 0);
         }
-        self.game
-            .chat
-            .draw(canvas, &self.fonts, self.clock.elapsed_ms);
     }
 }
