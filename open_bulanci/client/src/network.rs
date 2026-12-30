@@ -7,8 +7,9 @@ use bulanci_core::lockstep::{
 use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
     invalid, valid_chat, valid_room, valid_text, validate_players, HostedGame, Link, Message,
-    Packet, Token, CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, FRAME_WINDOW, KEEPALIVE, LEASE_REFRESH,
-    MAX_CHUNKS, MAX_INPUTS, MAX_NAME, MAX_REPLAY_CHUNKS, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
+    Packet, Token, CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, FRAME_WINDOW, INPUT_BACKUP_TICKS,
+    KEEPALIVE, LEASE_REFRESH, MAX_CHUNKS, MAX_INPUTS, MAX_NAME, MAX_REPLAY_CHUNKS, RETRY,
+    SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use bulanci_core::transport::{random_token, receive, send, GameHost};
@@ -90,7 +91,6 @@ struct Latency {
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
 const RECENT_INPUTS: usize = MAX_INPUTS / 2;
-const INPUT_RETRIES: u64 = (MAX_INPUTS / MAX_PLAYERS as usize) as u64;
 const PING_INTERVAL: Duration = Duration::from_millis(250);
 
 impl Latency {
@@ -134,8 +134,12 @@ impl Latency {
     }
 
     fn delay(&self, minimum: u8) -> u64 {
-        let ticks = (u64::from(self.worst_rtt_ms() + self.jitter_ms) * TICK_RATE).div_ceil(1000);
-        let retries = (ticks / (TICK_RATE / 10)).min(INPUT_RETRIES);
+        Self::budget(minimum, self.worst_rtt_ms() + self.jitter_ms)
+    }
+
+    fn budget(minimum: u8, transit_ms: u32) -> u64 {
+        let ticks = (u64::from(transit_ms) * TICK_RATE).div_ceil(1000);
+        let retries = (ticks / (TICK_RATE / 10)).min(INPUT_BACKUP_TICKS);
         (ticks + 1 + retries)
             .max(u64::from(minimum))
             .min(MAX_ADAPTIVE_DELAY)
@@ -714,6 +718,9 @@ impl ReplayRequest {
 #[path = "network/lobby.rs"]
 mod lobby;
 
+#[path = "network/clock.rs"]
+mod clock;
+
 #[derive(Clone, Copy)]
 enum RoundEnd {
     Open,
@@ -762,6 +769,8 @@ pub struct NetworkClient {
     trim_input_at: Option<u64>,
     last_controls: [Option<InputFrame>; MAX_PLAYERS as usize],
     latency: Latency,
+    clock: clock::ServerClock,
+    deadlines: clock::InputDeadlines,
     chat_sequence: u32,
     pending_chat: VecDeque<(u32, u8, String)>,
     retry_chat: Instant,
@@ -821,6 +830,8 @@ impl NetworkClient {
             trim_input_at: None,
             last_controls: std::array::from_fn(|_| None),
             latency: Latency::default(),
+            clock: clock::ServerClock::default(),
+            deadlines: clock::InputDeadlines::default(),
             chat_sequence: 0,
             pending_chat: VecDeque::new(),
             retry_chat: now,
@@ -1181,8 +1192,23 @@ impl NetworkClient {
             route: self.route()?,
             rtt_ms: self.latency.samples.back().copied().unwrap_or_default(),
             jitter_ms: self.latency.jitter_ms,
-            input_delay: queued.max(self.latency.delay(config.input_delay)) as u8,
+            input_delay: queued.max(self.input_lead(config.input_delay)) as u8,
         })
+    }
+
+    pub fn interpolation_delay_ticks(&self) -> u64 {
+        self.clock.interpolation_delay()
+    }
+
+    pub fn missed_input_deadlines(&self) -> u64 {
+        self.deadlines.missed()
+    }
+
+    fn input_lead(&self, configured: u8) -> u64 {
+        let minimum = Latency::budget(configured, self.latency.worst_rtt_ms());
+        let budget = self.latency.delay(configured);
+        self.deadlines
+            .protect(self.clock.input_lead(minimum, budget))
     }
 
     pub fn next_input_tick(&mut self, predicted_tick: u64, configured_delay: u8) -> Option<u64> {
@@ -1199,7 +1225,7 @@ impl NetworkClient {
             return None;
         }
         let latest = self.through.max(self.high_water);
-        let target = latest.saturating_add(self.latency.delay(configured_delay));
+        let target = latest.saturating_add(self.input_lead(configured_delay));
         let tick = predicted_tick
             .max(self.last_input_tick)
             .saturating_add(1)
@@ -1231,26 +1257,15 @@ impl NetworkClient {
         send(&self.socket, addr, &packet)
     }
 
-    fn held_inputs(old: FrameInputs, new: FrameInputs) -> FrameInputs {
-        FrameInputs {
-            up: old.up && new.up,
-            down: old.down && new.down,
-            left: old.left && new.left,
-            right: old.right && new.right,
-            shoot: old.shoot && new.shoot,
-            next_weapon: old.next_weapon && new.next_weapon,
-        }
-    }
-
     pub fn submit_held(&mut self, peer: &mut Predictor, mut frame: InputFrame) -> io::Result<()> {
         let held = peer
             .simulation()
             .player(frame.player)
             .map(|player| player.previous_input)
             .unwrap_or_default();
-        frame.inputs = Self::held_inputs(held, frame.inputs);
+        frame.inputs = held.held_with(frame.inputs);
         if let Some(Some(previous)) = self.last_controls.get(frame.player as usize) {
-            frame.inputs = Self::held_inputs(previous.inputs, frame.inputs);
+            frame.inputs = previous.inputs.held_with(frame.inputs);
         }
         self.submit_predicted(peer, frame)
     }
@@ -1276,7 +1291,7 @@ impl NetworkClient {
                 .max(self.high_water)
                 .saturating_add(1);
             let old = previous.inputs;
-            let held = Self::held_inputs(old, frame.inputs);
+            let held = old.held_with(frame.inputs);
             if old != FrameInputs::default() {
                 for tick in first..frame.tick {
                     let bridge = InputFrame {
@@ -1284,9 +1299,7 @@ impl NetworkClient {
                         player,
                         inputs: held,
                     };
-                    if held != FrameInputs::default() {
-                        self.queue_input(bridge.clone())?;
-                    }
+                    self.queue_input(bridge.clone())?;
                     peer.predict(bridge).map_err(invalid)?;
                 }
             }
@@ -1335,6 +1348,8 @@ impl NetworkClient {
             self.send(Message::Inputs(vec![input.clone()]))?;
         }
         self.last_input_tick = self.last_input_tick.max(input.tick);
+        self.deadlines
+            .sent(input.tick, self.through.max(self.high_water));
         self.inputs.push(input);
         Ok(())
     }
@@ -1598,6 +1613,7 @@ impl NetworkClient {
     }
 
     fn begin_recovery(&mut self, now: Instant) {
+        self.clock = clock::ServerClock::default();
         if let Some(link) = &mut self.link {
             if now.duration_since(link.last_seen) >= KEEPALIVE * 2 {
                 link.reset_direct_path();
@@ -1899,6 +1915,7 @@ impl NetworkClient {
                 })
                 .collect();
             self.next_sync = None;
+            self.clock = clock::ServerClock::default();
             self.observe_tick(tick, None);
             self.through = tick;
             if snapshot.phase == Phase::Ended {
@@ -1935,7 +1952,7 @@ impl NetworkClient {
                 if frame.commands.contains(&Command::End) {
                     self.confirm_round_end();
                 }
-                self.inputs.retain(|input| input.tick > self.through);
+                self.deadlines.finish(&frame, &mut self.inputs);
                 events.push(NetworkEvent::Frame(frame));
             }
         }
@@ -2249,6 +2266,8 @@ impl NetworkClient {
             self.replay_request = None;
             self.through = 0;
             self.high_water = 0;
+            self.clock = clock::ServerClock::default();
+            self.deadlines = clock::InputDeadlines::default();
             self.requested_frames = None;
             self.frames.clear();
             self.inputs.clear();
@@ -2328,6 +2347,9 @@ impl NetworkClient {
         }
         if resumed {
             self.begin_recovery(now);
+        }
+        if self.playing && !self.recovering && self.next_sync.is_none() && self.incoming.is_none() {
+            self.clock.observe(now, self.high_water, self.through);
         }
         #[cfg(target_arch = "wasm32")]
         if self.socket.is_closed() && now >= self.reopen_after {
