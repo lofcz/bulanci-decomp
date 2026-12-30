@@ -1666,17 +1666,19 @@ impl NetworkClient {
                 .map(|config| (config.capacity, config.capacity));
         }
         link.observe(now, &message, relay);
-        if self.recovering
-            && matches!(
-                message,
-                Message::Lobby { .. }
-                    | Message::Live { .. }
-                    | Message::Frame(_)
-                    | Message::SnapshotChunk { .. }
-            )
-        {
-            self.recovering = false;
-            self.next_send = now;
+        if self.recovering {
+            let latest = self.high_water.max(self.through);
+            let current = match &message {
+                Message::Lobby { .. } => !self.playing,
+                Message::Live { tick } => *tick >= latest,
+                Message::Frame(frame) => frame.tick > latest,
+                Message::SnapshotChunk { id, tick, .. } => *id > self.completed && *tick >= latest,
+                _ => false,
+            };
+            if current {
+                self.recovering = false;
+                self.next_send = now;
+            }
         }
         if matches!(message, Message::Probe) && !relay {
             return send(

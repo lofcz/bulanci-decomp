@@ -1670,7 +1670,10 @@ fn a_new_tap_after_confirmed_idle_frames_is_not_backdated_as_a_hold() {
         .map(|frame| frame.tick)
         .collect();
     assert_eq!(shots, [first, second]);
-    assert_eq!(guest.frames[..second as usize], host.frames[..second as usize]);
+    assert_eq!(
+        guest.frames[..second as usize],
+        host.frames[..second as usize]
+    );
 }
 
 #[test]
@@ -2268,6 +2271,7 @@ fn queued_frames_from_before_a_render_stall_do_not_spend_the_next_tap() {
     });
     let before = guest.tick();
     let mut queued = 0;
+    let mut delayed = None;
     wait(|| {
         host.poll();
         proxy.forward(|packet| {
@@ -2281,6 +2285,7 @@ fn queued_frames_from_before_a_render_stall_do_not_spend_the_next_tap() {
                 )
             {
                 queued += 1;
+                delayed = Some(packet.clone());
                 true
             } else {
                 false
@@ -2290,6 +2295,13 @@ fn queued_frames_from_before_a_render_stall_do_not_spend_the_next_tap() {
     });
     guest.poll();
     assert_eq!(guest.tick(), before + 2);
+    let peer = guest.predictor.as_ref().unwrap();
+    assert!(guest
+        .client
+        .next_input_tick(peer.tick(), peer.config().input_delay)
+        .is_none());
+    send(&proxy.socket, proxy.other.unwrap(), &delayed.unwrap()).unwrap();
+    guest.poll();
     let peer = guest.predictor.as_ref().unwrap();
     assert!(guest
         .client
