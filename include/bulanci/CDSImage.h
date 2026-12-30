@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CDSResInfo.h"
+#include "IDSResource.h"
 #include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
 #include "CDSRect.h"
