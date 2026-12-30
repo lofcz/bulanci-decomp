@@ -165,9 +165,11 @@ impl Controls {
         if vote != VoteCommand::None {
             self.command.vote = vote;
         }
-        if blocked || !input.focused() || !actor.alive() {
+        let active = input.focused() && actor.alive();
+        if blocked || !active {
             self.command = Command {
                 vote: self.command.vote,
+                drop_bomb: active && self.command.drop_bomb,
                 ..Command::default()
             };
             self.scoped = false;

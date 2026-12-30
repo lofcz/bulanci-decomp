@@ -371,3 +371,35 @@ fn touch_drop_accepts_a_stationary_tap_and_ignores_cancelled_or_covered_buttons(
     click(&mut hud, &f, 640., 65.);
     assert!(!hud.dropped());
 }
+
+#[test]
+fn pending_drop_survives_render_frames_until_a_single_command_consumes_it() {
+    use super::super::controls::Controls;
+    use crate::gfx::Rect;
+    use winit::event::WindowEvent;
+    let mut hud = Hud::default();
+    let mut controls = Controls::new(None);
+    let mut f = match_frame(4);
+    f.objectives.bomb.carrier = Some(0);
+    let mut input = Input::default();
+    input.mouse = (639., 65.);
+    input.button(true);
+    for sample in 0..4 {
+        if sample == 3 {
+            controls.consume();
+        }
+        let vote = hud.update(&f, 0, &input);
+        controls.sample(&f, &f.players[0], &input, hud.modal(), vote);
+        if hud.dropped() {
+            controls.drop_bomb();
+        }
+        assert_eq!(controls.pending().drop_bomb, sample < 3);
+        assert!(!controls.pending().fire);
+        input.reset();
+        input.mouse = (420., 340.);
+    }
+    controls.drop_bomb();
+    input.handle(&WindowEvent::Focused(false), Rect::default());
+    controls.sample(&f, &f.players[0], &input, true, VoteCommand::None);
+    assert!(!controls.pending().drop_bomb);
+}
