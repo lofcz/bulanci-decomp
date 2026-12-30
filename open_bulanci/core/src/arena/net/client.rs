@@ -346,6 +346,24 @@ fn can_smooth(frame: &Frame, id: u8, pos: Point) -> bool {
         })
 }
 
+fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
+    frame.broken_lights = sample.broken_lights;
+    if frame.destruction != sample.destruction {
+        frame.destruction.clone_from(&sample.destruction);
+    }
+    frame.interactions.clone_from(&sample.interactions);
+    let elapsed = frame.tick.saturating_sub(tick);
+    for watch in &mut frame.interactions.watches {
+        watch.start = watch.start.saturating_add(elapsed);
+    }
+    for reaction in &mut frame.interactions.reactions {
+        reaction.start = reaction.start.saturating_add(elapsed);
+    }
+    for shot in &mut frame.interactions.shots {
+        shot.due = shot.due.saturating_add(elapsed);
+    }
+}
+
 fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>, continuous: u128) {
     if [a, b].iter().any(|f| {
         f.map != frame.map || f.round != frame.round || f.seed != frame.seed || f.mode != frame.mode
@@ -357,8 +375,10 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
     let local_live = local
         .and_then(|id| frame.player(id))
         .is_some_and(Actor::alive);
-    if !local_live && frame.destruction != sample.destruction {
-        frame.destruction.clone_from(&sample.destruction);
+    if !local_live {
+        let span = b.tick.saturating_sub(a.tick);
+        let tick = a.tick + (f64::from(span) * alpha) as u32;
+        sample_environment(frame, sample, tick);
     }
     let history = sample.terrain();
     let level = frame.level();

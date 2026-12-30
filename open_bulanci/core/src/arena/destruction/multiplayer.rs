@@ -352,3 +352,28 @@ fn recorded_break_replays_the_same_cover_and_angular_motion_across_a_seek() -> a
     }
     Ok(())
 }
+
+#[test]
+fn spectator_sentry_exposure_tracks_the_interpolated_tick() {
+    use crate::arena::{interactions::can_damage, net::interpolate};
+    let mut before = sentry_range();
+    before.tick = 21;
+    let mut after = before.clone();
+    after.tick += 4;
+    let mut view = after.clone();
+    for (alpha, exposed) in [(0.5, false), (0.75, true), (1., true)] {
+        interpolate(&mut view, &before, &after, alpha, None);
+        assert_eq!(view.tick, after.tick);
+        assert_eq!(can_damage(&view, 0), exposed);
+    }
+    interpolate(&mut view, &before, &after, 0.5, Some(0));
+    assert!(can_damage(&view, 0));
+    fire(&mut Combat::default(), &mut after, Weapon::Sniper);
+    let mut draw = after.clone();
+    interpolate(&mut draw, &before, &after, 0.8, None);
+    assert!(!draw.destruction.broken(0));
+    assert!(can_damage(&draw, 0));
+    interpolate(&mut draw, &before, &after, 1., None);
+    assert!(draw.destruction.broken(0));
+    assert_eq!(draw.interactions, after.interactions);
+}
