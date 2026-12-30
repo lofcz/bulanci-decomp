@@ -32,8 +32,13 @@ footer button { background:var(--accent); color:#181711; border:0; padding:10px 
 footer button:hover { background:#ffdf8a; }
 #status:not(:empty) { display:block; margin-top:14px; color:var(--accent); overflow-wrap:anywhere; }
 #game { width:100%; align-self:center; display:flex; flex-direction:column; align-items:center; }
-#stage { width:100%; display:grid; place-items:center; background:black; }
+#stage { position:relative; width:100%; display:grid; place-items:center; background:black; }
 #stage:fullscreen { height:100vh; }
+#typing { position:absolute; left:50%; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; font-size:16px; }
+#keyboard { display:none; position:absolute; right:8px; top:8px; }
+@media (any-pointer:coarse) {
+    #typing[inputmode]:not(:focus) + #keyboard { display:block; }
+}
 #canvas { display:block; width:calc(800px * var(--zoom,1)) !important; height:auto !important; aspect-ratio:4/3; touch-action:none; image-rendering:pixelated; cursor:none; outline:none; }
 #stage.fit #canvas { width:min(100vw,calc((100dvh - 60px) * 4/3)) !important; }
 #stage:fullscreen #canvas { width:min(100vw,calc(100dvh * 4/3)) !important; }
@@ -69,7 +74,11 @@ footer button:hover { background:#ffdf8a; }
   </div>
 </form>
 <main id="game" hidden>
-  <div id="stage" class="fit"><canvas id="canvas" width="800" height="600" tabindex="0" aria-label="Bulánci"></canvas></div>
+  <div id="stage" class="fit">
+    <canvas id="canvas" width="800" height="600" tabindex="0" aria-label="Bulánci"></canvas>
+    <input id="typing" tabindex="-1" aria-label="Game text input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <button id="keyboard" aria-label="Open on-screen keyboard">Keyboard</button>
+  </div>
   <nav id="controls" aria-label="Game controls">
     <button data-zoom="100">1×</button><button data-zoom="200">2×</button>
     <input id="zoom" type="range" min="50" max="300" step="5" value="100" aria-label="Zoom">
@@ -209,6 +218,33 @@ async function play(event) {
 }
 el('loader').addEventListener('submit', play)
 el('canvas').oncontextmenu = event => event.preventDefault()
+const typing = el('typing')
+const marker = '\u200b'
+el('keyboard').onclick = () => typing.focus({preventScroll:true})
+typing.onfocus = () => {
+    typing.value = marker
+    typing.setSelectionRange(1,1)
+}
+typing.onkeydown = event => {
+    if (event.isComposing || !['Backspace','Enter','Escape'].includes(event.key)) return
+    event.preventDefault()
+    runtime.ob_text_edit(event.key, '')
+}
+typing.onbeforeinput = event => {
+    if (event.isComposing || !event.cancelable) return
+    if (event.inputType === 'deleteContentBackward' || event.inputType === 'insertLineBreak') {
+        event.preventDefault()
+        runtime.ob_text_edit(event.inputType === 'deleteContentBackward' ? 'Backspace' : 'Enter', '')
+    }
+}
+function commitText() {
+    if (typing.value === marker) return
+    if (typing.value) runtime.ob_text_edit('insert', typing.value.replace(marker, ''))
+    else runtime.ob_text_edit('Backspace', '')
+    typing.value = marker
+}
+typing.oninput = event => { if (!event.isComposing) commitText() }
+typing.oncompositionend = () => queueMicrotask(commitText)
 el('again').onclick = el('reload').onclick = () => location.reload()
 function scale(percent) {
     el('stage').classList.remove('fit')
@@ -238,7 +274,12 @@ el('save').onclick = () => {
     setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
 function livePreview() {
-    const configured = parameters.get('broker') || localStorage.getItem('bulanci.mod.broker')
+    let configured = parameters.get('broker')
+    if (!configured) {
+        try {
+            configured = localStorage.getItem('bulanci.mod.broker')
+        } catch {}
+    }
     if (!configured && !preview) return
     const address = configured || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.hostname + ':5173/__engine/subscribe'
     const socket = new WebSocket(address)

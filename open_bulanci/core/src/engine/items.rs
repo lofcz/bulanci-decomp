@@ -237,7 +237,7 @@ impl EngineSimulation {
         if count != self.state.bonuses.len() {
             self.state.round.next_bonus_ms = now + 25000;
         }
-        if !self.state.game_started {
+        if !self.state.game_started && !self.animating_round_end {
             return;
         }
         let rules = self.state.round.rules;

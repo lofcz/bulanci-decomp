@@ -1,3 +1,4 @@
+use crate::input::Input;
 use std::net::SocketAddr;
 
 use bulanci_core::transport::{valid_room, valid_text, BROKER_PORT, DEFAULT_PORT, MAX_NAME};
@@ -31,6 +32,105 @@ impl Mode {
             Self::Kills => format!("Kdo {limit}-krát zasáhne soupeře, vyhrál."),
             Self::Time => format!("Hra končí po {limit} vteřinách."),
             Self::Lives => format!("Kdo bude {limit}-krát zabit, skončil."),
+        }
+    }
+}
+
+pub(super) struct RuleEditor {
+    pub mode: Mode,
+    limits: [String; 3],
+    cursor: usize,
+    overwrite: bool,
+    pub selected: bool,
+    blink_start: u64,
+}
+
+impl RuleEditor {
+    pub fn new(settings: &Settings) -> Self {
+        Self {
+            mode: settings.mode,
+            limits: settings.limits.map(|value| value.to_string()),
+            cursor: 0,
+            overwrite: false,
+            selected: false,
+            blink_start: 0,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.limits[self.mode as usize]
+    }
+
+    pub fn limit(&self) -> Option<u32> {
+        self.text()
+            .parse()
+            .ok()
+            .filter(|value| self.mode.range().contains(value))
+    }
+
+    pub fn focus(&mut self, now_ms: u64) {
+        self.cursor = self.text().len();
+        self.overwrite = false;
+        self.selected = false;
+        self.blink_start = now_ms;
+    }
+
+    pub fn caret(&self, now_ms: u64) -> Option<(usize, bool)> {
+        const BLINK_MS: u64 = 1000;
+        let phase = now_ms.saturating_sub(self.blink_start) / BLINK_MS;
+        (!self.selected && phase % 2 == 0).then_some((self.cursor, self.overwrite))
+    }
+
+    pub fn edit(&mut self, input: &Input, now_ms: u64) {
+        use KeyCode::*;
+        let text = &mut self.limits[self.mode as usize];
+        if input.down(ControlLeft) || input.down(ControlRight) {
+            if input.just_pressed(KeyA) {
+                self.selected = true;
+                self.cursor = text.len();
+            }
+            return;
+        }
+        for key in &input.pressed {
+            match key {
+                Backspace | Delete if self.selected => {
+                    text.clear();
+                    self.cursor = 0;
+                }
+                Backspace if self.cursor > 0 => {
+                    self.cursor -= 1;
+                    text.remove(self.cursor);
+                }
+                Delete if self.cursor < text.len() => {
+                    text.remove(self.cursor);
+                }
+                ArrowLeft if self.selected => self.cursor = 0,
+                ArrowLeft if self.cursor > 0 => self.cursor -= 1,
+                ArrowRight if self.cursor < text.len() => self.cursor += 1,
+                ArrowRight | End if self.selected => self.cursor = text.len(),
+                Home if self.cursor > 0 => self.cursor = 0,
+                End if self.cursor < text.len() => self.cursor = text.len(),
+                Insert => self.overwrite = !self.overwrite,
+                _ => continue,
+            }
+            self.selected = false;
+            self.blink_start = now_ms;
+        }
+        let digits = self.mode.range().end().ilog10() as usize + 1;
+        for ch in input.text.chars().filter(char::is_ascii_digit) {
+            if self.selected {
+                self.selected = false;
+                text.clear();
+                self.cursor = 0;
+            }
+            if self.overwrite && self.cursor < text.len() {
+                text.remove(self.cursor);
+            } else if text.len() >= digits {
+                continue;
+            }
+            text.insert(self.cursor, ch);
+            self.cursor += 1;
+            self.blink_start = now_ms;
         }
     }
 }

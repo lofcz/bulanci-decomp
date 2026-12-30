@@ -1,5 +1,5 @@
 use super::layout::{Control, Field, PageButton, Target, ACTIONS};
-use super::{Lobby, Menus, Mode, Network, Page};
+use super::{ColorSet, Lobby, Menus, Mode, Network, Page};
 use crate::arena::{player_color, RetailAssets};
 use crate::font::{utf32_to_cp1250, BitmapFont, BitmapFontProvider};
 use crate::gfx::{Canvas, Color, Rect, Texture};
@@ -103,10 +103,37 @@ fn key_label(code: KeyCode) -> String {
         ArrowUp => "šipka nahoru".into(),
         ArrowDown => "šipka dolů".into(),
         Space => "mezerník".into(),
+        ControlLeft => "Left Ctrl".into(),
+        ControlRight => "Right Ctrl".into(),
+        AltLeft => "Left Alt".into(),
+        AltRight => "Right Alt".into(),
+        ShiftLeft => "Left Shift".into(),
+        ShiftRight => "Right Shift".into(),
+        SuperLeft => "Left Win".into(),
+        SuperRight => "Right Win".into(),
+        Equal => "=".into(),
+        Minus => "-".into(),
+        Semicolon => ";".into(),
+        BracketLeft => "[".into(),
+        BracketRight => "]".into(),
+        Quote => "'".into(),
+        Comma => ",".into(),
+        Period => ".".into(),
+        Slash => "/".into(),
+        Numpad1 => "Num 1".into(),
+        NumpadAdd => "Num +".into(),
+        NumpadSubtract => "Num -".into(),
+        NumpadMultiply => "*".into(),
+        NumpadDivide => "Num /".into(),
+        NumpadDecimal => "Num .".into(),
+        NumpadEnter => "Num Enter".into(),
+        PageUp => "PgUp".into(),
+        PageDown => "PgDn".into(),
+        Backspace => "Back".into(),
         _ => {
             let name = format!("{code:?}");
             if let Some(num) = name.strip_prefix("Numpad") {
-                return format!("Num {num}");
+                return format!("Num{num}");
             }
             name.strip_prefix("Key")
                 .or_else(|| name.strip_prefix("Digit"))
@@ -120,7 +147,7 @@ pub(super) struct Painter<'a> {
     pub(super) canvas: &'a mut Canvas,
     pub(super) fonts: &'a BitmapFontProvider,
     pub(super) retail: Option<&'a RetailAssets>,
-    actor_tracks: [usize; 4],
+    portraits: &'a super::portraits::Portraits,
     pub(super) now: u32,
 }
 
@@ -144,11 +171,11 @@ impl Painter<'_> {
         true
     }
 
-    fn actor(&mut self, x: i32, y: i32, place: usize, slot: usize, color: u8) {
-        let sequence = 0x100b4 + 4 * place as u32 + self.actor_tracks[slot] as u32;
-        if let Some(texture) = self.retail.and_then(|assets| {
-            assets.tinted(sequence, assets.frame_once(sequence, self.now), color)
-        }) {
+    fn actor(&mut self, x: i32, y: i32, slot: usize, color: u8) {
+        if let Some(texture) = self
+            .retail
+            .and_then(|assets| self.portraits.image(slot, color, assets))
+        {
             self.image(&texture, x, y, 255);
         } else {
             self.canvas.draw_circle(x + 27, y + 22, 21., tint(color));
@@ -303,15 +330,22 @@ impl Painter<'_> {
 }
 
 impl Menus {
+    pub(crate) fn update_credits(&mut self, showing: bool, previous: u64) {
+        if showing {
+            self.credits_started.get_or_insert(previous);
+        } else {
+            self.credits_started = None;
+        }
+    }
+
     pub fn draw_exit(&self, canvas: &mut Canvas, assets: Option<&RetailAssets>, now: u64) {
-        let Some(assets) = assets else {
-            self.exit_start.set(None);
+        let Some((assets, start)) = assets.zip(self.credits_started) else {
             return;
         };
-        let start = self.exit_start.get().unwrap_or(now);
-        self.exit_start.set(Some(start));
         let elapsed = now.saturating_sub(start) as u32;
-        for (track, x, y) in [(0x10131, 415., 46.), (0x10132, 534., 306.)] {
+        const UPPER: u32 = 0x10131;
+        const LOWER: u32 = 0x10132;
+        for (track, x, y) in [(UPPER, 415., 46.), (LOWER, 534., 306.)] {
             if let Some(frame) = assets.texture(track, assets.frame_at(track, elapsed)) {
                 let area = Rect::new(x, y, frame.width() as f32, frame.height() as f32);
                 canvas.sprite(&frame, None, area, Color::WHITE);
@@ -319,7 +353,7 @@ impl Menus {
         }
     }
 
-    fn paint_control(&self, p: &mut Painter, control: Control, active: bool) {
+    fn paint_control(&self, p: &mut Painter, control: Control, page: Page, now_ms: u64) {
         let Control {
             target,
             x,
@@ -329,28 +363,66 @@ impl Menus {
             label,
         } = control;
         let enabled = self.enabled(target);
-        let active = enabled && active;
-        let hovered = active && control.contains(self.cursor);
+        let active = enabled && self.page() == Some(page);
+        let hovered = enabled && self.hovered == Some((page, target));
         let focused = enabled
             && if active {
                 self.focus == Some(target)
             } else {
-                self.parent_focus.last() == Some(&Some(target))
+                !matches!(self.page(), Some(Page::Rules | Page::Keys(_)))
+                    && self.parent_focus.last() == Some(&Some(target))
             };
         let hot = hovered || focused;
-        let pressed = hovered && self.press == Some(target);
-        let outline = if hot { LIGHT } else { LINE };
+        let pressed = active && self.press == Some(target);
         let ink = if hot { LIGHT } else { TEXT };
         match target {
             Target::Back if self.showing_history() => {}
             Target::Chat => self.draw_chat(p, (x, y), active),
+            Target::Limit => {
+                let opacity = if focused { 144 } else { 133 };
+                p.bezel(x, y, w, h, opacity, true);
+                if focused && self.rules.selected {
+                    p.canvas
+                        .draw_rectangle(x + 3, y + 3, w - 6, h - 6, SELECTED);
+                }
+                let face = p.fonts.pick(14);
+                let top = y + (h - face.line_height as i32) / 2;
+                let text = self.rules.text();
+                let left = x + 5;
+                face.draw_cell_top(
+                    p.canvas,
+                    text,
+                    left as f32,
+                    top as f32,
+                    Color {
+                        a: opacity,
+                        ..GLYPH
+                    },
+                    1,
+                );
+                if focused {
+                    if let Some((cursor, overwrite)) = self.rules.caret(now_ms) {
+                        let position = left + face.measure(&text[..cursor], 1) as i32;
+                        let next = text.get(cursor..cursor + 1).unwrap_or(" ");
+                        let width = face.measure(next, 0) as i32 + 2;
+                        let bottom = top + face.line_height as i32 + 1;
+                        let start = if overwrite { top - 1 } else { bottom - 2 };
+                        p.canvas.draw_rectangle(
+                            position - 1,
+                            start,
+                            width,
+                            bottom - start,
+                            Color { a: 160, ..GLYPH },
+                        );
+                    }
+                }
+            }
             Target::Field(field) => {
                 let edit = active && self.editing == Some(field);
                 let value = match field {
                     Field::Address => &self.settings.lan_address,
                     Field::Broker => &self.settings.broker,
                     Field::Room => &self.settings.room,
-                    Field::Limit => &self.limit,
                     Field::Search => &self.search,
                     Field::Name(slot) => {
                         &self.settings.players(self.lobby().unwrap().local)[slot].name
@@ -398,57 +470,94 @@ impl Menus {
                 let player = &self.settings.players(self.lobby().unwrap().local)[slot];
                 let capture = self.capture == Some(action);
                 let name = if capture {
-                    "Stiskněte klávesu".into()
+                    "Klávesa?".into()
                 } else {
                     key_label(player.keys[action])
                 };
-                p.frame(x, y, w, h, if hot { HOVER } else { FIELD }, outline);
-                p.center(
-                    x + w / 2,
-                    y + 5,
-                    p.fit(&name, 14, w - 8, false),
-                    14,
-                    if capture { WARNING } else { ink },
+                if hot {
+                    p.canvas.draw_rectangle(x - 4, y, w + 8, h, HOVER);
+                }
+                let color = if capture {
+                    WARNING
+                } else if hot {
+                    GLYPH
+                } else {
+                    STATIC_TEXT
+                };
+                p.fonts.pick(16).draw_cell_top(
+                    p.canvas,
+                    ACTIONS[action],
+                    x as f32,
+                    y as f32,
+                    color,
+                    2,
+                );
+                p.fonts.pick(14).draw_cell_top(
+                    p.canvas,
+                    &name,
+                    (x + 135) as f32,
+                    (y + 1) as f32,
+                    color,
+                    2,
                 );
             }
             Target::Color(slot) => {
                 let player = &self.settings.players(self.lobby().unwrap().local)[slot];
                 let opacity = if focused { 144 } else { 133 };
                 if !p.resource(0x10013, x + 1, y + 1, opacity) {
-                    for i in 0..8 {
+                    for i in 0..ColorSet::COUNT {
+                        let (x, y) = ColorSet::origin(control, i);
                         p.canvas.draw_rectangle(
-                            x + 2 + i % 4 * 21,
-                            y + 2 + i / 4 * 16,
-                            17,
-                            12,
-                            tint(i as u8),
+                            x + 2,
+                            y + 2,
+                            ColorSet::WIDTH - 3,
+                            ColorSet::HEIGHT - 3,
+                            tint(i),
                         );
                     }
                 }
-                let id = player.color as i32;
+                let (x, y) = ColorSet::origin(control, player.color);
                 p.canvas.draw_rectangle_lines(
-                    x + id % 4 * 21,
-                    y + id / 4 * 16,
-                    20,
-                    15,
+                    x,
+                    y,
+                    ColorSet::WIDTH,
+                    ColorSet::HEIGHT,
                     Color::new(238, 238, 238, opacity),
                 );
             }
             Target::Scroll(_) => self.draw_scroll(p, control, active),
             Target::Rule(mode) => {
-                let checked = self.settings.mode == mode;
+                let group_focus = matches!(self.focus, Some(Target::Rule(_)));
+                let opacity = if group_focus { 255 } else { 133 };
+                let checked = self.rules.mode == mode;
                 let text = match mode {
-                    Mode::Kills => "Na zásahy",
-                    Mode::Time => "Na čas",
-                    Mode::Lives => "Na životy",
+                    Mode::Kills => "na zásahy",
+                    Mode::Time => "na čas",
+                    Mode::Lives => "na životy",
                 };
-                p.image(
-                    &self.art.radio[checked as usize],
-                    x,
-                    y + 3,
-                    if hot { 255 } else { 190 },
+                let image = if pressed {
+                    0x1007b
+                } else if hovered {
+                    0x10077 + checked as u32
+                } else {
+                    0x10079 + checked as u32
+                };
+                if !p.resource(image, x, y, opacity) {
+                    p.image(&self.art.radio[checked as usize], x, y, opacity);
+                }
+                let face = p.fonts.pick(14);
+                let top = y + (15 - face.line_height as i32) / 2;
+                face.draw_cell_top(
+                    p.canvas,
+                    text,
+                    (x + 26) as f32,
+                    top as f32,
+                    Color {
+                        a: opacity,
+                        ..GLYPH
+                    },
+                    2,
                 );
-                p.label(x + 23, y + 4, text, 14, ink);
             }
             Target::Levels | Target::Servers => {
                 let list = if target == Target::Levels {
@@ -485,7 +594,7 @@ impl Menus {
                 };
                 let frame = if pressed {
                     id + 1
-                } else if hot {
+                } else if hovered {
                     id - 1
                 } else {
                     id
@@ -535,7 +644,7 @@ impl Menus {
         for (i, player) in self.settings.players(lobby.local).iter().enumerate() {
             let x = 264 + i as i32 * 130;
             p.resource(0x1001b, x, 103, 128);
-            p.actor(x + 10, 118, 0, i, player.color);
+            p.actor(x + 10, 118, i, player.color);
         }
         if !lobby.join {
             for slot in lobby.local..lobby.total as usize {
@@ -686,11 +795,7 @@ impl Menus {
         } else {
             p.center(400, 108, "Výsledky hry", 16, LIGHT);
         }
-        let mut place = 0;
-        for (i, row) in self.scores.iter().enumerate() {
-            if i > 0 && row.score != self.scores[i - 1].score {
-                place += 1;
-            }
+        for (i, (place, row)) in super::portraits::standings(&self.scores).enumerate() {
             let x = [136, 279, 423, 567][i];
             let y = 240 + 30 * place as i32;
             let stand = 0x10096 + (i * (i + 1) / 2 + place) as u32;
@@ -705,12 +810,7 @@ impl Menus {
                 );
                 p.center(x + 59, y + 66, &format!("{}.", place + 1), 16, LIGHT);
             }
-            let animation = if self.scores.len() == 1 && !self.new_record {
-                3
-            } else {
-                place
-            };
-            p.actor(x + 33, y, animation, i, row.color);
+            p.actor(x + 33, y, i, row.color);
             p.center(
                 x + 59,
                 text_top(y - 28, 18),
@@ -754,12 +854,23 @@ impl Menus {
             if !p.resource(0x10095, 330, 190, 128) {
                 p.frame(330, 190, 350, 184, PANEL, LINE);
             }
-            let positions = [356, 433, 517, 581, 645];
-            for (x, title) in positions
+            let columns = [(3, 49), (57, 150), (158, 217), (222, 281), (286, 345)];
+            let mut cell = |column: usize, y, text: &str, color, centered| {
+                let (left, right) = columns[column];
+                let width = right - left + 1;
+                let text = p.fit(text, 14, width, false);
+                let offset = if centered {
+                    (width - p.fonts.pick(14).measure(text, 1) as i32) / 2
+                } else {
+                    0
+                };
+                p.label(330 + left + offset, y, text, 14, color);
+            };
+            for (column, title) in ["Pořadí", "Jméno", "Zabil", "Mrtev", "Rozdíl"]
                 .into_iter()
-                .zip(["Pořadí", "Jméno", "Zabil", "Mrtev", "Rozdíl"])
+                .enumerate()
             {
-                p.center(x, text_top(191, 23), title, 14, GLYPH);
+                cell(column, text_top(191, 23), title, GLYPH, true);
             }
             let mut rank = 0;
             let mut previous = None;
@@ -785,12 +896,8 @@ impl Menus {
                 ];
                 let color = if selected { GLYPH } else { STATIC_TEXT };
                 let y = text_top(217 + i as i32 * 26, 23);
-                for (column, (x, text)) in positions.into_iter().zip(values).enumerate() {
-                    if column == 1 {
-                        p.label(387, y, p.fit(&text, 14, 93, false), 14, color);
-                    } else {
-                        p.center(x, y, p.fit(&text, 14, 56, false), 14, color);
-                    }
+                for (column, text) in values.iter().enumerate() {
+                    cell(column, y, text, color, column != 1);
                 }
             }
         }
@@ -809,7 +916,7 @@ impl Menus {
             canvas,
             fonts,
             retail,
-            actor_tracks: self.actor_tracks,
+            portraits: &self.portraits,
             now: now_ms.saturating_sub(start) as u32,
         };
         for &page in &self.pages {
@@ -828,7 +935,7 @@ impl Menus {
             }
             self.paint_page(&mut p, page);
             for control in self.controls(page) {
-                self.paint_control(&mut p, control, self.page() == Some(page));
+                self.paint_control(&mut p, control, page, now_ms);
             }
         }
     }
@@ -890,32 +997,43 @@ impl Menus {
                     STATIC_TEXT,
                 );
             }
-            Page::Keys(slot) => {
-                let lobby = self.lobby().unwrap();
-                let player = &self.settings.players(lobby.local)[slot];
-                let name = p.fit(&player.name, 16, 186, false);
-                p.dialog(370, 314, &format!("Ovládání  /  {name}"));
-                for (i, action) in ACTIONS.iter().enumerate() {
-                    p.label(242, 200 + i as i32 * 27, action, 14, TEXT);
-                }
+            Page::Keys(_) => {
+                p.bezel(355, 215, 280, 180, 191, true);
                 let hint = if !self.message.is_empty() {
-                    &self.message
+                    self.message.as_str()
                 } else if self.capture.is_some() {
                     "Stiskněte klávesu. Esc zruší změnu."
+                } else if matches!(self.focus, Some(Target::Key(_)))
+                    || (375..617).contains(&self.cursor.0) && (235..331).contains(&self.cursor.1)
+                {
+                    "Kliknutím změnit. F5 obnoví výchozí."
                 } else {
-                    "Kliknutím na klávesu změníte přiřazení."
+                    ""
                 };
-                p.center(400, 363, p.fit(hint, 14, 340, false), 14, DIM);
+                if !hint.is_empty() {
+                    p.center(
+                        495,
+                        335,
+                        p.fit(hint, 14, 266, false),
+                        14,
+                        if self.message.is_empty() {
+                            TEXT
+                        } else {
+                            WARNING
+                        },
+                    );
+                }
             }
             Page::Rules => {
-                p.dialog(336, 240, "Typ hry");
-                let label = match self.settings.mode {
-                    Mode::Kills => "Počet zásahů k výhře",
-                    Mode::Time => "Délka hry ve vteřinách",
-                    Mode::Lives => "Počet životů",
+                p.bezel(335, 196, 320, 218, 191, true);
+                let label = match self.rules.mode {
+                    Mode::Kills => "Počet zásahů k výhře:",
+                    Mode::Time => "Délka hry ve vteřinách:",
+                    Mode::Lives => "Počet životů:",
                 };
-                p.label(268, 318, label, 14, TEXT);
-                p.center(400, 345, &self.message, 14, WARNING);
+                let font = p.fonts.pick(16);
+                font.draw_cell_top(p.canvas, "Typ hry:", 355., 216., STATIC_TEXT, 2);
+                font.draw_cell_top(p.canvas, label, 355., 314., STATIC_TEXT, 1);
             }
             Page::Message => {
                 p.dialog(408, 164, "Zpráva");

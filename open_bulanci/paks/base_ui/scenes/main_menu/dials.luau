@@ -23,18 +23,24 @@ for index = 0, 2 do
   b.on_input(dial.region, "click", function() menu.click(index) end)
 end
 
+local previous
+
 local function animate(dial, selected, now)
-  local glow = selected or (not menu.overlay and b.hovered(dial.region))
-  if dial.started then
-    dial.frame = math.min(math.floor((now - dial.started) / FRAME_MS), LAST_FRAME)
-    if dial.frame == LAST_FRAME then dial.started = nil end
+  local glow = selected or (not menu.overlay and not b.state.active("closing") and b.hovered(dial.region))
+  local start = previous or now
+  if dial.started and now - dial.started >= LAST_FRAME * FRAME_MS then
+    dial.frame = LAST_FRAME
+    dial.started = nil
+    start = now
   end
   if not dial.started and glow ~= dial.lit then
     dial.lit = glow
     dial.track = glow and GLOW or DIM
-    dial.frame = 0
-    dial.started = now
+    dial.started = start
     if glow and not selected then b.audio.play("menu/sfx/sfx_hover") end
+  end
+  if dial.started then
+    dial.frame = math.min(math.floor((now - dial.started) / FRAME_MS), LAST_FRAME)
   end
 end
 
@@ -53,6 +59,7 @@ b.subscribe("update", function()
     b.set_tint(dial.image, tint)
     b.set_tint(dial.label, tint)
   end
+  previous = now
 end)
 
 b.on_key("s", function() menu.click(0) end)

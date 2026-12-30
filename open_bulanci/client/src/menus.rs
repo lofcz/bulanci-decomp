@@ -5,6 +5,7 @@ mod history;
 mod layout;
 mod model;
 mod movie;
+mod portraits;
 mod render;
 mod scroll;
 #[cfg(test)]
@@ -17,9 +18,10 @@ use winit::keyboard::KeyCode;
 use crate::gfx::Texture;
 use crate::input::Input;
 use layout::{Control, Field, Target};
-use model::Lobby;
 pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
+use model::{Lobby, RuleEditor};
 pub use movie::{MovieAudio, MovieEvent};
+use portraits::ColorSet;
 pub(crate) use render::draw_poem_line;
 use scroll::Bar;
 
@@ -71,9 +73,9 @@ pub struct Menus {
     score_level: String,
     new_record: bool,
     rematch: Option<Rematch>,
-    actor_tracks: [usize; 4],
+    portraits: portraits::Portraits,
     animation_start: std::cell::Cell<Option<u64>>,
-    exit_start: std::cell::Cell<Option<u64>>,
+    credits_started: Option<u64>,
     games: Vec<LanGame>,
     roster: Vec<String>,
     capacity: u8,
@@ -85,10 +87,12 @@ pub struct Menus {
     focus: Option<Target>,
     press: Option<Target>,
     cursor: (i32, i32),
+    hovered: Option<(Page, Target)>,
+    last_tick: Option<u64>,
     capture: Option<usize>,
     editing: Option<Field>,
     select_all: bool,
-    limit: String,
+    rules: RuleEditor,
     message: String,
     art: render::Art,
 }
@@ -112,6 +116,7 @@ impl Menus {
             }
         }
         Self {
+            rules: RuleEditor::new(&settings),
             settings,
             visible_levels: (0..levels.len()).collect(),
             search: String::new(),
@@ -131,9 +136,9 @@ impl Menus {
             score_level: String::new(),
             new_record: false,
             rematch: None,
-            actor_tracks: [0; 4],
+            portraits: portraits::Portraits::default(),
             animation_start: std::cell::Cell::new(None),
-            exit_start: std::cell::Cell::new(None),
+            credits_started: None,
             games: Vec::new(),
             roster: Vec::new(),
             capacity: 0,
@@ -145,10 +150,11 @@ impl Menus {
             focus: None,
             press: None,
             cursor: (-1, -1),
+            hovered: None,
+            last_tick: None,
             capture: None,
             editing: None,
             select_all: false,
-            limit: String::new(),
             message: String::new(),
             art: render::Art::new(),
         }
@@ -160,6 +166,10 @@ impl Menus {
 
     pub(crate) fn showing_history(&self) -> bool {
         self.page() == Some(Page::History)
+    }
+
+    pub(crate) fn showing_scores(&self) -> bool {
+        self.page() == Some(Page::Scores)
     }
 
     pub fn open(&mut self, route: &str) -> bool {
@@ -193,10 +203,13 @@ impl Menus {
     }
 
     pub fn close(&mut self) {
+        self.portraits.clear();
         if let Some(saved) = self.saved.take() {
             self.settings = saved;
         }
         self.pages.clear();
+        self.hovered = None;
+        self.last_tick = None;
         self.parent_focus.clear();
         self.rematch = None;
         self.pause_owner = PauseOwner::Offline;
@@ -346,17 +359,24 @@ impl Menus {
 
     fn push(&mut self, page: Page) {
         if self.pages.is_empty() {
-            self.actor_tracks = std::array::from_fn(|_| fastrand::usize(0..4));
+            match page {
+                Page::Lobby(lobby) => self.portraits.lobby(lobby.local),
+                Page::Scores => self.portraits.scores(&self.scores, self.new_record),
+                _ => self.portraits.clear(),
+            }
             self.animation_start.set(None);
         }
-        if matches!(page, Page::Settings | Page::Keys(_) | Page::Rules) {
-            self.saved = Some(self.settings.clone());
+        match page {
+            Page::Settings | Page::Keys(_) => self.saved = Some(self.settings.clone()),
+            Page::Rules => self.rules = RuleEditor::new(&self.settings),
+            _ => {}
         }
         self.parent_focus.push(self.focus);
         self.pages.push(page);
         self.reset_focus();
         self.focus = match page {
-            Page::Settings => Some(Target::Save),
+            Page::Settings | Page::Keys(_) => Some(Target::Save),
+            Page::Rules => Some(Target::Rule(self.rules.mode)),
             Page::Lobby(_) => Some(Target::Color(0)),
             _ => None,
         };
@@ -378,6 +398,9 @@ impl Menus {
         if self.pages.pop() == Some(Page::Scores) {
             self.rematch = None;
         }
+        if self.pages.is_empty() {
+            self.portraits.clear();
+        }
         self.reset_focus();
         self.focus = self.parent_focus.pop().flatten();
     }
@@ -391,7 +414,7 @@ impl Menus {
                 PauseOwner::Offline => {}
             }
         }
-        if matches!(page, Page::Settings | Page::Keys(_) | Page::Rules) {
+        if matches!(page, Page::Settings | Page::Keys(_)) {
             if let Some(previous) = self.saved.take() {
                 self.settings = previous;
             }
@@ -471,8 +494,8 @@ impl Menus {
     }
 
     fn change_key(&mut self, player: usize, action: usize, key: KeyCode) {
-        if matches!(key, KeyCode::Pause | KeyCode::F3) {
-            self.message = "Klávesy Pause a F3 jsou vyhrazené pro hru.".into();
+        if matches!(key, KeyCode::Pause | KeyCode::F3 | KeyCode::F11) {
+            self.message = "Klávesy Pause, F3 a F11 jsou vyhrazené.".into();
             return;
         }
         let count = self.lobby().unwrap().local;
@@ -499,7 +522,6 @@ impl Menus {
             Field::Address => &mut self.settings.lan_address,
             Field::Broker => &mut self.settings.broker,
             Field::Room => &mut self.settings.room,
-            Field::Limit => &mut self.limit,
             Field::Search => &mut self.search,
         }
     }
@@ -511,6 +533,7 @@ impl Menus {
             return;
         }
         let browser = self.lobby().is_some_and(|lobby| lobby.browser);
+        let max_len = field.max_len();
         let mut selected = self.select_all;
         let text = self.field_mut(field);
         if input.just_pressed(Backspace) || input.just_pressed(Delete) {
@@ -526,7 +549,7 @@ impl Menus {
                 text.clear();
                 selected = false;
             }
-            if text.chars().count() < field.max_len()
+            if text.chars().count() < max_len
                 && (!matches!(field, Field::Name(_))
                     || text.len() + ch.len_utf8() <= bulanci_core::transport::MAX_NAME)
             {
@@ -589,21 +612,14 @@ impl Menus {
                 self.editing = Some(field);
                 self.select_all = true;
             }
-            Target::Color(slot) => {
-                let count = self.lobby()?.local;
-                let player = &mut self.settings.players_mut(count)[slot];
-                player.color = (player.color + 1) % 8;
-            }
-            Target::Rules => {
-                self.limit = self.settings.limit().to_string();
-                self.push(Page::Rules);
-            }
-            Target::Rule(mode) => {
-                self.remember_limit();
-                self.settings.mode = mode;
-                self.limit = self.settings.limit().to_string();
-            }
-            Target::Levels | Target::Servers | Target::Scroll(_) | Target::Chat => {}
+            Target::Rules => self.push(Page::Rules),
+            Target::Rule(mode) => self.rules.mode = mode,
+            Target::Limit
+            | Target::Color(_)
+            | Target::Levels
+            | Target::Servers
+            | Target::Scroll(_)
+            | Target::Chat => {}
             Target::History(button) => {
                 self.settings.history_page = self.destination(button);
                 if !self.enabled(target) {
@@ -626,11 +642,9 @@ impl Menus {
                 players[slot].keys = keys;
             }
             Target::Save => {
-                if self.page() == Some(Page::Rules) && !self.remember_limit() {
-                    let range = self.settings.mode.range();
-                    self.message =
-                        format!("Zadejte číslo od {} do {}.", range.start(), range.end());
-                    return None;
+                if self.page() == Some(Page::Rules) {
+                    self.settings.limits[self.rules.mode as usize] = self.rules.limit()?;
+                    self.settings.mode = self.rules.mode;
                 }
                 self.saved = None;
                 self.pop();
@@ -658,18 +672,7 @@ impl Menus {
         None
     }
 
-    fn remember_limit(&mut self) -> bool {
-        let mode = self.settings.mode;
-        if let Ok(value) = self.limit.parse() {
-            if mode.range().contains(&value) {
-                self.settings.limits[mode as usize] = value;
-                return true;
-            }
-        }
-        false
-    }
-
-    fn cycle_focus(&mut self, controls: &[Control], direction: isize) {
+    fn cycle_focus(&mut self, controls: &[Control], direction: isize, now_ms: u64) {
         let next = match controls.iter().position(|c| Some(c.target) == self.focus) {
             Some(i) => (i as isize + direction).rem_euclid(controls.len() as isize) as usize,
             None if direction < 0 => controls.len() - 1,
@@ -678,6 +681,9 @@ impl Menus {
         let target = controls[next].target;
         if self.focus == Some(Target::Chat) && target != Target::Chat {
             self.chat.blur();
+        }
+        if target == Target::Limit {
+            self.rules.focus(now_ms);
         }
         self.focus = Some(target);
         self.editing = match target {
@@ -691,10 +697,25 @@ impl Menus {
         let hit = controls.iter().find(|c| c.contains(self.cursor));
         if input.left_pressed {
             self.press = hit.map(|c| c.target);
+            if self.page() == Some(Page::Rules) {
+                if self.press.is_none() {
+                    return None;
+                }
+                if self.press == Some(Target::Limit) && self.focus != self.press {
+                    self.rules.focus(now_ms);
+                }
+            }
             self.focus = self.press;
             self.editing = None;
             self.scroll_hold = None;
             match self.press {
+                Some(Target::Color(slot)) => {
+                    let color = ColorSet::select(hit?, self.cursor);
+                    let count = self.lobby()?.local;
+                    self.settings.players_mut(count)[slot].color = color;
+                    self.press = None;
+                }
+                Some(Target::Limit) => self.press = None,
                 Some(Target::Levels) => self.select_level(self.level_list().row_at(self.cursor.1)),
                 Some(Target::Servers) => {
                     self.select_server(self.server_list().row_at(self.cursor.1))
@@ -708,14 +729,7 @@ impl Menus {
         }
         if input.left_released {
             let pressed = self.press.take()?;
-            let control = hit.filter(|c| c.target == pressed)?;
-            if let Target::Color(slot) = pressed {
-                let count = self.lobby()?.local;
-                let column = ((self.cursor.0 - control.x) / 20).min(3);
-                let row = ((self.cursor.1 - control.y) / 15).min(1);
-                self.settings.players_mut(count)[slot].color = (row * 4 + column) as u8;
-                return None;
-            }
+            hit.filter(|c| c.target == pressed)?;
             return self.activate(pressed);
         }
         None
@@ -728,16 +742,25 @@ impl Menus {
     pub fn update_at(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
         use KeyCode::*;
         let page = self.page()?;
-        self.cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
+        let cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
+        let moved = input.pointer_moved || self.cursor != cursor;
+        self.cursor = cursor;
+        let event_ms = self.last_tick.replace(now_ms).unwrap_or(now_ms).min(now_ms);
+        let pointer_ms = if input.left_pressed { event_ms } else { now_ms };
         let key = |k| input.just_pressed(k);
         if let (Page::Keys(slot), Some(action)) = (page, self.capture) {
-            if key(Escape) {
+            if input.left_pressed || key(Escape) {
                 self.capture = None;
                 self.message.clear();
             } else if let Some(&key) = input.pressed.first() {
                 self.change_key(slot, action, key);
             }
-            return None;
+            if !input.left_pressed {
+                return None;
+            }
+        }
+        if matches!(page, Page::Keys(_)) && key(F5) {
+            return self.activate(Target::DefaultKeys);
         }
         if key(Escape) || (page == Page::Pause && key(Pause)) {
             if let Some(field) = self.editing.take() {
@@ -752,6 +775,12 @@ impl Menus {
         }
         let mut controls = self.controls(page);
         controls.retain(|c| self.enabled(c.target));
+        if moved || input.left_pressed {
+            self.hovered = controls
+                .iter()
+                .find(|c| c.contains(self.cursor))
+                .map(|c| (page, c.target));
+        }
         if let Some(origin) = self.chat_origin(page) {
             let over_chat = self.chat.hit(input, origin);
             if input.left_pressed && over_chat {
@@ -765,11 +794,11 @@ impl Menus {
                 || (input.wheel != 0. && over_chat)
                 || (self.focus == Some(Target::Chat) && !key(Tab))
             {
-                return self.chat_input(input, origin, now_ms);
+                return self.chat_input(input, origin, pointer_ms);
             }
         }
         if input.left_pressed || input.left_released || self.press.is_some() {
-            return self.pointer(input, &controls, now_ms);
+            return self.pointer(input, &controls, pointer_ms);
         }
         if key(KeyF)
             && (input.down(ControlLeft) || input.down(ControlRight))
@@ -780,20 +809,26 @@ impl Menus {
             return self.activate(Target::Field(Field::Search));
         }
         if key(Tab) {
+            controls.retain(|c| !matches!(c.target, Target::Rule(mode) if mode != self.rules.mode));
             let reverse = input.down(ShiftLeft) || input.down(ShiftRight);
-            self.cycle_focus(&controls, if reverse { -1 } else { 1 });
+            self.cycle_focus(&controls, if reverse { -1 } else { 1 }, event_ms);
             return None;
         }
         let enter = key(Enter) || key(NumpadEnter);
         let ctrl = input.down(ControlLeft) || input.down(ControlRight);
+        if self.focus == Some(Target::Limit) {
+            self.rules.edit(input, event_ms);
+            return if enter {
+                self.activate(Target::Save)
+            } else {
+                None
+            };
+        }
         if let Some(field) = self.editing {
             self.edit(field, input);
             if enter {
                 self.editing = None;
                 self.focus = None;
-                if field == Field::Limit {
-                    return self.activate(Target::Save);
-                }
             }
             return None;
         }
@@ -820,6 +855,19 @@ impl Menus {
                 return None;
             }
         }
+        if page == Page::Settings {
+            let more_music = key(Minus) || key(NumpadSubtract);
+            let more_effects = key(Equal) || key(NumpadAdd);
+            if more_music || more_effects {
+                self.scroll_key(
+                    &controls,
+                    Bar::Balance,
+                    i32::from(more_effects) - i32::from(more_music),
+                );
+                self.focus = Some(Target::Scroll(Bar::Balance));
+                return None;
+            }
+        }
         let backward = key(ArrowLeft) || key(ArrowUp) || input.wheel > 0.;
         let forward = key(ArrowRight) || key(ArrowDown) || input.wheel < 0.;
         let direction = forward as isize - backward as isize;
@@ -841,12 +889,24 @@ impl Menus {
                 return self.activate(Target::History(button));
             }
         } else if direction != 0 {
+            if input.wheel != 0.
+                && controls.iter().any(|control| {
+                    matches!(control.target, Target::Color(_)) && control.contains(self.cursor)
+                })
+            {
+                return None;
+            }
             match (page, self.focus) {
-                (Page::Settings, _) if key(ArrowLeft) || key(ArrowRight) => {
-                    let step = if ctrl { scroll::PAGE_STEP } else { 1 };
-                    self.scroll_key(&controls, Bar::Balance, direction as i32 * step);
+                (Page::Rules, Some(Target::Rule(_))) => {}
+                (Page::Settings, _) if ctrl && (key(ArrowLeft) || key(ArrowRight)) => {
+                    self.scroll_key(
+                        &controls,
+                        Bar::Balance,
+                        direction as i32 * scroll::PAGE_STEP,
+                    );
                     self.focus = Some(Target::Scroll(Bar::Balance));
                 }
+                (Page::Settings, Some(Target::Scroll(Bar::Balance))) => {}
                 (Page::Lobby(_), Some(Target::Levels | Target::Servers | Target::Scroll(_)))
                     if ctrl =>
                 {
@@ -859,22 +919,28 @@ impl Menus {
                     };
                     self.scroll_key(&controls, bar, direction as i32 * scroll::PAGE_STEP);
                 }
-                (Page::Lobby(lobby), Some(Target::Color(slot)))
-                    if key(ArrowLeft) || key(ArrowRight) =>
-                {
-                    let player = &mut self.settings.players_mut(lobby.local)[slot];
-                    player.color = (player.color as isize + direction).rem_euclid(8) as u8;
-                }
+                (Page::Lobby(_), Some(Target::Color(_)))
+                    if input.wheel == 0.
+                        && (key(ArrowLeft) || key(ArrowRight) || !self.browsing_lan()) => {}
                 (Page::Lobby(lobby), _) if !lobby.join || self.browsing_lan() => {
                     self.step_list(direction)
                 }
-                _ => self.cycle_focus(&controls, direction),
+                _ => self.cycle_focus(&controls, direction, event_ms),
             }
             return None;
         }
         if enter || key(Space) {
             let target = match self.focus {
-                Some(Target::Scroll(Bar::Balance)) if enter => Target::Save,
+                Some(Target::Rule(_) | Target::Scroll(Bar::Balance)) if enter => Target::Save,
+                Some(Target::Rule(mode)) => {
+                    let next = match mode {
+                        Mode::Kills => Mode::Time,
+                        Mode::Time => Mode::Lives,
+                        Mode::Lives => Mode::Kills,
+                    };
+                    self.focus = Some(Target::Rule(next));
+                    Target::Rule(next)
+                }
                 Some(Target::Color(_)) if enter => Target::Start,
                 Some(Target::Levels | Target::Servers | Target::Scroll(_)) if enter => {
                     Target::Start

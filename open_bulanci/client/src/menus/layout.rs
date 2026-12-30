@@ -1,11 +1,11 @@
 use super::{Lobby, Menus, Mode, Network, Page};
 pub(super) const ACTIONS: [&str; 6] = [
-    "Vlevo",
-    "Vpravo",
-    "Nahoru",
-    "Dolů",
-    "Střílení",
-    "Změna zbraně",
+    "Vlevo:",
+    "Vpravo:",
+    "Nahoru:",
+    "Dolu:",
+    "Střílení:",
+    "Změna zbraně:",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -14,7 +14,6 @@ pub(super) enum Field {
     Broker,
     Room,
     Name(usize),
-    Limit,
     Search,
 }
 
@@ -22,7 +21,6 @@ impl Field {
     pub fn accepts(self, c: char, browser: bool) -> bool {
         match self {
             Self::Name(_) | Self::Search => !c.is_control(),
-            Self::Limit => c.is_ascii_digit(),
             Self::Address | Self::Broker if browser => c.is_ascii_graphic() && c != '#',
             Self::Address | Self::Broker => c.is_ascii_alphanumeric() || ".:-[]".contains(c),
             Self::Room => c.is_ascii_alphanumeric() || "-_".contains(c),
@@ -32,7 +30,6 @@ impl Field {
     pub fn max_len(self) -> usize {
         match self {
             Self::Name(_) | Self::Search => 40,
-            Self::Limit => 4,
             Self::Address | Self::Broker => 128,
             Self::Room => 32,
         }
@@ -60,6 +57,7 @@ pub(super) enum Target {
     Color(usize),
     Rules,
     Rule(Mode),
+    Limit,
     Levels,
     Servers,
     Scroll(super::scroll::Bar),
@@ -237,6 +235,7 @@ impl Menus {
     pub(super) fn enabled(&self, target: Target) -> bool {
         match target {
             Target::History(button) => self.destination(button) != self.settings.history_page,
+            Target::Save if self.page() == Some(Page::Rules) => self.rules.limit().is_some(),
             Target::Restart => !self.rematch.as_ref().is_some_and(|vote| vote.requested),
             _ => true,
         }
@@ -252,24 +251,39 @@ impl Menus {
         }
         match page {
             Page::Lobby(lobby) => self.lobby_controls(lobby, &mut controls),
-            Page::Keys(_) => {
+            Page::Keys(slot) => {
                 for i in 0..ACTIONS.len() {
-                    controls.push(C::new(Key(i), 410, 195 + i as i32 * 27, 149, 23));
+                    controls.push(C::new(Key(i), 375, 235 + i as i32 * 16, 242, 16));
                 }
-                controls.push(C::button(DefaultKeys, 259, 388, "Výchozí"));
-                controls.push(C::button(Save, 359, 388, "OK"));
-                controls.push(C::button(Back, 459, 388, "Zrušit"));
+                let count = self.lobby().unwrap().local;
+                let changed = self.saved.as_ref().is_some_and(|saved| {
+                    saved.players(count)[slot].keys != self.settings.players(count)[slot].keys
+                });
+                let editing = changed || matches!(self.focus, Some(Key(_) | DefaultKeys | Back));
+                if editing {
+                    controls.push(C::button(DefaultKeys, 364, 355, "Výchozí"));
+                }
+                controls.push(C::button(Save, 455, 355, "Ok"));
+                if editing {
+                    controls.push(C::button(Back, 546, 355, "Zrušit"));
+                }
             }
             Page::Rules => {
                 for (i, mode) in [Mode::Kills, Mode::Time, Mode::Lives]
                     .into_iter()
                     .enumerate()
                 {
-                    controls.push(C::new(Rule(mode), 269, 234 + i as i32 * 24, 155, 21));
+                    controls.push(C::new(
+                        Rule(mode),
+                        375,
+                        241 + i as i32 * 17,
+                        84,
+                        if i == 2 { 15 } else { 17 },
+                    ));
                 }
-                controls.push(C::new(Field(self::Field::Limit), 474, 313, 62, 24));
-                controls.push(C::button(Save, 309, 370, "OK"));
-                controls.push(C::button(Back, 409, 370, "Zrušit"));
+                controls.push(C::new(Limit, 565, 311, 58, 23));
+                controls.push(C::button(Save, 390, 364, "Ok"));
+                controls.push(C::button(Back, 515, 364, "Zrušit"));
             }
             Page::Settings => {
                 let (x, y) = self.settings_origin();

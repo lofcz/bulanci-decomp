@@ -48,7 +48,6 @@ impl ClientApp {
 
     pub fn draw(&self, canvas: &mut Canvas) {
         canvas.clear();
-        let mut showing_credits = false;
         match self.phase {
             AppPhase::Playing => self.draw_gameplay(canvas),
             _ if self.surfaces.is_empty() => {
@@ -83,15 +82,11 @@ impl ClientApp {
                             self.clock.elapsed_ms,
                         );
                         crate::scene_runtime::draw_items(self, controls, canvas);
-                        showing_credits = true;
                     } else {
                         crate::scene_runtime::draw_items(self, &items, canvas);
                     }
                 }
             }
-        }
-        if !showing_credits {
-            self.menus.draw_exit(canvas, None, self.clock.elapsed_ms);
         }
         if self.menus.active() {
             self.menus.draw(

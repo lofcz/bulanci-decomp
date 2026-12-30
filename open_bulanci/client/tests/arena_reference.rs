@@ -36,6 +36,8 @@ struct Event {
     seed: u32,
     code: u8,
     cursor: Option<[i32; 2]>,
+    #[serde(rename = "menuActive")]
+    menu_active: Option<bool>,
     gameplay: Option<Gameplay>,
     weapons: Weapons,
 }
@@ -109,7 +111,7 @@ fn events(dir: &Path) -> Result<Vec<Event>> {
     Ok(serde_json::from_slice(&raw)?)
 }
 
-fn compare_menu(sequence: &str, region: impl Fn(u32) -> Option<[u32; 4]>) -> Result<usize> {
+fn compare_menu(sequence: &str, regions: impl Fn(u32) -> &'static [[u32; 4]]) -> Result<usize> {
     use bulanci_client::app::ClientApp;
     use bulanci_client::input::Input;
     use bulanci_client::options::Options;
@@ -131,18 +133,24 @@ fn compare_menu(sequence: &str, region: impl Fn(u32) -> Option<[u32; 4]>) -> Res
         .join(sequence)
         .join("reference");
     let controls: MenuCapture = serde_json::from_slice(&fs::read(dir.join("options.json"))?)?;
-    let mut app = ClientApp::new(&Options::parse([
-        "--mute".into(),
-        "--skip-intro".into(),
-        "--seed".into(),
-        NOON_MS.to_string(),
-    ])?)?;
+    let trace = events(&dir)?;
+    let mut args = vec!["--mute".into(), "--seed".into(), NOON_MS.to_string()];
+    if trace.iter().find_map(|e| e.menu_active).unwrap_or(true) {
+        args.push("--skip-intro".into());
+    }
+    let mut app = ClientApp::new(&Options::parse(args)?)?;
+    let step = u64::from(controls.interval);
+    ensure!(step > 0, "missing capture interval");
     let mut input = Input::default();
     let mut start = None;
     let mut samples = 0;
-    for event in events(&dir)? {
+    for event in trace {
         let Some([x, y]) = event.cursor else { continue };
         let now = event.tick - *start.get_or_insert(event.tick - controls.interval);
+        while app.clock.elapsed_ms + step < u64::from(now) {
+            app.update(&input, Duration::from_millis(app.clock.elapsed_ms + step))?;
+            input.reset();
+        }
         input.mouse = (x as f32, y as f32);
         for &(frame, message) in &controls.clicks {
             if frame + 1 == event.frame {
@@ -151,12 +159,13 @@ fn compare_menu(sequence: &str, region: impl Fn(u32) -> Option<[u32; 4]>) -> Res
         }
         app.update(&input, Duration::from_millis(now.into()))?;
         input.reset();
-        let Some(bounds) = region(event.frame) else {
+        let bounds = regions(event.frame);
+        if bounds.is_empty() {
             continue;
-        };
+        }
         app.draw(&mut capture.canvas);
         let path = dir.join(format!("menu-{:02}.raw", event.frame));
-        capture.check_file(&path, &[bounds])?;
+        capture.check_file(&path, bounds)?;
         samples += 1;
     }
     Ok(samples)
@@ -164,20 +173,20 @@ fn compare_menu(sequence: &str, region: impl Fn(u32) -> Option<[u32; 4]>) -> Res
 
 #[test]
 #[ignore = "requires original game, offscreen GPU and local menu captures"]
-fn main_menu_and_cursor_trail_into_player_setup() -> Result<()> {
+fn main_menu_cursor_trail_and_player_portrait() -> Result<()> {
+    const PLAYERS: [u32; 4] = [0, 0, WIDTH, 292];
     let samples = compare_menu("player_colors-cs-1.80", |frame| match frame {
-        1..=162 => Some(SCREEN),
-        163..=173 => Some([258, 185, 290, 217]),
-        _ => None,
+        1..=162 => &[SCREEN],
+        _ => &[PLAYERS],
     })?;
-    assert_eq!(samples, 173);
+    assert_eq!(samples, 279);
     Ok(())
 }
 
 #[test]
 #[ignore = "requires original game, offscreen GPU and Czech poem captures"]
 fn menu_poem_scroll_and_fades() -> Result<()> {
-    let samples = compare_menu("poems-cs-1.80", |_| Some(SCREEN))?;
+    let samples = compare_menu("poems-cs-1.80", |_| &[SCREEN])?;
     assert_eq!(samples, 190);
     Ok(())
 }
@@ -185,8 +194,22 @@ fn menu_poem_scroll_and_fades() -> Result<()> {
 #[test]
 #[ignore = "requires original game, offscreen GPU and Czech history captures"]
 fn menu_history_pages_and_posters() -> Result<()> {
-    let samples = compare_menu("history_pages-cs-1.80", |_| Some([231, 36, 761, 505]))?;
+    let samples = compare_menu("history_pages-cs-1.80", |_| &[SCREEN])?;
     assert_eq!(samples, 210);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and Czech intro captures"]
+fn splash_into_main_menu() -> Result<()> {
+    assert_eq!(compare_menu("intro-cs-1.80", |_| &[SCREEN])?, 28);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and Czech quit captures"]
+fn menu_credits_and_exit() -> Result<()> {
+    assert_eq!(compare_menu("exit-cs-1.80", |_| &[SCREEN])?, 416);
     Ok(())
 }
 

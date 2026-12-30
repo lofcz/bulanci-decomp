@@ -67,6 +67,8 @@ pub struct EngineSimulation {
     pub pending_spawn_points: Vec<Position>,
     pub tunables: SimTunables,
     preparing_level: bool,
+    #[serde(skip)]
+    animating_round_end: bool,
     clock_ms: u64,
     depth_sequence: i64,
     timers: timers::TimerOrder,
@@ -108,6 +110,13 @@ impl<E> HitDispatch<'_, E> {
 }
 
 impl EngineSimulation {
+    pub fn closing_animation(&self) -> Self {
+        Self {
+            animating_round_end: true,
+            ..self.clone()
+        }
+    }
+
     pub fn next_tick_ms(&self) -> u32 {
         let phase = self.state.tick % TICK_RATE;
         let elapsed = (phase + 1) * 1000 / TICK_RATE - phase * 1000 / TICK_RATE;
@@ -144,7 +153,7 @@ impl EngineSimulation {
         mut callback: impl FnMut(&mut Self, LevelEvent) -> Result<bool, E>,
     ) -> Result<Vec<i32>, E> {
         self.state.events.clear();
-        if self.state.round.paused || self.state.round.finished {
+        if self.state.round.paused || (self.state.round.finished && !self.animating_round_end) {
             return Ok(Vec::new());
         }
         for (id, message) in std::mem::take(&mut self.posted) {

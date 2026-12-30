@@ -141,6 +141,7 @@ struct Desktop {
     renderer: Option<Renderer>,
     error: Option<anyhow::Error>,
     fullscreen: bool,
+    text_mode: Option<&'static str>,
     #[cfg(target_arch = "wasm32")]
     pending: std::rc::Rc<std::cell::RefCell<Option<Result<Renderer>>>>,
 }
@@ -233,6 +234,12 @@ impl Desktop {
                     return Ok(false);
                 };
                 let input = &mut self.player.input;
+                #[cfg(target_arch = "wasm32")]
+                let tapped = input.tapped_field();
+                #[cfg(target_arch = "wasm32")]
+                if self.text_mode.is_some() {
+                    crate::input::keyboard::apply(input);
+                }
                 if input.just_pressed(KeyCode::F11)
                     || (input.just_pressed(KeyCode::Enter)
                         && (input.down(KeyCode::AltLeft) || input.down(KeyCode::AltRight)))
@@ -244,9 +251,24 @@ impl Desktop {
                     app.menus.settings.fullscreen = !app.menus.settings.fullscreen;
                     app.save_preferences();
                 }
+                let was_showing_scores = self.player.app.menus.showing_scores();
                 if self.player.frame(renderer)? {
                     return Ok(true);
                 }
+                let showing_scores = self.player.app.menus.showing_scores();
+                if showing_scores != was_showing_scores {
+                    window.set_cursor_visible(showing_scores);
+                }
+                let mode = self.player.app.menus.text_input_mode();
+                #[cfg(not(target_arch = "wasm32"))]
+                if mode != self.text_mode {
+                    window.set_ime_allowed(mode.is_some());
+                }
+                #[cfg(target_arch = "wasm32")]
+                if mode != self.text_mode || (tapped && mode.is_some()) {
+                    crate::input::keyboard::focus(mode, tapped);
+                }
+                self.text_mode = mode;
                 self.adjust_screen();
                 window.request_redraw();
             }
@@ -308,6 +330,7 @@ pub fn run(options: Options) -> Result<()> {
         renderer: None,
         error: None,
         fullscreen: false,
+        text_mode: None,
         #[cfg(target_arch = "wasm32")]
         pending: Default::default(),
     };

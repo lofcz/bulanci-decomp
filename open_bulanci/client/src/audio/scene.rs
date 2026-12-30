@@ -132,6 +132,10 @@ pub struct MatchAudio {
 }
 
 impl MatchAudio {
+    pub(crate) fn score_delay_ms(assets: &RetailAssets) -> u64 {
+        Pcm::bank(assets, DEFAULT_BANK, Sample::StartStop as usize).map_or(0, Pcm::duration_ms)
+    }
+
     pub fn update(
         &mut self,
         audio: &AudioManager,

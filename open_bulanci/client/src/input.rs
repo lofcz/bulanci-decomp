@@ -1,9 +1,11 @@
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod keyboard;
 mod touch;
 pub(crate) use touch::TouchMode;
 
 use crate::gfx::Rect;
 use std::collections::BTreeSet;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
 
 fn keyboard_code(physical: PhysicalKey, logical: &Key) -> Option<KeyCode> {
@@ -18,6 +20,7 @@ fn keyboard_code(physical: PhysicalKey, logical: &Key) -> Option<KeyCode> {
 #[derive(Default, Debug)]
 pub struct Input {
     pub mouse: (f32, f32),
+    pub(crate) pointer_moved: bool,
     pub left_down: bool,
     pub left_pressed: bool,
     pub left_released: bool,
@@ -54,7 +57,11 @@ impl Input {
                     }
                 }
             }
+            WindowEvent::Ime(Ime::Commit(text)) => {
+                self.text.extend(text.chars().filter(|c| !c.is_control()));
+            }
             WindowEvent::CursorMoved { position, .. } => {
+                self.pointer_moved = true;
                 self.pointer = Some((position.x as f32, position.y as f32));
                 self.inside = true;
                 self.remap(viewport);
@@ -117,6 +124,7 @@ impl Input {
 
     pub fn reset(&mut self) {
         self.touch.reset();
+        self.pointer_moved = false;
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();
@@ -169,6 +177,25 @@ mod tests {
                 Some(expected)
             );
         }
+    }
+
+    #[test]
+    fn composed_text_is_inserted_on_commit_only() {
+        let mut input = Input::default();
+        for change in [
+            Ime::Enabled,
+            Ime::Preedit("Ž".into(), Some((0, 0))),
+            Ime::Preedit(String::new(), None),
+        ] {
+            input.handle(&WindowEvent::Ime(change), Rect::default());
+            assert!(input.text.is_empty());
+        }
+        let commit = Ime::Commit("Žluťoučký\n".into());
+        input.handle(&WindowEvent::Ime(commit), Rect::default());
+        assert_eq!(input.text, "Žluťoučký");
+        assert!(input.pressed.is_empty());
+        input.reset();
+        assert!(input.text.is_empty());
     }
 
     #[test]

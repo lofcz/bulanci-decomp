@@ -72,6 +72,15 @@ pub struct BrowserFiles {
 }
 
 impl Options {
+    #[cfg(test)]
+    pub(crate) fn reference(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut options = Self::parse(args)?;
+        options.data =
+            Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe"));
+        options.muted = true;
+        Ok(options)
+    }
+
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut opts = Self::default();
         let mut args = args.into_iter().peekable();

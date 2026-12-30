@@ -88,6 +88,10 @@ impl SceneRandom {
         Self(Rc::new(Cell::new(seed)))
     }
 
+    pub fn reseed(&self, seed: u32) {
+        self.0.set(seed);
+    }
+
     pub fn range(&self, lo: i64, hi: i64) -> i64 {
         let state = self.0.get().wrapping_mul(214013).wrapping_add(2531011);
         self.0.set(state);

@@ -121,6 +121,7 @@ impl ClientApp {
             now.num_seconds_from_midnight() * 1000 + now.timestamp_subsec_millis()
         });
         let cursor = crate::arena::Cursor::new(&cursor_atlas, menu_seed);
+        menus.set_random(cursor.random.clone());
         let menu_btn_off = crate::atlas::Atlas::load(
             &assets,
             menu_h::widgets::menu_button::MENU_BUTTON_OFF,
@@ -394,9 +395,11 @@ impl ClientApp {
             }
         }
         if self.exit_at_ms.is_some() {
-            return Ok(());
-        }
-        if let Err(e) = self.update_mode(input, now_ms, delta) {
+            self.mouse_left_down = false;
+            if self.phase == AppPhase::Menu {
+                self.update_surfaces(&Input::default(), now_ms);
+            }
+        } else if let Err(e) = self.update_mode(input, now_ms, delta) {
             if self.direct {
                 return Err(e);
             }
@@ -410,7 +413,7 @@ impl ClientApp {
             audio.set_volume_preview(self.game.retail.as_ref(), self.menus.volume_preview());
         }
         self.cursor.update(
-            self.menus.active() || self.phase == AppPhase::Menu,
+            !self.menus.showing_scores() && (self.menus.active() || self.phase == AppPhase::Menu),
             now_ms,
             self.mouse_logical,
         );
@@ -433,6 +436,8 @@ impl ClientApp {
             }
             let volume = (self.menus.settings.music, self.menus.settings.effects);
             let action = self.menus.update_at(input, now_ms);
+            self.menus
+                .update_portraits(self.game.retail.as_ref(), self.last_frame_ms, now_ms);
             if volume != (self.menus.settings.music, self.menus.settings.effects) {
                 self.set_volumes();
             }
@@ -488,6 +493,10 @@ impl ClientApp {
             AppPhase::Playing => self.update_game(input, delta, blocked)?,
             _ => {}
         }
+        if !blocked {
+            self.menus
+                .update_portraits(self.game.retail.as_ref(), self.last_frame_ms, now_ms);
+        }
         Ok(())
     }
 
@@ -541,11 +550,13 @@ impl ClientApp {
         let mut commands: Vec<bulanci_core::scene::HostCommand> = Vec::new();
         for (i, s) in self.surfaces.iter().enumerate() {
             let is_top = i + 1 == n;
-            if s.name() == crate::scene_runtime::MENU_SCENE_NAME {
-                if let Some(menu) = s.as_scene() {
-                    menu.host()
-                        .set_state("reading_history", self.menus.showing_history());
-                }
+            let menu = s
+                .as_scene()
+                .filter(|_| s.name() == crate::scene_runtime::MENU_SCENE_NAME);
+            if let Some(menu) = menu {
+                menu.host()
+                    .set_state("reading_history", self.menus.showing_history());
+                menu.host().set_state("closing", self.exit_at_ms.is_some());
             }
             let input = bulanci_core::scene::FrameInput {
                 x: mx,
@@ -564,6 +575,13 @@ impl ClientApp {
                 chars: if is_top { chars.clone() } else { Vec::new() },
             };
             let (audio, goto, cmds) = s.tick(now_ms, input);
+            if let Some(menu) = menu {
+                let host = menu.host();
+                self.menus.update_credits(
+                    host.is_state("exit") && !host.is_state("reading_history"),
+                    self.last_frame_ms,
+                );
+            }
             audio_all.extend(audio);
             if let Some(g) = goto {
                 gotos.push((i, g));

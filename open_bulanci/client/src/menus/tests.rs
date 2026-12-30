@@ -114,10 +114,20 @@ fn menu_dials_begin_on_the_first_frame_and_wait_for_each_track_to_finish() {
     assert_eq!(tick(10, false), [(glow, 0); 3]);
     assert_eq!(tick(80, false)[0], (glow, 0));
     assert_eq!(tick(81, false)[0], (glow, 1));
-    assert_eq!(tick(152, true), [(glow, 2), (glow, 0), (glow, 0)]);
-    assert_eq!(tick(507, false), [(glow, 7), (glow, 5), (glow, 0)]);
-    assert_eq!(tick(649, false)[1], (dim, 0));
-    assert_eq!(tick(1146, false), [(glow, 7), (dim, 7), (glow, 0)]);
+    assert_eq!(tick(151, true)[1], (glow, 0));
+    assert_eq!(tick(152, true), [(glow, 2), (glow, 1), (glow, 0)]);
+    assert_eq!(tick(507, false), [(glow, 7), (glow, 6), (glow, 0)]);
+    assert_eq!(tick(577, false)[1], (glow, 6));
+    assert_eq!(tick(578, false)[1], (dim, 0));
+    assert_eq!(tick(648, true)[1], (dim, 0));
+    assert_eq!(tick(649, true)[1], (dim, 1));
+    assert_eq!(tick(1074, true)[1], (dim, 6));
+    assert_eq!(tick(1075, true)[1], (glow, 0));
+    assert_eq!(tick(1146, true)[1], (glow, 1));
+    assert_eq!(tick(1572, true)[1], (glow, 7));
+    assert_eq!(tick(1573, false)[1], (dim, 0));
+    assert_eq!(tick(1642, false)[1], (dim, 0));
+    assert_eq!(tick(1643, false)[1], (dim, 1));
 }
 
 #[test]
@@ -214,9 +224,108 @@ fn default_keys_apply_to_only_the_selected_player() {
     menu.settings.players_mut(2)[0].keys[4] = KeyCode::KeyX;
     menu.settings.players_mut(2)[1].keys[4] = KeyCode::KeyZ;
     click(&mut menu, 290, 230);
-    click(&mut menu, 299, 397);
+    click(&mut menu, 420, 310);
+    click(&mut menu, 395, 366);
+    assert_eq!(menu.capture, None);
     assert_eq!(menu.settings.players(2)[0].keys[4], KeyCode::KeyA);
     assert_eq!(menu.settings.players(2)[1].keys[4], KeyCode::KeyZ);
+}
+
+fn set_limit(menu: &mut Menus, value: &str) {
+    let mut input = Input::default();
+    input.key(KeyCode::ControlLeft, true);
+    input.key(KeyCode::KeyA, true);
+    menu.update(&input);
+    type_text(menu, value);
+}
+
+#[test]
+fn limit_input_accepts_digits_at_the_caret_and_keeps_focus_when_disabled() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    click(&mut menu, 304, 270);
+    let mut input = Input::default();
+    input.mouse = (586., 318.);
+    input.button(true);
+    menu.update_at(&input, 100);
+    assert_eq!(menu.text_input_mode(), Some("numeric"));
+    assert_eq!(menu.rules.caret(100), Some((3, false)));
+    input.reset();
+    input.mouse = (225., 120.);
+    input.button(false);
+    menu.update_at(&input, 116);
+    assert_eq!(menu.focus, Some(Target::Limit));
+    press(&mut menu, ArrowLeft);
+    press(&mut menu, Insert);
+    type_text(&mut menu, "a7");
+    assert_eq!(menu.rules.text(), "187");
+    press(&mut menu, Home);
+    click(&mut menu, 586, 318);
+    press(&mut menu, Delete);
+    assert_eq!(menu.rules.text(), "87");
+    press(&mut menu, Insert);
+    type_text(&mut menu, "3");
+    assert_eq!(menu.rules.text(), "387");
+    press(&mut menu, End);
+    press(&mut menu, Backspace);
+    press(&mut menu, Backspace);
+    assert_eq!(menu.rules.text(), "3");
+    assert!(!menu.enabled(Target::Save));
+    click(&mut menu, 420, 369);
+    assert!(press(&mut menu, Enter).is_none());
+    assert_eq!(menu.focus, Some(Target::Limit));
+    press(&mut menu, Backspace);
+    assert!(menu.rules.text().is_empty());
+    type_text(&mut menu, "40");
+    assert_eq!(menu.rules.limit(), Some(40));
+    press(&mut menu, Escape);
+    assert_eq!(menu.focus, Some(Target::Rules));
+    assert_eq!(menu.text_input_mode(), None);
+    assert_eq!(menu.settings.limit(), 180);
+}
+
+#[test]
+fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    click(&mut menu, 288, 270);
+    let initial = menu.settings.limits;
+    press(&mut menu, Tab);
+    set_limit(&mut menu, "22571");
+    assert_eq!(menu.rules.text(), "2257");
+    click(&mut menu, 383, 248);
+    click(&mut menu, 584, 322);
+    set_limit(&mut menu, "4");
+    assert!(press(&mut menu, Enter).is_none());
+    assert_eq!(menu.focus, Some(Target::Limit));
+    click(&mut menu, 383, 265);
+    assert_eq!(menu.rules.text(), "2257");
+    press(&mut menu, ArrowUp);
+    assert_eq!(menu.rules.text(), "2257");
+    press(&mut menu, Space);
+    press(&mut menu, Space);
+    assert_eq!(menu.rules.text(), "4");
+    assert!(!menu.enabled(Target::Save));
+    press(&mut menu, Tab);
+    set_limit(&mut menu, "1246");
+    assert_eq!(menu.settings.mode, Mode::Time);
+    assert_eq!(menu.settings.limits, initial);
+    assert!(matches!(
+        press(&mut menu, Enter),
+        Some(MenuAction::ApplySettings)
+    ));
+    assert_eq!(menu.settings.mode, Mode::Kills);
+    assert_eq!(menu.settings.limits, [124, initial[1], initial[2]]);
+    assert_eq!(menu.focus, Some(Target::Rules));
+    press(&mut menu, Enter);
+    assert_eq!(menu.page(), Some(Page::Rules));
+    press(&mut menu, Escape);
+    assert!(matches!(
+        click(&mut menu, 310, 523),
+        Some(MenuAction::StartLocal(_))
+    ));
 }
 
 #[test]
@@ -228,22 +337,26 @@ fn shared_keyboard_setup_and_rule_changes_reach_start() {
     click(&mut menu, 328, 82);
     click(&mut menu, 290, 230);
     click(&mut menu, 420, 310);
-    press(&mut menu, KeyCode::Numpad0);
-    assert_eq!(menu.capture, Some(4));
+    for reserved in [KeyCode::Pause, KeyCode::F3, KeyCode::F11, KeyCode::Numpad0] {
+        press(&mut menu, reserved);
+        assert_eq!(menu.capture, Some(4));
+        assert_eq!(menu.settings.players(2)[0].keys[4], KeyCode::KeyA);
+    }
     press(&mut menu, KeyCode::Space);
     assert!(matches!(
-        click(&mut menu, 390, 404),
+        click(&mut menu, 490, 366),
         Some(MenuAction::ApplySettings)
     ));
     click(&mut menu, 288, 270);
-    click(&mut menu, 280, 240);
-    click(&mut menu, 488, 322);
-    type_text(&mut menu, "4");
-    assert!(click(&mut menu, 333, 380).is_none());
+    click(&mut menu, 383, 248);
+    click(&mut menu, 584, 322);
+    set_limit(&mut menu, "4");
+    assert!(!menu.enabled(Target::Save));
+    assert!(click(&mut menu, 426, 376).is_none());
     assert_eq!(menu.page(), Some(Page::Rules));
-    click(&mut menu, 488, 322);
-    type_text(&mut menu, "12");
-    click(&mut menu, 333, 380);
+    click(&mut menu, 584, 322);
+    set_limit(&mut menu, "12");
+    click(&mut menu, 426, 376);
     click(&mut menu, 310, 329);
     let Some(MenuAction::StartLocal(setup)) = click(&mut menu, 310, 523) else {
         panic!()
@@ -298,6 +411,68 @@ fn volume_balance_previews_arrows_repeats_and_reverts_on_cancel() {
     assert_eq!((menu.settings.music, menu.settings.effects), (66, 34));
     press(&mut menu, KeyCode::Escape);
     assert_eq!((menu.settings.music, menu.settings.effects), (50, 50));
+}
+
+#[test]
+fn volume_hold_preserves_deadlines_and_returns_focus_to_the_buttons() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    click(&mut menu, 666, 271);
+    let mut input = Input::default();
+    input.mouse = (382., 283.);
+    menu.update_at(&input, 100);
+    input.button(true);
+    for (time, effects) in [
+        (116, 49),
+        (399, 49),
+        (404, 48),
+        (669, 48),
+        (676, 47),
+        (916, 46),
+    ] {
+        menu.update_at(&input, time);
+        assert_eq!(menu.settings.effects, effects);
+        input.reset();
+    }
+    input.button(false);
+    menu.update_at(&input, 932);
+    press(&mut menu, ArrowRight);
+    assert_eq!(menu.settings.effects, 46);
+    press(&mut menu, Minus);
+    assert_eq!(menu.settings.effects, 45);
+    press(&mut menu, NumpadAdd);
+    assert_eq!(menu.settings.effects, 46);
+    press(&mut menu, Tab);
+    assert_eq!(menu.focus, Some(Target::Save));
+    press(&mut menu, ArrowRight);
+    assert_eq!(menu.focus, Some(Target::Back));
+    press(&mut menu, Enter);
+    assert_eq!(menu.settings.effects, 50);
+    assert_eq!(menu.focus, Some(Target::Options));
+}
+
+#[test]
+fn motion_at_the_same_pixel_is_distinct_from_holding_the_thumb_still() {
+    use winit::event::{DeviceId, WindowEvent};
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    click(&mut menu, 666, 271);
+    let motion = WindowEvent::CursorMoved {
+        device_id: DeviceId::dummy(),
+        position: (495., 283.).into(),
+    };
+    let viewport = crate::gfx::Rect::viewport(800, 600);
+    let mut input = Input::default();
+    input.handle(&motion, viewport);
+    input.button(true);
+    menu.update_at(&input, 16);
+    input.reset();
+    menu.update_at(&input, 32);
+    assert_eq!(menu.settings.effects, 50);
+    input.handle(&motion, viewport);
+    menu.update_at(&input, 48);
+    assert_eq!(menu.settings.effects, 49);
 }
 
 #[test]
@@ -875,12 +1050,29 @@ fn render_menu_pages() -> anyhow::Result<()> {
     press(&mut menu, KeyCode::Escape);
     menu.open("setup/create/3/3/lan");
     let lobby = capture(&menu, "local")?;
+    click(&mut menu, 304, 229);
+    let keys = capture(&menu, "keyboard")?;
+    click(&mut menu, 510, 304);
+    let binding = capture(&menu, "keyboard-capture")?;
+    assert!(keys.view(510, 299, 107, 16).to_image() != binding.view(510, 299, 107, 16).to_image());
+    press(&mut menu, KeyCode::Escape);
+    press(&mut menu, KeyCode::Escape);
+    click(&mut menu, 385, 365);
+    click(&mut menu, 305, 270);
+    let rules = capture(&menu, "local-rules")?;
+    click(&mut menu, 383, 248);
+    menu.update(&Input::default());
+    let kills = capture(&menu, "rules-kills")?;
+    click(&mut menu, 383, 280);
+    menu.update(&Input::default());
+    let lives = capture(&menu, "rules-lives")?;
+    assert!(rules.view(375, 241, 84, 49).to_image() != kills.view(375, 241, 84, 49).to_image());
+    assert!(lives.view(355, 314, 210, 16).to_image() != kills.view(355, 314, 210, 16).to_image());
+    press(&mut menu, KeyCode::Escape);
     click(&mut menu, 327, 83);
     let changed = capture(&menu, "color")?;
     assert_ne!(lobby[(261, 60)], changed[(261, 60)]);
     assert!(lobby.view(274, 118, 55, 62).to_image() != changed.view(274, 118, 55, 62).to_image());
-    click(&mut menu, 282, 230);
-    capture(&menu, "keyboard")?;
     menu.open("setup/create/4/2/internet");
     capture(&menu, "internet")?;
     for (route, name) in [

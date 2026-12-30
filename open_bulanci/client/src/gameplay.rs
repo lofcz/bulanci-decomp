@@ -1,3 +1,4 @@
+pub(crate) mod ending;
 mod session;
 
 use crate::app::ClientApp;
@@ -42,6 +43,7 @@ pub struct Game {
     output: Option<PathBuf>,
     saved_rounds: usize,
     score_shown: bool,
+    ending: Option<ending::Ending>,
     show_stats: bool,
     audio_state: crate::audio::MatchAudio,
 }
@@ -87,6 +89,7 @@ impl Game {
             output: options.record.clone(),
             saved_rounds: 0,
             score_shown: false,
+            ending: None,
             show_stats: false,
             audio_state: Default::default(),
         };
@@ -416,6 +419,7 @@ impl ClientApp {
     }
 
     fn enter_play(&mut self, session: Session, pack: Option<RetailAssets>) {
+        self.game.ending = None;
         self.game.pack = pack;
         self.game.score_shown = false;
         self.game.session = Some(session);
@@ -494,6 +498,7 @@ impl ClientApp {
     }
     pub fn leave_match(&mut self) -> Result<()> {
         self.finish()?;
+        self.game.ending = None;
         self.game.session = None;
         self.game.pack = None;
         self.game.setup = None;
@@ -661,6 +666,14 @@ impl ClientApp {
         Ok(())
     }
     pub fn update_game(&mut self, input: &Input, delta: Duration, blocked: bool) -> Result<()> {
+        if let Some(ending) = &mut self.game.ending {
+            if ending.advance(delta)? {
+                let seed = ending.simulation.state.rng_state;
+                self.game.ending = None;
+                self.show_result(seed);
+            }
+            return Ok(());
+        }
         if !blocked && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause)) {
             self.open_pause()?;
             return Ok(());
@@ -699,18 +712,32 @@ impl ClientApp {
         }
         if session.complete() && !self.game.score_shown {
             self.game.score_shown = true;
-            let world = session.world();
-            let rows = ScoreRow::from_world(world);
             let playback = session.playback_active();
             self.finish_recording()?;
             if !playback {
-                self.menus.score(rows);
-                if !self.direct {
-                    self.save_preferences();
+                let session = self.game.session.as_ref().unwrap();
+                let delay = self
+                    .game
+                    .retail
+                    .as_ref()
+                    .map_or(0, crate::audio::MatchAudio::score_delay_ms);
+                if let Some(level) = session.level().filter(|_| delay > 0) {
+                    self.game.ending =
+                        Some(ending::Ending::new(session.simulation(), level, delay)?);
+                } else {
+                    self.show_result(session.world().rng_state);
                 }
             }
         }
         Ok(())
+    }
+    fn show_result(&mut self, random_state: u32) {
+        let world = self.game.session.as_ref().unwrap().world();
+        self.menus.set_random_source_state(random_state);
+        self.menus.score(ScoreRow::from_world(world));
+        if !self.direct {
+            self.save_preferences();
+        }
     }
     fn update_game_audio(&mut self) {
         if let (Some(audio), Some(assets), Some(session)) =
@@ -741,12 +768,19 @@ impl ClientApp {
                     lights,
                 );
             } else {
+                let (world, level) = self
+                    .game
+                    .ending
+                    .as_ref()
+                    .map_or((session.world(), level), |ending| {
+                        (&ending.simulation.state, &ending.level)
+                    });
                 arena::draw(
                     canvas,
                     assets,
                     self.game.pack.as_ref(),
                     &self.fonts,
-                    session.world(),
+                    world,
                     level,
                     level.now_ms as u32,
                     session.locals(),

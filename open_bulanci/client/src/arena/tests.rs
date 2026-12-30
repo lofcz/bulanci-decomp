@@ -47,7 +47,7 @@ fn menu_and_overlay_cursors_follow_the_same_motion_and_frame_schedule() -> Resul
     use crate::scene_runtime::{build_services, draw_items};
     use bulanci_core::scene::{FrameInput, SceneHost};
 
-    let app = ClientApp::new(&Options::parse(["--mute".into()])?)?;
+    let app = ClientApp::new(&Options::reference([])?)?;
     let host = SceneHost::new().unwrap();
     host.set_services(build_services(&app));
     host.preload_module(

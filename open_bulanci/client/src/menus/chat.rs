@@ -63,6 +63,23 @@ pub(super) struct Chat {
 }
 
 impl Menus {
+    pub(crate) fn text_input_mode(&self) -> Option<&'static str> {
+        use super::Field;
+        if self.focus == Some(Target::Limit) {
+            return Some("numeric");
+        }
+        if let Some(field) = self.editing {
+            return Some(match field {
+                Field::Broker | Field::Address => "url",
+                Field::Name(_) | Field::Room | Field::Search => "text",
+            });
+        }
+        (self.focus == Some(Target::Chat)
+            && !self.chat.list_focus
+            && self.chat_origin(self.page()?).is_some())
+        .then_some("text")
+    }
+
     pub fn set_network_chat(&mut self, client: Option<&NetworkClient>) {
         let Some(client) = client else {
             if self.chat.enabled() {

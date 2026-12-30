@@ -1,0 +1,274 @@
+use super::{AppPhase, Canvas, Client, KeyCode, Page, Result, RgbaImage};
+use crate::arena::{self, Hud};
+use crate::gameplay::ending::Ending;
+use crate::menus::ScoreRow;
+use bulanci_core::engine::EngineSimulation;
+use bulanci_core::levels::{LevelIntro, LevelRole, LevelRuntime, LevelSource};
+use bulanci_core::{FrameInputs, RoundRules, DOWN, LEFT, RIGHT, UP};
+use flate2::Crc;
+use std::time::Duration;
+
+const FIRE: u8 = 4;
+const SEED: u32 = 7240;
+const POLL_MS: u32 = 20;
+const TRAINING_POLLS: u32 = 150_000 / POLL_MS;
+const SCORE_BUTTONS_TOP: u32 = 540;
+
+struct TrainingResult {
+    map: u32,
+    intro_ms: u32,
+    closing_ms: u64,
+    actions: &'static [u8],
+    stats: (i32, i32),
+    new_record: bool,
+    portrait_roll: i32,
+    last_frames: [u32; 2],
+    scoreboard: &'static [(u64, u32)],
+}
+
+fn controls(poll: u32, actions: &[u8]) -> FrameInputs {
+    let key = actions[(poll / 31) as usize % actions.len()];
+    let held = poll % 31 < 15;
+    FrameInputs {
+        left: held && key == LEFT,
+        right: held && key == RIGHT,
+        up: held && key == UP,
+        down: held && key == DOWN,
+        shoot: held && key == FIRE,
+        ..Default::default()
+    }
+}
+
+fn rgb565_crc(image: &RgbaImage, rows: u32) -> u32 {
+    let count = (image.width() * rows) as usize;
+    let mut bytes = Vec::with_capacity(count * 2);
+    for pixel in image.pixels().take(count) {
+        let [r, g, b, _] = pixel.0.map(u16::from);
+        let rgb565 = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
+        bytes.extend_from_slice(&rgb565.to_le_bytes());
+    }
+    let mut crc = Crc::new();
+    crc.update(&bytes);
+    crc.sum()
+}
+
+fn replay_training(expected: TrainingResult) -> Result<()> {
+    let map = expected.map;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 124, 235);
+    sim.player_mut(0).unwrap().name = "Bulík".to_owned();
+    sim.start_round(RoundRules::training(), SEED);
+    let (mut runtime, mut level) = LevelRuntime::load_with_intro(
+        LevelSource::stock(map)?,
+        SEED,
+        &mut sim,
+        LevelRole::Offline,
+        LevelIntro {
+            elapsed_ms: expected.intro_ms,
+            frame_interval_ms: Some(POLL_MS),
+            ..LevelIntro::default()
+        },
+    )?;
+    sim.advance_level_intro(expected.intro_ms);
+    let mut client = Client::new(true)?;
+    let mut canvas = Canvas::new();
+    let hud = Hud::default();
+    for poll in 0..TRAINING_POLLS {
+        runtime.step(
+            &mut level,
+            &mut sim,
+            &[Some(controls(poll, expected.actions))],
+            POLL_MS,
+        )?;
+        canvas.clear();
+        arena::draw(
+            &mut canvas,
+            client.app.game.retail.as_ref().unwrap(),
+            None,
+            &client.app.fonts,
+            &sim.state,
+            &level,
+            level.now_ms as u32,
+            &[0],
+            &hud,
+        );
+        let remaining = (TRAINING_POLLS - poll - 1) as usize;
+        if remaining < expected.last_frames.len() {
+            client.renderer.draw(&canvas)?;
+            let frame = client.renderer.capture()?;
+            let crc = expected.last_frames[expected.last_frames.len() - remaining - 1];
+            assert_eq!(
+                rgb565_crc(&frame, frame.height()),
+                crc,
+                "map {map}, poll {}",
+                poll + 1
+            );
+        }
+    }
+    assert!(sim.state.round.finished);
+    let player = sim.player(0).unwrap();
+    assert_eq!((player.kills, player.deaths), expected.stats);
+    let mut ending = Ending::new(&sim, &level, expected.closing_ms)?;
+    assert!(ending.advance(Duration::from_millis(expected.closing_ms))?);
+    let random_state = ending.simulation.state.rng_state;
+    assert_eq!(
+        ending.simulation.rand_range(0, i16::MAX as i32),
+        expected.portrait_roll
+    );
+    client.app.menus.settings.records.clear();
+    client.app.menus.settings.level = map;
+    client.input.mouse = (304.0, 529.0);
+    client.frame(0)?;
+    client.app.menus.set_random_source_state(random_state);
+    client.app.menus.score(ScoreRow::from_world(&sim.state));
+    client.frame(0)?;
+    client.capture(&format!("score-{map}-start"))?;
+    assert_eq!(client.app.menus.new_record, expected.new_record);
+    let board = &client.app.menus.settings.records[&client.app.menus.score_level];
+    assert_eq!(board.len(), 6);
+    assert_eq!(
+        board.iter().any(|row| row.name == player.name),
+        expected.new_record
+    );
+    let mut elapsed = 0;
+    for &(target, crc) in expected.scoreboard {
+        while elapsed < target {
+            let step = (target - elapsed).min(u64::from(POLL_MS));
+            client.frame(step)?;
+            elapsed += step;
+        }
+        let image = client.capture(&format!("score-{map}-{target}"))?;
+        assert_eq!(
+            rgb565_crc(&image, SCORE_BUTTONS_TOP),
+            crc,
+            "map {map}, {target}ms"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn training_score_below_the_record_table() -> Result<()> {
+    replay_training(TrainingResult {
+        map: 65856,
+        intro_ms: 7380,
+        closing_ms: 4620,
+        actions: &[
+            UP, UP, LEFT, FIRE, UP, FIRE, RIGHT, FIRE, DOWN, FIRE, LEFT, FIRE, FIRE, FIRE, UP,
+        ],
+        stats: (3, 10),
+        new_record: false,
+        portrait_roll: 15797,
+        last_frames: [0x4b4ffce2, 0xf9932688],
+        scoreboard: &[
+            (20, 0x8f310390),
+            (80, 0xf2fdd85f),
+            (440, 0xbec24dda),
+            (1020, 0x42dd000d),
+            (1360, 0x57d6e66f),
+            (1920, 0x785d048a),
+            (2220, 0x9c5b0e41),
+            (2500, 0x6abd8866),
+            (3080, 0xd7e4b267),
+        ],
+    })
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn training_score_enters_the_record_table() -> Result<()> {
+    replay_training(TrainingResult {
+        map: 65857,
+        intro_ms: 11300,
+        closing_ms: 1740,
+        actions: &[UP, UP, UP, UP, UP, UP, RIGHT, RIGHT, UP, FIRE, FIRE, FIRE],
+        stats: (1, 4),
+        new_record: true,
+        portrait_roll: 3688,
+        last_frames: [0x9b935146, 0x7358d856],
+        scoreboard: &[
+            (20, 0x8c25b4b7),
+            (80, 0xf1e96f78),
+            (440, 0x22730ca7),
+            (1080, 0xcbed3dc5),
+            (1360, 0x1e64fa1e),
+            (1920, 0xfe23efb4),
+            (2220, 0xd299b52a),
+            (4020, 0x1b112f58),
+            (4280, 0xdb3d9006),
+        ],
+    })
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.app.menus.settings.records.clear();
+    client.app.menus.settings.level = 65856;
+    client.app.menus.open("setup/create/1/1/lan");
+    client.frame(20)?;
+    client.key(KeyCode::Home)?;
+    let lobby = client.capture("training-start")?;
+    let level = client.app.menus.settings.level;
+    client.key(KeyCode::Enter)?;
+    assert_eq!(client.app.phase, AppPhase::Playing);
+    for _ in 0..700 {
+        if client.app.menus.page() == Some(Page::Scores) {
+            break;
+        }
+        client.frame(250)?;
+    }
+    assert_eq!(client.app.menus.page(), Some(Page::Scores));
+    let game = client.app.game.session.as_ref().unwrap();
+    assert!(game.complete());
+    let world = game.world();
+    assert!(world.round.rules.training);
+    assert_eq!(world.round.remaining_seconds, 0);
+    let player = world.players.iter().find(|p| p.id == 0).unwrap();
+    let row = &client.app.menus.scores[0];
+    assert_eq!((row.kills, row.deaths), (player.kills, player.deaths));
+    let key = &client.app.menus.score_level;
+    let board = &client.app.menus.settings.records[key];
+    let saved =
+        crate::settings::load_with_levels(&*client.app.preferences, &client.app.menus.levels);
+    assert_eq!(
+        serde_json::to_value(board)?,
+        serde_json::to_value(&saved.records[key])?
+    );
+    let bytes = client
+        .app
+        .preferences
+        .get_bytes(crate::gameplay::LAST_REPLAY)
+        .unwrap();
+    let replay = bulanci_core::replay::Replay::decode(&bytes)?;
+    let mut playback = replay.into_player()?;
+    while playback.advance()? {}
+    let result = playback.snapshot();
+    assert_eq!((result.tick, result.hash), game.confirmed());
+    let score = client.capture("training-score")?;
+    assert_ne!(score, lobby);
+    client.frame(1500)?;
+    let settled = client.capture("training-totals")?;
+    assert_ne!(score, settled);
+    client.input.mouse = (409.0, 552.0);
+    client.frame(20)?;
+    let hover = client.capture("training-back-hover")?;
+    client.input.button(true);
+    client.frame(20)?;
+    let pressed = client.capture("training-back-down")?;
+    let button = |image: &RgbaImage| image::imageops::crop_imm(image, 359, 540, 82, 28).to_image();
+    assert_ne!(button(&hover), button(&pressed));
+    client.input.mouse = (700.0, 500.0);
+    client.input.button(false);
+    client.frame(20)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Scores));
+    client.key(KeyCode::Escape)?;
+    assert_eq!(client.app.phase, AppPhase::Menu);
+    assert_eq!(client.app.menus.lobby().unwrap().local, 1);
+    assert_eq!(client.app.menus.settings.level, level);
+    let returned = client.capture("training-return")?;
+    assert_ne!(score, returned);
+    Ok(())
+}

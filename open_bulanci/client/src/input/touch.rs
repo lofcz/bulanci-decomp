@@ -176,6 +176,7 @@ impl Input {
             if self.touch.primary != Some(id) {
                 return;
             }
+            self.pointer_moved |= phase == Moved;
             self.pointer = Some(location);
             self.remap(viewport);
             self.inside = phase != Cancelled;

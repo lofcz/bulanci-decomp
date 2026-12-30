@@ -132,13 +132,13 @@ impl Scrollbar {
             }
         } else if let Some(hold) = &mut menu.scroll_hold {
             match hold.part {
-                Part::Thumb if hold.last_position != position => {
+                Part::Thumb if input.pointer_moved || hold.last_position != position => {
                     hold.last_position = position;
                     self.set(menu, self.dragged_value(position));
                 }
                 Part::Arrow(direction) if input.left_down && now >= hold.next => {
                     hold.delay = hold.delay.saturating_sub(ACCELERATION).max(MINIMUM_DELAY);
-                    hold.next = now.saturating_add(hold.delay);
+                    hold.next = hold.next.saturating_add(hold.delay);
                     self.set(menu, self.value + direction);
                 }
                 _ => {}

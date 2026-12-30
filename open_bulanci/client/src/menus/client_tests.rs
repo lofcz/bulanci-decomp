@@ -1,3 +1,6 @@
+#[path = "score_reference.rs"]
+mod score_reference;
+
 use super::{Mode, Network, Page};
 use crate::app::ClientApp;
 use crate::gfx::Canvas;
@@ -44,15 +47,11 @@ struct Client {
 impl Client {
     fn new(skip_intro: bool) -> Result<Self> {
         const REFERENCE_NOON_MS: u32 = 12 * 60 * 60 * 1000;
-        let mut args = vec![
-            "--mute".into(),
-            "--seed".into(),
-            REFERENCE_NOON_MS.to_string(),
-        ];
+        let mut args = vec!["--seed".into(), REFERENCE_NOON_MS.to_string()];
         if skip_intro {
             args.push("--skip-intro".into());
         }
-        let mut app = ClientApp::new(&Options::parse(args)?)?;
+        let mut app = ClientApp::new(&Options::reference(args)?)?;
         app.preferences = Box::<Preferences>::default();
         assert!(app.audio.is_none());
         Ok(Self {
@@ -317,7 +316,7 @@ fn splash_and_main_menu_controls() -> Result<()> {
     client.frame(50 * 120)?;
     let leaving = client.capture("poem-leave")?;
     assert_eq!(title_ink(&leaving, 394), [64, 68, 64]);
-    client.app = ClientApp::new(&Options::parse(["--mute".into()])?)?;
+    client.app = ClientApp::new(&Options::reference([])?)?;
     client.app.preferences = Box::<Preferences>::default();
     client.input.mouse = (290., 529.);
     client.input.button(true);
@@ -333,6 +332,55 @@ fn splash_and_main_menu_controls() -> Result<()> {
     client.frame(20)?;
     assert_eq!(client.app.menus.lobby().unwrap().network, Network::Local);
     client.capture("quick-click")?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn numeric_limit_renders_insertion_and_overwrite_carets() -> Result<()> {
+    use KeyCode::*;
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    client.click(304, 529)?;
+    client.click(304, 270)?;
+    client.click(586, 318)?;
+    client.input.mouse = (225., 120.);
+    client.frame(600)?;
+    let insert = client.capture("limit-insert")?;
+    client.frame(420)?;
+    let hidden = client.capture("limit-blink")?;
+    client.key(ArrowLeft)?;
+    client.key(Insert)?;
+    let overwrite = client.capture("limit-overwrite")?;
+    for y in 311..334 {
+        for x in 565..623 {
+            assert_eq!(
+                insert[(x, y)] != hidden[(x, y)],
+                (585..590).contains(&x) && (328..330).contains(&y),
+                "insertion caret at ({x}, {y})"
+            );
+            assert_eq!(
+                overwrite[(x, y)] != hidden[(x, y)],
+                (579..586).contains(&x) && (315..330).contains(&y),
+                "overwrite caret at ({x}, {y})"
+            );
+        }
+    }
+    client.key(Home)?;
+    client.key(Delete)?;
+    client.key(Delete)?;
+    let invalid = client.capture("limit-invalid")?;
+    client.key(Enter)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Rules));
+    client.input.text = "42".into();
+    client.frame(16)?;
+    let valid = client.capture("limit-valid")?;
+    let ok = |frame: &RgbaImage| frame.view(390, 364, 82, 25).to_image();
+    assert!(ok(&invalid) != ok(&valid));
+    assert!(ok(&valid) == ok(&insert));
+    client.key(Enter)?;
+    assert_eq!(client.app.menus.settings.limit(), 42);
+    assert_ne!(client.app.menus.page(), Some(Page::Rules));
     Ok(())
 }
 
@@ -432,15 +480,20 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     let lobby = client.app.menus.lobby().unwrap();
     assert_eq!((lobby.network, lobby.local), (Network::Local, 2));
     client.click(281, 266)?;
-    client.click(281, 268)?;
-    client.click(493, 322)?;
-    client.input.text = "10".into();
+    client.click(383, 265)?;
+    client.click(584, 322)?;
+    client.key(Backspace)?;
+    client.key(Backspace)?;
+    client.input.text = "0".into();
     client.frame(20)?;
     client.key(Enter)?;
     assert_eq!(client.app.menus.settings.mode, Mode::Time);
     assert_eq!(client.app.menus.settings.limit(), 10);
     client.capture("local")?;
     client.key(Enter)?;
+    assert_eq!(client.app.menus.page(), Some(Page::Rules));
+    client.key(Escape)?;
+    client.click(300, 526)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
     client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
     let shoot = client.app.menus.settings.players(2)[0].keys[4];
@@ -517,6 +570,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     assert!(join.join);
     client.capture("join")?;
     client.key(Escape)?;
+    let opened = client.app.clock.elapsed_ms;
     client.key(Escape)?;
     assert!(!client.app.menus.active());
     client.input.mouse = (215., 491.);
@@ -532,7 +586,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     };
     let upper = |frame: &RgbaImage| brightest(frame, 415, 46, 122, 13);
     let lower = |frame: &RgbaImage| brightest(frame, 534, 306, 95, 11);
-    client.frame(1700)?;
+    client.frame(opened + 1700 - client.app.clock.elapsed_ms)?;
     let running = client.capture("exit-running")?;
     assert!(upper(&running) < upper(&exit));
     assert!(lower(&running) > lower(&exit));
@@ -541,14 +595,58 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.frame(673)?;
     assert!(upper(&client.capture("exit-upper-loop")?) == upper(&exit));
     client.click(400, 530)?;
+    client.input.mouse = (215., 491.);
+    client.frame(20)?;
+    let button = |frame: &RgbaImage| frame.view(270, 516, 82, 25).to_image();
+    assert!(button(&exit) == button(&client.capture("exit-blank")?));
+    client.click(67, 69)?;
     assert!(client.app.exit_at_ms.is_none());
-    assert!(exit != client.capture("cancel-exit")?);
+    assert!(button(&exit) != button(&client.capture("cancel-exit")?));
     client.key(KeyK)?;
     let reopened = client.capture("exit-reopened")?;
     assert!(upper(&reopened) == upper(&exit));
     assert!(lower(&reopened) == lower(&exit));
     client.key(Tab)?;
-    client.key(Enter)?;
     assert!(client.app.exit_at_ms.is_none());
+    client.key(Enter)?;
+    assert!(client.app.exit_at_ms.unwrap() > client.app.clock.elapsed_ms);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn quit_keeps_the_cursor_and_credits_live_until_the_sound_ends() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.frame(320)?;
+    client.click(59, 235)?;
+    client.frame(680)?;
+    client.click(302, 528)?;
+    let closing = client.app.clock.elapsed_ms;
+    let deadline = client.app.exit_at_ms.unwrap();
+    assert_eq!(deadline - closing, 2083);
+
+    let rgb565 = |frame: &RgbaImage, x, y| {
+        let [r, g, b, _] = frame[(x, y)].0.map(u16::from);
+        (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
+    };
+    let credits = |frame: &RgbaImage| [rgb565(frame, 416, 50), rgb565(frame, 534, 309)];
+    let start = client.capture("quit-start")?;
+    assert_eq!(credits(&start), [0xdefb, 0x8430]);
+    let crosshair = rgb565(&start, 355, 528);
+    for (dial, y) in [("start", 65), ("history", 145)] {
+        client.click(59, y)?;
+        let frame = client.capture(&format!("quit-over-{dial}"))?;
+        assert_eq!(rgb565(&frame, 355, y as u32), crosshair);
+        assert_ne!(rgb565(&frame, 355, 528), crosshair);
+        assert!(!client.app.menus.active());
+    }
+    client.frame(closing + 970 - client.app.clock.elapsed_ms)?;
+    assert_eq!(credits(&client.capture("quit-flash")?), [0xd69a, 0xc638]);
+    client.input.mouse = (170., 555.);
+    client.frame(deadline - client.app.clock.elapsed_ms)?;
+    let end = client.capture("quit-finished")?;
+    assert_eq!(credits(&end), [0xbdd7, 0x8430]);
+    assert_eq!(rgb565(&end, 355, 555), crosshair);
+    assert_eq!(client.app.exit_at_ms, Some(client.app.clock.elapsed_ms));
     Ok(())
 }

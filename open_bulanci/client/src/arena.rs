@@ -180,6 +180,12 @@ impl RetailAssets {
         self.animation_frame(id, elapsed_ms, false)
     }
 
+    pub(crate) fn last_frame_ms(&self, id: u32) -> Option<u64> {
+        let track = self.sprite(id)?;
+        let frames = track.frames.len() as u64;
+        Some((frames.checked_sub(1)? * u64::from(track.duration)) / frames)
+    }
+
     fn animation_frame(&self, id: u32, elapsed_ms: u32, repeating: bool) -> usize {
         let Some(track) = self.sprite(id) else {
             return 0;

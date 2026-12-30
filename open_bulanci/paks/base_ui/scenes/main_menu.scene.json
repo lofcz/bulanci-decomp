@@ -607,7 +607,7 @@
         },
         {
           "kind": "sprite",
-          "name": "exit_yes_bg",
+          "name": "exit_button_bg",
           "layout": {
             "x": 270,
             "y": 516
@@ -616,7 +616,7 @@
         },
         {
           "kind": "text",
-          "name": "exit_yes",
+          "name": "exit_button",
           "layout": {
             "x": 279,
             "y": 534
@@ -628,40 +628,9 @@
         },
         {
           "kind": "input_region",
-          "name": "exit_yes_rg",
+          "name": "exit_button_rg",
           "layout": {
             "x": 270,
-            "y": 516,
-            "width": 82,
-            "height": 25
-          }
-        },
-        {
-          "kind": "sprite",
-          "name": "exit_no_bg",
-          "layout": {
-            "x": 370,
-            "y": 516
-          },
-          "handle": "menu/widgets/dialog_button/btn_dialog_normal"
-        },
-        {
-          "kind": "text",
-          "name": "exit_no",
-          "layout": {
-            "x": 379,
-            "y": 534
-          },
-          "tint": "cececeff",
-          "text": "Zpět",
-          "size": 16,
-          "spacing": 1
-        },
-        {
-          "kind": "input_region",
-          "name": "exit_no_rg",
-          "layout": {
-            "x": 370,
             "y": 516,
             "width": 82,
             "height": 25
