@@ -3,7 +3,7 @@
 // Embeds the REAL game — the existing `open_bulanci` wasm build — in an iframe,
 // same-origin with the broker. The editor owns the engine's whole lifecycle:
 // the `bulanciWebEngine` Vite plugin builds the wasm on startup when stale and
-// rebuilds it on any Rust change, deploying into `open_bulanci/web/` (served at
+// rebuilds it on any Rust change, deploying into `build/rust/wasm/site/` (served at
 // `/play/`). This panel polls `/play/__status` for build progress and reloads
 // the iframe when the build `generation` bumps — so editing Rust recompiles and
 // refreshes the live engine automatically, and editing a scene/Luau hot-reloads
@@ -66,8 +66,9 @@ export function LiveGamePanel() {
   const errored = status?.status === "error";
   const showFrame = loadedGen > 0 && !!active?.name;
 
-  const broker = `ws://${window.location.host}/__engine/subscribe`;
-  const params = new URLSearchParams({ broker });
+  const broker = new URL("/__engine/subscribe", window.location.href);
+  broker.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const params = new URLSearchParams({ broker: broker.href });
   if (active?.name) params.set("scene", active.name);
   // Trailing slash matters: the shell loads `bulanci_client.js` relative to
   // `/play/`. Re-key on scene OR build generation so either reloads the engine.
@@ -154,7 +155,7 @@ function DisabledHint() {
     <div className="flex flex-col items-center gap-2">
       <p className="font-medium text-foreground">Auto-build is off</p>
       <p>Set <code>BULANCI_WEB_AUTOBUILD=1</code> (default) to have the editor build the engine, or build once by hand:</p>
-      <code className="rounded bg-card px-2 py-1 font-mono text-[11px] text-sky-300">open_bulanci/scripts/build-web.ps1</code>
+      <code className="rounded bg-card px-2 py-1 font-mono text-[11px] text-sky-300">python open_bulanci/web/build_wasm.py</code>
     </div>
   );
 }

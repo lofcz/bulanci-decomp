@@ -46,13 +46,20 @@ const MIMES: Record<string, string> = {
   ".css":  "text/css; charset=utf-8",
 };
 
-// The wasm web build (`open_bulanci/web/`: index.html + bulanci_client.js/.wasm).
-// Served at `/play/` so the editor can embed the REAL engine as a live preview,
-// same-origin with the broker below. The artifacts are built + deployed by the
-// auto-build orchestrator in `bulanciWebEngine` (or scripts/build-web.ps1).
 const obRoot      = path.resolve(repoRoot, "open_bulanci");
-const webGameDir  = path.resolve(obRoot, "web");
-const webWasmFile = path.resolve(webGameDir, "bulanci_client.wasm");
+const webGameDir  = path.resolve(repoRoot, "build/rust/wasm/site");
+const webBuilder  = path.resolve(obRoot, "web/build_wasm.py");
+const webFiles = ["bulanci_client_bg.wasm", "bulanci_client.js", "wasi.js", "index.html", "bg_start.jpg"];
+
+function webBuildTime(): number {
+  let time = 0;
+  for (const name of webFiles) {
+    const file = fs.statSync(path.join(webGameDir, name), { throwIfNoEntry: false });
+    if (!file?.isFile() || !file.size) return 0;
+    time = Math.max(time, file.mtimeMs);
+  }
+  return time;
+}
 
 /** Vite plugin that serves the catalog + unpacked overlay straight
  *  from the local filesystem under `/data/catalog/*` and
@@ -572,14 +579,20 @@ class PakStore {
 // Embedded live-engine (wasm) — auto-build + serve under `/play/`
 // ---------------------------------------------------------------------
 
-/** Roots whose changes invalidate the wasm engine and trigger a rebuild.
- *  Only Rust + build inputs matter — pak/Luau/asset edits hot-reload over the
- *  broker WS without recompiling, so they are deliberately excluded. */
 const WEB_ENGINE_WATCH_DIRS = [
   path.resolve(obRoot, "client/src"),
   path.resolve(obRoot, "core/src"),
+  path.resolve(obRoot, "paks/base_levels/levels"),
+  path.resolve(obRoot, "assets/images"),
+  path.resolve(obRoot, "assets/audio"),
+  path.resolve(obRoot, "assets/levels"),
 ];
 const WEB_ENGINE_WATCH_FILES = [
+  webBuilder,
+  path.resolve(obRoot, "web/wasi.js"),
+  path.resolve(obRoot, "web/index.html"),
+  path.resolve(obRoot, "assets.pack"),
+  path.resolve(obRoot, "core/src/levels/stock.json"),
   path.resolve(obRoot, "client/Cargo.toml"),
   path.resolve(obRoot, "core/Cargo.toml"),
   path.resolve(obRoot, "Cargo.toml"),
@@ -594,7 +607,7 @@ function isEngineSource(p: string): boolean {
   const norm = path.resolve(p);
   if (WEB_ENGINE_WATCH_FILES.includes(norm)) return true;
   if (!WEB_ENGINE_WATCH_DIRS.some((d) => norm === d || norm.startsWith(d + path.sep))) return false;
-  return norm.endsWith(".rs");
+  return /(?:\.(?:rs|luau|wgsl|png|jpg|wav)|_HistoryScript\.lua)$/.test(norm);
 }
 
 /** Newest mtime (ms) across the watched source, or 0 if none exist. Used to
@@ -609,7 +622,7 @@ function engineSourceNewestMtime(): number {
     for (const e of ents) {
       const abs = path.join(dir, e.name);
       if (e.isDirectory()) { walk(abs); continue; }
-      if (e.name.endsWith(".rs")) stat(abs);
+      if (isEngineSource(abs)) stat(abs);
     }
   };
   for (const d of WEB_ENGINE_WATCH_DIRS) walk(d);
@@ -641,7 +654,7 @@ interface EngineBuildState {
  *  `GET /play/__status` for progress and reloads the iframe when `generation`
  *  bumps. `POST /play/__build` forces a rebuild.
  *
- *  Disable the auto-build with `BULANCI_WEB_AUTOBUILD=0` (e.g. no emsdk); the
+ *  Disable the auto-build with `BULANCI_WEB_AUTOBUILD=0`; the
  *  panel then just serves whatever is already deployed. `BULANCI_WEB_PROFILE`
  *  (`release` default, or `debug` for faster relinks) picks the cargo profile. */
 function bulanciWebEngine(): Plugin {
@@ -658,7 +671,7 @@ function bulanciWebEngine(): Plugin {
     enabled,
     profile,
   };
-  try { state.built = fs.statSync(webWasmFile).isFile(); } catch { /* not built */ }
+  state.built = webBuildTime() !== 0;
   // Seed generation so an already-deployed artifact loads immediately.
   if (state.built) { state.status = enabled ? "ready" : "disabled"; state.generation = 1; }
 
@@ -686,12 +699,9 @@ function bulanciWebEngine(): Plugin {
     const startedAt = Date.now();
     pushLog(`building wasm engine (${profile}) — ${reason}`);
 
-    const scriptPath = path.resolve(obRoot, "scripts/build-web.ps1");
-    // Windows-first (the engine's C toolchain is set up by dev-shell.ps1 via
-    // vcvars/emsdk). pwsh on other platforms is best-effort.
-    const isWin = process.platform === "win32";
-    const cmd  = isWin ? "powershell" : "pwsh";
-    const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath, "-Profile", profile];
+    const cmd = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    const args = [webBuilder, "--out-dir", webGameDir];
+    if (profile === "debug") args.push("--debug");
 
     try {
       proc = spawn(cmd, args, { cwd: obRoot, windowsHide: true });
@@ -708,7 +718,7 @@ function bulanciWebEngine(): Plugin {
       proc = null;
       building = false;
       state.durationMs = Date.now() - startedAt;
-      try { state.built = fs.statSync(webWasmFile).isFile(); } catch { state.built = false; }
+      state.built = webBuildTime() !== 0;
       if (code === 0 && state.built) {
         state.status = "ready";
         state.generation += 1;
@@ -726,7 +736,7 @@ function bulanciWebEngine(): Plugin {
     configureServer(server) {
       // Build on startup if the deployed artifact is missing or stale.
       if (enabled) {
-        const artifactMtime = state.built ? (() => { try { return fs.statSync(webWasmFile).mtimeMs; } catch { return 0; } })() : 0;
+        const artifactMtime = webBuildTime();
         const stale = !state.built || engineSourceNewestMtime() > artifactMtime;
         if (stale) startBuild(state.built ? "source changed since last deploy" : "no deployed artifact");
         else pushLog("deployed wasm engine is up to date");
