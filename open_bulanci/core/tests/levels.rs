@@ -525,8 +525,19 @@ fn editor_script_with_background(opponent: bool, background: u32) -> Vec<u8> {
     bytes
 }
 
+fn editor_loading_screen() -> LevelAssets {
+    LevelAssets::from([(
+        100001,
+        LevelAsset {
+            width: 800,
+            height: 600,
+            frames: Vec::new(),
+        },
+    )])
+}
+
 fn editor_assets() -> LevelAssets {
-    let mut assets = LevelAssets::new();
+    let mut assets = editor_loading_screen();
     assets.insert(
         100002,
         LevelAsset {
@@ -575,7 +586,7 @@ fn editor_maps_resolve_shared_images_from_the_game_even_with_conflicting_entries
         .find(|(_, a)| a.frames.is_empty() && (a.width, a.height) == (800, 515))
         .unwrap();
     let script = editor_script_with_background(false, background);
-    let mut local = LevelAssets::new();
+    let mut local = editor_loading_screen();
     local.insert(
         background,
         LevelAsset {
@@ -584,7 +595,7 @@ fn editor_maps_resolve_shared_images_from_the_game_even_with_conflicting_entries
             ..Default::default()
         },
     );
-    for supplied in [LevelAssets::new(), local] {
+    for supplied in [editor_loading_screen(), local] {
         let map = LevelSource::community(100006, &script, supplied)?;
         let mut sim = EngineSimulation::new();
         sim.add_player(0, 0, 10, 10);
@@ -594,6 +605,19 @@ fn editor_maps_resolve_shared_images_from_the_game_even_with_conflicting_entries
         assert_eq!((view.width, view.height), (image.width, image.height));
         state.validate()?;
     }
+    Ok(())
+}
+
+#[test]
+fn an_editor_map_cannot_load_an_absent_countdown_image() -> Result<()> {
+    let mut assets = editor_assets();
+    assets.remove(&100001);
+    let source = LevelSource::community(100006, &editor_script(false), assets)?;
+    let mut sim = EngineSimulation::new();
+    let Err(error) = LevelRuntime::load_source(source, 4, &mut sim) else {
+        panic!("map initialized without its countdown image");
+    };
+    assert!(format!("{error:#}").contains("missing level image"));
     Ok(())
 }
 

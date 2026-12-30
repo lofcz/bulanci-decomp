@@ -18,6 +18,16 @@ fn invalid(message: &str) -> Error {
     Error::runtime(message)
 }
 
+fn view_asset(source: &LevelSource, id: u32, kind: ViewKind) -> Result<&LevelAsset> {
+    let asset = source
+        .asset(id)
+        .ok_or_else(|| invalid("missing level image"))?;
+    if (kind == ViewKind::Animation) == asset.frames.is_empty() {
+        return Err(invalid("wrong view resource type"));
+    }
+    Ok(asset)
+}
+
 fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous: i32) {
     if view.inserted && view.layer == 1 && view.resource().is_some() {
         view.depth_order = sim.moved_depth_order(view.depth_order, previous, view.depth());
@@ -207,7 +217,9 @@ impl<'a> Host<'a> {
             "is_server" => i32::from(self.state.role != LevelRole::Client),
             "is_net" => self.state.role as i32,
             "load_preface" => {
-                self.state.preface = int(0)? as u32;
+                let resource = int(0)? as u32;
+                view_asset(&self.state.source, resource, ViewKind::Image)?;
+                self.state.preface = resource;
                 0
             }
             "set_music" => {
@@ -259,14 +271,7 @@ impl<'a> Host<'a> {
                     }
                 }
                 for &resource in &view.resources {
-                    let asset = self
-                        .state
-                        .source
-                        .asset(resource)
-                        .ok_or_else(|| invalid("missing level image"))?;
-                    if (kind == ViewKind::Animation) == asset.frames.is_empty() {
-                        return Err(invalid("wrong view resource type"));
-                    }
+                    view_asset(&self.state.source, resource, kind)?;
                 }
                 let flags = if kind == ViewKind::Animation {
                     int(2)?
@@ -377,7 +382,11 @@ impl<'a> Host<'a> {
                     "resort_depth" => view.layer = 1,
                     "enable_fire_through" => view.fire_through = int(1)? != 0,
                     "set_opacity" => view.opacity = Some(int(1)? as u8),
-                    "set_image_mask" => view.mask = Some(int(1)? as u32),
+                    "set_image_mask" => {
+                        let resource = int(1)? as u32;
+                        view_asset(&self.state.source, resource, ViewKind::Image)?;
+                        view.mask = Some(resource);
+                    }
                     "set_active" => view.active = int(1)? > 0,
                     "show_view" => {
                         let hidden = !view.visible;
@@ -505,11 +514,7 @@ impl<'a> Host<'a> {
                     let resource = *frames
                         .get(direction as usize)
                         .ok_or_else(|| invalid("missing shot direction"))?;
-                    let asset = self
-                        .state
-                        .source
-                        .asset(resource)
-                        .ok_or_else(|| invalid("missing shot sprite"))?;
+                    let asset = view_asset(&self.state.source, resource, ViewKind::Image)?;
                     let sprite = crate::ShotSprite {
                         resource,
                         width: asset.width,

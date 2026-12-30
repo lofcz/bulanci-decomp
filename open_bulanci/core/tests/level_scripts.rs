@@ -256,6 +256,26 @@ fn omitted_callbacks_and_shared_empty_entries_return_zero() {
 }
 
 #[test]
+fn additional_exports_can_be_called_without_exposing_extra_level_events() {
+    let body = [0, 17, 14, 8, 0, 0, 0, 0, 0, 17, 0, 73, 0, 0, 0];
+    let mut resource = script_resource(&body);
+    resource[4..8].copy_from_slice(&12u32.to_le_bytes());
+    resource.extend(8u32.to_le_bytes());
+    let source = translate_level_script(&resource).unwrap();
+    let (lua, _run) = script_vm("extended exports", &source).unwrap();
+    for name in ["Describe", "Start"] {
+        let callback = lua.globals().get::<Function>(name).unwrap();
+        assert_eq!(callback.call::<i32>(()).unwrap(), 73);
+    }
+    assert!(!lua.globals().contains_key("export_11").unwrap());
+    let last = resource.len() - 4;
+    resource[last..].copy_from_slice(&(body.len() as u32).to_le_bytes());
+    assert!(translate_level_script(&resource).is_err());
+    resource[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(translate_level_script(&resource).is_err());
+}
+
+#[test]
 fn remove_view_evaluates_its_release_expression_after_detaching() {
     let vm = LuauScriptEngine::new(Default::default()).unwrap();
     let body = [0, 17, 86, 62, 3, 0, 11, 1, 62, 3, 1];
@@ -300,6 +320,43 @@ fn animation_queries_reject_non_animations_without_losing_argument_effects() {
         "#
     ))
     .unwrap();
+}
+
+#[test]
+fn callback_trace_respects_animation_types_and_nonzero_script_flags() {
+    let defaults = translate_level_script(&script_resource(&[0, 17, 0, 0, 0, 0, 0])).unwrap();
+    let script = format!(
+        r#"
+        {defaults}
+        local image, animation, sawPlayback
+        function Describe()
+            engine.set_global(0, "Animation")
+            engine.set_global(1, 1)
+            engine.set_global(2, "animation-test")
+            return 0
+        end
+        function Initialize()
+            image = engine.create_image(0, 0, 0x10013)
+            animation = engine.create_anim(0, 0, 1, {{0x100c4}})
+            assert(engine.seek_anim(0, 1) == 0)
+            assert(engine.seek_anim(image, 1) == 0)
+            assert(engine.seek_anim(animation, 1) == animation)
+            assert(engine.teleport_player_to(0, 200, 200, -1) == 1)
+            return 0
+        end
+        function Timer()
+            assert(engine.is_animation_playing(0) == 0)
+            assert(engine.is_animation_playing(image) == 0)
+            sawPlayback = sawPlayback or engine.is_animation_playing(animation) ~= 0
+            return 0
+        end
+        function Shutdown()
+            assert(sawPlayback)
+            return 0
+        end
+        "#
+    );
+    trace("animation queries", &script, 42, 0, true).unwrap();
 }
 
 #[test]

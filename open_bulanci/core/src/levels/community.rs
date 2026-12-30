@@ -346,20 +346,22 @@ pub fn translate(bytes: &[u8]) -> Result<String> {
     let exports = reader.int()? as usize;
     reader.globals = reader.int()? as usize;
     ensure!(
-        (1..=EXPORTS.len()).contains(&exports) && (3..=256).contains(&reader.globals),
+        exports > 0 && (3..=256).contains(&reader.globals),
         "invalid level script header"
     );
     ensure!(
-        length <= MAX_BYTES && bytes.len() == 12 + length + 4 * exports,
+        length <= MAX_BYTES && exports <= MAX_BYTES / 4 && bytes.len() == 12 + length + 4 * exports,
         "invalid level script size"
     );
     reader.pos = 12 + length;
-    let mut entries = Vec::with_capacity(exports);
-    for _ in 0..exports {
+    let mut entries = [None; EXPORTS.len()];
+    for index in 0..exports {
         let entry = reader.int()? as usize;
         ensure!(entry < length, "export address outside script");
         reader.functions.insert(entry);
-        entries.push(entry);
+        if let Some(callback) = entries.get_mut(index) {
+            *callback = Some(entry);
+        }
     }
     reader.bytes = &bytes[12..12 + length];
     let mut locals = BTreeMap::new();
@@ -506,8 +508,8 @@ end
             in_block = false;
         }
     }
-    for (index, name) in EXPORTS.iter().enumerate() {
-        let Some(&entry) = entries.get(index) else {
+    for (name, entry) in EXPORTS.iter().zip(entries) {
+        let Some(entry) = entry else {
             writeln!(output, "{name} = discard")?;
             continue;
         };

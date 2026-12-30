@@ -9,6 +9,34 @@ fn scripted_runtime(script: &str, role: LevelRole) -> Result<(LevelRuntime, Leve
 }
 
 #[test]
+fn raster_operands_resolve_before_replacing_the_view_or_loading_image() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local image = engine.create_image(0, 0, 0x10013)
+            engine.set_image_mask(image, 0x10013)
+            engine.load_preface(65847)
+            local frames = engine.new_collection()
+            engine.collection_insert(frames, 0, engine.get_resource(0x100c4))
+            assert(not pcall(engine.fire_shot_ex, 200, 200, 0, 0, 1, frames))
+            engine.free_object(frames)
+            for _, resource in ipairs({0x100c4, 100010}) do
+                assert(not pcall(engine.load_preface, resource))
+                assert(not pcall(engine.set_image_mask, image, resource))
+                assert(engine.set_image_mask(0, resource) == 0)
+            end
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    assert_eq!(state.preface, 65847);
+    assert_eq!(state.views[0].mask, Some(0x10013));
+    assert!(state.effects.is_empty());
+    assert!(sim.state.bullets.is_empty());
+    state.validate()
+}
+
+#[test]
 fn snapshots_distinguish_source_opacity_from_a_script_override() -> Result<()> {
     let script = r#"
         function Initialize()

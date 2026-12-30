@@ -1,5 +1,5 @@
 local engine = {}
-local globals, slots, inserted, timers, incoming, outgoing, packets, trace
+local globals, slots, inserted, animations, timers, incoming, outgoing, packets, trace
 local seed, network, nextId, nextTimer, active, attempts, zones, blocked
 
 local function record(name, ...)
@@ -80,7 +80,11 @@ function engine.remove_view(view, release)
         inserted[view] = nil
         unbind(view)
     end
-    return if release ~= 0 then 0 else view
+    if release ~= 0 then
+        animations[view] = nil
+        return 0
+    end
+    return view
 end
 
 function engine.register_timer(index, delay, flags)
@@ -134,8 +138,26 @@ function engine.strm_read(stream, bytes)
     return if value >= 2147483648 then value - 4294967296 else value
 end
 
+function engine.create_anim(...)
+    record("create_anim", ...)
+    local view = handle()
+    animations[view] = true
+    return view
+end
+
 function engine.is_animation_playing(view)
-    return active and 1 or 0
+    return animations[view] and active and 1 or 0
+end
+
+function engine.seek_anim(view, frame)
+    record("seek_anim", view, frame)
+    return animations[view] and view or 0
+end
+
+function engine.free_object(value)
+    record("free_object", value)
+    animations[value] = nil
+    return 0
 end
 
 function engine.define_trace_area(zone, ...)
@@ -159,13 +181,13 @@ local function bind(names, result)
     end
 end
 
-bind("create_anim create_image create_obstacle strm_create_mem new_collection get_resource create_mine", handle)
+bind("create_image create_obstacle strm_create_mem new_collection get_resource create_mine", handle)
 bind("load_preface set_music insert_bulanci insert_vampires insert_opponent " ..
-     "define_simple_trace_area strm_destroy free_object play_slot_sound fire_shot fire_shot_ex",
+     "define_simple_trace_area strm_destroy play_slot_sound fire_shot fire_shot_ex",
      function() return 0 end)
 bind("set_insert_mode set_order_axis set_obstacle_bounds enable_fire_through " ..
      "hide_view show_view set_position set_anim pause_anim play_anim set_anim_stop_frame " ..
-     "seek_anim set_timer_delay suspend_timer resume_timer set_comm_strm collection_insert",
+     "set_timer_delay suspend_timer resume_timer set_comm_strm collection_insert",
      function(value) return value end)
 
 local function invoke(name, callback, ...)
@@ -174,7 +196,7 @@ local function invoke(name, callback, ...)
 end
 
 local function start(initialSeed, role)
-    globals, slots, inserted, timers, incoming, outgoing = {}, {}, {}, {}, {}, {}
+    globals, slots, inserted, animations, timers, incoming, outgoing = {}, {}, {}, {}, {}, {}, {}
     zones, blocked = {}, false
     seed, network, nextId, nextTimer, active, attempts = initialSeed, role, 0, 0, false, 0
     invoke("Describe", Describe, 1)
