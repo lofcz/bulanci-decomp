@@ -47,7 +47,11 @@ struct Client {
 impl Client {
     fn new(skip_intro: bool) -> Result<Self> {
         const REFERENCE_NOON_MS: u32 = 12 * 60 * 60 * 1000;
-        let mut args = vec!["--seed".into(), REFERENCE_NOON_MS.to_string()];
+        Self::with_seed(skip_intro, REFERENCE_NOON_MS)
+    }
+
+    fn with_seed(skip_intro: bool, seed: u32) -> Result<Self> {
+        let mut args = vec!["--seed".into(), seed.to_string()];
         if skip_intro {
             args.push("--skip-intro".into());
         }

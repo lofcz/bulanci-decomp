@@ -460,6 +460,7 @@ impl ClientApp {
                     .find(|surface| surface.name() == crate::scene_runtime::MENU_SCENE_NAME)
                     .and_then(Surface::as_scene)
                 {
+                    menu.host().set_state("in_lobby", self.menus.showing_lobby());
                     menu.host().tick_background(now_ms).map_err(|error| {
                         anyhow::anyhow!("updating the menu behind a dialog: {error}")
                     })?;
@@ -495,8 +496,13 @@ impl ClientApp {
             _ => {}
         }
         if !blocked {
+            let previous = if self.menus.showing_scores() {
+                now_ms
+            } else {
+                self.last_frame_ms
+            };
             self.menus
-                .update_portraits(self.game.retail.as_ref(), self.last_frame_ms, now_ms);
+                .update_portraits(self.game.retail.as_ref(), previous, now_ms);
         }
         Ok(())
     }
@@ -555,6 +561,7 @@ impl ClientApp {
                 .as_scene()
                 .filter(|_| s.name() == crate::scene_runtime::MENU_SCENE_NAME);
             if let Some(menu) = menu {
+                menu.host().set_state("in_lobby", self.menus.showing_lobby());
                 menu.host()
                     .set_state("reading_history", self.menus.showing_history());
                 menu.host().set_state("closing", self.exit_at_ms.is_some());

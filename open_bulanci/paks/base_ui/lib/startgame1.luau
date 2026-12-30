@@ -46,8 +46,8 @@ function M.attach(opts)
   opts = opts or {}
 
   local sm = 0
-  local tp = 3
-  local lp = 3
+  local tp = b.local_players() or 3
+  local lp = tp
   local ct = 0
   local active = 1
   local focused_group = 0

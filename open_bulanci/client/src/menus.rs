@@ -177,6 +177,10 @@ impl Menus {
         self.page() == Some(Page::Scores)
     }
 
+    pub(crate) fn showing_lobby(&self) -> bool {
+        self.lobby().is_some()
+    }
+
     pub fn open(&mut self, route: &str) -> bool {
         let page = match route {
             "settings" => Page::Settings,
@@ -223,6 +227,9 @@ impl Menus {
     }
 
     pub fn close(&mut self) {
+        if self.showing_scores() {
+            self.portraits.finish_scores();
+        }
         self.portraits.clear();
         if let Some(saved) = self.saved.take() {
             self.settings = saved;
@@ -425,6 +432,7 @@ impl Menus {
 
     fn pop(&mut self) {
         if self.pages.pop() == Some(Page::Scores) {
+            self.portraits.finish_scores();
             self.rematch = None;
         }
         if self.pages.is_empty() {
@@ -1017,6 +1025,7 @@ impl Menus {
                     Page::Lobby(_) => Target::Start,
                     Page::Pause => Target::Resume,
                     Page::Waiting => return None,
+                    Page::Scores if !enter => return None,
                     Page::Replay if self.replay => Target::Replay,
                     Page::Settings | Page::Keys(_) | Page::Rules => Target::Save,
                     _ => Target::Back,

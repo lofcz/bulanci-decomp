@@ -19,6 +19,10 @@ function M.open(route)
   b.scene.push(route)
 end
 
+function M.showing_lobby()
+  return b.state.active("in_lobby") or M.overlay and string.sub(M.overlay, 1, 6) == "setup/"
+end
+
 function M.close_sub()
   if M.current_sub then b.state.set(M.current_sub, false) end
   M.current_sub = nil
@@ -80,9 +84,9 @@ local exit = b.node("exit")
 cursor.mount{ parent = cursor_layer }
 b.subscribe("draw", function()
   local history = b.state.active("reading_history") or M.overlay == "history"
-  local panel = history or M.overlay and string.sub(M.overlay, 1, 6) == "setup/"
+  local panel = history or M.showing_lobby()
   b.set_visible(setup, not panel)
   b.set_visible(exit, not panel)
-  b.set_visible(cursor_layer, not history and M.overlay == nil)
+  b.set_visible(cursor_layer, not panel and M.overlay == nil)
   M.overlay = nil
 end)

@@ -12,6 +12,7 @@ use crate::menus::{self, MatchSetup, MenuAction, Network, ScoreRow};
 use crate::network::{self, LanBrowser, NetworkClient, NetworkEvent, BROKER_PORT, DEFAULT_PORT};
 use crate::options::Options;
 use crate::state::{AppPhase, SLOT_AUDIO_FADE};
+use crate::surface::{Surface, SurfaceLayer};
 use anyhow::{bail, Context, Result};
 use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
 use bulanci_core::replay::Replay;
@@ -261,8 +262,7 @@ impl ClientApp {
                     .map(|setup| setup.players.len());
                 self.leave_match()?;
                 if let Some(count) = local_players {
-                    self.menus
-                        .open(&format!("setup/create/{count}/{count}/lan"));
+                    self.restore_local_lobby(count)?;
                 }
             }
             MenuAction::NetworkPause(paused) => {
@@ -496,6 +496,21 @@ impl ClientApp {
         self.menus.set_network_chat(None);
         self.finish_recording()
     }
+    fn restore_local_lobby(&mut self, count: usize) -> Result<()> {
+        let menu = crate::scene_runtime::load_lobby_menu(self, count)
+            .context("could not restore the main menu")?;
+        self.surfaces.set_base(Surface::scene(menu, SurfaceLayer::Base));
+        self.menus
+            .open_at(&format!("setup/create/{count}/{count}/lan"), self.mouse_logical);
+        self.update_surfaces(&Input::default(), self.last_frame_ms);
+        self.menus.update_portraits(
+            self.game.retail.as_ref(),
+            self.last_frame_ms,
+            self.clock.elapsed_ms,
+        );
+        Ok(())
+    }
+
     pub fn leave_match(&mut self) -> Result<()> {
         self.finish()?;
         self.game.ending = None;

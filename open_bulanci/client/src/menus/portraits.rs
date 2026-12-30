@@ -64,15 +64,19 @@ impl Portrait {
         random.range(0, i64::from(TRACKS_PER_PLACE - 1)) as u32
     }
 
+    fn finish_track(&mut self, random: &SceneRandom, started: Option<u64>) {
+        self.sequence = self.first + Self::choose_track(random);
+        self.started = started;
+        self.frame = 0;
+    }
+
     fn advance(&mut self, random: &SceneRandom, assets: &RetailAssets, previous: u64, now: u64) {
         let elapsed = now.saturating_sub(*self.started.get_or_insert(previous));
         if assets
             .last_frame_ms(self.sequence)
             .is_some_and(|end| elapsed >= end)
         {
-            self.sequence = self.first + Self::choose_track(random);
-            self.started = Some(now);
-            self.frame = 0;
+            self.finish_track(random, Some(now));
         } else {
             self.frame = assets.frame_once(self.sequence, elapsed as u32);
         }
@@ -88,6 +92,12 @@ pub(super) struct Portraits {
 impl Portraits {
     pub(super) fn clear(&mut self) {
         self.players.clear();
+    }
+
+    pub(super) fn finish_scores(&mut self) {
+        for portrait in self.players.iter_mut().rev() {
+            portrait.finish_track(&self.random, None);
+        }
     }
 
     pub(super) fn lobby(&mut self, count: usize) {

@@ -111,6 +111,7 @@ pub type CursorDot = Rc<dyn Fn(u64, (f32, f32)) -> Option<(usize, usize, i32, i3
 /// default (0 / nil).
 #[derive(Default)]
 pub struct HostServices {
+    pub local_players: Option<usize>,
     pub random: SceneRandom,
     pub cursor_dot: Option<CursorDot>,
     /// Measure a string's pixel width in the bitmap font picked by `size`,
@@ -1113,6 +1114,8 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
     })?)?;
     let s = shared!();
     b.set("now", lua.create_function(move |_, ()| Ok(s.borrow().now_ms as i64))?)?;
+    let s = shared!();
+    b.set("local_players", lua.create_function(move |_, ()| Ok(s.borrow().services.local_players))?)?;
     let s = shared!();
     b.set("dt", lua.create_function(move |_, ()| Ok(s.borrow().dt_ms as i64))?)?;
     let s = shared!();

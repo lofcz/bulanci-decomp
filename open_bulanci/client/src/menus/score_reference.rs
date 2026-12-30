@@ -272,3 +272,116 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     assert_ne!(score, returned);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator() -> Result<()> {
+    let mut client = Client::with_seed(true, SEED)?;
+    client.app.menus.settings.level = 65856;
+    client.app.menus.settings.mode = super::Mode::Time;
+    client.app.menus.settings.limits[super::Mode::Time as usize] = 10;
+    client.input.mouse = (304.0, 529.0);
+    client.app.menus.open("setup/create/2/2/lan");
+    client.frame(20)?;
+    client.key(KeyCode::Enter)?;
+    assert_eq!(client.app.phase, AppPhase::Playing);
+    for _ in 0..1200 {
+        if client.app.menus.showing_scores() {
+            break;
+        }
+        client.frame(20)?;
+    }
+    assert!(client.app.menus.showing_scores());
+    client.capture("tie-start")?;
+    let mut elapsed = 0;
+    for (time, crc) in [
+        (20, 0x1ce026f1),
+        (80, 0x612cfd3e),
+        (100, 0xa28d1d2f),
+        (440, 0xbe6cff93),
+        (1220, 0xc3143e2c),
+        (1360, 0x80496e5f),
+        (1920, 0xac771813),
+        (2480, 0x6da2ae10),
+        (3080, 0xbb9b2e09),
+    ] {
+        while elapsed < time {
+            elapsed += 20;
+            match elapsed {
+                240 => client.input.key(KeyCode::Space, true),
+                260 => client.input.key(KeyCode::Space, false),
+                _ => {}
+            }
+            client.frame(20)?;
+        }
+        assert!(client.app.menus.showing_scores());
+        let image = client.capture(&format!("tie-{time}"))?;
+        assert_eq!(
+            rgb565_crc(&image, SCORE_BUTTONS_TOP),
+            crc,
+            "tie at {time}ms"
+        );
+    }
+    elapsed = 0;
+    client.input.key(KeyCode::Enter, true);
+    for (time, crc) in [
+        (20, 0x5ef2f189),
+        (80, 0x5ca03085),
+        (100, 0x69a56f97),
+        (180, 0x80ae8f18),
+    ] {
+        while elapsed < time {
+            client.frame(20)?;
+            client.input.key(KeyCode::Enter, false);
+            elapsed += 20;
+        }
+        assert_eq!(client.app.phase, AppPhase::Menu);
+        assert_eq!(client.app.menus.lobby().unwrap().local, 2);
+        let image = client.capture(&format!("tie-lobby-{time}"))?;
+        assert_eq!(rgb565_crc(&image, 516), crc, "return at {time}ms");
+        let buttons = image::imageops::crop_imm(&image, 270, 516, 180, 25).to_image();
+        assert_eq!(rgb565_crc(&buttons, 25), 0xe18b37df);
+    }
+
+    let sample_round = |client: &mut Client, name: &str| -> Result<Vec<_>> {
+        let mut frames = Vec::new();
+        for quarter in 0..=60 {
+            if quarter != 0 {
+                client.frame(250)?;
+            }
+            if [0, 20, 32, 48, 59, 60].contains(&quarter) {
+                let confirmed = client.app.game.session.as_ref().unwrap().confirmed();
+                frames.push((confirmed, client.capture(&format!("{name}-{quarter}"))?));
+            }
+        }
+        assert!(client.app.game.session.as_ref().unwrap().complete());
+        Ok(frames)
+    };
+    client.input.key(KeyCode::Enter, true);
+    client.frame(20)?;
+    client.input.key(KeyCode::Enter, false);
+    assert_eq!(client.app.game.session.as_ref().unwrap().locals(), [0, 1]);
+    let live = sample_round(&mut client, "rematch")?;
+    client.advance_until(|app| app.menus.showing_scores())?;
+    client.click(489, 554)?;
+    let game = client.app.game.session.as_ref().unwrap();
+    assert!(game.playback_active() && game.locals().is_empty());
+    let playback = sample_round(&mut client, "spectator")?;
+    const STATUS_BOTTOM: usize = 32;
+    for ((confirmed, live), (played, replay)) in live.iter().zip(&playback) {
+        assert_eq!(confirmed, played);
+        let offset = STATUS_BOTTOM * live.width() as usize * 4;
+        assert!(live.as_raw()[..offset] != replay.as_raw()[..offset]);
+        assert!(
+            live.as_raw()[offset..] == replay.as_raw()[offset..],
+            "replay tick {}",
+            played.0
+        );
+    }
+    client.key(KeyCode::Space)?;
+    assert!(!client.app.game.session.as_ref().unwrap().complete());
+    let restarted = client.capture("spectator-restarted")?;
+    assert!(restarted == playback[0].1);
+    client.leave()?;
+    Ok(())
+}

@@ -33,14 +33,19 @@ pub const HOT_RELOAD_PATHS: &[&str] = &[
 ];
 
 pub fn load_scene(app: &ClientApp, name: &str) -> Option<SceneManager> {
-    let services = build_services(app);
-    let assets = app.assets.clone();
-    let read = move |p: &str| assets.vfs().read(p);
-    SceneManager::load(name, &read, SCENE_LIBS, services)
+    let read = |p: &str| app.assets.vfs().read(p);
+    SceneManager::load(name, &read, SCENE_LIBS, build_services(app))
 }
 
 pub fn load_menu(app: &ClientApp) -> Option<SceneManager> {
     load_scene(app, MENU_SCENE_NAME)
+}
+
+pub(crate) fn load_lobby_menu(app: &ClientApp, players: usize) -> Option<SceneManager> {
+    let mut services = build_services(app);
+    services.local_players = Some(players);
+    let read = |p: &str| app.assets.vfs().read(p);
+    SceneManager::load(MENU_SCENE_NAME, &read, SCENE_LIBS, services)
 }
 
 pub(crate) fn build_services(app: &ClientApp) -> HostServices {
@@ -115,6 +120,7 @@ pub(crate) fn build_services(app: &ClientApp) -> HostServices {
 
     let cursor = app.cursor.clone();
     HostServices {
+        local_players: None,
         random: cursor.random.clone(),
         cursor_dot: Some(std::rc::Rc::new(move |now, mouse| cursor.dot(now, mouse))),
         measure: Some(std::rc::Rc::new(measure)),

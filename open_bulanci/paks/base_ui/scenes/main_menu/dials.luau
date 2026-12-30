@@ -26,7 +26,8 @@ end
 local previous
 
 local function animate(dial, selected, now)
-  local glow = selected or (not menu.overlay and not b.state.active("closing") and b.hovered(dial.region))
+  local glow = selected or (not menu.overlay and not menu.showing_lobby()
+    and not b.state.active("closing") and b.hovered(dial.region))
   local start = previous or now
   if dial.started and now - dial.started >= LAST_FRAME * FRAME_MS then
     dial.frame = LAST_FRAME
@@ -44,9 +45,9 @@ local function animate(dial, selected, now)
   end
 end
 
-b.subscribe("update", function()
+local function update_dials()
   local history = b.state.active("reading_history") or menu.overlay == "history"
-  local setup = menu.overlay and string.sub(menu.overlay, 1, 6) == "setup/"
+  local setup = menu.showing_lobby()
   local tab = history and "history" or menu.current_sub
   local now = b.now()
   for index = 0, 2 do
@@ -60,6 +61,11 @@ b.subscribe("update", function()
     b.set_tint(dial.label, tint)
   end
   previous = now
+end
+
+b.subscribe("update", update_dials)
+b.subscribe("preupdate", function()
+  if b.state.active("in_lobby") then update_dials() end
 end)
 
 b.on_key("s", function() menu.click(0) end)
