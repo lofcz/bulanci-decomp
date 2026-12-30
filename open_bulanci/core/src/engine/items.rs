@@ -136,6 +136,20 @@ impl EngineSimulation {
             .push(GameEvent::Bonus { player: id, kind });
     }
 
+    fn spawn_random_weapon(&mut self) {
+        if self.rand_range(0, 100) >= 80 {
+            return;
+        }
+        let weapon = match self.rand_range(0, 124) / 25 {
+            0 if self.pickup_slot(Weapon::Shotgun).is_some() => Weapon::Shotgun,
+            1 => Weapon::Mine,
+            0 | 2 => Weapon::MachineGun,
+            3 => Weapon::RocketLauncher,
+            _ => return,
+        };
+        self.spawn_pickup(weapon);
+    }
+
     pub(super) fn update_items(&mut self) {
         let now = self.elapsed_ms();
         for p in &mut self.state.players {
@@ -166,6 +180,10 @@ impl EngineSimulation {
             return;
         }
         let rules = self.state.round.rules;
+        if rules.weapon_mode == WeaponMode::AllWeapons && now >= self.state.round.next_pickup_ms {
+            self.state.round.next_pickup_ms += if rules.training { 10000 } else { 5000 };
+            self.spawn_random_weapon();
+        }
         if rules.training && now >= self.state.round.next_bonus_ms && self.state.bonuses.is_empty()
         {
             let kind = [
@@ -179,22 +197,6 @@ impl EngineSimulation {
                 self.place_bonus(kind, pos);
             }
             self.state.round.next_bonus_ms = now + 25000;
-        }
-        if rules.weapon_mode == WeaponMode::AllWeapons && now >= self.state.round.next_pickup_ms {
-            self.state.round.next_pickup_ms += if rules.training { 10000 } else { 5000 };
-            if self.rand_range(0, 100) < 80 {
-                let mut weapon = match self.rand_range(0, 124) / 25 {
-                    0 => Weapon::Shotgun,
-                    1 => Weapon::Mine,
-                    2 => Weapon::MachineGun,
-                    3 => Weapon::RocketLauncher,
-                    _ => return,
-                };
-                if weapon == Weapon::Shotgun && self.state.pickups.iter().any(|p| p.slot == 100) {
-                    weapon = Weapon::MachineGun;
-                }
-                self.spawn_pickup(weapon);
-            }
         }
     }
 

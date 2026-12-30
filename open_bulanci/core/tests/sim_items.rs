@@ -87,6 +87,37 @@ fn movement_acquires_a_new_weapon_before_the_same_poll_fire_command() {
 }
 
 #[test]
+fn training_resolves_the_minute_weapon_roll_before_the_bonus_roll() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 400);
+    sim.start_round(RoundRules::training(), 7240);
+    for bot in 125..=127 {
+        sim.remove_player(bot);
+    }
+    for _ in 0..3599 {
+        sim.tick(&[]);
+    }
+    assert_eq!(sim.state.round.next_pickup_ms, 60000);
+    assert_eq!(sim.state.round.next_bonus_ms, 60000);
+    assert!(sim.state.bonuses.is_empty());
+    sim.state.pickups.clear();
+    let mut rejected = sim.clone();
+    sim.set_seed(6592);
+    sim.tick(&[]);
+    assert_eq!(sim.state.pickups.len(), 1);
+    assert_eq!(sim.state.bonuses.len(), 1);
+    assert_eq!(sim.state.pickups[0].weapon, Weapon::MachineGun);
+    assert_eq!(sim.state.pickups[0].pos, Position::new(701, 205));
+    assert_eq!(sim.state.bonuses[0].kind, BonusKind::Invulnerability);
+    assert_eq!(sim.state.bonuses[0].pos, Position::new(306, 147));
+    rejected.set_seed(2);
+    rejected.tick(&[]);
+    assert!(rejected.state.pickups.is_empty());
+    assert_eq!(rejected.state.bonuses.len(), 1);
+    assert_eq!(rejected.state.bonuses[0].kind, BonusKind::UnlimitedAmmo);
+}
+
+#[test]
 fn periodic_weapon_spawn_uses_the_previous_deadline_after_a_late_poll() {
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 150, 100);
