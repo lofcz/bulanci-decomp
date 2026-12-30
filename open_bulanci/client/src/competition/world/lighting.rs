@@ -14,6 +14,7 @@ const ROWS: usize = 8;
 const LIGHTS_PER_TILE: usize = 8;
 const TILE_COUNT: usize = COLUMNS * ROWS;
 const SUN_SLOPE: f32 = 432.;
+const BANK: f32 = 245.;
 const OCTANT: usize = 48;
 pub(super) const ATLAS_SIDE: usize = 8 * OCTANT;
 
@@ -58,7 +59,12 @@ fn rgb(color: [u8; 3], intensity: f32) -> Vector {
 impl Uniforms {
     pub fn new(map: &Map) -> Self {
         let mut frame = Self::zeroed();
-        frame.bounds = [1. / map.width as f32, 1. / map.height as f32, 0., 0.];
+        frame.bounds = [
+            1. / map.width as f32,
+            1. / map.height as f32,
+            map.width as f32,
+            map.height as f32,
+        ];
         let direction = match map.theme {
             Theme::Mill => {
                 frame.ambient = [0.37, 0.40, 0.53, 1.];
@@ -83,13 +89,13 @@ impl Uniforms {
             }
         };
         frame.sun = extend(unit(direction), 0.);
-        let w = map.width as f32 + direction[0].abs() * SUN_SLOPE;
-        let h = map.height as f32 + direction[1].abs() * SUN_SLOPE;
+        let w = map.width as f32 + direction[0].abs() * SUN_SLOPE + 2. * BANK;
+        let h = map.height as f32 + direction[1].abs() * SUN_SLOPE + 2. * BANK;
         frame.shadow_uv = [
             1. / w,
             1. / h,
-            direction[0].max(0.) * SUN_SLOPE / w,
-            direction[1].max(0.) * SUN_SLOPE / h,
+            (BANK + direction[0].max(0.) * SUN_SLOPE) / w,
+            (BANK + direction[1].max(0.) * SUN_SLOPE) / h,
         ];
         frame
     }

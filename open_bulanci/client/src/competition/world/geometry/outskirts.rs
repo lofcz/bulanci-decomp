@@ -1,0 +1,316 @@
+use super::{models, Builder, Paint, Vec3, CELL};
+use bulanci_core::arena::{
+    map::{Map, Material, Theme},
+    Point,
+};
+use std::f32::consts::TAU;
+
+const CANAL: u32 = 12;
+const WOODLAND: u32 = 13;
+const HORIZON: f32 = 16384.;
+struct Bank {
+    start: [f32; 2],
+    axis: [f32; 2],
+    length: f32,
+}
+
+impl Bank {
+    fn at(&self, u: f32, v: f32, z: f32) -> Vec3 {
+        let [x, y] = self.axis;
+        [
+            self.start[0] + x * u - y * v,
+            self.start[1] + y * u + x * v,
+            z,
+        ]
+    }
+
+    fn block(&self, mesh: &mut Builder, lo: Vec3, hi: Vec3, paint: Paint) {
+        let a = self.at(lo[0], lo[1], lo[2]);
+        let b = self.at(hi[0], hi[1], hi[2]);
+        let min = std::array::from_fn(|i| a[i].min(b[i]));
+        let max = std::array::from_fn(|i| a[i].max(b[i]));
+        mesh.block(min, max, paint, 1.8);
+    }
+
+    fn sector(&self, u: f32, v: f32) -> (i32, i32) {
+        let [x, y, _] = self.at(u, v, 0.);
+        ((x as i32).div_euclid(CELL), (y as i32).div_euclid(CELL))
+    }
+}
+
+struct Variation(u32);
+
+impl Variation {
+    fn range(&mut self, min: f32, max: f32) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        min + (max - min) * ((self.0 >> 8) as f32 / 16_777_216.)
+    }
+}
+
+impl Builder {
+    pub(super) fn outskirts(&mut self, map: &Map) {
+        let w = map.width as f32;
+        let h = map.height as f32;
+        let mut rng = Variation(1 + u32::from(map.id));
+        let borders = [
+            Bank {
+                start: [w, 0.],
+                axis: [-1., 0.],
+                length: w,
+            },
+            Bank {
+                start: [w, h],
+                axis: [0., -1.],
+                length: h,
+            },
+            Bank {
+                start: [0., h],
+                axis: [1., 0.],
+                length: w,
+            },
+            Bank {
+                start: [0., 0.],
+                axis: [0., 1.],
+                length: h,
+            },
+        ];
+        for edge in borders {
+            let surface = match map.theme {
+                Theme::Mill => Paint {
+                    surface: CANAL,
+                    color: [55, 81, 123],
+                    period: 1.,
+                },
+                Theme::Grove => Paint {
+                    surface: WOODLAND,
+                    color: [53, 116, 46],
+                    period: 1.,
+                },
+                Theme::Fair => Paint {
+                    surface: CANAL,
+                    color: [55, 142, 147],
+                    period: 1.,
+                },
+            };
+            self.add(edge.sector(0., HORIZON), |mesh| {
+                mesh.face(
+                    [
+                        edge.at(0., 0., -16.),
+                        edge.at(edge.length, 0., -16.),
+                        edge.at(edge.length + HORIZON, HORIZON, -16.),
+                        edge.at(-HORIZON, HORIZON, -16.),
+                    ],
+                    surface,
+                    1.,
+                );
+            });
+            self.border(&edge, map.theme);
+            if map.theme == Theme::Grove {
+                self.forest(&edge, &mut rng);
+            } else {
+                self.district(&edge, map.theme, &mut rng);
+            }
+        }
+        if map.theme == Theme::Grove {
+            self.meadow(map, &mut rng);
+        }
+    }
+
+    fn border(&mut self, edge: &Bank, theme: Theme) {
+        let (body, cap) = match theme {
+            Theme::Mill => (Material::Brick, Material::Steel),
+            Theme::Grove => (Material::Timber, Material::Timber),
+            Theme::Fair => (Material::Stone, Material::Tile),
+        };
+        let count = (edge.length / 116.).round();
+        let stride = edge.length / count;
+        for i in 0..count as usize {
+            let at = i as f32 * stride;
+            self.add(edge.sector(at, 0.), |m| {
+                edge.block(m, [at, 0., -37.], [at + stride, 14., 8.], Paint::tile(body));
+                edge.block(m, [at, 0., 8.], [at + stride, 15., 11.], Paint::tile(cap));
+                edge.block(
+                    m,
+                    [at - 8., 0., -37.],
+                    [at + 8., 17., 18.],
+                    Paint::tile(body),
+                );
+                edge.block(m, [at - 9., 0., 18.], [at + 9., 18., 22.], Paint::tile(cap));
+            });
+        }
+    }
+
+    fn forest(&mut self, edge: &Bank, rng: &mut Variation) {
+        let mut u = -42.;
+        while u < edge.length + 72. {
+            let distance = rng.range(84., 417.);
+            let size = rng.range(0.65, 1.08) * (distance * 0.49 + 26.);
+            let position = edge.at(u, distance, -16.);
+            let tree = if rng.range(0., 1.) > 0.86 {
+                &models::MUSHROOM
+            } else {
+                &models::PINE
+            };
+            self.add(edge.sector(u, distance), |m| {
+                tree.place(m, position, [size; 3], rng.range(0., TAU), [255; 3]);
+            });
+            u += rng.range(56., 122.);
+        }
+    }
+
+    fn meadow(&mut self, map: &Map, rng: &mut Variation) {
+        const BED: i32 = 198;
+        for x in (0..map.width).step_by(BED as usize) {
+            for y in (0..map.height).step_by(BED as usize) {
+                let x = x + rng.range(14., BED as f32 - 14.) as i32;
+                let y = y + rng.range(14., BED as f32 - 14.) as i32;
+                if !map.fits(Point::new(x, y, 0)) {
+                    continue;
+                }
+                let size = rng.range(9., 19.);
+                self.add((x / CELL, y / CELL), |m| {
+                    models::FLOWERS.place(
+                        m,
+                        [x as f32, y as f32, 0.],
+                        [size; 3],
+                        rng.range(0., TAU),
+                        [255; 3],
+                    );
+                });
+            }
+        }
+    }
+
+    fn district(&mut self, edge: &Bank, theme: Theme, rng: &mut Variation) {
+        let building = if theme == Theme::Mill {
+            Material::Brick
+        } else {
+            Material::Stone
+        };
+        let mut u = -92.;
+        while u < edge.length + 52. {
+            let width = rng.range(118., 199.);
+            let near = rng.range(115., 163.);
+            let height = rng.range(44., 92.);
+            let far = near + rng.range(132., 235.);
+            let end = u + width;
+            self.add(edge.sector(u, near), |m| {
+                edge.block(
+                    m,
+                    [u - 14., near - 38., -46.],
+                    [end + 10., far + 10., -3.],
+                    Paint::tile(Material::Stone),
+                );
+                edge.block(m, [u, near, -5.], [end, far, height], Paint::tile(building));
+                let pane = Paint::solid(if theme == Theme::Mill {
+                    [245, 171, 94]
+                } else {
+                    [64, 113, 145]
+                });
+                for k in 0..4 {
+                    let x = u + (k as f32 + 0.5) * width / 4.;
+                    edge.block(
+                        m,
+                        [x - 9., near - 2., height - 34.],
+                        [x + 9., near + 1., height - 12.],
+                        pane,
+                    );
+                }
+                edge.roof(
+                    m,
+                    theme,
+                    [u - 5., near - 7., height],
+                    [end + 5., far + 6., height + 35.],
+                    rng,
+                );
+            });
+            u = end + rng.range(14., 48.);
+        }
+    }
+}
+
+impl Bank {
+    fn roof(&self, mesh: &mut Builder, theme: Theme, lo: Vec3, hi: Vec3, rng: &mut Variation) {
+        let [left, back, z] = lo;
+        let [right, front, tip] = hi;
+        let u = (left + right) * 0.5;
+        let v = (back + front) * 0.5;
+        let mut tile = Paint::tile(Material::Tile);
+        tile.color = match theme {
+            Theme::Mill => [113, 103, 116],
+            _ if rng.range(0., 1.) > 0.45 => [113, 188, 190],
+            _ => [236, 113, 80],
+        };
+        let ridge = (front - back) * 0.21;
+        let a = self.at(left, back, z);
+        let b = self.at(right, back, z);
+        let c = self.at(right, front, z);
+        let d = self.at(left, front, z);
+        let e = self.at(u, v - ridge, tip);
+        let f = self.at(u, v + ridge, tip);
+        mesh.face([a, b, e, e], tile, 0.84);
+        mesh.face([b, c, f, e], tile, 0.84);
+        mesh.face([c, d, f, f], tile, 0.84);
+        mesh.face([d, a, e, f], tile, 0.84);
+        if theme == Theme::Mill {
+            self.block(
+                mesh,
+                [u - 13., v - 13., z],
+                [u + 13., v + 13., tip + 38.],
+                Paint::tile(Material::Brick),
+            );
+            self.block(
+                mesh,
+                [u - 17., v - 17., tip + 34.],
+                [u + 17., v + 17., tip + 41.],
+                Paint::tile(Material::Steel),
+            );
+        } else {
+            models::BANNER.place(
+                mesh,
+                self.at(u, v, tip),
+                [56.; 3],
+                rng.range(-0.3, 1.),
+                tile.color,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bulanci_core::arena::map::MAP_COUNT;
+
+    #[test]
+    fn waterfront_roofs_and_banners_never_intrude_on_the_play_area() {
+        for id in 0..MAP_COUNT {
+            let map = Map::get(id);
+            if map.theme == Theme::Grove {
+                continue;
+            }
+            let mut scenery = Builder::default();
+            scenery.outskirts(map);
+            let mut sides = [false; 4];
+            for v in scenery.vertices {
+                let [x, y, z] = v.pos;
+                if z < 32. {
+                    continue;
+                }
+                let exterior = [x < 0., x > map.width as f32, y < 0., y > map.height as f32];
+                assert!(
+                    exterior.into_iter().any(|side| side),
+                    "{} {:?}",
+                    map.name,
+                    v.pos
+                );
+                for (active, on_side) in sides.iter_mut().zip(exterior) {
+                    *active |= on_side;
+                }
+            }
+            assert!(sides.into_iter().all(|side| side));
+        }
+    }
+}

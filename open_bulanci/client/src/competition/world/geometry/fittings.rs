@@ -70,6 +70,7 @@ impl Builder {
     }
 
     pub(super) fn fittings(&mut self, map: &Map, s: &Solid) {
+        self.trim(s);
         match (s.material, map.theme) {
             (Material::Brick, Theme::Mill) if s.max.x - s.min.x >= 160 && s.max.z >= 84 => {
                 let x = (s.min.x + s.max.x) as f32 * 0.5;
@@ -82,6 +83,35 @@ impl Builder {
                 self.walkway(s)
             }
             _ => {}
+        }
+    }
+
+    fn trim(&mut self, s: &Solid) {
+        if s.min.z != 0 || s.ramp != Ramp::Flat || s.max.z < 36 {
+            return;
+        }
+        let panel = match s.material {
+            Material::Brick => &models::BRICK,
+            Material::Stone => &models::STONE,
+            Material::Timber if s.max.z > 64 => &models::TIMBER,
+            _ => return,
+        };
+        let width = (s.max.x - s.min.x) as f32;
+        let depth = (s.max.y - s.min.y) as f32;
+        let length = width.max(depth);
+        let breadth = width.min(depth);
+        let count = (length / 109.).round().max(1.);
+        let segment = length / count;
+        let size = [segment, breadth, s.max.z as f32];
+        for i in 0..count as usize {
+            let t = segment * (i as f32 + 0.5);
+            let (dx, dy, yaw) = if width >= depth {
+                (t, breadth * 0.5, 0.)
+            } else {
+                (breadth * 0.5, t, PI * 0.5)
+            };
+            let origin = [s.min.x as f32 + dx, s.min.y as f32 + dy, 0.];
+            panel.place(self, origin, size, yaw, [255; 3]);
         }
     }
 

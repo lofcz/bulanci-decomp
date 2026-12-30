@@ -61,7 +61,7 @@ fn sun_uv(p: vec3f) -> vec2f {
 
 @vertex
 fn sun_projection(@location(0) pos: vec3f) -> @builtin(position) vec4f {
-    return vec4f(to_clip(sun_uv(pos)), max(0.,pos.z/510.), 1.);
+    return vec4f(to_clip(sun_uv(pos)), max(0.,(pos.z+32.)/510.), 1.);
 }
 
 @fragment
@@ -104,7 +104,7 @@ fn sunshine(p:vec3f) -> f32 {
         textureLoad(sunlight,base+vec2i(0,1),0).r,
         textureLoad(sunlight,base+vec2i(1,1),0).r
     )*510.;
-    let occlusion = smoothstep(vec4f(2.0),vec4f(7.5),heights-p.z);
+    let occlusion = smoothstep(vec4f(2.0),vec4f(7.5),heights-(p.z+32.));
     let fraction = fract(at);
     let row = mix(occlusion.xz,occlusion.yw,fraction.x);
     return 1.-mix(row.x,row.y,fraction.y);
@@ -321,10 +321,38 @@ fn danger(p:vec2f, lit:vec3f) -> vec3f {
     return mix(color,vec3f(1.,0.79,0.38)+scene.zone.w*vec3f(0.,0.09,0.21),core);
 }
 
+fn surroundings(v:Surface, distance:f32)->vec3f {
+    let p=v.pos.xy;
+    let bank=1.-smoothstep(19.,69.,distance);
+    let swirl=noise(p/128.);
+    let shadows=mix(sunshine(v.pos),1.,smoothstep(160.,245.,distance));
+    var color=v.tint.rgb;
+    if v.kind==12u {
+        let axis=p*vec2f(0.019,0.12)+swirl*2.;
+        let ripple=noise(axis)+noise(axis*vec2f(2.4,1.55))*0.47;
+        color*=0.69+0.29*swirl+0.24*ripple;
+        color+=smoothstep(1.046,1.29,ripple)*vec3f(0.25,0.22,0.18);
+        color*=1.-bank*0.39;
+    } else {
+        let canopy=noise(p/26.+swirl);
+        let mip=max(0.,log2(1.55/scene.center.w));
+        let moss=textureSampleLevel(materials,fabric,p/170.+swirl*0.21,5,mip).rgb;
+        color=mix(color,moss,0.62)*(0.44+swirl*0.39+canopy*0.38);
+        color+=vec3f(0.084,0.064,0.028)*smoothstep(0.68,0.95,canopy);
+    }
+    color*=0.56+0.44*shadows;
+    return mix(color,scene.sky.rgb*0.61,0.67*smoothstep(230.,1520.,distance));
+}
+
 @fragment
 fn surface(v:Surface) -> @location(0) vec4f {
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
+    let outside=max(-v.pos.xy,v.pos.xy-scene.bounds.zw);
+    let shore=max(outside.x,outside.y);
+    if v.kind==12u || v.kind==13u {
+        return vec4f(surroundings(v,shore),1.);
+    }
     let sight = v.pos-scene.focus.xyz;
     let focus = v.pixel.xy-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
     let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
@@ -387,6 +415,9 @@ fn surface(v:Surface) -> @location(0) vec4f {
         gloss=0.05;
     }
     let rgb = illuminate(v.pos,n,v.pixel.xy,base,gloss);
+    if shore>0. {
+        return vec4f(mix(rgb,scene.sky.rgb*0.57,smoothstep(18.,595.,shore)*0.82),1.);
+    }
     let uv=clamp(v.pos.xy*scene.bounds.xy,vec2f(0.001),vec2f(0.999));
     let occlusion=textureSampleLevel(contacts,fabric,uv,0.).rgb;
     let ground=occlusion.r*(1.-smoothstep(0.,18.,v.pos.z));

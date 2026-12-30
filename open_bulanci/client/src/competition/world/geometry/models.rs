@@ -25,6 +25,10 @@ models!(
     CRATE => "crate",
     MILL_WHEEL => "mill",
     STALL => "stall",
+    TIMBER => "timber",
+    BRICK => "brick",
+    STONE => "stone",
+    FLOWERS => "flowers",
 );
 
 impl Model {
@@ -129,6 +133,10 @@ mod tests {
             &CRATE,
             &MILL_WHEEL,
             &STALL,
+            &TIMBER,
+            &BRICK,
+            &STONE,
+            &FLOWERS,
         ] {
             let start = mesh.vertices.len();
             model.place(

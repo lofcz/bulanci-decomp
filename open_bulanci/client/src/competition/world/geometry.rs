@@ -7,6 +7,7 @@ use std::ops::Range;
 mod fittings;
 mod lantern;
 mod models;
+mod outskirts;
 
 const CELL: i32 = 256;
 const PAINT: u32 = 10;
@@ -118,6 +119,7 @@ impl Geometry {
                 );
             });
         }
+        mesh.outskirts(map);
         mesh.finish()
     }
 }
@@ -306,7 +308,7 @@ impl Builder {
         let bottom = ring(0., z);
         let rim = ring(0., hi[2] - r);
         let top = ring(r, hi[2]);
-        let side = if z < 0. {
+        let side = if z < 0. && hi[2] == 0. {
             Paint::solid([107, 71, 54])
         } else {
             paint
