@@ -59,6 +59,14 @@ struct NetworkWake {
 impl NetworkWake {
     const MOBILE_LIMIT: Duration = bulanci_core::transport::SESSION_TIMEOUT;
 
+    #[cfg(any(target_os = "android", test))]
+    fn mobile_wait(now: Instant, next: Option<Instant>) -> Option<Duration> {
+        next.map(|deadline| {
+            let wait = deadline.saturating_duration_since(now);
+            Duration::from_millis(wait.as_nanos().div_ceil(1_000_000) as u64)
+        })
+    }
+
     fn schedule(
         &mut self,
         now: Instant,
@@ -75,10 +83,42 @@ impl NetworkWake {
         }
         let due = self.next.is_none_or(|next| now >= next);
         if due {
-            self.next = Some(now + interval);
+            let base = self
+                .next
+                .filter(|&next| mobile && now.duration_since(next) < interval)
+                .unwrap_or(now);
+            self.next = Some(base + interval);
         }
         (due, self.next)
     }
+}
+
+#[test]
+fn android_background_host_blocks_until_due_without_accumulating_rounding_drift() {
+    let start = Instant::now();
+    let interval = Duration::from_secs(1) / bulanci_core::engine::TICK_RATE as u32;
+    let mut wake = NetworkWake::default();
+    let mut now = start;
+    for tick in 1..=120 {
+        let (due, next) = wake.schedule(now, Some(interval), true);
+        assert!(due);
+        let wait = NetworkWake::mobile_wait(now, next).unwrap();
+        let millis = wait.as_millis() as u64;
+        assert!(millis > 0);
+        now += Duration::from_millis(millis);
+        let deadline = start + interval * tick;
+        assert!(now >= deadline && now - deadline < Duration::from_millis(1));
+    }
+    let before = now - Duration::from_nanos(1);
+    assert_eq!(
+        NetworkWake::mobile_wait(before, Some(now)),
+        Some(Duration::from_millis(1))
+    );
+    assert_eq!(
+        NetworkWake::mobile_wait(now, Some(before)),
+        Some(Duration::ZERO)
+    );
+    assert_eq!(NetworkWake::mobile_wait(now, None), None);
 }
 
 #[test]

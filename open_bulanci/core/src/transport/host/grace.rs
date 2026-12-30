@@ -160,6 +160,61 @@ mod tests {
     }
 
     #[test]
+    fn sustained_loss_and_jitter_do_not_stall_other_rooms_or_shift_deadlines() {
+        let (mut delayed, _clients) = arena();
+        let (mut healthy, _peers) = arena();
+        let mut due = delayed.next_tick.unwrap();
+        let mut punctual = healthy.next_tick.unwrap();
+        let movement = |tick| {
+            let mut sample = input(tick, 0, false);
+            sample.inputs.right = tick % 5 == 3;
+            sample.inputs.left = tick % 5 == 1;
+            sample
+        };
+        let mut max_lag = 0;
+        for tick in 3..=2 + TICK_RATE * 2 {
+            send_controls(&mut delayed, tick, Some(0), due);
+            send_controls(&mut healthy, tick, Some(0), punctual);
+            healthy
+                .client_message(0, Message::Inputs(vec![movement(tick)]), punctual)
+                .unwrap();
+            let retry = match tick % 5 {
+                0 => Some(tick - 2),
+                2 => Some(tick - 1),
+                _ => None,
+            };
+            if let Some(retry) = retry {
+                let batch = vec![movement(retry), movement(tick)];
+                delayed
+                    .client_message(0, Message::Inputs(batch), due)
+                    .unwrap();
+            }
+            let interval = healthy.config.tick_duration_after(tick);
+            for millis in 0..=interval.as_millis() as u64 {
+                let offset = Duration::from_millis(millis);
+                delayed.poll_at(due + offset).unwrap();
+                healthy.poll_at(punctual + offset).unwrap();
+                let live = healthy.authority().unwrap();
+                let behind = delayed.authority().unwrap();
+                assert_eq!(live.tick(), tick);
+                assert!((tick - 2..=tick).contains(&behind.tick()));
+                max_lag = max_lag.max(tick - behind.tick());
+                assert_eq!(behind.hash(), live.frame(behind.tick()).unwrap().hash);
+            }
+            due += interval;
+            punctual += interval;
+        }
+        assert_eq!(max_lag, 2);
+        assert_eq!(delayed.next_tick, Some(due));
+        assert_eq!(healthy.next_tick, Some(punctual));
+        let replay = delayed.replay.as_ref().unwrap();
+        assert_eq!(
+            replay.verify().unwrap().hash,
+            healthy.authority().unwrap().hash()
+        );
+    }
+
+    #[test]
     fn missing_seats_cannot_extend_the_original_two_tick_deadline() {
         let (mut host, _sockets) = arena();
         let nominal = host.next_tick.unwrap();

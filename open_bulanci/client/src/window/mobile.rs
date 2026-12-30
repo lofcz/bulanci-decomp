@@ -1,4 +1,4 @@
-use super::{Player, Renderer};
+use super::{NetworkWake, Player, Renderer};
 use crate::android::{Documents, Keyboard, Window};
 use crate::gfx::Rect;
 use crate::input::android::Controls;
@@ -155,7 +155,7 @@ impl Game {
             let wait = if redraw {
                 Some(Duration::ZERO)
             } else {
-                next.map(|deadline| deadline.saturating_duration_since(Instant::now()))
+                NetworkWake::mobile_wait(Instant::now(), next)
             };
             let mut exiting = Ok(false);
             app.poll_events(wait, |event| {
