@@ -15,9 +15,11 @@ pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
 pub const MAX_PLAYERS: u8 = crate::engine::PLAYER_SLOTS as u8;
 pub const HISTORY_TICKS: usize = 4 * TICK_RATE as usize;
 pub const RECOVERY_TICKS: usize = 16 * TICK_RATE as usize;
-pub const MAX_PREDICTION: u64 = TICK_RATE;
-const PREDICTION_HEADROOM: u64 = 4;
 pub const MAX_INPUT_LEAD: u64 = 120;
+pub const MAX_FRAME_GAP: u64 = 24;
+pub const MAX_ADAPTIVE_DELAY: u64 = MAX_INPUT_LEAD - MAX_FRAME_GAP;
+const PREDICTION_HEADROOM: u64 = 4;
+pub const MAX_PREDICTION: u64 = MAX_ADAPTIVE_DELAY + PREDICTION_HEADROOM;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CONTROL_COMMANDS: usize = 16;
 const COUNTDOWN_SECONDS: u32 = 5;
@@ -138,8 +140,8 @@ impl MatchConfig {
         );
         ensure!(self.tick_ms == TICK_MS, "incompatible tick cadence");
         ensure!(
-            u64::from(self.input_delay) < MAX_PREDICTION,
-            "input delay exceeds prediction window"
+            u64::from(self.input_delay) < TICK_RATE,
+            "configured input delay must be below one second"
         );
         ensure!(
             (1..=9999).contains(&self.rules.limit),

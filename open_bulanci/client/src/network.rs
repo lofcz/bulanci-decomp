@@ -2,7 +2,7 @@ use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::{
     AuthoritativeFrame, Command, InputFrame, MatchConfig, Phase, Predictor, Snapshot,
-    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PLAYERS,
+    HISTORY_TICKS, MAX_ADAPTIVE_DELAY, MAX_FRAME_GAP, MAX_INPUT_LEAD, MAX_PLAYERS,
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
@@ -89,7 +89,6 @@ struct Latency {
 }
 
 const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
-const MAX_FRAME_GAP: u64 = 24;
 const RECENT_INPUTS: usize = MAX_INPUTS / 2;
 const INPUT_RETRIES: u64 = (MAX_INPUTS / MAX_PLAYERS as usize) as u64;
 const PING_INTERVAL: Duration = Duration::from_millis(250);
@@ -139,7 +138,7 @@ impl Latency {
         let retries = (ticks / (TICK_RATE / 10)).min(INPUT_RETRIES);
         (ticks + 1 + retries)
             .max(u64::from(minimum))
-            .min(MAX_INPUT_LEAD - MAX_FRAME_GAP)
+            .min(MAX_ADAPTIVE_DELAY)
     }
 
     fn arrival_ticks(&self) -> u64 {
@@ -2292,11 +2291,11 @@ fn a_rebound_client_keeps_its_input_lead_until_the_new_route_is_measured() {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-fn three_player_guest() -> (bulanci_core::lockstep::Authority, NetworkClient, UdpSocket) {
+fn split_guest(locals: u8) -> (bulanci_core::lockstep::Authority, NetworkClient, UdpSocket) {
     use bulanci_core::lockstep::{Authority, RosterEntry};
 
     let config = MatchConfig {
-        capacity: 4,
+        capacity: locals + 1,
         networked: true,
         ..Default::default()
     };
@@ -2312,7 +2311,7 @@ fn three_player_guest() -> (bulanci_core::lockstep::Authority, NetworkClient, Ud
     socket.set_nonblocking(true).unwrap();
     let mut guest = NetworkClient::join_local(
         socket.local_addr().unwrap(),
-        &["P1", "P2", "P3"].map(LocalPlayer::new),
+        &["P1", "P2", "P3"].map(LocalPlayer::new)[..usize::from(locals)],
     )
     .unwrap();
     guest.playing = true;
@@ -2324,7 +2323,7 @@ fn three_player_guest() -> (bulanci_core::lockstep::Authority, NetworkClient, Ud
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn sudden_delay_growth_batches_split_controls_and_recovers_lost_packets() {
-    let (mut host, mut guest, socket) = three_player_guest();
+    let (mut host, mut guest, socket) = split_guest(3);
     host.schedule(1, Command::Start).unwrap();
     host.advance().unwrap();
     let mut peer = Predictor::new(host.snapshot()).unwrap();
@@ -2408,8 +2407,13 @@ fn sudden_delay_growth_batches_split_controls_and_recovers_lost_packets() {
 fn split_taps_are_predicted_immediately_and_reach_the_authority_after_burst_loss() {
     use bulanci_core::GameEvent;
 
-    for (rtt, last, jitter) in [(350, 350, 0), (600, 600, 0), (600, 350, 200)] {
-        let (mut host, mut guest, socket) = three_player_guest();
+    for (rtt, last, jitter) in [
+        (350, 350, 0),
+        (600, 600, 0),
+        (600, 350, 200),
+        (1500, 1500, 0),
+    ] {
+        let (mut host, mut guest, socket) = split_guest(3);
         let config = host.config().clone();
         let mut replay = Replay::new(host.snapshot());
         let mut peer = Predictor::new(host.snapshot()).unwrap();
@@ -2491,6 +2495,87 @@ fn split_taps_are_predicted_immediately_and_reach_the_authority_after_burst_loss
         replay.record_confirmed(&peer).unwrap();
         assert_eq!(replay.verify().unwrap(), host.snapshot());
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn both_seats_respond_at_peak_delay_and_reconcile_after_a_sudden_drop() {
+    let (mut host, mut guest, socket) = split_guest(2);
+    let mut peer = Predictor::new(host.snapshot()).unwrap();
+    let mut events = Vec::new();
+    let mut bytes = [0; DATAGRAM_LIMIT + 1];
+    let delay = host.config().input_delay;
+    let spike = TICK_RATE;
+    let drop = spike + 3 * TICK_RATE;
+    let end = drop + MAX_ADAPTIVE_DELAY * (INPUT_TRIM_INTERVAL + 1);
+    let mut shots = Vec::new();
+    host.schedule(1, Command::Start).unwrap();
+    for visible in 1..=end {
+        guest
+            .handle(
+                Message::Frame(host.advance().unwrap()),
+                Instant::now(),
+                &mut events,
+            )
+            .unwrap();
+        let Some(NetworkEvent::Frame(frame)) = events.pop() else {
+            panic!()
+        };
+        peer.receive(frame).unwrap();
+        if visible == spike {
+            guest.latency.samples = VecDeque::from([1600]);
+        } else if visible == drop {
+            guest.latency.samples = VecDeque::from([20]);
+        }
+        let tap = visible == spike || visible == end;
+        let Some(tick) = guest.next_input_tick(peer.tick(), delay) else {
+            assert!(!tap && visible > drop);
+            continue;
+        };
+        for player in 1..=2 {
+            let input = InputFrame {
+                tick,
+                player,
+                inputs: FrameInputs {
+                    shoot: tap,
+                    ..Default::default()
+                },
+            };
+            guest.submit_predicted(&mut peer, input).unwrap();
+        }
+        peer.advance_to(tick).unwrap();
+        if tap {
+            assert_eq!(peer.tick(), tick);
+            for id in 1..=2 {
+                let player = peer.simulation().player(id).unwrap();
+                assert_eq!(player.firing_since_ms, Some(peer.simulation().elapsed_ms()));
+            }
+            shots.push((tick, peer.hash()));
+        }
+        while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
+            if let Some(Packet::Direct {
+                message: Message::Inputs(inputs),
+                ..
+            }) = Packet::decode(&bytes[..n])
+            {
+                for input in inputs {
+                    host.submit(input).unwrap();
+                }
+            }
+        }
+    }
+    assert_eq!(shots[0].0 - spike, MAX_ADAPTIVE_DELAY);
+    assert!(shots[1].0 - end <= u64::from(delay) + 1);
+    while host.tick() < peer.tick() {
+        peer.receive(host.advance().unwrap()).unwrap();
+    }
+    for (tick, hash) in shots {
+        let frame = host.frames_since(tick - 1).next().unwrap();
+        assert_eq!(frame.tick, tick);
+        assert!(frame.inputs[1].inputs.shoot && frame.inputs[2].inputs.shoot);
+        assert_eq!(frame.hash, hash);
+    }
+    assert_eq!(peer.snapshot(), host.snapshot());
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
