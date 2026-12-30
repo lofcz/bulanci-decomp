@@ -2,6 +2,63 @@ use super::*;
 use bulanci_core::arena::{Arena, Mode, Settings};
 
 #[test]
+fn scoped_callouts_never_pull_the_reticle_or_redirect_a_shot() -> anyhow::Result<()> {
+    use crate::{gfx::Rect, input::TouchMode};
+    use winit::event::TouchPhase::*;
+
+    let mut frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    frame.map = 0;
+    frame.players.truncate(2);
+    let from = Point::new(80, 260, 0);
+    frame.players[0].spawn(from, 0);
+    frame.players[0].weapon = Weapon::Sniper;
+    frame.players[1].spawn(from + Point::new(72, 0, 0), 0);
+    let actor = &frame.players[0];
+    let mut view = Controls::new(None);
+    view.focus(&frame, actor, Duration::ZERO);
+    view.scoped = true;
+    let mut input = Input::default();
+    input.set_touch_mode(TouchMode::Arena { team: true });
+    let screen = Rect::viewport(800, 600);
+    let sample = |view: &mut Controls, input: &Input| {
+        view.sample(&frame, actor, input, false, VoteCommand::None);
+        view.pending()
+    };
+    let button = (124., 278.);
+    input.touch(1, Started, button, screen);
+    input.touch(1, Ended, button, screen);
+    let here = sample(&mut view, &input);
+    assert_eq!(here.aim, actor.aim);
+    assert_eq!(here.radio_at, Some(aim_at(actor)));
+    assert_eq!(here.radio, Some(Radio::Mark));
+    assert!(!here.fire);
+    view.consume();
+    input.reset();
+
+    let enemy = aim_at(&frame.players[1]);
+    let [x, y] = view.camera.project(enemy);
+    input.touch(2, Started, (711., 398.), screen);
+    input.touch(2, Moved, (711., 348.), screen);
+    let held = sample(&mut view, &input);
+    assert!(held.fire && held.aim.y < actor.pos.y);
+    input.touch(3, Started, button, screen);
+    input.touch(3, Moved, (x, y), screen);
+    input.touch(3, Ended, (x, y), screen);
+    let alert = sample(&mut view, &input);
+    assert_eq!(alert.aim, held.aim);
+    assert_eq!(alert.radio_at, Some(enemy));
+    assert_eq!(alert.radio, Some(Radio::Danger));
+    assert!(alert.fire);
+    input.reset();
+    assert_eq!(sample(&mut view, &input), alert);
+    view.consume();
+    let next = sample(&mut view, &input);
+    assert_eq!(next.aim, held.aim);
+    assert!(next.radio.is_none() && next.radio_at.is_none());
+    Ok(())
+}
+
+#[test]
 fn scoped_touch_players_stay_clear_of_both_sticks_at_every_map_edge() -> anyhow::Result<()> {
     let frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
     let mut actor = frame.players[0].clone();

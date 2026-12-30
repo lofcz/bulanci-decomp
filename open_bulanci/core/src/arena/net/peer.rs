@@ -62,9 +62,11 @@ pub(super) fn vote_only(cmd: Command) -> Command {
 pub(super) fn hold(previous: Command, next: Option<&Command>) -> Command {
     let mut cmd = Command {
         weapon: None,
+        buy: None,
         dash: false,
         jump: false,
         radio: None,
+        radio_at: None,
         drop_bomb: false,
         vote: VoteCommand::default(),
         ..previous

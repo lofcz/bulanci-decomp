@@ -81,8 +81,10 @@ pub struct Command {
     pub interact: bool,
     pub drop_bomb: bool,
     pub weapon: Option<Weapon>,
+    pub buy: Option<Weapon>,
     pub vote: VoteCommand,
     pub radio: Option<Radio>,
+    pub radio_at: Option<Point>,
     pub rewind: u8,
 }
 
@@ -96,6 +98,7 @@ pub struct Actor {
     pub visible: bool,
     pub kicked: bool,
     pub hp: i16,
+    pub cash: u16,
     pub kills: u16,
     pub deaths: u16,
     pub score: i32,
@@ -172,6 +175,7 @@ pub struct Frame {
     pub tick: u32,
     pub seed: u64,
     pub mode: Mode,
+    pub economy: bool,
     pub map: u8,
     pub phase: Phase,
     pub phase_end: u32,
@@ -189,11 +193,17 @@ pub struct Frame {
 impl Command {
     pub fn valid(self) -> bool {
         let edge = i32::from(i16::MAX);
+        let valid_point = |p: Point| {
+            [p.x, p.y, p.z]
+                .into_iter()
+                .all(|n| (-edge..=edge).contains(&n))
+        };
         (-1..=1).contains(&self.mx)
             && (-1..=1).contains(&self.my)
-            && [self.aim.x, self.aim.y, self.aim.z]
-                .iter()
-                .all(|n| (-edge..=edge).contains(n))
+            && valid_point(self.aim)
+            && self
+                .radio_at
+                .is_none_or(|p| self.radio.is_some() && valid_point(p))
             && self.rewind <= combat::MAX_REWIND
             && self.vote.valid()
     }

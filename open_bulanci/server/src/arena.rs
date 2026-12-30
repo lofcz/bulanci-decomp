@@ -12,7 +12,7 @@ const TAIL_TICKS: u32 = SPECTATOR_DELAY + HZ;
 const POLL: Duration = Duration::from_millis(1);
 pub const HELP: &str = "  Arena            --arena tdm|ctf|competitive|lives|royale
                    [--players N] [--map mill|grove|fair|castle] [--wait N]
-                   [--seed N] [--limit N] [--once] [--ticks N]
+                   [--seed N] [--limit N] [--economy] [--once] [--ticks N]
                    [--bind IP:PORT] [--ws IP:PORT | --no-ws] [--record-dir DIR]
                    [--name NAME] [--no-lan] [--rendezvous IP:PORT --room CODE]
                    Direct arenas appear in the LAN browser on the UDP port.
@@ -37,6 +37,7 @@ impl Options {
         let mut map = None;
         let mut seed = 1;
         let mut limit = 0;
+        let mut economy = false;
         let mut wait = 1;
         let mut once = false;
         let mut bind: SocketAddr = (Ipv4Addr::UNSPECIFIED, DEFAULT_PORT).into();
@@ -64,6 +65,7 @@ impl Options {
                 "--no-lan" => no_lan = true,
                 "--seed" => seed = value()?.parse().map_err(invalid)?,
                 "--limit" => limit = value()?.parse().map_err(invalid)?,
+                "--economy" => economy = true,
                 "--wait" => wait = value()?.parse().map_err(invalid)?,
                 "--once" => once = true,
                 "--ticks" => ticks = Some(value()?.parse().map_err(invalid)?),
@@ -75,6 +77,7 @@ impl Options {
         }
         let settings = Settings {
             mode,
+            economy,
             map: map.unwrap_or_else(|| mode.default_map()),
             seats: players.unwrap_or_else(|| mode.seats()),
             seed,

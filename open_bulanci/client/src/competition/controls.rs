@@ -206,7 +206,6 @@ impl Controls {
         let vertical = walk(KeyS, ArrowDown) - walk(KeyW, ArrowUp);
         let axis = |key: i8, stick: i8| if stick == 0 { key } else { stick };
         let cmd = &mut self.command;
-        let pending_mark = cmd.radio.is_some();
         let mx = axis(horizontal, touch.mx);
         let my = axis(vertical, touch.my);
         if mx != 0 {
@@ -221,7 +220,10 @@ impl Controls {
         cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft) || touch.fire;
         cmd.interact |= held(KeyE) || touch.interact;
         cmd.drop_bomb |= pressed(KeyG) && frame.objectives.bomb.carrier == Some(actor.id);
-        if frame.mode.team_play() && matches!(frame.phase, Phase::Live | Phase::Warmup) {
+        let can_mark = cmd.radio.is_none()
+            && frame.mode.team_play()
+            && matches!(frame.phase, Phase::Live | Phase::Warmup);
+        if can_mark {
             if pressed(KeyX) {
                 cmd.radio = Some(Radio::Danger);
             } else if pressed(KeyF) {
@@ -241,12 +243,7 @@ impl Controls {
         if let Some(weapon) = weapon_key(actor, input) {
             cmd.weapon = Some(weapon);
         }
-        if pending_mark {
-            return;
-        }
-        if let Some(mark) = touch.mark.filter(|_| {
-            frame.mode.team_play() && matches!(frame.phase, Phase::Warmup | Phase::Live)
-        }) {
+        if let Some(mark) = touch.mark.filter(|_| can_mark) {
             let eye = aim_at(actor);
             let (at, danger) = match mark {
                 TouchMark::Here => (eye, false),
@@ -263,15 +260,13 @@ impl Controls {
                     (at, danger)
                 }
             };
-            cmd.aim = at;
+            cmd.radio_at = Some(at);
             cmd.radio = Some(if danger { Radio::Danger } else { Radio::Mark });
-            cmd.fire = false;
-            return;
         }
         self.pointing = input.inside
             && (self.pointing
                 || input.pointer_moved
-                || cmd.radio.is_some()
+                || (cmd.radio.is_some() && cmd.radio_at.is_none())
                 || input.left_pressed
                 || input.right_pressed_at.is_some());
         let eye = aim_at(actor);
@@ -303,6 +298,9 @@ impl Controls {
                 actor.aim
             };
             self.reticle = self.camera.project(cmd.aim);
+        }
+        if cmd.radio.is_some() && cmd.radio_at.is_none() {
+            cmd.radio_at = Some(cmd.aim);
         }
     }
 

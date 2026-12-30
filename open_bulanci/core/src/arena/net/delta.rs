@@ -169,7 +169,7 @@ impl Writer {
         if player.name != old.name || identity(player) != identity(old) {
             return replace(self);
         }
-        let weapon = |p: &Actor| (p.weapon, p.ammo);
+        let weapon = |p: &Actor| (p.weapon, p.ammo, p.cash);
         let timers = |p: &Actor| {
             (
                 p.dash_until,
@@ -266,7 +266,7 @@ impl<'a> Reader<'a> {
                     p.remainder = self.take()?;
                 }
                 if flags & WEAPON != 0 {
-                    (p.weapon, p.ammo) = self.take()?;
+                    (p.weapon, p.ammo, p.cash) = self.take()?;
                 }
                 if flags & TIMERS != 0 {
                     (
@@ -313,6 +313,7 @@ impl Snapshot {
             (
                 f.seed,
                 f.mode,
+                f.economy,
                 f.map,
                 f.phase,
                 f.phase_end,
@@ -399,6 +400,7 @@ impl Snapshot {
             (
                 state.seed,
                 state.mode,
+                state.economy,
                 state.map,
                 state.phase,
                 state.phase_end,

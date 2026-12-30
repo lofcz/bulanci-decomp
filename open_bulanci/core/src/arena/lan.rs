@@ -128,6 +128,7 @@ pub(super) mod host {
                 name: self.name.clone(),
                 settings: Settings {
                     mode: frame.mode,
+                    economy: frame.economy,
                     map: frame.map,
                     seats: frame.players.len() as u8,
                     limit: frame.limit,

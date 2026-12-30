@@ -56,6 +56,7 @@ pub(super) fn tick(frame: &mut Frame, commands: &[Command], held: &mut u128) {
     });
     for (actor, &command) in frame.players.iter().zip(commands) {
         let Some(kind) = command.radio else { continue };
+        let requested = command.radio_at.unwrap_or(command.aim);
         let bit = 1u128 << actor.id;
         *held |= bit;
         if !active
@@ -63,7 +64,7 @@ pub(super) fn tick(frame: &mut Frame, commands: &[Command], held: &mut u128) {
             || !actor.alive()
             || actor.team >= 2
             || !command.valid()
-            || command.aim == Point::default()
+            || requested == Point::default()
         {
             continue;
         }
@@ -79,7 +80,7 @@ pub(super) fn tick(frame: &mut Frame, commands: &[Command], held: &mut u128) {
         calls.push(Callout {
             player: actor.id,
             team: actor.team,
-            pos: target(map, actor, command.aim),
+            pos: target(map, actor, requested),
             kind,
             expires: frame.tick + RADIO_LIFETIME,
         });

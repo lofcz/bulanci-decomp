@@ -43,6 +43,7 @@ pub fn map_id(label: &str) -> Result<u8> {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Settings {
     pub mode: Mode,
+    pub economy: bool,
     pub map: u8,
     pub seats: u8,
     pub limit: u16,
@@ -53,6 +54,7 @@ impl Settings {
     pub fn new(mode: Mode) -> Self {
         Self {
             mode,
+            economy: false,
             map: mode.default_map(),
             seats: mode.seats(),
             limit: 0,
@@ -62,6 +64,10 @@ impl Settings {
 
     pub fn validate(self) -> Result<()> {
         ensure!(self.map < MAP_COUNT, "no such arena");
+        ensure!(
+            !self.economy || self.mode == Mode::Competitive,
+            "round economy requires competitive play"
+        );
         ensure!(
             (2..=MAX_PLAYERS).contains(&(self.seats as usize)),
             "choose 2 to {MAX_PLAYERS} seats"
@@ -135,6 +141,7 @@ impl Arena {
         let mut frame = Frame {
             seed: settings.seed,
             mode: settings.mode,
+            economy: settings.economy,
             map: settings.map,
             limit: settings.limit,
             players: (0..settings.seats)

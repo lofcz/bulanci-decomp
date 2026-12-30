@@ -267,6 +267,7 @@ impl Scope<'_> {
             phase: frame.phase,
             phase_end: frame.phase_end,
             mode: frame.mode,
+            economy: frame.economy,
             seed: frame.seed,
             round: frame.round,
             scores: frame.scores,
