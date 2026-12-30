@@ -1,4 +1,5 @@
 pub(crate) mod ending;
+mod motion;
 mod netgraph;
 mod scrubber;
 mod session;
@@ -1182,7 +1183,12 @@ impl ClientApp {
                     .map_or((session.world(), level), |ending| {
                         (&ending.simulation.state, &ending.level)
                     });
-                arena::draw(
+                let offsets = if self.game.ending.is_none() {
+                    session.player_offsets()
+                } else {
+                    Default::default()
+                };
+                arena::draw_with_offsets(
                     canvas,
                     assets,
                     self.game.pack.as_ref(),
@@ -1192,6 +1198,7 @@ impl ClientApp {
                     level.now_ms as u32,
                     session.locals(),
                     &session.hud,
+                    &offsets,
                 );
             }
         }

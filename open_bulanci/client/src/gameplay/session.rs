@@ -1,3 +1,4 @@
+use super::motion::{Motion, Prediction};
 use crate::arena::Hud;
 use crate::audio::AudioFrame;
 use crate::input::{ButtonChange, CommandButtons, Input};
@@ -163,6 +164,7 @@ pub struct Session {
     pub(super) hud: Hud,
     pub(super) seat_colors: [Option<u8>; MAX_PLAYERS as usize],
     timeline: Timeline,
+    motion: Motion,
     recording: Option<Replay>,
     finished_part: Option<Replay>,
     controls: Controls,
@@ -255,10 +257,14 @@ impl Session {
         first_tick: u64,
     ) -> Self {
         let mut hud = Hud::default();
+        let mut motion = Motion::default();
         match &timeline {
             Timeline::Local(host) => hud.record_tick(host.simulation(), host.tick()),
             Timeline::Playback(player) => record_replay_scores(player.snapshot(), &mut hud),
-            Timeline::Connected(peer) => hud.record_network_scores(peer),
+            Timeline::Connected(peer) => {
+                motion.reset(peer.confirmed_snapshot());
+                hud.record_network_scores(peer);
+            }
         }
         let mut seat_colors = Default::default();
         if let Some(replay) = &recording {
@@ -267,6 +273,7 @@ impl Session {
         Self {
             hud,
             seat_colors,
+            motion,
             timeline,
             recording,
             finished_part: None,
@@ -283,6 +290,15 @@ impl Session {
     pub fn locals(&self) -> &[u8] {
         &self.controls.slots
     }
+    pub(super) fn player_offsets(&self) -> [bulanci_core::Position; MAX_PLAYERS as usize] {
+        match &self.timeline {
+            Timeline::Connected(peer) if !self.awaiting_snapshot => {
+                self.motion.offsets(peer, self.locals())
+            }
+            _ => Default::default(),
+        }
+    }
+
     pub(super) fn network_peer(&self) -> Option<&Predictor> {
         match &self.timeline {
             Timeline::Connected(peer) => Some(peer),
@@ -408,11 +424,14 @@ impl Session {
         }
         if let Timeline::Connected(peer) = &mut self.timeline {
             let before = peer.confirmed_tick();
-            if let Err(e) = peer.receive(frame) {
+            let predicted = Prediction::capture(peer);
+            let motion = &mut self.motion;
+            if let Err(e) = peer.receive_with(frame, |state, frame| motion.confirm(state, frame)) {
                 eprintln!("Requesting synchronized state after {e:#}");
                 network.request_snapshot()?;
                 self.awaiting_snapshot = true;
             } else {
+                motion.reconcile(predicted, peer, &self.controls.slots);
                 if peer.confirmed_snapshot().phase == Phase::Ended {
                     network.confirm_round_end();
                 }
@@ -494,6 +513,9 @@ impl Session {
                 }))
             .then(|| before.clone());
             peer.sync(snapshot)?;
+            if self.awaiting_snapshot || through != peer.confirmed_tick() {
+                self.motion.reset(peer.confirmed_snapshot());
+            }
             Self::remember_seats(
                 &mut self.seat_colors,
                 &peer.confirmed_snapshot().roster,
@@ -712,6 +734,10 @@ impl Session {
         if self.round_over() {
             return Ok(());
         }
+        if let Some(client) = network.as_deref() {
+            self.motion
+                .advance(delta, client.interpolation_delay_ticks());
+        }
         let blocked = menu_open || self.world().round.paused;
         let controls = input.filter(|_| !blocked);
         if let Some(input) = controls {
@@ -765,7 +791,9 @@ impl Session {
                     else {
                         continue;
                     };
+                    let predicted = Prediction::capture(peer);
                     endpoint.submit_controls(peer, self.controls.frames(tick), blocked)?;
+                    self.motion.reconcile(predicted, peer, &self.controls.slots);
                     self.predict_to(tick, &mut after_tick)?;
                     continue;
                 }
@@ -835,6 +863,90 @@ mod tests {
         host.schedule(1, Command::Start)?;
         host.advance()?;
         Ok(host)
+    }
+
+    #[test]
+    fn reordered_confirmations_smooth_only_the_corrected_seat_and_interpolate_the_remote(
+    ) -> Result<()> {
+        use bulanci_core::Position;
+        use std::net::{Ipv4Addr, UdpSocket};
+
+        let mut start = split_match(false)?.snapshot();
+        for player in &mut start.simulation.state.players {
+            player.pos = Position::new(200 + i32::from(player.id) * 160, 200);
+        }
+        start.hash = start.state_hash()?;
+        let mut host = Authority::from_snapshot(start.clone())?;
+        let mut game = Session::online(start.clone(), &[1, 2], &two_players().players)?;
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let mut client = NetworkClient::join(socket.local_addr()?, "P1")?;
+        let Timeline::Connected(peer) = &mut game.timeline else {
+            unreachable!()
+        };
+        let mut frames = vec![];
+        let mut path = vec![];
+        for tick in 2..=11 {
+            let frame = |player| InputFrame {
+                tick,
+                player,
+                inputs: FrameInputs {
+                    right: player == 1,
+                    up: player == 2,
+                    down: player == 0,
+                    ..Default::default()
+                },
+            };
+            for player in [1, 2] {
+                peer.predict(frame(player))?;
+            }
+            peer.advance()?;
+            for player in [0, 2] {
+                host.submit(frame(player))?;
+            }
+            frames.push(host.advance()?);
+            path.push(host.simulation().player(0).unwrap().pos);
+        }
+        let predicted = peer.simulation().player(1).unwrap().pos;
+        let corrected = host.simulation().player(1).unwrap().pos;
+        assert!(predicted.x > corrected.x);
+        assert_ne!(path[6], path[9]);
+        for frame in frames.iter().rev().chain(frames.iter()) {
+            game.receive(frame.clone(), &mut client)?;
+        }
+        let authoritative = host.snapshot();
+        assert_eq!(game.confirmed(), (authoritative.tick, authoritative.hash));
+        let rendered = |game: &Session, slot: u8| {
+            let offset = game.player_offsets()[slot as usize];
+            game.simulation()
+                .player(slot)
+                .unwrap()
+                .pos
+                .offset(offset.x, offset.y)
+        };
+        game.motion.advance(Duration::ZERO, 3);
+        assert_eq!(rendered(&game, 0), path[6]);
+        assert_eq!(rendered(&game, 1), predicted);
+        assert_eq!(game.player_offsets()[2], Position::default());
+        game.motion.advance(Duration::from_millis(50), 3);
+        let halfway = rendered(&game, 1);
+        assert!(halfway.x > corrected.x && halfway.x < predicted.x);
+        game.motion.advance(Duration::from_millis(50), 3);
+        assert_eq!(rendered(&game, 1), corrected);
+        assert_eq!(rendered(&game, 0), path[9]);
+        assert_eq!(game.world(), host.world());
+        let mut replay = Replay::new(start);
+        let Timeline::Connected(peer) = &game.timeline else {
+            unreachable!()
+        };
+        replay.record_confirmed(peer)?;
+        assert_eq!(replay.verify()?, authoritative);
+        let playback = Session::playback(replay)?;
+        assert_eq!(playback.player_offsets(), [Position::default(); 4]);
+
+        host.schedule(host.tick() + 1, Command::PauseSlots(1))?;
+        game.receive(host.advance()?, &mut client)?;
+        assert_eq!(game.player_offsets(), [Position::default(); 4]);
+        Ok(())
     }
 
     #[test]

@@ -9,7 +9,7 @@ const DEAD_ZONE: f64 = 10.0 * TICKS_PER_MS;
 const FULL_CORRECTION: f64 = 90.0 * TICKS_PER_MS;
 const RESET_DRIFT: f64 = 150.0 * TICKS_PER_MS;
 const MAX_SLEW: f64 = 0.2;
-const MAX_INTERPOLATION: u64 = TICK_RATE / 10;
+pub(crate) const MAX_INTERPOLATION: u64 = TICK_RATE / 10;
 
 #[derive(Default)]
 pub(super) struct ServerClock {
