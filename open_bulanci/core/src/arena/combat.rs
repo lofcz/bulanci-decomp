@@ -1,4 +1,4 @@
-use super::destruction::Terrain;
+use super::destruction::{self, Impact, Terrain};
 use super::{
     map::Map, steps::Stride, Actor, Command, Event, Frame, Point, Projectile, Smoke, Weapon, HZ,
 };
@@ -16,7 +16,7 @@ mod tests;
 mod trace;
 
 pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
-pub(super) use ordnance::predict_throw;
+pub(super) use ordnance::{predict_throw, BULLET_LIFETIME, BULLET_SPEED};
 pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};
 
 pub const SPAWN_AMMO: [u8; 10] = [5, 4, 16, 2, 4, 1, 5, 2, 1, 1];
@@ -181,7 +181,7 @@ fn equip(actor: &mut Actor, selected: Option<Weapon>) {
     }
 }
 
-fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> bool {
+fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> (bool, Vec<Impact>) {
     if actor.reload_ready > 0 && frame.tick >= actor.reload_ready {
         actor.ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
         actor.reload_ready = 0;
@@ -194,7 +194,9 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> bool
         }
     }
     actor.motion.scoped = !busy && cmd.scoped && actor.weapon == Weapon::Sniper;
-    motion::advance(frame, actor, cmd, nearby, busy)
+    let (dashed, incoming) = motion::advance(frame, actor, cmd, nearby, busy);
+    let impacts = destruction::dash(frame, actor, incoming, motion::DASH_SPEED * SUBPIXEL);
+    (dashed, impacts)
 }
 
 fn trigger(frame: &Frame, actor: &mut Actor, cmd: Command) -> bool {
@@ -287,8 +289,12 @@ impl Combat {
             let nearby = self
                 .bodies
                 .nearby(player.pos, 2 * motion::DASH_SPEED + HEIGHT);
-            if prepare(frame, &mut player, command(i), nearby) {
+            let (dashed, impacts) = prepare(frame, &mut player, command(i), nearby);
+            if dashed {
                 frame.events.push(Event::Dash { player: player.id });
+            }
+            for hit in impacts {
+                destruction::record_impact(frame, hit);
             }
             if let Some(step) = self.strides[i].advance(
                 frame.terrain(),

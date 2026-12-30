@@ -1,5 +1,5 @@
-use super::{Impact, Terrain};
-use crate::arena::{map::materials::Surface, Event, Frame, Point, Weapon};
+use super::{record_impact, Impact, Terrain};
+use crate::arena::{map::materials::Surface, Frame, Point, Weapon};
 
 pub(in crate::arena) const MAX_PENETRATIONS: usize = 4;
 const MAX_THICKNESS: i32 = 96;
@@ -61,17 +61,17 @@ pub(in crate::arena) fn strike(
     {
         return Some((contact.exit(from, to).unwrap_or(to), energy));
     }
-    let broken = contact
-        .part
-        .is_some_and(|id| frame.destruction.harm(map, id, energy));
-    frame.events.push(Event::Impact(Impact {
-        pos,
-        normal: contact.hit.normal,
-        material,
-        energy,
-        part: contact.part,
-        broken,
-    }));
+    record_impact(
+        frame,
+        Impact {
+            pos,
+            normal: contact.hit.normal,
+            material,
+            energy,
+            part: contact.part,
+            broken: false,
+        },
+    );
     let exit = contact.exit(from, probe(from, to))?;
     if exit == from {
         return None;
@@ -143,21 +143,16 @@ pub(in crate::arena) fn blast(frame: &mut Frame, origin: Point, radius: i32, pea
         }
         let offset = origin - pos;
         let normal = Point::new(offset.x.signum(), offset.y.signum(), offset.z.signum());
-        hits.push((
-            id,
-            Impact {
-                pos,
-                normal,
-                material: part.material,
-                energy: energy as u16,
-                part: Some(id),
-                broken: false,
-            },
-        ));
+        hits.push(Impact {
+            pos,
+            normal,
+            material: part.material,
+            energy: energy as u16,
+            part: Some(id),
+            broken: false,
+        });
     }
-    let map = frame.map();
-    for (id, mut impact) in hits {
-        impact.broken = frame.destruction.harm(map, id, impact.energy);
-        frame.events.push(Event::Impact(impact));
+    for hit in hits {
+        record_impact(frame, hit);
     }
 }

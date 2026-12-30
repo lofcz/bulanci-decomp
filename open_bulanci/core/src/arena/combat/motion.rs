@@ -197,7 +197,7 @@ pub(super) fn advance(
     cmd: Command,
     nearby: u128,
     busy: bool,
-) -> bool {
+) -> (bool, Point) {
     let nearby = nearby & !(1 << actor.id);
     let from = actor.pos;
     let grounded = actor.velocity.z <= 0 && from.z <= support(frame, nearby, from);
@@ -304,5 +304,5 @@ pub(super) fn advance(
         actor.aim = actor.aim + (pos - from);
     }
     actor.pos = pos;
-    dashed
+    (dashed, horizontal)
 }

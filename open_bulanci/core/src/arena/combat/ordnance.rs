@@ -7,11 +7,11 @@ use super::{
 };
 use crate::arena::destruction::{self, Terrain};
 
-const BULLET_SPEED: i32 = crate::engine::BULLET_SPEED * SUBPIXEL / 3;
+pub(in crate::arena) const BULLET_SPEED: i32 = crate::engine::BULLET_SPEED * SUBPIXEL / 3;
 const BUCKSHOT_SPREAD: i32 = 5 * SUBPIXEL / 3;
 const PELLETS: u8 = 5;
 const ROCKET_SPEED: i32 = 10 * SUBPIXEL;
-const BULLET_LIFETIME: u32 = HZ * 2;
+pub(in crate::arena) const BULLET_LIFETIME: u32 = HZ * 2;
 const MINE_LIFETIME: u32 = HZ * 90;
 const MINE_PROXIMITY: i32 = 30;
 const GRENADE_FUSE: u32 = HZ * 3 / 2;

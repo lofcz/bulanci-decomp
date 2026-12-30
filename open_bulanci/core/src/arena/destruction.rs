@@ -119,41 +119,85 @@ impl Frame {
     }
 }
 
-pub fn step(frame: &mut Frame) {
-    if frame.tick == 0 {
-        return;
+pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
+    let map = frame.map();
+    hit.broken = hit
+        .part
+        .is_some_and(|id| frame.destruction.harm(map, id, hit.energy));
+    frame.events.push(super::Event::Impact(hit));
+}
+
+pub(super) fn dash(
+    frame: &Frame,
+    actor: &mut super::Actor,
+    incoming: Point,
+    speed: i32,
+) -> Vec<Impact> {
+    let stalled_x = incoming.x != 0 && actor.velocity.x == 0;
+    let stalled_y = incoming.y != 0 && actor.velocity.y == 0;
+    let mut hits = Vec::new();
+    if frame.tick >= actor.dash_until || !(stalled_x || stalled_y) {
+        return hits;
     }
     let map = frame.map();
-    for actor in &frame.players {
-        if actor.dash_until <= frame.tick || !actor.alive() {
+    let eye = super::combat::aim_at(actor);
+    let extent = super::combat::RADIUS;
+    for id in map.parts_near(eye) {
+        let part = &map.parts[usize::from(id)];
+        if frame.destruction.broken(id.into())
+            || part.max.z <= actor.pos.z
+            || part.min.z >= actor.pos.z + super::combat::HEIGHT
+        {
             continue;
         }
-        let eye = super::combat::aim_at(actor);
-        for id in map.parts_near(eye) {
-            let part = &map.parts[usize::from(id)];
-            if frame.destruction.broken(id.into()) {
-                continue;
+        let pos = part.closest(eye);
+        let gap = pos - eye;
+        let x = stalled_x && gap.x == incoming.x.signum() * extent && gap.y.abs() < extent;
+        let y = stalled_y && gap.y == incoming.y.signum() * extent && gap.x.abs() < extent;
+        if !x && !y {
+            continue;
+        }
+        let normal = Point::new(
+            if x { -incoming.x.signum() } else { 0 },
+            if y { -incoming.y.signum() } else { 0 },
+            0,
+        );
+        let perpendicular = if x { incoming.x } else { incoming.y };
+        let energy = 40 * i64::from(perpendicular).pow(2) / i64::from(speed).pow(2);
+        hits.push(Impact {
+            pos,
+            normal,
+            material: part.material,
+            energy: energy as u16,
+            part: Some(id),
+            broken: false,
+        });
+    }
+
+    for axis in [false, true] {
+        let along = |hit: &Impact| (hit.normal.x != 0) == axis;
+        let count = hits.iter().filter(|hit| along(hit)).count() as u16;
+        if count == 0 {
+            continue;
+        }
+        let mut absorbed = 0;
+        let mut total = 0;
+        for hit in hits.iter_mut().filter(|hit| along(hit)) {
+            let index = usize::from(hit.part.unwrap());
+            hit.energy /= count;
+            total += hit.energy;
+            absorbed += hit.energy.min(frame.destruction.remaining(map, index));
+        }
+        if absorbed < total {
+            let retained = (total - absorbed) as i32;
+            let carry = |speed: i32| speed * retained / i32::from(total);
+            if axis {
+                actor.velocity.x = carry(incoming.x);
+            } else {
+                actor.velocity.y = carry(incoming.y);
             }
-            let pos = part.closest(eye);
-            let dir = pos - eye;
-            let reach = super::combat::RADIUS + 1;
-            if dir.x.abs().max(dir.y.abs()) > reach || dir.z.abs() >= super::combat::HEIGHT / 2 {
-                continue;
-            }
-            let energy = super::MAX_HEALTH as u16 / 4;
-            if part.hit_points(map) > energy {
-                continue;
-            }
-            let broken = frame.destruction.harm(map, id, energy);
-            let normal = Point::new(-dir.x.signum(), -dir.y.signum(), -dir.z.signum());
-            frame.events.push(super::Event::Impact(Impact {
-                pos,
-                normal,
-                material: part.material,
-                energy,
-                part: Some(id),
-                broken,
-            }));
         }
     }
+    hits.retain(|hit| hit.energy > 0);
+    hits
 }
