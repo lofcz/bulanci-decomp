@@ -91,6 +91,11 @@ impl Texture {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self> {
+        if bytes.starts_with(b"BM") {
+            if let Ok(texture) = crate::arena::decode_bmp(bytes) {
+                return Ok(texture);
+            }
+        }
         if bytes.starts_with(&[0xff, 0xd8]) {
             if let Ok(texture) = crate::arena::decode_jpeg(bytes) {
                 return Ok(texture);
@@ -166,12 +171,36 @@ impl Canvas {
         });
     }
 
-    pub fn sprite(&mut self, texture: &Texture, source: Option<Rect>, dest: Rect, tint: Color) {
+    pub fn sprite(&mut self, texture: &Texture, source: Option<Rect>, mut dest: Rect, tint: Color) {
         if dest.width == 0. || dest.height == 0. {
             return;
         }
-        let src = source
-            .unwrap_or_else(|| Rect::new(0., 0., texture.width() as f32, texture.height() as f32));
+        let width = texture.width() as f32;
+        let height = texture.height() as f32;
+        let mut src = source.unwrap_or(Rect::new(0., 0., width, height));
+        if src.width <= 0. || src.height <= 0. {
+            return;
+        }
+        let right = src.x + src.width;
+        let bottom = src.y + src.height;
+        if src.x < 0. || src.y < 0. || right > width || bottom > height {
+            let left = src.x.max(0.);
+            let top = src.y.max(0.);
+            let w = right.min(width) - left;
+            let h = bottom.min(height) - top;
+            if w <= 0. || h <= 0. {
+                return;
+            }
+            let sx = dest.width / src.width;
+            let sy = dest.height / src.height;
+            dest = Rect::new(
+                dest.x + (left - src.x) * sx,
+                dest.y + (top - src.y) * sy,
+                w * sx,
+                h * sy,
+            );
+            src = Rect::new(left, top, w, h);
+        }
         self.emit(
             Some(texture),
             Quad {
@@ -226,8 +255,8 @@ impl Canvas {
         if h > 1 {
             self.draw_rectangle(x, y + h - 1, w, 1, color);
         }
-        self.draw_rectangle(x, y + 1, 1, h - 2, color);
-        if w > 1 {
+        if h > 2 {
+            self.draw_rectangle(x, y + 1, 1, h - 2, color);
             self.draw_rectangle(x + w - 1, y + 1, 1, h - 2, color);
         }
     }
@@ -322,6 +351,68 @@ mod tests {
             assert!(r.logical(r.x - 1., r.y).0 < 0.);
         }
     }
+    #[test]
+    fn source_clipping_offsets_scaled_destinations_and_skips_empty_regions() -> Result<()> {
+        let texture = Texture::from_rgba(4, 3, vec![255; 4 * 3 * 4])?;
+        let mut canvas = Canvas::new();
+        let dest = Rect::new(12., 20., -16., 15.);
+        for src in [
+            Rect::new(4., 1., 1., 1.),
+            Rect::new(0., 3., 1., 1.),
+            Rect::new(-2., 0., 2., 2.),
+            Rect::new(0., -3., 2., 3.),
+            Rect::new(1., 1., 0., 2.),
+        ] {
+            canvas.sprite(&texture, Some(src), dest, Color::WHITE);
+        }
+        assert!(canvas.quads.is_empty() && canvas.batches.is_empty());
+        let src = Rect::new(-1., -1., 8., 5.);
+        canvas.sprite(&texture, Some(src), dest, Color::WHITE);
+        let quad = &canvas.quads[0];
+        assert_eq!(quad.origin, [10., 23.]);
+        assert_eq!(quad.across, [-8., 0.]);
+        assert_eq!(quad.down, [0., 9.]);
+        assert_eq!(quad.region, [0., 0., 4., 3.]);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter"]
+    fn clipped_blits_keep_their_source_offset_and_outline_edges_overlap() -> Result<()> {
+        let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+        let sheet = Texture::from_rgba(
+            2,
+            2,
+            vec![
+                248, 0, 0, 255, 0, 248, 0, 132, 0, 0, 248, 132, 248, 248, 248, 255,
+            ],
+        )?;
+        let mut canvas = Canvas::new();
+        let source = Some(Rect::new(-1., -1., 4., 4.));
+        canvas.sprite(&sheet, source, Rect::new(2., 2., 4., 4.), Color::WHITE);
+        canvas.sprite(&sheet, source, Rect::new(-2., -2., 4., 4.), Color::WHITE);
+        canvas.draw_rectangle(7, 2, 1, 5, Color::new(0, 128, 0, 255));
+        canvas.draw_rectangle_lines(7, 2, 1, 5, Color::new(0, 0, 0, 127));
+        renderer.draw(&canvas)?;
+        let image = renderer.capture()?;
+        for y in 0..7 {
+            for x in 0..8 {
+                let expected = match (x, y) {
+                    (0, 0) | (4, 4) => [248, 248, 248, 255],
+                    (3, 3) => [248, 0, 0, 255],
+                    (4, 3) => [0, 128, 0, 255],
+                    (3, 4) => [0, 0, 128, 255],
+                    (7, 2 | 6) => [0, 64, 0, 255],
+                    (7, 3..=5) => [0, 32, 0, 255],
+                    _ => [0, 0, 0, 255],
+                };
+                assert_eq!(image[(x, y)].0, expected, "pixel {x},{y}");
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn consecutive_sprites_batch_without_reordering_alpha() {
         let mut d = Canvas::new();

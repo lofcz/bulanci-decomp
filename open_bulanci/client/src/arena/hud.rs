@@ -263,9 +263,8 @@ fn timer(
 ) {
     let Some(atlas) = assets.timer_font.get_or_init(|| {
         let sprite = assets.sprite(BUTTON_FONT)?;
-        let rgba = sprite.frames[0]
-            .pixels
-            .iter()
+        let rgba = sprite
+            .indices(0)?
             .flat_map(|index| match index {
                 1 => [0, 0, 0, 255],
                 2 => [96, 96, 96, 255],

@@ -26,6 +26,12 @@ pub(crate) fn decode_jpeg(bytes: &[u8]) -> Result<Texture> {
     Texture::from_rgba(rgba.width(), rgba.height(), rgba.into_raw())
 }
 
+pub(crate) fn decode_bmp(bytes: &[u8]) -> Result<Texture> {
+    let image = sprite::decode_bmp(bytes)?;
+    let rgba = image.rgba(0, SpriteOptions::default(), None)?;
+    Texture::from_rgba(image.width as u32, image.height as u32, rgba)
+}
+
 #[derive(Clone, Copy, Default, Hash, Eq, PartialEq)]
 struct SpriteOptions {
     color: Option<u8>,
