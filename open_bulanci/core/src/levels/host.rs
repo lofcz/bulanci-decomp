@@ -45,7 +45,7 @@ pub(super) fn view_asset(source: &LevelSource, id: u32, kind: ViewKind) -> Resul
 }
 
 fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous: i32) {
-    if view.inserted && view.layer == 1 && view.kind != ViewKind::Mine {
+    if view.inserted && view.layer == layer::BY_DEPTH && view.kind != ViewKind::Mine {
         view.depth_order = sim.moved_depth_order(view.depth_order, previous, view.depth());
     }
 }
@@ -94,7 +94,7 @@ impl<'a> Host<'a> {
                         .push(HostNotification::HitSuccess { attacker, victim });
                 }
                 GameEvent::Death { victim, .. } => {
-                    self.state.layer = 1;
+                    self.state.layer = layer::BY_DEPTH;
                     if self.state.zones.is_empty() {
                         continue;
                     }
@@ -120,7 +120,7 @@ impl<'a> Host<'a> {
     }
 
     pub(crate) fn finish_shot(&mut self, effect: LevelEffect) {
-        self.state.layer = 1;
+        self.state.layer = layer::BY_DEPTH;
         self.state.effects.push(effect);
     }
 
@@ -389,7 +389,7 @@ impl<'a> Host<'a> {
             }
             "set_insert_mode" => {
                 let layer = int(0)? as u8;
-                if layer > 2 {
+                if layer > layer::FOREGROUND {
                     return Err(invalid("invalid layer"));
                 }
                 self.state.layer = layer;
@@ -534,7 +534,7 @@ impl<'a> Host<'a> {
                         view.depth_offset = int(1)?;
                         update_depth_order(self.sim, view, previous);
                     }
-                    "resort_depth" => view.layer = 1,
+                    "resort_depth" => view.layer = layer::BY_DEPTH,
                     "enable_fire_through" => view.fire_through = int(1)? != 0,
                     "set_opacity" => view.opacity = Some(int(1)? as u8),
                     "set_image_mask" => {
@@ -611,7 +611,7 @@ impl<'a> Host<'a> {
                 0
             }
             "insert_bulanci" => {
-                self.state.layer = 1;
+                self.state.layer = layer::BY_DEPTH;
                 self.sim.insert_players();
                 0
             }
@@ -621,7 +621,7 @@ impl<'a> Host<'a> {
             }
             "insert_opponent" => {
                 if let Some(slot) = self.sim.add_opponent(int(0)?, int(1)?, int(2)?, int(3)?) {
-                    self.state.layer = 1;
+                    self.state.layer = layer::BY_DEPTH;
                     if self.linked && !self.state.zones.is_empty() {
                         if let Some(actor) = ZoneActor::at_slot(self.sim, slot) {
                             self.state.zone_actors.insert(slot, actor);
@@ -645,7 +645,7 @@ impl<'a> Host<'a> {
                 };
                 let ok = !self.state.stopped && self.sim.teleport(slot, x, y, force);
                 if ok {
-                    self.state.layer = 1;
+                    self.state.layer = layer::BY_DEPTH;
                     self.state
                         .effects
                         .push(LevelEffect::Teleport { slot, x, y, force });

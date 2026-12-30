@@ -182,7 +182,13 @@ impl EngineSimulation {
         bounds: Option<MapObstacle>,
         fire_through: bool,
     ) {
-        self.set_ordered_obstacle(id, slot, bounds, fire_through, (0, 0, 0));
+        self.set_ordered_obstacle(
+            id,
+            slot,
+            bounds,
+            fire_through,
+            (crate::layer::BACKGROUND, 0, 0),
+        );
     }
 
     pub(crate) fn set_ordered_obstacle(

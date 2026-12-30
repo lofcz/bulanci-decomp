@@ -8,7 +8,7 @@ mod tests;
 
 use crate::engine::{EngineSimulation, LevelEvent, TICK_RATE};
 use crate::luau_vm::Program;
-use crate::{FrameInputs, GameEvent, MapObstacle};
+use crate::{layer, FrameInputs, GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
 pub use community::translate as translate_level_script;
 pub(crate) use community::MAX_BYTES as MAX_LEVEL_SCRIPT_BYTES;
@@ -181,7 +181,7 @@ impl LevelState {
             self.views.len() <= 65536 && self.timers.len() <= 65536 && self.zones.len() <= 65536,
             "level capacity exceeded"
         );
-        ensure!(self.layer <= 2, "invalid scene layer");
+        ensure!(self.layer <= layer::FOREGROUND, "invalid scene layer");
         ensure!(
             self.zone_actors
                 .keys()
@@ -199,7 +199,7 @@ impl LevelState {
                     && view.id <= self.next_object.unsigned_abs()
                     && view.id <= i32::MAX as u32
                     && !self.source.has_resource(view.id)
-                    && view.layer <= 2,
+                    && view.layer <= layer::FOREGROUND,
                 "invalid level view"
             );
             previous_id = view.id;
@@ -584,7 +584,7 @@ impl LevelRuntime {
                 Ok(true)
             }
             GameEvent::Death { victim, .. } => {
-                state.layer = 1;
+                state.layer = layer::BY_DEPTH;
                 self.retest_actor(state, simulation, victim)?;
                 Ok(true)
             }
@@ -622,7 +622,7 @@ impl LevelRuntime {
                     Ok(true)
                 }
                 LevelEvent::InsertByDepth(_) => {
-                    state.layer = 1;
+                    state.layer = layer::BY_DEPTH;
                     Ok(true)
                 }
                 LevelEvent::Impact(_, hit) => self.dispatch_hit(state, sim, hit),
@@ -656,12 +656,12 @@ impl LevelRuntime {
             let event = simulation.state.events[index];
             muzzle_shot |= event.fires_at_muzzle();
             if event.adds_entity() {
-                state.layer = 1;
+                state.layer = layer::BY_DEPTH;
             }
             self.dispatch_hit(state, simulation, event)?;
         }
         if muzzle_shot {
-            state.layer = 1;
+            state.layer = layer::BY_DEPTH;
         }
         self.finish_tick(state, simulation)
     }

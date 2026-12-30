@@ -3,7 +3,7 @@ use crate::font::BitmapFontProvider;
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use bulanci_core::engine::{ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH};
 use bulanci_core::levels::{LevelState, LevelView};
-use bulanci_core::{Player, Position, SceneOrder, WorldState, LEFT, RIGHT, UP};
+use bulanci_core::{layer, Player, Position, SceneOrder, WorldState, LEFT, RIGHT, UP};
 
 const PREFACE_OFF: u32 = 0x10022;
 const PREFACE_READY: u32 = 0x10023;
@@ -86,7 +86,7 @@ impl Playfield<'_> {
             texture,
             pos,
             0..texture.height() as i32,
-            (1, depth, order),
+            (layer::BY_DEPTH, depth, order),
             255,
         );
     }
@@ -168,7 +168,7 @@ impl Playfield<'_> {
         ) else {
             return;
         };
-        let order = (1, player.hitbox().y2, player.depth_order);
+        let order = (layer::BY_DEPTH, player.hitbox().y2, player.depth_order);
         let weapon_id = player.weapon.track(player.facing_dir);
         let Some(weapon) =
             self.assets

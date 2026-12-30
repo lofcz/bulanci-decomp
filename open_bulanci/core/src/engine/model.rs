@@ -239,6 +239,12 @@ pub struct Death {
     pub collision_end_frame: u8,
 }
 
+pub mod layer {
+    pub const BACKGROUND: u8 = 0;
+    pub const BY_DEPTH: u8 = 1;
+    pub const FOREGROUND: u8 = 2;
+}
+
 pub type SceneOrder = (u8, i32, i64);
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

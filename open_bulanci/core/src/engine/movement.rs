@@ -1,6 +1,6 @@
 use super::{ActorMessage, EngineSimulation, MAX_ACTORS, PLAYER_SPEED};
 use crate::{
-    FrameInputs, GameEvent, MapObstacle, Player, Position, SceneOrder, Teleport, DOWN, LEFT,
+    layer, FrameInputs, GameEvent, MapObstacle, Player, Position, SceneOrder, Teleport, DOWN, LEFT,
     NO_OWNER, RIGHT, UP,
 };
 
@@ -45,7 +45,7 @@ impl EngineSimulation {
             .state
             .obstacles
             .iter()
-            .map(|&r| (Collider::Scenery, r, (0, 0, 0)));
+            .map(|&r| (Collider::Scenery, r, (layer::BACKGROUND, 0, 0)));
         let views = self
             .state
             .script_obstacles
@@ -73,12 +73,16 @@ impl EngineSimulation {
                 (
                     Collider::Player(p.id),
                     bounds,
-                    (1, bounds.y2, p.depth_order),
+                    (layer::BY_DEPTH, bounds.y2, p.depth_order),
                 )
             });
         let deaths = self.state.deaths.iter().filter_map(|d| {
             let bounds = d.collision?;
-            Some((Collider::Scenery, bounds, (1, bounds.y2, d.depth_order)))
+            Some((
+                Collider::Scenery,
+                bounds,
+                (layer::BY_DEPTH, bounds.y2, d.depth_order),
+            ))
         });
         let portals = self
             .state
@@ -89,7 +93,7 @@ impl EngineSimulation {
                 let bounds = p.destination.rect(t.player_w, t.player_h);
                 let top = bounds.y1 - (PORTAL_HEIGHT - t.player_h) / 2;
                 let (depth, order) = p.draw_order(top, PORTAL_HEIGHT, true);
-                (Collider::Scenery, bounds, (1, depth, order))
+                (Collider::Scenery, bounds, (layer::BY_DEPTH, depth, order))
             });
         walls
             .chain(views)

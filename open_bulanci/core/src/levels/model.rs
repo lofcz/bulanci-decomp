@@ -1,4 +1,4 @@
-use crate::MapObstacle;
+use crate::{layer, MapObstacle};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -79,7 +79,7 @@ impl LevelView {
             height: 0,
             depth_offset: 0,
             depth_order: 0,
-            layer: 0,
+            layer: layer::BACKGROUND,
             visible: true,
             active: kind == ViewKind::Obstacle,
             inserted: false,
@@ -126,7 +126,11 @@ impl LevelView {
     }
 
     pub fn scene_order(&self) -> crate::SceneOrder {
-        let depth = if self.layer == 1 { self.depth() } else { 0 };
+        let depth = if self.layer == layer::BY_DEPTH {
+            self.depth()
+        } else {
+            0
+        };
         (self.layer, depth, self.depth_order)
     }
 
