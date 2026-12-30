@@ -1,428 +1,205 @@
-#![allow(dead_code)]
+#[cfg(not(target_arch = "wasm32"))]
+mod file;
+mod legacy;
+mod merge;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_os = "windows")]
+mod windows;
+
+use crate::menus::{ScoreRow, Settings};
+use anyhow::Result;
+use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
+use merge::Edit;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Mutex;
 
 pub const LEGACY_HKLM_SUBKEY: &str = r"Software\SleepTeam\Bulanci";
-
 pub const OPEN_HKCU_SUBKEY: &str = r"Software\OpenBulanci";
-
 pub const PORTABLE_FILENAME: &str = "config.json";
-
 pub const KEY_WINDOWED: &str = "Windowed";
-
 pub const KEY_CONFIG: &str = "Config";
+const PLAYER_SETTINGS: &str = "GameSettings";
 
 pub trait SettingsStore: Send + Sync {
     fn get_u32(&self, key: &str) -> Option<u32>;
-
     fn set_u32(&self, key: &str, value: u32);
-
     fn get_bytes(&self, key: &str) -> Option<Vec<u8>>;
-
     fn set_bytes(&self, key: &str, value: &[u8]);
+
+    fn loaded(&self, _settings: &Settings) {}
+
+    fn save_settings(&self, settings: &Settings) {
+        if let Ok(bytes) = serde_json::to_vec(settings) {
+            self.set_bytes(PLAYER_SETTINGS, &bytes);
+            self.set_u32(KEY_WINDOWED, u32::from(!settings.fullscreen));
+        }
+    }
 }
 
-const PLAYER_SETTINGS: &str = "GameSettings";
+pub fn load(store: &dyn SettingsStore) -> Settings {
+    load_with_levels(store, &LevelRuntime::catalog(0).unwrap_or_default())
+}
 
-pub fn load(store: &dyn SettingsStore) -> crate::menus::Settings {
-    let mut settings: crate::menus::Settings = store
+pub fn load_with_levels(store: &dyn SettingsStore, levels: &[LevelDescriptor]) -> Settings {
+    let saved = store
         .get_bytes(PLAYER_SETTINGS)
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    let mut settings: Settings = saved
+        .as_ref()
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+        .or_else(|| legacy::read(&crate::config_blob::load(store)?, levels).ok())
         .unwrap_or_default();
-    if let Some(v) = store.get_u32(KEY_WINDOWED) {
-        settings.fullscreen = v == 0;
+    if saved
+        .as_ref()
+        .and_then(|value| value["fullscreen"].as_bool())
+        .is_none()
+    {
+        if let Some(windowed) = store.get_u32(KEY_WINDOWED) {
+            settings.fullscreen = windowed == 0;
+        }
+    }
+    store.loaded(&settings);
+    for level in levels.iter().filter(|l| !l.guid.is_empty()) {
+        if let Some(board) = settings.records.remove(&level.key.to_string()) {
+            let rows = settings.records.entry(level.guid.clone()).or_default();
+            if rows.is_empty() {
+                *rows = board;
+            } else {
+                rows.extend(board);
+                ScoreRow::rank(rows, ScoreRow::difference);
+                rows.truncate(6);
+            }
+        }
     }
     settings
 }
 
-pub fn save(store: &dyn SettingsStore, settings: &crate::menus::Settings) {
-    if let Ok(bytes) = serde_json::to_vec(settings) {
-        store.set_bytes(PLAYER_SETTINGS, &bytes);
-        store.set_u32(KEY_WINDOWED, u32::from(!settings.fullscreen));
+pub fn save(store: &dyn SettingsStore, settings: &Settings) {
+    store.save_settings(settings);
+}
+
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    Number(&'a str, u32),
+    Bytes(&'a str, &'a [u8]),
+    Preferences(Edit<'a>),
+}
+
+trait Backend: Send + Sync {
+    fn number(&self, key: &str) -> Option<u32>;
+    fn bytes(&self, key: &str) -> Option<Vec<u8>>;
+    fn write(&self, change: Change<'_>) -> Result<()>;
+}
+
+struct Preferences<B> {
+    backend: B,
+    previous: Mutex<Option<Value>>,
+}
+
+impl<B: Backend> Preferences<B> {
+    fn new(backend: B) -> Self {
+        Self {
+            backend,
+            previous: Mutex::default(),
+        }
+    }
+
+    fn write(&self, change: Change<'_>) -> bool {
+        if let Err(error) = self.backend.write(change) {
+            eprintln!("[settings] save failed: {error:#}");
+            return false;
+        }
+        true
+    }
+}
+
+impl<B: Backend> SettingsStore for Preferences<B> {
+    fn get_u32(&self, key: &str) -> Option<u32> {
+        self.backend.number(key)
+    }
+
+    fn set_u32(&self, key: &str, value: u32) {
+        self.write(Change::Number(key, value));
+    }
+
+    fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
+        self.backend.bytes(key)
+    }
+
+    fn set_bytes(&self, key: &str, value: &[u8]) {
+        self.write(Change::Bytes(key, value));
+    }
+
+    fn loaded(&self, settings: &Settings) {
+        *self.previous.lock().unwrap() = serde_json::to_value(settings).ok();
+    }
+
+    fn save_settings(&self, settings: &Settings) {
+        let Ok(current) = serde_json::to_value(settings) else {
+            return;
+        };
+        let mut previous = self.previous.lock().unwrap();
+        let change = Change::Preferences(Edit {
+            previous: previous.as_ref(),
+            current: &current,
+        });
+        if self.write(change) {
+            *previous = Some(current);
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn user_dir() -> Option<PathBuf> {
+    let env = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+    };
+    #[cfg(target_os = "windows")]
+    let dir = env("LOCALAPPDATA")
+        .or_else(|| env("APPDATA"))
+        .map(|dir| dir.join("OpenBulanci"));
+    #[cfg(target_os = "macos")]
+    let dir = env("HOME").map(|dir| dir.join("Library/Application Support/OpenBulanci"));
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let dir = env("XDG_CONFIG_HOME")
+        .or_else(|| env("HOME").map(|home| home.join(".config")))
+        .map(|dir| dir.join("open_bulanci"));
+    dir.or_else(|| Some(std::env::current_exe().ok()?.parent()?.to_owned()))
+}
+
+pub fn data_dir() -> Option<PathBuf> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        None
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        file::portable_dir().or_else(user_dir)
     }
 }
 
 pub fn default_store() -> Box<dyn SettingsStore> {
     #[cfg(target_arch = "wasm32")]
     {
-        Box::new(wasm_backend::LocalStorageStore::new())
+        Box::new(Preferences::new(web::LocalStorage))
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        select_native_store()
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn select_native_store() -> Box<dyn SettingsStore> {
-    use std::path::PathBuf;
-
-    let portable_path: Option<PathBuf> = exe_relative_path(PORTABLE_FILENAME);
-    if let Some(p) = &portable_path {
-        if p.is_file() {
-            match check_portable_validity(p) {
-                Ok(()) => {
-                    eprintln!("[settings] portable mode: {}", p.display());
-                    return Box::new(file_backend::FileStore::new_at(p.clone()));
-                }
-                Err(reason) => {
-                    eprintln!(
-                        "[settings] {} exists but is rejected for portable mode ({reason}); \
-                         falling through to platform default",
-                        p.display()
-                    );
-                }
-            }
+        if let Some(dir) = file::portable_dir() {
+            return Box::new(Preferences::new(file::FileStore(
+                dir.join(PORTABLE_FILENAME),
+            )));
         }
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        return Box::new(windows_backend::WindowsStore::new(portable_path));
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        match portable_path {
-            Some(p) => Box::new(file_backend::FileStore::new_at(p)),
-            None => {
-                eprintln!("[settings] cannot resolve executable path; settings will not persist");
-                Box::new(NullStore)
-            }
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn exe_relative_path(filename: &str) -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    Some(exe.parent()?.join(filename))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn check_portable_validity(path: &std::path::Path) -> Result<(), String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("read failed: {e}"))?;
-    if bytes.iter().all(|b| b.is_ascii_whitespace()) {
-        return Ok(());
-    }
-    serde_json::from_slice::<file_backend::Document>(&bytes)
-        .map(|_| ())
-        .map_err(|e| format!("invalid JSON: {e}"))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-struct NullStore;
-
-#[cfg(not(target_arch = "wasm32"))]
-impl SettingsStore for NullStore {
-    fn get_u32(&self, _key: &str) -> Option<u32> {
-        None
-    }
-    fn set_u32(&self, _key: &str, _value: u32) {}
-    fn get_bytes(&self, _key: &str) -> Option<Vec<u8>> {
-        None
-    }
-    fn set_bytes(&self, _key: &str, _value: &[u8]) {}
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-mod file_backend {
-    use super::SettingsStore;
-    use base64::Engine;
-    use std::collections::BTreeMap;
-    use std::path::PathBuf;
-    use std::sync::Mutex;
-
-    #[derive(Default, serde::Serialize, serde::Deserialize)]
-    pub(super) struct Document {
-        #[serde(default)]
-        dwords: BTreeMap<String, u32>,
-        #[serde(default)]
-        binary_b64: BTreeMap<String, String>,
-    }
-
-    pub struct FileStore {
-        path: PathBuf,
-        inner: Mutex<Document>,
-    }
-
-    impl FileStore {
-        pub fn new_at(path: PathBuf) -> Self {
-            let doc = load_or_default(&path);
-            FileStore {
-                path,
-                inner: Mutex::new(doc),
-            }
-        }
-
-        fn write_back(&self, doc: &Document) {
-            if let Some(parent) = self.path.parent() {
-                if !parent.as_os_str().is_empty() {
-                    if let Err(e) = std::fs::create_dir_all(parent) {
-                        eprintln!("[settings] cannot create dir {}: {e}", parent.display());
-                        return;
-                    }
-                }
-            }
-            let tmp = self.path.with_extension("json.tmp");
-            let bytes = match serde_json::to_vec_pretty(doc) {
-                Ok(b) => b,
-                Err(e) => {
-                    eprintln!("[settings] serialize failed: {e}");
-                    return;
-                }
-            };
-            if let Err(e) = std::fs::write(&tmp, &bytes) {
-                eprintln!("[settings] cannot write {}: {e}", tmp.display());
-                return;
-            }
-            if let Err(e) = std::fs::rename(&tmp, &self.path) {
-                eprintln!(
-                    "[settings] rename {} -> {} failed: {e}",
-                    tmp.display(),
-                    self.path.display()
-                );
-            }
-        }
-    }
-
-    impl SettingsStore for FileStore {
-        fn get_u32(&self, key: &str) -> Option<u32> {
-            self.inner.lock().ok()?.dwords.get(key).copied()
-        }
-
-        fn set_u32(&self, key: &str, value: u32) {
-            let snapshot = {
-                let Ok(mut g) = self.inner.lock() else { return };
-                g.dwords.insert(key.to_string(), value);
-                clone_doc(&g)
-            };
-            self.write_back(&snapshot);
-        }
-
-        fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
-            let s = self.inner.lock().ok()?.binary_b64.get(key)?.clone();
-            base64::engine::general_purpose::STANDARD.decode(s).ok()
-        }
-
-        fn set_bytes(&self, key: &str, value: &[u8]) {
-            let encoded = base64::engine::general_purpose::STANDARD.encode(value);
-            let snapshot = {
-                let Ok(mut g) = self.inner.lock() else { return };
-                g.binary_b64.insert(key.to_string(), encoded);
-                clone_doc(&g)
-            };
-            self.write_back(&snapshot);
-        }
-    }
-
-    fn clone_doc(d: &Document) -> Document {
-        Document {
-            dwords: d.dwords.clone(),
-            binary_b64: d.binary_b64.clone(),
-        }
-    }
-
-    fn load_or_default(path: &PathBuf) -> Document {
-        match std::fs::read(path) {
-            Ok(bytes) if bytes.iter().all(|b| b.is_ascii_whitespace()) => Document::default(),
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                eprintln!(
-                    "[settings] {} is corrupt ({e}); starting fresh",
-                    path.display()
-                );
-                Document::default()
-            }),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Document::default(),
-            Err(e) => {
-                eprintln!("[settings] cannot read {}: {e}", path.display());
-                Document::default()
-            }
-        }
-    }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
-mod windows_backend {
-    use super::{file_backend::FileStore, SettingsStore, LEGACY_HKLM_SUBKEY, OPEN_HKCU_SUBKEY};
-    use std::path::PathBuf;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use winreg::enums::*;
-    use winreg::RegKey;
-
-    pub struct WindowsStore {
-        fallback: Option<FileStore>,
-        fallback_path: Option<PathBuf>,
-        fallback_logged: AtomicBool,
-    }
-
-    impl WindowsStore {
-        pub fn new(fallback_path: Option<PathBuf>) -> Self {
-            let fallback = fallback_path.clone().map(FileStore::new_at);
-            WindowsStore {
-                fallback,
-                fallback_path,
-                fallback_logged: AtomicBool::new(false),
-            }
-        }
-
-        fn use_fallback(&self) -> Option<&FileStore> {
-            let fs = self.fallback.as_ref()?;
-            if !self.fallback_logged.swap(true, Ordering::Relaxed) {
-                if let Some(p) = &self.fallback_path {
-                    eprintln!("[settings] registry unavailable; using {}", p.display());
-                }
-            }
-            Some(fs)
-        }
-
-        fn fallback_file_exists(&self) -> bool {
-            self.fallback_path.as_ref().map_or(false, |p| p.is_file())
-        }
-
-        fn open_ours_for_read() -> Option<RegKey> {
-            RegKey::predef(HKEY_CURRENT_USER)
-                .open_subkey(OPEN_HKCU_SUBKEY)
-                .ok()
-        }
-
-        fn open_legacy_for_read() -> Option<RegKey> {
-            RegKey::predef(HKEY_LOCAL_MACHINE)
-                .open_subkey_with_flags(LEGACY_HKLM_SUBKEY, KEY_READ)
-                .ok()
-        }
-
-        fn open_ours_for_write() -> Option<RegKey> {
-            RegKey::predef(HKEY_CURRENT_USER)
-                .create_subkey(OPEN_HKCU_SUBKEY)
-                .map(|(k, _)| k)
-                .ok()
-        }
-    }
-
-    impl SettingsStore for WindowsStore {
-        fn get_u32(&self, key: &str) -> Option<u32> {
-            if let Some(k) = Self::open_ours_for_read() {
-                if let Ok(v) = k.get_value::<u32, _>(key) {
-                    return Some(v);
-                }
-            }
-            if let Some(k) = Self::open_legacy_for_read() {
-                if let Ok(v) = k.get_value::<u32, _>(key) {
-                    return Some(v);
-                }
-            }
-            if self.fallback_file_exists() {
-                if let Some(fs) = self.fallback.as_ref() {
-                    return fs.get_u32(key);
-                }
-            }
-            None
-        }
-
-        fn set_u32(&self, key: &str, value: u32) {
-            if let Some(k) = Self::open_ours_for_write() {
-                if k.set_value(key, &value).is_ok() {
-                    return;
-                }
-            }
-            if let Some(fs) = self.use_fallback() {
-                fs.set_u32(key, value);
-            } else {
-                eprintln!("[settings] no writable backend for u32 key '{key}'");
-            }
-        }
-
-        fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
-            if let Some(k) = Self::open_ours_for_read() {
-                if let Ok(v) = k.get_raw_value(key) {
-                    if v.vtype == REG_BINARY {
-                        return Some(v.bytes.into_owned());
-                    }
-                }
-            }
-            if let Some(k) = Self::open_legacy_for_read() {
-                if let Ok(v) = k.get_raw_value(key) {
-                    if v.vtype == REG_BINARY {
-                        return Some(v.bytes.into_owned());
-                    }
-                }
-            }
-            if self.fallback_file_exists() {
-                if let Some(fs) = self.fallback.as_ref() {
-                    return fs.get_bytes(key);
-                }
-            }
-            None
-        }
-
-        fn set_bytes(&self, key: &str, value: &[u8]) {
-            if let Some(k) = Self::open_ours_for_write() {
-                let raw = winreg::RegValue {
-                    vtype: REG_BINARY,
-                    bytes: value.to_vec().into(),
-                };
-                if k.set_raw_value(key, &raw).is_ok() {
-                    return;
-                }
-            }
-            if let Some(fs) = self.use_fallback() {
-                fs.set_bytes(key, value);
-            } else {
-                eprintln!("[settings] no writable backend for bytes key '{key}'");
-            }
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-mod wasm_backend {
-    use super::{SettingsStore, OPEN_HKCU_SUBKEY};
-    use base64::Engine;
-
-    pub struct LocalStorageStore;
-
-    impl LocalStorageStore {
-        pub fn new() -> Self {
-            LocalStorageStore
-        }
-
-        fn make_key(name: &str) -> String {
-            format!("bulanci/{}/{}", OPEN_HKCU_SUBKEY.replace('\\', "/"), name)
-        }
-
-        fn storage() -> Option<web_sys::Storage> {
-            web_sys::window()?.local_storage().ok()?
-        }
-        fn get_item(key: &str) -> Option<String> {
-            Self::storage()?.get_item(&Self::make_key(key)).ok()?
-        }
-        fn set_item(key: &str, value: &str) {
-            if let Some(store) = Self::storage() {
-                let _ = store.set_item(&Self::make_key(key), value);
-            }
-        }
-    }
-
-    impl SettingsStore for LocalStorageStore {
-        fn get_u32(&self, key: &str) -> Option<u32> {
-            Self::get_item(key)?.parse::<u32>().ok()
-        }
-
-        fn set_u32(&self, key: &str, value: u32) {
-            Self::set_item(key, &value.to_string());
-        }
-
-        fn get_bytes(&self, key: &str) -> Option<Vec<u8>> {
-            let s = Self::get_item(key)?;
-            let b64 = s.strip_prefix("b64:")?;
-            base64::engine::general_purpose::STANDARD.decode(b64).ok()
-        }
-
-        fn set_bytes(&self, key: &str, value: &[u8]) {
-            let encoded = format!(
-                "b64:{}",
-                base64::engine::general_purpose::STANDARD.encode(value)
-            );
-            Self::set_item(key, &encoded);
-        }
+        let dir = user_dir().unwrap_or_else(|| PathBuf::from("."));
+        let store = file::FileStore(dir.join(PORTABLE_FILENAME));
+        #[cfg(target_os = "windows")]
+        let store = windows::WindowsStore { fallback: store };
+        Box::new(Preferences::new(store))
     }
 }

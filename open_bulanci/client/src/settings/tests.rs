@@ -1,0 +1,211 @@
+use super::*;
+use crate::{config_blob, gameplay::LAST_REPLAY, menus::Mode};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use std::fs;
+use std::process::Command;
+use winit::keyboard::KeyCode;
+
+struct Sandbox(PathBuf);
+
+impl Sandbox {
+    fn open() -> Self {
+        let path = std::env::temp_dir().join(format!("open-bulanci-tests-{}", fastrand::u64(..)));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+
+    fn session(&self) -> Preferences<file::FileStore> {
+        Preferences::new(file::FileStore(self.0.join(PORTABLE_FILENAME)))
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn retail_first_run_config_restores_the_original_names_and_keys() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    let config = STANDARD.decode(concat!(
+        "R1pJUI4AAAAAAAAAeNrbwnL67IkLlnryikIKcgIqauKqRobevh4+Qf4MDKwMDAxODKUMOQxvGbIZGBhR",
+        "+UzMIH4oQxUueSZUeRZmNiDflyERoYOJiYGRUQ4ougWIQTQyUAFiAxcXJzMjZ0NdI1cjV10TY4NkXUdL",
+        "QxNdc2NHFyMzM0tzSzNHkFoA8/sgcsYAAAAAAAAADgAAAHja42GAgD4oDQAFQACb"
+    ))?;
+    store.set_bytes(KEY_CONFIG, &config);
+    store.set_u32(KEY_WINDOWED, 0);
+    let mut settings = load(&store);
+    assert!(settings.fullscreen);
+    settings.fullscreen = false;
+    assert_eq!(
+        serde_json::to_value(&settings)?,
+        serde_json::to_value(Settings::default())?
+    );
+    settings.profiles[0].name = "Kůň 😀".into();
+    save(&store, &settings);
+    assert_eq!(load(&dir.session()).profiles[0].name, "Kůň 😀");
+    assert_eq!(store.get_u32(KEY_WINDOWED), Some(1));
+    assert_eq!(store.get_bytes(KEY_CONFIG), Some(config));
+    Ok(())
+}
+
+#[test]
+fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    let guid = "0106164F-4EAA-4B6E-B9E3-07C9211D4A21";
+    let level = LevelDescriptor {
+        key: 7654321,
+        guid: guid.into(),
+        title: "Zkouška".into(),
+        version: 1000,
+    };
+    let mut data = vec![180, 1, 0x1e, 0x20, 0x11, 0x1f, 0x9d, 0x9c];
+    for i in 0..6 {
+        data.extend([i, 0, 6, 0, 0, 0]);
+        data.extend(b"P\xf8\xedli\x9a");
+    }
+    data.extend([0, 2, 2, 0, 2, 1]);
+    for value in [19i32, 150, 32, -14, 0x13579bdf, 2, 36] {
+        data.extend(value.to_le_bytes());
+    }
+    data.extend(guid.as_bytes());
+    let wide = |bytes: &mut Vec<u8>, s: &str| {
+        bytes.extend((s.encode_utf16().count() as u32).to_le_bytes());
+        bytes.extend(s.encode_utf16().flat_map(u16::to_le_bytes));
+    };
+    data.extend([1u32, 2067].into_iter().flat_map(u32::to_le_bytes));
+    wide(&mut data, guid);
+    data.extend([1u32, 2066].into_iter().flat_map(u32::to_le_bytes));
+    wide(&mut data, "Žluťoučký 🦜");
+    data.extend([9u32, 2].into_iter().flat_map(u32::to_le_bytes));
+    config_blob::save(&store, &data);
+    let settings = load_with_levels(&store, &[level]);
+    assert_eq!(settings.level, 7654321);
+    assert_eq!(settings.mode, Mode::Lives);
+    assert_eq!(settings.limits, [19, 150, 32]);
+    assert_eq!(
+        (settings.music, settings.effects, settings.history_page),
+        (64, 36, 2)
+    );
+    assert_eq!(&settings.profiles[5].name, "Příliš");
+    assert_eq!(settings.profiles[5].color, 5);
+    assert_eq!(settings.profiles[5].keys[4], KeyCode::ControlRight);
+    assert_eq!(settings.profiles[5].keys[5], KeyCode::NumpadEnter);
+    let best = &settings.records[guid][0];
+    assert_eq!(
+        (best.name.as_str(), best.kills, best.deaths, best.score),
+        ("Žluťoučký 🦜", 9, 2, 7)
+    );
+    assert!(legacy::read(&data[..data.len() - 1], &[]).is_err());
+    Ok(())
+}
+
+#[test]
+fn simultaneous_clients_retain_independent_changes_and_the_latest_replay() -> Result<()> {
+    let dir = Sandbox::open();
+    let one = dir.session();
+    let two = dir.session();
+    let mut first = load_with_levels(&one, &[]);
+    let mut second = load_with_levels(&two, &[]);
+    first.effects = 11;
+    first.fullscreen = true;
+    first.profiles[0].name = "Černý".into();
+    first.records.insert(
+        "arena".into(),
+        vec![ScoreRow::record("Černý".into(), 17, 8)],
+    );
+    save(&one, &first);
+    one.set_bytes(LAST_REPLAY, b"old");
+    second.music = 19;
+    second.profiles[0].keys[5] = KeyCode::Tab;
+    second.records.insert(
+        "arena".into(),
+        vec![ScoreRow::record("Modrý".into(), 21, 9)],
+    );
+    two.set_bytes(LAST_REPLAY, b"new");
+    save(&two, &second);
+    first.history_page = 2;
+    save(&one, &first);
+    let latest = load_with_levels(&dir.session(), &[]);
+    assert_eq!(
+        (latest.music, latest.effects, latest.history_page),
+        (19, 11, 2)
+    );
+    assert!(latest.fullscreen);
+    assert_eq!(one.get_u32(KEY_WINDOWED), Some(0));
+    assert_eq!(latest.profiles[0].name, "Černý");
+    assert_eq!(latest.profiles[0].keys[5], KeyCode::Tab);
+    assert_eq!(
+        latest.records["arena"]
+            .iter()
+            .map(|r| r.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Modrý", "Černý"]
+    );
+    assert_eq!(one.get_bytes(LAST_REPLAY).unwrap(), b"new");
+    Ok(())
+}
+
+#[test]
+fn invalid_documents_and_unrelated_values_survive_writes() -> Result<()> {
+    let dir = Sandbox::open();
+    let path = dir.0.join(PORTABLE_FILENAME);
+    let store = dir.session();
+    fs::write(&path, b"{truncated")?;
+    store.set_bytes(LAST_REPLAY, b"replay");
+    assert_eq!(fs::read(&path)?, b"{truncated");
+    fs::write(&path, br#"{"dwords":{"extra":55},"extra":{"newer":true}}"#)?;
+    store.set_bytes(PLAYER_SETTINGS, br#"{"music":34,"custom":"keep"}"#);
+    let mut s = load_with_levels(&store, &[]);
+    assert_eq!(s.music, 34);
+    s.effects = 100;
+    save(&store, &s);
+    let doc: Value = serde_json::from_slice(&fs::read(path)?)?;
+    assert_eq!(doc["extra"]["newer"], true);
+    assert_eq!(doc["dwords"]["extra"], 55);
+    let bytes = store.get_bytes(PLAYER_SETTINGS).unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&bytes)?["custom"], "keep");
+    Ok(())
+}
+
+#[test]
+fn concurrent_processes_write_complete_documents() -> Result<()> {
+    const WORKER: &str = "OPEN_BULANCI_TEST_WRITER";
+    if let Ok(key) = std::env::var(WORKER) {
+        let root = std::env::current_dir()?;
+        assert!(root
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("open-bulanci-tests-"));
+        let store = Preferences::new(file::FileStore(root.join(PORTABLE_FILENAME)));
+        for i in 0..8 {
+            store.set_u32(&key, i);
+            assert_eq!(store.get_u32(&key), Some(i));
+        }
+        return Ok(());
+    }
+    let dir = Sandbox::open();
+    let executable = std::env::current_exe()?;
+    let children = (0..5)
+        .map(|id| {
+            Command::new(&executable)
+                .args([
+                    "--exact",
+                    "settings::tests::concurrent_processes_write_complete_documents",
+                ])
+                .env(WORKER, id.to_string())
+                .current_dir(&dir.0)
+                .stdout(std::process::Stdio::null())
+                .spawn()
+        })
+        .collect::<std::io::Result<Vec<_>>>()?;
+    for (i, mut child) in children.into_iter().enumerate() {
+        assert!(child.wait()?.success());
+        assert_eq!(dir.session().get_u32(&i.to_string()), Some(7));
+    }
+    Ok(())
+}
