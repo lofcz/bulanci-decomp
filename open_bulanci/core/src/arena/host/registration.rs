@@ -15,7 +15,7 @@ pub(super) struct Registration {
     key: Token,
     refresh: Instant,
     sequence: u64,
-    registered: Option<Instant>,
+    registered: bool,
     opened: Instant,
     links: HashMap<Token, Link>,
 }
@@ -38,7 +38,7 @@ impl Registration {
             key: random_token()?,
             refresh: now,
             sequence: 0,
-            registered: None,
+            registered: false,
             opened: now,
             links: HashMap::new(),
         };
@@ -57,8 +57,7 @@ impl Registration {
     pub fn poll(&mut self, socket: &UdpSocket, now: Instant) -> Result<()> {
         if now >= self.refresh {
             ensure!(
-                now.saturating_duration_since(self.registered.unwrap_or(self.opened))
-                    < SESSION_TIMEOUT,
+                self.registered || now.saturating_duration_since(self.opened) < SESSION_TIMEOUT,
                 "broker did not acknowledge arena room registration"
             );
             self.sequence += 1;
@@ -69,7 +68,7 @@ impl Registration {
             })?;
             send_bytes(socket, self.broker, &bytes)?;
             self.refresh = now
-                + if self.registered.is_some() {
+                + if self.registered {
                     LEASE_REFRESH
                 } else {
                     RETRY
@@ -121,7 +120,7 @@ impl Registration {
         };
         match packet {
             Packet::Registered { key } if from == self.broker && key == self.key => {
-                self.registered = Some(now);
+                self.registered = true;
                 self.refresh = now + LEASE_REFRESH;
             }
             Packet::Offer { key, ticket, peer } if from == self.broker && key == self.key => {
@@ -164,4 +163,23 @@ impl Registration {
         }
         Ok(None)
     }
+}
+
+#[test]
+fn an_established_room_retries_registration_through_a_broker_outage() -> Result<()> {
+    let host = UdpSocket::bind("127.0.0.1:0")?;
+    let broker = UdpSocket::bind("127.0.0.1:0")?;
+    let broker = broker.local_addr()?;
+    let mut room = Registration::new(&host, broker, "factory")?;
+    let now = room.opened;
+    let reply = Packet::Registered { key: room.key }.encode()?;
+    room.receive(&host, host.local_addr()?, &reply, now)?;
+    assert!(room.poll(&host, now + SESSION_TIMEOUT).is_err());
+    room.receive(&host, broker, &reply, now)?;
+    room.poll(&host, now + SESSION_TIMEOUT)?;
+    room.poll(&host, now + SESSION_TIMEOUT * 2)?;
+    assert_eq!(room.sequence, 3);
+    room.receive(&host, broker, &reply, now + SESSION_TIMEOUT * 2)?;
+    assert_eq!(room.refresh, now + SESSION_TIMEOUT * 2 + LEASE_REFRESH);
+    Ok(())
 }
