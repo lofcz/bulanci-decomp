@@ -7,6 +7,7 @@ pub mod economy;
 mod flags;
 mod radio;
 mod royale;
+mod scoring;
 mod spawn;
 mod vote;
 
@@ -107,6 +108,7 @@ pub enum ObjectiveEvent {
 #[derive(Clone, Debug, Default)]
 pub struct Rules {
     accounts: economy::Ledger,
+    scoring: scoring::Scoring,
     radio_held: u128,
 }
 
@@ -153,7 +155,10 @@ impl Rules {
         for player in &mut frame.players {
             player.cash = 0;
             player.kills = 0;
+            player.assists = 0;
             player.deaths = 0;
+            player.damage = 0;
+            player.mvps = 0;
             player.score = 0;
             player.lives = if frame.mode == Mode::Lives {
                 frame.limit
@@ -171,7 +176,7 @@ impl Rules {
             Mode::BattleRoyale => royale::prepare(frame),
             _ => {}
         }
-        begin_round(frame, &mut self.accounts);
+        self.begin_round(frame);
     }
 
     pub fn before(&mut self, frame: &mut Frame, commands: &[Command]) {
@@ -183,7 +188,7 @@ impl Rules {
                     self.init(frame);
                 } else {
                     frame.round += 1;
-                    begin_round(frame, &mut self.accounts);
+                    self.begin_round(frame);
                 }
             }
             Phase::Warmup if frame.tick >= frame.phase_end => {
@@ -217,7 +222,7 @@ impl Rules {
             Mode::Ctf => flags::tick(frame),
             Mode::Tdm | Mode::Lives => {}
         }
-        score_kills(frame);
+        self.scoring.tally(frame);
         if economy::enabled(frame) {
             self.accounts.settle(frame);
         }
@@ -226,83 +231,46 @@ impl Rules {
             Mode::Ctf | Mode::Tdm => score_limit(frame),
             Mode::Lives | Mode::BattleRoyale => last_survivor(frame),
         }
-    }
-}
-
-fn begin_round(frame: &mut Frame, accounts: &mut economy::Ledger) {
-    frame.objectives.radio.clear();
-    frame.ordnance.clear();
-    frame.smokes.clear();
-    frame.broken_lights = 0;
-    frame.objectives.winner = None;
-    frame.objectives.reason = None;
-    if frame.mode == Mode::Competitive {
-        let attackers = u8::from(frame.round >= frame.limit && frame.limit > 1);
-        let freeze = if economy::enabled(frame) {
-            if frame.round == 1 || attackers != frame.objectives.bomb.attackers {
-                accounts.new_half(frame);
-            }
-            economy::BUY_TICKS
-        } else {
-            FREEZE_TIME
-        };
-        frame.objectives.bomb = Bomb {
-            attackers,
-            ..Bomb::default()
-        };
-        frame.phase = Phase::Warmup;
-        frame.phase_end = frame.tick + freeze;
-    } else {
-        frame.phase = Phase::Live;
-        frame.phase_end = match frame.mode {
-            Mode::BattleRoyale => frame.objectives.zone.deadline,
-            Mode::Ctf | Mode::Tdm => frame.tick + TEAM_TIME_LIMIT,
-            _ => 0,
-        };
-    }
-    spawn::start(frame);
-    if frame.mode == Mode::Competitive {
-        bomb::assign(frame);
-    }
-}
-
-fn score_kills(frame: &mut Frame) {
-    for event in &frame.events {
-        let Event::Kill { killer, victim, .. } = *event else {
-            continue;
-        };
-        let Some(dead) = frame.players.get_mut(victim as usize) else {
-            continue;
-        };
-        dead.deaths = dead.deaths.saturating_add(1);
-        let team = dead.team;
-        if frame.mode == Mode::Lives {
-            dead.lives = dead.lives.saturating_sub(1);
+        if matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
+            self.scoring.finish(frame);
         }
-        if matches!(frame.mode, Mode::Ctf | Mode::Tdm)
-            || (frame.mode == Mode::Lives && dead.lives > 0)
-        {
-            let ready = frame.tick + RESPAWN_DELAY;
-            dead.respawn_at = if frame.mode == Mode::Ctf {
-                ready + frame.phase_end.saturating_sub(ready) % FLAG_REINFORCEMENTS
+    }
+
+    fn begin_round(&mut self, frame: &mut Frame) {
+        self.scoring.reset(frame);
+        frame.objectives.radio.clear();
+        frame.ordnance.clear();
+        frame.smokes.clear();
+        frame.broken_lights = 0;
+        frame.objectives.winner = None;
+        frame.objectives.reason = None;
+        if frame.mode == Mode::Competitive {
+            let attackers = u8::from(frame.round >= frame.limit && frame.limit > 1);
+            let freeze = if economy::enabled(frame) {
+                if frame.round == 1 || attackers != frame.objectives.bomb.attackers {
+                    self.accounts.new_half(frame);
+                }
+                economy::BUY_TICKS
             } else {
-                ready
+                FREEZE_TIME
             };
+            frame.objectives.bomb = Bomb {
+                attackers,
+                ..Bomb::default()
+            };
+            frame.phase = Phase::Warmup;
+            frame.phase_end = frame.tick + freeze;
         } else {
-            dead.lives = 0;
+            frame.phase = Phase::Live;
+            frame.phase_end = match frame.mode {
+                Mode::BattleRoyale => frame.objectives.zone.deadline,
+                Mode::Ctf | Mode::Tdm => frame.tick + TEAM_TIME_LIMIT,
+                _ => 0,
+            };
         }
-        let Some(scorer) = frame.players.get_mut(killer as usize) else {
-            continue;
-        };
-        if killer == victim || (team != SOLO && scorer.team == team) {
-            scorer.score -= 1;
-        } else {
-            scorer.kills = scorer.kills.saturating_add(1);
-            scorer.score += 1;
-            if frame.mode == Mode::Tdm {
-                let score = &mut frame.scores[scorer.team as usize];
-                *score = score.saturating_add(1);
-            }
+        spawn::start(frame);
+        if frame.mode == Mode::Competitive {
+            bomb::assign(frame);
         }
     }
 }

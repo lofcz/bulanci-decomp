@@ -7,7 +7,6 @@ pub const SITE_RADIUS: i32 = 84;
 pub const BOMB_TIMER: u32 = 40 * HZ;
 const MIN_PULSE_INTERVAL: u32 = 15 * HZ / 100;
 const DEFUSE_REACH: i32 = 44;
-const OBJECTIVE_BONUS: i32 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bomb {
@@ -199,7 +198,7 @@ fn complete_action(frame: &mut Frame) -> Option<EndReason> {
     let map = frame.map();
     let bomb = &mut frame.objectives.bomb;
     let player = bomb.user?;
-    let p = &mut frame.players[player as usize];
+    let p = &frame.players[player as usize];
     if !p.alive() {
         bomb.cancel();
         return None;
@@ -210,14 +209,12 @@ fn complete_action(frame: &mut Frame) -> Option<EndReason> {
     }
     bomb.cancel();
     if bomb.planted() {
-        p.score += OBJECTIVE_BONUS;
         bomb.site = None;
         bomb.explodes_at = 0;
         emit(frame, ObjectiveEvent::Defused { player });
         Some(EndReason::Defused)
     } else {
         let site = site_at(map, p.pos)?;
-        p.score += OBJECTIVE_BONUS;
         bomb.site = Some(site);
         bomb.carrier = None;
         bomb.pos = p.pos;

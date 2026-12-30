@@ -1,7 +1,6 @@
 use super::*;
 
 const RETURN_DELAY: u32 = 30 * HZ;
-const CAPTURE_BONUS: i32 = 5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Flag {
@@ -32,7 +31,6 @@ pub(super) fn tick(frame: &mut Frame) {
         let enemy = frame.objectives.flags[1 - team];
         if let Some(player) = enemy.carrier {
             if own.home() && near(frame.map(), own.pos, enemy.pos, TOUCH_RADIUS) {
-                frame.players[player as usize].score += CAPTURE_BONUS;
                 frame.scores[team] = frame.scores[team].saturating_add(1);
                 frame.objectives.flags[1 - team] = Flag::at(frame.map().flags[1 - team]);
                 emit(frame, ObjectiveEvent::Captured { player });
