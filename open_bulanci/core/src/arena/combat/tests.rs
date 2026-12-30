@@ -666,3 +666,30 @@ fn a_blind_shot_still_hits_the_current_target() {
     step(&mut combat, &mut frame, &[shot]);
     assert_eq!(frame.players[1].hp, 0);
 }
+
+#[test]
+fn planted_charge_hits_both_teams_and_lamps_but_does_not_cross_solid_walls() {
+    let mut frame = scene(&[
+        ground(400, 190),
+        ground(400, 310),
+        ground(400, 114),
+        ground(154, 260),
+    ]);
+    for actor in &mut frame.players {
+        actor.team = actor.id % 2;
+    }
+    detonate_charge(&mut frame, ground(400, 214));
+    assert_eq!(frame.players[0].hp, 0);
+    assert_eq!(frame.players[1].hp, 0);
+    assert_eq!(frame.players[2].hp, MAX_HEALTH);
+    assert_eq!(frame.players[3].hp, MAX_HEALTH);
+    assert_eq!(frame.broken_lights & 1, 1);
+    assert_eq!(
+        frame
+            .events
+            .iter()
+            .filter(|e| matches!(e, Event::Kill { killer: SOLO, .. }))
+            .count(),
+        2
+    );
+}

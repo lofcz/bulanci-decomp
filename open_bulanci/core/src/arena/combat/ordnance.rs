@@ -329,54 +329,80 @@ pub const fn blast_radius(weapon: Weapon) -> i32 {
     }
 }
 
+pub const CHARGE_RADIUS: i32 = 420;
+
+pub fn detonate_charge(frame: &mut Frame, pos: Point) {
+    let origin = pos + Point::new(0, 0, 8);
+    let occupants = (1 << frame.players.len()) - 1;
+    explode(
+        frame,
+        origin,
+        Weapon::Explosive,
+        crate::arena::SOLO,
+        CHARGE_RADIUS,
+        200,
+        occupants,
+    );
+}
+
 impl Combat {
     fn explode(&self, frame: &mut Frame, p: &Projectile) {
-        let pos = p.pos;
-        let weapon = p.weapon;
-        frame.events.push(Event::Blast { pos, weapon });
-        if weapon == Weapon::Smoke {
-            frame.smokes.push(Smoke {
-                pos,
-                expires: frame.tick + SMOKE_TICKS,
-            });
-            return;
+        let radius = blast_radius(p.weapon);
+        let nearby = self.history.back().unwrap().actors.nearby(p.pos, radius);
+        let peak = if p.weapon == Weapon::Explosive {
+            140
+        } else {
+            130
+        };
+        explode(frame, p.pos, p.weapon, p.owner, radius, peak, nearby);
+    }
+}
+
+fn explode(
+    frame: &mut Frame,
+    pos: Point,
+    weapon: Weapon,
+    owner: u8,
+    radius: i32,
+    peak: i64,
+    nearby: u128,
+) {
+    frame.events.push(Event::Blast { pos, weapon });
+    if weapon == Weapon::Smoke {
+        frame.smokes.push(Smoke {
+            pos,
+            expires: frame.tick + SMOKE_TICKS,
+        });
+        return;
+    }
+    let radius2 = i64::from(radius).pow(2);
+    for i in indices(nearby) {
+        let actor = &frame.players[i];
+        if !actor.alive() {
+            continue;
         }
-        let radius = blast_radius(weapon);
-        let radius2 = i64::from(radius).pow(2);
-        let nearby = self.history.back().unwrap().actors.nearby(pos, radius);
-        for i in indices(nearby) {
-            let actor = &frame.players[i];
-            if !actor.alive() {
-                continue;
-            }
-            if weapon == Weapon::Flash {
-                flash(frame, pos, i);
-                continue;
-            }
-            let center = aim_at(actor);
-            let d2 = pos.distance_squared(center);
-            if d2 >= radius2 {
-                continue;
-            }
-            let samples = [-10, 0, 10];
-            let exposed = samples
-                .into_iter()
-                .filter(|&z| frame.map().clear(pos, center + Point::new(0, 0, z)))
-                .count() as i64;
-            let peak = if weapon == Weapon::Explosive {
-                140
-            } else {
-                130
-            };
-            let amount = peak * (radius2 - d2) * exposed / (radius2 * samples.len() as i64);
-            damage(frame, p.owner, i, weapon, amount as i16);
+        if weapon == Weapon::Flash {
+            flash(frame, pos, i);
+            continue;
         }
-        if weapon != Weapon::Flash {
-            let map = frame.map();
-            for (i, light) in map.lights.iter().enumerate() {
-                if pos.distance_squared(light.pos) <= radius2 && map.clear(pos, light.pos) {
-                    break_light(frame, i);
-                }
+        let center = aim_at(actor);
+        let d2 = pos.distance_squared(center);
+        if d2 >= radius2 {
+            continue;
+        }
+        let samples = [-10, 0, 10];
+        let exposed = samples
+            .into_iter()
+            .filter(|&z| frame.map().clear(pos, center + Point::new(0, 0, z)))
+            .count() as i64;
+        let amount = peak * (radius2 - d2) * exposed / (radius2 * samples.len() as i64);
+        damage(frame, owner, i, weapon, amount as i16);
+    }
+    if weapon != Weapon::Flash {
+        let map = frame.map();
+        for (i, light) in map.lights.iter().enumerate() {
+            if pos.distance_squared(light.pos) <= radius2 && map.clear(pos, light.pos) {
+                break_light(frame, i);
             }
         }
     }
