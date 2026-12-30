@@ -13,31 +13,49 @@ use support::Reference;
 const SEED: u32 = 7240;
 const POLL_MS: u32 = 20;
 
-fn controls(poll: u32) -> FrameInputs {
-    use Action::*;
-    #[derive(Clone, Copy, PartialEq)]
-    enum Action {
-        Left,
-        Right,
-        Up,
-        Down,
-        Fire,
+#[derive(Clone, Copy, PartialEq)]
+enum Action {
+    Idle,
+    Left,
+    Right,
+    Up,
+    Down,
+    Fire,
+    Switch,
+}
+
+impl Action {
+    fn input(self) -> FrameInputs {
+        FrameInputs {
+            left: self == Self::Left,
+            right: self == Self::Right,
+            up: self == Self::Up,
+            down: self == Self::Down,
+            shoot: self == Self::Fire,
+            next_weapon: self == Self::Switch,
+        }
     }
+}
+
+fn training_input(poll: u32) -> FrameInputs {
+    use Action::*;
     const KEYS: [Action; 15] = [
         Up, Up, Left, Fire, Up, Fire, Right, Fire, Down, Fire, Left, Fire, Fire, Fire, Up,
     ];
     if poll % 31 >= 15 {
         return FrameInputs::default();
     }
-    let key = KEYS[(poll / 31) as usize % KEYS.len()];
-    FrameInputs {
-        left: key == Left,
-        right: key == Right,
-        up: key == Up,
-        down: key == Down,
-        shoot: key == Fire,
-        ..FrameInputs::default()
+    KEYS[(poll / 31) as usize % KEYS.len()].input()
+}
+
+fn duel_inputs(mut poll: u32, actions: &[(u32, Action, Action)]) -> [Option<FrameInputs>; 2] {
+    for &(ticks, first, second) in actions {
+        if poll < ticks {
+            return [Some(first.input()), Some(second.input())];
+        }
+        poll -= ticks;
     }
+    [Some(FrameInputs::default()); 2]
 }
 
 fn compare_training(map: u32, intro_ms: u32, frames: &[(u32, u32)]) -> Result<()> {
@@ -51,11 +69,30 @@ fn compare_recording(
     intro_ms: u32,
     frames: &[(u32, u32)],
 ) -> Result<()> {
+    compare_round(map, seed, interval_ms, intro_ms, frames, None)
+}
+
+fn compare_round(
+    map: u32,
+    seed: u32,
+    interval_ms: u32,
+    intro_ms: u32,
+    frames: &[(u32, u32)],
+    duel: Option<&[(u32, Action, Action)]>,
+) -> Result<()> {
     let mut capture = Reference::new()?;
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 124, 235);
     sim.player_mut(0).unwrap().name = "Bulík".to_owned();
-    sim.start_round(RoundRules::training(), seed);
+    let locals: &[u8] = if duel.is_some() {
+        sim.add_player(1, 2, 100, 100);
+        sim.player_mut(1).unwrap().name = "Uzlík".to_owned();
+        sim.start_round(RoundRules::default(), seed);
+        &[0, 1]
+    } else {
+        sim.start_round(RoundRules::training(), seed);
+        &[0]
+    };
     let (mut runtime, mut level) = LevelRuntime::load_with_intro(
         LevelSource::stock(map)?,
         seed,
@@ -73,7 +110,11 @@ fn compare_recording(
     let mut polls = 0;
     for &(target, expected) in frames {
         while polls < target {
-            runtime.step(&mut level, &mut sim, &[Some(controls(polls))], interval_ms)?;
+            let inputs = match duel {
+                Some(actions) => duel_inputs(polls, actions),
+                None => [Some(training_input(polls)), None],
+            };
+            runtime.step(&mut level, &mut sim, &inputs[..locals.len()], interval_ms)?;
             polls += 1;
             capture.canvas.clear();
             arena::draw(
@@ -84,7 +125,7 @@ fn compare_recording(
                 &sim.state,
                 &level,
                 level.now_ms as u32,
-                &[0],
+                locals,
                 &hud,
             );
         }
@@ -104,6 +145,195 @@ fn compare_recording(
         assert_eq!(crc.sum(), expected, "map {map}, poll {polls}");
     }
     Ok(())
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn bedtime_story_local_duel_gunfire_and_mine_death_match_retail_180() -> Result<()> {
+    use Action::*;
+    compare_round(
+        65856,
+        7240,
+        20,
+        5020,
+        &[
+            (1, 0xbeeab2ed),
+            (117, 0x44ceea4f),
+            (262, 0x072dfef2),
+            (494, 0xea5996ce),
+            (581, 0x0b56fc28),
+            (610, 0xaae007de),
+            (784, 0x5b65def6),
+            (931, 0xa3d6b4e6),
+            (1209, 0xd02ad37f),
+            (1244, 0x8026d7ad),
+            (1316, 0xb872a37a),
+            (1370, 0x28c72e35),
+            (1514, 0x158eaba7),
+            (1534, 0x10410b07),
+            (1609, 0x65906668),
+            (1615, 0x8324256f),
+            (1617, 0xc1be5629),
+            (1624, 0xebb3dd2c),
+            (1641, 0x7cf18e5e),
+            (1677, 0x57e3215f),
+            (1730, 0x4a61bc90),
+        ],
+        Some(&[
+            (15, Up, Right),
+            (16, Idle, Idle),
+            (15, Up, Fire),
+            (16, Idle, Idle),
+            (15, Left, Right),
+            (16, Idle, Idle),
+            (15, Fire, Up),
+            (16, Idle, Idle),
+            (15, Up, Fire),
+            (16, Idle, Idle),
+            (15, Fire, Left),
+            (16, Idle, Idle),
+            (15, Right, Down),
+            (16, Idle, Idle),
+            (15, Fire, Fire),
+            (16, Idle, Idle),
+            (14, Down, Up),
+            (2, Idle, Idle),
+            (24, Idle, Up),
+            (195, Idle, Left),
+            (9, Idle, Fire),
+            (31, Idle, Right),
+            (70, Idle, Down),
+            (12, Idle, Right),
+            (9, Idle, Fire),
+            (40, Idle, Right),
+            (57, Left, Right),
+            (36, Left, Down),
+            (23, Idle, Down),
+            (2, Idle, Left),
+            (9, Idle, Fire),
+            (42, Idle, Idle),
+            (4, Idle, Fire),
+            (201, Idle, Idle),
+            (45, Up, Idle),
+            (104, Left, Idle),
+            (60, Down, Idle),
+            (9, Fire, Idle),
+            (14, Right, Idle),
+            (30, Fire, Idle),
+            (54, Down, Idle),
+            (4, Right, Idle),
+            (16, Fire, Idle),
+            (3, Idle, Idle),
+            (38, Fire, Idle),
+            (145, Idle, Idle),
+            (32, Idle, Up),
+            (46, Idle, Left),
+            (9, Switch, Idle),
+            (3, Idle, Idle),
+            (11, Fire, Idle),
+            (17, Idle, Idle),
+            (4, Switch, Idle),
+            (6, Idle, Idle),
+            (22, Fire, Idle),
+        ]),
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn dj_slaughter_local_duel_rocket_hit_and_mine_match_retail_180() -> Result<()> {
+    use Action::*;
+    compare_round(
+        65855,
+        6766,
+        17,
+        5032,
+        &[
+            (299, 0xdae13637),
+            (323, 0x4633b977),
+            (383, 0x64aae4fc),
+            (408, 0xb59c7255),
+            (421, 0x0cbae38c),
+            (539, 0xe62a7358),
+            (599, 0x6e89f158),
+            (624, 0xbb129ce4),
+            (635, 0x403e06e7),
+            (743, 0xd69f0b9b),
+            (755, 0x48923727),
+            (875, 0x69a09e5d),
+            (923, 0xc4000d4e),
+        ],
+        Some(&[
+            (302, Idle, Idle),
+            (44, Up, Up),
+            (23, Left, Idle),
+            (6, Fire, Idle),
+            (179, Idle, Idle),
+            (57, Down, Right),
+            (9, Fire, Fire),
+        ]),
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn eight_bit_local_duel_keeps_the_exit_pose_after_a_running_teleport() -> Result<()> {
+    use Action::*;
+    compare_round(
+        65859,
+        6592,
+        16,
+        5056,
+        &[
+            (191, 0x1438aa0b),
+            (200, 0x55aaf3fd),
+            (214, 0xfa46eaa7),
+            (223, 0x9b9315fc),
+            (227, 0x42f7ee28),
+            (237, 0x25494563),
+            (275, 0x19499ae7),
+        ],
+        Some(&[
+            (17, Idle, Idle),
+            (69, Idle, Left),
+            (138, Idle, Up),
+            (12, Idle, Idle),
+            (35, Idle, Left),
+            (3, Idle, Fire),
+        ]),
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn eight_bit_local_duel_rocket_blast_at_the_guard_matches_retail_180() -> Result<()> {
+    use Action::*;
+    compare_round(
+        65859,
+        6592,
+        16,
+        5056,
+        &[
+            (728, 0x739acc01),
+            (749, 0x501df8fd),
+            (770, 0x538a6f7d),
+            (785, 0x25baddd0),
+            (792, 0xfe1270ea),
+            (799, 0xf011d826),
+            (812, 0xaab69da8),
+            (980, 0xf6fae0e0),
+        ],
+        Some(&[
+            (632, Idle, Idle),
+            (69, Left, Idle),
+            (47, Up, Idle),
+            (14, Left, Idle),
+            (9, Up, Idle),
+            (8, Fire, Idle),
+            (49, Idle, Idle),
+            (8, Fire, Idle),
+        ]),
+    )
 }
 
 #[test]

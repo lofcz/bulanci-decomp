@@ -229,8 +229,15 @@ impl EngineSimulation {
             let point = self.state.teleports[i];
             let frame = (now.saturating_sub(point.started_ms) / 71).min(7) as u8;
             if point.frame < 3 && frame >= 3 {
-                let pos = self.center_for_hitbox(point.destination);
                 if let Some(index) = self.player_index(point.player_id) {
+                    let pos = self.center_for_hitbox(point.destination);
+                    let player = &mut self.state.players[index];
+                    let sway = std::mem::take(&mut player.sway);
+                    let pos = if player.facing_dir < UP {
+                        pos.offset(0, sway)
+                    } else {
+                        pos.offset(sway, 0)
+                    };
                     self.move_player_to(index, pos);
                     self.collect_items(index);
                     self.refresh_movement_zones(index);

@@ -181,6 +181,7 @@ impl EngineSimulation {
             next_event: 0,
             callback: &mut callback,
         };
+        self.advance_explosions(&mut hits)?;
         for slot in (0..self.timers.before_level.len()).rev() {
             let Some(&timer) = self.timers.before_level.get(slot) else {
                 continue;
@@ -225,7 +226,6 @@ impl EngineSimulation {
             hits.dispatch(self)?;
         }
         self.advance_mines();
-        self.advance_explosions(&mut hits)?;
         self.check_round(before);
         let mut expired = Vec::new();
         for timer in &mut self.state.timers {
