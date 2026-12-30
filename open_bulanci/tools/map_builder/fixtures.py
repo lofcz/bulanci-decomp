@@ -1,0 +1,85 @@
+from builder import UNIT
+
+
+def fixtures(arena, drops):
+    markers = arena.spawns[0] + arena.spawns[1] + arena.sites + arena.flags + arena.loot + drops
+    occupied = {(x // UNIT, y // UNIT) for x, y, _ in markers}
+    for low, high, _, _ in arena.solids:
+        occupied.update((x, y) for y in range(low[1] // UNIT, high[1] // UNIT)
+                        for x in range(low[0] // UNIT, high[0] // UNIT))
+    parts = {
+        "crate": ("Timber", "shipping crate", 31, 31, 32),
+        "spool": ("Timber", "yarn spool", 27, 27, 41),
+        "sack": ("Canvas", "flour sack", 28, 26, 34),
+        "pillow": ("Canvas", "feather cushion", 31, 27, 19),
+        "sign": ("Timber", "signboard", 31, 10, 52),
+        "planter": ("Tile", "flowerpot", 28, 28, 35),
+        "logs": ("Timber", "firewood", 32, 26, 23),
+        "window": ("Glass", "display pane", 32, 6, 48),
+    }
+
+    def place(x, y, mesh):
+        material, tag, w, d, h = parts[mesh]
+        for distance in range(4):
+            for dx in range(-distance, distance + 1):
+                for dy in (distance - abs(dx), abs(dx) - distance):
+                    u, v = x + dx, y + dy
+                    if not (1 <= u < arena.width - 1 and 1 <= v < arena.height - 1):
+                        continue
+                    if (u, v) in occupied:
+                        continue
+                    neighbors = ((u + 1, v), (u - 1, v), (u, v - 1), (u, v + 1))
+                    if sum(p in occupied for p in neighbors) > 2:
+                        continue
+                    occupied.add((u, v))
+                    arena.part(u + (UNIT - w) / (UNIT * 2), v + (UNIT - d) / (UNIT * 2),
+                               w / UNIT, d / UNIT, h, material, tag, mesh)
+                    return
+        raise ValueError(f"{arena.name}: no room for {mesh} near {x},{y}")
+
+    if arena.slug == "mill":
+        for x, y in ((6, 4), (10, 35)):
+            place(x + 2, y + 3, "spool")
+            place(x + 8, y + 7, "spool")
+            place(x + 1, y + 7, "pillow")
+        for x, y in ((38, 4), (36, 32)):
+            place(x + 1, y + 8, "crate")
+            place(x + 2, y + 8, "crate")
+            place(x + 1, y + 9, "sack")
+            place(x + 8, y + 1, "window")
+            place(x + 9, y + 1, "window")
+        for x, y in ((21, 8), (20, 32), (46, 16), (54, 36)):
+            place(x, y, "crate")
+            place(x + 1, y, "sack")
+    elif arena.slug == "fair":
+        for (x, y, _), _, _ in arena.lights[2:14]:
+            u, v = x // UNIT, y // UNIT
+            place(u + 1, v + 1, "window")
+            place(u - 3, v + 2, "planter")
+            place(u + 3, v + 1, "sack" if u % 2 else "crate")
+        for x, y in ((14, 12), (31, 7), (40, 43), (56, 49)):
+            place(x, y, "sign")
+    elif arena.slug == "grove":
+        for (x, y, _), _, color in arena.lights:
+            u, v = x // UNIT, y // UNIT
+            if color == (255, 202, 111):
+                place(u - 5, v + 1, "logs")
+                place(u - 5, v + 2, "sack")
+                place(u + 4, v - 4, "window")
+            elif color == (255, 178, 98):
+                place(u + 3, v - 2, "crate")
+                place(u - 4, v + 1, "logs")
+            elif color == (152, 238, 204):
+                place(u - 3, v - 3, "planter")
+                place(u + 2, v + 3, "crate")
+            else:
+                place(u - 5, v + 3, "sign")
+                place(u + 4, v + 4, "crate")
+    elif arena.slug == "castle":
+        for x, y in ((8, 8), (86, 8), (7, 67), (86, 67), (31, 4), (68, 4), (36, 70), (72, 70)):
+            place(x, y, "crate")
+            place(x + 1, y, "sack")
+            place(x, y + 1, "logs")
+        for x, y in ((18, 19), (37, 17), (56, 23), (79, 25), (19, 51), (41, 58), (53, 56), (80, 51)):
+            place(x, y, "planter")
+            place(x + 1, y, "pillow")

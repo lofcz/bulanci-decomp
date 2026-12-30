@@ -14,7 +14,8 @@ MAX_LIGHTS = 64
 TEAM_SIZE = 10
 DROP_COUNT = 100
 NAV_CHUNK = 8
-OUTPUT = Path(__file__).resolve().parents[2] / "assets" / "arenas"
+CONTENT = Path(__file__).resolve().parents[2] / "content"
+MAPS = CONTENT / "maps"
 
 
 def center(x, y, z=0):
@@ -43,6 +44,7 @@ class Arena:
         self.number = number
         self.name = name
         self.theme = theme
+        self.slug = theme.lower()
         self.ground = ground
         self.width = width
         self.height = height
@@ -54,6 +56,11 @@ class Arena:
         self.flags = []
         self.sites = []
         self.loot = []
+        self.parts = []
+        self.scenery = []
+        self.cutouts = []
+        self.ground_texture = ""
+        self.atlas = ""
 
     def solid(self, x, y, width, depth, top, material, base=0, ramp="Flat", accessible=False):
         assert 0 <= x < x + width <= self.width and 0 <= y < y + depth <= self.height
@@ -67,17 +74,24 @@ class Arena:
         if accessible:
             self.layers.add(len(self.solids))
         self.solids.append((low, high, ramp, material))
+        return len(self.solids) - 1
 
     def wall(self, x, y, width, depth, material="Brick", height=96):
-        self.solid(x, y, width, depth, height, material)
+        return self.solid(x, y, width, depth, height, material)
+
+    def part(self, x, y, width, depth, height, material, tag, mesh="", health=0, base=0):
+        low = round(x * UNIT), round(y * UNIT), base
+        high = round((x + width) * UNIT), round((y + depth) * UNIT), base + height
+        self.parts.append(dict(min=low, max=high, material=material, tag=tag, mesh=mesh, health=health))
+        return len(self.parts) - 1
 
     def deck(self, x, y, width, depth, material="Timber", height=96):
-        self.solid(x, y, width, depth, height, material, height - 16, accessible=True)
+        return self.solid(x, y, width, depth, height, material, height - 16, accessible=True)
 
     def ramp(self, x, y, direction, width=4, material="Timber", height=96):
         length = 3 * height // UNIT
         w, d = (length, width) if direction in ("East", "West") else (width, length)
-        self.solid(x, y, w, d, height, material, ramp=direction, accessible=True)
+        return self.solid(x, y, w, d, height, material, ramp=direction, accessible=True)
 
     def light(self, x, y, z=61, radius=234, color=(255, 202, 124)):
         assert len(self.lights) < MAX_LIGHTS
@@ -217,23 +231,91 @@ class Arena:
     def landings(self, floors, occupied):
         return self.positions(floors, DROP_COUNT, occupied + self.loot, 719)
 
-    def bake(self):
+    def source(self):
+        floors, _ = self.reachable()
+        blocked = set()
+        for part in self.parts:
+            low, high = part["min"], part["max"]
+            if low[2] < UNIT:
+                for x in range(low[0] // UNIT, (high[0] - 1) // UNIT + 1):
+                    for y in range(low[1] // UNIT, (high[1] - 1) // UNIT + 1):
+                        blocked.add((x, y, 0))
+        clear = {p: layer for p, layer in floors.items() if p not in blocked}
+        occupied = self.sites + self.flags + self.spawns[0] + self.spawns[1]
+        self.loot += self.positions(clear, self.supply_count - len(self.loot), occupied + self.loot, 111)
+        drops = self.landings(clear, occupied)
+        scene = CONTENT / "scene" / f"{self.slug}.json"
+        scenery = json.loads(scene.read_text()) if scene.is_file() else self.scenery
+        accents = CONTENT / "scene" / f"{self.slug}.brushes.json"
+        brushes = json.loads(accents.read_text()) if accents.is_file() else []
+        return dict(
+            id=self.number, slug=self.slug, name=self.name, theme=self.theme, ground=self.ground,
+            width=self.width * UNIT, height=self.height * UNIT,
+            surfaces=json.loads((CONTENT / "materials" / "surfaces.json").read_text()),
+            solids=self.solids, walkable=sorted(self.layers), parts=self.parts,
+            ground_texture=self.ground_texture, atlas=self.atlas, cutouts=self.cutouts, scenery=scenery,
+            brushes=brushes, props=self.props, lights=self.lights, spawns=self.spawns, flags=self.flags,
+            sites=self.sites, drops=drops, loot=self.loot,
+        )
+
+    @classmethod
+    def bake(cls, data):
+        self = cls(data["id"], data["name"], data["theme"], data["ground"],
+                   data["width"] // UNIT, data["height"] // UNIT)
+        self.layers = set(data["walkable"])
+        for field in ("solids", "spawns", "flags", "sites", "loot", "parts", "lights"):
+            setattr(self, field, data[field])
         floors, adjacent = self.reachable()
+        validate(data, floors)
         zones, portals = navigation(floors, adjacent)
         routes = first_hops(zones, portals)
-        occupied = self.sites + self.flags + self.spawns[0] + self.spawns[1]
-        self.loot += self.positions(floors, self.supply_count - len(self.loot), occupied + self.loot, 111)
-        drops = self.landings(floors, occupied)
-        data = dict(
-            id=self.number, name=self.name, theme=self.theme, ground=self.ground,
-            width=self.width * UNIT, height=self.height * UNIT, solids=self.solids,
-            props=self.props, lights=self.lights, spawns=self.spawns, flags=self.flags,
-            sites=self.sites, drops=drops, loot=self.loot, areas=zones, portals=portals,
-        )
         print(f"{self.name}: {len(floors)} walkable cells, {len(zones)} areas, "
-              f"{len(portals)} portals, {len(self.solids)} solids, {len(self.lights)} lights")
-        geometry = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+              f"{len(portals)} portals, {len(self.solids)} solids, {len(self.parts)} parts, "
+              f"{len(self.lights)} lights")
+        geometry = json.dumps(dict(data, areas=zones, portals=portals),
+                              ensure_ascii=False, separators=(",", ":")).encode()
         return b"OBAR\x01\0" + geometry + b"\0" + routes
+
+
+def overlap(low, high, other_low, other_high):
+    return all(a < d and b > c for a, b, c, d in zip(low, high, other_low, other_high))
+
+
+def validate(data, floors):
+    slug = data["slug"]
+    assert 0 < len(data["lights"]) <= MAX_LIGHTS
+    assert data["width"] % 128 == data["height"] % 128 == 0
+    assert len(data["spawns"]) == 2 and all(len(team) == TEAM_SIZE for team in data["spawns"])
+    assert len(set(map(tuple, data["drops"]))) == DROP_COUNT == len(data["drops"])
+    markers = data["spawns"][0] + data["spawns"][1] + data["sites"] + data["flags"] + data["loot"] + data["drops"]
+    for x, y, z in markers:
+        assert (x // UNIT, y // UNIT, z) in floors, (slug, "unreachable marker", x, y, z)
+    materials = {surface["material"] for surface in data["surfaces"] if surface["tag"]}
+    assert data["ground"] in materials
+    assert all(brush[3] in materials for brush in data["solids"])
+    for instance in data["cutouts"] + data["scenery"] + data["brushes"]:
+        for key in ("solid", "part", "light"):
+            if key in instance and instance[key] is not None:
+                assert 0 <= instance[key] < len(data[key + "s"]), (slug, instance)
+        assert all(0 <= i < len(data["solids"]) for i in instance.get("solids", []))
+    for cutout in data["cutouts"]:
+        left, top, right, bottom = cutout["uv"]
+        assert 0 <= left < right <= 1 and 0 <= top < bottom <= 1, (slug, cutout)
+    for key in ("ground_texture", "atlas"):
+        if data.get(key):
+            assert (CONTENT / data[key]).is_file(), (slug, data[key])
+    bounds = [(low, high) for low, high, _, _ in data["solids"]]
+    for part in data["parts"]:
+        low, high = part["min"], part["max"]
+        assert part["material"] in materials and part["tag"]
+        assert all(0 <= a < b for a, b in zip(low, high)), (slug, part)
+        assert high[0] <= data["width"] and high[1] <= data["height"], (slug, part)
+        for a, b in bounds:
+            assert not overlap(a, b, low, high), (slug, "overlap", part, a, b)
+        for x, y, z in markers:
+            assert not overlap((x - HALF, y - HALF, z), (x + HALF, y + HALF, z + UNIT),
+                               low, high), (slug, "blocked marker", part, x, y, z)
+        bounds.append((low, high))
 
 
 def navigation(floors, adjacent):
