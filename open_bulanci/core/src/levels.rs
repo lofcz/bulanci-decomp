@@ -3,12 +3,15 @@ mod host;
 mod model;
 mod source;
 
+#[cfg(test)]
+mod tests;
+
 use crate::engine::{EngineSimulation, LevelEvent, TICK_RATE};
 use crate::luau_vm::Program;
 use crate::{FrameInputs, GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
 pub use community::translate as translate_level_script;
-pub(crate) use host::Host;
+pub(crate) use host::{Host, HostNotification};
 pub use model::*;
 use serde::{Deserialize, Serialize};
 pub use source::{content_hash, LevelSource, FIRST_LEVEL_RESOURCE, STOCK_LEVELS};
@@ -16,12 +19,47 @@ use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 
 const MAX_DISPATCHES: u32 = 65_536;
+const MAX_STREAM_BYTES: usize = 4096;
+const MAX_SCRIPT_PAYLOAD: usize = MAX_STREAM_BYTES - size_of::<u8>() - size_of::<u16>();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct ZoneActor {
     bounds: MapObstacle,
     hitbox: MapObstacle,
     invisible: bool,
+}
+
+impl ZoneActor {
+    fn at_slot(simulation: &EngineSimulation, slot: u8) -> Option<Self> {
+        simulation.player(slot).map(|actor| Self {
+            bounds: actor.bounds(),
+            hitbox: if actor.is_alive {
+                actor.hitbox_with(simulation.tunables)
+            } else {
+                MapObstacle::default()
+            },
+            invisible: actor.invisible,
+        })
+    }
+}
+
+impl LevelZone {
+    fn update_actor(&mut self, slot: u8, actor: Option<ZoneActor>) -> Option<bool> {
+        if slot >= 4 && self.flags & Self::INCLUDE_BOTS == 0 {
+            return None;
+        }
+        let bit = if slot < 4 { slot } else { 9 + (127 - slot) };
+        let mask = 1u32.wrapping_shl(bit.into());
+        let inside = actor.is_some_and(|active| {
+            (!active.invisible || self.flags & Self::INCLUDE_INVISIBLE != 0)
+                && self.contains(active.hitbox)
+        });
+        if (self.occupants & mask != 0) == inside {
+            return None;
+        }
+        self.occupants ^= mask;
+        Some(inside)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,7 +227,7 @@ impl LevelState {
         }
         for stream in self.streams.values() {
             ensure!(
-                stream.cursor <= stream.bytes.len() && stream.bytes.len() <= 4096,
+                stream.cursor <= stream.bytes.len() && stream.bytes.len() <= MAX_STREAM_BYTES,
                 "invalid level stream"
             );
         }
@@ -207,7 +245,11 @@ impl LevelState {
         name: &str,
         args: &[i32],
     ) -> mlua::Result<i32> {
-        vm.call(&mut Host::new(self, simulation), name, args)
+        let mut host = Host::new(self, simulation);
+        if matches!(name, "Start" | "EnterZone" | "LeaveZone") {
+            host.linked = true;
+        }
+        vm.call(&mut host, name, args)
     }
 }
 
@@ -448,7 +490,10 @@ impl LevelRuntime {
         sim: &mut EngineSimulation,
         payload: &[u8],
     ) -> Result<()> {
-        ensure!(payload.len() <= 4093, "script payload exceeds message size");
+        ensure!(
+            payload.len() <= MAX_SCRIPT_PAYLOAD,
+            "script payload exceeds message size"
+        );
         let handle = state.comm_stream;
         if let Some(stream) = state.streams.get_mut(&handle) {
             stream.bytes.clear();
@@ -569,15 +614,7 @@ impl LevelRuntime {
         simulation: &mut EngineSimulation,
         slot: u8,
     ) -> Result<()> {
-        let actor = simulation.player(slot).map(|actor| ZoneActor {
-            bounds: actor.bounds(),
-            hitbox: if actor.is_alive {
-                actor.hitbox_with(simulation.tunables)
-            } else {
-                MapObstacle::default()
-            },
-            invisible: actor.invisible,
-        });
+        let actor = ZoneActor::at_slot(simulation, slot);
         let previous = match actor {
             Some(active) => state.zone_actors.insert(slot, active),
             None => state.zone_actors.remove(&slot),
@@ -585,19 +622,9 @@ impl LevelRuntime {
         if previous == actor || (state.stopped && (32..40).contains(&slot)) {
             return Ok(());
         }
-        let bit = if slot < 4 { slot } else { 9 + (127 - slot) };
-        let mask = 1u32.wrapping_shl(bit.into());
         for i in (0..state.zones.len()).rev() {
             let zone = &mut state.zones[i];
-            if slot >= 4 && zone.flags & LevelZone::INCLUDE_BOTS == 0 {
-                continue;
-            }
-            let inside = actor.is_some_and(|active| {
-                (!active.invisible || zone.flags & LevelZone::INCLUDE_INVISIBLE != 0)
-                    && zone.contains(active.hitbox)
-            });
-            if (zone.occupants & mask != 0) != inside {
-                zone.occupants ^= mask;
+            if let Some(inside) = zone.update_actor(slot, actor) {
                 let id = zone.id;
                 let event = if inside { "EnterZone" } else { "LeaveZone" };
                 self.call(state, simulation, event, &[id, slot.into()])?;

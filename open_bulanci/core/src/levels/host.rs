@@ -2,10 +2,16 @@ use super::*;
 use crate::MapObstacle;
 use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
 
+pub(crate) enum HostNotification {
+    Image(u8, u16),
+    EnterZone(i32, u8),
+}
+
 pub(crate) struct Host<'a> {
     state: &'a mut LevelState,
     sim: &'a mut EngineSimulation,
-    pub notifications: Vec<(u8, u16)>,
+    pub(super) linked: bool,
+    pub notifications: Vec<HostNotification>,
 }
 
 fn invalid(message: &str) -> Error {
@@ -20,6 +26,7 @@ fn owned_collections(items: &[u32]) -> impl Iterator<Item = i32> + '_ {
 impl<'a> Host<'a> {
     pub fn new(state: &'a mut LevelState, sim: &'a mut EngineSimulation) -> Self {
         Self {
+            linked: !state.stopped,
             state,
             sim,
             notifications: Vec::new(),
@@ -51,7 +58,8 @@ impl<'a> Host<'a> {
         if view.playing {
             view.playing = false;
             if view.slot != u8::MAX {
-                self.notifications.push((view.slot, u16::MAX));
+                self.notifications
+                    .push(HostNotification::Image(view.slot, u16::MAX));
             }
         }
     }
@@ -366,8 +374,11 @@ impl<'a> Host<'a> {
                             let (slot, markers, _) =
                                 self.advance_frame(index, self.state.now_ms)?;
                             if slot != u8::MAX {
-                                self.notifications
-                                    .extend(markers.into_iter().map(|m| (slot, m)));
+                                self.notifications.extend(
+                                    markers
+                                        .into_iter()
+                                        .map(|m| HostNotification::Image(slot, m)),
+                                );
                             }
                         }
                     }
@@ -382,12 +393,22 @@ impl<'a> Host<'a> {
                 } else {
                     0
                 };
-                self.state.zones.push(LevelZone {
+                let mut zone = LevelZone {
                     id: int(0)?,
                     bounds: rect(1)?,
                     flags: flags | LevelZone::SCRIPT,
                     occupants: 0,
-                });
+                };
+                if self.linked {
+                    for slot in (0u8..4).rev().chain((125..128).rev()) {
+                        let actor = ZoneActor::at_slot(self.sim, slot);
+                        if zone.update_actor(slot, actor) == Some(true) {
+                            self.notifications
+                                .push(HostNotification::EnterZone(zone.id, slot));
+                        }
+                    }
+                }
+                self.state.zones.push(zone);
                 0
             }
             "insert_bulanci" => {
@@ -511,7 +532,14 @@ impl<'a> Host<'a> {
                 self.state.collections.insert(handle, Vec::new());
                 handle
             }
-            "get_resource" => int(0)?,
+            "get_resource" => {
+                let id = int(0)?;
+                if self.state.source.has_resource(id as u32) {
+                    id
+                } else {
+                    0
+                }
+            }
             "free_object" => {
                 self.release_collections(vec![int(0)?]);
                 0
@@ -624,8 +652,11 @@ impl<'a> Host<'a> {
                     .ok_or_else(|| invalid("unknown level stream"))?;
                 match op {
                     "strm_send" => {
-                        stream.cursor = stream.bytes.len();
                         if self.state.data.role != LevelRole::Offline {
+                            if stream.bytes.len() > MAX_SCRIPT_PAYLOAD {
+                                return Err(invalid("script payload exceeds message size"));
+                            }
+                            stream.cursor = stream.bytes.len();
                             self.state
                                 .data
                                 .effects
@@ -677,7 +708,7 @@ impl<'a> Host<'a> {
 
 impl Stream {
     fn resize(&mut self, size: usize) -> Result<()> {
-        if size > 4096 || (size > self.capacity as usize && self.growth == 0) {
+        if size > MAX_STREAM_BYTES || (size > self.capacity as usize && self.growth == 0) {
             return Err(invalid("level stream exceeds capacity"));
         }
         self.bytes.resize(size, 0);

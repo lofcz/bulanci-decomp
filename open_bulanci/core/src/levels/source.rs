@@ -3,11 +3,13 @@ use anyhow::{bail, ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::RangeInclusive;
 use std::sync::{Arc, OnceLock};
 
 pub const FIRST_LEVEL_RESOURCE: u32 = 100_000;
 pub const STOCK_LEVELS: [u32; 6] = [65855, 65856, 65857, 65858, 65859, 65860];
+const STOCK_RESOURCES: [RangeInclusive<u32>; 2] = [65_536..=65_874, 77_824..=77_831];
 
 const SCRIPTS: [&str; STOCK_LEVELS.len()] = [
     include_str!("../../../paks/base_levels/levels/dj_slaughter.luau"),
@@ -71,6 +73,8 @@ fn stock_assets() -> &'static LevelAssets {
 struct CommunityLevel {
     bytecode: Vec<u8>,
     assets: LevelAssets,
+    #[serde(default)]
+    other_resources: BTreeSet<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,15 +130,28 @@ impl LevelSource {
     }
 
     pub fn community(key: u32, bytes: &[u8], assets: LevelAssets) -> Result<Self> {
+        Self::community_with_resources(key, bytes, assets, std::iter::empty())
+    }
+
+    pub(crate) fn community_with_resources(
+        key: u32,
+        bytes: &[u8],
+        assets: LevelAssets,
+        resources: impl Iterator<Item = u32>,
+    ) -> Result<Self> {
         ensure!(
             bytes.len() <= community::MAX_BYTES,
             "level script is too large"
         );
+        let other_resources = resources
+            .filter(|id| *id >= FIRST_LEVEL_RESOURCE && !assets.contains_key(id))
+            .collect();
         let source = Self {
             key,
             community: Some(Arc::new(CommunityLevel {
                 bytecode: bytes.to_vec(),
                 assets,
+                other_resources,
             })),
         };
         source.validate()?;
@@ -167,7 +184,10 @@ impl LevelSource {
                 self.key != 0 && !STOCK_LEVELS.contains(&self.key),
                 "invalid external level key"
             );
-            ensure!(level.assets.len() <= 65536, "too many assets");
+            ensure!(
+                level.assets.len() + level.other_resources.len() <= 65536,
+                "too many resources"
+            );
             for asset in level.assets.values() {
                 if !(1..=32768).contains(&asset.width)
                     || !(1..=32768).contains(&asset.height)
@@ -189,6 +209,15 @@ impl LevelSource {
             Some(level) => community::translate(&level.bytecode).map(Cow::Owned),
             None => Ok(Cow::Borrowed(stock_script(self.key)?)),
         }
+    }
+
+    pub(crate) fn has_resource(&self, id: u32) -> bool {
+        if id < FIRST_LEVEL_RESOURCE {
+            return STOCK_RESOURCES.iter().any(|range| range.contains(&id));
+        }
+        self.community.as_ref().is_some_and(|level| {
+            level.assets.contains_key(&id) || level.other_resources.contains(&id)
+        })
     }
 
     pub fn asset(&self, id: u32) -> Option<&LevelAsset> {

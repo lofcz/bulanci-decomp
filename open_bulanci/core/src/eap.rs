@@ -273,18 +273,25 @@ impl Archive {
         Ok(script)
     }
 
+    fn source_with_assets(&self, assets: LevelAssets) -> Result<LevelSource> {
+        LevelSource::community_with_resources(
+            self.map_key(),
+            self.level_script()?,
+            assets,
+            self.ids(),
+        )
+    }
+
     pub fn describe_level(&self, language: i32) -> Result<LevelDescriptor> {
-        let key = self.map_key();
-        let script = self.level_script()?;
-        let description = LevelSource::community(key, script, LevelAssets::new())?;
+        let description = self.source_with_assets(LevelAssets::new())?;
         LevelRuntime::describe(&description, language).or_else(|_| {
-            let full = LevelSource::community(key, script, self.level_assets()?)?;
+            let full = self.level_source()?;
             LevelRuntime::describe(&full, language)
         })
     }
 
     pub fn level_source(&self) -> Result<LevelSource> {
-        LevelSource::community(self.map_key(), self.level_script()?, self.level_assets()?)
+        self.source_with_assets(self.level_assets()?)
     }
 }
 
@@ -310,6 +317,10 @@ mod tests {
         let (mut archive, _) = Archive::parse(&std::fs::read(path)?)?;
         let key = archive.map_key();
         assert_ne!(key & COMMUNITY_MAP_FLAG, 0);
+        let stock = LevelSource::stock(crate::levels::STOCK_LEVELS[0])?;
+        assert!(archive
+            .ids()
+            .eq((0..crate::levels::FIRST_LEVEL_RESOURCE).filter(|&id| stock.has_resource(id))));
         for mut expected in LevelRuntime::catalog(1)? {
             let resource = expected.key;
             expected.key = key;
@@ -331,13 +342,14 @@ mod tests {
             let bytes = std::fs::read(root.join(name))?;
             let (archive, _) = Archive::parse(&bytes)?;
             let descriptor = archive.describe_level(1)?;
+            let index = archive.source_with_assets(LevelAssets::new())?;
+            assert!(archive.ids().all(|id| index.has_resource(id)));
             assert!(archive.entries.values().all(|entry| {
                 (entry.class == LEVEL_SCRIPT_CLASS) == entry.bytes.get().is_some()
             }));
-            assert_eq!(
-                descriptor,
-                LevelRuntime::describe(&archive.level_source()?, 1)?
-            );
+            let full = archive.level_source()?;
+            assert!(archive.ids().all(|id| full.has_resource(id)));
+            assert_eq!(descriptor, LevelRuntime::describe(&full, 1)?);
         }
         Ok(())
     }

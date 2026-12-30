@@ -1,6 +1,6 @@
 use crate::engine::EngineSimulation;
 pub use crate::levels::GlobalVarValue;
-use crate::levels::{Host, LevelState};
+use crate::levels::{Host, HostNotification, LevelState};
 use mlua::{Error, Function, Lua, MultiValue, Result, Table, Value, VmState};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -63,14 +63,22 @@ impl Program {
         self.lua.scope(|scope| {
             let dispatch = scope.create_function(|lua, (name, args): (String, MultiValue)| {
                 let perform = |op: &str, args| -> Result<Value> {
-                    let (result, markers) = {
+                    let (result, notifications) = {
                         let mut host = host.borrow_mut();
                         let result = host.dispatch(lua, op, args)?;
                         (result, std::mem::take(&mut host.notifications))
                     };
-                    for (slot, marker) in markers {
-                        let notify: Function = lua.globals().get("ImageNotify")?;
-                        notify.call::<()>((slot, marker))?;
+                    for event in notifications {
+                        let (name, args) = match event {
+                            HostNotification::Image(slot, marker) => {
+                                ("ImageNotify", (i32::from(slot), i32::from(marker)))
+                            }
+                            HostNotification::EnterZone(id, slot) => {
+                                ("EnterZone", (id, i32::from(slot)))
+                            }
+                        };
+                        let notify: Function = lua.globals().get(name)?;
+                        notify.call::<()>(args)?;
                     }
                     Ok(result)
                 };
