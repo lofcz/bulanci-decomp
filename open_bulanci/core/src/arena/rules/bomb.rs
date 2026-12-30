@@ -13,6 +13,7 @@ const OBJECTIVE_BONUS: i32 = 2;
 pub struct Bomb {
     pub pos: Point,
     pub carrier: Option<u8>,
+    pub pickup_lock: Option<u8>,
     pub site: Option<u8>,
     pub explodes_at: u32,
     pub user: Option<u8>,
@@ -72,7 +73,56 @@ fn site_at(map: &Map, pos: Point) -> Option<u8> {
         .map(|n| n as u8)
 }
 
+fn toss(map: &Map, player: &Actor, aim: Point) -> Point {
+    let origin = player.pos;
+    let target = if aim == Point::default() {
+        player.aim
+    } else {
+        aim
+    };
+    let dir = target - origin;
+    let length = distance(origin, target).isqrt().max(1) as i32;
+    let mut reach = 2 * TOUCH_RADIUS;
+    let mut landing = origin;
+    while reach > 0 {
+        let end = map.walk(origin, dir.x * reach / length, dir.y * reach / length);
+        if map.clear(
+            origin + Point::new(0, 0, TOUCH_HEIGHT),
+            end + Point::new(0, 0, TOUCH_HEIGHT),
+        ) {
+            landing = end;
+            break;
+        }
+        reach /= 2;
+    }
+    landing.z = map.floor(landing);
+    landing
+}
+
+fn handoff(frame: &mut Frame, commands: &[Command]) {
+    let map = frame.map();
+    let bomb = &mut frame.objectives.bomb;
+    if let Some(id) = bomb.pickup_lock {
+        let p = &frame.players[id as usize];
+        if !p.alive() || !near(map, p.pos, bomb.pos, TOUCH_RADIUS) || commands[id as usize].interact
+        {
+            bomb.pickup_lock = None;
+        }
+    }
+    let Some(id) = bomb.carrier else { return };
+    let actor = &frame.players[id as usize];
+    let input = commands[id as usize];
+    if input.drop_bomb && actor.alive() && !bomb.planted() {
+        bomb.pos = toss(map, actor, input.aim);
+        bomb.carrier = None;
+        bomb.pickup_lock = Some(id);
+        bomb.cancel();
+        emit(frame, ObjectiveEvent::BombDropped { player: id });
+    }
+}
+
 pub(super) fn use_action(frame: &mut Frame, commands: &[Command]) {
+    handoff(frame, commands);
     let map = frame.map();
     let bomb = &mut frame.objectives.bomb;
     let user = frame
@@ -128,11 +178,15 @@ fn update_carrier(frame: &mut Frame) {
             .players
             .iter()
             .filter(|p| {
-                p.alive() && p.team == bomb.attackers && near(map, bomb.pos, p.pos, TOUCH_RADIUS)
+                p.alive()
+                    && Some(p.id) != bomb.pickup_lock
+                    && p.team == bomb.attackers
+                    && near(map, bomb.pos, p.pos, TOUCH_RADIUS)
             })
             .min_by_key(|p| p.pos.distance_squared(bomb.pos))
         {
             bomb.carrier = Some(p.id);
+            bomb.pickup_lock = None;
             bomb.pos = p.pos;
             emit(frame, ObjectiveEvent::BombTaken { player: p.id });
         }

@@ -198,6 +198,9 @@ impl Scope<'_> {
         if self.frame.mode != Mode::Competitive || self.mask == u128::MAX {
             return bomb;
         }
+        if self.recipient != bomb.pickup_lock {
+            bomb.pickup_lock = None;
+        }
         if !bomb.planted()
             && !self
                 .viewer

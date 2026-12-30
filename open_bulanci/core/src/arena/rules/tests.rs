@@ -663,3 +663,93 @@ fn a_new_occupant_cannot_inherit_a_ballot_or_a_voting_cooldown() {
     play(&mut arena, &[], 1);
     assert!(Vote::proposal(&arena.frame, 0, VoteCommand::Map(0)).is_some());
 }
+
+#[test]
+fn passing_the_charge_cancels_the_plant_and_only_attackers_can_recover_it() {
+    let mut arena = game(Mode::Competitive, 2);
+    next_phase(&mut arena);
+    let bomb = arena.frame.objectives.bomb;
+    let id = bomb.carrier.unwrap();
+    let teammate = arena
+        .frame
+        .players
+        .iter()
+        .find(|p| p.id != id && p.team == bomb.attackers)
+        .unwrap()
+        .id;
+    let defender = arena
+        .frame
+        .players
+        .iter()
+        .find(|p| p.team != bomb.attackers)
+        .unwrap()
+        .id;
+    let site = arena.frame.map().sites[0];
+    arena.frame.players[id as usize].pos = site;
+    let interact = Command {
+        interact: true,
+        ..Command::default()
+    };
+    play(&mut arena, &[(id, interact)], 8);
+    assert_eq!(arena.frame.objectives.bomb.user, Some(id));
+    let give = Command {
+        drop_bomb: true,
+        aim: site + Point::new(0, 120, 0),
+        ..interact
+    };
+    play(&mut arena, &[(id, give)], 1);
+    let dropped = arena.frame.objectives.bomb;
+    assert_eq!(dropped.carrier, None);
+    assert_eq!(dropped.user, None);
+    assert_eq!(dropped.progress, 0);
+    assert!(dropped.pos.y > site.y);
+    assert!(arena.frame.map().fits(dropped.pos));
+    assert!(arena
+        .frame
+        .events
+        .contains(&Event::Objective(ObjectiveEvent::BombDropped {
+            player: id
+        })));
+    let previous = arena.frame.players[defender as usize].pos;
+    arena.frame.players[defender as usize].pos = dropped.pos;
+    play(&mut arena, &[(defender, interact)], 1);
+    assert_eq!(arena.frame.objectives.bomb.carrier, None);
+    arena.frame.players[defender as usize].pos = previous;
+    arena.frame.players[teammate as usize].pos = dropped.pos;
+    play(&mut arena, &[(defender, give)], 1);
+    assert_eq!(arena.frame.objectives.bomb.carrier, Some(teammate));
+}
+
+#[test]
+fn the_charge_stays_on_the_throwers_side_of_a_wall_until_recovered() {
+    let mut arena = game(Mode::Competitive, 2);
+    next_phase(&mut arena);
+    let id = arena.frame.objectives.bomb.carrier.unwrap();
+    let map = arena.frame.map();
+    let player = &mut arena.frame.players[id as usize];
+    let against_wall = map.walk(player.pos, map.width, 0);
+    player.pos = against_wall;
+    let toss = Command {
+        drop_bomb: true,
+        aim: against_wall + Point::new(220, 0, 0),
+        ..Command::default()
+    };
+    play(&mut arena, &[(id, toss)], 1);
+    play(&mut arena, &[], HZ);
+    let charge = arena.frame.objectives.bomb;
+    assert!(near(map, against_wall, charge.pos, TOUCH_RADIUS));
+    assert_eq!(charge.carrier, None);
+    play(
+        &mut arena,
+        &[(
+            id,
+            Command {
+                interact: true,
+                ..Command::default()
+            },
+        )],
+        1,
+    );
+    assert_eq!(arena.frame.objectives.bomb.carrier, Some(id));
+    assert_eq!(arena.frame.objectives.bomb.pickup_lock, None);
+}

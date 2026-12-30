@@ -75,6 +75,7 @@ pub struct Command {
     pub fire: bool,
     pub dash: bool,
     pub interact: bool,
+    pub drop_bomb: bool,
     pub weapon: Option<Weapon>,
     pub vote: VoteCommand,
     pub rewind: u8,
