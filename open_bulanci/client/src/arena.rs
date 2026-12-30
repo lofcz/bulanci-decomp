@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 pub use cursor::Cursor;
 pub use hud::Hud;
+pub(crate) use playfield::Loading;
 pub use playfield::{draw, draw_loading};
 pub use sprite::player_color;
 

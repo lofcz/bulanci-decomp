@@ -1,4 +1,4 @@
-use super::{hud, RetailAssets, SpriteOptions};
+use super::{hud, ImageKey, RetailAssets, SpriteOptions};
 use crate::font::BitmapFontProvider;
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use bulanci_core::engine::{ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH};
@@ -34,6 +34,76 @@ pub fn draw_loading(
         if let Some(texture) = assets.texture(id, 0) {
             hud::blit(canvas, &texture, 517 + i32::from(i) * 70, 537);
         }
+    }
+}
+
+pub(crate) struct Loading {
+    pending: Vec<ImageKey>,
+    total: usize,
+}
+
+impl Loading {
+    pub fn new(assets: &RetailAssets, pack: Option<&RetailAssets>, level: &LevelState) -> Self {
+        let mut pending = Vec::new();
+        let mut queued = std::collections::BTreeSet::new();
+        for view in level.views.iter().rev() {
+            if !view.inserted || !view.visible || !in_playfield(view) {
+                continue;
+            }
+            let Some(id) = view.resource() else { continue };
+            let owner = assets.level_owner(pack, id);
+            if owner
+                .sprites
+                .get(&id)
+                .is_some_and(|sprite| sprite.get().is_none())
+                && queued.insert(id)
+            {
+                pending.push(ImageKey {
+                    id,
+                    frame: view.frame,
+                    options: view_options(view),
+                });
+            }
+        }
+        Self {
+            total: pending.len(),
+            pending,
+        }
+    }
+
+    pub fn advance(&mut self, assets: &RetailAssets, pack: Option<&RetailAssets>) {
+        const PRELOAD_BUDGET: std::time::Duration =
+            std::time::Duration::from_millis(bulanci_core::lockstep::TICK_MS / 4);
+        if self.pending.is_empty() {
+            return;
+        }
+        let start = web_time::Instant::now();
+        while let Some(frame) = self.pending.pop() {
+            assets.variant(pack, frame.id, frame.frame, frame.options);
+            if start.elapsed() >= PRELOAD_BUDGET {
+                break;
+            }
+        }
+    }
+
+    pub fn progress(&self) -> Option<(usize, usize)> {
+        (!self.pending.is_empty()).then_some((self.total - self.pending.len(), self.total))
+    }
+}
+
+fn in_playfield(view: &LevelView) -> bool {
+    view.opacity != Some(0)
+        && view.x < ARENA_WIDTH
+        && view.y < ARENA_HEIGHT
+        && view.x.saturating_add(view.width) > 0
+        && view.y.saturating_add(view.height) > 0
+}
+
+fn view_options(view: &LevelView) -> SpriteOptions {
+    SpriteOptions {
+        mask: view.mask,
+        opacity: view.opacity.into(),
+        ..Default::default()
     }
 }
 
@@ -105,19 +175,10 @@ impl Playfield<'_> {
         id: u32,
         frame: usize,
     ) {
-        if view.opacity == Some(0)
-            || view.x >= ARENA_WIDTH
-            || view.y >= ARENA_HEIGHT
-            || view.x.saturating_add(view.width) <= 0
-            || view.y.saturating_add(view.height) <= 0
-        {
+        if !in_playfield(view) {
             return;
         }
-        let options = SpriteOptions {
-            mask: view.mask,
-            opacity: view.opacity.into(),
-            ..Default::default()
-        };
+        let options = view_options(view);
         if let Some(texture) = self.assets.variant(level, id, frame, options) {
             self.strip(
                 &texture,

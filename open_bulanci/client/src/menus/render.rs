@@ -411,6 +411,48 @@ impl Menus {
         }
     }
 
+    pub(crate) fn draw_loading_progress(
+        &self,
+        canvas: &mut Canvas,
+        fonts: &BitmapFontProvider,
+        loaded: usize,
+        total: usize,
+    ) {
+        const WIDTH: i32 = 250;
+        const HEIGHT: i32 = 75;
+        const MARGIN: i32 = 20;
+        const X: i32 = (crate::gfx::WIDTH as i32 - WIDTH) / 2;
+        const Y: i32 = (crate::gfx::HEIGHT as i32 - HEIGHT) / 2;
+        const BAR_HEIGHT: i32 = 5;
+        const BAR_WIDTH: i32 = WIDTH - 2 * MARGIN;
+        const FILL: Color = Color::new(160, 160, 160, 255);
+        let mut p = Painter {
+            canvas,
+            fonts,
+            retail: None,
+            portraits: &self.portraits,
+            now: 0,
+        };
+        p.bezel(X, Y, WIDTH, HEIGHT, 191, true);
+        let left = X + MARGIN;
+        let top = Y + HEIGHT - MARGIN - BAR_HEIGHT;
+        fonts.pick(16).draw_cell_top(
+            p.canvas,
+            "Načítá se level...",
+            left as f32,
+            (Y + MARGIN) as f32,
+            STATIC_TEXT,
+            2,
+        );
+        p.canvas
+            .draw_rectangle_lines(left, top, BAR_WIDTH, BAR_HEIGHT, Color::BLACK);
+        if total != 0 {
+            let fill = (BAR_WIDTH - 2) as usize * loaded.min(total) / total;
+            p.canvas
+                .draw_rectangle(left + 1, top + 1, fill as i32, BAR_HEIGHT - 2, FILL);
+        }
+    }
+
     pub fn draw_exit(&self, canvas: &mut Canvas, assets: Option<&RetailAssets>, now: u64) {
         let Some((assets, start)) = assets.zip(self.credits_started) else {
             return;

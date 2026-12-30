@@ -49,6 +49,7 @@ pub struct Game {
     saved_rounds: usize,
     score_shown: bool,
     ending: Option<ending::Ending>,
+    loading: Option<arena::Loading>,
     show_stats: bool,
     audio_state: crate::audio::MatchAudio,
 }
@@ -107,6 +108,7 @@ impl Game {
             saved_rounds: 0,
             score_shown: false,
             ending: None,
+            loading: None,
             show_stats: false,
             audio_state: Default::default(),
         };
@@ -130,6 +132,22 @@ impl Game {
             self.last_replay = Replay::decode(bytes).ok().map(Arc::new);
         }
     }
+    fn prepare_playfield(&mut self) {
+        let (Some(assets), Some(session)) = (&self.retail, &self.session) else {
+            return;
+        };
+        if session.countdown().is_none() {
+            self.loading = None;
+            return;
+        }
+        let pack = self.pack.as_ref();
+        if let Some(loading) = &mut self.loading {
+            loading.advance(assets, pack);
+        } else if let Some(level) = session.level() {
+            self.loading = Some(arena::Loading::new(assets, pack, level));
+        }
+    }
+
     fn disconnect(&mut self) {
         #[cfg(target_arch = "wasm32")]
         {
@@ -544,6 +562,7 @@ impl ClientApp {
 
     fn begin_countdown(&mut self) {
         self.phase = AppPhase::Playing;
+        self.game.loading = None;
         self.scheduler.pause(SLOT_AUDIO_FADE);
         if let Some(audio) = self.audio.as_ref() {
             audio.stop_music();
@@ -658,6 +677,7 @@ impl ClientApp {
         self.game.ending = None;
         self.game.audio_state = Default::default();
         self.game.session = None;
+        self.game.loading = None;
         self.game.pack = None;
         self.game.setup = None;
         self.game.discovery = None;
@@ -910,6 +930,9 @@ impl ClientApp {
             .session
             .as_ref()
             .is_some_and(Session::playback_active);
+        if !playback {
+            self.game.prepare_playfield();
+        }
         if !playback && self.game.score_shown && self.game.ending.is_none() {
             return Ok(());
         }
@@ -1090,6 +1113,17 @@ impl ClientApp {
                     level.preface,
                     lights,
                 );
+                if lights == 0 && level.music != 0 {
+                    if let Some((loaded, total)) = self
+                        .game
+                        .loading
+                        .as_ref()
+                        .and_then(arena::Loading::progress)
+                    {
+                        self.menus
+                            .draw_loading_progress(canvas, &self.fonts, loaded, total);
+                    }
+                }
             } else {
                 let (world, level) = self
                     .game

@@ -851,6 +851,40 @@ fn ending_a_shared_keyboard_round_from_pause_still_records_the_score() -> Result
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn first_load_dialog_and_progress_match_retail_180() -> Result<()> {
+    use bulanci_core::levels::{preface, STOCK_LEVELS};
+    let mut client = Client::new(true)?;
+    let assets = client.app.game.retail.as_ref().unwrap();
+    let mut observed = Vec::new();
+    for (map, pixels, expected) in [
+        (STOCK_LEVELS[0], 34, 0x8e060107u32),
+        (STOCK_LEVELS[3], 7, 0xaef9aaf0),
+        (STOCK_LEVELS[5], 23, 0x7c1ae055),
+    ] {
+        let mut canvas = Canvas::new();
+        crate::arena::draw_loading(&mut canvas, assets, None, preface(map)?, 0);
+        client
+            .app
+            .menus
+            .draw_loading_progress(&mut canvas, &client.app.fonts, pixels, 208);
+        client.renderer.draw(&canvas)?;
+        let image = client.renderer.capture()?;
+        if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
+            std::fs::create_dir_all(&dir)?;
+            image.save(Path::new(&dir).join(format!("client-loading-{map}.png")))?;
+        }
+        let mut crc = flate2::Crc::new();
+        crc.update(image.as_raw());
+        observed.push((crc.sum(), expected));
+    }
+    for (actual, expected) in observed {
+        assert_eq!(actual, expected);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn training_countdown_matches_each_signal_in_retail_180() -> Result<()> {
     let mut client = Client::new(true)?;
     client.app.menus.open("setup/create/1/1/lan");
@@ -883,6 +917,31 @@ fn training_countdown_matches_each_signal_in_retail_180() -> Result<()> {
     assert_eq!(
         client.app.game.session.as_ref().unwrap().confirmed(),
         initial
+    );
+    let preface = client.capture("training-preface")?;
+    client.frame(0)?;
+    let loading = client.capture("training-first-load")?;
+    for _ in 0..client
+        .app
+        .game
+        .session
+        .as_ref()
+        .unwrap()
+        .level()
+        .unwrap()
+        .views
+        .len()
+    {
+        client.frame(0)?;
+    }
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        initial
+    );
+    let loaded = client.capture("training-prepared")?;
+    assert!(preface == loaded);
+    assert!(
+        loading.view(275, 262, 250, 75).to_image() != loaded.view(275, 262, 250, 75).to_image()
     );
     let signals = [0x7961bed5, 0xb51279e2, 0x49509d12, 0x5b73c0b1, 0x259f2e58];
     for (lights, expected) in signals.into_iter().enumerate() {
