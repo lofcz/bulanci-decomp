@@ -1,20 +1,81 @@
 use super::super::widgets::*;
 use super::*;
 use crate::gfx::Color;
+use bulanci_core::arena::Phase;
 
 const BOARD: Color = Color::new(13, 20, 29, 249);
 const BAR: Color = Color::new(32, 44, 58, 255);
 const SOFT: Color = Color::new(154, 171, 183, 255);
 const DARK: Color = Color::new(12, 21, 29, 255);
 
-fn title(f: &Frame) -> String {
+fn title(f: &Frame, board: &Standings<'_>, page: usize) -> String {
+    let count = board.players.len();
     match f.mode {
         Mode::Competitive => format!("Round {}    /    First to {}", f.round, f.limit),
         Mode::Tdm => format!("First to {} kills", f.limit),
         Mode::Ctf => format!("First to {} captures", f.limit),
-        Mode::Lives => format!("{} lives each", f.limit),
-        Mode::BattleRoyale => format!("Zone {}", f.objectives.zone.stage + 1),
+        Mode::Lives | Mode::BattleRoyale if board.pages > 1 => {
+            let first = page * board.capacity;
+            let last = (first + board.capacity).min(count);
+            format!("Ranks {} - {last} of {count}", first + 1)
+        }
+        Mode::Lives | Mode::BattleRoyale => format!("{count} players"),
     }
+}
+
+#[derive(Clone, Copy)]
+enum Stat {
+    Health,
+    Cash,
+    Kills,
+    Assists,
+    Deaths,
+    Damage,
+    Awards,
+    Score,
+}
+
+use Stat::*;
+
+impl Stat {
+    fn label(self, mode: Mode) -> &'static str {
+        match self {
+            Health if mode == Mode::Lives => "Lives",
+            Health => "HP",
+            Cash => "Cash",
+            Kills => "K",
+            Assists => "A",
+            Deaths => "D",
+            Damage if mode == Mode::Competitive => "ADR",
+            Damage => "DMG",
+            Awards => "MVP",
+            Score => "Score",
+        }
+    }
+}
+
+fn columns(f: &Frame, s: Section<'_>) -> impl Iterator<Item = (Stat, i32)> {
+    let compact = s.w < WIDTH;
+    let stats: &[Stat] = match f.mode {
+        Mode::Competitive if f.economy => {
+            &[Health, Cash, Kills, Assists, Deaths, Damage, Awards, Score]
+        }
+        Mode::Competitive => &[Health, Kills, Assists, Deaths, Damage, Awards, Score],
+        Mode::Ctf | Mode::Tdm => &[Health, Kills, Assists, Deaths, Damage, Score],
+        _ if compact => &[Kills, Deaths, Damage, Score],
+        _ => &[Health, Kills, Deaths, Damage, Score],
+    };
+    let x = s.x;
+    stats.iter().copied().enumerate().map(move |(i, stat)| {
+        let center = if compact {
+            x + [203, 242, 292, 337][i]
+        } else {
+            let start = LEFT + 284;
+            let end = LEFT + WIDTH - 34;
+            start + (end - start) * i as i32 / (stats.len() - 1) as i32
+        };
+        (stat, center)
+    })
 }
 
 fn role(f: &Frame, team: u8) -> &'static str {
@@ -50,11 +111,12 @@ fn badge(f: &Frame, p: &Actor, private: bool) -> Option<(&'static str, Color)> {
     p.bot.then_some(("BOT", SOFT))
 }
 
-fn damage(f: &Frame, p: &Actor) -> u32 {
+pub(super) fn damage(f: &Frame, p: &Actor) -> u32 {
     if f.mode != Mode::Competitive {
         return p.damage;
     }
-    let rounds = u64::from(f.round.max(1));
+    let warmup = u16::from(f.phase == Phase::Warmup);
+    let rounds = u64::from(f.round.saturating_sub(warmup).max(1));
     ((u64::from(p.damage) + rounds / 2) / rounds) as u32
 }
 
@@ -68,7 +130,7 @@ impl Deck<'_> {
         self.text(LEFT + 15, y, f.mode.name(), GOLD);
         self.fill(LEFT + 153, TOP + 12, 1, 18, LINE);
         self.text(LEFT + 169, y, &self.fit(&f.map().name, 155), WHITE);
-        self.text(LEFT + 348, y, &self.fit(&title(f), 166), PALE);
+        self.text(LEFT + 348, y, &self.fit(&title(f, &board, page), 166), PALE);
         if let Some((actor, rank, mine)) = board.locate(viewer) {
             let label = match viewer {
                 Viewer::Player(_) => "You",
@@ -89,6 +151,13 @@ impl Deck<'_> {
                 format!("{} K    {} D", actor.kills, actor.deaths)
             };
             self.text(JUMP.end - 10 - self.font.width(&line), y, &line, WHITE);
+        } else if matches!(viewer, Viewer::Broadcast(_)) && board.pages > 1 {
+            self.center(
+                (JUMP.start + JUMP.end) / 2,
+                y,
+                "Select a player to follow",
+                AQUA,
+            );
         }
         for section in board.sections(page) {
             self.headers(f, section);
@@ -157,32 +226,14 @@ impl Deck<'_> {
             self.center(x + 23, y, "#", PALE);
             self.text(x + 54, y, "Player", WHITE);
         }
-        if s.w < WIDTH {
-            for (column, label) in [(203, "K"), (242, "D"), (292, "DMG"), (337, "Score")] {
-                self.center(x + column, y, label, PALE);
-            }
-            return;
+        for (stat, x) in columns(f, s) {
+            self.center(
+                x,
+                y,
+                stat.label(f.mode),
+                if matches!(stat, Score) { WHITE } else { PALE },
+            );
         }
-        self.center(
-            318,
-            y,
-            if f.mode == Mode::Lives { "Lives" } else { "HP" },
-            PALE,
-        );
-        if f.economy {
-            self.center(379, y, "Cash", PALE);
-        }
-        self.center(447, y, "K", PALE);
-        if f.mode.team_play() {
-            self.center(497, y, "A", PALE);
-        }
-        self.center(547, y, "D", PALE);
-        let round = f.mode == Mode::Competitive;
-        self.center(606, y, if round { "ADR" } else { "DMG" }, PALE);
-        if round {
-            self.center(670, y, "MVP", PALE);
-        }
-        self.center(732, y, "Score", WHITE);
     }
 
     fn score_row(&mut self, f: &Frame, s: Section<'_>, i: usize, p: &Actor, viewer: Viewer) {
@@ -250,62 +301,50 @@ impl Deck<'_> {
             &self.fit(&p.name, right - start),
             if current { highlight } else { ink },
         );
-        if compact {
-            self.center(x + 203, y, &p.kills.to_string(), ink);
-            self.center(x + 242, y, &p.deaths.to_string(), ink);
-            self.number(x + 292, y, p.damage.into(), 57, ink);
-            self.number(
-                x + 337,
-                y,
-                p.score.into(),
-                43,
-                if current { AQUA } else { ink },
-            );
-            return;
-        }
-        let health = if f.mode == Mode::Lives {
-            p.lives.to_string()
-        } else if !p.alive() {
-            "Out".into()
-        } else if detail {
-            p.hp.to_string()
-        } else {
-            "Up".into()
-        };
-        self.center(
-            318,
-            y,
-            &health,
-            if p.alive() && detail { AQUA } else { PALE },
-        );
-        if f.economy {
-            if detail {
-                self.center(379, y, &format!("${}", p.cash), GOLD);
-            } else {
-                self.center(379, y, "-", SOFT);
+        for (stat, x) in columns(f, s) {
+            match stat {
+                Health => {
+                    let health = if f.mode == Mode::Lives {
+                        p.lives.to_string()
+                    } else if !p.alive() {
+                        "Out".into()
+                    } else if detail {
+                        p.hp.to_string()
+                    } else {
+                        "Up".into()
+                    };
+                    self.center(x, y, &health, if p.alive() && detail { AQUA } else { PALE });
+                }
+                Cash if detail => self.center(x, y, &format!("${}", p.cash), GOLD),
+                Cash => self.center(x, y, "-", SOFT),
+                Kills => self.center(x, y, &p.kills.to_string(), ink),
+                Assists => self.center(x, y, &p.assists.to_string(), ink),
+                Deaths => self.center(x, y, &p.deaths.to_string(), ink),
+                Damage => self.number(
+                    x,
+                    y,
+                    damage(f, p).into(),
+                    if compact { 42 } else { 54 },
+                    ink,
+                ),
+                Awards => self.center(
+                    x,
+                    y,
+                    &p.mvps.to_string(),
+                    if p.round_mvp { GOLD } else { ink },
+                ),
+                Score => {
+                    let tint = if compact && current {
+                        AQUA
+                    } else if !compact && p.score > 0 {
+                        GOLD
+                    } else {
+                        ink
+                    };
+                    self.number(x, y, p.score.into(), if compact { 40 } else { 54 }, tint);
+                }
             }
         }
-        self.center(447, y, &p.kills.to_string(), ink);
-        if f.mode.team_play() {
-            self.center(497, y, &p.assists.to_string(), ink);
-        }
-        self.center(547, y, &p.deaths.to_string(), ink);
-        self.number(606, y, damage(f, p).into(), 64, ink);
-        if f.mode == Mode::Competitive {
-            self.center(
-                670,
-                y,
-                &p.mvps.to_string(),
-                if p.round_mvp { GOLD } else { ink },
-            );
-        }
-        self.number(
-            732,
-            y,
-            p.score.into(),
-            60,
-            if p.score > 0 { GOLD } else { ink },
-        );
     }
 
     fn number(&mut self, x: i32, y: i32, n: i64, width: i32, color: Color) {

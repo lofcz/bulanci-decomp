@@ -4,7 +4,7 @@ use crate::{
     gfx::Rect,
     input::{Input, TouchMode},
 };
-use bulanci_core::arena::{MAX_PLAYERS, SOLO};
+use bulanci_core::arena::{Phase, MAX_PLAYERS, SOLO};
 use winit::{event::TouchPhase::*, keyboard::KeyCode::*};
 
 fn game(mode: Mode, seats: usize) -> Frame {
@@ -26,6 +26,22 @@ fn game(mode: Mode, seats: usize) -> Frame {
             .collect(),
         ..Frame::default()
     }
+}
+
+#[test]
+fn a_buy_period_does_not_count_as_an_extra_round_of_damage() {
+    let mut f = game(Mode::Competitive, 10);
+    f.players[0].damage = 293;
+    f.round = 2;
+    f.phase = Phase::RoundOver;
+    assert_eq!(draw::damage(&f, &f.players[0]), 147);
+    f.round += 1;
+    f.phase = Phase::Warmup;
+    assert_eq!(draw::damage(&f, &f.players[0]), 147);
+    f.phase = Phase::Live;
+    assert_eq!(draw::damage(&f, &f.players[0]), 98);
+    f.mode = Mode::Tdm;
+    assert_eq!(draw::damage(&f, &f.players[0]), 293);
 }
 
 #[test]
@@ -204,6 +220,7 @@ fn rendered_rosters_keep_private_values_off_the_other_teams_screen() -> anyhow::
     };
     let mut f = game(Mode::Competitive, 10);
     f.economy = true;
+    f.phase = Phase::Live;
     f.scores = [8, 6];
     f.round = 15;
     f.limit = 16;
@@ -229,6 +246,31 @@ fn rendered_rosters_keep_private_values_off_the_other_teams_screen() -> anyhow::
     assert!(full != render(&f, broadcast, 0, "kit")?);
     f.players[2].hp = 13;
     assert!(public != render(&f, player, 0, "wounded")?);
+    f.economy = false;
+    f.objectives.bomb.attackers = 1;
+    f.objectives.bomb.carrier = Some(1);
+    f.objectives.bomb.kit = Some(0);
+    assert!(public != render(&f, player, 0, "halftime")?);
+    for (mode, count, label) in [
+        (Mode::Lives, 8, "lives"),
+        (Mode::Tdm, 12, "teams"),
+        (Mode::Ctf, 12, "flags"),
+    ] {
+        let mut frame = game(mode, count);
+        frame.limit = bulanci_core::arena::rules::default_limit(mode);
+        for p in &mut frame.players {
+            p.name = format!("Hráč {}", p.id + 1);
+            p.lives = frame.limit;
+            p.kills = 14;
+            p.assists = 4;
+            p.deaths = 8;
+            p.score = 18;
+            p.damage = 1008;
+        }
+        frame.objectives.flags[1].carrier = Some(0);
+        let img = render(&frame, player, 0, label)?;
+        assert!(img != public);
+    }
     let mut solo = game(Mode::BattleRoyale, MAX_PLAYERS);
     for p in &mut solo.players {
         p.name = format!("Příliš dlouhé jméno {}", p.id);

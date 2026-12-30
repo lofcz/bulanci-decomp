@@ -456,7 +456,7 @@ impl Deck<'_> {
             row("Drop bomb", "Pass the bomb to a teammate");
         }
         row("Vote", "Choose a map or kick a player");
-        row("Scores   /   Menu", "Tap your rank to find your row");
+        row("Scores", "Tap a page or your rank");
         row("Tap anywhere", "Close this guide");
     }
 }

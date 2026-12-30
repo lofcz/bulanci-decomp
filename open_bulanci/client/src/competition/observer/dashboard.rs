@@ -413,7 +413,7 @@ impl Deck<'_> {
             } else {
                 ("L   or End", "Return to the latest feed")
             },
-            ("Tab   PgUp / PgDn", "Scores and pages"),
+            ("Tab   PgUp / PgDn", "Scores and pages, tap a row to follow"),
             ("V   H", "Clean feed, toggle this guide"),
         ]
         .into_iter()
