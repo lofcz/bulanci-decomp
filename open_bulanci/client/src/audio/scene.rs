@@ -219,7 +219,10 @@ impl MatchAudio {
             return cues;
         }
         self.tick = Some(world.tick);
-        let now = world.tick.saturating_mul(1000) / TICK_RATE;
+        let now = level.map_or_else(
+            || world.tick.saturating_mul(1000) / TICK_RATE,
+            |state| state.now_ms,
+        );
         let at = |id| actor_pan(world, id);
         for &event in &world.events {
             match event {

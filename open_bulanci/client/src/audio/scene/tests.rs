@@ -158,6 +158,42 @@ fn shotgun_death_precedes_victim_then_attacker_and_blast_skips_victim() {
 }
 
 #[test]
+fn delayed_voice_uses_the_same_clock_as_the_level_animation() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    let (mut runtime, mut level) = LevelRuntime::load(65856, 6592, &mut sim).unwrap();
+    sim.state.events.push(GameEvent::Death {
+        victim: 0,
+        attacker: u8::MAX,
+        flags: 0,
+        weapon: None,
+    });
+    let pan = actor_pan(&sim.state, 0);
+    assert_eq!(
+        scene.schedule(&sim.state, Some(&level), None, |_| 100),
+        [Cue::Music(level.music), sample(Sample::Death, pan)]
+    );
+    for frame in 1..=7 {
+        let expired = sim.tick_with_elapsed(&[], 16);
+        runtime.tick(&mut level, &mut sim, &expired).unwrap();
+        let cues = scene.schedule(&sim.state, Some(&level), None, |_| 100);
+        if frame <= 6 {
+            assert!(cues.is_empty(), "at {} ms", level.now_ms);
+        } else {
+            assert_eq!(
+                cues,
+                [Cue::Sample {
+                    bank: DEFAULT_BANK,
+                    index: 3,
+                    pan
+                }]
+            );
+        }
+    }
+}
+
+#[test]
 fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
     let mut scene = MatchAudio::default();
     let mut sim = EngineSimulation::new();
