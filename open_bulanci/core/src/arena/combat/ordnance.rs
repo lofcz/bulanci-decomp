@@ -1,10 +1,11 @@
-use super::motion::{limit_speed, RUN_SPEED};
+use super::motion::{knockback, limit_speed, RUN_SPEED};
 use super::trace::{Hit, Target};
 use super::{
     aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Actor, Combat, Event,
     Frame, Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS,
     SMOKE_TICKS, SNIPER_RANGE, SUBPIXEL,
 };
+use crate::arena::destruction::{self, Terrain};
 
 const BULLET_SPEED: i32 = crate::engine::BULLET_SPEED * SUBPIXEL / 3;
 const BUCKSHOT_SPREAD: i32 = 5 * SUBPIXEL / 3;
@@ -24,7 +25,7 @@ const ELASTICITY: i64 = 45;
 const BODY_ELASTICITY: i64 = 30;
 const SLEEP_SPEED: i32 = SUBPIXEL;
 const MAX_BOUNCES_PER_TICK: usize = 3;
-const SNIPER_DAMAGE: i16 = 120;
+const SNIPER_DAMAGE: u16 = 120;
 
 pub fn armed(mine: &Projectile, tick: u32) -> bool {
     tick >= mine.expires.saturating_sub(MINE_LIFETIME) + MINE_ARM_TICKS
@@ -56,11 +57,6 @@ fn launch_velocity(actor: &Actor, aim: Point, pellet: u8) -> Point {
             let outer = i32::from(PELLETS) - 1;
             (i32::from(pellet) * 2 - outer) * BUCKSHOT_SPREAD / outer
         }
-        Weapon::MachineGun => {
-            let recoil = [0, -2, 1, 0, 3, 1, -3, 2];
-            let phase = (usize::from(actor.ammo[Weapon::MachineGun as usize]) + 1) % recoil.len();
-            recoil[phase] * SUBPIXEL / 3
-        }
         _ => 0,
     };
     let bullet = normalized(aim, BULLET_SPEED);
@@ -74,7 +70,7 @@ impl Combat {
         let player = actor.id;
         let weapon = actor.weapon;
         let from = aim_at(actor);
-        let mut to = actor.aim;
+        let mut to = super::accuracy::destination(frame, actor);
         if to == from {
             to.x += 1;
         }
@@ -91,13 +87,13 @@ impl Combat {
             to: trace.map_or(to, |hit| hit.pos),
         });
         if weapon == Weapon::Sniper {
-            if let Some(hit) = trace {
-                match hit.target {
-                    Target::Player(i) => damage(frame, player, i, weapon, SNIPER_DAMAGE),
-                    Target::Light(i) => break_light(frame, i),
-                    Target::Wall => {}
-                }
-            }
+            let mut slug = Projectile {
+                owner: player,
+                weapon,
+                pos: from,
+                ..Projectile::default()
+            };
+            self.ballistic(frame, &mut slug, to, trace, rewind);
             return;
         }
         if weapon == Weapon::Detonator {
@@ -128,6 +124,7 @@ impl Combat {
             let velocity = launch_velocity(actor, to - from, pellet);
             let id = (frame.tick << 10) | (u32::from(player) << 3) | u32::from(pellet);
             frame.ordnance.push(Projectile {
+                penetration: 0,
                 id,
                 owner: player,
                 weapon,
@@ -152,7 +149,10 @@ impl Combat {
     fn bullet(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
         let to = p.pos + integrate(p.velocity, &mut p.remainder);
         let hit = self.impact(frame, p.owner, p.pos, to, 0);
-        p.pos = hit.map_or(to, |h| h.pos);
+        if p.weapon != Weapon::Rocket {
+            return self.ballistic(frame, p, to, hit, 0) && p.expires > frame.tick;
+        }
+        p.pos = hit.map_or(to, separate);
         if let Some(Hit {
             target: Target::Light(i),
             ..
@@ -160,27 +160,63 @@ impl Combat {
         {
             break_light(frame, i);
         }
-        if p.weapon == Weapon::Rocket && (hit.is_some() || p.expires <= frame.tick) {
-            if let Some(h) = hit {
-                p.pos = separate(h);
-            }
+        if hit.is_some() || p.expires <= frame.tick {
             self.explode(frame, p);
             return false;
         }
-        if let Some(Hit {
-            target: Target::Player(i),
-            ..
-        }) = hit
-        {
-            let amount = match p.weapon {
-                Weapon::Pistol => 34,
-                Weapon::Shotgun => 26,
-                Weapon::MachineGun => 24,
-                _ => 0,
+        true
+    }
+
+    fn ballistic(
+        &self,
+        frame: &mut Frame,
+        p: &mut Projectile,
+        to: Point,
+        mut hit: Option<Hit>,
+        rewind: u8,
+    ) -> bool {
+        let base = match p.weapon {
+            Weapon::Sniper => SNIPER_DAMAGE,
+            Weapon::Pistol => 34,
+            Weapon::Shotgun => 26,
+            Weapon::MachineGun => 24,
+            _ => return false,
+        };
+        for crossing in 0..=destruction::MAX_PENETRATIONS {
+            let Some(contact) = hit else {
+                p.pos = to;
+                return true;
             };
-            damage(frame, p.owner, i, p.weapon, amount);
+            let energy = base.saturating_sub(u16::from(p.penetration));
+            match contact.target {
+                Target::Player(i) => {
+                    damage(frame, p.owner, i, p.weapon, energy as i16);
+                    return false;
+                }
+                Target::Light(i) => {
+                    break_light(frame, i);
+                    return false;
+                }
+                Target::Wall => {}
+            }
+            if p.weapon != Weapon::Sniper && contact.pos == to {
+                p.pos = to;
+                return true;
+            }
+            let continuing = crossing == 0 && p.penetration > 0;
+            let Some((exit, remaining)) =
+                destruction::strike(frame, p.pos, to, p.weapon, energy, continuing)
+            else {
+                return false;
+            };
+            p.penetration = (base - remaining) as u8;
+            p.pos = exit;
+            if p.pos == to {
+                return true;
+            }
+            hit = self.impact(frame, p.owner, p.pos, to, rewind);
         }
-        hit.is_none() && p.expires > frame.tick
+        false
     }
 }
 
@@ -189,32 +225,53 @@ fn separate(hit: Hit) -> Point {
     hit.pos + Point::new(n.x.signum(), n.y.signum(), n.z.signum())
 }
 
-fn rebound(velocity: Point, hit: Hit) -> Point {
+#[derive(Copy, Clone)]
+struct Response {
+    bounce: i64,
+    slide: i64,
+}
+
+fn surface_hit(terrain: Terrain<'_>, from: Point, to: Point) -> Option<(Hit, Response)> {
+    let collision = terrain.contact_box::<GRENADE_RADIUS>(from, to)?;
+    let surface = terrain.surface(collision.solid.map_or(terrain.ground, |s| s.material));
+    let hit = Hit {
+        pos: collision.hit.pos,
+        normal: collision.hit.normal,
+        target: Target::Wall,
+    };
+    Some((
+        hit,
+        Response {
+            bounce: 90 + i64::from(surface.restitution),
+            slide: 125 - i64::from(surface.friction) / 2,
+        },
+    ))
+}
+
+fn rebound(velocity: Point, hit: Hit, surface: Response) -> Point {
     let normal = hit.normal;
     let length2 = dot(normal, normal);
     if length2 == 0 {
         return Point::default();
     }
-    let reflected = velocity - scale(normal, 2 * dot(velocity, normal), length2);
-    let surface = match hit.target {
-        Target::Player(_) => BODY_ELASTICITY,
-        Target::Wall | Target::Light(_) => 100,
-    };
-    let after = scale(reflected, surface * ELASTICITY, 100 * 100);
+    let incident = scale(normal, dot(velocity, normal), length2);
+    let tangent = velocity - incident;
+    let after = scale(tangent, surface.slide * ELASTICITY, 100 * 100)
+        - scale(incident, surface.bounce * ELASTICITY, 100 * 100);
     if normal.z > 0 && dot(after, after) < i64::from(SLEEP_SPEED).pow(2) {
         return Point::default();
     }
     after
 }
 
-fn resting(map: &super::Map, p: &Projectile) -> bool {
+fn resting(map: Terrain<'_>, p: &Projectile) -> bool {
     p.velocity == Point::default()
         && map
             .trace_box::<GRENADE_RADIUS>(p.pos, p.pos - Point::new(0, 0, 2))
             .is_some_and(|hit| hit.normal.z > 0)
 }
 
-fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<Hit>) {
+fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<(Hit, Response)>) {
     p.velocity.z -= GRENADE_GRAVITY / 2;
     let mut delta = integrate(p.velocity, &mut p.remainder);
     p.velocity.z -= GRENADE_GRAVITY / 2;
@@ -224,7 +281,7 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<H
             break;
         }
         let to = p.pos + delta;
-        let Some(hit) = trace(p.pos, to) else {
+        let Some((hit, surface)) = trace(p.pos, to) else {
             p.pos = to;
             break;
         };
@@ -232,7 +289,7 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<H
         if hit.normal.z > 1 {
             p.pos.z += 1;
         }
-        p.velocity = rebound(p.velocity, hit);
+        p.velocity = rebound(p.velocity, hit, surface);
         p.remainder = Point::default();
         let approach = -dot(delta, hit.normal);
         if approach <= 0 {
@@ -244,7 +301,13 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<H
     }
 }
 
-pub(crate) fn predict_throw(map: &super::Map, weapon: Weapon, from: Point, aim: Point) -> Point {
+pub(crate) fn predict_throw<'a>(
+    map: impl Into<Terrain<'a>>,
+    weapon: Weapon,
+    from: Point,
+    aim: Point,
+) -> Point {
+    let map = map.into();
     let ticks = if weapon == Weapon::Smoke {
         SMOKE_FUSE
     } else {
@@ -260,20 +323,14 @@ pub(crate) fn predict_throw(map: &super::Map, weapon: Weapon, from: Point, aim: 
         if resting(map, &p) {
             break;
         }
-        toss_step(&mut p, |a, b| {
-            map.trace_box::<GRENADE_RADIUS>(a, b).map(|surface| Hit {
-                pos: surface.pos,
-                normal: surface.normal,
-                target: Target::Wall,
-            })
-        });
+        toss_step(&mut p, |a, b| surface_hit(map, a, b));
     }
     p.pos
 }
 
 impl Combat {
     fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
-        let resting = resting(frame.map(), p);
+        let resting = resting(frame.terrain(), p);
         if p.expires <= frame.tick
             || (p.weapon == Weapon::Smoke
                 && resting
@@ -289,10 +346,21 @@ impl Combat {
         let owner = p.owner;
         toss_step(p, |from, to| {
             let hit = self.trace::<GRENADE_RADIUS>(frame, owner, from, to, 0)?;
-            if let Target::Light(i) = hit.target {
-                break_light(frame, i);
-            }
-            Some(hit)
+            let response = match hit.target {
+                Target::Wall => return surface_hit(frame.terrain(), from, to),
+                Target::Light(i) => {
+                    break_light(frame, i);
+                    100
+                }
+                Target::Player(_) => BODY_ELASTICITY,
+            };
+            Some((
+                hit,
+                Response {
+                    bounce: response,
+                    slide: response,
+                },
+            ))
         });
         true
     }
@@ -313,7 +381,7 @@ impl Combat {
                 let actor = &frame.players[i];
                 actor.alive()
                     && actor.pos.distance_squared(p.pos) < i64::from(MINE_PROXIMITY).pow(2)
-                    && frame.map().clear(p.pos, aim_at(actor))
+                    && frame.terrain().clear(p.pos, aim_at(actor))
             });
             if triggered {
                 self.explode(frame, p);
@@ -325,7 +393,7 @@ impl Combat {
 }
 
 fn flash_exposure(frame: &Frame, from: Point, eye: Point) -> i32 {
-    let map = frame.map();
+    let map = frame.terrain();
     if map.clear(from, eye) {
         return 6;
     }
@@ -436,19 +504,28 @@ fn explode(
             continue;
         }
         let samples = [-10, 0, 10];
-        let exposed = samples
+        let terrain = frame.terrain();
+        let exposed: i64 = samples
             .into_iter()
-            .filter(|&z| frame.map().clear(pos, center + Point::new(0, 0, z)))
-            .count() as i64;
-        let amount = peak * (radius2 - d2) * exposed / (radius2 * samples.len() as i64);
-        damage(frame, owner, i, weapon, amount as i16);
+            .map(|z| i64::from(terrain.transmission(pos, center + Point::new(0, 0, z), None)))
+            .sum();
+        let amount = peak * (radius2 - d2) * exposed / (radius2 * samples.len() as i64 * 100);
+        if amount > 0 && (owner == actor.id || frame.player(owner).is_none_or(|a| !a.allied(actor)))
+        {
+            let force = amount * 8 * i64::from(SUBPIXEL) / i64::from(crate::arena::MAX_HEALTH);
+            let mut impulse = normalized(center - pos, force as i32);
+            impulse.z = impulse.z.saturating_add((force / 4) as i32);
+            knockback(&mut frame.players[i], impulse);
+            damage(frame, owner, i, weapon, amount as i16);
+        }
     }
     if weapon != Weapon::Flash {
         let map = frame.map();
         for (i, light) in map.lights.iter().enumerate() {
-            if pos.distance_squared(light.pos) <= radius2 && map.clear(pos, light.pos) {
+            if pos.distance_squared(light.pos) <= radius2 && frame.terrain().clear(pos, light.pos) {
                 break_light(frame, i);
             }
         }
+        destruction::blast(frame, pos, radius, peak);
     }
 }

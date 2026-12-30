@@ -1,3 +1,4 @@
+use super::terrain::Terrain;
 use super::{Hit, Map, Point, Ramp, Solid, HEIGHT, NAV_INSET, RADIUS, SECTOR, STEP};
 
 #[derive(Clone, Copy)]
@@ -86,7 +87,7 @@ impl Solid {
         (origin, normal)
     }
 
-    fn intersect<const HULL: i32>(&self, ray: Ray, closest: Fraction) -> Option<(Fraction, Point)> {
+    fn intersect<const HULL: i32>(&self, ray: Ray, closest: Fraction) -> Option<Clip> {
         let a = ray.from;
         let b = ray.to;
         let extent = Point::new(HULL, HULL, HULL);
@@ -125,7 +126,7 @@ impl Solid {
         if clip.normal == Point::default() {
             clip.normal = Point::new(0, 0, 1);
         }
-        Some((clip.enter, clip.normal))
+        Some(clip)
     }
 }
 
@@ -153,7 +154,59 @@ impl Crossing {
     }
 }
 
+#[derive(Copy, Clone, Debug)]
+pub(in crate::arena) struct Contact {
+    pub hit: Hit,
+    pub solid: Option<Solid>,
+    pub part: Option<u16>,
+}
+
+impl Contact {
+    pub fn exit(&self, from: Point, to: Point) -> Option<Point> {
+        let ray = Ray { from, to };
+        let clip = self.solid?.intersect::<0>(ray, Fraction::END)?;
+        clip.leave
+            .before(Fraction::END)
+            .then(|| clip.leave.along(ray))
+    }
+}
+
 impl Map {
+    pub fn clear(&self, from: Point, to: Point) -> bool {
+        Terrain::base(self).clear(from, to)
+    }
+
+    pub fn trace(&self, from: Point, to: Point) -> Option<Hit> {
+        Terrain::base(self).trace(from, to)
+    }
+
+    pub(in crate::arena) fn trace_box<const HULL: i32>(
+        &self,
+        from: Point,
+        to: Point,
+    ) -> Option<Hit> {
+        Terrain::base(self).trace_box::<HULL>(from, to)
+    }
+}
+
+impl Terrain<'_> {
+    pub(in crate::arena) fn contact(&self, from: Point, to: Point) -> Option<Contact> {
+        self.cast::<false, 0>(Ray { from, to })
+    }
+
+    pub(in crate::arena) fn contact_box<const HULL: i32>(
+        &self,
+        from: Point,
+        to: Point,
+    ) -> Option<Contact> {
+        const { assert!(HULL >= 0 && HULL <= NAV_INSET) }
+        self.cast::<false, HULL>(Ray { from, to })
+    }
+
+    pub fn breach(&self, from: Point, to: Point) -> Option<usize> {
+        self.contact(from, to)?.part.map(usize::from)
+    }
+
     pub(in crate::arena) fn move_hull(
         &self,
         from: Point,
@@ -209,11 +262,13 @@ impl Map {
         from: Point,
         to: Point,
     ) -> Option<Hit> {
-        const { assert!(HULL >= 0 && HULL <= NAV_INSET) }
-        self.cast::<false, HULL>(Ray { from, to })
+        self.contact_box::<HULL>(from, to)
+            .map(|collision| collision.hit)
     }
 
-    fn cast<const ANY: bool, const HULL: i32>(&self, ray: Ray) -> Option<Hit> {
+    fn cast<const ANY: bool, const HULL: i32>(&self, ray: Ray) -> Option<Contact> {
+        let mut surface = None;
+        let mut object = None;
         let a = ray.from;
         let b = ray.to;
         let mut nearest = Fraction::NEVER;
@@ -228,9 +283,13 @@ impl Map {
             let start = start - HULL;
             let end = end - HULL;
             if start < 0 {
-                return Some(Hit {
-                    pos: a,
-                    normal: axis,
+                return Some(Contact {
+                    hit: Hit {
+                        pos: a,
+                        normal: axis,
+                    },
+                    solid: None,
+                    part: None,
                 });
             }
             if end <= 0 && end < start {
@@ -245,15 +304,31 @@ impl Map {
         let mut row = Crossing::new(a.y, b.y, self.height);
         loop {
             let index = col.index + row.index * (self.width / SECTOR);
-            for &id in &self.sectors[index as usize].solids {
-                let Some((t, n)) = self.solids[id as usize].intersect::<HULL>(ray, nearest) else {
+            let sector = &self.sectors[index as usize];
+            let static_solids = sector
+                .solids
+                .iter()
+                .map(|&id| (self.solids[usize::from(id)], None));
+            let parts = sector
+                .parts
+                .iter()
+                .filter(|&&id| self.intact(id))
+                .map(|&id| (self.parts[usize::from(id)].solid(), Some(id)));
+            for (solid, part) in static_solids.chain(parts) {
+                let Some(clip) = solid.intersect::<HULL>(ray, nearest) else {
                     continue;
                 };
-                if t.before(nearest) {
-                    nearest = t;
-                    normal = n;
+                if clip.enter.before(nearest) {
+                    nearest = clip.enter;
+                    normal = clip.normal;
+                    surface = Some(solid);
+                    object = part;
                     if ANY {
-                        return Some(Hit { pos: a, normal });
+                        return Some(Contact {
+                            hit: Hit { pos: a, normal },
+                            solid: surface,
+                            part: object,
+                        });
                     }
                 }
             }
@@ -267,9 +342,13 @@ impl Map {
             }
             crossing.advance();
         }
-        (nearest.denominator != 0).then(|| Hit {
-            pos: nearest.along(ray),
-            normal,
+        (nearest.denominator != 0).then(|| Contact {
+            hit: Hit {
+                pos: nearest.along(ray),
+                normal,
+            },
+            solid: surface,
+            part: object,
         })
     }
 }
