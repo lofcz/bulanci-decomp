@@ -1,3 +1,7 @@
+mod pause;
+#[cfg(test)]
+mod tests;
+
 use super::connection::Connection;
 use super::controls::Controls;
 use super::effects::Effects;
@@ -319,7 +323,12 @@ impl Feed {
 
     fn view(&self) -> Option<(&Frame, Camera, Option<u8>)> {
         if self.observing() {
-            Some((self.director.frame()?, self.director.camera(), None))
+            let frame = if self.local.is_none() && !self.director.reviewing() {
+                self.screen.as_ref().or_else(|| self.director.frame())
+            } else {
+                self.director.frame()
+            };
+            Some((frame?, self.director.camera(), None))
         } else {
             Some((self.screen.as_ref()?, self.controls.camera, self.local))
         }
@@ -329,7 +338,6 @@ impl Feed {
         let Some((frame, camera, seat)) = self.view() else {
             canvas.draw_rectangle(0, 0, 800, 600, INK);
             font.center(canvas, 400, 270, "Connecting to arena", WHITE);
-            font.center(canvas, 400, 305, "Esc   Cancel", GOLD);
             return;
         };
         let mut scene = Scene::new(camera, frame);
@@ -366,6 +374,9 @@ fn crosshair(canvas: &mut Canvas, controls: &Controls) {
 pub(super) struct Play {
     source: Source,
     feed: Feed,
+    menu: Option<pause::Menu>,
+    capture_click: bool,
+    touch_pad: bool,
     elapsed: Duration,
     budget: u128,
     seek: Option<u32>,
@@ -394,6 +405,9 @@ impl Play {
         Ok(Self {
             source,
             feed,
+            menu: None,
+            capture_click: false,
+            touch_pad: false,
             elapsed: Duration::ZERO,
             budget: 0,
             seek: None,
@@ -405,7 +419,8 @@ impl Play {
     }
 
     pub fn touch_mode(&self) -> TouchMode {
-        if self.feed.observing() || self.feed.hud.modal() || !self.feed.alive {
+        if self.menu.is_some() || self.feed.observing() || self.feed.hud.modal() || !self.feed.alive
+        {
             TouchMode::Pointer
         } else {
             TouchMode::Arena
@@ -502,6 +517,63 @@ impl Play {
         Ok(true)
     }
 
+    fn sample(&mut self, media: Media<'_>, input: &Input) -> Result<bool> {
+        self.touch_pad = input.arena_touch().is_some();
+        if let Some(menu) = &mut self.menu {
+            if let Some(action) = menu.input(input) {
+                self.menu = None;
+                self.capture_click = input.left_down;
+                match action {
+                    pause::Action::Resume => (),
+                    pause::Action::Switch => self.set_role(media)?,
+                    pause::Action::Leave => return Ok(true),
+                }
+            }
+            return Ok(false);
+        }
+        let click = input.left_pressed && !input.pointer_cancelled;
+        let (x, y) = input.pressed_at.unwrap_or(input.mouse);
+        if self.source.frame().is_none() {
+            return Ok(input.just_pressed(Escape)
+                || (click && (308.0..492.0).contains(&x) && (301.0..347.0).contains(&y)));
+        }
+        if self.capture_click {
+            self.capture_click = input.left_down;
+            if self.capture_click {
+                return Ok(false);
+            }
+        }
+        if input.just_pressed(F9) && matches!(self.source, Source::Local(_)) && !self.ended() {
+            self.set_role(media)?;
+            return Ok(false);
+        }
+        let button = !self.feed.observing()
+            && click
+            && (720.0..788.0).contains(&x)
+            && (12.0..46.0).contains(&y);
+        if !button && !self.feed.sample(input) {
+            return Ok(false);
+        }
+        if self.ended()
+            || matches!(self.source, Source::Replay(_))
+            || matches!(self.source, Source::Remote(_)) && self.feed.local.is_none()
+        {
+            return Ok(true);
+        }
+
+        self.feed.hud.dismiss();
+        self.feed.controls.clear();
+        self.feed.director.release();
+        for key in [KeyW, KeyA, KeyS, KeyD, KeyZ, KeyX] {
+            self.feed.director.key(key, false);
+        }
+        self.menu = Some(pause::Menu::new(&self.source));
+        if let Some(audio) = media.audio {
+            audio.stop_arena();
+        }
+        Ok(false)
+    }
+
     pub fn update(
         &mut self,
         media: Media<'_>,
@@ -521,9 +593,6 @@ impl Play {
         if input.just_pressed(F3) {
             self.stats = !self.stats;
         }
-        if input.just_pressed(F9) {
-            self.set_role(media)?;
-        }
         if !self.ended() {
             match &mut self.source {
                 Source::Remote(link) => {
@@ -537,22 +606,27 @@ impl Play {
                 _ => {}
             }
         }
-        if self.feed.sample(input) {
+        let paused = self.menu.is_some();
+        if self.sample(media, input)? {
             if let Some(audio) = media.audio {
                 audio.stop_arena();
             }
             return Ok(true);
         }
+        if (paused || self.menu.is_some()) && !self.online() {
+            return Ok(false);
+        }
         if self.seek_recording(media)? {
             return Ok(false);
         }
         let mut command = self.feed.controls.pending();
+        let ended = self.ended();
         if let Source::Remote(link) = &mut self.source {
-            if link.send(self.elapsed, command)? {
+            if !ended && link.send(self.elapsed, command)? {
                 self.feed.controls.consume();
                 self.feed.screen = link.view(self.elapsed);
             }
-        } else {
+        } else if !ended {
             let speed = if matches!(self.source, Source::Replay(_)) {
                 self.feed.director.playback_speed()
             } else {
@@ -605,6 +679,21 @@ impl Play {
 
     pub fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
         self.feed.draw(canvas, font, cast);
+        if self.source.frame().is_none() {
+            let mut d = Deck { canvas, font };
+            d.panel(308, 301, 184, 46, LINE);
+            d.center(400, 324, "Cancel    Esc", GOLD);
+            return;
+        }
+        if !self.feed.observing() && (!self.touch_pad || self.touch_mode() == TouchMode::Pointer) {
+            let mut d = Deck { canvas, font };
+            d.panel(720, 12, 68, 34, INK);
+            d.center(754, 29, if self.ended() { "Leave" } else { "Menu" }, WHITE);
+        }
+        if let Some(menu) = &self.menu {
+            menu.draw(canvas, font, self);
+            return;
+        }
         if let Some(target) = self.seek {
             canvas.draw_rectangle(264, 258, 272, 74, INK);
             font.center(canvas, 400, 274, "Finding replay frame", WHITE);
