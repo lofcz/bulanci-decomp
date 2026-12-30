@@ -1,4 +1,4 @@
-use super::geometry::{Chunk, Geometry, Vertex};
+use super::geometry::{Batch, Chunk, Geometry, Instance, Vertex};
 use super::lighting::{self, Uniforms};
 use super::textures::{self, descriptor, Key, Sheets};
 use super::{dot, vector, Scene, Vec3, HEIGHT, WIDTH};
@@ -77,18 +77,17 @@ impl Pipelines {
         };
         let build = |vertex: &'static str,
                      fragment: &'static str,
-                     layout: Option<gpu::VertexBufferLayout>,
+                     buffers: &[Option<gpu::VertexBufferLayout>],
                      format,
                      blend,
                      depth| {
-            let buffers = layout.map(|l| [Some(l)]);
             device.create_render_pipeline(&gpu::RenderPipelineDescriptor {
                 label: Some(fragment),
                 layout: None,
                 vertex: gpu::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
-                    buffers: buffers.as_ref().map_or(&[], |b| b.as_slice()),
+                    buffers,
                     compilation_options: Default::default(),
                 },
                 primitive: gpu::PrimitiveState {
@@ -130,7 +129,7 @@ impl Pipelines {
             terrain: build(
                 "mesh",
                 "surface",
-                Some(Vertex::format()),
+                &[Some(Vertex::format()), Some(Instance::format())],
                 COLOR,
                 None,
                 depth(true),
@@ -138,7 +137,7 @@ impl Pipelines {
             shadow: build(
                 "sun_projection",
                 "altitude",
-                Some(Vertex::format()),
+                &[Some(Vertex::format()), Some(Instance::format())],
                 MASK,
                 Some(gpu::BlendState {
                     color: max,
@@ -146,11 +145,11 @@ impl Pipelines {
                 }),
                 None,
             ),
-            sky: build("backdrop", "sky", None, COLOR, None, depth(false)),
+            sky: build("backdrop", "sky", &[], COLOR, None, depth(false)),
             sprites: build(
                 "billboard",
                 "figure",
-                Some(Billboard::format()),
+                &[Some(Billboard::format())],
                 COLOR,
                 Some(gpu::BlendState::ALPHA_BLENDING),
                 depth(false),
@@ -191,6 +190,8 @@ struct Level {
     vertex: gpu::Buffer,
     index: gpu::Buffer,
     chunks: Vec<Chunk>,
+    models: Vec<Batch>,
+    instances: gpu::Buffer,
     surface: gpu::BindGroup,
     actors: gpu::BindGroup,
 }
@@ -215,6 +216,11 @@ impl Level {
             contents: bytemuck::cast_slice(&geometry.indices),
             usage: gpu::BufferUsages::INDEX,
         });
+        let instances = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
+            label: Some("Scenery transforms"),
+            contents: bytemuck::cast_slice(&geometry.instances),
+            usage: gpu::BufferUsages::VERTEX,
+        });
         let shadow = device
             .create_texture(&descriptor(
                 "Sunlight",
@@ -235,7 +241,11 @@ impl Level {
             pass.set_bind_group(0, &camera, &[]);
             pass.set_vertex_buffer(0, vertex.slice(..));
             pass.set_index_buffer(index.slice(..), gpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..geometry.indices.len() as u32, 0, 0..1);
+            pass.set_vertex_buffer(1, instances.slice(..));
+            pass.draw_indexed(geometry.terrain.clone(), 0, 0..1);
+            for model in &geometry.models {
+                draw_model(&mut pass, &instances, model, model.instances.clone());
+            }
         }
         let side = lighting::ATLAS_SIDE as u32;
         let lamps = textures::image(
@@ -258,10 +268,23 @@ impl Level {
             vertex,
             index,
             chunks: geometry.chunks,
+            models: geometry.models,
+            instances,
             surface: bind(device, &pipelines.terrain, uniforms, &masks),
             actors: bind(device, &pipelines.sprites, uniforms, &masks[..2]),
         }
     }
+}
+
+fn draw_model(
+    pass: &mut gpu::RenderPass<'_>,
+    buffer: &gpu::Buffer,
+    model: &Batch,
+    range: Range<u32>,
+) {
+    let offset = range.start as u64 * std::mem::size_of::<Instance>() as u64;
+    pass.set_vertex_buffer(1, buffer.slice(offset..));
+    pass.draw_indexed(model.indices.clone(), 0, 0..range.end - range.start);
 }
 
 fn attachment(view: &gpu::TextureView) -> gpu::RenderPassColorAttachment<'_> {
@@ -474,6 +497,12 @@ impl Renderer {
         pass.set_bind_group(1, &self.materials, &[]);
         pass.set_vertex_buffer(0, level.vertex.slice(..));
         pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
+        for model in &level.models {
+            Chunk::visible(&model.chunks, scene.camera, |range| {
+                draw_model(&mut pass, &level.instances, model, range)
+            });
+        }
+        pass.set_vertex_buffer(1, level.instances.slice(..));
         Chunk::visible(&level.chunks, scene.camera, |range| {
             pass.draw_indexed(range, 0, 0..1);
         });

@@ -294,20 +294,32 @@ mod tests {
             let mut scenery = Builder::default();
             scenery.outskirts(map);
             let mut sides = [false; 4];
-            for v in scenery.vertices {
-                let [x, y, z] = v.pos;
+            let mut check = |p: Vec3| {
+                let [x, y, z] = p;
                 if z < 32. {
-                    continue;
+                    return;
                 }
                 let exterior = [x < 0., x > map.width as f32, y < 0., y > map.height as f32];
                 assert!(
                     exterior.into_iter().any(|side| side),
                     "{} {:?}",
                     map.name,
-                    v.pos
+                    p
                 );
                 for (active, on_side) in sides.iter_mut().zip(exterior) {
                     *active |= on_side;
+                }
+            };
+            let geometry = scenery.finish();
+            for i in geometry.terrain {
+                check(geometry.vertices[geometry.indices[i as usize] as usize].pos);
+            }
+            for model in geometry.models {
+                for i in model.instances {
+                    for j in model.indices.clone() {
+                        let point = geometry.vertices[geometry.indices[j as usize] as usize].pos;
+                        check(geometry.instances[i as usize].transform(point));
+                    }
                 }
             }
             assert!(sides.into_iter().all(|side| side));

@@ -1,17 +1,75 @@
-use super::{offset, unit, vector, Builder, Vec3, Vertex};
+use super::{offset, vector, Bounds, Builder, Chunk, Geometry, Vec3, Vertex, CELL};
 use bulanci_core::arena::map::{Prop, PropKind};
+use bytemuck::{Pod, Zeroable};
 use std::mem::size_of;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 pub(super) struct Model {
+    name: &'static str,
+    bounds: Bounds,
     vertices: Box<[Vertex]>,
     indices: Box<[u32]>,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(in super::super) struct Instance {
+    origin: Vec3,
+    size: Vec3,
+    rotation: [f32; 2],
+    tint: [u8; 4],
+}
+
+impl Instance {
+    pub(super) const IDENTITY: Self = Self {
+        origin: [0.; 3],
+        size: [1.; 3],
+        rotation: [1., 0.],
+        tint: [255; 4],
+    };
+
+    pub fn format() -> wgpu::VertexBufferLayout<'static> {
+        const ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+            5=>Float32x3,6=>Float32x3,7=>Float32x2,8=>Unorm8x4
+        ];
+        wgpu::VertexBufferLayout {
+            array_stride: size_of::<Self>() as _,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &ATTRIBUTES,
+        }
+    }
+
+    fn sector(&self) -> (i32, i32) {
+        let chunk = 2 * CELL;
+        (
+            (self.origin[0] as i32).div_euclid(chunk),
+            (self.origin[1] as i32).div_euclid(chunk),
+        )
+    }
+
+    pub(super) fn transform(&self, p: Vec3) -> Vec3 {
+        let [x, y, z] = std::array::from_fn(|i| p[i] * self.size[i]);
+        let [c, s] = self.rotation;
+        offset(self.origin, [c * x - s * y, s * x + c * y, z])
+    }
+}
+
+pub(super) struct Group {
+    model: &'static Model,
+    placements: Vec<Instance>,
+}
+
+pub(in super::super) struct Batch {
+    pub indices: Range<u32>,
+    pub instances: Range<u32>,
+    pub chunks: Vec<Chunk>,
 }
 
 macro_rules! models {
     ($($name:ident => $file:literal),* $(,)?) => {
         $(pub(super) static $name: LazyLock<Model> = LazyLock::new(|| {
-            Model::decode(include_bytes!(concat!("../../../../../assets/studio/props/", $file, ".obms")))
+            Model::decode($file, include_bytes!(concat!("../../../../../assets/studio/props/", $file, ".obms")))
         });)*
     };
 }
@@ -32,7 +90,7 @@ models!(
 );
 
 impl Model {
-    fn decode(bytes: &[u8]) -> Self {
+    fn decode(name: &'static str, bytes: &[u8]) -> Self {
         assert_eq!(&bytes[..4], b"OBMS");
         let word = |data: &[u8]| u32::from_le_bytes(data.try_into().unwrap());
         let count = word(&bytes[4..8]) as usize;
@@ -40,7 +98,7 @@ impl Model {
         let (vertices, triangles) = bytes[12..].split_at(count * size_of::<Vertex>());
         assert_eq!(length * size_of::<u32>(), triangles.len());
         assert_eq!(length % 3, 0);
-        let vertices = vertices
+        let vertices: Box<[Vertex]> = vertices
             .chunks_exact(size_of::<Vertex>())
             .map(|v| {
                 let channel = |i: usize| f32::from_bits(word(&v[4 * i..4 * i + 4]));
@@ -53,37 +111,71 @@ impl Model {
                 }
             })
             .collect();
+        let mut bounds = Bounds::default();
+        for vertex in &vertices {
+            bounds.include(vertex.pos);
+        }
         let indices = triangles.chunks_exact(size_of::<u32>()).map(word).collect();
-        Self { vertices, indices }
+        Self {
+            name,
+            bounds,
+            vertices,
+            indices,
+        }
     }
 
     pub(super) fn place(
-        &self,
+        &'static self,
         mesh: &mut Builder,
         origin: Vec3,
         size: Vec3,
         yaw: f32,
         dye: [u8; 3],
     ) {
-        let start = mesh.vertices.len() as u32;
         let (s, c) = yaw.sin_cos();
-        let rotate = |[x, y, z]: Vec3| [x * c - y * s, x * s + y * c, z];
-        let inv = size.map(f32::recip);
-        mesh.vertices
-            .extend(self.vertices.iter().copied().map(|mut v| {
-                let position = std::array::from_fn(|i| v.pos[i] * size[i]);
-                let normal = std::array::from_fn(|i| v.normal[i] * inv[i]);
-                v.pos = offset(origin, rotate(position));
-                v.normal = unit(rotate(normal));
-                if v.tint[3] == 0 {
-                    for (channel, pigment) in v.tint.iter_mut().zip(dye) {
-                        *channel = ((u16::from(*channel) * u16::from(pigment) + 127) / 255) as u8;
-                    }
-                    v.tint[3] = 255;
+        let [r, g, b] = dye;
+        mesh.groups
+            .entry(self.name)
+            .or_insert_with(|| Group {
+                model: self,
+                placements: Vec::new(),
+            })
+            .placements
+            .push(Instance {
+                origin,
+                size,
+                rotation: [c, s],
+                tint: [r, g, b, 255],
+            });
+    }
+}
+
+impl Group {
+    pub(super) fn batch(mut self, mesh: &mut Geometry) {
+        let start = mesh.vertices.len() as u32;
+        let index = mesh.indices.len() as u32;
+        let first = mesh.instances.len() as u32;
+        mesh.vertices.extend_from_slice(&self.model.vertices);
+        mesh.indices
+            .extend(self.model.indices.iter().map(|i| i + start));
+        self.placements.sort_by_key(Instance::sector);
+        let mut chunks = Vec::new();
+        for cell in self.placements.chunk_by(|x, y| x.sector() == y.sector()) {
+            let mut bounds = Bounds::default();
+            for item in cell {
+                for corner in self.model.bounds.corners() {
+                    bounds.include(item.transform(corner));
                 }
-                v
-            }));
-        mesh.indices.extend(self.indices.iter().map(|i| i + start));
+            }
+            let at = mesh.instances.len() as u32;
+            mesh.instances.extend_from_slice(cell);
+            chunks.push(bounds.chunk(at..mesh.instances.len() as u32));
+        }
+        mesh.models.push(Batch {
+            indices: index..mesh.indices.len() as u32,
+            instances: first..mesh.instances.len() as u32,
+            chunks,
+        });
     }
 }
 
@@ -122,8 +214,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn studio_meshes_have_complete_faces_and_unit_normals_after_resizing() {
-        let mut mesh = Builder::default();
+    fn studio_meshes_preserve_dye_masks_and_share_vertices_between_placements() {
         for model in [
             &PINE,
             &MUSHROOM,
@@ -138,7 +229,7 @@ mod tests {
             &STONE,
             &FLOWERS,
         ] {
-            let start = mesh.vertices.len();
+            let mut mesh = Builder::default();
             model.place(
                 &mut mesh,
                 [10., 90., 22.],
@@ -151,11 +242,27 @@ mod tests {
                 .indices
                 .iter()
                 .all(|i| (*i as usize) < model.vertices.len()));
-            for v in &mesh.vertices[start..] {
+            model.place(&mut mesh, [10., 980., 1.], [88.; 3], 1.9, [255; 3]);
+            let geometry = mesh.finish();
+            assert_eq!(geometry.models.len(), 1);
+            assert_eq!(geometry.instances.len(), 3);
+            assert_eq!(geometry.vertices.len(), model.vertices.len());
+            assert_eq!(geometry.indices.len(), model.indices.len());
+            for v in &geometry.vertices {
                 assert!(v.pos.into_iter().chain(v.uv).all(f32::is_finite));
-                assert!((dot(v.normal, v.normal) - 1.).abs() < 1e-5);
+                assert!((dot(v.normal, v.normal) - 1.).abs() < 1e-3);
                 assert!(v.surface <= PAINT + 1);
-                assert_eq!(v.tint[3], 255);
+                assert!(matches!(v.tint[3], 0 | 255));
+            }
+            for cell in &geometry.models[0].chunks {
+                for i in cell.range.clone() {
+                    for v in &geometry.vertices {
+                        let point = geometry.instances[i as usize].transform(v.pos);
+                        for k in 0..3 {
+                            assert!((point[k] - cell.center[k]).abs() <= cell.half[k] + 0.001);
+                        }
+                    }
+                }
             }
         }
     }

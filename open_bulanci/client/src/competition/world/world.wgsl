@@ -59,8 +59,24 @@ fn sun_uv(p: vec3f) -> vec2f {
     return base * scene.shadow_uv.xy + scene.shadow_uv.zw;
 }
 
+struct Placement {
+    @location(5) origin:vec3f,
+    @location(6) size:vec3f,
+    @location(7) angle:vec2f,
+    @location(8) tint:vec4f,
+}
+
+fn rotate(p:vec3f, axis:vec2f) -> vec3f {
+    return vec3f(axis*p.x+vec2f(-axis.y,axis.x)*p.y,p.z);
+}
+
+fn transform(p:vec3f, item:Placement) -> vec3f {
+    return item.origin+rotate(p*item.size,item.angle);
+}
+
 @vertex
-fn sun_projection(@location(0) pos: vec3f) -> @builtin(position) vec4f {
+fn sun_projection(@location(0) p: vec3f, item:Placement) -> @builtin(position) vec4f {
+    let pos=transform(p,item);
     return vec4f(to_clip(sun_uv(pos)), max(0.,(pos.z+32.)/510.), 1.);
 }
 
@@ -271,9 +287,12 @@ struct Surface {
 }
 
 @vertex
-fn mesh(@location(0) pos:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
-        @location(3) color:vec4f,@location(4) kind:u32) -> Surface {
-    return Surface(clip(pos),pos,n,uv,color,kind);
+fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
+        @location(3) color:vec4f,@location(4) kind:u32,item:Placement) -> Surface {
+    let pos=transform(p,item);
+    let normal=normalize(rotate(n/item.size,item.angle));
+    let paint=select(color.rgb*item.tint.rgb,color.rgb,color.a>0.);
+    return Surface(clip(pos),pos,normal,uv,vec4f(paint,1.),kind);
 }
 
 fn speckles(uv:vec2f)->f32 {

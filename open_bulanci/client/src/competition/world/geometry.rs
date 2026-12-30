@@ -8,6 +8,7 @@ mod fittings;
 mod lantern;
 mod models;
 mod outskirts;
+pub(super) use models::{Batch, Instance};
 
 const CELL: i32 = 256;
 const PAINT: u32 = 10;
@@ -40,10 +41,19 @@ impl Vertex {
 pub(super) struct Chunk {
     center: Vec3,
     half: Vec3,
-    pub indices: Range<u32>,
+    range: Range<u32>,
 }
 
 impl Chunk {
+    fn new(lo: Vec3, hi: Vec3, range: Range<u32>) -> Self {
+        let center = offset(lo, hi).map(|p| p * 0.5);
+        Self {
+            center,
+            half: delta(hi, center),
+            range,
+        }
+    }
+
     pub fn visible(chunks: &[Self], camera: Camera, mut submit: impl FnMut(Range<u32>)) {
         let [right, down, _] = camera.axes();
         let radius = [right.map(f32::abs), down.map(f32::abs)];
@@ -60,13 +70,13 @@ impl Chunk {
                 continue;
             }
             if let Some(active) = &mut batch {
-                if active.start == chunk.indices.end {
-                    active.start = chunk.indices.start;
+                if active.start == chunk.range.end {
+                    active.start = chunk.range.start;
                     continue;
                 }
                 submit(active.clone());
             }
-            batch = Some(chunk.indices.clone());
+            batch = Some(chunk.range.clone());
         }
         if let Some(active) = batch {
             submit(active);
@@ -79,6 +89,9 @@ pub(super) struct Geometry {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub chunks: Vec<Chunk>,
+    pub terrain: Range<u32>,
+    pub models: Vec<Batch>,
+    pub instances: Vec<Instance>,
 }
 
 impl Geometry {
@@ -167,20 +180,49 @@ impl Paint {
     }
 }
 
-struct Cell {
+struct Bounds {
     lo: Vec3,
     hi: Vec3,
-    indices: Vec<u32>,
 }
 
-impl Default for Cell {
+impl Default for Bounds {
     fn default() -> Self {
         Self {
             lo: [f32::MAX; 3],
             hi: [f32::MIN; 3],
-            indices: Vec::new(),
         }
     }
+}
+
+impl Bounds {
+    fn include(&mut self, point: Vec3) {
+        for (i, p) in point.into_iter().enumerate() {
+            self.lo[i] = self.lo[i].min(p);
+            self.hi[i] = self.hi[i].max(p);
+        }
+    }
+
+    fn corners(&self) -> impl Iterator<Item = Vec3> + '_ {
+        (0..8).map(move |mask| {
+            std::array::from_fn(|i| {
+                if mask & (1 << i) == 0 {
+                    self.lo[i]
+                } else {
+                    self.hi[i]
+                }
+            })
+        })
+    }
+
+    fn chunk(self, range: Range<u32>) -> Chunk {
+        Chunk::new(self.lo, self.hi, range)
+    }
+}
+
+#[derive(Default)]
+struct Cell {
+    bounds: Bounds,
+    indices: Vec<u32>,
 }
 
 #[derive(Default)]
@@ -188,6 +230,7 @@ struct Builder {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     cells: BTreeMap<(i32, i32), Cell>,
+    groups: BTreeMap<&'static str, models::Group>,
 }
 
 fn cross([ax, ay, az]: Vec3, [bx, by, bz]: Vec3) -> Vec3 {
@@ -207,10 +250,7 @@ impl Builder {
         }
         let cell = self.cells.entry(sector).or_default();
         for v in &self.vertices[start..] {
-            for axis in 0..3 {
-                cell.lo[axis] = cell.lo[axis].min(v.pos[axis]);
-                cell.hi[axis] = cell.hi[axis].max(v.pos[axis]);
-            }
+            cell.bounds.include(v.pos);
         }
         cell.indices.append(&mut self.indices);
     }
@@ -220,19 +260,20 @@ impl Builder {
         for mut cell in self.cells.into_values() {
             let start = self.indices.len() as u32;
             self.indices.append(&mut cell.indices);
-            let center = offset(cell.lo, cell.hi).map(|p| p * 0.5);
-            let half = delta(cell.hi, center);
-            chunks.push(Chunk {
-                center,
-                half,
-                indices: start..self.indices.len() as u32,
-            });
+            chunks.push(cell.bounds.chunk(start..self.indices.len() as u32));
         }
-        Geometry {
+        let mut geometry = Geometry {
+            terrain: 0..self.indices.len() as u32,
             vertices: self.vertices,
             indices: self.indices,
             chunks,
+            models: Vec::new(),
+            instances: vec![Instance::IDENTITY],
+        };
+        for group in self.groups.into_values() {
+            group.batch(&mut geometry);
         }
+        geometry
     }
 
     fn vertex(&mut self, pos: Vec3, normal: Vec3, paint: Paint) {
