@@ -37,7 +37,14 @@ cargo test --locked --workspace --test crossplay
 cat "$BULANCI_CROSSPLAY_TRACE"
 ```
 
-Each line contains the simulation identifier and a digest of the decoded replays, separated by a colon. CI requires an exact match across all native hosts. It also compares the identifier returned by the browser module's `simulation_id()` export with the native identifier. This checks version compatibility. The browser does not run the native replay test.
+Each line contains the simulation identifier and a digest of the decoded replays. CI requires an exact match across native hosts. With a browser build available, the following commands load the shipped WebAssembly module in Node, check the simulation identifier, replay all six native recordings through the final state hash and ensure truncated recordings are rejected.
+
+```sh
+export BULANCI_CROSSPLAY_TRACE="$(mktemp)"
+export BULANCI_CROSSPLAY_REPLAYS="$(mktemp -d)"
+cargo test --locked -p bulanci_core --test crossplay
+node web/verify_replays.mjs
+```
 
 ## Script comparisons
 

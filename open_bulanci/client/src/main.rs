@@ -45,6 +45,15 @@ pub fn simulation_id() -> Vec<u8> {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn verify_replay(bytes: &[u8]) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    let snapshot = bulanci_core::replay::Replay::decode(bytes)
+        .and_then(|replay| replay.verify())
+        .map_err(|error| format!("{error:#}"))?;
+    Ok(snapshot.hash.to_vec())
+}
+
+#[cfg(target_arch = "wasm32")]
 #[derive(Default)]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub struct MapCatalog(Vec<(web_sys::File, bulanci_core::levels::LevelDescriptor)>);
@@ -57,11 +66,28 @@ impl MapCatalog {
         Self::default()
     }
 
-    pub fn add(&mut self, file: web_sys::File, bytes: &[u8]) -> Result<(), wasm_bindgen::JsValue> {
+    pub fn restore(&mut self, file: web_sys::File, entry: &str) -> bool {
+        use bulanci_core::levels::LevelDescriptor;
+        let Ok(level) = serde_json::from_str::<LevelDescriptor>(entry) else {
+            return false;
+        };
+        if level.key & bulanci_core::eap::COMMUNITY_MAP_FLAG == 0 {
+            return false;
+        }
+        self.0.push((file, level));
+        true
+    }
+
+    pub fn add(
+        &mut self,
+        file: web_sys::File,
+        bytes: &[u8],
+    ) -> Result<String, wasm_bindgen::JsValue> {
         let level = bulanci_client::library::describe_map(bytes)
             .map_err(|error| format!("{}: {error:#}", file.name()))?;
+        let entry = serde_json::to_string(&level).map_err(|error| error.to_string())?;
         self.0.push((file, level));
-        Ok(())
+        Ok(entry)
     }
 }
 

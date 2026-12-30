@@ -63,6 +63,12 @@ fn record_match(map_key: u32) -> Result<Replay> {
     assert_eq!(host.phase(), Phase::Ended);
     let replay = Replay::decode(&recording.encode()?)?;
     assert_eq!(replay.verify()?, host.snapshot());
+    if let Some(dir) = std::env::var_os("BULANCI_CROSSPLAY_REPLAYS") {
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir)?;
+        let hash: String = host.hash().iter().map(|b| format!("{b:02x}")).collect();
+        replay.save(dir.join(format!("{map_key}-{hash}.obr")))?;
+    }
     Ok(replay)
 }
 

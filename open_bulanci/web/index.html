@@ -119,11 +119,28 @@ async function gameData() {
 async function mapCatalog() {
     const catalog = new runtime.MapCatalog()
     const files = Array.from(el('maps').files)
+    if (!files.length) return catalog
+    const key = 'bulanci.maps'
+    const simulation = runtime.simulation_id().join('.')
+    let previous = new Map()
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(key))
+        if (saved?.simulation === simulation) previous = new Map(saved.entries)
+    } catch {}
+    const entries = []
     try {
         for (const [index, file] of files.entries()) {
             el('status').textContent = `Indexing map ${index + 1} of ${files.length} · ${file.name}`
-            catalog.add(file, await read(file))
+            const stamp = JSON.stringify([file.name, file.size, file.lastModified])
+            let entry = previous.get(stamp)
+            if (typeof entry !== 'string' || !catalog.restore(file, entry)) {
+                entry = catalog.add(file, await read(file))
+            }
+            entries.push([stamp, entry])
         }
+        try {
+            sessionStorage.setItem(key, JSON.stringify({simulation, entries}))
+        } catch {}
         return catalog
     } catch (error) {
         catalog.free()
