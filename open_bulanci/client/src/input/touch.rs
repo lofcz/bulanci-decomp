@@ -318,7 +318,7 @@ impl Input {
         self.touch.refresh(id, phase == Cancelled);
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "android"))]
     pub(crate) fn tapped_field(&self) -> bool {
         self.left_released
             && self.inside

@@ -529,6 +529,59 @@ fn browser_keyboard_navigation_ends_the_previous_edit_session() {
 }
 
 #[test]
+fn mobile_editor_updates_only_the_tapped_player_and_honors_field_rules() {
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    click(&mut menu, 297, 201);
+    let name: TextEdit = menu.text_edit().unwrap();
+    assert_eq!(name.text, "Bulík");
+    assert_eq!(name.mode, "text");
+    let mut input = Input::default();
+    menu.commit_text(&name, "Žofka".into(), &mut input);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.entries[0].name, "Žofka");
+    let name = menu.text_edit().unwrap();
+    click(&mut menu, 420, 201);
+    input.reset();
+    menu.commit_text(&name, "Tonda".into(), &mut input);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.entries[1].name, "Uzlík");
+    click(&mut menu, 304, 270);
+    click(&mut menu, 586, 318);
+    let limit = menu.text_edit().unwrap();
+    assert_eq!(limit.mode, "numeric");
+    input.reset();
+    menu.commit_text(&limit, "4x2".into(), &mut input);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.rules.text(), "42");
+    let limit = menu.text_edit().unwrap();
+    input.reset();
+    menu.commit_text(&limit, String::new(), &mut input);
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.rules.limit(), None);
+}
+
+#[test]
+fn mobile_chat_replaces_a_partial_draft_and_sends_once() {
+    let mut menu = menus();
+    menu.chat.set_players(vec![(1, 0), (3, 2)]);
+    menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
+    press(&mut menu, KeyCode::Tab);
+    type_text(&mut menu, "Ahoj");
+    let chat = menu.text_edit().unwrap();
+    assert_eq!(chat.mode, "chat");
+    assert_eq!(chat.text, "Ahoj");
+    let mut input = Input::default();
+    menu.commit_text(&chat, "Začneme?".into(), &mut input);
+    assert!(
+        matches!(menu.update(&input),Some(MenuAction::SendChat{slot:1,text}) if text=="Začneme?")
+    );
+    input.reset();
+    assert!(menu.update(&input).is_none());
+    assert_eq!(menu.text_edit().unwrap().text, "");
+}
+
+#[test]
 fn browser_chat_submits_each_message_once_when_frames_are_delayed() {
     use crate::input::keyboard::ob_text_edit;
 

@@ -62,6 +62,60 @@ pub(super) struct Chat {
     blink: Cell<Option<u32>>,
 }
 
+#[cfg(any(test, target_os = "android"))]
+#[derive(PartialEq, Eq)]
+pub(crate) struct TextEdit {
+    page: super::Page,
+    target: Target,
+    pub mode: &'static str,
+    pub text: String,
+}
+
+#[cfg(any(test, target_os = "android"))]
+impl Menus {
+    pub(crate) fn text_edit(&self) -> Option<TextEdit> {
+        let target = self.focus?;
+        let mut mode = self.text_input_mode()?;
+        let text = match target {
+            Target::Limit => self.rules.text(),
+            Target::Field(field) => self.field(field),
+            Target::Chat => {
+                mode = "chat";
+                &self.chat.draft
+            }
+            _ => return None,
+        };
+        Some(TextEdit {
+            page: self.page()?,
+            target,
+            mode,
+            text: text.to_owned(),
+        })
+    }
+
+    pub(crate) fn commit_text(&mut self, field: &TextEdit, text: String, input: &mut Input) {
+        if self.text_edit().as_ref() != Some(field) {
+            return;
+        }
+        let chat = field.target == Target::Chat;
+        match field.target {
+            Target::Limit => self.rules.entry.selected = true,
+            Target::Field(_) => self.entry.selected = true,
+            Target::Chat => {
+                self.chat.draft.clear();
+                self.chat.caret = 0;
+            }
+            _ => return,
+        }
+        input.pressed.push(if chat {
+            KeyCode::Enter
+        } else {
+            KeyCode::Delete
+        });
+        input.text = text;
+    }
+}
+
 impl Menus {
     pub(crate) fn text_input_mode(&self) -> Option<&'static str> {
         use super::Field;

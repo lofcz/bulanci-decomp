@@ -209,7 +209,10 @@ impl<B: Backend> SettingsStore for Preferences<B> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "android")]
+use crate::android::files as user_dir;
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn user_dir() -> Option<PathBuf> {
     let env = |name| {
         std::env::var_os(name)
@@ -242,7 +245,11 @@ pub fn data_dir() -> Option<PathBuf> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn save_replay_part(part: u64, bytes: &[u8]) -> Result<()> {
-    let dir = data_dir().ok_or_else(|| anyhow::anyhow!("no replay directory"))?;
+    #[cfg(target_os = "android")]
+    let dir = crate::android::shared();
+    #[cfg(not(target_os = "android"))]
+    let dir = data_dir();
+    let dir = dir.ok_or_else(|| anyhow::anyhow!("no replay directory"))?;
     file::save_replay_part(&dir, part, bytes)
 }
 

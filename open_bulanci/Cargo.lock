@@ -371,6 +371,7 @@ dependencies = [
  "futures-lite",
  "if-addrs",
  "image",
+ "jni 0.21.1",
  "js-sys",
  "mlua",
  "notify",

@@ -6,7 +6,7 @@ use crate::app::ClientApp;
 use crate::arena::{self, RetailAssets};
 use crate::gfx::{Canvas, Color};
 use crate::input::Input;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use crate::library::find_game;
 use crate::library::MapLibrary;
 use crate::menus::{self, MatchSetup, MenuAction, Network};
@@ -55,7 +55,13 @@ pub struct Game {
 
 impl Game {
     pub fn load(options: &Options) -> Result<(Self, Vec<LevelDescriptor>)> {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(target_os = "android")]
+        let (retail, (maps, descriptors), last_replay) = (
+            Some(RetailAssets::from_shared(&options.archive)?),
+            MapLibrary::load(options, None)?,
+            None,
+        );
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         let (retail, (maps, descriptors), last_replay) = {
             let path = find_game(options);
             let assets = path.as_deref().map(RetailAssets::load).transpose()?;

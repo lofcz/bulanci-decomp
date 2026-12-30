@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android;
 pub mod app;
 pub mod arena;
 pub mod asset;

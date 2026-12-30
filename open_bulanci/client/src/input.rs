@@ -10,6 +10,8 @@ use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
 
 fn keyboard_code(physical: PhysicalKey, logical: &Key) -> Option<KeyCode> {
     match (physical, logical) {
+        #[cfg(target_os = "android")]
+        (_, Key::Named(NamedKey::BrowserBack)) => Some(KeyCode::Escape),
         (_, Key::Named(NamedKey::NumLock)) => Some(KeyCode::NumLock),
         (_, Key::Named(NamedKey::Pause)) => Some(KeyCode::Pause),
         (PhysicalKey::Code(code), _) => Some(code),

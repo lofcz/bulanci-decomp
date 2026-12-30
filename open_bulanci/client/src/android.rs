@@ -1,0 +1,130 @@
+use crate::input::Input;
+use crate::menus::{Menus, TextEdit};
+use crate::options::Options;
+use anyhow::{Context, Result};
+use jni::objects::{GlobalRef, JObject, JString, JValue};
+use jni::{JNIEnv, JavaVM};
+use std::io::Read;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::platform::android::{
+    activity::{AndroidApp, WindowManagerFlags},
+    ActiveEventLoopExtAndroid, EventLoopBuilderExtAndroid,
+};
+
+#[derive(Default)]
+pub(crate) struct Keyboard {
+    active: Option<(TextEdit, GlobalRef)>,
+}
+
+impl Keyboard {
+    pub fn update(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        menus: &mut Menus,
+        tapped: bool,
+        input: &mut Input,
+    ) -> Result<()> {
+        if !tapped && self.active.is_none() {
+            return Ok(());
+        }
+        let app = event_loop.android_app();
+        let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? };
+        let mut env = vm.get_env()?;
+        env.with_local_frame(8, |env| {
+            if let Some((field, future)) = &self.active {
+                if menus.text_edit().as_ref() != Some(field) {
+                    env.call_method(future, "cancel", "(Z)Z", &[JValue::Bool(0)])?;
+                } else if input.focused() && env.call_method(future, "isDone", "()Z", &[])?.z()? {
+                    let result = env
+                        .call_method(future, "get", "()Ljava/lang/Object;", &[])?
+                        .l()?;
+                    if !result.is_null() {
+                        let value: String = env.get_string(&JString::from(result))?.into();
+                        menus.commit_text(field, value, input);
+                    }
+                } else {
+                    return Ok(());
+                }
+                self.active = None;
+            }
+            if tapped {
+                if let Some(field) = menus.text_edit() {
+                    let activity = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
+                    self.active = Some(Self::open(env, activity, field)?);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    fn open(env: &mut JNIEnv, activity: JObject, field: TextEdit) -> Result<(TextEdit, GlobalRef)> {
+        let mode = env.new_string(field.mode)?;
+        let value = env.new_string(&field.text)?;
+        let future = env
+            .call_method(
+                activity,
+                "editText",
+                "(Ljava/lang/String;Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;",
+                &[JValue::Object(&mode), JValue::Object(&value)],
+            )?
+            .l()?;
+        Ok((field, env.new_global_ref(future)?))
+    }
+}
+
+static FILES: OnceLock<PathBuf> = OnceLock::new();
+static SHARED: OnceLock<PathBuf> = OnceLock::new();
+
+pub(crate) fn files() -> Option<PathBuf> {
+    FILES.get().cloned()
+}
+
+pub(crate) fn shared() -> Option<PathBuf> {
+    SHARED.get().cloned().or_else(files)
+}
+
+fn run(app: AndroidApp) -> Result<()> {
+    let internal = app
+        .internal_data_path()
+        .context("missing Android files directory")?;
+    std::fs::create_dir_all(&internal)?;
+    FILES.get_or_init(|| internal);
+    if let Some(external) = app.external_data_path() {
+        if std::fs::create_dir_all(&external).is_ok() {
+            SHARED.get_or_init(|| external);
+        }
+    }
+
+    let assets = app.asset_manager();
+    let args: Vec<String> = match assets.open(c"launch.json") {
+        Some(file) => serde_json::from_reader(file)?,
+        None => Vec::new(),
+    };
+    let mut options = Options::parse(args)?;
+    let mut file = assets
+        .open(c"bulanci.dat")
+        .context("missing game archive")?;
+    let mut archive = Vec::with_capacity(file.length());
+    file.read_to_end(&mut archive)?;
+    options.archive = archive.into();
+    if options.maps.is_none() {
+        options.maps = shared()
+            .map(|dir| dir.join("Maps"))
+            .filter(|maps| std::fs::create_dir_all(maps).is_ok());
+    }
+    app.set_window_flags(
+        WindowManagerFlags::KEEP_SCREEN_ON,
+        WindowManagerFlags::empty(),
+    );
+    let event_loop = EventLoop::builder().with_android_app(app).build()?;
+    crate::window::run_with_loop(options, event_loop)
+}
+
+#[unsafe(no_mangle)]
+fn android_main(app: AndroidApp) {
+    if let Err(error) = run(app) {
+        eprintln!("Open Bulánci: {error:#}");
+    }
+}

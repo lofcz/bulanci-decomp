@@ -147,8 +147,16 @@ pub(super) fn save_replay_part(dir: &Path, part: u64, bytes: &[u8]) -> Result<()
 }
 
 impl FileStore {
+    fn last_match_path(&self) -> PathBuf {
+        #[cfg(target_os = "android")]
+        if let Some(dir) = crate::android::shared() {
+            return dir.join(MATCH_FILENAME);
+        }
+        self.0.with_file_name(MATCH_FILENAME)
+    }
+
     fn last_match(&self) -> Result<Option<Vec<u8>>> {
-        let path = self.0.with_file_name(MATCH_FILENAME);
+        let path = self.last_match_path();
         let file = match File::open(path) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -168,7 +176,7 @@ impl FileStore {
         previous: Option<&[u8]>,
     ) -> Result<()> {
         let _lock = lock(&self.0.with_extension("json.lock"))?;
-        let path = self.0.with_file_name(MATCH_FILENAME);
+        let path = self.last_match_path();
         if let Change::Bytes(LAST_REPLAY, bytes) = change {
             check_match_size(bytes.len())?;
             return replace(&path, bytes).with_context(|| path.display().to_string());

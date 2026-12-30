@@ -183,6 +183,8 @@ struct Desktop {
     error: Option<anyhow::Error>,
     #[cfg(not(target_arch = "wasm32"))]
     fullscreen: bool,
+    #[cfg(target_os = "android")]
+    keyboard: crate::android::Keyboard,
     text_mode: Option<&'static str>,
     #[cfg(target_arch = "wasm32")]
     pending: std::rc::Rc<std::cell::RefCell<Option<Result<Renderer>>>>,
@@ -256,7 +258,12 @@ impl Desktop {
         }
     }
 
-    fn handle(&mut self, window: &Window, event: WindowEvent) -> Result<bool> {
+    fn handle(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        window: &Window,
+        event: WindowEvent,
+    ) -> Result<bool> {
         if matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed) {
             return Ok(true);
         }
@@ -298,7 +305,7 @@ impl Desktop {
                     }
                 }
                 let input = &mut self.player.input;
-                #[cfg(target_arch = "wasm32")]
+                #[cfg(any(target_arch = "wasm32", target_os = "android"))]
                 let tapped = input.tapped_field();
                 if self.player.app.menus.handle_display_shortcut(input) {
                     #[cfg(not(target_arch = "wasm32"))]
@@ -317,7 +324,14 @@ impl Desktop {
                 if self.text_mode.is_some() && mode.is_none() && !self.player.app.menus.active() {
                     self.player.input.release_keys();
                 }
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(target_os = "android")]
+                self.keyboard.update(
+                    _event_loop,
+                    &mut self.player.app.menus,
+                    tapped,
+                    &mut self.player.input,
+                )?;
+                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
                 if mode != self.text_mode {
                     window.set_ime_allowed(mode.is_some());
                 }
@@ -374,7 +388,7 @@ impl ApplicationHandler for Desktop {
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         if let Some(window) = self.window.clone().filter(|w| w.id() == id) {
-            match self.handle(&window, event) {
+            match self.handle(event_loop, &window, event) {
                 Ok(false) => {}
                 Ok(true) => self.exit(event_loop, None),
                 Err(e) => self.exit(event_loop, Some(e)),
@@ -389,7 +403,10 @@ impl ApplicationHandler for Desktop {
 }
 
 pub fn run(options: Options) -> Result<()> {
-    let event_loop = EventLoop::new()?;
+    run_with_loop(options, EventLoop::new()?)
+}
+
+pub(crate) fn run_with_loop(options: Options, event_loop: EventLoop<()>) -> Result<()> {
     let app = Desktop {
         player: Player::new(options)?,
         window: None,
@@ -397,6 +414,8 @@ pub fn run(options: Options) -> Result<()> {
         error: None,
         #[cfg(not(target_arch = "wasm32"))]
         fullscreen: false,
+        #[cfg(target_os = "android")]
+        keyboard: Default::default(),
         text_mode: None,
         #[cfg(target_arch = "wasm32")]
         pending: Default::default(),

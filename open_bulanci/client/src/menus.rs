@@ -1,4 +1,6 @@
 mod chat;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) use chat::TextEdit;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod client_tests;
 mod history;

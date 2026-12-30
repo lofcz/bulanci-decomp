@@ -38,6 +38,8 @@ pub const HELP: &str = "Open Bulánci
 
 #[derive(Default, Debug)]
 pub struct Options {
+    #[cfg(target_os = "android")]
+    pub(crate) archive: std::sync::Arc<Vec<u8>>,
     #[cfg(target_arch = "wasm32")]
     pub files: BrowserFiles,
     pub data: Option<PathBuf>,
