@@ -2198,6 +2198,106 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    mod exports {
+        use super::*;
+        use crate::gameplay::save_round;
+        use std::{fs, path::PathBuf};
+
+        struct Directory(PathBuf);
+
+        impl Directory {
+            fn new() -> Result<Self> {
+                let path =
+                    std::env::temp_dir().join(format!("bulanci-replay-{}", fastrand::u64(..)));
+                fs::create_dir(&path)?;
+                Ok(Self(path))
+            }
+        }
+
+        impl Drop for Directory {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        #[test]
+        fn rematch_numbering_only_advances_after_a_successful_export() -> Result<()> {
+            let root = Directory::new()?;
+            let dir = root.0.join("recordings");
+            let base = dir.join("room.obr");
+            let mut rounds = 0;
+            assert!(save_round(b"opening", &base, &mut rounds).is_err());
+            assert_eq!(rounds, 0);
+            fs::create_dir(&dir)?;
+            fs::write(&base, b"previous session")?;
+            assert_eq!(save_round(b"opening", &base, &mut rounds)?, base);
+            fs::write(dir.join("room-2.obr"), b"keep")?;
+            assert_eq!(
+                save_round(b"rematch", &base, &mut rounds)?,
+                dir.join("room-3.obr")
+            );
+            let offline = root.0.join("offline");
+            fs::rename(&dir, &offline)?;
+            assert!(save_round(b"final", &base, &mut rounds).is_err());
+            assert_eq!(rounds, 3);
+            fs::rename(offline, &dir)?;
+            assert_eq!(
+                save_round(b"final", &base, &mut rounds)?,
+                dir.join("room-4.obr")
+            );
+            assert_eq!(fs::read(base)?, b"opening");
+            assert_eq!(fs::read(dir.join("room-2.obr"))?, b"keep");
+            assert_eq!(fs::read(dir.join("room-3.obr"))?, b"rematch");
+            assert_eq!(fs::read(dir.join("room-4.obr"))?, b"final");
+            Ok(())
+        }
+
+        #[test]
+        #[ignore = "requires orig/bulanci.exe"]
+        fn recovered_exports_keep_the_opening_part_and_the_final_rematch() -> Result<()> {
+            let mut app = ClientApp::isolated(&crate::options::Options::reference([])?)?;
+            let root = Directory::new()?;
+            let dir = root.0.join("recordings");
+            let base = dir.join("match.obr");
+            app.game.output = Some(base.clone());
+            let mut host = split_lobby(false)?;
+            let start = host.snapshot();
+            let online = || Session::online(start.clone(), &[1, 2], &two_players().players);
+            let mut match_one = online()?;
+            host.advance()?;
+            host.advance()?;
+            let checkpoint = host.snapshot();
+            host.schedule(host.tick() + 1, Command::End)?;
+            host.advance()?;
+            match_one.sync_through(host.sync_snapshot(), checkpoint.tick)?;
+            app.game.session = Some(match_one);
+            assert!(app.save_finished_part(false).is_err());
+            fs::create_dir(&dir)?;
+            app.finish_recording()?;
+            let first = Replay::load(&base)?;
+            let second = Replay::load(dir.join("match-2.obr"))?;
+            assert_eq!(first.initial, start);
+            assert_eq!(first.verify()?, checkpoint);
+            assert_eq!(second.initial, checkpoint);
+            assert_eq!(second.verify()?, host.snapshot());
+            let mut rematch = online()?;
+            rematch.sync(host.sync_snapshot())?;
+            app.game.session = Some(rematch);
+            let offline = root.0.join("offline");
+            fs::rename(&dir, &offline)?;
+            assert!(app.finish_recording().is_err());
+            fs::rename(offline, &dir)?;
+            app.finish_recording()?;
+            app.finish_recording()?;
+            let last = Replay::load(dir.join("match-3.obr"))?;
+            assert_eq!(last.initial, start);
+            assert_eq!(last.verify()?, host.snapshot());
+            assert!(!dir.join("match-4.obr").exists());
+            Ok(())
+        }
+    }
+
     #[test]
     fn online_recording_waits_for_the_start_even_with_confirmed_later_frames() -> Result<()> {
         let setup = two_players();

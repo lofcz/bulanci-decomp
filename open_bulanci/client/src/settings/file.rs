@@ -106,7 +106,7 @@ pub(super) fn lock(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = path.with_extension(format!("{}.{}.tmp", std::process::id(), fastrand::u64(..)));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);

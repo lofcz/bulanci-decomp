@@ -1,5 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod file;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use file::replace as write_replay;
 mod legacy;
 mod merge;
 #[cfg(all(test, not(target_arch = "wasm32")))]

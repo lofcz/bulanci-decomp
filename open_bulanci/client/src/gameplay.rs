@@ -21,6 +21,7 @@ use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
 use bulanci_core::lockstep::{HISTORY_TICKS, RECOVERY_TICKS};
 use bulanci_core::replay::Replay;
 use session::Session;
+use std::collections::VecDeque;
 #[cfg(not(target_arch = "wasm32"))]
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
@@ -54,6 +55,8 @@ pub struct Game {
     last_replay: Option<Arc<Replay>>,
     replay_path: Option<PathBuf>,
     output: Option<PathBuf>,
+    pending_replays: VecDeque<(Arc<Replay>, bool)>,
+    #[cfg(not(target_arch = "wasm32"))]
     saved_rounds: usize,
     score_shown: bool,
     ending: Option<ending::Ending>,
@@ -131,6 +134,8 @@ impl Game {
             last_replay: last_replay.map(Arc::new),
             replay_path: options.replay.clone(),
             output: options.record.clone(),
+            pending_replays: VecDeque::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             saved_rounds: 0,
             score_shown: false,
             ending: None,
@@ -196,22 +201,25 @@ impl Game {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn save_round(bytes: &[u8], base: &std::path::Path, rounds: &mut usize) -> Result<PathBuf> {
     use std::fs::File;
     use std::io::{ErrorKind, Write};
 
     if *rounds == 0 {
-        std::fs::write(base, bytes).with_context(|| format!("saving {}", base.display()))?;
+        crate::settings::write_replay(base, bytes)
+            .with_context(|| format!("saving {}", base.display()))?;
         *rounds = 1;
         return Ok(base.to_owned());
     }
+    let mut next = *rounds;
     loop {
-        *rounds += 1;
+        next += 1;
         let mut filename = base
             .file_stem()
             .context("missing replay filename")?
             .to_owned();
-        filename.push(format!("-{rounds}"));
+        filename.push(format!("-{next}"));
         if let Some(ext) = base.extension() {
             filename.push(".");
             filename.push(ext);
@@ -221,8 +229,12 @@ fn save_round(bytes: &[u8], base: &std::path::Path, rounds: &mut usize) -> Resul
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             result => result.with_context(|| format!("creating {}", path.display()))?,
         };
-        file.write_all(bytes)
-            .with_context(|| format!("writing {}", path.display()))?;
+        if let Err(error) = file.write_all(bytes).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(error).with_context(|| format!("writing {}", path.display()));
+        }
+        *rounds = next;
         return Ok(path);
     }
 }
@@ -643,20 +655,22 @@ impl ClientApp {
         Ok(())
     }
 
-    fn save_finished_part(&mut self) -> Result<()> {
+    fn save_finished_part(&mut self, finalizing: bool) -> Result<()> {
         if let Some(part) = self
             .game
             .session
             .as_mut()
             .and_then(Session::take_finished_part)
         {
-            self.write_recording(&part, true)?;
+            self.game.pending_replays.push_back((Arc::new(part), true));
+        } else if !finalizing {
+            return Ok(());
         }
-        Ok(())
+        self.flush_recordings(finalizing)
     }
 
     fn finish_recording(&mut self) -> Result<()> {
-        self.save_finished_part()?;
+        self.save_finished_part(true)?;
         let Some(session) = self.game.session.as_mut() else {
             return Ok(());
         };
@@ -669,7 +683,21 @@ impl ClientApp {
         let recording = Arc::new(recording);
         self.game.last_replay = Some(recording.clone());
         self.menus.set_replay_available(true);
-        self.write_recording(&recording, false)
+        self.game.pending_replays.push_back((recording, false));
+        self.flush_recordings(true)
+    }
+
+    fn flush_recordings(&mut self, finalizing: bool) -> Result<()> {
+        while let Some((replay, continues)) = self.game.pending_replays.front().cloned() {
+            if let Err(error) = self.write_recording(&replay, continues) {
+                if !finalizing || !continues || self.game.output.is_some() {
+                    return Err(error);
+                }
+                eprintln!("Could not save this replay part: {error:#}");
+            }
+            self.game.pending_replays.pop_front();
+        }
+        Ok(())
     }
 
     fn write_recording(&mut self, replay: &Replay, continues: bool) -> Result<()> {
@@ -677,6 +705,7 @@ impl ClientApp {
             return Ok(());
         }
         let bytes = replay.encode()?;
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(base) = &self.game.output {
             let path = save_round(&bytes, base, &mut self.game.saved_rounds)?;
             eprintln!("Replay saved to {}", path.display());
@@ -1141,7 +1170,7 @@ impl ClientApp {
             }
         }
         self.update_game_audio();
-        if let Err(error) = self.save_finished_part() {
+        if let Err(error) = self.save_finished_part(false) {
             eprintln!("Could not save this replay part: {error:#}");
         }
         let session = self.game.session.as_ref().unwrap();
