@@ -758,10 +758,17 @@ impl GameHost {
             if authority.phase() == Phase::Ended {
                 break;
             }
-            let paused = self.clients.iter().any(|c| c.paused);
-            if self.clients.len() > 1 && paused != (authority.phase() == Phase::Paused) {
+            let paused =
+                self.clients
+                    .iter()
+                    .filter(|client| client.paused)
+                    .fold(0u8, |mask, client| {
+                        let seats = (1u8 << client.players.len()) - 1;
+                        mask | (seats << client.slot)
+                    });
+            if self.clients.len() > 1 && paused != authority.pause_mask() {
                 authority
-                    .schedule(authority.tick() + 1, Command::Pause(paused))
+                    .schedule(authority.tick() + 1, Command::PauseSlots(paused))
                     .map_err(invalid)?;
             }
             let frame = authority.advance().map_err(invalid)?;

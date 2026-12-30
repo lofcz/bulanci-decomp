@@ -195,7 +195,13 @@ fn lan_discovery_split_controls_chat_and_pause() {
         guest.poll();
         owner.phase() == Phase::Paused && guest.phase() == Phase::Paused
     });
+    assert_eq!(owner.predictor.as_ref().unwrap().pause_mask(), 0b1100);
     owner.client.set_paused(true).unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        guest.predictor.as_ref().unwrap().pause_mask() == 0b1111
+    });
     guest.client.set_paused(false).unwrap();
     let after = owner.tick() + 3;
     wait(|| {
@@ -204,12 +210,14 @@ fn lan_discovery_split_controls_chat_and_pause() {
         owner.tick() >= after
     });
     assert_eq!(owner.phase(), Phase::Paused);
+    assert_eq!(owner.predictor.as_ref().unwrap().pause_mask(), 0b0011);
     owner.client.set_paused(false).unwrap();
     wait(|| {
         owner.poll();
         guest.poll();
         owner.phase() == Phase::Playing && guest.phase() == Phase::Playing
     });
+    assert_eq!(guest.predictor.as_ref().unwrap().pause_mask(), 0);
     guest.client.disconnect();
     wait(|| {
         owner.poll();
