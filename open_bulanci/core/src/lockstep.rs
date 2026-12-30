@@ -18,7 +18,8 @@ const PREDICTION_HEADROOM: u64 = 4;
 pub const MAX_INPUT_LEAD: u64 = 120;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CONTROL_COMMANDS: usize = 16;
-const COUNTDOWN_TICKS: u16 = (5 * TICK_RATE) as u16;
+const COUNTDOWN_SECONDS: u32 = 5;
+const COUNTDOWN_TICKS: u16 = (COUNTDOWN_SECONDS as u64 * TICK_RATE) as u16;
 const SNAPSHOT_MAGIC: &[u8; 4] = b"OBSN";
 pub type StateHash = [u8; 32];
 
@@ -663,6 +664,11 @@ impl Timeline {
         let state = &mut self.snapshot;
         if counting_down && state.phase == Phase::Playing {
             state.countdown_ticks -= 1;
+            if state.countdown_ticks == 0 {
+                state
+                    .simulation
+                    .advance_level_intro(COUNTDOWN_SECONDS * 1000);
+            }
         }
         if state.phase == Phase::Playing && state.countdown_ticks == 0 {
             if let (Some(runtime), Some(level)) = (&mut self.runtime, &mut state.level) {

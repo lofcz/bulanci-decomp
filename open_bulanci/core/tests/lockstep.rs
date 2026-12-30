@@ -84,9 +84,13 @@ fn confirmed_hits_end_score_and_death_limited_rounds_on_the_same_tick_as_replay(
 }
 
 #[test]
-fn match_clock_has_no_drift_and_countdown_freezes_scripts_inputs_and_timers() -> Result<()> {
+fn countdown_ages_the_training_bonus_but_freezes_inputs_and_level_scripts() -> Result<()> {
     let config = MatchConfig {
         countdown: true,
+        rules: RoundRules {
+            training: true,
+            ..Default::default()
+        },
         ..MatchConfig::for_map(65855)?
     };
     let minute: std::time::Duration = (0..60 * TICK_RATE)
@@ -128,6 +132,7 @@ fn match_clock_has_no_drift_and_countdown_freezes_scripts_inputs_and_timers() ->
     replay.record(start)?;
     assert_eq!(host.countdown(), None);
     assert_eq!(host.world().tick, 1);
+    assert_eq!(host.world().round.next_bonus_ms, 20_000);
     assert_eq!(host.snapshot(), peer.snapshot());
     let mut player = replay.into_player()?;
     player.seek(5 * TICK_RATE + 8)?;
