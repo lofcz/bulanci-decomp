@@ -1,11 +1,39 @@
 use anyhow::{ensure, Result};
 use bulanci_core::arena::net::{
-    Client, Peer, Replicator, DATAGRAM_LIMIT, SNAPSHOT_INTERVAL, SPECTATOR_DELAY,
+    Client, Feed, Peer, Replicator, DATAGRAM_LIMIT, SNAPSHOT_INTERVAL, SPECTATOR_DELAY,
 };
 use bulanci_core::arena::{
     map_id, rules::ObjectiveEvent, Event, Match, Mode, Phase, Settings, Weapon, HZ, SOLO,
 };
 use std::time::{Duration, Instant};
+
+#[derive(Default)]
+struct Traffic {
+    snapshots: u64,
+    packets: usize,
+    bytes: u64,
+    peak: u64,
+}
+
+impl Traffic {
+    fn add(&mut self, packets: usize, bytes: u64) {
+        self.snapshots += 1;
+        self.packets += packets;
+        self.bytes += bytes;
+        self.peak = self.peak.max(bytes);
+    }
+
+    fn report(&self, label: &str) {
+        if self.snapshots == 0 {
+            return;
+        }
+        let seconds = self.snapshots as f64 * f64::from(SNAPSHOT_INTERVAL) / f64::from(HZ);
+        println!(
+            "{label}  {} snapshots, {} packets, {:.1} KiB/s per recipient, peak {} bytes per snapshot",
+            self.snapshots, self.packets, self.bytes as f64 / 1024. / seconds, self.peak
+        );
+    }
+}
 
 fn report(label: &str, samples: &mut [Duration]) {
     samples.sort_unstable();
@@ -52,7 +80,9 @@ fn main() -> Result<()> {
     let mut sim = Vec::new();
     let mut broadcasts = Vec::new();
     let mut host = Vec::new();
-    let (mut bytes, mut packets) = (0u64, 0usize);
+    let mut playing = Traffic::default();
+    let mut following = Traffic::default();
+    let mut delayed = Traffic::default();
     let (mut frags, mut shots, mut dashes, mut lights) = (0, 0, 0, 0);
     let mut fired = [0u32; Weapon::ALL.len()];
     let mut kills = [0u32; Weapon::ALL.len()];
@@ -110,9 +140,10 @@ fn main() -> Result<()> {
                     let start = Instant::now();
                     let stream = publisher.try_packets(peer)?;
                     publish += start.elapsed();
+                    let packets = stream.len();
+                    let mut bytes = 0;
                     for packet in stream {
                         bytes += packet.len() as u64;
-                        packets += 1;
                         ensure!(packet.len() <= DATAGRAM_LIMIT);
                         client.receive(&packet)?;
                     }
@@ -121,16 +152,26 @@ fn main() -> Result<()> {
                         "missing snapshot {}",
                         frame.tick
                     );
+                    let traffic = match client.feed() {
+                        Feed::Playing(_) => &mut playing,
+                        Feed::Following(_) => &mut following,
+                        Feed::Delayed => {
+                            if frame.tick > SPECTATOR_DELAY {
+                                ensure!(
+                                    client.latest().unwrap().tick == frame.tick - SPECTATOR_DELAY
+                                );
+                            }
+                            &mut delayed
+                        }
+                    };
+                    traffic.add(packets, bytes);
                     let ack = client.command(frame.tick + client.input_lead(), Default::default());
                     let start = Instant::now();
                     peer.accept(&ack, frame.tick)?;
                     peer.command(frame.tick + 1);
                     publish += start.elapsed();
                 }
-                if frame.tick > SPECTATOR_DELAY {
-                    let spectator = clients.last().unwrap().1.latest().unwrap();
-                    ensure!(spectator.tick == frame.tick - SPECTATOR_DELAY);
-                }
+                ensure!(clients.last().unwrap().1.feed() == Feed::Delayed);
                 broadcasts.push(publish);
                 cost += publish;
             }
@@ -167,11 +208,16 @@ fn main() -> Result<()> {
         }
     }
     if !broadcasts.is_empty() {
+        let packets = playing.packets + following.packets + delayed.packets;
+        let bytes = playing.bytes + following.bytes + delayed.bytes;
         println!(
             "{} recipients, {packets} packets, {bytes} bytes, average {:.1} KiB/s per recipient",
             clients.len(),
             bytes as f64 / 1024. / seconds / clients.len() as f64
         );
+        playing.report("Playing");
+        following.report("Following a teammate");
+        delayed.report("Delayed broadcast");
         report("publish + ACK", &mut broadcasts);
     }
     report("simulation + recording", &mut sim);
