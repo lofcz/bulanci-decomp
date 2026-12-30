@@ -995,6 +995,17 @@ impl NetworkClient {
         now: Instant,
         events: &mut Vec<NetworkEvent>,
     ) -> io::Result<()> {
+        if let Packet::Denied { key, reason } = &packet {
+            if !self.playing
+                && self.link.as_ref().is_some_and(|link| {
+                    link.ticket == *key && (link.peer == Some(from) || link.broker == Some(from))
+                })
+            {
+                self.closed = true;
+                events.push(NetworkEvent::Disconnected(reason.clone()));
+                return Ok(());
+            }
+        }
         if let Some(broker) = &mut self.rendezvous {
             if from == broker.addr {
                 match packet {

@@ -693,7 +693,7 @@ impl GameHost {
             let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
                 break;
             };
-            if let Some(packet) = Packet::decode(&bytes[..n]) {
+            if let Some(packet) = decode_request(&self.socket, from, &bytes[..n])? {
                 self.receive_packet(packet, from, now)?;
             }
         }

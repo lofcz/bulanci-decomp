@@ -1,4 +1,7 @@
-use crate::lockstep::{AuthoritativeFrame, InputFrame, MatchConfig};
+use crate::lockstep::{
+    check_simulation_id, AuthoritativeFrame, InputFrame, MatchConfig, PROTOCOL_VERSION,
+    SIMULATION_ID,
+};
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::net::SocketAddr;
@@ -26,7 +29,10 @@ pub const AUTO_COLOR: u8 = u8::MAX;
 pub const MAX_CHAT: usize = 240;
 pub const CHAT_QUEUE: usize = 32;
 pub const MAX_NAME: usize = 48;
-const HEADER: &[u8] = b"OBIP\x01";
+const HEADER: &[u8] = b"OBIP";
+const DATA: u8 = b'D';
+const HANDSHAKE: u8 = b'H';
+const INCOMPATIBLE: u8 = b'V';
 const DIRECT_TRIAL: Duration = Duration::from_millis(500);
 const DIRECT_TIMEOUT: Duration = Duration::from_millis(1500);
 
@@ -192,9 +198,74 @@ pub enum Message {
     Pong(u32),
 }
 
-impl Packet {
-    pub fn encode(&self) -> io::Result<Vec<u8>> {
+struct Envelope<'a> {
+    kind: u8,
+    protocol: u16,
+    simulation: &'a [u8; 32],
+    key: Option<Token>,
+    payload: &'a [u8],
+}
+
+impl<'a> Envelope<'a> {
+    fn read(bytes: &'a [u8]) -> Option<Self> {
+        if bytes.len() > DATAGRAM_LIMIT {
+            return None;
+        }
+        let (&kind, bytes) = bytes.strip_prefix(HEADER)?.split_first()?;
+        let (version, bytes) = bytes.split_first_chunk::<2>()?;
+        let (simulation, bytes) = bytes.split_first_chunk::<32>()?;
+        let (key, payload) = match kind {
+            DATA => (None, bytes),
+            HANDSHAKE | INCOMPATIBLE => {
+                let (key, bytes) = bytes.split_first_chunk::<16>()?;
+                (Some(*key), bytes)
+            }
+            _ => return None,
+        };
+        Some(Self {
+            kind,
+            protocol: u16::from_le_bytes(*version),
+            simulation,
+            key,
+            payload,
+        })
+    }
+
+    fn compatible(&self) -> bool {
+        self.protocol == PROTOCOL_VERSION && self.simulation == &SIMULATION_ID
+    }
+
+    fn write(kind: u8, key: Option<Token>) -> Vec<u8> {
         let mut bytes = HEADER.to_vec();
+        bytes.push(kind);
+        bytes.extend(PROTOCOL_VERSION.to_le_bytes());
+        bytes.extend(SIMULATION_ID);
+        if let Some(key) = key {
+            bytes.extend(key);
+        }
+        bytes
+    }
+}
+
+impl Packet {
+    fn handshake(&self) -> Option<Token> {
+        match self {
+            Self::Find { key, .. } | Self::Register { key, .. } => Some(*key),
+            Self::Direct {
+                ticket,
+                message: Message::Join,
+            }
+            | Self::Relay {
+                ticket,
+                message: Message::Join,
+            } => Some(*ticket),
+            _ => None,
+        }
+    }
+
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let key = self.handshake();
+        let mut bytes = Envelope::write(if key.is_some() { HANDSHAKE } else { DATA }, key);
         bytes.extend(postcard::to_allocvec(self).map_err(invalid)?);
         if bytes.len() > DATAGRAM_LIMIT {
             return Err(invalid("packet exceeds datagram limit"));
@@ -202,12 +273,34 @@ impl Packet {
         Ok(bytes)
     }
 
+    pub fn rejection(bytes: &[u8]) -> Option<Vec<u8>> {
+        let envelope = Envelope::read(bytes)?;
+        (envelope.kind == HANDSHAKE && !envelope.compatible())
+            .then(|| Envelope::write(INCOMPATIBLE, envelope.key))
+    }
+
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        if bytes.len() > DATAGRAM_LIMIT {
+        let envelope = Envelope::read(bytes)?;
+        if envelope.kind == INCOMPATIBLE && envelope.payload.is_empty() {
+            let reason = check_simulation_id(envelope.simulation)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| {
+                    format!(
+                        "Incompatible protocol {}. Use the same Open Bulánci build as the server.",
+                        envelope.protocol
+                    )
+                });
+            return Some(Self::Denied {
+                key: envelope.key?,
+                reason,
+            });
+        }
+        if !envelope.compatible() || envelope.kind == INCOMPATIBLE {
             return None;
         }
-        let (packet, rest) = postcard::take_from_bytes(bytes.strip_prefix(HEADER)?).ok()?;
-        rest.is_empty().then_some(packet)
+        let (packet, rest) = postcard::take_from_bytes::<Self>(envelope.payload).ok()?;
+        (rest.is_empty() && packet.handshake() == envelope.key).then_some(packet)
     }
 }
 
@@ -314,8 +407,27 @@ impl Link {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn send(socket: &std::net::UdpSocket, addr: SocketAddr, packet: &Packet) -> io::Result<()> {
-    let bytes = packet.encode()?;
-    match socket.send_to(&bytes, addr) {
+    send_bytes(socket, addr, &packet.encode()?)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decode_request(
+    socket: &std::net::UdpSocket,
+    addr: SocketAddr,
+    bytes: &[u8],
+) -> io::Result<Option<Packet>> {
+    let packet = Packet::decode(bytes);
+    if packet.is_none() {
+        if let Some(reply) = Packet::rejection(bytes) {
+            send_bytes(socket, addr, &reply)?;
+        }
+    }
+    Ok(packet)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn send_bytes(socket: &std::net::UdpSocket, addr: SocketAddr, bytes: &[u8]) -> io::Result<()> {
+    match socket.send_to(bytes, addr) {
         Ok(_) => Ok(()),
         Err(e)
             if matches!(

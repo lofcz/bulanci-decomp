@@ -1,5 +1,6 @@
 use bulanci_core::transport::{
-    random_token, receive, send, valid_room, Packet, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT,
+    decode_request, random_token, receive, send, valid_room, Packet, Token, DATAGRAM_LIMIT,
+    SESSION_TIMEOUT,
 };
 use std::collections::HashMap;
 use std::io;
@@ -227,7 +228,7 @@ impl Broker {
             let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
                 break;
             };
-            if let Some(packet) = Packet::decode(&bytes[..n]) {
+            if let Some(packet) = decode_request(&self.socket, from, &bytes[..n])? {
                 self.handle(packet, from, now)?;
             }
         }

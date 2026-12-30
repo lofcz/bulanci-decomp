@@ -170,6 +170,10 @@ fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io
             match ws.read() {
                 Ok(Message::Binary(data)) => {
                     let Some(packet) = Packet::decode(&data) else {
+                        if let Some(reply) = Packet::rejection(&data) {
+                            ws.send(Message::Binary(reply))
+                                .map_err(|e| io::Error::other(e.to_string()))?;
+                        }
                         continue;
                     };
                     last_input = Instant::now();

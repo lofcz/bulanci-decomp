@@ -977,3 +977,52 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
         .collect();
     assert_eq!(executed, taps);
 }
+
+#[test]
+fn incompatible_builds_get_a_version_error_before_the_payload_is_decoded() {
+    use bulanci_core::lockstep::SIMULATION_ID;
+    let mut game = GameHost::bind(local(), "Versions", MatchConfig::default()).unwrap();
+    let socket = UdpSocket::bind(local()).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    let addr = socket.local_addr().unwrap();
+    let mut player = Player::new(NetworkClient::join(addr, "Peer").unwrap());
+    let mut bytes = [0; DATAGRAM_LIMIT];
+    let (n, client) = socket.recv_from(&mut bytes).unwrap();
+    assert!(matches!(
+        Packet::decode(&bytes[..n]),
+        Some(Packet::Direct {
+            message: Message::Join,
+            ..
+        })
+    ));
+    let id = bytes[..n]
+        .windows(SIMULATION_ID.len())
+        .position(|slice| slice == SIMULATION_ID)
+        .unwrap();
+    bytes[id] ^= 1;
+    bytes[n - 1] = 255;
+    assert!(Packet::decode(&bytes[..n]).is_none());
+    let authority = game.local_addr().unwrap();
+    socket.send_to(&bytes[..n], authority).unwrap();
+    game.poll().unwrap();
+    let destination = loop {
+        let (n, from) = socket.recv_from(&mut bytes).unwrap();
+        if from == authority {
+            break n;
+        }
+    };
+    bytes[id] ^= 1;
+    socket.send_to(&bytes[..destination], client).unwrap();
+    wait(|| {
+        player.poll();
+        player.closed.is_some()
+    });
+    let reason = player.closed.unwrap();
+    assert!(
+        reason.contains("incompatible simulation/engine version"),
+        "{reason}"
+    );
+    assert!(game.roster().is_empty());
+}
