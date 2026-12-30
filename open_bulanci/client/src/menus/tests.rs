@@ -1410,6 +1410,28 @@ fn lan_addresses_validate_before_setup_and_dismiss_without_saving() {
 
 #[test]
 #[cfg(not(target_arch = "wasm32"))]
+fn lan_addresses_preserve_the_ipv6_interface_through_the_join_dialog() {
+    let port = bulanci_core::transport::DEFAULT_PORT;
+    for (address, expected) in [
+        ("[fe80::a%2]:4000", "[fe80::a%2]:4000".into()),
+        ("fe80::a%12", format!("[fe80::a%12]:{port}")),
+        ("[fe80::a%7]", format!("[fe80::a%7]:{port}")),
+        ("[::1]", format!("[::1]:{port}")),
+    ] {
+        let mut menu = menus();
+        menu.open("setup/join/4/1/lan");
+        type_text(&mut menu, address);
+        assert_eq!(menu.lan_query, address);
+        press(&mut menu, KeyCode::Enter);
+        let Some(MenuAction::Join(setup)) = press(&mut menu, KeyCode::Enter) else {
+            panic!("join failed for {address}");
+        };
+        assert_eq!(setup.address, expected);
+    }
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
 fn lan_selection_follows_the_session_and_cancels_connect_when_its_address_is_reused() {
     let mut menu = menus();
     menu.open("setup/join/4/1/lan");
@@ -1424,7 +1446,7 @@ fn lan_selection_follows_the_session_and_cancels_connect_when_its_address_is_reu
     menu.set_lan_games(vec![game(1, 3400), game(2, 4500)]);
     press(&mut menu, KeyCode::ArrowDown);
     menu.set_lan_games(vec![game(3, 4500), game(2, 3500), game(1, 3400)]);
-    assert_eq!(menu.lan_selected, Some(game(2, 3500).address));
+    assert_eq!(menu.selected_lan_address(), Some(game(2, 3500).address));
     let mut input = Input::default();
     input.mouse = (416., 390.);
     input.button(true);
@@ -1451,6 +1473,42 @@ fn lan_selection_follows_the_session_and_cancels_connect_when_its_address_is_reu
 }
 
 #[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn a_missing_lan_room_keeps_its_identity_across_other_hosts_refreshes() {
+    let mut menu = menus();
+    menu.open("setup/join/4/2/lan");
+    press(&mut menu, KeyCode::Enter);
+    let game = |id, port| LanGame {
+        instance: [id; 16],
+        address: ([192, 168, 0, 9], port).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    };
+    let mut first = game(1, 3400);
+    let mut selected = game(2, 4500);
+    menu.set_lan_games(vec![first.clone(), selected.clone()]);
+    press(&mut menu, KeyCode::ArrowDown);
+    assert_eq!(menu.selected_lan_address(), Some(selected.address));
+    menu.set_lan_games(vec![first.clone()]);
+    assert!(!menu.enabled(Target::Start));
+    first.players = 1;
+    menu.set_lan_games(vec![first.clone(), game(3, 4500)]);
+    assert!(!menu.enabled(Target::Start));
+    press(&mut menu, KeyCode::Enter);
+    assert!(menu.browsing_lan());
+    selected.address = "[fe80::a%3]:4000".parse().unwrap();
+    menu.set_lan_games(vec![first, game(3, 4500), selected.clone()]);
+    assert_eq!(menu.selected_lan_address(), Some(selected.address));
+    press(&mut menu, KeyCode::Enter);
+    let Some(MenuAction::Join(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.address, selected.address.to_string());
+    assert_eq!(menu.lan_session(selected.address), Some(selected.instance));
+}
+
+#[test]
 fn a_departed_server_cannot_be_joined_by_releasing_the_connect_button() {
     let mut menu = menus();
     menu.open("setup/join/4/1/lan");
@@ -1464,7 +1522,7 @@ fn a_departed_server_cannot_be_joined_by_releasing_the_connect_button() {
     };
     menu.set_lan_games(vec![game(3400), game(4500)]);
     click(&mut menu, 335, 252);
-    assert_eq!(menu.lan_selected, Some(game(4500).address));
+    assert_eq!(menu.selected_lan_address(), Some(game(4500).address));
     let mut input = Input::default();
     input.mouse = (416., 390.);
     input.button(true);
@@ -1500,13 +1558,13 @@ fn discovery_selection_is_stable_and_internet_requires_a_room() {
         capacity: 4,
     };
     menu.set_lan_games(vec![game(4000), game(3400)]);
-    assert_eq!(menu.lan_selected, Some(game(3400).address));
+    assert_eq!(menu.selected_lan_address(), Some(game(3400).address));
     press(&mut menu, KeyCode::ArrowDown);
     let mut full = game(3456);
     full.players = 3;
     menu.set_lan_games(vec![game(3400), full, game(4000)]);
     assert_eq!(menu.games.len(), 2);
-    assert_eq!(menu.lan_selected, Some(game(4000).address));
+    assert_eq!(menu.selected_lan_address(), Some(game(4000).address));
     assert!(press(&mut menu, KeyCode::Enter).is_none());
     assert!(!menu.browsing_lan());
     assert_eq!(menu.lobby().unwrap().local, 2);

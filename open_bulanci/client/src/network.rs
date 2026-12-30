@@ -16,9 +16,9 @@ pub use bulanci_core::transport::{LocalPlayer, Route, AUTO_COLOR, BROKER_PORT, D
 use bulanci_core::FrameInputs;
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
-#[cfg(not(target_arch = "wasm32"))]
-use std::net::{IpAddr, UdpSocket};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+#[cfg(not(target_arch = "wasm32"))]
+use std::net::{SocketAddrV6, UdpSocket};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -159,8 +159,28 @@ struct LanListing {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub struct LanBrowser {
+struct LanProbe {
     socket: UdpSocket,
+    ipv6: bool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl LanProbe {
+    fn new(destination: SocketAddr) -> io::Result<Self> {
+        let socket = bind_local(wildcard(destination))?;
+        if destination.is_ipv4() {
+            socket.set_broadcast(true)?;
+        }
+        Ok(Self {
+            socket,
+            ipv6: destination.is_ipv6(),
+        })
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub struct LanBrowser {
+    probes: Vec<LanProbe>,
     destinations: Vec<SocketAddr>,
     discovery_port: Option<u16>,
     queries: VecDeque<(Token, Instant)>,
@@ -172,6 +192,7 @@ pub struct LanBrowser {
 fn lan_destinations(
     port: u16,
     subnets: impl IntoIterator<Item = (Ipv4Addr, u8)>,
+    interfaces: impl IntoIterator<Item = u32>,
 ) -> Vec<SocketAddr> {
     let mut destinations = vec![
         (Ipv4Addr::LOCALHOST, port).into(),
@@ -184,6 +205,14 @@ fn lan_destinations(
         let broadcast = Ipv4Addr::from(u32::from(ip) | (u32::MAX >> prefix));
         let addr = (broadcast, port).into();
         if !destinations.contains(&addr) {
+            destinations.push(addr);
+        }
+    }
+    destinations.push((Ipv6Addr::LOCALHOST, port).into());
+    let all_nodes = Ipv6Addr::new(0xff02, 0, 0, 0, 0, 0, 0, 1);
+    for index in interfaces {
+        let addr = SocketAddr::V6(SocketAddrV6::new(all_nodes, port, 0, index));
+        if index != 0 && !destinations.contains(&addr) {
             destinations.push(addr);
         }
     }
@@ -209,10 +238,82 @@ fn discovery_probes_each_connected_subnet_without_relying_on_a_default_gateway()
         Ipv4Addr::new(10, 123, 47, 255),
         Ipv4Addr::new(169, 254, 255, 255),
     ];
+    let mut expected = expected
+        .map(|ip| SocketAddr::from((ip, DEFAULT_PORT)))
+        .to_vec();
+    expected.push((Ipv6Addr::LOCALHOST, DEFAULT_PORT).into());
+    expected.push(format!("[ff02::1%4]:{DEFAULT_PORT}").parse().unwrap());
+    expected.push(format!("[ff02::1%9]:{DEFAULT_PORT}").parse().unwrap());
     assert_eq!(
-        lan_destinations(DEFAULT_PORT, subnets),
-        expected.map(|ip| SocketAddr::from((ip, DEFAULT_PORT)))
+        lan_destinations(DEFAULT_PORT, subnets, [4, 4, 0, 9]),
+        expected
     );
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn dual_stack_discovery_refreshes_rooms_independently_and_joins_the_ipv6_session() -> io::Result<()>
+{
+    if UdpSocket::bind((Ipv6Addr::LOCALHOST, 0)).is_err() {
+        return Ok(());
+    }
+    let mut first = GameHost::bind(
+        (Ipv4Addr::LOCALHOST, 0).into(),
+        "First",
+        MatchConfig::default(),
+    )?;
+    let mut second = GameHost::bind(
+        (Ipv6Addr::LOCALHOST, 0).into(),
+        "Second",
+        MatchConfig::default(),
+    )?;
+    let v4 = first.local_addr()?;
+    let v6 = second.local_addr()?;
+    let mut browser = LanBrowser::with_destinations(vec![v4, v6])?;
+    let start = Instant::now();
+    for step in 0..=4 {
+        let now = start + Duration::from_secs(step);
+        let both = step == 0 || step == 4;
+        browser.poll_with(now, |_| unreachable!())?;
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let games = loop {
+            first.poll()?;
+            if both {
+                second.poll()?;
+            }
+            let games = browser.poll_with(now, |_| unreachable!())?;
+            let updated = |addr| {
+                browser
+                    .games
+                    .values()
+                    .any(|entry| entry.game.addr == addr && entry.queried == now)
+            };
+            if updated(v4) && (!both || updated(v6)) {
+                break games;
+            }
+            assert!(Instant::now() < deadline, "missing refresh at step {step}");
+            std::thread::yield_now();
+        };
+        assert!(games.iter().any(|g| g.addr == v4 && g.name == "First"));
+        assert_eq!(
+            games.iter().any(|g| g.addr == v6 && g.name == "Second"),
+            step != 3
+        );
+    }
+    let game = browser.games.values().find(|e| e.game.addr == v6).unwrap();
+    let address = socket_literal(&game.game.addr.to_string(), DEFAULT_PORT).unwrap();
+    let mut guest =
+        NetworkClient::join_lan_session(address, game.game.instance, &[LocalPlayer::new("Guest")])?;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !second.has_players() {
+        second.poll()?;
+        guest.poll()?;
+        assert!(Instant::now() < deadline, "IPv6 admission stalled");
+        std::thread::yield_now();
+    }
+    assert_eq!(second.roster()[0].name, "Guest");
+    assert!(!first.has_players());
+    Ok(())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -280,22 +381,29 @@ fn lan_discovery_tracks_adapter_changes_and_keeps_fixed_destinations() {
 impl LanBrowser {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(port: u16) -> io::Result<Self> {
-        let mut browser = Self::with_destinations(lan_destinations(port, []))?;
+        let mut browser = Self::with_destinations(lan_destinations(port, [], []))?;
         browser.discovery_port = Some(port);
         Ok(browser)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn connected_destinations(port: u16) -> Option<Vec<SocketAddr>> {
-        let subnets = if_addrs::get_if_addrs()
-            .ok()?
-            .into_iter()
-            .filter(|interface| interface.is_oper_up() && !interface.is_p2p())
-            .filter_map(|interface| match interface.addr {
-                if_addrs::IfAddr::V4(addr) => Some((addr.ip, addr.prefixlen)),
-                if_addrs::IfAddr::V6(_) => None,
-            });
-        Some(lan_destinations(port, subnets))
+        let mut subnets = Vec::new();
+        let mut interfaces = Vec::new();
+        for interface in if_addrs::get_if_addrs().ok()? {
+            if !interface.is_oper_up() || interface.is_p2p() {
+                continue;
+            }
+            match interface.addr {
+                if_addrs::IfAddr::V4(addr) => subnets.push((addr.ip, addr.prefixlen)),
+                if_addrs::IfAddr::V6(addr) => {
+                    if !addr.ip.is_loopback() && !addr.ip.is_unspecified() {
+                        interfaces.extend(interface.index);
+                    }
+                }
+            }
+        }
+        Some(lan_destinations(port, subnets, interfaces))
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -313,16 +421,21 @@ impl LanBrowser {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_destinations(destinations: Vec<SocketAddr>) -> io::Result<Self> {
-        let first = *destinations
-            .first()
-            .ok_or_else(|| invalid("no discovery destinations"))?;
-        let socket = UdpSocket::bind(wildcard(first))?;
-        socket.set_nonblocking(true)?;
-        if first.is_ipv4() {
-            socket.set_broadcast(true)?;
+        let mut probes = Vec::new();
+        let mut unavailable = None;
+        for ipv6 in [false, true] {
+            if let Some(&addr) = destinations.iter().find(|addr| addr.is_ipv6() == ipv6) {
+                match LanProbe::new(addr) {
+                    Ok(probe) => probes.push(probe),
+                    Err(error) => unavailable = Some(error),
+                }
+            }
+        }
+        if probes.is_empty() {
+            return Err(unavailable.unwrap_or_else(|| invalid("no discovery destinations")));
         }
         Ok(Self {
-            socket,
+            probes,
             destinations,
             discovery_port: None,
             queries: VecDeque::new(),
@@ -349,64 +462,67 @@ impl LanBrowser {
         self.games
             .retain(|_, entry| now.duration_since(entry.queried) < EXPIRY);
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
-        for _ in 0..64 {
-            let Some((n, addr)) = receive(&self.socket, &mut bytes)? else {
-                break;
-            };
-            if let Some(Packet::Advertise {
-                query,
-                instance,
-                sequence,
-                accepting,
-                name,
-                roster,
-                config,
-            }) = Packet::decode(&bytes[..n])
-            {
-                let Some(&(_, queried)) = self.queries.iter().find(|(id, _)| *id == query) else {
-                    continue;
+        for probe in &self.probes {
+            for _ in 0..64 {
+                let Some((n, addr)) = receive(&probe.socket, &mut bytes)? else {
+                    break;
                 };
-                if self
-                    .games
-                    .get(&instance)
-                    .is_some_and(|entry| entry.queried > queried || entry.sequence >= sequence)
-                    || self.games.values().any(|entry| {
-                        entry.game.addr == addr
-                            && entry.game.instance != instance
-                            && entry.queried >= queried
-                    })
+                if let Some(Packet::Advertise {
+                    query,
+                    instance,
+                    sequence,
+                    accepting,
+                    name,
+                    roster,
+                    config,
+                }) = Packet::decode(&bytes[..n])
                 {
-                    continue;
-                }
-                if valid_text(&name, MAX_NAME)
-                    && roster.len() <= config.capacity as usize
-                    && roster
-                        .iter()
-                        .all(|p| valid_text(&p.name, MAX_NAME) && p.color < 8)
-                    && (2..=4).contains(&config.capacity)
-                    && config.networked
-                    && config.validate().is_ok()
-                {
-                    let game = LanGame {
-                        instance,
-                        addr,
-                        name,
-                        players: roster.len() as u8,
-                        capacity: config.capacity,
-                        map_key: config.map_key,
-                        config,
-                        roster,
+                    let Some(&(_, queried)) = self.queries.iter().find(|(id, _)| *id == query)
+                    else {
+                        continue;
                     };
-                    self.games.retain(|_, entry| entry.game.addr != addr);
-                    self.games.insert(
-                        instance,
-                        LanListing {
-                            queried,
-                            sequence,
-                            accepting: accepting && game.players < game.capacity,
-                            game,
-                        },
-                    );
+                    if self
+                        .games
+                        .get(&instance)
+                        .is_some_and(|entry| entry.queried > queried || entry.sequence >= sequence)
+                        || self.games.values().any(|entry| {
+                            entry.game.addr == addr
+                                && entry.game.instance != instance
+                                && entry.queried >= queried
+                        })
+                    {
+                        continue;
+                    }
+                    if valid_text(&name, MAX_NAME)
+                        && roster.len() <= config.capacity as usize
+                        && roster
+                            .iter()
+                            .all(|p| valid_text(&p.name, MAX_NAME) && p.color < 8)
+                        && (2..=4).contains(&config.capacity)
+                        && config.networked
+                        && config.validate().is_ok()
+                    {
+                        let game = LanGame {
+                            instance,
+                            addr,
+                            name,
+                            players: roster.len() as u8,
+                            capacity: config.capacity,
+                            map_key: config.map_key,
+                            config,
+                            roster,
+                        };
+                        self.games.retain(|_, entry| entry.game.addr != addr);
+                        self.games.insert(
+                            instance,
+                            LanListing {
+                                queried,
+                                sequence,
+                                accepting: accepting && game.players < game.capacity,
+                                game,
+                            },
+                        );
+                    }
                 }
             }
         }
@@ -417,14 +533,23 @@ impl LanBrowser {
             let query = random_token()?;
             self.queries.push_back((query, now));
             self.next_query = now + REFRESH;
-            for &addr in &self.destinations {
-                match send(&self.socket, addr, &Packet::Discover { query }) {
-                    Err(e)
-                        if matches!(
-                            e.kind(),
-                            io::ErrorKind::PermissionDenied | io::ErrorKind::AddrNotAvailable
-                        ) && !addr.ip().is_loopback() => {}
-                    result => result?,
+            let mut sent = false;
+            let mut failure = None;
+            for probe in &self.probes {
+                for &addr in self
+                    .destinations
+                    .iter()
+                    .filter(|addr| addr.is_ipv6() == probe.ipv6)
+                {
+                    match send(&probe.socket, addr, &Packet::Discover { query }) {
+                        Ok(()) => sent = true,
+                        Err(error) => failure = Some(error),
+                    }
+                }
+            }
+            if !sent {
+                if let Some(error) = failure {
+                    return Err(error);
                 }
             }
         }
@@ -445,6 +570,23 @@ impl LanBrowser {
     }
 }
 
+pub(crate) fn socket_literal(address: &str, port: u16) -> Option<SocketAddr> {
+    if let Ok(socket) = address.parse() {
+        return Some(socket);
+    }
+    if let Ok(ip) = address.parse() {
+        return Some(SocketAddr::new(ip, port));
+    }
+    let host = address
+        .strip_prefix('[')
+        .and_then(|host| host.strip_suffix(']'))
+        .unwrap_or(address);
+    if !host.contains(':') {
+        return None;
+    }
+    format!("[{host}]:{port}").parse().ok()
+}
+
 fn wildcard(address: SocketAddr) -> SocketAddr {
     if address.is_ipv4() {
         (Ipv4Addr::UNSPECIFIED, 0).into()
@@ -454,8 +596,9 @@ fn wildcard(address: SocketAddr) -> SocketAddr {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn bind_local(ip: IpAddr) -> io::Result<UdpSocket> {
-    let socket = UdpSocket::bind((ip, 0))?;
+fn bind_local(mut endpoint: SocketAddr) -> io::Result<UdpSocket> {
+    endpoint.set_port(0);
+    let socket = UdpSocket::bind(endpoint)?;
     socket.set_nonblocking(true)?;
     Ok(socket)
 }
@@ -463,7 +606,7 @@ fn bind_local(ip: IpAddr) -> io::Result<UdpSocket> {
 fn connect_socket(server: SocketAddr) -> io::Result<Socket> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        bind_local(wildcard(server).ip())
+        bind_local(wildcard(server))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -704,7 +847,7 @@ impl NetworkClient {
                 Ipv6Addr::LOCALHOST.into()
             });
         }
-        let mut client = Self::new(bind_local(server.ip())?, locals)?;
+        let mut client = Self::new(bind_local(server)?, locals)?;
         let ticket = random_token()?;
         host.seat_host(client.socket.local_addr()?, ticket, locals)?;
         if let Some((addr, room)) = broker {

@@ -671,10 +671,7 @@ fn gateway_url(address: &str) -> Result<String, String> {
 }
 
 fn server_address(address: &str, port: u16) -> Result<String, String> {
-    if let Ok(ip) = address.parse::<std::net::IpAddr>() {
-        return Ok(SocketAddr::new(ip, port).to_string());
-    }
-    if let Ok(socket) = address.parse::<SocketAddr>() {
+    if let Some(socket) = crate::network::socket_literal(address, port) {
         if socket.port() != 0 {
             return Ok(socket.to_string());
         }

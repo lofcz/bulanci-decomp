@@ -116,7 +116,7 @@ pub struct Menus {
     credits_started: Option<u64>,
     games: Vec<LanGame>,
     lan_query: String,
-    lan_selected: Option<std::net::SocketAddr>,
+    lan_selected: Option<bulanci_core::transport::Token>,
     lan_started: u64,
     room: Option<room::Room>,
     roster: Vec<String>,
@@ -561,25 +561,27 @@ impl Menus {
         if self.games == games {
             return;
         }
-        let previous = self.selected_server().map(|row| self.games[row].instance);
         self.games = games;
-        self.lan_selected = match previous {
-            Some(instance) => self.games.iter().find(|game| game.instance == instance),
-            None => self.games.first(),
+        if self.lan_selected.is_none() {
+            self.lan_selected = self.games.first().map(|game| game.instance);
         }
-        .map(|game| game.address);
-        if self.lan_selected.is_none() && self.press == Some(Target::Start) {
+        let selected = self.selected_server();
+        if selected.is_none() && self.press == Some(Target::Start) {
             self.press = None;
         }
         self.game_top = self.game_top.min(self.server_list().bottom());
-        if let Some(index) = self.selected_server() {
+        if let Some(index) = selected {
             self.game_top = self.server_list().reveal(index);
         }
     }
 
     fn selected_server(&self) -> Option<usize> {
-        let address = self.lan_selected?;
-        self.games.iter().position(|game| game.address == address)
+        let instance = self.lan_selected?;
+        self.games.iter().position(|game| game.instance == instance)
+    }
+
+    fn selected_lan_address(&self) -> Option<std::net::SocketAddr> {
+        Some(self.games[self.selected_server()?].address)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -607,7 +609,7 @@ impl Menus {
                 }
             },
             Some(Page::LanGames(lobby)) => {
-                let Some(address) = self.lan_selected else {
+                let Some(address) = self.selected_lan_address() else {
                     return;
                 };
                 (lobby, address.to_string())
@@ -854,7 +856,7 @@ impl Menus {
     fn select_server(&mut self, index: usize) {
         if let Some(game) = self.games.get(index) {
             self.game_top = self.server_list().reveal(index);
-            self.lan_selected = Some(game.address);
+            self.lan_selected = Some(game.instance);
             self.focus = Some(Target::Servers);
         }
     }

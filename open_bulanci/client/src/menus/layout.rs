@@ -22,7 +22,7 @@ impl Field {
         match self {
             Self::Name(_) | Self::Search => !c.is_control(),
             Self::Address | Self::Broker if browser => c.is_ascii_graphic() && c != '#',
-            Self::Address | Self::Broker => c.is_ascii_alphanumeric() || ".:-[]".contains(c),
+            Self::Address | Self::Broker => c.is_ascii_alphanumeric() || ".:-[]%".contains(c),
             Self::Room => c.is_ascii_alphanumeric() || "-_".contains(c),
         }
     }
@@ -261,7 +261,7 @@ impl Menus {
         }
         match target {
             Target::History(button) => self.destination(button) != self.settings.history_page,
-            Target::Start if self.browsing_lan() => self.lan_selected.is_some(),
+            Target::Start if self.browsing_lan() => self.selected_server().is_some(),
             Target::Save if self.page() == Some(Page::Rules) => self.rules.limit().is_some(),
             Target::Restart => !self.rematch.as_ref().is_some_and(|vote| vote.requested),
             _ => true,

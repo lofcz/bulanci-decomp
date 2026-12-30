@@ -19,7 +19,7 @@ use bulanci_core::levels::{LevelDescriptor, LevelRuntime};
 use bulanci_core::replay::Replay;
 use session::Session;
 #[cfg(not(target_arch = "wasm32"))]
-use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -165,10 +165,8 @@ fn save_round(bytes: &[u8], base: &std::path::Path, rounds: &mut usize) -> Resul
 
 #[cfg(not(target_arch = "wasm32"))]
 fn resolve(address: &str, port: u16) -> Result<SocketAddr> {
-    if let Ok(ip) = address.parse::<IpAddr>() {
-        return Ok(SocketAddr::new(ip, port));
-    }
-    if let Ok(socket) = address.parse::<SocketAddr>() {
+    let address = address.trim();
+    if let Some(socket) = network::socket_literal(address, port) {
         return Ok(socket);
     }
     let address = if address.contains(':') {

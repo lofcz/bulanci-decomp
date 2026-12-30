@@ -634,7 +634,7 @@ impl Menus {
                             "{name}    {} / {}    {}",
                             game.players, game.capacity, game.address
                         );
-                        p.list_label(list, row, &text, self.lan_selected == Some(game.address));
+                        p.list_label(list, row, &text, self.lan_selected == Some(game.instance));
                     }
                 }
             }
