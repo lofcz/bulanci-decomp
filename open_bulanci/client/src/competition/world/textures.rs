@@ -6,6 +6,7 @@ use std::sync::{Arc, Weak};
 use wgpu::{self as gpu, util::DeviceExt};
 
 mod atlas;
+pub(super) mod paint;
 
 const TILE_SIDE: usize = 256;
 const MATERIALS: usize = 20;

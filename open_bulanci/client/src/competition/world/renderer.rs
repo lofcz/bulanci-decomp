@@ -1,6 +1,6 @@
 use super::geometry::{Batch, Chunk, Geometry, Instance, Vertex};
 use super::lighting::{self, Uniforms};
-use super::textures::{self, descriptor, Key, Sheets};
+use super::textures::{self, descriptor, paint::Artwork, Key, Sheets};
 use super::{delta, dot, vector, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH};
 use crate::gfx::{Color, Rect};
 use anyhow::Result;
@@ -171,21 +171,16 @@ fn bind(
     device: &gpu::Device,
     pipeline: &gpu::RenderPipeline,
     uniforms: &gpu::Buffer,
-    masks: &[&gpu::TextureView],
+    masks: &[(u32, &gpu::TextureView)],
 ) -> gpu::BindGroup {
     let mut entries = vec![gpu::BindGroupEntry {
         binding: 0,
         resource: uniforms.as_entire_binding(),
     }];
-    entries.extend(
-        masks
-            .iter()
-            .enumerate()
-            .map(|(i, view)| gpu::BindGroupEntry {
-                binding: i as u32 + 1,
-                resource: gpu::BindingResource::TextureView(view),
-            }),
-    );
+    entries.extend(masks.iter().map(|&(binding, view)| gpu::BindGroupEntry {
+        binding,
+        resource: gpu::BindingResource::TextureView(view),
+    }));
     device.create_bind_group(&gpu::BindGroupDescriptor {
         label: Some("Arena illumination"),
         layout: &pipeline.get_bind_group_layout(0),
@@ -195,6 +190,7 @@ fn bind(
 
 struct Level {
     scenery: super::Scenery,
+    artwork: Artwork,
     lamps: lighting::Occlusion,
     retained: bool,
     uniforms: Uniforms,
@@ -217,8 +213,13 @@ impl Level {
         scenery: &super::Scenery,
         pipelines: &Pipelines,
         uniforms: &gpu::Buffer,
+        previous: Option<Self>,
     ) -> Self {
         let map = scenery.level();
+        let artwork = previous
+            .map(|level| level.artwork)
+            .filter(|art| art.matches(map))
+            .unwrap_or_else(|| Artwork::new(device, queue, map));
         let geometry = Geometry::new(scenery.clone());
         let vertex = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
             label: Some("Arena geometry"),
@@ -244,7 +245,12 @@ impl Level {
                 gpu::TextureUsages::TEXTURE_BINDING | gpu::TextureUsages::RENDER_ATTACHMENT,
             ))
             .create_view(&Default::default());
-        let camera = bind(device, &pipelines.shadow, uniforms, &[]);
+        let camera = bind(
+            device,
+            &pipelines.shadow,
+            uniforms,
+            &[(4, artwork.cutouts())],
+        );
         {
             let mut pass = commands.begin_render_pass(&gpu::RenderPassDescriptor {
                 label: Some("Bake sunlight"),
@@ -268,7 +274,7 @@ impl Level {
         }
         let lamps = lighting::Occlusion::new(device, queue, map);
         let contacts = lighting::contact::bake(device, queue, scenery);
-        let masks = [&shadow, &lamps.view, &contacts];
+        let masks = |sheet| [(1, &shadow), (2, &lamps.view), (3, &contacts), (4, sheet)];
         Self {
             scenery: scenery.clone(),
             retained: false,
@@ -279,9 +285,25 @@ impl Level {
             ground: geometry.ground,
             models: geometry.models,
             instances,
-            surface: bind(device, &pipelines.terrain, uniforms, &masks),
-            floor: bind(device, &pipelines.ground, uniforms, &masks),
-            actors: bind(device, &pipelines.sprites, uniforms, &masks[..2]),
+            surface: bind(
+                device,
+                &pipelines.terrain,
+                uniforms,
+                &masks(artwork.cutouts()),
+            ),
+            floor: bind(
+                device,
+                &pipelines.ground,
+                uniforms,
+                &masks(artwork.ground()),
+            ),
+            actors: bind(
+                device,
+                &pipelines.sprites,
+                uniforms,
+                &[(1, &shadow), (2, &lamps.view)],
+            ),
+            artwork,
             lamps,
         }
     }
@@ -633,6 +655,7 @@ impl Renderer {
                 &scene.scenery,
                 &self.pipelines,
                 &self.uniforms,
+                self.level.take(),
             ));
         }
         let level = self.level.as_mut().unwrap();

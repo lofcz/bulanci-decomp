@@ -26,6 +26,7 @@ struct Scene {
 @group(0) @binding(1) var sunlight: texture_2d<f32>;
 @group(0) @binding(2) var lamplight: texture_2d<f32>;
 @group(0) @binding(3) var contacts: texture_2d<f32>;
+@group(0) @binding(4) var artwork: texture_2d_array<f32>;
 @group(1) @binding(0) var materials: texture_2d_array<f32>;
 @group(1) @binding(1) var relief: texture_2d_array<f32>;
 @group(1) @binding(2) var fabric: sampler;
@@ -74,15 +75,28 @@ fn transform(p:vec3f, item:Placement) -> vec3f {
     return item.origin+rotate(p*item.size,item.angle);
 }
 
+struct ShadowSample {
+    @builtin(position) pixel:vec4f,
+    @location(0) uv:vec2f,
+    @location(1) @interpolate(flat) kind:u32,
+}
+
 @vertex
-fn sun_projection(@location(0) p: vec3f, item:Placement) -> @builtin(position) vec4f {
+fn sun_projection(@location(0) p:vec3f, @location(2) uv:vec2f, @location(4) kind:u32, item:Placement) -> ShadowSample {
     let pos=transform(p,item);
-    return vec4f(to_clip(sun_uv(pos)), max(0.,(pos.z+32.)/510.), 1.);
+    let pixel=vec4f(to_clip(sun_uv(pos)), max(0.,(pos.z+32.)/510.), 1.);
+    return ShadowSample(pixel,uv,kind);
 }
 
 @fragment
-fn altitude(@builtin(position) p: vec4f) -> @location(0) vec4f {
-    return vec4f(p.z);
+fn altitude(v:ShadowSample) -> @location(0) vec4f {
+    if v.kind==cutout {
+        let texel=vec2i(v.uv*vec2f(textureDimensions(artwork)));
+        if textureLoad(artwork,texel,0,0).a<0.5 {
+            discard;
+        }
+    }
+    return vec4f(v.pixel.z);
 }
 
 @vertex
@@ -326,6 +340,8 @@ const canal = 21u;
 const woodland = 22u;
 const window = 23u;
 const lantern = 24u;
+const painted_ground = 128u;
+const cutout = 129u;
 
 fn danger(p:vec2f, lit:vec3f) -> vec3f {
     if scene.zone.z<0. {
@@ -427,9 +443,38 @@ fn cloth(v:Surface, dx:vec2f, dy:vec2f) -> Material {
     return Material(base,detail);
 }
 
+fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
+    let inset=0.5/vec2f(textureDimensions(artwork));
+    let uv=clamp(v.uv,inset,vec2f(1.)-inset);
+    let paint=textureSampleGrad(artwork,fabric,uv,0,dx,dy);
+    if v.kind==cutout && paint.a<0.5 {
+        discard;
+    }
+    let relief_sample=textureSampleGrad(artwork,fabric,uv,1,dx,dy);
+    let detail=(relief_sample.rgb-vec3f(128./255.))*2.;
+    let tangent=px*dy.y-py*dx.y;
+    let down=py*dx.x-px*dy.x;
+    let basis=sign(dx.x*dy.y-dx.y*dy.x)*inverseSqrt(max(1.e-14,max(dot(tangent,tangent),dot(down,down))));
+    let perturb=(detail.x*tangent+detail.y*down)*basis;
+    let n=normalize(v.normal+perturb*0.52);
+    let relief_shade=1.-0.105*detail.z;
+    let tint=paint.rgb*v.tint.rgb/max(0.01,paint.a);
+    let incident=scene.ambient.rgb*(0.78+0.22*v.normal.z)+scene.daylight.rgb*max(0.,dot(v.normal,scene.sun.xyz));
+    let pigment=tint*relief_shade/mix(vec3f(1.),incident,0.84);
+    let exposure=0.14+0.86*sunshine(v.pos+1.25*n);
+    return shaded(v.pos,illuminate(v.pos,n,v.pixel.xy,pigment,0.095,exposure));
+}
+
 @fragment
 fn ground(v:Surface) -> @location(0) vec4f {
-    let material = cloth(v,dpdx(v.uv),dpdy(v.uv));
+    let dx=dpdx(v.uv);
+    let dy=dpdy(v.uv);
+    let px=dpdx(v.pos);
+    let py=dpdy(v.pos);
+    if v.kind==painted_ground {
+        return illustration(v,dx,dy,px,py);
+    }
+    let material = cloth(v,dx,dy);
     let n=normalize(material.detail*vec3f(0.82,-0.82,1.));
     let gloss=select(0.065,0.32,v.kind==2u || v.kind==3u || v.kind==7u);
     let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss,sunshine(v.pos+n*1.25));
@@ -465,6 +510,9 @@ fn surface(v:Surface) -> @location(0) vec4f {
         if smoothstep(0.7,1.,border)<grain(v.pixel.xy) {
             discard;
         }
+    }
+    if v.kind==cutout {
+        return illustration(v,dx,dy,px,py);
     }
     var n = normalize(v.normal);
     var base = v.tint.rgb;
