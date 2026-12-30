@@ -321,39 +321,44 @@ fn spells(canvas: &mut Canvas, assets: &RetailAssets, player: &Player, x: i32, y
     }
 }
 
-fn label(
+fn label<const N: usize>(
     canvas: &mut Canvas,
     font: &BitmapFont,
     atlas: &Texture,
-    text: &str,
+    lines: [&str; N],
     area: Rect,
     color: Color,
 ) {
-    let width = (font.measure(text, 1) as i32 - 1).max(0);
-    let mut x = area.x as i32 + (area.width as i32 - width) / 2;
-    let top = area.y as i32 + (area.height as i32 - font.line_height as i32) / 2;
+    let widths = lines.map(|text| (font.measure(text, 1) as i32 - 1).max(0));
+    let widest = widths.into_iter().max().unwrap_or_default();
+    let start = area.x as i32 + (area.width as i32 - widest) / 2;
+    let mut top = area.y as i32 + (area.height as i32 - font.line_height as i32 * N as i32) / 2;
     let right = (area.x + area.width) as i32;
-    for ch in text.chars() {
-        let glyph = font.glyphs[utf32_to_cp1250(ch as u32) as usize];
-        if glyph.width == 0 {
-            x += font.default_width as i32 / 4 + 1;
-            continue;
+    for (text, width) in lines.into_iter().zip(widths) {
+        let mut x = start + (widest - width) / 2;
+        for ch in text.chars() {
+            let glyph = font.glyphs[utf32_to_cp1250(ch as u32) as usize];
+            if glyph.width == 0 {
+                x += font.default_width as i32 / 4 + 1;
+                continue;
+            }
+            let left = x.max(area.x as i32);
+            let width = right.min(x + glyph.width as i32) - left;
+            if width > 0 && glyph.height > glyph.offset_y {
+                let y = glyph.offset_y as f32;
+                let h = (glyph.height - glyph.offset_y) as f32;
+                let source = Rect::new(
+                    (glyph.offset_x as i32 + left - x) as f32,
+                    y,
+                    width as f32,
+                    h,
+                );
+                let dest = Rect::new(left as f32, top as f32 + y, width as f32, h);
+                canvas.sprite(atlas, Some(source), dest, color);
+            }
+            x += glyph.width as i32 + 1;
         }
-        let left = x.max(area.x as i32);
-        let width = right.min(x + glyph.width as i32) - left;
-        if width > 0 && glyph.height > glyph.offset_y {
-            let y = glyph.offset_y as f32;
-            let h = (glyph.height - glyph.offset_y) as f32;
-            let source = Rect::new(
-                (glyph.offset_x as i32 + left - x) as f32,
-                y,
-                width as f32,
-                h,
-            );
-            let dest = Rect::new(left as f32, top as f32 + y, width as f32, h);
-            canvas.sprite(atlas, Some(source), dest, color);
-        }
-        x += glyph.width as i32 + 1;
+        top += font.line_height as i32;
     }
 }
 
@@ -380,22 +385,16 @@ fn timer(
         return;
     };
     let font = fonts.pick(16);
-    let draw = |d: &mut Canvas, text: &str, top: i32, height: i32| {
+    let area = Rect::new(358., (y + 45) as f32, 86., 50.);
+    let color = Color::new(255, 255, 255, LABEL_OPACITY);
+    if world.round.rules.mode == RoundMode::TimeLimit {
         label(
-            d,
+            canvas,
             font,
             atlas,
-            text,
-            Rect::new(358., top as f32, 86., height as f32),
-            Color::new(255, 255, 255, LABEL_OPACITY),
-        );
-    };
-    if world.round.rules.mode == RoundMode::TimeLimit {
-        draw(
-            canvas,
-            &world.round.remaining_seconds.to_string(),
-            y + 45,
-            50,
+            [&world.round.remaining_seconds.to_string()],
+            area,
+            color,
         );
         return;
     }
@@ -408,8 +407,17 @@ fn timer(
         return;
     }
     if let Some(leader) = players.max_by_key(|p| (p.score, p.id)) {
-        draw(canvas, &leader.name, y + 54, 16);
-        draw(canvas, &leader.score.to_string(), y + 70, 16);
+        label(
+            canvas,
+            font,
+            atlas,
+            [
+                &format!(" {} ", leader.name),
+                &format!(" {} ", leader.score),
+            ],
+            area,
+            color,
+        );
     }
 }
 
@@ -436,7 +444,7 @@ pub(super) fn draw(
             canvas,
             font,
             &font.atlas,
-            &player.name,
+            [&player.name],
             name,
             Color::new(206, 206, 206, LABEL_OPACITY),
         );
@@ -461,7 +469,7 @@ pub(super) fn draw(
                 canvas,
                 font,
                 &font.atlas,
-                "Pauza",
+                ["Pauza"],
                 Rect::new(x as f32, top as f32, width as f32, height as f32),
                 Color::new(238, 238, 238, 255),
             );
@@ -481,6 +489,72 @@ pub(super) fn draw(
 mod tests {
     use super::*;
     use bulanci_core::lockstep::{Authority, Command, InputFrame, MatchConfig, RosterEntry};
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn tied_leaders_center_their_score_inside_the_padded_name_block() -> anyhow::Result<()> {
+        use crate::asset::AssetServer;
+        use crate::gpu::{ColorDepth, Renderer};
+        use bulanci_core::assets::AssetFileSystem;
+        use std::sync::Arc;
+
+        let assets = super::super::tests::supplied_game()?;
+        let files = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+        let fonts = BitmapFontProvider::from_handles(&files)?;
+        let mut world = WorldState::default();
+        world.round.rules.limit = 2;
+        for id in 0..2 {
+            world.players.push(Player {
+                id,
+                name: "Player 1".into(),
+                kills: 1,
+                deaths: 1,
+                score: 1,
+                ..Default::default()
+            });
+        }
+        let names = [("Bulík", 397), ("Player 1", 398), ("WWWWWWWWWWWW", 398)];
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 800, 600, Color::WHITE);
+        for (row, mode) in [RoundMode::ScoreLimit, RoundMode::DeathLimit]
+            .into_iter()
+            .enumerate()
+        {
+            world.round.rules.mode = mode;
+            for (i, (name, _)) in names.into_iter().enumerate() {
+                world.players[1].name = name.into();
+                timer(
+                    &mut canvas,
+                    &assets,
+                    &fonts,
+                    &world,
+                    ((row * 3 + i) * 100) as i32,
+                );
+            }
+        }
+        for (depth, paper, ink) in [
+            (ColorDepth::TrueColor, [255; 3], [193; 3]),
+            (ColorDepth::Rgb565, [248, 252, 248], [184, 192, 184]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            for row in 0..6 {
+                let (name, x) = names[row % 3];
+                let y = row as u32 * 100 + 75;
+                assert_eq!(frame[(x - 1, y)].0[..3], paper, "{depth:?}, {name}");
+                assert_eq!(frame[(x, y)].0[..3], ink, "{depth:?}, {name}");
+                for line in y - 21..y - 5 {
+                    for edge in [357, 444] {
+                        assert_eq!(frame[(edge, line)].0[..3], paper);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 
     fn score_duels(capacity: u8, mode: RoundMode) -> anyhow::Result<Authority> {
         let config = MatchConfig {
