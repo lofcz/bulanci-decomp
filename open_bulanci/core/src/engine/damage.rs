@@ -1,4 +1,4 @@
-use super::{EngineSimulation, SimTunables};
+use super::{ActorMessage, EngineSimulation, SimTunables};
 use crate::{Death, GameEvent, Player, RoundMode, Weapon, DOWN, LEFT, NO_OWNER, RIGHT, UP};
 
 const BLAST: u8 = 0x80;
@@ -185,6 +185,27 @@ impl EngineSimulation {
         true
     }
 
+    pub(super) fn respawn_actor(&mut self, id: u8) {
+        let Some(p) = self.player(id) else {
+            return;
+        };
+        if p.respawn_ms.is_none() {
+            return;
+        }
+        let vampire = p.is_vampire();
+        if self.respawn(id) && vampire && self.rand_range(0, 2) == 0 {
+            let count = self
+                .state
+                .players
+                .iter()
+                .filter(|p| p.is_vampire() && p.is_alive)
+                .count();
+            if count < 4 {
+                self.respawn(32 + count as u8);
+            }
+        }
+    }
+
     pub(super) fn advance_deaths(&mut self) {
         let now = self.elapsed_ms();
         self.state.deaths.retain_mut(|death| {
@@ -220,22 +241,10 @@ impl EngineSimulation {
                 }
             }
             let id = p.id;
-            let vampire = p.is_vampire();
             if p.respawn_ms
                 .is_some_and(|time| time <= now || Some(id) == revive)
-                && self.respawn(id)
-                && vampire
-                && self.rand_range(0, 2) == 0
             {
-                if let Some(extra) = self
-                    .state
-                    .players
-                    .iter()
-                    .find(|a| a.is_vampire() && !a.is_alive)
-                    .map(|a| a.id)
-                {
-                    self.respawn(extra);
-                }
+                self.posted.push((id, ActorMessage::Respawn));
             }
         }
     }

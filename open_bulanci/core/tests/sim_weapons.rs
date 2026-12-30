@@ -247,6 +247,8 @@ fn detonator_waits_for_the_last_owned_mine_and_leaves_script_mines_alone() {
     assert_eq!(sim.state.mines[0].owner_id, bulanci_core::NO_OWNER);
     assert_eq!(sim.player(0).unwrap().ammo[3], 0);
     steps(&mut sim, 22);
+    assert_eq!(sim.player(0).unwrap().weapon, Weapon::Detonator);
+    sim.tick(&[]);
     assert_eq!(sim.player(0).unwrap().weapon, Weapon::Pistol);
 }
 

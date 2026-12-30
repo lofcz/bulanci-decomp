@@ -43,6 +43,12 @@ impl Default for SimTunables {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+enum ActorMessage {
+    WeaponEmpty,
+    Respawn,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct EngineSimulation {
@@ -51,6 +57,7 @@ pub struct EngineSimulation {
     pub tunables: SimTunables,
     preparing_level: bool,
     clock_ms: u64,
+    posted: Vec<(u8, ActorMessage)>,
 }
 
 impl EngineSimulation {
@@ -68,6 +75,12 @@ impl EngineSimulation {
         let before = self.clock_ms;
         self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;
+        for (id, message) in std::mem::take(&mut self.posted) {
+            match message {
+                ActorMessage::WeaponEmpty => self.equip_best_available(id),
+                ActorMessage::Respawn => self.respawn_actor(id),
+            }
+        }
         self.advance_deaths();
         self.advance_teleports();
         self.update_items();

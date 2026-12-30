@@ -1,4 +1,4 @@
-use super::EngineSimulation;
+use super::{ActorMessage, EngineSimulation};
 use crate::{GameEvent, Position, ShotKind, Weapon, WeaponMode};
 
 const PISTOL: [(i32, i32); 4] = [(-19, 46), (77, 25), (17, -11), (32, 84)];
@@ -47,6 +47,20 @@ impl EngineSimulation {
                 self.equip(i, Weapon::ALL[k]);
                 break;
             }
+        }
+    }
+
+    pub(super) fn equip_best_available(&mut self, id: u8) {
+        let Some(i) = self.player_index(id) else {
+            return;
+        };
+        let p = &self.state.players[i];
+        let next = (1..self.weapon_count())
+            .rev()
+            .find(|&k| p.ammo[k] > 0)
+            .unwrap_or(0);
+        if p.weapon != Weapon::ALL[next] {
+            self.equip(i, Weapon::ALL[next]);
         }
     }
 
@@ -119,14 +133,10 @@ impl EngineSimulation {
         p.firing_since_ms = None;
         p.weapon_frame = p.weapon.last_frame();
         if p.weapon != Weapon::Pistol && p.ammo[p.weapon as usize] == 0 {
+            self.posted.push((p.id, ActorMessage::WeaponEmpty));
             if std::mem::take(&mut p.holds_shotgun) {
                 self.spawn_pickup(Weapon::Shotgun);
             }
-            let next = (0..self.weapon_count())
-                .rev()
-                .find(|&k| self.state.players[i].ammo[k] > 0)
-                .unwrap_or(0);
-            self.equip(i, Weapon::ALL[next]);
         }
         let p = &self.state.players[i];
         if p.is_roaming() {

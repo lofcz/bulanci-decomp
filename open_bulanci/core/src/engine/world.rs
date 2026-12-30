@@ -36,6 +36,7 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.posted.clear();
         self.clock_ms = 0;
         self.preparing_level = false;
         self.state = WorldState::default();
@@ -111,6 +112,7 @@ impl EngineSimulation {
     }
 
     pub fn remove_player(&mut self, id: u8) {
+        self.posted.retain(|(slot, _)| *slot != id);
         self.state.players.retain(|p| p.id != id);
         self.state.deaths.retain(|d| d.player_id != id);
         self.state.teleports.retain(|p| p.player_id != id);
@@ -232,6 +234,7 @@ impl EngineSimulation {
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        self.posted.clear();
         self.clock_ms = 0;
         self.preparing_level = false;
         let old = std::mem::take(&mut self.state);

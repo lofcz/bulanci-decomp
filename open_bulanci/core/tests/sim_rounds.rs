@@ -108,8 +108,10 @@ fn dead_actor_blocks_briefly_and_respawns_when_the_animation_ends() {
     steps(&mut sim, 40);
     assert!(!sim.player(1).unwrap().is_alive);
     sim.tick(&[]);
-    assert!(sim.player(1).unwrap().is_alive);
     assert!(sim.state.deaths.is_empty());
+    assert!(!sim.player(1).unwrap().is_alive);
+    sim.tick(&[]);
+    assert!(sim.player(1).unwrap().is_alive);
     assert!(sim.state.events.contains(&GameEvent::Respawn { player: 1 }));
 }
 

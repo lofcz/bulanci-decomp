@@ -1,0 +1,205 @@
+use anyhow::Result;
+use bulanci_core::engine::EngineSimulation;
+use bulanci_core::levels::{LevelRuntime, LevelState};
+use bulanci_core::{FrameInputs, GameEvent, Position, RoundRules, Weapon, DOWN, LEFT, RIGHT, UP};
+
+const FIRE: u8 = 4;
+
+struct Training {
+    sim: EngineSimulation,
+    runtime: LevelRuntime,
+    level: LevelState,
+}
+
+impl Training {
+    fn new() -> Result<Self> {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 124, 235);
+        sim.start_round(RoundRules::training(), 7240);
+        let (runtime, level) = LevelRuntime::load(65856, 7240, &mut sim)?;
+        Ok(Self {
+            sim,
+            runtime,
+            level,
+        })
+    }
+
+    fn poll(&mut self, poll: usize, actions: &[u8]) -> Result<()> {
+        let action = actions[(poll / 31) % actions.len()];
+        let held = poll % 31 < 15;
+        let input = FrameInputs {
+            left: held && action == LEFT,
+            right: held && action == RIGHT,
+            up: held && action == UP,
+            down: held && action == DOWN,
+            shoot: held && action == FIRE,
+            ..Default::default()
+        };
+        let expired = self
+            .sim
+            .tick_with_elapsed(&[Some(input)], if poll == 0 { 0 } else { 20 });
+        self.runtime
+            .tick(&mut self.level, &mut self.sim, &expired)?;
+        Ok(())
+    }
+}
+
+#[test]
+fn burst_rocket_and_mine_markers_match_recorded_facing_origins_and_depletion() -> Result<()> {
+    let mut game = Training::new()?;
+    let actions = [
+        UP, UP, LEFT, FIRE, UP, FIRE, RIGHT, FIRE, DOWN, FIRE, LEFT, FIRE, FIRE, FIRE, UP,
+    ];
+    let mut markers = Vec::new();
+    let mut depleted = Vec::new();
+    for poll in 0..=419 {
+        let sim = &mut game.sim;
+        match poll {
+            93 => sim.give_weapon(0, Weapon::MachineGun),
+            341 => sim.give_weapon(0, Weapon::RocketLauncher),
+            403 => sim.give_weapon(0, Weapon::Mine),
+            _ => {}
+        }
+        let weapon = sim.player(0).unwrap().weapon;
+        let first = sim.state.next_bullet_id;
+        game.poll(poll, &actions)?;
+        let sim = &game.sim;
+        let actor = sim.player(0).unwrap();
+        if actor.weapon != weapon {
+            depleted.push((poll, weapon, actor.weapon));
+        }
+        for event in &sim.state.events {
+            if let GameEvent::WeaponMarker {
+                player: 0,
+                weapon,
+                marker,
+            } = *event
+            {
+                let origin = if weapon == Weapon::Mine {
+                    sim.state.mines.first().map(|m| m.pos)
+                } else {
+                    sim.state
+                        .bullets
+                        .iter()
+                        .find(|b| b.owner_id == 0 && b.id > first)
+                        .map(|b| b.pos)
+                };
+                markers.push((poll, weapon, marker, actor.facing_dir, origin));
+            }
+        }
+    }
+    let mut expected = Vec::new();
+    for (start, dir, origin) in [
+        (97, LEFT, Some(Position::new(622, 398))),
+        (159, UP, None),
+        (221, RIGHT, Some(Position::new(783, 351))),
+        (283, DOWN, Some(Position::new(734, 449))),
+    ] {
+        for marker in 0..4 {
+            expected.push((
+                start + marker as usize * 7,
+                Weapon::MachineGun,
+                marker,
+                dir,
+                origin,
+            ));
+        }
+    }
+    for poll in [349, 383] {
+        expected.push((
+            poll,
+            Weapon::RocketLauncher,
+            0,
+            LEFT,
+            Some(Position::new(616, 401)),
+        ));
+    }
+    expected.push((411, Weapon::Mine, 0, LEFT, Some(Position::new(659, 405))));
+    assert_eq!(markers, expected);
+    assert_eq!(
+        depleted,
+        [
+            (309, Weapon::MachineGun, Weapon::Pistol),
+            (391, Weapon::RocketLauncher, Weapon::Pistol),
+            (419, Weapon::Mine, Weapon::Pistol)
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn contact_and_remote_blast_match_hit_order_death_and_respawn() -> Result<()> {
+    for remote in [false, true] {
+        let mut game = Training::new()?;
+        let actions = [
+            UP,
+            LEFT,
+            FIRE,
+            FIRE,
+            FIRE,
+            if remote { UP } else { FIRE },
+            FIRE,
+            FIRE,
+        ];
+        let mut damage = Vec::new();
+        let mut deaths = Vec::new();
+        let mut respawns = Vec::new();
+        let detonation = if remote { 186 } else { 170 };
+        for poll in 0..=detonation + 116 {
+            if poll == 62 {
+                game.sim.give_weapon(0, Weapon::Mine);
+            }
+            if remote && poll == 186 {
+                game.sim.give_weapon(0, Weapon::Detonator);
+            }
+            game.poll(poll, &actions)?;
+            let sim = &game.sim;
+            if poll == 70 {
+                let mine = sim.state.mines.first().unwrap();
+                assert_eq!(mine.pos, Position::new(658, 438));
+                assert_eq!(mine.placed_ms, 1400);
+            }
+            if poll == 170 && remote {
+                assert!(sim.state.mines[0].armed);
+            }
+            if poll == detonation {
+                assert!(sim.state.mines.is_empty());
+                assert_eq!(sim.state.explosions[0].pos, Position::new(623, 405));
+            }
+            if poll == detonation + 36 {
+                assert!(sim.state.explosions.is_empty());
+            }
+            for event in &sim.state.events {
+                match *event {
+                    GameEvent::Hit {
+                        victim: 0,
+                        attacker: 0,
+                        flags,
+                    } => damage.push(flags),
+                    GameEvent::Death {
+                        victim: 0,
+                        attacker: 0,
+                        flags,
+                        ..
+                    } => deaths.push((poll, flags)),
+                    GameEvent::Respawn { player: 0 } => {
+                        respawns.push((poll, sim.player(0).unwrap().bounds().origin()))
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let expected = if remote {
+            vec![130; 8]
+        } else {
+            [128, 131, 130, 129, 128, 131, 130, 129, 128]
+                .into_iter()
+                .flat_map(|flag| [flag; 4])
+                .collect()
+        };
+        assert_eq!(damage, expected, "remote {remote}");
+        assert_eq!(deaths, [(detonation + 8, expected[0])]);
+        assert_eq!(respawns, [(detonation + 116, Position::new(-3, -4))]);
+    }
+    Ok(())
+}
