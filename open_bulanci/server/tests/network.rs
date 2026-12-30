@@ -1349,6 +1349,9 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
     let mut slowest = 0;
     let mut max_jitter = 0;
     let mut max_delay = 0;
+    let mut actual_delay = 0;
+    let mut pending_shot = false;
+    const SAMPLES: u64 = 312;
     let mut next = None;
     let start = Instant::now();
     wait(|| {
@@ -1373,14 +1376,21 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
         max_delay = max_delay.max(latency.input_delay);
         let now = Instant::now();
         let deadline = next.get_or_insert(now);
-        if now >= *deadline && elapsed_ticks < 216 {
+        if now >= *deadline && elapsed_ticks < SAMPLES {
+            pending_shot |= elapsed_ticks % 13 == 0;
+            *deadline += config.tick_duration_after(elapsed_ticks);
+            elapsed_ticks += 1;
             let prediction = guest.predictor.as_mut().unwrap();
-            let tick = guest
+            let Some(tick) = guest
                 .client
-                .next_input_tick(prediction.tick(), config.input_delay);
+                .next_input_tick(prediction.tick(), config.input_delay)
+            else {
+                return false;
+            };
+            actual_delay = tick - prediction.confirmed_tick();
             assert!(tick > last_input);
             last_input = tick;
-            let shoot = elapsed_ticks % 13 == 0;
+            let shoot = std::mem::take(&mut pending_shot);
             if shoot {
                 taps.push(tick);
             }
@@ -1394,15 +1404,19 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
             };
             guest.client.submit_predicted(prediction, frame).unwrap();
             prediction.advance_to(tick).unwrap();
-            *deadline += config.tick_duration_after(elapsed_ticks);
-            elapsed_ticks += 1;
         }
-        elapsed_ticks == 216 && guest.tick().min(owner.tick()) >= last_input
+        elapsed_ticks == SAMPLES && guest.tick().min(owner.tick()) >= last_input
     });
     let count = last_input as usize;
     assert!(slowest >= 240 && max_jitter > 0);
     assert!(max_delay > 12);
-    assert!(guest.client.stats().unwrap().input_delay < max_delay);
+    let target = guest.client.stats().unwrap().input_delay;
+    assert!(target < max_delay);
+    assert!(
+        actual_delay <= u64::from(target) + 2,
+        "scheduled {actual_delay} ticks ahead with target {target}"
+    );
+    assert_eq!(taps.len() as u64, SAMPLES / 13);
     assert_eq!(owner.frames[..count], guest.frames[..count]);
     let executed: Vec<_> = owner.frames[..count]
         .iter()
@@ -1410,6 +1424,108 @@ fn relay_jitter_adjusts_input_deadlines_without_losing_or_duplicating_taps() {
         .map(|f| f.tick)
         .collect();
     assert_eq!(executed, taps);
+}
+
+#[test]
+fn split_inputs_survive_a_burst_of_lost_relay_packets_before_their_deadlines() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_relay_only(true);
+    let addr = broker.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(addr);
+    let mut config = MatchConfig {
+        input_delay: 22,
+        capacity: 4,
+        ..MatchConfig::default()
+    };
+    config.rules.limit = 2;
+    let mut owner = Player::new(
+        NetworkClient::broker_host_local(
+            addr,
+            "burst",
+            &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+            config.clone(),
+        )
+        .unwrap(),
+    );
+    broker.poll().unwrap();
+    let mut guest = Player::new(
+        NetworkClient::broker_join_local(
+            proxy.addr(),
+            "burst",
+            &[LocalPlayer::new("Three"), LocalPlayer::new("Four")],
+        )
+        .unwrap(),
+    );
+    let mut expected = Vec::new();
+    let mut dropped = 0;
+    let mut step = 0;
+    let mut next = None;
+    wait(|| {
+        proxy.schedule(|packet| {
+            if step <= 8
+                && matches!(
+                    packet,
+                    Packet::Relay {
+                        message: Message::Inputs(_),
+                        ..
+                    }
+                )
+            {
+                dropped += 1;
+                None
+            } else {
+                Some(Duration::from_millis(80))
+            }
+        });
+        broker.poll().unwrap();
+        owner.poll();
+        guest.poll();
+        if guest.tick() < 5 {
+            return false;
+        }
+        let now = Instant::now();
+        let deadline = next.get_or_insert(now);
+        if now >= *deadline && step < 72 {
+            let prediction = guest.predictor.as_mut().unwrap();
+            *deadline += config.tick_duration_after(step);
+            let Some(tick) = guest
+                .client
+                .next_input_tick(prediction.tick(), config.input_delay)
+            else {
+                return false;
+            };
+            for player in [2, 3] {
+                let frame = InputFrame {
+                    tick,
+                    player,
+                    inputs: FrameInputs {
+                        left: player == 2,
+                        right: player == 3,
+                        shoot: step == 0,
+                        next_weapon: step == 1,
+                        ..Default::default()
+                    },
+                };
+                guest
+                    .client
+                    .submit_predicted(prediction, frame.clone())
+                    .unwrap();
+                expected.push(frame);
+            }
+            prediction.advance_to(tick).unwrap();
+            step += 1;
+        }
+        owner.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    let stats = guest.client.stats().unwrap();
+    assert_eq!(stats.route, Route::Relay);
+    assert!(stats.rtt_ms >= 150 && dropped >= 16);
+    assert_eq!(step, 72);
+    for frame in expected {
+        let confirmed = &owner.frames[frame.tick as usize - 1].inputs[frame.player as usize];
+        assert_eq!(confirmed, &frame);
+    }
+    assert_eq!(owner.finish_round(), guest.finish_round());
 }
 
 #[test]
@@ -1524,7 +1640,7 @@ fn held_controls_cover_input_lead_increases_and_stale_checkpoints_are_ignored() 
         proxy.forward(|_| true);
         owner.poll();
     }
-    assert_eq!(guest.client.next_input_tick(first, 1), last + 2);
+    assert_eq!(guest.client.next_input_tick(first, 1), Some(last + 2));
     wait(|| {
         owner.poll();
         proxy.forward(|_| true);

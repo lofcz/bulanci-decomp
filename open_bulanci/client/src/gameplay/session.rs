@@ -183,9 +183,11 @@ impl Session {
     }
 
     pub fn playback(replay: Replay) -> Result<Self> {
-        let initial_tick = replay.initial.tick;
         let mut player = replay.into_player()?;
-        while player.snapshot().phase == Phase::Lobby && player.advance()? {}
+        while player.snapshot().phase == Phase::Lobby {
+            ensure!(player.advance()?, "replay ends before the match starts");
+        }
+        let initial_tick = player.snapshot().tick;
         Ok(Self::new(
             Timeline::Playback(Box::new(player)),
             None,
@@ -219,12 +221,15 @@ impl Session {
     pub fn playback_active(&self) -> bool {
         matches!(self.timeline, Timeline::Playback(_))
     }
-    pub fn world(&self) -> &WorldState {
+    pub(super) fn simulation(&self) -> &bulanci_core::engine::EngineSimulation {
         match &self.timeline {
-            Timeline::Local(h) => h.world(),
-            Timeline::Connected(p) => p.world(),
-            Timeline::Playback(p) => &p.snapshot().simulation.state,
+            Timeline::Local(h) => h.simulation(),
+            Timeline::Connected(p) => p.simulation(),
+            Timeline::Playback(p) => &p.snapshot().simulation,
         }
+    }
+    pub fn world(&self) -> &WorldState {
+        &self.simulation().state
     }
     pub fn level(&self) -> Option<&LevelState> {
         match &self.timeline {
@@ -364,7 +369,12 @@ impl Session {
             let now = player.snapshot().tick;
             let skip = TICK_RATE * SEEK_SECONDS;
             if input.just_pressed(KeyCode::Space) {
-                self.replay_paused = !self.replay_paused;
+                if player.finished() {
+                    player.seek(self.first_tick)?;
+                    self.replay_paused = false;
+                } else {
+                    self.replay_paused = !self.replay_paused;
+                }
             }
             if input.just_pressed(KeyCode::ArrowRight) {
                 player.seek((now + skip).min(player.last_tick()))?;
@@ -460,7 +470,11 @@ impl Session {
                     let endpoint = network
                         .as_deref_mut()
                         .context("network peer without connection")?;
-                    let tick = endpoint.next_input_tick(peer.tick(), peer.config().input_delay);
+                    let Some(tick) =
+                        endpoint.next_input_tick(peer.tick(), peer.config().input_delay)
+                    else {
+                        continue;
+                    };
                     for frame in self.controls.frames(tick, input) {
                         endpoint.submit_predicted(peer, frame)?;
                     }
@@ -593,6 +607,52 @@ mod tests {
         assert!(!remote.needs_history());
         assert_eq!(remote.recording.as_ref(), Some(&history));
         assert_eq!(history.verify()?.hash, remote.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn paused_replay_rewinds_to_the_first_visible_frame() -> Result<()> {
+        for countdown in [false, true] {
+            let setup = two_players();
+            let source = LevelSource::stock(setup.level)?;
+            let settings = config(&setup, &source, 57, countdown)?;
+            let mut session = Session::local(&setup, settings, source)?;
+            let first = session.confirmed();
+            let lights = session.countdown();
+            session.update(Duration::from_millis(100), None, None, false, |_| {})?;
+            let recording = session.take_recording().unwrap();
+            assert!(Session::playback(Replay::new(recording.initial.clone())).is_err());
+            let mut playback = Session::playback(recording)?;
+            let mut input = Input::default();
+            input.key(KeyCode::Space, true);
+            playback.update(Duration::ZERO, Some(&input), None, false, |_| {})?;
+            for rewind in [KeyCode::Home, KeyCode::ArrowLeft] {
+                for key in [KeyCode::Period, rewind] {
+                    let mut input = Input::default();
+                    input.key(key, true);
+                    playback.update(
+                        Duration::from_millis(40),
+                        Some(&input),
+                        None,
+                        false,
+                        |_| {},
+                    )?;
+                    if key == KeyCode::Period {
+                        assert_eq!(playback.confirmed().0, first.0 + 1);
+                    }
+                }
+                assert!(playback.level().is_some());
+                assert_eq!(playback.countdown(), lights);
+                assert_eq!(playback.confirmed(), first);
+            }
+            let mut last = Input::default();
+            last.key(KeyCode::ArrowRight, true);
+            playback.update(Duration::ZERO, Some(&last), None, false, |_| {})?;
+            assert!(playback.complete());
+            playback.update(Duration::ZERO, Some(&input), None, false, |_| {})?;
+            assert_eq!(playback.confirmed(), first);
+            assert!(!playback.replay_paused);
+        }
         Ok(())
     }
 

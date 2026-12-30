@@ -117,7 +117,7 @@ impl TouchPad {
         if MENU.hit(point) {
             return Some(KeyCode::Escape);
         }
-        if let TouchMode::Replay { finished, .. } = self.mode {
+        if let TouchMode::Replay { .. } = self.mode {
             if BACK.hit(point) {
                 return Some(KeyCode::ArrowLeft);
             }
@@ -125,11 +125,7 @@ impl TouchPad {
                 return Some(KeyCode::ArrowRight);
             }
             if PLAY.hit(point) {
-                return Some(if finished {
-                    KeyCode::Home
-                } else {
-                    KeyCode::Space
-                });
+                return Some(KeyCode::Space);
             }
         } else if STICK.hit(point) {
             self.contacts.insert(id, Contact::Move(point));
@@ -216,6 +212,14 @@ impl Input {
         if phase == Cancelled {
             self.touch.reset();
         }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn tapped_field(&self) -> bool {
+        self.left_released
+            && self.inside
+            && self.touch.visible
+            && self.touch.mode == TouchMode::Pointer
     }
 
     pub(crate) fn draw_touch(&self, canvas: &mut Canvas) {
@@ -335,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn replay_touches_seek_and_restart_at_the_end() {
+    fn replay_touches_seek_and_use_play_at_the_end() {
         let viewport = Rect::viewport(800, 600);
         let mut input = Input::default();
         input.set_touch_mode(TouchMode::Replay {
@@ -351,7 +355,7 @@ mod tests {
             finished: true,
         });
         input.touch(54, Started, (400., 437.), viewport);
-        assert!(input.just_pressed(KeyCode::Home));
+        assert!(input.just_pressed(KeyCode::Space));
         assert!(!input.touch_button(4));
     }
 }

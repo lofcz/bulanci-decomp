@@ -85,6 +85,8 @@ struct Latency {
     jitter_ms: u32,
 }
 
+const INPUT_TRIM_INTERVAL: u64 = TICK_RATE / 10;
+
 impl Latency {
     fn ping(&mut self, now: Instant) -> Option<Message> {
         if self.next_ping.is_some_and(|deadline| now < deadline) {
@@ -369,9 +371,10 @@ pub struct NetworkClient {
     through: u64,
     high_water: u64,
     frames: BTreeMap<u64, AuthoritativeFrame>,
-    inputs: VecDeque<InputFrame>,
+    inputs: Vec<InputFrame>,
     retry_inputs: Instant,
     last_input_tick: u64,
+    trim_input_at: Option<u64>,
     last_controls: [Option<InputFrame>; MAX_PLAYERS as usize],
     latency: Latency,
     chat_sequence: u32,
@@ -422,9 +425,10 @@ impl NetworkClient {
             through: 0,
             high_water: 0,
             frames: BTreeMap::new(),
-            inputs: VecDeque::new(),
+            inputs: Vec::new(),
             retry_inputs: now,
             last_input_tick: 0,
+            trim_input_at: None,
             last_controls: std::array::from_fn(|_| None),
             latency: Latency::default(),
             chat_sequence: 0,
@@ -722,14 +726,26 @@ impl NetworkClient {
         })
     }
 
-    pub fn next_input_tick(&self, predicted_tick: u64, configured_delay: u8) -> u64 {
-        predicted_tick
+    pub fn next_input_tick(&mut self, predicted_tick: u64, configured_delay: u8) -> Option<u64> {
+        let target = self
+            .through
+            .saturating_add(self.latency.delay(configured_delay));
+        let tick = predicted_tick
+            .max(self.last_input_tick)
             .saturating_add(1)
-            .max(
-                self.through
-                    .saturating_add(self.latency.delay(configured_delay)),
-            )
-            .max(self.last_input_tick.saturating_add(1))
+            .max(target);
+        if tick <= target.saturating_add(1) {
+            self.trim_input_at = None;
+        } else {
+            let deadline = self
+                .trim_input_at
+                .get_or_insert(self.through.saturating_add(INPUT_TRIM_INTERVAL));
+            if self.through >= *deadline {
+                self.trim_input_at = None;
+                return None;
+            }
+        }
+        Some(tick)
     }
 
     fn send(&self, message: Message) -> io::Result<()> {
@@ -789,6 +805,9 @@ impl NetworkClient {
         if input.tick <= self.through {
             return Ok(());
         }
+        if input.tick - self.through > MAX_INPUT_LEAD {
+            return Err(invalid("input too far ahead"));
+        }
         if let Some(previous) = self
             .inputs
             .iter()
@@ -801,16 +820,23 @@ impl NetworkClient {
             };
         }
         self.last_input_tick = self.last_input_tick.max(input.tick);
-        self.inputs.push_back(input);
-        while self.inputs.len() > MAX_INPUTS {
-            self.inputs.pop_front();
-        }
+        self.inputs.push(input);
         self.send_inputs(Instant::now())
     }
 
     fn send_inputs(&mut self, now: Instant) -> io::Result<()> {
         self.retry_inputs = now + self.config.as_ref().unwrap().tick_duration();
-        self.send(Message::Inputs(self.inputs.iter().cloned().collect()))
+        if self.inputs.len() <= MAX_INPUTS {
+            return self.send(Message::Inputs(self.inputs.clone()));
+        }
+        let recent_start = self.inputs.len() - MAX_INPUTS / 2;
+        let (pending, recent) = self.inputs.split_at_mut(recent_start);
+        let retries = MAX_INPUTS - recent.len();
+        let mut batch = Vec::with_capacity(MAX_INPUTS);
+        batch.extend_from_slice(recent);
+        batch.extend_from_slice(&pending[..retries]);
+        pending.rotate_left(retries);
+        self.send(Message::Inputs(batch))
     }
 
     pub fn send_chat(&mut self, text: &str) -> io::Result<()> {
@@ -1503,6 +1529,7 @@ impl NetworkClient {
             self.frames.clear();
             self.inputs.clear();
             self.last_input_tick = 0;
+            self.trim_input_at = None;
             self.last_controls.fill(None);
             self.pending_pause = None;
             self.bonus_sequence = 0;
