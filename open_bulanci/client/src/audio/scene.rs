@@ -246,6 +246,22 @@ impl<'a> AudioFrame<'a> {
             countdown: frame.countdown(),
         }
     }
+
+    fn firing(&self, player: u8, weapon: Weapon, command: u64) -> bool {
+        if command > self.command_tick {
+            return true;
+        }
+        if command == self.command_tick
+            && !self
+                .world
+                .events
+                .contains(&GameEvent::Fired { player, weapon })
+        {
+            return false;
+        }
+        actor(self.world, player)
+            .is_some_and(|p| p.is_alive && p.weapon == weapon && p.firing_since_ms.is_some())
+    }
 }
 
 #[derive(Default)]
@@ -258,7 +274,7 @@ pub struct MatchAudio {
     phase: ArenaPhase,
     countdown: Option<u8>,
     effects: Vec<Voice>,
-    triggers: BTreeMap<u8, u64>,
+    triggers: BTreeMap<u8, (Weapon, u64)>,
     previewed: Vec<FirePreview>,
     speech: BTreeMap<u8, Speech>,
 }
@@ -390,28 +406,19 @@ impl MatchAudio {
     }
 
     fn confirm_previews(&mut self, frame: AudioFrame<'_>) {
-        self.triggers.retain(|_, tick| *tick > frame.command_tick);
+        self.triggers
+            .retain(|&player, (weapon, command)| frame.firing(player, *weapon, *command));
         self.previewed.retain_mut(|preview| {
             let (due, now) = match preview.time {
                 FireTime::Command(tick) => (tick, frame.command_tick),
                 FireTime::Animation(tick) => (tick, frame.world.tick),
                 FireTime::Trigger(command) => {
-                    if command > frame.command_tick {
-                        return true;
-                    }
                     let GameEvent::WeaponMarker { player, weapon, .. } = preview.event else {
                         return false;
                     };
-                    if command == frame.command_tick {
-                        return frame
-                            .world
-                            .events
-                            .contains(&GameEvent::Fired { player, weapon });
-                    }
-                    if !frame.world.events.contains(&preview.event) {
-                        return actor(frame.world, player).is_some_and(|p| {
-                            p.is_alive && p.weapon == weapon && p.firing_since_ms.is_some()
-                        });
+                    if command >= frame.command_tick || !frame.world.events.contains(&preview.event)
+                    {
+                        return frame.firing(player, weapon, command);
                     }
                     self.effects.extend(preview.voice.take());
                     return false;
@@ -438,13 +445,11 @@ impl MatchAudio {
             return;
         }
         for &event in &world.events {
-            if let GameEvent::Fired {
-                player,
-                weapon: Weapon::MachineGun | Weapon::RocketLauncher,
-            } = event
-            {
-                if locals.contains(&player) {
-                    self.triggers.insert(player, command_tick);
+            if let GameEvent::Fired { player, weapon } = event {
+                if matches!(weapon, Weapon::MachineGun | Weapon::RocketLauncher)
+                    && locals.contains(&player)
+                {
+                    self.triggers.insert(player, (weapon, command_tick));
                 }
             }
             if let Some((player, cue)) = firing_cue(world, event) {
@@ -452,9 +457,12 @@ impl MatchAudio {
                     continue;
                 }
                 let mut time = FireTime::at(event, command_tick, world.tick);
-                if let (FireTime::Animation(_), Some(&command)) = (time, self.triggers.get(&player))
+                if let (GameEvent::WeaponMarker { weapon, .. }, Some(&(fired, command))) =
+                    (event, self.triggers.get(&player))
                 {
-                    time = FireTime::Trigger(command);
+                    if fired == weapon {
+                        time = FireTime::Trigger(command);
+                    }
                 }
                 if !self.was_previewed(time, event, command_tick) {
                     self.previewed.push(FirePreview {

@@ -887,6 +887,108 @@ fn confirmed_pause_or_end_cancels_the_rejected_shot_before_the_world_clock_moves
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn confirmed_death_stops_only_the_interrupted_split_launch_before_its_marker() -> anyhow::Result<()>
+{
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    use bulanci_core::{FrameInputs, Position};
+
+    let config = MatchConfig {
+        capacity: 3,
+        networked: true,
+        ..Default::default()
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            team: id,
+            name: format!("P{id}"),
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut start = host.snapshot();
+    start.simulation.player_mut(2).unwrap().pos = Position::new(100, 171);
+    let shot = |tick, player| InputFrame {
+        tick,
+        player,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    for weapon in [Weapon::RocketLauncher, Weapon::MachineGun] {
+        for id in [0, 1] {
+            start.simulation.give_weapon(id, weapon);
+        }
+        start.hash = start.state_hash()?;
+        for early_confirmation in [true, false] {
+            let mut host = Authority::from_snapshot(start.clone())?;
+            let mut peer = Predictor::new(start.clone())?;
+            let mut scene = MatchAudio::default();
+            scene.synchronize_frame(AudioFrame::confirmed(&start));
+            for id in [0, 1] {
+                peer.predict(shot(2, id))?;
+                host.submit(shot(2, id))?;
+            }
+            host.submit(shot(3, 2))?;
+            let mut voices = Vec::new();
+            let mut confirmed = Vec::new();
+            let mut confirm =
+                |scene: &mut MatchAudio, peer: &mut Predictor| -> anyhow::Result<()> {
+                    peer.receive(host.advance()?)?;
+                    let frame = AudioFrame::confirmed(peer.confirmed_snapshot());
+                    confirmed.extend(scene.schedule_frame(frame, |_, _| None));
+                    Ok(())
+                };
+            while peer.tick() < 12 {
+                peer.advance()?;
+                scene.preview_command(peer.tick(), peer.world(), &[0, 1], |cue| {
+                    let (voice, queue) = silent_voice();
+                    voices.push((cue, voice.0.clone(), queue));
+                    Some(voice)
+                });
+                if early_confirmation && peer.tick() == 2 {
+                    confirm(&mut scene, &mut peer)?;
+                }
+            }
+            assert_eq!(voices.len(), 2);
+            let sound = if weapon == Weapon::RocketLauncher {
+                Effect::RocketFire
+            } else {
+                Effect::MachineGunFire
+            };
+            let interrupted = effect(sound, actor_pan(peer.world(), 0));
+            let surviving = effect(sound, actor_pan(peer.world(), 1));
+            assert!(voices.iter().any(|(cue, _, _)| *cue == interrupted));
+            assert!(voices.iter().any(|(cue, _, _)| *cue == surviving));
+            while peer.confirmed_tick() < 6 {
+                confirm(&mut scene, &mut peer)?;
+            }
+            let world = &peer.confirmed_snapshot().simulation.state;
+            assert!(!actor(world, 0).unwrap().is_alive);
+            assert!(world.bullets.is_empty());
+            let remote = sample(Sample::PistolFire, actor_pan(world, 2));
+            for (cue, sink, queue) in &mut voices {
+                queue.by_ref().take(1000).for_each(drop);
+                assert_eq!(sink.empty(), *cue == interrupted);
+            }
+            while peer.confirmed_tick() < 12 {
+                confirm(&mut scene, &mut peer)?;
+            }
+            assert!(scene.previewed.is_empty());
+            assert_eq!(peer.world().bullets.len(), 1);
+            assert_eq!(peer.world().bullets[0].owner_id, 1);
+            assert_eq!(confirmed, [remote]);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn late_pause_reconciles_split_shots_and_burst_markers_by_trigger() -> anyhow::Result<()> {
     use bulanci_core::lockstep::{
         Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
