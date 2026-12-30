@@ -211,6 +211,7 @@ pub struct Renderer {
     background_binding: gpu::BindGroup,
     plan: DrawPlan,
     display: Option<Display>,
+    headless_submission: Option<gpu::SubmissionIndex>,
 }
 
 fn image_descriptor(
@@ -431,6 +432,7 @@ impl Renderer {
             background_binding,
             plan: DrawPlan::default(),
             display,
+            headless_submission: None,
         })
     }
 
@@ -491,10 +493,20 @@ impl Renderer {
             pass.set_bind_group(0, &display.binding, &[]);
             pass.draw(0..4, 0..1);
         }
-        self.queue.submit([commands.finish()]);
+        let submission = self.queue.submit([commands.finish()]);
         if let Some(frame) = frame {
             self.queue.present(frame);
+        } else if let Some(previous) = self.headless_submission.replace(submission) {
+            self.wait_for_submission(previous)?;
         }
+        Ok(())
+    }
+
+    fn wait_for_submission(&self, submission: gpu::SubmissionIndex) -> Result<()> {
+        self.device.poll(gpu::PollType::Wait {
+            submission_index: Some(submission),
+            timeout: Some(std::time::Duration::from_secs(20)),
+        })?;
         Ok(())
     }
 
@@ -524,10 +536,7 @@ impl Renderer {
         readback.slice(..).map_async(gpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        self.device.poll(gpu::PollType::Wait {
-            submission_index: Some(submission),
-            timeout: Some(std::time::Duration::from_secs(20)),
-        })?;
+        self.wait_for_submission(submission)?;
         rx.recv()??;
         let pixels = readback.slice(..).get_mapped_range()?;
         let mut image = image::RgbaImage::new(WIDTH, HEIGHT);
