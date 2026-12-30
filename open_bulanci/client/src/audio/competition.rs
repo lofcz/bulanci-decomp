@@ -800,4 +800,135 @@ mod tests {
         frame.tick += 1;
         assert_eq!(play(&frame), 0);
     }
+
+    #[test]
+    #[ignore = "requires the supplied executable in orig"]
+    fn local_and_network_steps_mix_once_even_after_a_duplicate_snapshot() {
+        use bulanci_core::arena::{
+            net::{perspective, Client, Peer, Replicator},
+            Arena, Command, Settings,
+        };
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+        let assets = RetailAssets::load(&path).unwrap();
+        let mut settings = Settings::new(Mode::Lives);
+        settings.seats = 2;
+        settings.map = 0;
+        let mut game = Arena::new(settings).unwrap();
+        game.frame.players[0].spawn(Point::new(80, 260, 0), 0);
+        game.frame.players[1].spawn(Point::new(80, 330, 0), 0);
+        let ear = aim_at(&game.frame.players[0]);
+        for _ in 0..HZ {
+            game.step(&[
+                Command::default(),
+                Command {
+                    my: 1,
+                    ..Default::default()
+                },
+            ]);
+            if !game.frame.events.is_empty() {
+                break;
+            }
+        }
+        assert!(matches!(
+            game.frame.events.as_slice(),
+            [Event::Step { player: 1, .. }]
+        ));
+        let mut pcm = Vec::new();
+        for hidden in [false, true] {
+            if hidden {
+                game.frame.players[0].flash_until = game.frame.tick + HZ;
+            }
+            let (local, sounds) = perspective(&game.frame, 0);
+            assert_eq!(local.players[1].visible, !hidden);
+            if hidden {
+                assert!(local.events.is_empty());
+                assert_eq!(sounds.len(), 1);
+                assert_eq!(sounds[0].kind, SoundKind::Step);
+            } else {
+                assert_eq!(local.events, game.frame.events);
+                assert!(sounds.is_empty());
+            }
+            let mut publisher = Replicator::default();
+            publisher.begin_tick(&game.frame);
+            let packets = publisher.try_packets(&mut Peer::new(Some(0))).unwrap();
+            let mut client = Client::new(Some(0));
+            for packet in &packets {
+                client.receive(packet).unwrap();
+            }
+            let mix = |frame: &Frame, sound: &[Sound]| {
+                let audio = AudioManager::idle_arena();
+                audio.arena_frame(&assets, frame, sound, ear, FRAC_PI_2);
+                let played = audio.arena_mix();
+                assert_eq!(played.0, 1);
+                assert!(played.1.iter().any(|&b| b != 0));
+                assert!(audio.competition.borrow().voices[0].1.pan > FULL_PAN * 9 / 10);
+                audio.arena_frame(&assets, frame, sound, ear, FRAC_PI_2);
+                assert_eq!(audio.arena_mix(), played);
+                played.1
+            };
+            let rendered = mix(&local, &sounds);
+            assert_eq!(mix(client.latest().unwrap(), client.sounds()), rendered);
+            for packet in &packets {
+                assert!(!client.receive(packet).unwrap());
+            }
+            pcm.push(rendered);
+        }
+        assert_ne!(pcm[0], pcm[1]);
+    }
+
+    #[test]
+    #[ignore = "requires the supplied executable in orig"]
+    fn material_side_and_pace_shape_the_rendered_footfall() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+        let assets = RetailAssets::load(&path).unwrap();
+        let mut frame = Frame {
+            tick: 1,
+            phase: Phase::Live,
+            ..Frame::default()
+        };
+        let mut player = Actor {
+            connected: true,
+            ..Actor::default()
+        };
+        player.spawn(Point::new(80, 260, 0), 0);
+        let ear = aim_at(&player);
+        frame.players.push(player);
+        let mut heard = Vec::new();
+        for surface in [
+            Surface::Stone,
+            Surface::Metal,
+            Surface::Wood,
+            Surface::Fabric,
+            Surface::Soil,
+        ] {
+            let mut previous = 0;
+            for (right, light) in [(false, false), (true, false), (true, true)] {
+                let step = Step {
+                    surface,
+                    right,
+                    light,
+                };
+                frame.events = vec![Event::Step { player: 0, step }];
+                let audio = AudioManager::idle_arena();
+                audio.arena_frame(&assets, &frame, &[], ear, 0.);
+                let (n, bytes) = audio.arena_mix();
+                assert_eq!(n, 1);
+                let cue = audio.competition.borrow().voices[0].1;
+                assert_eq!(cue.pan, 0);
+                let energy = bytes
+                    .chunks_exact(2)
+                    .map(|p| i64::from(i16::from_le_bytes([p[0], p[1]])).pow(2))
+                    .sum::<i64>();
+                assert!(energy > 0);
+                if light {
+                    assert!(energy < previous / 2);
+                }
+                previous = energy;
+                assert_eq!(bytes[bytes.len() - 2..], [0, 0]);
+                let waveform = (cue.pitch, bytes);
+                assert!(!heard.contains(&waveform));
+                heard.push(waveform);
+            }
+        }
+    }
 }
