@@ -2,6 +2,7 @@ use super::combat::{aim_at, visible, HEIGHT, RADIUS, SUBPIXEL};
 use super::rules::SITE_RADIUS;
 use super::{Actor, Command, Frame, Mode, Phase, Point, Weapon, HZ};
 use std::collections::VecDeque;
+mod competitive;
 mod perception;
 mod shooting;
 mod tactics;
@@ -63,6 +64,7 @@ struct Mind {
     next_route: u32,
     checkpoint: Point,
     stuck: u8,
+    sweep: competitive::Sweep,
 }
 
 #[derive(Default)]
@@ -120,91 +122,59 @@ fn roam(frame: &Frame, actor: &Actor) -> Point {
     places[offset % places.len()]
 }
 
-fn team_goal(frame: &Frame, actor: &Actor) -> Point {
+fn flag_goal(frame: &Frame, actor: &Actor) -> Point {
     let map = frame.map();
     let role = usize::from(actor.id) / 2;
     let home = actor.team as usize;
     let enemy = home ^ 1;
     let guard = role % 4 == 1;
-    match frame.mode {
-        Mode::Ctf => {
-            let flags = frame.objectives.flags;
-            let carrying = flags[enemy].carrier == Some(actor.id);
-            let own = flags[home];
-            if !own.home() {
-                let recover = own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
-                let intercept = if carrying {
-                    !frame
-                        .players
-                        .iter()
-                        .any(|p| p.id != actor.id && p.team == actor.team && p.alive())
-                } else {
-                    guard || flags[enemy].carrier.is_some()
-                };
-                if recover || intercept {
-                    return own.pos;
-                }
-            }
-            if !carrying && !flags[enemy].home() {
-                return flags[enemy].pos;
-            }
-            let start = map.flags[if carrying { enemy } else { home }];
-            let base = map.flags[if carrying { home } else { enemy }];
-            let span = base - start;
-            let forward = |point: Point| {
-                let v = point - start;
-                i64::from(v.x) * i64::from(span.x) + i64::from(v.y) * i64::from(span.y)
-            };
-            let attack = frame.seed >> (actor.team * 2);
-            let lane = (role + usize::from(actor.deaths) + (attack % 3) as usize) % 3;
-            let depth = forward(base);
-            let progress = forward(actor.pos) * 3;
-            if lane == 0 || progress >= depth * 2 {
-                return base;
-            }
-            let flank = if lane == 1 { -1 } else { 1 };
-            let leg = if progress < depth { 1 } else { 2 };
-            let lane_goal = Point::new(
-                start.x + span.x * (leg * 2 + 1) / 6 - flank * span.y / 3,
-                start.y + span.y * (leg * 2 + 1) / 6 + flank * span.x / 3,
-                0,
-            );
-            map.drops
+    let flags = frame.objectives.flags;
+    let carrying = flags[enemy].carrier == Some(actor.id);
+    let own = flags[home];
+    if !own.home() {
+        let recover = own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
+        let intercept = if carrying {
+            !frame
+                .players
                 .iter()
-                .copied()
-                .filter(|&p| forward(p) * 3 > depth * i64::from(leg))
-                .min_by_key(|&p| flat_sq(p, lane_goal))
-                .unwrap_or(base)
+                .any(|p| p.id != actor.id && p.team == actor.team && p.alive())
+        } else {
+            guard || flags[enemy].carrier.is_some()
+        };
+        if recover || intercept {
+            return own.pos;
         }
-        Mode::Competitive => {
-            let bomb = frame.objectives.bomb;
-            if bomb.planted() {
-                if actor.team == bomb.attackers && within(actor.pos, bomb.pos, 120) {
-                    return actor.pos;
-                }
-                return bomb.pos;
-            }
-            if actor.team == bomb.attackers {
-                if bomb.carrier.is_none() {
-                    return bomb.pos;
-                }
-                let chosen = (usize::from(frame.round) + (frame.seed as usize & 1)) % 2;
-                if bomb.carrier == Some(actor.id) || !guard {
-                    map.sites[chosen]
-                } else {
-                    map.sites[chosen ^ 1]
-                }
-            } else {
-                let site = map.sites[role % 2];
-                if within(actor.pos, site, 90) {
-                    actor.pos
-                } else {
-                    site
-                }
-            }
-        }
-        _ => roam(frame, actor),
     }
+    if !carrying && !flags[enemy].home() {
+        return flags[enemy].pos;
+    }
+    let start = map.flags[if carrying { enemy } else { home }];
+    let base = map.flags[if carrying { home } else { enemy }];
+    let span = base - start;
+    let forward = |point: Point| {
+        let v = point - start;
+        i64::from(v.x) * i64::from(span.x) + i64::from(v.y) * i64::from(span.y)
+    };
+    let attack = frame.seed >> (actor.team * 2);
+    let lane = (role + usize::from(actor.deaths) + (attack % 3) as usize) % 3;
+    let depth = forward(base);
+    let progress = forward(actor.pos) * 3;
+    if lane == 0 || progress >= depth * 2 {
+        return base;
+    }
+    let flank = if lane == 1 { -1 } else { 1 };
+    let leg = if progress < depth { 1 } else { 2 };
+    let lane_goal = Point::new(
+        start.x + span.x * (leg * 2 + 1) / 6 - flank * span.y / 3,
+        start.y + span.y * (leg * 2 + 1) / 6 + flank * span.x / 3,
+        0,
+    );
+    map.drops
+        .iter()
+        .copied()
+        .filter(|&p| forward(p) * 3 > depth * i64::from(leg))
+        .min_by_key(|&p| flat_sq(p, lane_goal))
+        .unwrap_or(base)
 }
 
 fn should_use(frame: &Frame, actor: &Actor) -> bool {
@@ -212,15 +182,14 @@ fn should_use(frame: &Frame, actor: &Actor) -> bool {
         return false;
     }
     let bomb = frame.objectives.bomb;
+    let near = |p, r| at(actor.pos, p, r) && frame.map().clear(aim_at(actor), p + EYES);
     if bomb.planted() {
-        actor.team != bomb.attackers && at(actor.pos, bomb.pos, 38)
+        actor.team != bomb.attackers
+            && bomb.user.is_none_or(|id| id == actor.id)
+            && near(bomb.pos, 38)
     } else {
         bomb.carrier == Some(actor.id)
-            && frame
-                .map()
-                .sites
-                .iter()
-                .any(|&p| at(actor.pos, p, SITE_RADIUS - 8))
+            && frame.map().sites.iter().any(|&p| near(p, SITE_RADIUS - 8))
     }
 }
 
@@ -310,7 +279,8 @@ impl Mind {
             .last_known
             .filter(|(pos, tick)| frame.tick - *tick < 3 * HZ && !at(actor.pos, *pos, RADIUS));
         let goal = match frame.mode {
-            Mode::Competitive | Mode::Ctf => team_goal(frame, actor),
+            Mode::Competitive => self.competitive_goal(frame, actor, style),
+            Mode::Ctf => flag_goal(frame, actor),
             Mode::BattleRoyale => self.royale_goal(frame, actor, style),
             Mode::Tdm | Mode::Lives => pursue.map_or_else(|| roam(frame, actor), |pair| pair.0),
         };

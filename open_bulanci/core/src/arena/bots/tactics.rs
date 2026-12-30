@@ -1,6 +1,6 @@
 use super::*;
 
-const DIRECTIONS: [(i32, i32); 8] = [
+pub(super) const DIRECTIONS: [(i32, i32); 8] = [
     (10, 0),
     (7, 7),
     (0, 10),

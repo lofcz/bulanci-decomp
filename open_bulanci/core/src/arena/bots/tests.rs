@@ -302,3 +302,90 @@ fn tight_turns_use_the_clearance_remaining_on_the_short_axis() {
     }
     panic!("caught at {:?} before {:?}", actor.pos, exit);
 }
+
+#[test]
+fn teams_keep_searching_when_a_human_holds_the_charge_at_spawn() {
+    for map in [0, 2] {
+        let mut game = Arena::new(Settings {
+            map,
+            seed: 1,
+            ..Settings::new(Mode::Competitive)
+        })
+        .unwrap();
+        let mut squad = Squad::default();
+        let mut commands = vec![Command::default(); game.frame.players.len()];
+        assert_eq!(game.frame.objectives.bomb.carrier, Some(0));
+        game.frame.players[0].bot = false;
+        let home = game.frame.players[0].pos;
+        let mut checked = game.frame.players.clone();
+        let mut recent = 0;
+        for _ in 0..HZ * 90 {
+            advance(&mut game, &mut squad, &mut commands);
+            let f = &game.frame;
+            if f.phase == Phase::Warmup {
+                continue;
+            }
+            if f.phase != Phase::Live || !f.players[0].alive() {
+                break;
+            }
+            assert_eq!(f.players[0].pos, home);
+            assert_eq!(f.objectives.bomb.carrier, Some(0));
+            if f.players
+                .iter()
+                .zip(&checked)
+                .any(|(a, b)| a.bot && a.alive() && !within(a.pos, b.pos, 100))
+            {
+                checked.clone_from(&f.players);
+                recent = f.tick;
+            }
+            assert!(
+                f.tick - recent < HZ * 12,
+                "teams stalled on map {map} after {recent}"
+            );
+        }
+    }
+}
+
+#[test]
+fn defenders_search_public_positions_without_tracking_a_hidden_charge() {
+    let arena = Arena::new(Settings::new(Mode::Competitive)).unwrap();
+    let mut frame = arena.frame;
+    frame.phase = Phase::Live;
+    frame.players[0].visible = false;
+    let mut other = frame.clone();
+    other.players[0].pos = other.map().sites[0];
+    other.objectives.bomb.pos = other.players[0].pos;
+    other.objectives.bomb.user = Some(0);
+    other.objectives.bomb.progress = 21;
+    let mut a = Mind::default();
+    let mut b = Mind::default();
+    for tick in 1..HZ * 30 {
+        frame.tick = tick;
+        other.tick = tick;
+        assert_eq!(
+            a.decide(&frame, &frame.players[1]),
+            b.decide(&other, &other.players[1])
+        );
+    }
+}
+
+#[test]
+fn a_second_defender_covers_the_defuser_and_takes_over_when_interrupted() {
+    let arena = Arena::new(Settings::new(Mode::Competitive)).unwrap();
+    let mut frame = arena.frame;
+    frame.phase = Phase::Live;
+    frame.tick = 500;
+    let site = frame.map().sites[0];
+    frame.players[1].pos = site;
+    frame.players[3].pos = site + Point::new(RADIUS * 2, 0, 0);
+    frame.objectives.bomb.site = Some(0);
+    frame.objectives.bomb.pos = site;
+    frame.objectives.bomb.carrier = None;
+    frame.objectives.bomb.user = Some(1);
+    let mut backup = Mind::default();
+    assert!(should_use(&frame, &frame.players[1]));
+    let guard = backup.decide(&frame, &frame.players[3]);
+    assert!(!guard.interact && (guard.mx != 0 || guard.my != 0));
+    frame.objectives.bomb.user = None;
+    assert!(backup.decide(&frame, &frame.players[3]).interact);
+}
