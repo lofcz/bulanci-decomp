@@ -3,11 +3,13 @@ use super::Point;
 use serde::Deserialize;
 use std::sync::OnceLock;
 
+mod acoustics;
 mod collision;
 mod navigation;
 #[cfg(test)]
 mod tests;
 
+pub use acoustics::Acoustics;
 use navigation::{Area, Portal};
 
 const SOURCES: &[&[u8]] = &[
