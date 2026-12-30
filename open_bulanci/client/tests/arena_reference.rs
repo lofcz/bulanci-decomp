@@ -109,9 +109,7 @@ fn events(dir: &Path) -> Result<Vec<Event>> {
     Ok(serde_json::from_slice(&raw)?)
 }
 
-#[test]
-#[ignore = "requires original game, offscreen GPU and local menu captures"]
-fn main_menu_and_cursor_trail_into_player_setup() -> Result<()> {
+fn compare_menu(sequence: &str, region: impl Fn(u32) -> Option<[u32; 4]>) -> Result<usize> {
     use bulanci_client::app::ClientApp;
     use bulanci_client::input::Input;
     use bulanci_client::options::Options;
@@ -129,7 +127,9 @@ fn main_menu_and_cursor_trail_into_player_setup() -> Result<()> {
     let mut capture = Reference::new()?;
     let dir = capture
         .root
-        .join("verify/versions9/player_colors-cs-1.80/reference");
+        .join("verify/versions9")
+        .join(sequence)
+        .join("reference");
     let controls: MenuCapture = serde_json::from_slice(&fs::read(dir.join("options.json"))?)?;
     let mut app = ClientApp::new(&Options::parse([
         "--mute".into(),
@@ -151,17 +151,42 @@ fn main_menu_and_cursor_trail_into_player_setup() -> Result<()> {
         }
         app.update(&input, Duration::from_millis(now.into()))?;
         input.reset();
-        let bounds = match event.frame {
-            1..=162 => SCREEN,
-            163..=173 => [258, 185, 290, 217],
-            _ => continue,
+        let Some(bounds) = region(event.frame) else {
+            continue;
         };
         app.draw(&mut capture.canvas);
         let path = dir.join(format!("menu-{:02}.raw", event.frame));
         capture.check_file(&path, &[bounds])?;
         samples += 1;
     }
+    Ok(samples)
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and local menu captures"]
+fn main_menu_and_cursor_trail_into_player_setup() -> Result<()> {
+    let samples = compare_menu("player_colors-cs-1.80", |frame| match frame {
+        1..=162 => Some(SCREEN),
+        163..=173 => Some([258, 185, 290, 217]),
+        _ => None,
+    })?;
     assert_eq!(samples, 173);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and Czech poem captures"]
+fn menu_poem_scroll_and_fades() -> Result<()> {
+    let samples = compare_menu("poems-cs-1.80", |_| Some(SCREEN))?;
+    assert_eq!(samples, 190);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires original game, offscreen GPU and Czech history captures"]
+fn menu_history_pages_and_posters() -> Result<()> {
+    let samples = compare_menu("history_pages-cs-1.80", |_| Some([231, 36, 761, 505]))?;
+    assert_eq!(samples, 210);
     Ok(())
 }
 
