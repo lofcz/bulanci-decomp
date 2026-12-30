@@ -261,7 +261,8 @@ impl EngineSimulation {
                 hits.dispatch(self)?;
             }
         }
-        Ok(())
+        self.resolve_bonus_keys(self.clock_ms);
+        hits.dispatch(self).map(drop)
     }
 
     pub(crate) fn tick_with_level<E>(

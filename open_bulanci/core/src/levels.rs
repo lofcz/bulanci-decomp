@@ -671,8 +671,17 @@ impl LevelRuntime {
         state.now_ms = simulation.elapsed_ms();
         let simulated = simulation.state.events.len();
         for index in 0..simulated {
-            if let Some(slot) = simulation.state.events[index].zone_actor() {
-                self.retest_actor(state, simulation, slot)?;
+            let event = simulation.state.events[index];
+            if let Some(slot) = event.zone_actor() {
+                let mut actor = ZoneActor::at_slot(simulation, slot);
+                if let Some(actor) = &mut actor {
+                    match event {
+                        GameEvent::Bonus { .. } => actor.invisible = true,
+                        GameEvent::BonusEnded { .. } => actor.invisible = false,
+                        _ => {}
+                    }
+                }
+                self.trace_actor(state, simulation, slot, actor)?;
             }
         }
         self.advance_scene_timers(state, simulation)?;
@@ -758,7 +767,17 @@ impl LevelRuntime {
             return Ok(());
         }
         let actor = ZoneActor::at_slot(simulation, slot);
-        if !state.update_zone_actor(slot, actor) {
+        self.trace_actor(state, simulation, slot, actor)
+    }
+
+    fn trace_actor(
+        &self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+        slot: u8,
+        actor: Option<ZoneActor>,
+    ) -> Result<()> {
+        if state.zones.is_empty() || !state.update_zone_actor(slot, actor) {
             return Ok(());
         }
         for i in (0..state.zones.len()).rev() {

@@ -294,7 +294,7 @@ impl EngineSimulation {
         }
     }
 
-    fn resolve_bonus_keys(&mut self, now: u64) {
+    pub(super) fn resolve_bonus_keys(&mut self, now: u64) {
         for i in 0..self.bonus_keys.len() {
             if let Some((id, kind)) = self.bonus_keys[i].take_bonus(now) {
                 self.give_bonus(id, kind);
@@ -346,7 +346,6 @@ impl EngineSimulation {
 
     pub(super) fn update_items(&mut self) {
         let now = self.elapsed_ms();
-        self.resolve_bonus_keys(now);
         self.expire_bonuses(0);
         let round = &mut self.state.round;
         self.state.bonuses.retain(|bonus| {
@@ -409,6 +408,55 @@ impl EngineSimulation {
                     kind: item.kind,
                 });
             }
+        }
+    }
+}
+
+#[test]
+fn bonus_key_deadlines_follow_weapon_input_and_expire_the_old_effect_first() {
+    use crate::FrameInputs;
+
+    let kind = BonusKind::UnlimitedAmmo;
+    for (elapsed, expired) in [(19_599, false), (19_600, true)] {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(1, 1, 600, 400);
+        sim.start_round(RoundRules::default(), 7240);
+        sim.give_bonus(0, kind);
+        sim.tick_with_elapsed(&[], elapsed);
+        for key in [0, 2, 1, 3] {
+            assert!(sim.press_bonus_key(0, key));
+        }
+        let input = Some(FrameInputs {
+            shoot: true,
+            ..Default::default()
+        });
+        sim.tick_with_elapsed(&[input], 400);
+        let player = sim.player(0).unwrap();
+        assert!(player.unlimited_ammo);
+        assert_eq!(
+            player.ammo[0],
+            Weapon::Pistol.capacity() - u8::from(expired)
+        );
+        assert_eq!(
+            player.bonus_until_ms[kind as usize],
+            sim.elapsed_ms() + Bonus::EFFECT_MS
+        );
+        let shot = GameEvent::Fired {
+            player: 0,
+            weapon: Weapon::Pistol,
+        };
+        if expired {
+            assert_eq!(
+                sim.state.events,
+                [
+                    GameEvent::BonusEnded { player: 0, kind },
+                    shot,
+                    GameEvent::Bonus { player: 0, kind }
+                ]
+            );
+        } else {
+            assert_eq!(sim.state.events, [shot]);
         }
     }
 }

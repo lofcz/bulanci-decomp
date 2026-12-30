@@ -1442,6 +1442,44 @@ fn landing_traps_can_end_one_teleport_and_start_another_without_skipping_arrival
 }
 
 #[test]
+fn invisibility_expiring_during_a_new_code_retests_the_zone_twice() -> Result<()> {
+    let script = r#"
+        function Watch()
+            engine.define_simple_trace_area(7, 0, 0, 200, 200)
+        end
+        function EnterZone(id, slot)
+            engine.play_slot_sound(id, slot)
+        end
+        function LeaveZone(id, slot)
+            engine.play_slot_sound(-id, slot)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(1, 1, 600, 400);
+    sim.start_round(crate::RoundRules::default(), 7240);
+    sim.give_bonus(0, crate::BonusKind::Invisibility);
+    runtime.call(&mut state, &mut sim, "Watch", &[])?;
+    runtime.step(&mut state, &mut sim, &[], 19_600)?;
+    for key in [0, 3, 3, 1] {
+        assert!(sim.press_bonus_key(0, key));
+    }
+    let mut split = (state.clone(), sim.clone());
+    runtime.step(&mut state, &mut sim, &[], 400)?;
+    let expired = split.1.tick_with_elapsed(&[], 400);
+    runtime.tick(&mut split.0, &mut split.1, &expired)?;
+    assert_eq!(split.0, state);
+    assert_eq!(split.1, sim);
+    assert!(sim.player(0).unwrap().invisible);
+    assert_eq!(
+        state.effects,
+        [7, -7].map(|index| LevelEffect::Sound { index, slot: 0 })
+    );
+    Ok(())
+}
+
+#[test]
 fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()> {
     fn advance(
         runtime: &mut LevelRuntime,

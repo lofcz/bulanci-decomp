@@ -16,6 +16,9 @@ impl EngineSimulation {
     }
 
     pub(super) fn replace_weapon(&mut self, i: usize, weapon: Weapon) -> bool {
+        if self.state.players[i].firing_since_ms.is_some() {
+            self.finish_weapon(i);
+        }
         let p = &mut self.state.players[i];
         let before = p.bounds();
         self.timers.replace_weapon(p.id);
@@ -248,6 +251,50 @@ impl EngineSimulation {
 mod tests {
     use super::*;
     use crate::RIGHT;
+
+    #[test]
+    fn replacing_an_empty_burst_posts_weapon_selection_unless_the_pickup_refills_it() {
+        for (pickup, rounds, selected) in [
+            (Weapon::Mine, 1, Weapon::RocketLauncher),
+            (Weapon::Mine, 2, Weapon::Mine),
+            (Weapon::MachineGun, 1, Weapon::MachineGun),
+        ] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(0, 0, 100, 100);
+            sim.give_weapon(0, Weapon::RocketLauncher);
+            sim.give_weapon(0, Weapon::MachineGun);
+            sim.player_mut(0).unwrap().ammo[Weapon::MachineGun as usize] = rounds;
+            sim.fire_bullet(0);
+            assert!(sim.place_pickup(pickup, Position::new(100, 100)));
+            sim.collect_items(0);
+            assert_eq!(sim.player(0).unwrap().weapon, pickup);
+            assert!(sim.player(0).unwrap().firing_since_ms.is_none());
+            sim.tick_with_elapsed(&[], 71);
+            assert_eq!(sim.player(0).unwrap().weapon, selected);
+            assert!(sim.state.bullets.is_empty());
+        }
+    }
+
+    #[test]
+    fn only_a_running_weapon_triggers_the_bots_end_action_when_replaced() {
+        for firing in [true, false] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(125, 0, 100, 100);
+            if firing {
+                sim.fire_bullet(125);
+            }
+            sim.set_seed(1);
+            assert!(sim.place_pickup(Weapon::Mine, Position::new(100, 100)));
+            sim.collect_items(0);
+            assert_eq!(sim.player(125).unwrap().weapon, Weapon::Mine);
+            assert_eq!(sim.state.teleports.len(), usize::from(firing));
+            if firing {
+                assert_eq!(sim.state.teleports[0].player_id, 125);
+            } else {
+                assert_eq!(sim.state.rng_state, 1);
+            }
+        }
+    }
 
     #[test]
     fn a_point_blank_burst_releases_the_shared_shotgun_before_rolling_drift() {
