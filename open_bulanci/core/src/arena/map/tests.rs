@@ -190,3 +190,27 @@ fn approaching_a_wall_from_either_side_leaves_the_same_clearance() {
     assert_eq!(west.x, 480 - RADIUS);
     assert_eq!(east.x, 512 + RADIUS);
 }
+
+#[test]
+fn cross_map_runs_do_not_detour_along_the_outer_walls() {
+    for id in 0..MAP_COUNT {
+        let map = Map::get(id);
+        for side in 0..2 {
+            let goal = map.flags[1 - side];
+            for &start in map.spawns[side].iter().chain([&map.flags[side]]) {
+                let mut length = 0;
+                let mut previous = start;
+                let path = map.route(start, goal);
+                for &waypoint in &path {
+                    length += previous.distance_squared(waypoint).isqrt();
+                    previous = waypoint;
+                }
+                assert!(
+                    length * 2 < start.distance_squared(goal).isqrt() * 3,
+                    "{} detour from {start:?} to {goal:?} via {path:?}",
+                    map.name
+                );
+            }
+        }
+    }
+}

@@ -15,6 +15,7 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../../../assets/arenas/grove.arena"),
     include_bytes!("../../../assets/arenas/fair.arena"),
 ];
+const ARCHIVE: &[u8] = b"OBAR\x01\0";
 
 pub const MAP_COUNT: u8 = SOURCES.len() as u8;
 const SECTOR: i32 = 128;
@@ -141,8 +142,21 @@ impl Map {
     pub fn get(id: u8) -> &'static Self {
         static MAPS: [OnceLock<Map>; SOURCES.len()] = [const { OnceLock::new() }; SOURCES.len()];
         MAPS[id as usize].get_or_init(|| {
+            let bytes = SOURCES[id as usize]
+                .strip_prefix(ARCHIVE)
+                .expect("invalid arena version");
+            let mut sections = bytes.splitn(2, |&byte| byte == 0);
             let mut map: Map =
-                serde_json::from_slice(SOURCES[id as usize]).expect("invalid compiled arena");
+                serde_json::from_slice(sections.next().unwrap()).expect("invalid arena geometry");
+            let (mut steps, remainder) = sections
+                .next()
+                .expect("missing arena routes")
+                .as_chunks::<4>();
+            assert!(remainder.is_empty());
+            for area in &mut map.areas {
+                (area.exits, steps) = steps.split_at(area.run_count as usize);
+            }
+            assert!(steps.is_empty());
             assert_eq!(map.id, id);
             map.prepare();
             map
@@ -169,10 +183,6 @@ impl Map {
                     self.sectors[(x + y * width) as usize].areas.push(i as u16);
                 }
             }
-        }
-        for (i, portal) in self.portals.iter().enumerate() {
-            self.areas[portal.a as usize].portals.push(i as u16);
-            self.areas[portal.b as usize].portals.push(i as u16);
         }
     }
 

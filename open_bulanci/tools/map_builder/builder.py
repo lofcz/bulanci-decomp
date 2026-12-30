@@ -1,6 +1,9 @@
 import json
+import struct
 from collections import defaultdict, deque
+from heapq import heappop, heappush
 from itertools import groupby
+from math import isqrt
 from pathlib import Path
 from random import Random
 
@@ -10,6 +13,7 @@ HALF = UNIT // 2
 MAX_LIGHTS = 64
 TEAM_SIZE = 10
 DROP_COUNT = 100
+NAV_CHUNK = 8
 OUTPUT = Path(__file__).resolve().parents[2] / "assets" / "arenas"
 
 
@@ -211,6 +215,7 @@ class Arena:
     def bake(self):
         floors, adjacent = self.reachable()
         zones, portals = navigation(floors, adjacent)
+        routes = first_hops(zones, portals)
         occupied = self.sites + self.flags + self.spawns[0] + self.spawns[1]
         count = 128 if self.theme == "Grove" else 24
         self.loot += self.positions(floors, count - len(self.loot), occupied + self.loot, 111)
@@ -223,7 +228,8 @@ class Arena:
         )
         print(f"{self.name}: {len(floors)} walkable cells, {len(zones)} areas, "
               f"{len(portals)} portals, {len(self.solids)} solids, {len(self.lights)} lights")
-        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        geometry = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+        return b"OBAR\x01\0" + geometry + b"\0" + routes
 
 
 def navigation(floors, adjacent):
@@ -237,9 +243,9 @@ def navigation(floors, adjacent):
             if (x, y) not in remaining:
                 continue
             best = width = height = 0
-            span = len(remaining)
+            span = NAV_CHUNK - x % NAV_CHUNK
             row = y
-            while (x, row) in remaining:
+            while row < y + NAV_CHUNK - y % NAV_CHUNK and (x, row) in remaining:
                 columns = 0
                 while columns < span and (x + columns, row) in remaining:
                     columns += 1
@@ -271,5 +277,54 @@ def navigation(floors, adjacent):
         for _, run in groupby(enumerate(sorted(cells)), key=lambda entry: entry[1] - entry[0]):
             strip = [cell for _, cell in run]
             portals.append((a, b, east, (edge + 1) * UNIT, strip[0] * UNIT + HALF, strip[-1] * UNIT + HALF))
-    assert len(zones) < 65535
-    return zones, portals
+    order = sorted(range(len(zones)), key=lambda index: morton(zones[index]))
+    remap = {old: new for new, old in enumerate(order)}
+    return [zones[i] for i in order], [(remap[a], remap[b], *p) for a, b, *p in portals]
+
+
+def morton(zone):
+    def spread(coordinate):
+        return sum(((coordinate >> bit) & 1) << (bit * 2) for bit in range(coordinate.bit_length()))
+
+    left, top, right, bottom, _ = zone
+    return spread((left + right) // 2) | (spread((top + bottom) // 2) << 1)
+
+
+def first_hops(zones, portals):
+    count = len(zones)
+    if max(count, len(portals)) >= 65535:
+        raise ValueError("Arena exceeds 16-bit navigation indices")
+    centers = [((x1 + x2) // 2, (y1 + y2) // 2) for x1, y1, x2, y2, _ in zones]
+    neighbors = [[] for _ in zones]
+    for portal, (a, b, east, edge, low, high) in enumerate(portals):
+        middle = (low + high) // 2
+        x, y = (edge, middle) if east else (middle, edge)
+        cost = sum(isqrt((x - centers[i][0]) ** 2 + (y - centers[i][1]) ** 2) for i in (a, b))
+        neighbors[a].append((b, cost, portal))
+        neighbors[b].append((a, cost, portal))
+    encoded = bytearray()
+    for start in range(count):
+        cost = [float("inf")] * count
+        cost[start] = 0
+        exits = [None] * count
+        queue = [(0, start)]
+        while queue:
+            length, area = heappop(queue)
+            if length != cost[area]:
+                continue
+            for other, weight, portal in neighbors[area]:
+                candidate = length + weight
+                if candidate < cost[other]:
+                    cost[other] = candidate
+                    exits[other] = portal if area == start else exits[area]
+                    heappush(queue, (candidate, other))
+        exits[start] = exits[start - 1]
+        if None in exits:
+            raise ValueError(f"Unconnected navigation area {start}")
+        runs = 0
+        for last, portal in enumerate(exits):
+            if last + 1 == count or exits[last + 1] != portal:
+                encoded.extend(struct.pack("<HH", last, portal))
+                runs += 1
+        zones[start] = (*zones[start], runs)
+    return encoded

@@ -1,7 +1,5 @@
 use super::{Map, Point, NAV_INSET};
 use serde::Deserialize;
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 
 #[derive(Debug, Deserialize)]
 pub(super) struct Area {
@@ -10,8 +8,9 @@ pub(super) struct Area {
     pub right: i32,
     pub bottom: i32,
     layer: Option<u16>,
+    pub run_count: u16,
     #[serde(skip)]
-    pub portals: Vec<u16>,
+    pub exits: &'static [[u8; 4]],
 }
 
 impl Area {
@@ -22,12 +21,12 @@ impl Area {
         Point::new(x, y, z)
     }
 
-    fn center(&self, map: &Map) -> Point {
-        self.project(
-            map,
-            (self.left + self.right) / 2,
-            (self.top + self.bottom) / 2,
-        )
+    fn exit_to(&self, goal: u16) -> usize {
+        let index = self
+            .exits
+            .partition_point(|entry| u16::from_le_bytes([entry[0], entry[1]]) < goal);
+        let [_, _, lo, hi] = self.exits[index];
+        u16::from_le_bytes([lo, hi]) as usize
     }
 }
 
@@ -71,10 +70,6 @@ impl Portal {
             (point(self.low), point(self.high))
         }
     }
-}
-
-fn distance(a: Point, b: Point) -> u32 {
-    a.distance_squared(b).isqrt() as u32
 }
 
 fn turn(a: Point, b: Point, c: Point) -> i32 {
@@ -135,57 +130,50 @@ impl Map {
         if start == goal {
             return vec![to];
         }
-        let mut frontier = BinaryHeap::new();
-        let mut costs = vec![(u32::MAX, u16::MAX); self.areas.len()];
-        frontier.push(Reverse((0, 0, start)));
-        costs[start as usize].0 = 0;
-        while let Some(Reverse((_, cost, at))) = frontier.pop() {
-            if at == goal {
-                let mut corridor = vec![(to, to)];
-                let mut step = goal;
-                while step != start {
-                    let portal = &self.portals[costs[step as usize].1 as usize];
-                    let forward = portal.b == step;
-                    corridor.push(portal.endpoints(self, step, forward));
-                    step = portal.neighbor(step);
-                    corridor.push(portal.endpoints(self, step, forward));
-                }
-                corridor.reverse();
-                return straighten(from, &corridor, to);
-            }
-            if cost > costs[at as usize].0 {
-                continue;
-            }
-            let region = &self.areas[at as usize];
-            let center = if at == start {
-                from
-            } else {
-                region.center(self)
-            };
-            for &id in &region.portals {
-                let portal = &self.portals[id as usize];
-                let neighbor = portal.neighbor(at);
-                let dest = if neighbor == goal {
-                    to
-                } else {
-                    self.areas[neighbor as usize].center(self)
-                };
-                let next_cost = cost + distance(center, dest);
-                let best = &mut costs[neighbor as usize];
-                if next_cost < best.0 {
-                    *best = (next_cost, id);
-                    frontier.push(Reverse((
-                        next_cost + distance(dest, to),
-                        next_cost,
-                        neighbor,
-                    )));
-                }
-            }
+        let mut corridor = Vec::new();
+        let mut at = start;
+        while at != goal {
+            let portal = &self.portals[self.areas[at as usize].exit_to(goal)];
+            let forward = portal.a == at;
+            corridor.push(portal.endpoints(self, at, forward));
+            at = portal.neighbor(at);
+            corridor.push(portal.endpoints(self, at, forward));
         }
-        Vec::new()
+        corridor.push((to, to));
+        straighten(from, &corridor, to)
     }
 
     pub fn steer(&self, from: Point, to: Point) -> Point {
         self.route(from, to).first().copied().unwrap_or(from)
+    }
+}
+
+#[test]
+fn all_baked_routes_end_at_their_destination() {
+    for id in 0..super::MAP_COUNT {
+        let map = Map::get(id);
+        let mut reached = vec![false; map.areas.len()];
+        let mut path = Vec::new();
+        for goal in 0..map.areas.len() {
+            reached.fill(false);
+            reached[goal] = true;
+            for start in 0..map.areas.len() {
+                let mut at = start;
+                while !reached[at] {
+                    let portal = &map.portals[map.areas[at].exit_to(goal as u16)];
+                    assert!(portal.a as usize == at || portal.b as usize == at);
+                    path.push(at);
+                    assert!(
+                        path.len() < map.areas.len(),
+                        "{} routing cycle {start} → {goal}",
+                        map.name
+                    );
+                    at = portal.neighbor(at as u16) as usize;
+                }
+                for step in path.drain(..) {
+                    reached[step] = true;
+                }
+            }
+        }
     }
 }
