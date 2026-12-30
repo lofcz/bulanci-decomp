@@ -181,7 +181,27 @@ impl ClientApp {
                 self.start_game(setup, false)?
             }
             MenuAction::Join(setup) => self.start_game(setup, true)?,
-            MenuAction::LeaveMatch => self.leave_match()?,
+            MenuAction::LeaveMatch => {
+                let local_players = self
+                    .game
+                    .setup
+                    .as_ref()
+                    .filter(|setup| {
+                        setup.network == Network::Local && !self.direct && self.game.score_shown
+                    })
+                    .filter(|_| {
+                        self.game
+                            .session
+                            .as_ref()
+                            .is_some_and(|session| !session.playback_active())
+                    })
+                    .map(|setup| setup.players.len());
+                self.leave_match()?;
+                if let Some(count) = local_players {
+                    self.menus
+                        .open(&format!("setup/create/{count}/{count}/lan"));
+                }
+            }
             MenuAction::Resume => {
                 if let Some(session) = self.game.session.as_mut() {
                     session.pause(self.game.client.as_mut(), false)?;
@@ -465,6 +485,9 @@ impl ClientApp {
                     setup.level = config.map_key;
                     setup.total = config.capacity;
                     let session = Session::online(snapshot, net.local_slots(), &setup.players)?;
+                    if session.needs_history() {
+                        net.request_replay()?;
+                    }
                     eprintln!(
                         "Game started on {} as player {} via {:?}",
                         config.map_key,
@@ -481,6 +504,17 @@ impl ClientApp {
                 NetworkEvent::Snapshot(snapshot) => {
                     if let Some(s) = self.game.session.as_mut() {
                         s.sync(snapshot)?;
+                        if s.needs_history() {
+                            net.request_replay()?;
+                        }
+                    }
+                }
+                NetworkEvent::Replay(history) => {
+                    if let Some(s) = self.game.session.as_mut() {
+                        s.receive_history(history)?;
+                        if s.needs_history() {
+                            net.request_replay()?;
+                        }
                     }
                 }
                 NetworkEvent::Chat { slot, text } => {

@@ -68,10 +68,9 @@ impl Player {
                 .exit_at_ms
                 .is_some_and(|end| self.app.clock.elapsed_ms >= end)
             || self.app.game.session.as_ref().is_some_and(|session| {
-                self.options
-                    .ticks
-                    .is_some_and(|n| session.confirmed().0 >= n || session.complete())
-                    || (self.options.headless && self.options.network() && session.complete())
+                self.options.ticks.is_some_and(|n| {
+                    !session.needs_history() && (session.confirmed().0 >= n || session.complete())
+                }) || (self.options.headless && self.options.network() && session.complete())
             });
         if !self.options.headless || self.options.ticks.is_none() || done || self.frames == 1 {
             self.app.draw(&mut self.canvas);

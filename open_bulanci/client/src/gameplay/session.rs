@@ -239,6 +239,9 @@ impl Session {
         }
     }
     pub fn complete(&self) -> bool {
+        if self.needs_history() {
+            return false;
+        }
         match &self.timeline {
             Timeline::Local(h) => h.phase() == Phase::Ended,
             Timeline::Connected(p) => p.confirmed_snapshot().phase == Phase::Ended,
@@ -282,12 +285,39 @@ impl Session {
         }
         Ok(())
     }
+    pub fn needs_history(&self) -> bool {
+        matches!(&self.timeline, Timeline::Connected(_))
+            && self
+                .recording
+                .as_ref()
+                .is_some_and(|r| r.initial.tick > self.first_tick)
+    }
+
+    pub fn receive_history(&mut self, history: Replay) -> Result<()> {
+        if !self.needs_history() {
+            return Ok(());
+        }
+        if let Some(replay) = &mut self.recording {
+            if history.last_tick() < replay.initial.tick {
+                return Ok(());
+            }
+            anyhow::ensure!(
+                history.initial.tick == self.first_tick,
+                "missing start of match"
+            );
+            replay.merge_history(history)?;
+        }
+        Ok(())
+    }
     pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
         if let Timeline::Connected(peer) = &mut self.timeline {
             peer.sync(snapshot)?;
             self.awaiting_snapshot = false;
             if let Some(replay) = &mut self.recording {
-                replay.record_confirmed(peer)?;
+                if let Err(reason) = replay.record_confirmed(peer) {
+                    eprintln!("Restoring match history after {reason:#}");
+                    *replay = Replay::new(peer.confirmed_snapshot().clone());
+                }
             }
         }
         Ok(())
@@ -300,7 +330,15 @@ impl Session {
         match &mut self.timeline {
             Timeline::Local(h) => {
                 if (h.phase() == Phase::Paused) != paused {
-                    h.schedule(h.tick() + 1, Command::Pause(paused))?;
+                    let owners = if paused {
+                        self.controls
+                            .slots
+                            .iter()
+                            .fold(0, |mask, id| mask | (1 << id))
+                    } else {
+                        0
+                    };
+                    h.schedule(h.tick() + 1, Command::PauseSlots(owners))?;
                     let frame = h.advance()?;
                     if let Some(replay) = &mut self.recording {
                         replay.record(frame)?;
@@ -381,8 +419,7 @@ impl Session {
                         .context("network peer without connection")?;
                     let tick = endpoint.next_input_tick(peer.tick(), peer.config().input_delay);
                     for frame in self.controls.frames(tick, input) {
-                        endpoint.submit(frame.clone())?;
-                        peer.predict(frame)?;
+                        endpoint.submit_predicted(peer, frame)?;
                     }
                     peer.advance()?;
                 }
@@ -416,6 +453,60 @@ mod tests {
             assert_eq!(steps, 60 * TICK_RATE as usize);
         }
     }
+    fn two_players() -> MatchSetup {
+        use crate::menus::{Network, Settings};
+        let settings = Settings::default();
+        MatchSetup {
+            players: settings.players(2).to_vec(),
+            total: 2,
+            mode: Mode::Time,
+            limit: 90,
+            network: Network::Local,
+            address: String::new(),
+            room: String::new(),
+            level: settings.level,
+        }
+    }
+
+    #[test]
+    fn local_pause_tracks_both_seats_and_replays_resume() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut game = Session::local(&setup, config(&setup, &source, 123, false)?, source)?;
+        game.pause(None, true)?;
+        assert_eq!(game.world().round.paused_slots, 0b11);
+        game.pause(None, false)?;
+        assert_eq!(game.world().round.paused_slots, 0);
+        let recording = game.recording.as_ref().unwrap();
+        assert_eq!(recording.verify()?.hash, game.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn resync_recovers_the_whole_match_even_if_an_old_transfer_arrives_first() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut local = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let mut history = local.recording.take().unwrap();
+        let mut remote = Session::online(history.initial.clone(), &[0], &setup.players[..1])?;
+        let Timeline::Local(host) = &mut local.timeline else {
+            unreachable!()
+        };
+        let early = history.clone();
+        for _ in 0..TICK_RATE * 20 {
+            history.record(host.advance()?)?;
+        }
+        remote.sync(host.snapshot())?;
+        assert!(remote.needs_history());
+        remote.receive_history(early)?;
+        assert!(remote.needs_history());
+        remote.receive_history(history.clone())?;
+        assert!(!remote.needs_history());
+        assert_eq!(remote.recording.as_ref(), Some(&history));
+        assert_eq!(history.verify()?.hash, remote.confirmed().1);
+        Ok(())
+    }
+
     #[test]
     fn short_taps_only_affect_the_next_tick() {
         let player = crate::menus::Settings::default().profiles[0].clone();
