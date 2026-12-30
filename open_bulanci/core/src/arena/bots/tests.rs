@@ -270,3 +270,35 @@ fn complete_matches_contest_objectives_and_finish() {
         }
     }
 }
+
+#[test]
+fn tight_turns_use_the_clearance_remaining_on_the_short_axis() {
+    let mut frame = encounter();
+    frame.players.truncate(1);
+    frame.map = Mode::BattleRoyale.default_map();
+    let mut actor = frame.players[0].clone();
+    let corner = Point::new(6327, 3955, 0);
+    actor.pos = corner;
+    actor.weapon = Weapon::Sniper;
+    let exit = Point::new(6320, 4080, 0);
+    assert!(frame.map().fits(actor.pos));
+    assert!(frame.map().fits(exit));
+    let mut navigator = Mind::default();
+    for _ in 0..2 * HZ {
+        let mut cmd = Command::default();
+        navigator.navigate(&frame, &actor, exit, &mut cmd);
+        frame.tick += 1;
+        super::super::combat::Combat::predict(&frame, &mut actor, cmd);
+        if frame.tick == ROUTE_INTERVAL {
+            assert!(
+                actor.pos.y >= corner.y + 2 * RADIUS,
+                "stalled at {:?}",
+                actor.pos
+            );
+        }
+        if at(actor.pos, exit, WAYPOINT) {
+            return;
+        }
+    }
+    panic!("caught at {:?} before {:?}", actor.pos, exit);
+}

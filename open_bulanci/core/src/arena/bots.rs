@@ -276,6 +276,18 @@ impl Mind {
         };
         cmd.mx = axis(v.x);
         cmd.my = axis(v.y);
+        let stalled = (cmd.mx == 0 && v.x != 0 && actor.velocity.y == 0)
+            || (cmd.my == 0 && v.y != 0 && actor.velocity.x == 0);
+        if stalled
+            && map.walk(
+                actor.pos,
+                i32::from(cmd.mx) * WAYPOINT,
+                i32::from(cmd.my) * WAYPOINT,
+            ) == actor.pos
+        {
+            cmd.mx = v.x.signum() as i8;
+            cmd.my = v.y.signum() as i8;
+        }
         cmd.aim = waypoint + EYES;
         cmd.dash = frame.tick >= actor.dash_ready
             && actor.flash_until <= frame.tick
