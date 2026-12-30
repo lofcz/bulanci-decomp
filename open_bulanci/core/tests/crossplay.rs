@@ -72,12 +72,68 @@ fn record_match(map_key: u32) -> Result<Replay> {
     Ok(replay)
 }
 
+fn record_arena(digest: &mut Blake2s256, name: &str) -> Result<()> {
+    use bulanci_core::arena::{self, tape, Match, Mode, Pilot, Settings, Weapon, HZ};
+    let mut settings = Settings::new(name.parse()?);
+    settings.seed = 7240;
+    if settings.mode == Mode::Competitive {
+        settings.map = arena::map_id("castle")?;
+    }
+    let mut game = Match::new(settings, true)?;
+    for tick in 0..10 * HZ {
+        if tick == 0 || tick == 7 * HZ {
+            game.assign(Pilot::human(0, "Medvěd"))?;
+        } else if tick == 6 * HZ {
+            game.assign(Pilot::bot(0))?;
+        }
+        let player = &game.frame().players[0];
+        if !player.bot {
+            let (mx, my) = [(1, 0), (0, 1), (-1, 0), (0, -1)][(tick / HZ % 4) as usize];
+            game.set(
+                0,
+                arena::Command {
+                    mx,
+                    my,
+                    aim: game.frame().map().sites[0],
+                    walk: tick / HZ == 5,
+                    fire: tick % HZ < HZ / 2,
+                    dash: tick % (HZ * 3) == 1,
+                    interact: tick > HZ * 8,
+                    weapon: (tick % HZ == 0).then(|| Weapon::ALL[(tick / HZ) as usize]),
+                    rewind: (tick % 4) as u8,
+                    ..Default::default()
+                },
+            )?;
+        }
+        digest.update(tape::digest(game.step()?));
+    }
+    let recording = game.finish()?.unwrap().encode()?;
+    let replay = tape::Tape::decode(&recording)?;
+    assert_eq!(&replay.verify()?, game.frame());
+    if let Some(dir) = std::env::var_os("BULANCI_CROSSPLAY_REPLAYS") {
+        let hash: String = tape::digest(game.frame())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        std::fs::write(
+            std::path::Path::new(&dir).join(format!("{name}-{hash}.obr")),
+            recording,
+        )?;
+    }
+    Ok(())
+}
+
 #[test]
 fn network_matches_replay_across_platforms() -> Result<()> {
     let mut digest = Blake2s256::new();
     for map_key in STOCK_LEVELS {
         let replay = record_match(map_key)?;
         digest.update(postcard::to_allocvec(&replay)?);
+    }
+    digest.update(bulanci_core::arena::SIMULATION_ID);
+    digest.update(bulanci_core::arena::WIRE_ID);
+    for mode in ["tdm", "ctf", "competitive", "lives", "royale"] {
+        record_arena(&mut digest, mode)?;
     }
     if let Some(path) = std::env::var_os("BULANCI_CROSSPLAY_TRACE") {
         let simulation: String = SIMULATION_ID.iter().map(|b| format!("{b:02x}")).collect();
