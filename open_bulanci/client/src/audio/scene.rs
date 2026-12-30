@@ -204,6 +204,12 @@ enum ArenaPhase {
     Closed,
 }
 
+struct FirePreview {
+    tick: u64,
+    event: GameEvent,
+    voice: Option<Voice>,
+}
+
 #[derive(Default)]
 pub struct MatchAudio {
     tick: Option<u64>,
@@ -214,14 +220,22 @@ pub struct MatchAudio {
     phase: ArenaPhase,
     countdown: Option<u8>,
     effects: Vec<Voice>,
-    previewed: Vec<(u64, GameEvent)>,
+    previewed: Vec<FirePreview>,
     speech: BTreeMap<u8, Speech>,
 }
 
 impl MatchAudio {
     pub(crate) fn synchronize(&mut self, world: &WorldState) {
-        self.previewed.clear();
         self.effects.clear();
+        if self.level != world.level_id
+            || self.phase != ArenaPhase::Playing
+            || world.round.finished
+            || self.tick.is_some_and(|last| last > world.tick)
+        {
+            self.previewed.clear();
+        } else if world.tick > 1 {
+            self.confirm_previews(world);
+        }
         self.speech.clear();
         self.level = world.level_id;
         if world.tick > 1 {
@@ -307,6 +321,21 @@ impl MatchAudio {
         self.preview_fire(world, locals, |cue| play_cue(audio, assets, pack, cue));
     }
 
+    fn was_previewed(&self, tick: u64, event: GameEvent) -> bool {
+        self.previewed
+            .iter()
+            .any(|preview| preview.tick == tick && preview.event == event)
+    }
+
+    fn confirm_previews(&mut self, world: &WorldState) {
+        self.previewed.retain_mut(|preview| {
+            if preview.tick == world.tick && world.events.contains(&preview.event) {
+                self.effects.extend(preview.voice.take());
+            }
+            preview.tick > world.tick
+        });
+    }
+
     fn preview_fire(
         &mut self,
         world: &WorldState,
@@ -321,10 +350,12 @@ impl MatchAudio {
         }
         for &event in &world.events {
             if let Some((player, cue)) = firing_cue(world, event) {
-                let key = (world.tick, event);
-                if locals.contains(&player) && !self.previewed.contains(&key) {
-                    self.previewed.push(key);
-                    self.effects.extend(emit(cue));
+                if locals.contains(&player) && !self.was_previewed(world.tick, event) {
+                    self.previewed.push(FirePreview {
+                        tick: world.tick,
+                        event,
+                        voice: emit(cue),
+                    });
                 }
             }
         }
@@ -414,7 +445,7 @@ impl MatchAudio {
                 GameEvent::Fired { .. }
                 | GameEvent::Empty { .. }
                 | GameEvent::WeaponMarker { .. } => {
-                    if !self.previewed.contains(&(world.tick, event)) {
+                    if !self.was_previewed(world.tick, event) {
                         if let Some((_, cue)) = firing_cue(world, event) {
                             cues.push(cue);
                         }
@@ -477,7 +508,7 @@ impl MatchAudio {
                 _ => {}
             }
         }
-        self.previewed.retain(|(tick, _)| *tick > world.tick);
+        self.confirm_previews(world);
         if let Some(level) = level {
             for event in &level.effects {
                 match *event {

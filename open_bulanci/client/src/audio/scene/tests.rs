@@ -763,6 +763,136 @@ fn confirmation_plays_a_remote_shot_hidden_by_the_prediction_lead_only_once() ->
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn forward_resync_keeps_both_local_shots_playing_without_echoing_on_confirmation(
+) -> anyhow::Result<()> {
+    use bulanci_core::lockstep::{
+        Authority, Command, InputFrame, MatchConfig, Predictor, RosterEntry,
+    };
+    let config = MatchConfig {
+        capacity: 3,
+        networked: true,
+        ..Default::default()
+    };
+    let roster = (0..config.capacity)
+        .map(|id| RosterEntry {
+            id,
+            name: format!("P{id}"),
+            team: id,
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut scene = MatchAudio::default();
+    scene.synchronize(peer.world());
+    scene.schedule(peer.world(), None, None, |_, _| None);
+    let tick = 36;
+    for player in 0..3 {
+        let input = InputFrame {
+            player,
+            tick,
+            inputs: bulanci_core::FrameInputs {
+                shoot: true,
+                ..Default::default()
+            },
+        };
+        host.submit(input.clone())?;
+        if player != 0 {
+            peer.predict(input)?;
+        }
+    }
+    peer.advance_to(tick)?;
+    let mut voices = Vec::new();
+    scene.preview_fire(peer.world(), &[1, 2], |_| {
+        let (voice, queue) = silent_voice();
+        voices.push((voice.0.clone(), queue));
+        Some(voice)
+    });
+    assert_eq!(voices.len(), 2);
+    while host.tick() < tick - 1 {
+        host.advance()?;
+    }
+    peer.sync(host.sync_snapshot())?;
+    scene.synchronize(&peer.confirmed_snapshot().simulation.state);
+    scene.preview_fire(peer.world(), &[1, 2], |_| panic!("duplicate local shot"));
+    peer.receive(host.advance()?)?;
+    let world = &peer.confirmed_snapshot().simulation.state;
+    assert_eq!(
+        scene.schedule(world, None, None, |_, _| None),
+        [sample(Sample::PistolFire, actor_pan(world, 0))]
+    );
+    assert!(scene.previewed.is_empty());
+    for (sink, queue) in voices {
+        queue.take(1000).for_each(drop);
+        assert!(!sink.empty());
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn snapshot_at_the_shot_tick_finishes_only_the_confirmed_voice() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(1, 1, 500, 300);
+    sim.state.tick = 10;
+    scene.synchronize(&sim.state);
+    sim.state.tick += 1;
+    sim.fire_bullet(0);
+    let mut predicted = sim.clone();
+    predicted.fire_bullet(1);
+    let mut voices = Vec::new();
+    scene.preview_fire(&predicted.state, &[0, 1], |_| {
+        let (voice, queue) = silent_voice();
+        voices.push((voice.0.clone(), queue));
+        Some(voice)
+    });
+    assert_eq!(voices.len(), 2);
+    scene.synchronize(&sim.state);
+    assert!(scene.previewed.is_empty());
+    assert!(scene
+        .schedule(&sim.state, None, None, |_, _| None)
+        .is_empty());
+    for (index, (sink, queue)) in voices.into_iter().enumerate() {
+        queue.take(1000).for_each(drop);
+        assert_eq!(sink.empty(), index == 1);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn new_round_and_replay_seek_can_play_the_same_shot_again() {
+    let audio = AudioManager::with_output(crate::audio::output::Output::idle());
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    let start = sim.state.clone();
+    sim.state.tick = 20;
+    sim.fire_bullet(0);
+    for replay in [false, true] {
+        let mut scene = MatchAudio::default();
+        scene.synchronize(&WorldState {
+            tick: 10,
+            ..start.clone()
+        });
+        scene.preview_fire(&sim.state, &[0], |_| None);
+        assert_eq!(scene.previewed.len(), 1);
+        if replay {
+            scene.set_replay_transport(&audio, false, true);
+        } else {
+            scene.synchronize(&start);
+        }
+        assert!(scene.previewed.is_empty());
+        assert_eq!(
+            scene.schedule(&sim.state, None, None, |_, _| None),
+            [sample(Sample::PistolFire, actor_pan(&sim.state, 0))]
+        );
+    }
+}
+
 #[test]
 fn empty_pistols_click_on_local_prediction_and_remote_confirmation_once() {
     let mut scene = MatchAudio::default();
