@@ -1,5 +1,5 @@
 use super::motion::{Motion, Prediction};
-use crate::arena::Hud;
+use crate::arena::{Hud, PlayerFrames};
 use crate::audio::AudioFrame;
 use crate::input::{ButtonChange, CommandButtons, Input};
 use crate::menus::{LocalPlayer, MatchSetup, Mode};
@@ -368,13 +368,25 @@ impl Session {
         Ok(())
     }
 
-    pub(super) fn player_offsets(&self) -> [bulanci_core::Position; MAX_PLAYERS as usize] {
+    pub(super) fn player_frames(&self) -> PlayerFrames {
         match &self.timeline {
             Timeline::Connected(peer) if !self.awaiting_snapshot && !self.at_tick_limit() => {
-                self.motion.offsets(peer, self.locals())
+                self.motion.frames(peer, self.locals())
             }
             _ => Default::default(),
         }
+    }
+
+    #[cfg(test)]
+    fn player_offsets(&self) -> [bulanci_core::Position; MAX_PLAYERS as usize] {
+        let frames = self.player_frames();
+        std::array::from_fn(|slot| {
+            let Some(frame) = frames[slot] else {
+                return Default::default();
+            };
+            let current = self.simulation().player(slot as u8).unwrap().pos;
+            bulanci_core::Position::new(frame.position.x - current.x, frame.position.y - current.y)
+        })
     }
 
     pub(super) fn network_peer(&self) -> Option<&Predictor> {
@@ -1155,12 +1167,13 @@ mod tests {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn gameplay_capture() -> Result<impl FnMut(&mut ClientApp) -> Result<image::RgbaImage>> {
+    fn gameplay_capture(
+        depth: crate::gpu::ColorDepth,
+    ) -> Result<impl FnMut(&mut ClientApp) -> Result<image::RgbaImage>> {
         use crate::gfx::Canvas;
-        use crate::gpu::{ColorDepth, Renderer};
+        use crate::gpu::Renderer;
 
-        let mut renderer =
-            futures_lite::future::block_on(Renderer::with_color_depth(None, ColorDepth::Rgb565))?;
+        let mut renderer = futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
         let mut canvas = Canvas::new();
         Ok(move |app: &mut ClientApp| {
             let game = app.game.session.as_mut().unwrap();
@@ -1191,7 +1204,7 @@ mod tests {
         stale.hash = stale.state_hash()?;
         let mut app = ClientApp::isolated(&Options::reference([])?)?;
         let connect = |snapshot| Session::online(snapshot, &[1], &setup.players[1..]);
-        let mut capture = gameplay_capture()?;
+        let mut capture = gameplay_capture(crate::gpu::ColorDepth::Rgb565)?;
         app.enter_play(connect(stale)?, None);
         let before = capture(&mut app)?;
         app.game.session.as_mut().unwrap().sync(current.clone())?;
@@ -1200,6 +1213,76 @@ mod tests {
         let expected = capture(&mut app)?;
         assert!(before != expected);
         assert!(corrected == expected);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn remote_turn_keeps_body_and_firing_animation_on_the_displayed_tick() -> Result<()> {
+        use crate::gpu::ColorDepth;
+        use std::net::{Ipv4Addr, UdpSocket};
+
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut settings = config(&setup, &source, 7240, false)?;
+        settings.networked = true;
+        let Timeline::Local(mut host) = Session::local(&setup, settings, source)?.timeline else {
+            unreachable!()
+        };
+        let connect = |snapshot| Session::online(snapshot, &[1], &setup.players[1..]);
+        let mut game = connect(host.snapshot())?;
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let mut client = NetworkClient::join(socket.local_addr()?, "P1")?;
+        for tick in 2..=9 {
+            host.submit(InputFrame {
+                tick,
+                player: 0,
+                inputs: FrameInputs {
+                    right: true,
+                    shoot: tick == 4,
+                    ..Default::default()
+                },
+            })?;
+            game.receive(host.advance()?, &mut client)?;
+        }
+        let firing = host.simulation().player(0).unwrap().clone();
+        for tick in 10..=12 {
+            for player in [0, 1] {
+                host.submit(InputFrame {
+                    tick,
+                    player,
+                    inputs: FrameInputs {
+                        up: player == 0,
+                        left: player == 1,
+                        ..Default::default()
+                    },
+                })?;
+            }
+            game.receive(host.advance()?, &mut client)?;
+        }
+        let mut reference = host.snapshot();
+        let turned = reference.simulation.player_mut(0).unwrap();
+        assert_ne!(turned.facing_dir, firing.facing_dir);
+        assert_ne!(turned.weapon_frame, firing.weapon_frame);
+        turned.pos = firing.pos;
+        reference.hash = reference.state_hash()?;
+        let early = reference.clone();
+        *reference.simulation.player_mut(0).unwrap() = firing;
+        reference.hash = reference.state_hash()?;
+        let mut app = ClientApp::isolated(&crate::options::Options::reference([])?)?;
+        for depth in [ColorDepth::Rgb565, ColorDepth::TrueColor] {
+            let mut capture = gameplay_capture(depth)?;
+            app.enter_play(game, None);
+            let actual = capture(&mut app)?;
+            game = app.game.session.take().unwrap();
+            app.enter_play(connect(early.clone())?, None);
+            let turned_early = capture(&mut app)?;
+            app.enter_play(connect(reference.clone())?, None);
+            let expected = capture(&mut app)?;
+            assert!(turned_early != expected, "{depth:?}");
+            assert!(actual == expected, "{depth:?}");
+        }
         Ok(())
     }
 
@@ -1224,7 +1307,7 @@ mod tests {
     #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
     fn predicted_eight_bit_exit_renders_like_the_authoritative_match() -> Result<()> {
         let mut app = ClientApp::isolated(&crate::options::Options::reference([])?)?;
-        let mut capture = gameplay_capture()?;
+        let mut capture = gameplay_capture(crate::gpu::ColorDepth::Rgb565)?;
         let mut game = eight_bit_portal()?;
         let initial = game.network_peer().unwrap().confirmed_snapshot().clone();
         let mut host = Authority::from_snapshot(initial)?;

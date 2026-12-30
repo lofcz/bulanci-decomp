@@ -1,3 +1,4 @@
+use crate::arena::{PlayerFrame, PlayerFrames};
 use crate::network::clock::MAX_INTERPOLATION;
 use bulanci_core::engine::{PLAYER_WIDTH, TICK_RATE};
 use bulanci_core::lockstep::{
@@ -14,7 +15,7 @@ const SLOTS: usize = MAX_PLAYERS as usize;
 
 #[derive(Clone, Copy)]
 struct Pose {
-    position: Position,
+    frame: PlayerFrame,
     deaths: i32,
     color: u8,
 }
@@ -23,7 +24,7 @@ impl Pose {
     fn follows(self, previous: Self) -> bool {
         self.deaths == previous.deaths
             && self.color == previous.color
-            && continuous(difference(self.position, previous.position))
+            && continuous(difference(self.frame.position, previous.frame.position))
     }
 }
 
@@ -51,7 +52,7 @@ fn positions(world: &WorldState) -> Poses {
         };
         if player.is_alive && player.fade_started_ms.is_none() {
             *slot = Some(Pose {
-                position: player.pos,
+                frame: PlayerFrame::capture(player),
                 deaths: player.deaths,
                 color: player.color,
             });
@@ -90,9 +91,10 @@ impl Correction {
     fn correct(&mut self, before: Pose, now: Pose) {
         if !now.follows(before) {
             *self = Self::default();
-        } else if before.position != now.position {
+        } else if before.frame.position != now.frame.position {
             let residual = self.offset();
-            let delta = difference(before.position, now.position).offset(residual.x, residual.y);
+            let delta = difference(before.frame.position, now.frame.position)
+                .offset(residual.x, residual.y);
             *self = if continuous(delta) {
                 Self {
                     delta,
@@ -235,7 +237,7 @@ impl Motion {
         });
     }
 
-    fn interpolate(&self, slot: usize, current: Pose) -> Option<Position> {
+    fn interpolate(&self, slot: usize, current: Pose) -> Option<PlayerFrame> {
         let time = self.render_tick?;
         let first = self.samples.front()?.tick;
         let index = (time.floor() as u64).saturating_sub(first) as usize;
@@ -247,31 +249,26 @@ impl Motion {
             return None;
         }
         let step = scaled(
-            difference(to.position, from.position),
+            difference(to.frame.position, from.frame.position),
             (time - sample.tick as f64).clamp(0.0, 1.0),
         );
-        Some(difference(
-            from.position.offset(step.x, step.y),
-            current.position,
-        ))
+        Some(from.frame.shifted(step))
     }
 
-    pub fn offsets(&self, peer: &Predictor, locals: &[u8]) -> [Position; SLOTS] {
+    pub fn frames(&self, peer: &Predictor, locals: &[u8]) -> PlayerFrames {
         if peer.phase() != Phase::Playing || peer.countdown().is_some() {
             return Default::default();
         }
         let live = positions(peer.world());
         let teleports = peer.predicted_teleport_mask();
         std::array::from_fn(|slot| {
-            let Some(actor) = live[slot] else {
-                return Position::default();
-            };
+            let actor = live[slot]?;
             if locals.contains(&(slot as u8)) {
-                self.corrections[slot].offset()
+                Some(actor.frame.shifted(self.corrections[slot].offset()))
             } else if teleports & (1 << slot) != 0 {
-                Position::default()
+                None
             } else {
-                self.interpolate(slot, actor).unwrap_or_default()
+                self.interpolate(slot, actor)
             }
         })
     }
@@ -284,7 +281,10 @@ mod tests {
 
     fn pose(x: i32) -> Pose {
         Pose {
-            position: Position::new(x, 100),
+            frame: PlayerFrame::capture(&bulanci_core::Player {
+                pos: Position::new(x, 100),
+                ..Default::default()
+            }),
             color: 2,
             deaths: 0,
         }
@@ -328,7 +328,7 @@ mod tests {
                 poses: [Some(pose(4 * tick as i32)); SLOTS],
             });
         }
-        let rendered = |motion: &Motion, x| x + motion.interpolate(0, pose(x)).unwrap().x;
+        let rendered = |motion: &Motion, x| motion.interpolate(0, pose(x)).unwrap().position.x;
         motion.advance(Duration::ZERO, 2);
         assert_eq!(rendered(&motion, 16), 8);
         motion.advance(Duration::from_secs_f64(0.5 / TICK_RATE as f64), 2);
@@ -344,6 +344,45 @@ mod tests {
         assert_eq!(rendered(&motion, 16 + 2 * PLAYER_WIDTH), 16);
         motion.advance(Duration::from_secs(2), MAX_INTERPOLATION);
         assert_eq!(rendered(&motion, 16 + 3 * PLAYER_WIDTH), 16);
+    }
+
+    #[test]
+    fn fractional_motion_moves_the_whole_pose_until_the_turn_tick() {
+        use bulanci_core::{Weapon, RIGHT, UP};
+
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 140, 180);
+        let player = sim.player_mut(0).unwrap();
+        player.facing_dir = RIGHT;
+        player.walk_frame = 3;
+        player.sway = 2;
+        player.weapon = Weapon::RocketLauncher;
+        player.weapon_frame = 2;
+        let mut halfway = player.clone();
+        halfway.pos = player.pos.offset(3, -2);
+        let mut motion = Motion::default();
+        motion.samples.push_back(Sample {
+            tick: 7,
+            poses: positions(&sim.state),
+        });
+        let player = sim.player_mut(0).unwrap();
+        player.pos = player.pos.offset(6, -4);
+        player.facing_dir = UP;
+        player.walk_frame = 0;
+        player.sway = 0;
+        player.weapon = Weapon::Pistol;
+        player.weapon_frame = 0;
+        player.depth_order += 1;
+        let poses = positions(&sim.state);
+        let current = poses[0].unwrap();
+        motion.samples.push_back(Sample { tick: 8, poses });
+        motion.render_tick = Some(7.5);
+        assert_eq!(
+            motion.interpolate(0, current),
+            Some(PlayerFrame::capture(&halfway))
+        );
+        motion.render_tick = Some(8.0);
+        assert_eq!(motion.interpolate(0, current), Some(current.frame));
     }
 
     #[test]

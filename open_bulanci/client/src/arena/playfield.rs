@@ -13,8 +13,58 @@ const PREFACE_OFF: u32 = 0x10022;
 const PREFACE_READY: u32 = 0x10023;
 const PREFACE_START: u32 = 0x10024;
 const PORTAL: u32 = 0x10130;
-const NO_OFFSETS: [Position; MAX_PLAYERS as usize] =
-    [Position { x: 0, y: 0 }; MAX_PLAYERS as usize];
+pub(crate) type PlayerFrames = [Option<PlayerFrame>; MAX_PLAYERS as usize];
+const NO_FRAMES: PlayerFrames = [None; MAX_PLAYERS as usize];
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub(crate) struct PlayerFrame {
+    pub position: Position,
+    depth: i32,
+    depth_order: i64,
+    facing: u8,
+    body_track: u32,
+    body_origin: Position,
+    walk_frame: u8,
+    weapon_track: u32,
+    weapon_origin: Position,
+    weapon_frame: u8,
+}
+
+impl PlayerFrame {
+    pub fn capture(player: &Player) -> Self {
+        Self {
+            position: player.pos,
+            depth: player.hitbox().y2,
+            depth_order: player.depth_order,
+            facing: player.facing_dir,
+            body_track: player.body_track(),
+            body_origin: player.body_origin(),
+            walk_frame: player.walk_frame,
+            weapon_track: player.weapon.track(player.facing_dir),
+            weapon_origin: player.weapon_origin(),
+            weapon_frame: player.weapon_frame,
+        }
+    }
+
+    pub fn shifted(mut self, delta: Position) -> Self {
+        self.position = self.position.offset(delta.x, delta.y);
+        self.depth = self.depth.saturating_add(delta.y);
+        self.body_origin = self.body_origin.offset(delta.x, delta.y);
+        self.weapon_origin = self.weapon_origin.offset(delta.x, delta.y);
+        self
+    }
+}
+
+fn shifted_frames(world: &WorldState, offsets: &[Position; MAX_PLAYERS as usize]) -> PlayerFrames {
+    let mut frames = NO_FRAMES;
+    for player in &world.players {
+        let slot = player.id as usize;
+        if let Some(&offset) = offsets.get(slot) {
+            frames[slot] = Some(PlayerFrame::capture(player).shifted(offset));
+        }
+    }
+    frames
+}
 
 pub fn draw_loading(
     canvas: &mut Canvas,
@@ -193,20 +243,15 @@ impl Playfield<'_> {
         }
     }
 
-    fn actors(
-        &mut self,
-        world: &WorldState,
-        locals: &[u8],
-        offsets: &[Position; MAX_PLAYERS as usize],
-    ) {
+    fn actors(&mut self, world: &WorldState, locals: &[u8], frames: &PlayerFrames) {
         let visible_slots: &[u8] = if world.round.rules.training {
             &[0]
         } else {
             locals
         };
         for player in &world.players {
-            let offset = offsets.get(player.id as usize).copied().unwrap_or_default();
-            self.player(player, visible_slots, offset);
+            let frame = frames.get(player.id as usize).copied().flatten();
+            self.player(player, visible_slots, frame);
         }
     }
 
@@ -220,7 +265,7 @@ impl Playfield<'_> {
         }
     }
 
-    fn player(&mut self, player: &Player, locals: &[u8], offset: Position) {
+    fn player(&mut self, player: &Player, locals: &[u8], frame: Option<PlayerFrame>) {
         if !player.is_alive || (player.invisible && !locals.contains(&player.id)) {
             return;
         }
@@ -236,10 +281,11 @@ impl Playfield<'_> {
             opacity: (opacity != u8::MAX).then_some(opacity).into(),
             ..Default::default()
         };
+        let frame = frame.unwrap_or_else(|| PlayerFrame::capture(player));
         let Some(body) = self.assets.variant(
             None,
-            player.body_track(),
-            player.walk_frame as usize,
+            frame.body_track,
+            frame.walk_frame as usize,
             SpriteOptions {
                 color: Some(player.color),
                 ..options
@@ -247,33 +293,32 @@ impl Playfield<'_> {
         ) else {
             return;
         };
-        let depth = player.hitbox().y2.saturating_add(offset.y);
-        let order = (layer::BY_DEPTH, depth, player.depth_order);
-        let weapon_id = player.weapon.track(player.facing_dir);
-        let Some(weapon) =
-            self.assets
-                .variant(None, weapon_id, player.weapon_frame as usize, options)
-        else {
+        let order = (layer::BY_DEPTH, frame.depth, frame.depth_order);
+        let Some(weapon) = self.assets.variant(
+            None,
+            frame.weapon_track,
+            frame.weapon_frame as usize,
+            options,
+        ) else {
             return;
         };
         let height = weapon.height() as i32;
-        let split = match player.facing_dir {
+        let split = match frame.facing {
             LEFT => height / 2 - 7,
             RIGHT => height / 2 + 5,
             UP => height,
             _ => 0,
         }
         .clamp(0, height);
-        let origin = player.weapon_origin().offset(offset.x, offset.y);
-        self.strip(&weapon, origin, 0..split, order, opacity);
+        self.strip(&weapon, frame.weapon_origin, 0..split, order, opacity);
         self.strip(
             &body,
-            player.body_origin().offset(offset.x, offset.y),
+            frame.body_origin,
             0..body.height() as i32,
             order,
             opacity,
         );
-        self.strip(&weapon, origin, split..height, order, opacity);
+        self.strip(&weapon, frame.weapon_origin, split..height, order, opacity);
     }
 
     fn paint(mut self, canvas: &mut Canvas) {
@@ -301,17 +346,8 @@ pub fn draw(
     locals: &[u8],
     hud: &hud::Hud,
 ) {
-    draw_with_offsets(
-        canvas,
-        assets,
-        level_pack,
-        fonts,
-        world,
-        level,
-        elapsed_ms,
-        locals,
-        hud,
-        &NO_OFFSETS,
+    draw_with_frames(
+        canvas, assets, level_pack, fonts, world, level, elapsed_ms, locals, hud, &NO_FRAMES,
     );
 }
 
@@ -327,10 +363,33 @@ pub fn draw_with_offsets(
     hud: &hud::Hud,
     offsets: &[Position; MAX_PLAYERS as usize],
 ) {
-    playfield(
-        assets, level_pack, world, level, elapsed_ms, locals, offsets,
-    )
-    .paint(canvas);
+    draw_with_frames(
+        canvas,
+        assets,
+        level_pack,
+        fonts,
+        world,
+        level,
+        elapsed_ms,
+        locals,
+        hud,
+        &shifted_frames(world, offsets),
+    );
+}
+
+pub(crate) fn draw_with_frames(
+    canvas: &mut Canvas,
+    assets: &RetailAssets,
+    level_pack: Option<&RetailAssets>,
+    fonts: &BitmapFontProvider,
+    world: &WorldState,
+    level: &LevelState,
+    elapsed_ms: u32,
+    locals: &[u8],
+    hud: &hud::Hud,
+    frames: &PlayerFrames,
+) {
+    playfield(assets, level_pack, world, level, elapsed_ms, locals, frames).paint(canvas);
     hud::draw(canvas, assets, fonts, world, elapsed_ms, hud);
 }
 
@@ -341,7 +400,7 @@ fn playfield<'a>(
     level: &LevelState,
     elapsed_ms: u32,
     locals: &[u8],
-    offsets: &[Position; MAX_PLAYERS as usize],
+    frames: &PlayerFrames,
 ) -> Playfield<'a> {
     let mut scene = Playfield {
         assets,
@@ -375,7 +434,7 @@ fn playfield<'a>(
             bonus.depth_order,
         );
     }
-    scene.actors(world, locals, offsets);
+    scene.actors(world, locals, frames);
     for mine in &world.mines {
         let frame = usize::from(mine.frame);
         if let Some(view) = mine_views
@@ -653,7 +712,7 @@ mod tests {
         ] {
             sim.spawn_shot_ex(x, y, RIGHT, NO_OWNER, 1, sprite);
         }
-        let scene = playfield(&game, Some(&pack), &sim.state, &level, 0, &[], &NO_OFFSETS);
+        let scene = playfield(&game, Some(&pack), &sim.state, &level, 0, &[], &NO_FRAMES);
         assert!(scene.pieces.is_empty());
         assert!(pack.sprites[&id].get().is_none());
         for x in [-1, ARENA_WIDTH - 1] {
@@ -663,7 +722,7 @@ mod tests {
         }
         let mut canvas = Canvas::new();
         canvas.draw_rectangle(0, 0, 800, 600, Color::BLACK);
-        playfield(&game, Some(&pack), &sim.state, &level, 0, &[], &NO_OFFSETS).paint(&mut canvas);
+        playfield(&game, Some(&pack), &sim.state, &level, 0, &[], &NO_FRAMES).paint(&mut canvas);
         assert!(game.sprites[&id].get().is_none());
         let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
         renderer.draw(&canvas)?;
@@ -845,7 +904,7 @@ mod tests {
         assert_eq!(sim.state.bullets.len(), 15);
         let mut canvas = Canvas::new();
         canvas.draw_rectangle(0, 0, 310, 160, Color::new(0, 255, 0, 255));
-        playfield(&assets, None, &sim.state, &level, 50, &[], &NO_OFFSETS).paint(&mut canvas);
+        playfield(&assets, None, &sim.state, &level, 50, &[], &NO_FRAMES).paint(&mut canvas);
         let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
         renderer.draw(&canvas)?;
         let frame = renderer.capture()?;
@@ -908,7 +967,7 @@ mod tests {
         ])?;
         let mut canvas = Canvas::new();
         canvas.draw_rectangle(0, 0, 300, 240, Color::new(0, 255, 0, 255));
-        let mut scene = playfield(&assets, None, &sim.state, &level, 50, &[], &NO_OFFSETS);
+        let mut scene = playfield(&assets, None, &sim.state, &level, 50, &[], &NO_FRAMES);
         scene.image(&assets.texture(BLACK, 0).unwrap(), moved, moved.y + 1, 0);
         scene.paint(&mut canvas);
         let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
@@ -957,7 +1016,7 @@ mod tests {
                 &level,
                 sim.elapsed_ms() as u32,
                 &[0],
-                &NO_OFFSETS,
+                &NO_FRAMES,
             )
             .paint(&mut canvas);
             renderer.draw(&canvas)?;
@@ -1041,7 +1100,7 @@ mod tests {
             &level,
             0,
             &[0, 1, 2],
-            &NO_OFFSETS,
+            &NO_FRAMES,
         );
         let cover = Texture::from_rgba(1, 1, vec![0, 0, 0, 255])?;
         for (_, x, y) in cases {
@@ -1074,14 +1133,14 @@ mod tests {
             (actor.body_track(), 1, 255),
             (actor.weapon.track(actor.facing_dir), 1, 255),
         ])?;
-        let mut offsets = NO_OFFSETS;
+        let mut offsets = [Position::default(); MAX_PLAYERS as usize];
         offsets[1] = Position::new(0, -200);
         offsets[3] = Position::new(-15, 125);
         let mut field = Playfield {
             assets: &assets,
             pieces: Vec::new(),
         };
-        field.actors(&sim.state, &[], &offsets);
+        field.actors(&sim.state, &[], &shifted_frames(&sim.state, &offsets));
         assert_eq!(field.pieces.len(), 4);
         let bot = sim.player(125).unwrap();
         for part in &field.pieces[..2] {
@@ -1167,7 +1226,7 @@ mod tests {
                 actor.facing_dir = direction;
                 actor.invisible = invisible;
                 actor.opacity = opacity;
-                let mut offsets = NO_OFFSETS;
+                let mut offsets = [Position::default(); MAX_PLAYERS as usize];
                 offsets[3] = Position::new(x - actor.pos.x, y - actor.pos.y);
                 let mut translated = sim.state.clone();
                 let moved = translated.players.iter_mut().find(|p| p.id == 3).unwrap();
@@ -1196,7 +1255,7 @@ mod tests {
                 assets: &assets,
                 pieces: Vec::new(),
             };
-            scene.player(player, locals, Position::default());
+            scene.player(player, locals, None);
             scene
                 .pieces
                 .into_iter()
@@ -1221,7 +1280,7 @@ mod tests {
                 assets: &assets,
                 pieces: Vec::new(),
             };
-            field.actors(&simulation.state, slots, &NO_OFFSETS);
+            field.actors(&simulation.state, slots, &NO_FRAMES);
             assert_eq!(field.pieces.len(), 2);
             for part in field.pieces {
                 assert_eq!(part.depth_order, simulation.player(0).unwrap().depth_order);
@@ -1254,7 +1313,7 @@ mod tests {
                 assets: &assets,
                 pieces: Vec::new(),
             };
-            field.actors(&simulation.state, slots, &NO_OFFSETS);
+            field.actors(&simulation.state, slots, &NO_FRAMES);
             let mut canvas = Canvas::new();
             canvas.draw_rectangle(0, 0, 800, 600, Color::BLACK);
             field.paint(&mut canvas);
@@ -1308,7 +1367,7 @@ mod tests {
         sim.player_mut(32).unwrap().opacity = 50;
         let mut canvas = Canvas::new();
         canvas.draw_rectangle(0, 0, 800, 515, Color::new(175, 106, 65, 255));
-        playfield(&assets, None, &sim.state, &level, 0, &[0, 1], &NO_OFFSETS).paint(&mut canvas);
+        playfield(&assets, None, &sim.state, &level, 0, &[0, 1], &NO_FRAMES).paint(&mut canvas);
         for (depth, channels) in [
             (ColorDepth::TrueColor, [255; 3]),
             (ColorDepth::Rgb565, [248, 252, 248]),
@@ -1389,7 +1448,7 @@ mod tests {
                 level.views.push(view.clone());
             }
         }
-        let mut scene = playfield(&assets, None, &sim.state, &level, 0, &[], &NO_OFFSETS);
+        let mut scene = playfield(&assets, None, &sim.state, &level, 0, &[], &NO_FRAMES);
         for (y, _) in rows {
             for x in [250, 350, 450] {
                 scene.image(&cover, Position::new(x, y), y + 10, 0);
@@ -1470,7 +1529,7 @@ mod tests {
                 &level,
                 0,
                 &[0],
-                &NO_OFFSETS,
+                &NO_FRAMES,
             )
             .paint(&mut canvas);
             let order = |texture: &Texture| {

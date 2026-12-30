@@ -1292,12 +1292,12 @@ impl ClientApp {
                     .map_or((session.world(), level), |ending| {
                         (&ending.simulation.state, &ending.level)
                     });
-                let offsets = if self.game.ending.is_none() {
-                    session.player_offsets()
+                let frames = if self.game.ending.is_none() {
+                    session.player_frames()
                 } else {
                     Default::default()
                 };
-                arena::draw_with_offsets(
+                arena::draw_with_frames(
                     canvas,
                     assets,
                     self.game.pack.as_ref(),
@@ -1307,7 +1307,7 @@ impl ClientApp {
                     level.now_ms as u32,
                     session.locals(),
                     &session.hud,
-                    &offsets,
+                    &frames,
                 );
             }
         }
