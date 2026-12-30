@@ -632,6 +632,82 @@ fn lobby_releases_seats_and_rejects_overbooking() {
 }
 
 #[test]
+fn websocket_ticket_survives_interrupted_admission_and_refresh_until_explicit_leave() {
+    use tungstenite::{client, Message as WsMessage};
+
+    let mut broker = Broker::bind(local()).unwrap();
+    let target = broker.local_addr().unwrap();
+    let mut host = GameHost::bind(local(), "Web", MatchConfig::default()).unwrap();
+    host.register(target, "admit").unwrap();
+    broker.poll().unwrap();
+    let mut gateway = WebSocketGateway::bind(local(), target).unwrap();
+    let addr = gateway.local_addr().unwrap();
+    let worker = thread::spawn(move || {
+        let key = random_token().unwrap();
+        let mut ticket = None;
+        for sequence in 0..=3 {
+            let tcp = std::net::TcpStream::connect(addr).unwrap();
+            tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let (mut socket, _) = client(format!("ws://{addr}"), tcp).unwrap();
+            let request = match ticket {
+                None => Packet::Find {
+                    room: "admit".into(),
+                    key,
+                    relay_only: false,
+                },
+                Some(ticket) => Packet::Refresh {
+                    room: "admit".into(),
+                    key,
+                    ticket,
+                    sequence,
+                    relay_only: false,
+                },
+            };
+            socket
+                .send(WsMessage::Binary(request.encode().unwrap()))
+                .unwrap();
+            if sequence != 1 {
+                let WsMessage::Binary(data) = socket.read().unwrap() else {
+                    panic!("expected broker response")
+                };
+                match Packet::decode(&data).unwrap() {
+                    Packet::Offer {
+                        key: received,
+                        ticket: offered,
+                        peer,
+                    } if sequence < 3 => {
+                        assert_eq!(received, key);
+                        assert_eq!(peer, None);
+                        assert_eq!(*ticket.get_or_insert(offered), offered);
+                    }
+                    Packet::Denied { key: received, .. } if sequence == 3 => {
+                        assert_eq!(received, key);
+                    }
+                    response => panic!("unexpected broker response {response:?}"),
+                }
+            }
+            if sequence == 2 {
+                socket
+                    .send(WsMessage::Binary(
+                        Packet::Unregister { key }.encode().unwrap(),
+                    ))
+                    .unwrap();
+            }
+            socket.close(None).unwrap();
+            while !matches!(socket.read().unwrap(), WsMessage::Close(_)) {}
+        }
+    });
+    wait(|| {
+        gateway.poll().unwrap();
+        broker.poll().unwrap();
+        host.poll().unwrap();
+        worker.is_finished()
+    });
+    worker.join().unwrap();
+    assert!(host.roster().is_empty());
+}
+
+#[test]
 fn websocket_and_native_udp_share_authority_without_cross_slot_inputs() {
     crossplay(false);
 }

@@ -1,7 +1,7 @@
 use bulanci_core::transport::{
     receive, send, Message as GameMessage, Packet, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT,
 };
-use std::io;
+use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -9,9 +9,13 @@ use std::sync::{
 };
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use tungstenite::{accept_with_config, protocol::WebSocketConfig, Error, Message};
+use tungstenite::{
+    accept_with_config, protocol::WebSocketConfig, Error, HandshakeError, Message, WebSocket,
+};
 
 const MAX_SOCKETS: usize = 64;
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
+const POLL_INTERVAL: Duration = Duration::from_millis(1);
 
 pub struct WebSocketGateway {
     listener: TcpListener,
@@ -99,12 +103,19 @@ impl Peer {
         match &mut packet {
             Packet::Find {
                 key, relay_only, ..
-            }
-            | Packet::Refresh {
-                key, relay_only, ..
             } => {
                 *relay_only = true;
                 self.lease = Some(*key);
+            }
+            Packet::Refresh {
+                key,
+                ticket,
+                relay_only,
+                ..
+            } => {
+                *relay_only = true;
+                self.lease = Some(*key);
+                self.track_relay(*ticket, 0);
             }
             Packet::Direct {
                 ticket,
@@ -121,13 +132,7 @@ impl Peer {
                 ticket,
                 round,
                 message: GameMessage::Accept { .. } | GameMessage::Join,
-            } => {
-                self.detach = Some(Packet::Relay {
-                    ticket: *ticket,
-                    round: *round,
-                    message: GameMessage::Detached,
-                });
-            }
+            } => self.track_relay(*ticket, *round),
             Packet::Direct {
                 message: GameMessage::Leave,
                 ..
@@ -136,10 +141,44 @@ impl Peer {
                 message: GameMessage::Leave,
                 ..
             } => self.detach = None,
-            Packet::Unregister { key } if self.lease == Some(*key) => self.lease = None,
+            Packet::Unregister { key } if self.lease == Some(*key) => {
+                self.lease = None;
+                self.detach = None;
+            }
             _ => {}
         }
         send(&self.socket, self.target, &packet)
+    }
+
+    fn track_relay(&mut self, ticket: Token, round: u32) {
+        self.detach = Some(Packet::Relay {
+            ticket,
+            round,
+            message: GameMessage::Detached,
+        });
+    }
+
+    fn deliver<S: Read + Write>(&mut self, ws: &mut WebSocket<S>) -> io::Result<()> {
+        if !written(ws.flush())? {
+            return Ok(());
+        }
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        for _ in 0..64 {
+            let Some((n, _)) = receive(&self.socket, &mut bytes)? else {
+                break;
+            };
+            if self.detach.is_none() && self.lease.is_some() {
+                if let Some(Packet::Offer { key, ticket, .. }) = Packet::decode(&bytes[..n]) {
+                    if self.lease == Some(key) {
+                        self.track_relay(ticket, 0);
+                    }
+                }
+            }
+            if !written(ws.send(Message::Binary(bytes[..n].to_vec())))? {
+                break;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -153,11 +192,17 @@ impl Drop for Peer {
     }
 }
 
+fn written(result: Result<(), Error>) -> io::Result<bool> {
+    match result {
+        Ok(()) => Ok(true),
+        Err(Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => Ok(false),
+        Err(e) => Err(io::Error::other(e.to_string())),
+    }
+}
+
 fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io::Result<()> {
     stream.set_nodelay(true)?;
-    stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
-    stream.set_write_timeout(Some(Duration::from_secs(3)))?;
+    stream.set_nonblocking(true)?;
     let config = WebSocketConfig {
         max_frame_size: Some(DATAGRAM_LIMIT),
         max_message_size: Some(DATAGRAM_LIMIT),
@@ -165,11 +210,22 @@ fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io
         max_write_buffer_size: 128 * DATAGRAM_LIMIT,
         ..Default::default()
     };
-    let mut ws =
-        accept_with_config(stream, Some(config)).map_err(|e| io::Error::other(e.to_string()))?;
-    ws.get_mut().set_nonblocking(true)?;
+    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
+    let mut handshake = accept_with_config(stream, Some(config));
+    let mut ws = loop {
+        match handshake {
+            Ok(ws) => break ws,
+            Err(HandshakeError::Interrupted(pending)) => {
+                if !running.load(Ordering::Acquire) || Instant::now() >= deadline {
+                    return Ok(());
+                }
+                thread::sleep(POLL_INTERVAL);
+                handshake = pending.handshake();
+            }
+            Err(HandshakeError::Failure(error)) => return Err(io::Error::other(error.to_string())),
+        }
+    };
     let mut peer = Peer::connect(target)?;
-    let mut bytes = [0; DATAGRAM_LIMIT + 1];
     let mut last_input = Instant::now();
     while running.load(Ordering::Acquire) && last_input.elapsed() < SESSION_TIMEOUT {
         for _ in 0..64 {
@@ -177,36 +233,123 @@ fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io
                 Ok(Message::Binary(data)) => {
                     let Some(packet) = Packet::decode(&data) else {
                         if let Some(reply) = Packet::rejection(&data) {
-                            ws.send(Message::Binary(reply))
-                                .map_err(|e| io::Error::other(e.to_string()))?;
+                            if !written(ws.flush())? || !written(ws.send(Message::Binary(reply)))? {
+                                break;
+                            }
                         }
                         continue;
                     };
                     last_input = Instant::now();
                     peer.forward(packet)?;
                 }
-                Ok(Message::Close(_)) => return Ok(()),
+                Ok(Message::Close(_)) => {
+                    let _ = ws.flush();
+                    return Ok(());
+                }
                 Ok(_) => {}
                 Err(Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => break,
                 Err(_) => return Ok(()),
             }
         }
-        for _ in 0..64 {
-            let Some((n, _)) = receive(&peer.socket, &mut bytes)? else {
-                break;
-            };
-            match ws.send(Message::Binary(bytes[..n].to_vec())) {
-                Ok(()) => {}
-                Err(Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => break,
-                Err(_) => return Ok(()),
-            }
-        }
-        match ws.flush() {
-            Ok(()) => {}
-            Err(Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => {}
-            Err(_) => return Ok(()),
-        }
-        thread::sleep(Duration::from_millis(1));
+        peer.deliver(&mut ws)?;
+        thread::sleep(POLL_INTERVAL);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bulanci_core::transport::{random_token, CHUNK_BYTES};
+    use std::io::Cursor;
+    use tungstenite::protocol::Role;
+
+    struct SlowReader {
+        capacity: usize,
+        bytes: Vec<u8>,
+    }
+
+    impl Read for SlowReader {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::WouldBlock.into())
+        }
+    }
+
+    impl Write for SlowReader {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.capacity == 0 {
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+            let count = bytes.len().min(self.capacity);
+            self.bytes.extend_from_slice(&bytes[..count]);
+            self.capacity -= count;
+            Ok(count)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn partial_websocket_writes_resume_without_overflow_or_duplicate_chunks() {
+        let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut peer = Peer::connect(host.local_addr().unwrap()).unwrap();
+        let target = peer.socket.local_addr().unwrap();
+        let ticket = random_token().unwrap();
+        let mut ws = WebSocket::from_raw_socket(
+            SlowReader {
+                capacity: 8,
+                bytes: Vec::new(),
+            },
+            Role::Server,
+            Some(WebSocketConfig {
+                write_buffer_size: 0,
+                max_write_buffer_size: DATAGRAM_LIMIT,
+                ..Default::default()
+            }),
+        );
+        let chunks = [0, 1, 2].map(|index| Packet::Relay {
+            ticket,
+            round: 0,
+            message: GameMessage::ReplayChunk {
+                id: 1,
+                tick: 30,
+                index,
+                count: 3,
+                data: vec![index as u8; CHUNK_BYTES],
+            },
+        });
+        for chunk in &chunks {
+            send(&host, target, chunk).unwrap();
+            peer.deliver(&mut ws).unwrap();
+        }
+        assert_eq!(ws.get_ref().bytes.len(), 8);
+        ws.get_mut().capacity = DATAGRAM_LIMIT * chunks.len();
+        peer.deliver(&mut ws).unwrap();
+        let mut reader =
+            WebSocket::from_raw_socket(Cursor::new(ws.get_ref().bytes.clone()), Role::Client, None);
+        for chunk in chunks {
+            assert_eq!(
+                reader.read().unwrap(),
+                Message::Binary(chunk.encode().unwrap())
+            );
+        }
+        assert!(reader.read().is_err());
+    }
+
+    #[test]
+    fn gateway_shutdown_interrupts_an_incomplete_upgrade() {
+        let host = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut gateway =
+            WebSocketGateway::bind((Ipv4Addr::LOCALHOST, 0).into(), host.local_addr().unwrap())
+                .unwrap();
+        let mut stream = TcpStream::connect(gateway.local_addr().unwrap()).unwrap();
+        stream.write_all(b"GET / HTTP/1.1\r\n").unwrap();
+        gateway.poll().unwrap();
+        assert_eq!(gateway.workers.len(), 1);
+        let start = Instant::now();
+        drop(gateway);
+        assert!(start.elapsed() < HANDSHAKE_TIMEOUT / 2);
+    }
 }
