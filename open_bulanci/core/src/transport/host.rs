@@ -1,8 +1,10 @@
 use super::*;
+mod room;
 use crate::engine::EngineSimulation;
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
 use crate::replay::{Replay, REPLAY_MAGIC};
+use room::{Lobby, Member};
 use std::collections::{HashMap, VecDeque};
 use std::net::UdpSocket;
 use std::sync::Arc;
@@ -128,6 +130,7 @@ struct Participant {
     pause_sequence: u32,
     paused: bool,
     ready: bool,
+    member: Member,
 }
 
 impl Participant {
@@ -157,6 +160,7 @@ pub struct GameHost {
     source: Option<LevelSource>,
     registration: Option<Registration>,
     embedded: bool,
+    lobby: Option<Lobby>,
     pending: HashMap<Token, Admission>,
     clients: Vec<Participant>,
     authority: Option<Authority>,
@@ -176,6 +180,9 @@ impl GameHost {
         let bind = SocketAddr::new(broker.ip(), 0);
         let mut game = Self::with_source(bind, room, spec.config, Some(spec.source))?;
         game.embedded = true;
+        if spec.interactive {
+            game.open_lobby()?;
+        }
         game.register(broker, room)?;
         let key = game.registration.as_ref().unwrap().key;
         Ok((game, key))
@@ -213,6 +220,7 @@ impl GameHost {
             source: source.filter(|level| !level.is_stock()),
             registration: None,
             embedded: false,
+            lobby: None,
             pending: HashMap::new(),
             clients: Vec::new(),
             authority: None,
@@ -316,6 +324,7 @@ impl GameHost {
                     slot: client.slot,
                     roster: roster.clone(),
                     config: self.config.clone(),
+                    room: self.room_status(client),
                 },
             )?;
         }
@@ -383,8 +392,13 @@ impl GameHost {
             pause_sequence: 0,
             paused: false,
             ready: false,
+            member: Member::default(),
         });
+        self.refresh_catalog();
         self.send_lobby(now)?;
+        if self.lobby.is_some() {
+            return Ok(());
+        }
         self.start_if_full(now)
     }
 
@@ -485,6 +499,10 @@ impl GameHost {
 
     fn drop_client(&mut self, index: usize, now: Instant) -> io::Result<()> {
         let leaver = self.clients.remove(index);
+        if self.lobby.is_some() && self.next_tick.is_none() && leaver.slot == 0 {
+            self.shutdown();
+            return Ok(());
+        }
         if leaver.ready
             || self.clients.iter().any(|client| client.ready)
             || (self.next_tick.is_none() && leaver.link.round != 0)
@@ -507,6 +525,7 @@ impl GameHost {
                 participant.slot = slot;
                 slot += participant.players.len() as u8;
             }
+            self.refresh_catalog();
             return self.send_lobby(now);
         }
         if let Some(authority) = &mut self.authority {
@@ -601,6 +620,9 @@ impl GameHost {
 
     fn client_message(&mut self, index: usize, message: Message, now: Instant) -> io::Result<()> {
         match message {
+            Message::Room(cmd) if self.lobby.is_some() && self.authority.is_none() => {
+                return self.room_command(index, cmd, now)
+            }
             Message::Leave => return self.drop_client(index, now),
             Message::Rematch => return self.ready(index, now),
             Message::Join | Message::Resume { .. } => {

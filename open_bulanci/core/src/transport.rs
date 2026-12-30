@@ -13,6 +13,7 @@ use web_time::Instant;
 mod host;
 #[cfg(not(target_arch = "wasm32"))]
 pub use host::GameHost;
+pub mod lobby;
 
 pub const DEFAULT_PORT: u16 = 34568;
 pub const BROKER_PORT: u16 = 34569;
@@ -51,6 +52,7 @@ pub type Token = [u8; 16];
 pub struct HostedGame {
     pub config: MatchConfig,
     pub source: LevelSource,
+    pub interactive: bool,
 }
 
 impl HostedGame {
@@ -219,6 +221,16 @@ pub enum Message {
         slot: u8,
         roster: Vec<LocalPlayer>,
         config: MatchConfig,
+        room: Option<lobby::RoomStatus>,
+    },
+    Room(lobby::RoomCommand),
+    SharedMaps {
+        catalog: u32,
+        page: lobby::MapPage,
+    },
+    SourceAck {
+        revision: u32,
+        next: u32,
     },
     SnapshotChunk {
         id: u32,

@@ -40,6 +40,7 @@ fn simulation_id() -> [u8; 32] {
         "src/lockstep.rs",
         "src/replay.rs",
         "src/transport.rs",
+        "src/transport/lobby.rs",
     ] {
         println!("cargo:rerun-if-changed={path}");
         let path = Path::new(path);

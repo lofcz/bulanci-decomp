@@ -390,7 +390,14 @@ impl ClientApp {
                         brokered,
                         "V prohlížeči založte místnost přes internetový server"
                     );
-                    NetworkClient::host_websocket_local(&addr, &setup.room, &names, config, source)?
+                    NetworkClient::host_websocket_local(
+                        &addr,
+                        &setup.room,
+                        &names,
+                        config,
+                        source,
+                        false,
+                    )?
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 if brokered {

@@ -1,0 +1,223 @@
+use super::*;
+use bulanci_core::levels::STOCK_LEVELS;
+use bulanci_core::transport::lobby::{GameChoice, RoomCommand};
+use bulanci_core::{RoundMode, RoundRules};
+
+fn renamed(name: &str, color: u8) -> LocalPlayer {
+    LocalPlayer {
+        name: name.into(),
+        color,
+    }
+}
+
+#[test]
+fn interactive_lan_keeps_the_host_in_control_across_catalog_and_edit_loss() {
+    let config = MatchConfig {
+        capacity: 3,
+        countdown: false,
+        ..MatchConfig::default()
+    };
+    let mut host = Player::new(NetworkClient::host(local(), "Alice", config).unwrap());
+    host.client.open_lobby().unwrap();
+    let first = 0x80000000;
+    let installed = (first..first + 760).collect::<Vec<_>>();
+    host.client.set_installed_maps(installed.clone()).unwrap();
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(
+        NetworkClient::join_local(
+            proxy.addr(),
+            &[LocalPlayer::new("Bob"), LocalPlayer::new("Eve")],
+        )
+        .unwrap(),
+    );
+    guest
+        .client
+        .set_installed_maps(first + 1..first + 800)
+        .unwrap();
+    let mut loss = [false; 4];
+    let mut pump = |owner: &mut Player, guest: &mut Player| {
+        owner.poll();
+        proxy.forward(|packet| {
+            let Packet::Direct { message, .. } = packet else {
+                unreachable!()
+            };
+            let i = match message {
+                Message::Room(RoomCommand::Maps(page)) if page.offset > 0 => 0,
+                Message::SharedMaps { page, .. } if page.offset > 0 => 1,
+                Message::Room(RoomCommand::Edit { .. }) => 2,
+                Message::Room(RoomCommand::RequestMaps { .. }) => 3,
+                _ => return true,
+            };
+            std::mem::replace(&mut loss[i], true)
+        });
+        guest.poll();
+    };
+    wait(|| {
+        pump(&mut host, &mut guest);
+        host.client.shared_maps() == Some(&installed[1..])
+            && guest.client.shared_maps() == Some(&installed[1..])
+    });
+    assert!(host.initial.is_none() && guest.initial.is_none());
+    assert_eq!(guest.client.local_slots(), [1, 2]);
+    assert!(guest
+        .client
+        .start_room(LevelSource::stock(STOCK_LEVELS[0]).unwrap())
+        .is_err());
+    let choice = GameChoice {
+        map_key: STOCK_LEVELS[4],
+        rules: RoundRules {
+            mode: RoundMode::TimeLimit,
+            limit: 1,
+            ..Default::default()
+        },
+    };
+    let names = vec![renamed("Žofka", 5), renamed("Adam", 6)];
+    assert!(guest.client.edit_room(names.clone(), Some(choice)).is_err());
+    assert!(guest.client.edit_room(names[..1].to_owned(), None).is_err());
+    guest.client.edit_room(names.clone(), None).unwrap();
+    host.client
+        .edit_room(vec![renamed("Jirka", 4)], Some(choice))
+        .unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        !host.client.room_pending()
+            && !guest.client.room_pending()
+            && guest.client.room_status().unwrap().choice == choice
+            && host.client.roster() == guest.client.roster()
+    });
+    assert_eq!(&host.client.roster()[1..], &names);
+    assert_eq!(host.client.roster()[0], renamed("Jirka", 4));
+    guest.client.send_chat_as(2, "Ahoj").unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        !host.chats.is_empty() && !guest.chats.is_empty()
+    });
+    assert_eq!(host.chats, [(2, "Ahoj".into())]);
+    assert!(host.initial.is_none() && guest.initial.is_none());
+    host.client
+        .start_room(LevelSource::stock(choice.map_key).unwrap())
+        .unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert_eq!(loss, [true; 4]);
+    assert_eq!(host.initial, guest.initial);
+    assert_eq!(
+        host.initial.as_ref().unwrap().config.map_key,
+        choice.map_key
+    );
+    assert_eq!(host.initial.as_ref().unwrap().config.rules, choice.rules);
+    assert_eq!(
+        host.finish_round().encode().unwrap(),
+        guest.finish_round().encode().unwrap()
+    );
+}
+
+#[test]
+fn broker_lobby_can_change_to_a_shared_community_map_before_launch() {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_hosted_limit(1).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let source = community_level("Shared");
+    let stock = LevelSource::stock(STOCK_LEVELS[1]).unwrap();
+    let mut config = MatchConfig::for_source(&stock).unwrap();
+    config.rules.limit = 1;
+    config.countdown = false;
+    let mut host = Player::new(
+        NetworkClient::hosted_lobby(addr, "game", &[LocalPlayer::new("Ada")], config, stock)
+            .unwrap(),
+    );
+    host.client.set_installed_maps([source.map_key()]).unwrap();
+    wait(|| {
+        broker.poll().unwrap();
+        host.poll();
+        host.client.room_status().is_some()
+    });
+    let mut guest = Player::new(NetworkClient::broker_join(addr, "game", "Ben").unwrap());
+    guest.client.set_installed_maps([source.map_key()]).unwrap();
+    let mut pump = |a: &mut Player, b: &mut Player| {
+        broker.poll().unwrap();
+        a.poll();
+        b.poll();
+    };
+    wait(|| {
+        pump(&mut host, &mut guest);
+        host.client.shared_maps() == Some(&[source.map_key()][..])
+            && guest.client.shared_maps() == host.client.shared_maps()
+            && host.client.room_status().unwrap().can_start
+    });
+    let mut selection = host.client.room_status().unwrap().choice;
+    selection.map_key = source.map_key();
+    host.client
+        .edit_room(vec![host.client.roster()[0].clone()], Some(selection))
+        .unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        guest.client.room_status().unwrap().choice == selection && !host.client.room_pending()
+    });
+    host.client.start_room(source.clone()).unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert_eq!(
+        guest
+            .predictor
+            .as_ref()
+            .unwrap()
+            .confirmed_snapshot()
+            .level
+            .as_ref()
+            .unwrap()
+            .source,
+        source
+    );
+    assert_eq!(
+        host.finish_round().encode().unwrap(),
+        guest.finish_round().encode().unwrap()
+    );
+}
+
+#[test]
+fn shared_map_list_follows_the_active_seats_and_names_are_checked_before_start() {
+    let level = community_level("Courtyard");
+    let key = level.map_key();
+    let config = MatchConfig::for_source(&level).unwrap();
+    let mut host = Player::new(
+        NetworkClient::host_source(local(), &[LocalPlayer::new("Player")], config, level).unwrap(),
+    );
+    host.client.set_installed_maps([key]).unwrap();
+    host.client.open_lobby().unwrap();
+    let mut guest =
+        Player::new(NetworkClient::join(host.client.local_addr().unwrap(), "Player").unwrap());
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.client.roster().len() == 2
+            && host.client.shared_maps() == Some(&[][..])
+            && guest.client.shared_maps().is_some()
+    });
+    let status = host.client.room_status().unwrap();
+    assert!(STOCK_LEVELS.contains(&status.choice.map_key));
+    assert!(!status.can_start);
+    assert!(host
+        .client
+        .start_room(LevelSource::stock(status.choice.map_key).unwrap())
+        .is_err());
+    guest
+        .client
+        .edit_room(vec![renamed("Second", 1)], None)
+        .unwrap();
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.client.room_status().unwrap().can_start
+    });
+    guest.client.disconnect();
+    wait(|| {
+        host.poll();
+        host.client.roster().len() == 1 && host.client.shared_maps() == Some(&[key][..])
+    });
+    assert!(!host.client.room_status().unwrap().can_start);
+}

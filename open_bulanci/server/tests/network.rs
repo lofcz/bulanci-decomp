@@ -1,5 +1,7 @@
 #[path = "../../client/src/network.rs"]
 pub mod network;
+#[path = "network/room.rs"]
+mod room;
 
 use bulanci_core::levels::{LevelAsset, LevelSource};
 use bulanci_core::lockstep::{

@@ -349,7 +349,11 @@ struct Incoming {
     missing: usize,
 }
 
+#[path = "network/lobby.rs"]
+mod lobby;
+
 pub struct NetworkClient {
+    lobby: lobby::Lobby,
     socket: Socket,
     #[cfg(not(target_arch = "wasm32"))]
     host: Option<GameHost>,
@@ -409,6 +413,7 @@ impl NetworkClient {
             host: None,
             link: None,
             rendezvous: None,
+            lobby: lobby::Lobby::default(),
             profiles: profiles.into(),
             slots: Vec::new(),
             roster: Vec::new(),
@@ -601,6 +606,25 @@ impl NetworkClient {
             locals,
             config,
             source,
+            false,
+        )
+    }
+
+    pub fn hosted_lobby(
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        Self::create_room(
+            connect_socket(broker)?,
+            broker,
+            room,
+            locals,
+            config,
+            source,
+            true,
         )
     }
 
@@ -611,6 +635,7 @@ impl NetworkClient {
         locals: &[LocalPlayer],
         config: MatchConfig,
         source: LevelSource,
+        interactive: bool,
     ) -> io::Result<Self> {
         if !valid_room(room) || locals.len() >= config.capacity as usize {
             return Err(invalid(
@@ -618,8 +643,13 @@ impl NetworkClient {
             ));
         }
         let mut client = Self::new(socket, locals)?;
-        client.expected = Some(config.clone());
-        let upload = HostedGame { config, source }.encode()?;
+        client.expected = (!interactive).then(|| config.clone());
+        let upload = HostedGame {
+            config,
+            source,
+            interactive,
+        }
+        .encode()?;
         let now = Instant::now();
         client.rendezvous = Some(Rendezvous {
             addr: broker,
@@ -1120,6 +1150,7 @@ impl NetworkClient {
                 self.send(ping)?;
             }
         }
+        self.drive_room(now)?;
         self.flush_chat(now)?;
         if !self.pending_keys.is_empty() && now >= self.retry_keys {
             self.flush_bonus_keys(now)?;
@@ -1253,12 +1284,7 @@ impl NetworkClient {
             };
             let snapshot = Snapshot::decode(&bytes).map_err(invalid)?;
             self.validate_config(&snapshot.config)?;
-            if snapshot.tick != tick
-                || self
-                    .config
-                    .as_ref()
-                    .is_some_and(|cfg| *cfg != snapshot.config)
-            {
+            if snapshot.tick != tick || !self.accepts_snapshot_config(&snapshot.config) {
                 return Err(invalid("inconsistent game snapshot"));
             }
             self.set_slots(slot, snapshot.config.capacity)?;
@@ -1291,6 +1317,7 @@ impl NetworkClient {
         if !self.playing && self.live {
             if let Some(snapshot) = self.initial.take() {
                 self.playing = true;
+                self.lobby = lobby::Lobby::default();
                 self.rematch_status = None;
                 events.push(NetworkEvent::Started {
                     slot: self.slots[0],
@@ -1333,12 +1360,30 @@ impl NetworkClient {
                     })?;
                 }
             }
+            Message::SharedMaps { catalog, page } if !self.playing => {
+                self.lobby.page(catalog, page)
+            }
+            Message::SourceAck { revision, next } if !self.playing => {
+                self.lobby.acknowledge(revision, next, now)
+            }
             Message::Lobby {
                 slot,
                 roster,
                 config,
-            } if !self.playing => {
+                room,
+            } if !self.playing && self.initial.is_none() && self.incoming.is_none() => {
+                if let Some(old) = self.lobby.status() {
+                    if room.is_none_or(|new| {
+                        new.revision < old.revision
+                            || (new.revision == old.revision
+                                && (new.acknowledged < old.acknowledged
+                                    || new.request < old.request))
+                    }) {
+                        return Ok(());
+                    }
+                }
                 if self.config.is_none()
+                    || room != self.lobby.status()
                     || self.roster != roster
                     || self.slots.first() != Some(&slot)
                 {
@@ -1353,6 +1398,9 @@ impl NetworkClient {
                     self.set_slots(slot, config.capacity)?;
                     self.config = Some(config.clone());
                     self.roster = roster;
+                    if let Some(status) = room {
+                        self.lobby.receive(status);
+                    }
                     events.push(NetworkEvent::Lobby {
                         players: self
                             .roster
@@ -1780,10 +1828,11 @@ impl NetworkClient {
         locals: &[LocalPlayer],
         config: MatchConfig,
         source: LevelSource,
+        interactive: bool,
     ) -> io::Result<Self> {
         let broker = SocketAddr::from((Ipv4Addr::LOCALHOST, BROKER_PORT));
         let socket = Socket::new(broker, Some(url), DATAGRAM_LIMIT)?;
-        Self::create_room(socket, broker, room, locals, config, source)
+        Self::create_room(socket, broker, room, locals, config, source, interactive)
     }
 
     pub fn join_websocket(url: &str, name: &str) -> io::Result<Self> {
