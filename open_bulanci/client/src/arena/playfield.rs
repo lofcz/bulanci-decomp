@@ -905,6 +905,69 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn spotlight_blends_over_player_tints_cloaks_death_and_vampire_fade() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+        const SPOTLIGHT: u32 = 65557;
+        let assets = super::super::tests::supplied_game()?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.retain(|v| v.resource() == Some(SPOTLIGHT));
+        let raw = assets.resource(SPOTLIGHT).unwrap();
+        let shade = &raw[raw.len() - (ARENA_WIDTH * ARENA_HEIGHT) as usize..];
+        let mut sim = EngineSimulation::new();
+        for (slot, color, x) in [
+            (0, 3, 100),
+            (1, 0, 300),
+            (2, 6, 500),
+            (3, 5, 600),
+            (32, 0, 700),
+        ] {
+            sim.add_player(slot, color, x, 200);
+            sim.player_mut(slot).unwrap().walk_frame = 3;
+        }
+        sim.give_bonus(1, bulanci_core::BonusKind::Invisibility);
+        sim.give_bonus(2, bulanci_core::BonusKind::Invisibility);
+        assert!(sim.hit(3, 0, RIGHT));
+        sim.player_mut(32).unwrap().opacity = 50;
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 800, 515, Color::new(175, 106, 65, 255));
+        playfield(&assets, None, &sim.state, &level, 0, &[0, 1]).paint(&mut canvas);
+        for (depth, channels) in [
+            (ColorDepth::TrueColor, [255; 3]),
+            (ColorDepth::Rgb565, [248, 252, 248]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            let standing = |x: u32| [(x - 14, 186), (x - 13, 186), (x - 14, 185)];
+            let falling = [(597, 182), (593, 179), (589, 182)];
+            for (samples, tint, alpha) in [
+                (standing(100), [215, 51, 8], 255),
+                (standing(300), [8, 141, 0], 48),
+                (standing(500), [123, 123, 192], 0),
+                (falling, [187, 100, 187], 255),
+                (standing(700), [95; 3], 127),
+            ] {
+                let highlight = tint.map(|c| c + (255 - c) * 6 / 15);
+                let shadow = tint.map(|c| c - c * 4 / 24);
+                for ((px, py), rgb) in samples.into_iter().zip([tint, highlight, shadow]) {
+                    let darkness = i32::from(shade[(py * 800 + px) as usize]);
+                    let expected: [u8; 3] = std::array::from_fn(|i| {
+                        let background = [175, 106, 65][i] & channels[i];
+                        let actor =
+                            (background + (rgb[i] - background) * alpha / 255) & channels[i];
+                        ((actor - actor * darkness / 255) & channels[i]) as u8
+                    });
+                    assert_eq!(frame[(px, py)].0[..3], expected, "{depth:?}, ({px}, {py})");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn mine_and_weapon_keep_their_relative_order_at_equal_depth() -> anyhow::Result<()> {
         let assets = super::super::tests::supplied_game()?;
         let mut simulation = EngineSimulation::new();
