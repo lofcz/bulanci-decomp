@@ -140,6 +140,121 @@ pub fn portals(json: &str) -> Vec<Portal> {
         .collect()
 }
 
+/// A character of the map editor (`"npc"`), as far as the original engine's
+/// opponents (`InsertOpponent`) and vampires (`InsertVampires`) can play it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Character {
+    /// `"zombik"` is the zombie preset: the vampires of "Exitus".
+    #[serde(default, rename = "vzhled")]
+    pub look: Option<String>,
+    #[serde(default, rename = "barva")]
+    pub color: Option<[i32; 3]>,
+    /// Multiple of the player's pace.
+    #[serde(default = "pace", rename = "rychlost")]
+    pub pace: f64,
+    #[serde(default, rename = "zbran")]
+    pub weapon: Option<String>,
+    /// How many at the start of the match.
+    #[serde(default = "one", rename = "pocet")]
+    pub count: i32,
+    /// Uses the teleports of the map.
+    #[serde(default = "entry", rename = "teleporty")]
+    pub teleports: bool,
+}
+
+fn pace() -> f64 {
+    0.6
+}
+
+fn one() -> i32 {
+    1
+}
+
+impl Character {
+    fn is_zombie(&self) -> bool {
+        self.look.as_deref() == Some("zombik")
+    }
+
+    /// The nearest of the eight colours of the original (client
+    /// `player_color`), or -1 for a random one.
+    fn color_index(&self) -> i32 {
+        const COLORS: [u32; 8] = [
+            0x088d00, 0xcf5757, 0x9c7157, 0xd73308, 0xb3a900, 0xbb64bb, 0x7b7bc0, 0x5f5f5f,
+        ];
+        let Some([r, g, b]) = self.color else {
+            return -1;
+        };
+        let distance = |rgb: u32| {
+            let [_, cr, cg, cb] = rgb.to_be_bytes();
+            (r - cr as i32).pow(2) + (g - cg as i32).pow(2) + (b - cb as i32).pow(2)
+        };
+        (0..8).min_by_key(|&i| distance(COLORS[i])).unwrap() as i32
+    }
+
+    /// Index into `Weapon::ALL`, or -1 for a random one.
+    fn weapon_index(&self) -> i32 {
+        match self.weapon.as_deref() {
+            Some("revolver") => 0,
+            Some("brokovnice") => 1,
+            Some("kulomet") => 4,
+            Some("raketomet") => 5,
+            _ => -1,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct CharacterFields {
+    #[serde(default)]
+    npc: Vec<serde_json::Value>,
+}
+
+/// The characters of a map; malformed ones are skipped.
+pub fn characters(json: &str) -> Vec<Character> {
+    let Ok(fields) = serde_json::from_str::<CharacterFields>(json) else {
+        return Vec::new();
+    };
+    fields
+        .npc
+        .into_iter()
+        .filter_map(|value| serde_json::from_value::<Character>(value).ok())
+        .filter(|c| c.pace.is_finite() && c.count > 0)
+        .take(64)
+        .collect()
+}
+
+/// The engine has four opponent slots (`InsertOpponent`).
+const OPPONENT_SLOTS: i32 = 4;
+
+/// Luau inserting the characters after the players, like "Exitus" inserts its
+/// vampires: the zombie preset inserts the vampires once, any other character
+/// becomes `count` opponents with its colour, weapon and pace (40–200 % of the
+/// player), each with one hit, while opponent slots last.
+fn character_calls(characters: &[Character]) -> Vec<String> {
+    let mut calls = Vec::new();
+    let mut vampires = false;
+    let mut opponents = 0;
+    for c in characters {
+        if c.is_zombie() {
+            if !vampires {
+                vampires = true;
+                calls.push("engine.insert_vampires()".to_owned());
+            }
+            continue;
+        }
+        let speed = (c.pace * 100.0).round().clamp(40.0, 200.0) as i32;
+        for _ in 0..c.count.min(OPPONENT_SLOTS - opponents) {
+            opponents += 1;
+            calls.push(format!(
+                "engine.insert_opponent({}, 1, {speed}, {})",
+                c.color_index(),
+                c.weapon_index()
+            ));
+        }
+    }
+    calls
+}
+
 /// First trace-area id of the editor's teleports, far above the ids of any
 /// level script (the retail levels number their areas from 0).
 pub const FIRST_PORTAL_ZONE: i32 = 0x4F58_0000;
@@ -147,8 +262,8 @@ pub const FIRST_PORTAL_ZONE: i32 = 0x4F58_0000;
 /// the stock level "V zajetí 8-bitu" (`LANDING_INSET`).
 pub const LANDING_INSET: i32 = 10;
 
-/// Luau appended to the translated level script, so the teleports of the map
-/// editor work through the level's own trace areas and `teleport_player_to`,
+/// Luau appended to the translated level script, so the characters and
+/// teleports of the map editor work. The teleports work through the level's own trace areas and `teleport_player_to`,
 /// exactly like the portals of "V zajetí 8-bitu": a Bulánek is sent when his
 /// whole body is in the square (also invisible), lands 10 px from the top left
 /// corner of the destination, and only if it is free; the destinations are
@@ -157,13 +272,16 @@ pub const LANDING_INSET: i32 = 10;
 pub fn script(json: &str) -> Option<String> {
     use std::fmt::Write;
     let portals = portals(json);
-    if !portals.iter().any(|p| p.entry && p.target.is_some()) {
+    let characters = characters(json);
+    let calls = character_calls(&characters);
+    let teleporting = portals.iter().any(|p| p.entry && p.target.is_some());
+    if !teleporting && calls.is_empty() {
         return None;
     }
     let mut out = String::from(
-        "\n-- Extended Bulánci: teleports from the map editor\ndo\n    local portals = {\n",
+        "\n-- Extended Bulánci: characters and teleports from the map editor\ndo\n    local portals = {\n",
     );
-    for p in &portals {
+    for p in portals.iter().filter(|_| teleporting) {
         let place = |x: i32, y: i32| format!("{{place = {{{x}, {y}}}}}");
         let landings: Vec<String> = match &p.target {
             _ if !p.entry => Vec::new(),
@@ -191,21 +309,24 @@ pub fn script(json: &str) -> Option<String> {
             landings.join(", ")
         );
     }
+    // Opponents and vampires step on the squares only when a character of the
+    // map is meant to use them (the stock portals leave them out).
+    let flags = 2 + 4 + if characters.iter().any(|c| c.teleports) { 8 } else { 0 };
+    let inserts: String = calls.iter().map(|call| format!("        {call}\n")).collect();
     let _ = write!(
         out,
         r#"    }}
-    local FIRST_ZONE, LANDING_INSET = {FIRST_PORTAL_ZONE}, {LANDING_INSET}
-    local INCLUDE_INVISIBLE, REQUIRE_CONTAINMENT = 2, 4
+    local FIRST_ZONE, LANDING_INSET, ZONE_FLAGS = {FIRST_PORTAL_ZONE}, {LANDING_INSET}, {flags}
     local REQUIRE_FREE_EXIT = 0
     local initialize, enterZone = Initialize, EnterZone
 
     function Initialize(...)
         local result = initialize(...)
-        if engine.is_server() ~= 0 then
+{inserts}        if engine.is_server() ~= 0 then
             for index, zone in ipairs(portals) do
                 if #zone.exits > 0 then
                     engine.define_trace_area(FIRST_ZONE + index - 1, zone.left, zone.top,
-                        zone.right, zone.bottom, INCLUDE_INVISIBLE + REQUIRE_CONTAINMENT)
+                        zone.right, zone.bottom, ZONE_FLAGS)
                 end
             end
         end
@@ -306,7 +427,36 @@ mod tests {
         assert!(script.contains("{left = 694, top = 377, right = 770, bottom = 440, exits = {}},"));
         assert!(script.contains("exits = {{portal = 1}, {portal = 3}}},"));
         assert!(script.contains("exits = {{place = {400, 300}}}},"));
-        assert_eq!(super::script(r#"{"teleporty":[]}"#), None);
+        assert_eq!(super::script(r#"{"teleporty":[],"npc":[]}"#), None);
+    }
+
+    #[test]
+    fn characters_become_opponents_and_vampires() {
+        let json = r#"{"npc":[
+            {"id":1,"jmeno":"Pepa","barva":[214,130,70],"rychlost":0.6,"zbran":"raketomet","pocet":3},
+            {"id":2,"vzhled":"zombik","pocet":1},
+            {"id":3,"vzhled":"zombik"},
+            {"id":4,"barva":[10,140,0],"zbran":"kulomet","rychlost":3,"pocet":2,"teleporty":false},
+            {"id":5,"pocet":0},
+            {"id":6,"rychlost":"fast"}
+        ]}"#;
+        let characters = characters(json);
+        assert_eq!(characters.len(), 4);
+        assert_eq!(characters[0].color_index(), 1, "orange is nearest to 0xcf5757");
+        assert_eq!(characters[3].color_index(), 0);
+        assert_eq!(
+            character_calls(&characters),
+            [
+                "engine.insert_opponent(1, 1, 60, 5)",
+                "engine.insert_opponent(1, 1, 60, 5)",
+                "engine.insert_opponent(1, 1, 60, 5)",
+                "engine.insert_vampires()",
+                "engine.insert_opponent(0, 1, 200, 4)",
+            ],
+            "four opponent slots, one set of vampires"
+        );
+        let script = script(json).unwrap();
+        assert!(script.contains("ZONE_FLAGS = 1331167232, 10, 14"));
     }
 
     #[test]

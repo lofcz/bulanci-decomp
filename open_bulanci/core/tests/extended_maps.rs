@@ -178,3 +178,94 @@ fn editor_destinations_without_entry_send_nobody() -> Result<()> {
     assert!(walk_into_teleport(&json).is_err(), "walks past the first square");
     Ok(())
 }
+
+#[test]
+fn editor_characters_join_the_match() -> Result<()> {
+    let json = PORTALS.replace(
+        r#""npc":[]"#,
+        r#""npc":[{"id":1,"barva":[214,130,70],"rychlost":0.6,"zbran":"raketomet","pocet":2},
+                  {"id":2,"vzhled":"zombik"}]"#,
+    );
+    let source = LevelSource::from_eap(&with_extension(&json))?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 0, 0);
+    sim.add_player(1, 1, 0, 0);
+    sim.start_round(RoundRules::default(), 5);
+    let (mut runtime, mut level) = LevelRuntime::load_source(source, 5, &mut sim)?;
+    let opponents: Vec<_> = sim.state.players.iter().filter(|p| (36..40).contains(&p.id)).collect();
+    assert_eq!(opponents.len(), 2);
+    for p in &opponents {
+        assert_eq!(p.color, 1);
+        assert_eq!(p.speed_percent, 60);
+        assert_eq!(p.weapon, bulanci_core::Weapon::RocketLauncher);
+        assert!(p.is_alive);
+    }
+    assert_eq!(sim.state.players.iter().filter(|p| p.is_vampire()).count(), 4);
+    // they roam the large world for a while without breaking the level
+    let mut opponent_teleports = 0;
+    for _ in 0..60_000 {
+        runtime.step(&mut level, &mut sim, &[None, None], 1)?;
+        opponent_teleports += sim
+            .state
+            .events
+            .iter()
+            .filter(|e| matches!(e, GameEvent::Teleport { player } if *player >= 32))
+            .count();
+    }
+    for p in sim.state.players.iter().filter(|p| p.is_roaming() && p.is_alive) {
+        let hitbox = p.hitbox();
+        assert!(hitbox.x1 >= 0 && hitbox.y1 >= 0 && hitbox.x2 <= 2400 && hitbox.y2 <= 1545);
+    }
+    eprintln!("opponent and vampire teleports in a minute: {opponent_teleports}");
+    Ok(())
+}
+
+/// Teleports of actors at or above slot 32 in the first steps, with one square
+/// over the whole world sending everybody to a place.
+fn bot_teleports(characters: &str) -> Result<usize> {
+    let json = format!(
+        r#"{{"svet":{{"w":2400,"h":1545,"spawny":[[1100,800],[1300,800]]}},"npc":{characters},
+            "teleporty":[{{"id":1,"x":0,"y":0,"w":2400,"h":1545,"cil":{{"druh":"misto","x":600,"y":400}}}}]}}"#
+    );
+    let source = LevelSource::from_eap(&with_extension(&json))?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 0, 0);
+    sim.add_player(1, 1, 0, 0);
+    sim.start_round(RoundRules::default(), 5);
+    let (mut runtime, mut level) = LevelRuntime::load_source(source, 5, &mut sim)?;
+    let mut teleports = 0;
+    for _ in 0..2000 {
+        runtime.step(&mut level, &mut sim, &[None, None], 1)?;
+        teleports += sim
+            .state
+            .events
+            .iter()
+            .filter(|e| matches!(e, GameEvent::Teleport { player } if *player >= 32))
+            .count();
+    }
+    Ok(teleports)
+}
+
+#[test]
+fn editor_characters_use_teleports_only_when_told() -> Result<()> {
+    assert!(bot_teleports(r#"[{"id":1,"pocet":3}]"#)? > 0);
+    assert_eq!(bot_teleports(r#"[{"id":1,"pocet":3,"teleporty":false}]"#)?, 0);
+    Ok(())
+}
+
+/// Writes the large test map with characters and teleports for a look in the
+/// client: `EXTENDED_MAP_OUT=<file> cargo test -p bulanci_core --test
+/// extended_maps -- --ignored`.
+#[test]
+#[ignore]
+fn write_demo_map() -> Result<()> {
+    let Some(path) = std::env::var_os("EXTENDED_MAP_OUT") else {
+        return Ok(());
+    };
+    let json = PORTALS.replace(
+        r#""npc":[]"#,
+        r#""npc":[{"id":1,"barva":[123,123,192],"rychlost":0.8,"zbran":"brokovnice","pocet":2}]"#,
+    );
+    std::fs::write(path, with_extension(&json))?;
+    Ok(())
+}
