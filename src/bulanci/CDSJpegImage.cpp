@@ -30,11 +30,6 @@ struct VirtualArray {
     boolean clear;
     Control* next;
 
-    void Prepend(Control*& head) {
-        next = head;
-        head = static_cast<Control*>(this);
-    }
-
     typedef T** (*Allocate)(j_common_ptr, int, JDIMENSION, JDIMENSION);
 
     void Realize(j_common_ptr context, Allocate allocate) {
@@ -114,13 +109,14 @@ static inline T** InitializeRows(T** rows, T* data, JDIMENSION width, JDIMENSION
 }
 
 template<class Control>
-static inline Control* RequestArray(j_common_ptr context, int pool, boolean clear, JDIMENSION width,
-                                    JDIMENSION height) {
-    Control* array = AllocateItems<Control>(context, pool, 1);
+static inline Control* RegisterArray(Control*& head, Control* array, boolean clear, JDIMENSION width,
+                                     JDIMENSION height) {
     array->rows = NULL;
     array->height = height;
     array->width = width;
     array->clear = clear;
+    array->next = head;
+    head = array;
     return array;
 }
 
@@ -352,17 +348,15 @@ JBLOCKARRAY CDSJpegImage::AllocateBlocks(
 jvirt_sarray_ptr CDSJpegImage::RequestSamples(
     j_common_ptr context, int, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
     JpegMemory* memory = JpegMemory::From(context);
-    jvirt_sarray_ptr array = RequestArray<jvirt_sarray_control>(context, JPOOL_IMAGE, clear, width, height);
-    array->Prepend(memory->sampleArrays);
-    return array;
+    jvirt_sarray_ptr array = AllocateItems<jvirt_sarray_control>(context, JPOOL_IMAGE, 1);
+    return RegisterArray(memory->sampleArrays, array, clear, width, height);
 }
 
 jvirt_barray_ptr CDSJpegImage::RequestBlocks(
     j_common_ptr context, int pool, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
     JpegMemory* memory = JpegMemory::From(context);
-    jvirt_barray_ptr array = RequestArray<jvirt_barray_control>(context, pool, clear, width, height);
-    array->Prepend(memory->blockArrays);
-    return array;
+    jvirt_barray_ptr array = AllocateItems<jvirt_barray_control>(context, pool, 1);
+    return RegisterArray(memory->blockArrays, array, clear, width, height);
 }
 
 void CDSJpegImage::RealizeArrays(j_common_ptr context) {
