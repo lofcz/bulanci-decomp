@@ -82,6 +82,8 @@ fn scaled_touch_taps_between_ticks_equip_the_tapped_weapon_once_without_shooting
     Ok(())
 }
 
+mod armory;
+
 #[test]
 fn dragging_off_a_card_or_closing_while_held_never_fires_or_equips() -> anyhow::Result<()> {
     let mut play = practice()?;

@@ -2,6 +2,7 @@ use super::{widgets::*, Camera, Hud};
 use crate::gfx::Color;
 use bulanci_core::arena::{
     combat::{DASH_COOLDOWN, PISTOL_RELOAD},
+    rules::economy,
     Actor, Frame, Mode, Phase, Weapon, HZ, MAX_HEALTH,
 };
 
@@ -119,6 +120,33 @@ impl Deck<'_> {
             self.fill(26 + i * 152 / 10, 550, 2, 7, INK);
         }
         self.text(26, 571, &format!("{} K    {} D", p.kills, p.deaths), PALE);
+        if economy::enabled(frame) {
+            let cash = format!("${}", p.cash);
+            self.text(178 - self.font.width(&cash), 571, &cash, GOLD);
+        }
+        if choose && economy::buy_time(frame) {
+            let time = frame.phase_end - now;
+            let seconds = time.div_ceil(HZ);
+            let ink = if seconds <= 3 { RED } else { GOLD };
+            self.center(244, 537, if touch { "Buy" } else { "Buy    I" }, ink);
+            self.fill(202, 550, 84, 7, LINE);
+            self.fill(
+                202,
+                550,
+                (84 * time.min(economy::BUY_TICKS) / economy::BUY_TICKS) as i32,
+                7,
+                ink,
+            );
+            self.center(244, 571, &format!("{seconds}s left"), WHITE);
+        } else {
+            self.dash(frame, p);
+        }
+        self.loadout(frame, p, choose, touch);
+        self.objective(frame, p, camera);
+    }
+
+    fn dash(&mut self, frame: &Frame, p: &Actor) {
+        let now = frame.tick;
         let dash = p.dash_ready.saturating_sub(now);
         let ready = dash == 0 && p.alive() && frame.phase == Phase::Live;
         let status = if !p.alive() || frame.phase != Phase::Live {
@@ -135,6 +163,10 @@ impl Deck<'_> {
         let charge = DASH_COOLDOWN.saturating_sub(dash) * 84 / DASH_COOLDOWN;
         self.fill(202, 550, charge as i32, 7, if ready { GOLD } else { PALE });
         self.center(244, 571, &status, if ready { GOLD } else { PALE });
+    }
+
+    fn loadout(&mut self, frame: &Frame, p: &Actor, choose: bool, touch: bool) {
+        let now = frame.tick;
         if choose {
             self.fill(314, 528, 20, 19, LINE);
             if touch {
@@ -178,7 +210,6 @@ impl Deck<'_> {
                 },
             );
         }
-        self.objective(frame, p, camera);
     }
 
     fn objective(&mut self, f: &Frame, p: &Actor, camera: Camera) {
@@ -336,9 +367,10 @@ impl Deck<'_> {
         }
     }
 
-    pub(super) fn player_help(&mut self, touch: bool, mode: Mode) {
+    pub(super) fn player_help(&mut self, touch: bool, frame: &Frame) {
+        let armory = economy::enabled(frame);
         if touch {
-            self.touch_help(mode);
+            self.touch_help(frame.mode, armory);
             return;
         }
         self.panel(158, 82, 484, 432, INK);
@@ -356,7 +388,11 @@ impl Deck<'_> {
             ("F   /   X", "Team marker   /   Danger"),
             ("Hold E", "Plant or defuse while still"),
             ("G   or tap Drop bomb", "Drop the bomb for a teammate"),
-            ("I   /   Q or C", "Weapon panel   /   Cycle weapons"),
+            if armory {
+                ("I   /   Q or C", "Armory while buying   /   Cycle")
+            } else {
+                ("I   /   Q or C", "Weapon panel   /   Cycle weapons")
+            },
             ("1   2   3   4", "Pistol, shotgun, machine gun, rocket"),
             ("5   6   7", "Mine, detonator, sniper rifle"),
             ("8   9   0", "Flash, smoke, HE grenade"),
@@ -375,7 +411,7 @@ impl Deck<'_> {
         }
     }
 
-    fn touch_help(&mut self, mode: Mode) {
+    fn touch_help(&mut self, mode: Mode, armory: bool) {
         let inset = if mode == Mode::Competitive {
             0
         } else if mode.team_play() {
@@ -399,7 +435,11 @@ impl Deck<'_> {
         row("Double arrow", "Dash when ready");
         row("Crosshair   /   + and -", "Toggle scope or zoom");
         row("Opposing arrows", "Cycle weapons");
-        row("Weapon numbers", "Tap to open the weapon panel");
+        if armory {
+            row("Weapon numbers", "Tap to equip or buy before the round");
+        } else {
+            row("Weapon numbers", "Tap to open the weapon panel");
+        }
         if mode.team_play() {
             row("Pin above left stick", "Tap to mark your position");
             row("Drag the pin", "Release to mark a spot");

@@ -191,6 +191,7 @@ impl Controls {
                 vote: self.command.vote,
                 drop_bomb: active && self.command.drop_bomb,
                 weapon: self.command.weapon.filter(|_| active),
+                buy: self.command.buy.filter(|_| active),
                 ..Command::default()
             };
             self.scoped = false;
@@ -318,6 +319,11 @@ impl Controls {
 
     pub fn equip(&mut self, weapon: Weapon) {
         self.command.weapon = Some(weapon);
+    }
+
+    pub fn buy(&mut self, weapon: Weapon) {
+        self.command.buy = Some(weapon);
+        self.command.weapon = None;
     }
 
     pub fn drop_bomb(&mut self) {

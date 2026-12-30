@@ -167,6 +167,9 @@ impl Deck<'_> {
         let clock = match f.phase {
             Phase::Finished => "Final".to_string(),
             Phase::RoundOver => "Break".to_string(),
+            Phase::Warmup if bulanci_core::arena::rules::economy::buy_time(f) => {
+                format!("Buy {remaining}s")
+            }
             Phase::Warmup => format!("Ready {}", remaining),
             _ if f.phase_end == 0 => stamp(f.tick / HZ),
             _ => stamp(remaining),

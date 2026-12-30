@@ -50,6 +50,7 @@ pub(super) struct Hud {
     capture: bool,
     drop_requested: bool,
     weapon_requested: Option<Weapon>,
+    purchase_requested: Option<Weapon>,
     picker: weapons::Picker,
     touch: bool,
 }
@@ -84,6 +85,10 @@ impl Hud {
         self.weapon_requested
     }
 
+    pub fn purchase(&self) -> Option<Weapon> {
+        self.purchase_requested
+    }
+
     pub fn dropped(&self) -> bool {
         self.drop_requested
     }
@@ -99,6 +104,7 @@ impl Hud {
     pub fn dismiss(&mut self) -> bool {
         self.drop_requested = false;
         self.weapon_requested = None;
+        self.purchase_requested = None;
         self.picker = weapons::Picker::default();
         let open = self.panel != Panel::Play;
         self.panel = Panel::Play;
@@ -110,9 +116,7 @@ impl Hud {
     }
 
     pub fn observe(&mut self, frame: &Frame, local: u8) {
-        if self.panel == Panel::Weapons && !self.can_choose(frame, local) {
-            self.dismiss();
-        }
+        self.refresh_inventory(frame, local);
         let now = frame.tick;
         if let Some((seed, map, tick)) = self.seen {
             if seed != frame.seed || map != frame.map || now < tick {
@@ -201,10 +205,9 @@ impl Hud {
         use KeyCode::*;
         self.drop_requested = false;
         self.weapon_requested = None;
+        self.purchase_requested = None;
         self.touch = input.touch_active();
-        if self.panel == Panel::Weapons && !self.can_choose(frame, local) {
-            self.dismiss();
-        }
+        self.refresh_inventory(frame, local);
         let click = if input.left_pressed && !input.pointer_cancelled {
             let (x, y) = input.pressed_at.unwrap_or(input.mouse);
             Some((x.floor() as i32, y.floor() as i32))
@@ -216,10 +219,10 @@ impl Hud {
             || (self.panel != Panel::Play && (input.left_down || click.is_some()));
         if matches!(self.panel, Panel::Play | Panel::Weapons)
             && self.can_choose(frame, local)
-            && (key(KeyI) || click.is_some_and(weapons::strip))
+            && (key(KeyI) || click.is_some_and(|p| weapons::strip(frame, p)))
         {
             self.capture |= click.is_some() || input.left_down;
-            self.toggle(Panel::Weapons);
+            self.toggle_inventory(frame);
             return VoteCommand::None;
         }
         if click.is_some_and(|(x, y)| {
@@ -301,7 +304,7 @@ impl Hud {
             Panel::Weapons if key(Backspace) => self.panel = Panel::Play,
             Panel::Weapons => {
                 if let Some(actor) = frame.player(local) {
-                    self.choose(actor, input, click);
+                    self.choose(frame, actor, input, click);
                 }
             }
             Panel::Help if click.is_some() || key(Backspace) => self.panel = Panel::Play,
@@ -342,10 +345,9 @@ impl Hud {
         }
         match self.panel {
             Panel::Scores => d.scores(frame, self.page, Some(local), "Tab or tap to close"),
-            Panel::Help => d.player_help(self.touch, frame.mode),
+            Panel::Help => d.player_help(self.touch, frame),
             Panel::Weapons => {
-                self.picker
-                    .draw(&mut d, cast, player, frame.tick, self.touch);
+                self.picker.draw(&mut d, cast, player, frame, self.touch);
                 if let Some(vote) = frame.objectives.vote {
                     ballot::prompt(&mut d, frame, local, vote);
                 }

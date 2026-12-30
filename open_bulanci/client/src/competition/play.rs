@@ -366,6 +366,9 @@ impl Feed {
                 }
                 self.controls
                     .sample(frame, player, input, self.hud.modal(), vote);
+                if let Some(weapon) = self.hud.purchase() {
+                    self.controls.buy(weapon);
+                }
                 if let Some(weapon) = self.hud.chosen_weapon() {
                     self.controls.equip(weapon);
                 }
