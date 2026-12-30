@@ -152,6 +152,8 @@ export type Bulanci = {
 	-- Monotonic time + frame delta, both in ms.
 	now: () -> number,
 	dt: () -> number,
+	local_players: () -> number?,
+	lobby_settings: () -> (boolean, number, number, boolean),
 	-- Is the pointer currently over this input_region?
 	hovered: (id: Node) -> boolean,
 	pressed: (id: Node) -> boolean,

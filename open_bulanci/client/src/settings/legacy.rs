@@ -222,7 +222,11 @@ fn read_bindings(
             player.name = name;
         }
     }
-    let _lobby = reader.take(4)?;
+    settings.lobby.join = reader.byte()? == 1;
+    settings.lobby.total = reader.byte()?.saturating_add(1);
+    settings.lobby.local = usize::from(reader.byte()?) + 1;
+    let _protocol = reader.byte()?;
+    settings.normalize_lobby();
     settings.mode = match reader.byte()? {
         0 => Mode::Kills,
         1 => Mode::Time,

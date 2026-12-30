@@ -4,6 +4,7 @@ use std::net::SocketAddr;
 use bulanci_core::engine::MAX_LOCAL_PLAYERS;
 use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use bulanci_core::lockstep::MAX_PLAYERS;
+use bulanci_core::scene::host::LobbyOptions;
 use bulanci_core::transport::{valid_room, valid_text, BROKER_PORT, DEFAULT_PORT, MAX_NAME};
 use bulanci_core::WeaponMode;
 use serde::{Deserialize, Serialize};
@@ -238,6 +239,7 @@ pub struct Settings {
     pub music: u8,
     pub effects: u8,
     pub fullscreen: bool,
+    pub lobby: LobbyOptions,
     pub profiles: [LocalPlayer; 6],
     pub level: u32,
     pub level_guid: String,
@@ -267,6 +269,7 @@ impl Default for Settings {
             music: 50,
             effects: 50,
             fullscreen: false,
+            lobby: LobbyOptions::default(),
             profiles: [
                 player("Bulík", 0, arrows),
                 player("Bulík", 0, esdf),
@@ -290,6 +293,26 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub(crate) fn remember_lobby(&mut self, route: &str) -> bool {
+        let Some(options) = Lobby::options(route) else {
+            return false;
+        };
+        if self.lobby == options {
+            return false;
+        }
+        self.lobby = options;
+        true
+    }
+
+    pub(crate) fn normalize_lobby(&mut self) {
+        let options = &mut self.lobby;
+        options.total = options.total.clamp(1, MAX_PLAYERS);
+        options.local = options.local.clamp(1, MAX_LOCAL_PLAYERS);
+        if !options.join {
+            options.local = options.local.min(options.total as usize);
+        }
+    }
+
     pub(crate) fn installed_level<'a>(
         &self,
         levels: &'a [LevelDescriptor],
@@ -493,7 +516,7 @@ pub(super) struct Lobby {
 }
 
 impl Lobby {
-    pub fn parse(route: &str, browser: bool) -> Option<Self> {
+    fn options(route: &str) -> Option<LobbyOptions> {
         let mut parts = route.split('/');
         if parts.next()? != "setup" {
             return None;
@@ -505,21 +528,39 @@ impl Lobby {
         };
         let total: u8 = parts.next()?.parse().ok()?;
         let local: usize = parts.next()?.parse().ok()?;
-        let mut network = match parts.next()? {
-            "lan" => Network::Lan,
-            "internet" => Network::Internet,
+        let internet = match parts.next()? {
+            "lan" => false,
+            "internet" => true,
             _ => return None,
         };
         if parts.next().is_some()
             || !(1..=MAX_PLAYERS).contains(&total)
             || !(1..=MAX_LOCAL_PLAYERS).contains(&local)
+            || (!join && local > total as usize)
         {
             return None;
         }
+        Some(LobbyOptions {
+            join,
+            total,
+            local,
+            internet,
+        })
+    }
+
+    pub fn parse(route: &str, browser: bool) -> Option<Self> {
+        let LobbyOptions {
+            join,
+            total,
+            local,
+            internet,
+        } = Self::options(route)?;
+        let mut network = if internet {
+            Network::Internet
+        } else {
+            Network::Lan
+        };
         if !join {
-            if local > total as usize {
-                return None;
-            }
             if local == total as usize {
                 network = Network::Local;
             } else if browser {

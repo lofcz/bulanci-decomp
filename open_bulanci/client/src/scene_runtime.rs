@@ -121,6 +121,7 @@ pub(crate) fn build_services(app: &ClientApp) -> HostServices {
     let cursor = app.cursor.clone();
     HostServices {
         local_players: None,
+        lobby: app.menus.settings.lobby,
         random: cursor.random.clone(),
         cursor_dot: Some(std::rc::Rc::new(move |now, mouse| cursor.dot(now, mouse))),
         measure: Some(std::rc::Rc::new(measure)),

@@ -179,6 +179,10 @@ impl Client {
     fn watch_history_page(&mut self, page: usize) -> Result<()> {
         self.key(KeyCode::ArrowRight)?;
         assert_eq!(self.app.menus.settings.history_page, page);
+        assert_eq!(
+            crate::settings::load(&*self.app.preferences).history_page,
+            page
+        );
         assert!(self.app.menus.movie.is_none());
         let capture = |client: &mut Client, name: &str| -> Result<_> {
             client.input.mouse = (170., 555.);
@@ -213,6 +217,74 @@ impl Client {
         assert!(self.app.menus.movie.is_some());
         Ok(())
     }
+}
+
+#[test]
+fn fullscreen_saves_skip_unconfirmed_balance_and_key_changes() {
+    use super::tests::{click, menus, press};
+    use winit::keyboard::KeyCode::*;
+    let store = Preferences::default();
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    let toggle = |menu: &mut super::Menus| {
+        let mut input = Input::default();
+        input.key(F11, true);
+        assert!(menu.handle_display_shortcut(&mut input));
+        crate::settings::save(&store, &menu.committed_settings());
+        crate::settings::load(&store)
+    };
+    click(&mut menu, 666, 271);
+    press(&mut menu, Minus);
+    let saved = toggle(&mut menu);
+    assert!(saved.fullscreen);
+    assert_eq!((saved.music, saved.effects), (50, 50));
+    assert_eq!(menu.settings.music, 51);
+    press(&mut menu, Escape);
+    click(&mut menu, 290, 230);
+    click(&mut menu, 420, 310);
+    press(&mut menu, KeyX);
+    let saved = toggle(&mut menu);
+    assert!(!saved.fullscreen);
+    assert_eq!(saved.players(1)[0].keys[4], Space);
+    assert_eq!(menu.settings.players(1)[0].keys[4], KeyX);
+    click(&mut menu, 490, 366);
+    crate::settings::save(&store, &menu.committed_settings());
+    assert_eq!(crate::settings::load(&store).players(1)[0].keys[4], KeyX);
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
+    use crate::surface::{Surface, SurfaceLayer};
+    let mut client = Client::new(true)?;
+    let reopen = |client: &mut Client| -> Result<()> {
+        client.app.menus.close();
+        client.app.menus.settings = crate::settings::load(&*client.app.preferences);
+        let scene = crate::scene_runtime::load_menu(&client.app).unwrap();
+        client
+            .app
+            .surfaces
+            .set_base(Surface::scene(scene, SurfaceLayer::Base));
+        client.input.mouse = (170., 555.);
+        client.frame(16)
+    };
+    reopen(&mut client)?;
+    let initial = client.capture("setup-default")?;
+    client.click(288, 198)?;
+    client.input.mouse = (170., 555.);
+    client.frame(16)?;
+    let training = client.capture("setup-chosen")?;
+    client.click(294, 530)?;
+    assert_eq!(client.app.menus.lobby().unwrap().local, 1);
+    reopen(&mut client)?;
+    let restored = client.capture("setup-restored")?;
+    let options = |image: &RgbaImage| image.view(250, 278, 172, 87).to_image();
+    assert!(options(&initial) != options(&training));
+    assert!(options(&training) == options(&restored));
+    client.key(KeyCode::Enter)?;
+    let lobby = client.app.menus.lobby().unwrap();
+    assert_eq!((lobby.total, lobby.local), (1, 1));
+    Ok(())
 }
 
 #[test]

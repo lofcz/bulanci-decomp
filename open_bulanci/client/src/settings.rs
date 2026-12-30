@@ -64,14 +64,60 @@ pub fn load_with_levels(store: &dyn SettingsStore, levels: &[LevelDescriptor]) -
         }
     }
     store.loaded(&settings);
-    if saved
-        .as_ref()
-        .is_some_and(|s| s.get("weapon_mode").is_none())
-    {
-        if let Some(retail) = original() {
-            settings.weapon_mode = retail.weapon_mode;
+    if let Some(saved) = saved.as_ref().and_then(Value::as_object) {
+        let missing = |key: &str| !saved.contains_key(key);
+        let fields = [
+            "lobby",
+            "profiles",
+            "level",
+            "mode",
+            "weapon_mode",
+            "limits",
+            "records",
+            "history_page",
+            "music",
+            "effects",
+        ];
+        if fields.into_iter().any(missing) {
+            if let Some(retail) = original() {
+                if missing("lobby") {
+                    settings.lobby = retail.lobby;
+                }
+                if missing("profiles") {
+                    settings.profiles = retail.profiles;
+                }
+                if missing("level") && missing("level_guid") {
+                    settings.level = retail.level;
+                    settings.level_guid = retail.level_guid;
+                }
+                if missing("mode") {
+                    settings.mode = retail.mode;
+                }
+                if missing("weapon_mode") {
+                    settings.weapon_mode = retail.weapon_mode;
+                }
+                if missing("limits") {
+                    settings.limits = retail.limits;
+                }
+                if missing("records") {
+                    settings.records = retail.records;
+                }
+                if missing("history_page") {
+                    settings.history_page = retail.history_page;
+                }
+                if missing("music") && missing("effects") {
+                    settings.music = retail.music;
+                    settings.effects = retail.effects;
+                }
+            }
+            match (missing("music"), missing("effects")) {
+                (true, false) => settings.music = 100u8.saturating_sub(settings.effects),
+                (false, true) => settings.effects = 100u8.saturating_sub(settings.music),
+                _ => {}
+            }
         }
     }
+    settings.normalize_lobby();
     let selected = (settings.level, &settings.level_guid);
     for (key, guid) in std::iter::once(selected).chain(levels.iter().map(|l| (l.key, &l.guid))) {
         if settings.records.is_empty() {

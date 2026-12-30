@@ -74,6 +74,18 @@ enum SavedDialog {
     },
 }
 
+impl SavedDialog {
+    fn restore(&self, settings: &mut Settings) {
+        match *self {
+            Self::Balance { music, effects } => {
+                settings.music = music;
+                settings.effects = effects;
+            }
+            Self::Keys { count, slot, keys } => settings.players_mut(count)[slot].keys = keys,
+        }
+    }
+}
+
 pub struct Menus {
     pub settings: Settings,
     levels: Vec<LevelDescriptor>,
@@ -225,7 +237,9 @@ impl Menus {
             return false;
         }
         input.pressed.retain(|key| !matches!(key, Enter | F11));
-        self.settings.fullscreen = !self.settings.fullscreen;
+        if !cfg!(target_arch = "wasm32") {
+            self.settings.fullscreen = !self.settings.fullscreen;
+        }
         true
     }
 
@@ -691,16 +705,17 @@ impl Menus {
     }
 
     fn cancel_dialog(&mut self) {
-        match self.saved.take() {
-            Some(SavedDialog::Balance { music, effects }) => {
-                self.settings.music = music;
-                self.settings.effects = effects;
-            }
-            Some(SavedDialog::Keys { count, slot, keys }) => {
-                self.settings.players_mut(count)[slot].keys = keys;
-            }
-            None => {}
+        if let Some(dialog) = self.saved.take() {
+            dialog.restore(&mut self.settings);
         }
+    }
+
+    pub(crate) fn committed_settings(&self) -> std::borrow::Cow<'_, Settings> {
+        let mut settings = std::borrow::Cow::Borrowed(&self.settings);
+        if let Some(dialog) = &self.saved {
+            dialog.restore(settings.to_mut());
+        }
+        settings
     }
 
     fn reset_focus(&mut self) {

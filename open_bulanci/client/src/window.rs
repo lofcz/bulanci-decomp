@@ -17,6 +17,24 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::Fullscreen;
 use winit::window::{Window, WindowId};
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static BROWSER_FULLSCREEN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn ob_fullscreen_changed(active: bool) {
+    BROWSER_FULLSCREEN.set(Some(active));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn display_event(name: &str) {
+    if let (Some(window), Ok(event)) = (web_sys::window(), web_sys::Event::new(name)) {
+        let _ = window.dispatch_event(&event);
+    }
+}
+
 struct Player {
     options: Options,
     app: ClientApp,
@@ -208,6 +226,9 @@ impl Desktop {
         }
         #[cfg(target_arch = "wasm32")]
         {
+            if self.player.frames == 0 && self.player.app.menus.settings.fullscreen {
+                display_event("ob-restore-fullscreen");
+            }
             let pending = self.pending.clone();
             let web_window = window.clone();
             wasm_bindgen_futures::spawn_local(async move {
@@ -269,6 +290,13 @@ impl Desktop {
                 let Some(renderer) = self.renderer.as_mut() else {
                     return Ok(false);
                 };
+                #[cfg(target_arch = "wasm32")]
+                if let Some(active) = BROWSER_FULLSCREEN.take() {
+                    if self.player.app.menus.settings.fullscreen != active {
+                        self.player.app.menus.settings.fullscreen = active;
+                        self.player.app.save_preferences();
+                    }
+                }
                 let input = &mut self.player.input;
                 #[cfg(target_arch = "wasm32")]
                 let tapped = input.tapped_field();
@@ -276,11 +304,7 @@ impl Desktop {
                     #[cfg(not(target_arch = "wasm32"))]
                     self.player.app.save_preferences();
                     #[cfg(target_arch = "wasm32")]
-                    if let (Some(window), Ok(event)) =
-                        (web_sys::window(), web_sys::Event::new("ob-fullscreen"))
-                    {
-                        let _ = window.dispatch_event(&event);
-                    }
+                    display_event("ob-fullscreen");
                 }
                 let cursor_visible = self.player.system_cursor();
                 if self.player.frame(Some(renderer))? {

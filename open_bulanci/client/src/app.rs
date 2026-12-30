@@ -197,7 +197,7 @@ impl ClientApp {
     }
 
     pub fn save_preferences(&self) {
-        settings::save(&*self.preferences, &self.menus.settings);
+        settings::save(&*self.preferences, &self.menus.committed_settings());
         self.set_volumes();
     }
 
@@ -458,6 +458,9 @@ impl ClientApp {
             if history
                 && (!self.menus.showing_history() || self.menus.settings.history_page != page)
             {
+                if self.menus.settings.history_page != page && !self.direct {
+                    self.save_preferences();
+                }
                 movie = self.menus.stop_history_movie().or(movie);
             }
             if matches!(self.phase, AppPhase::Menu | AppPhase::Connecting)
@@ -645,6 +648,8 @@ impl ClientApp {
                     .open_at(&name, self.mouse_logical, self.last_frame_ms)
                 {
                     self.push_overlay(&name);
+                } else if self.menus.settings.remember_lobby(&name) && !self.direct {
+                    self.save_preferences();
                 }
             }
             HostCommand::PopScene => {

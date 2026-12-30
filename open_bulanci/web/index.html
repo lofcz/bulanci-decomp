@@ -217,6 +217,7 @@ async function play(event) {
         if (preview) runtime.ob_goto_scene(preview)
         if (runtime.ob_set_master_volume && !el('mute').checked) {
             el('volume').hidden = el('sound').hidden = false
+            sound(volume)
         }
         livePreview()
         el('canvas').focus()
@@ -337,6 +338,7 @@ el('zoom').oninput = event => scale(event.target.value)
 el('fit').onclick = () => stage.classList.add('fit')
 function showFullscreen(active) {
     stage.classList.toggle('expanded', active)
+    if (!game.hidden) runtime.ob_fullscreen_changed(active)
     fitViewport()
     el('canvas').focus({preventScroll:true})
 }
@@ -352,7 +354,14 @@ async function toggleFullscreen() {
 }
 document.addEventListener('fullscreenchange', () => showFullscreen(document.fullscreenElement === stage))
 window.addEventListener('ob-fullscreen', toggleFullscreen)
+window.addEventListener('ob-restore-fullscreen', () => showFullscreen(true))
 window.addEventListener('keydown', event => {
+    if (event.target === typing && (event.key === 'F11' || (event.altKey && event.key === 'Enter'))) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) toggleFullscreen()
+        return
+    }
     if (event.key === 'Escape' && !document.fullscreenElement && stage.classList.contains('expanded')) {
         event.preventDefault()
         event.stopPropagation()
@@ -363,8 +372,16 @@ el('fullscreen').onclick = el('restore').onclick = toggleFullscreen
 el('restore').onmousedown = event => event.preventDefault()
 controls.onmousedown = event => { if (event.target.closest('button')) event.preventDefault() }
 let volume = 100
+const volumeKey = 'bulanci/Software/OpenBulanci/MasterVolume'
+try {
+    const saved = Number(localStorage.getItem(volumeKey))
+    if (Number.isInteger(saved) && saved > 0 && saved <= 100) volume = saved
+} catch {}
 function sound(amount) {
-    if (amount > 0) volume = amount
+    if (amount > 0 && amount !== volume) {
+        volume = amount
+        try { localStorage.setItem(volumeKey, String(volume)) } catch {}
+    }
     el('volume').value = amount
     el('sound').textContent = amount > 0 ? 'Mute' : 'Unmute'
     runtime.ob_set_master_volume(amount)

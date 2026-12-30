@@ -126,7 +126,7 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
         data.extend([i, 0, 6, 0, 0, 0]);
         data.extend(b"P\xf8\xedli\x9a");
     }
-    data.extend([0, 2, 2, 0, 2, 0]);
+    data.extend([1, 0, 1, 1, 2, 0]);
     for value in [19i32, 150, 32, -14, 0x13579bdf, 2, 36] {
         data.extend(value.to_le_bytes());
     }
@@ -143,6 +143,8 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
     config_blob::save(&store, &data);
     let settings = load_with_levels(&store, std::slice::from_ref(&level));
     assert_eq!(settings.level, 7654321);
+    assert!(settings.lobby.join && !settings.lobby.internet);
+    assert_eq!((settings.lobby.total, settings.lobby.local), (1, 2));
     assert_eq!(settings.level_guid, guid);
     assert_eq!(settings.mode, Mode::Lives);
     assert_eq!(settings.weapon_mode, WeaponMode::BasicWeapons);
@@ -174,7 +176,13 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
     assert_eq!(reopened.records[guid][0].name, "Žluťoučký 🦜");
     store.set_bytes(PLAYER_SETTINGS, br#"{"music":34}"#);
     let mut upgraded = load_with_levels(&store, &[]);
-    assert_eq!(upgraded.music, 34);
+    assert_eq!((upgraded.music, upgraded.effects), (34, 66));
+    assert_eq!(upgraded.lobby, settings.lobby);
+    assert_eq!(upgraded.profiles[5].keys, settings.profiles[5].keys);
+    assert_eq!(upgraded.profiles[5].name, "Příliš");
+    assert_eq!(upgraded.history_page, 2);
+    assert_eq!(upgraded.limits, [19, 150, 32]);
+    assert_eq!(upgraded.records[guid][0].name, "Žluťoučký 🦜");
     assert_eq!(upgraded.weapon_mode, WeaponMode::BasicWeapons);
     save(&store, &upgraded);
     let saved: Settings = serde_json::from_slice(&store.get_bytes(PLAYER_SETTINGS).unwrap())?;
@@ -182,6 +190,27 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
     upgraded.weapon_mode = WeaponMode::AllWeapons;
     save(&store, &upgraded);
     assert_eq!(load(&dir.session()).weapon_mode, WeaponMode::AllWeapons);
+    Ok(())
+}
+
+#[test]
+fn restored_setup_bounds_and_one_sided_volume_survive_a_second_save() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    store.set_bytes(
+        PLAYER_SETTINGS,
+        br#"{"effects":83,"lobby":{"total":2,"local":3}}"#,
+    );
+    let mut settings = load(&store);
+    assert_eq!((settings.music, settings.effects), (17, 83));
+    assert_eq!((settings.lobby.total, settings.lobby.local), (2, 2));
+    assert!(settings.remember_lobby("setup/join/2/3/internet"));
+    save(&store, &settings);
+    let reopened = load(&dir.session());
+    assert_eq!(reopened.lobby, settings.lobby);
+    assert!(reopened.lobby.join && reopened.lobby.internet);
+    assert_eq!((reopened.lobby.total, reopened.lobby.local), (2, 3));
+    assert_eq!((reopened.music, reopened.effects), (17, 83));
     Ok(())
 }
 

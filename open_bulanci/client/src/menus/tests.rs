@@ -31,6 +31,10 @@ pub(super) fn type_text(menu: &mut Menus, text: &str) {
 }
 
 fn scene() -> SceneManager {
+    scene_with_services(HostServices::default())
+}
+
+fn scene_with_services(services: HostServices) -> SceneManager {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../paks/base_ui");
     let read = |file: &str| std::fs::read(root.join(file)).ok();
     let libs = [
@@ -40,7 +44,39 @@ fn scene() -> SceneManager {
         ("poem", "lib/poem.luau"),
         ("startgame1", "lib/startgame1.luau"),
     ];
-    SceneManager::load("main_menu", &read, &libs, HostServices::default()).unwrap()
+    SceneManager::load("main_menu", &read, &libs, services).unwrap()
+}
+
+#[test]
+fn setup_radios_restore_the_saved_route_and_keep_returning_locals_together() {
+    for (route, returning, expected) in [
+        ("setup/create/1/1/lan", None, "setup/create/1/1/lan"),
+        ("setup/create/4/2/lan", None, "setup/create/4/2/lan"),
+        ("setup/join/1/3/internet", None, "setup/join/1/3/internet"),
+        ("setup/join/3/1/lan", Some(2), "setup/create/2/2/lan"),
+    ] {
+        let mut settings = Settings::default();
+        assert!(settings.remember_lobby(route));
+        let scene = scene_with_services(HostServices {
+            lobby: settings.lobby,
+            local_players: returning,
+            ..HostServices::default()
+        });
+        scene
+            .host()
+            .tick(
+                0,
+                FrameInput {
+                    keys_pressed: vec!["enter".into()],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            scene.host().drain_commands(),
+            [HostCommand::PushScene(expected.into())]
+        );
+    }
 }
 
 #[test]

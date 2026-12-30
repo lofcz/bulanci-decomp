@@ -104,6 +104,21 @@ impl SceneRandom {
 
 pub type CursorDot = Rc<dyn Fn(u64, (f32, f32)) -> Option<(usize, usize, i32, i32)>>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct LobbyOptions {
+    pub join: bool,
+    pub total: u8,
+    pub local: usize,
+    pub internet: bool,
+}
+
+impl Default for LobbyOptions {
+    fn default() -> Self {
+        Self { join: false, total: 3, local: 3, internet: false }
+    }
+}
+
 /// Client-provided services the host exposes to Luau. The engine core has
 /// no fonts/textures/VFS of its own, so the client injects these closures
 /// (built from its asset stack) before loading a scene. All are optional;
@@ -112,6 +127,7 @@ pub type CursorDot = Rc<dyn Fn(u64, (f32, f32)) -> Option<(usize, usize, i32, i3
 #[derive(Default)]
 pub struct HostServices {
     pub local_players: Option<usize>,
+    pub lobby: LobbyOptions,
     pub random: SceneRandom,
     pub cursor_dot: Option<CursorDot>,
     /// Measure a string's pixel width in the bitmap font picked by `size`,
@@ -1122,6 +1138,11 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
     b.set("now", lua.create_function(move |_, ()| Ok(s.borrow().now_ms as i64))?)?;
     let s = shared!();
     b.set("local_players", lua.create_function(move |_, ()| Ok(s.borrow().services.local_players))?)?;
+    let s = shared!();
+    b.set("lobby_settings", lua.create_function(move |_, ()| {
+        let lobby = s.borrow().services.lobby;
+        Ok((lobby.join, lobby.total, lobby.local, lobby.internet))
+    })?)?;
     let s = shared!();
     b.set("dt", lua.create_function(move |_, ()| Ok(s.borrow().dt_ms as i64))?)?;
     let s = shared!();
