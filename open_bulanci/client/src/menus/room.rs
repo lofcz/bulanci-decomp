@@ -137,19 +137,10 @@ impl Menus {
         let Some(room) = &mut self.room else {
             return Ok(());
         };
-        if room.pending || room.status.started {
+        if room.status.started || net.start_pending() {
             return Ok(());
         }
-        let players: Vec<_> = self.entries[room.seats.clone()]
-            .iter()
-            .map(|p| LocalPlayer {
-                name: p.name.trim().to_owned(),
-                color: p.color,
-            })
-            .collect();
-        if players.iter().any(|p| !valid_text(&p.name, MAX_NAME)) {
-            return Ok(());
-        }
+        let entries = &self.entries[room.seats.clone()];
         let mut choice = room.choice;
         let owner = room.seats.start == 0;
         if owner {
@@ -163,12 +154,27 @@ impl Menus {
                 Mode::Time => RoundMode::TimeLimit,
             };
         }
-        if players != room.sent || choice != room.choice {
-            net.edit_room(players.clone(), owner.then_some(choice))?;
-            room.sent = players;
-            room.choice = choice;
-            room.pending = true;
+        let changed = entries
+            .iter()
+            .zip(&room.sent)
+            .any(|(entry, player)| entry.name.trim() != player.name || entry.color != player.color);
+        if !changed && choice == room.choice {
+            return Ok(());
         }
+        if entries.iter().any(|p| !valid_text(p.name.trim(), MAX_NAME)) {
+            return Ok(());
+        }
+        let players: Vec<_> = entries
+            .iter()
+            .map(|p| LocalPlayer {
+                name: p.name.trim().to_owned(),
+                color: p.color,
+            })
+            .collect();
+        net.edit_room(players.clone(), owner.then_some(choice))?;
+        room.sent = players;
+        room.choice = choice;
+        room.pending = true;
         Ok(())
     }
 
@@ -177,6 +183,9 @@ impl Menus {
             return;
         };
         let slots = room.seats.clone();
+        if let Some(saved) = self.saved.take() {
+            self.settings = saved;
+        }
         let profiles = self.settings.players_mut(slots.len());
         for (profile, player) in profiles.iter_mut().zip(&net.roster()[slots]) {
             profile.name.clone_from(&player.name);

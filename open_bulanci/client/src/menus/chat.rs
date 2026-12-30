@@ -165,6 +165,11 @@ impl Menus {
 }
 
 impl Chat {
+    #[cfg(test)]
+    pub(super) fn last_message(&self) -> Option<&str> {
+        self.messages.back().map(String::as_str)
+    }
+
     pub(super) fn set_players(&mut self, players: Vec<(u8, u8)>) {
         self.players = players;
         if self.selected >= self.players.len() {

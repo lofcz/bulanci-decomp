@@ -929,7 +929,7 @@ impl NetworkClient {
     }
 
     fn flush_chat(&mut self, now: Instant) -> io::Result<()> {
-        if now >= self.retry_chat {
+        if now >= self.retry_chat && !self.lobby.editing() {
             if let Some((sequence, local_player, text)) = self.pending_chat.front() {
                 self.send(Message::Chat {
                     sequence: *sequence,

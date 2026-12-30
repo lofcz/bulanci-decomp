@@ -249,6 +249,7 @@ impl ClientApp {
             MenuAction::StartRoom(key) => {
                 let (source, _) = self.game.maps.open(key)?;
                 let client = self.game.client.as_mut().context("missing network room")?;
+                self.menus.send_room_edits(client)?;
                 if !client.room_pending()
                     && client
                         .room_status()
@@ -661,6 +662,9 @@ impl ClientApp {
                         net.route()
                     );
                     self.enter_play(session, pack);
+                    if !self.direct {
+                        self.save_preferences();
+                    }
                 }
                 NetworkEvent::Frame(frame) => {
                     if let Some(s) = self.game.session.as_mut() {

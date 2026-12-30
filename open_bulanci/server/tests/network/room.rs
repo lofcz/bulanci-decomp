@@ -242,3 +242,44 @@ fn shared_map_list_follows_the_active_seats_and_names_are_checked_before_start()
     });
     assert!(!host.client.room_status().unwrap().can_start);
 }
+
+#[test]
+fn chat_waits_for_the_latest_player_name_when_a_lobby_edit_is_lost() {
+    let mut host = NetworkClient::host(local(), "Alice", MatchConfig::default()).unwrap();
+    host.open_lobby().unwrap();
+    let mut relay = PacketProxy::new(host.local_addr().unwrap());
+    let mut guest = NetworkClient::join(relay.addr(), "Karel").unwrap();
+    wait(|| {
+        relay.forward(|_| true);
+        host.poll().unwrap();
+        guest.poll().unwrap();
+        guest.shared_maps().is_some() && host.room_status().is_some_and(|room| room.can_start)
+    });
+    guest.edit_room(vec![renamed("Žof", 3)], None).unwrap();
+    guest.edit_room(vec![renamed("Žofka", 6)], None).unwrap();
+    guest.send_chat("Ahoj").unwrap();
+    let mut dropped = false;
+    let mut chat = Vec::new();
+    wait(|| {
+        relay.forward(|packet| {
+            if let Packet::Direct {
+                message: Message::Room(RoomCommand::Edit { sequence: 2, .. }),
+                ..
+            } = packet
+            {
+                return std::mem::replace(&mut dropped, true);
+            }
+            true
+        });
+        for event in host.poll().unwrap() {
+            if let NetworkEvent::Chat { sender, text, .. } = event {
+                chat.push((sender, text));
+            }
+        }
+        guest.poll().unwrap();
+        !guest.room_pending() && !chat.is_empty()
+    });
+    assert!(dropped);
+    assert_eq!(host.roster()[1], renamed("Žofka", 6));
+    assert_eq!(chat, [("Žofka".to_owned(), "Ahoj".to_owned())]);
+}

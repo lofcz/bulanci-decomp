@@ -898,7 +898,13 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
             && view.entries[2].color != 2
             && view.enabled(Target::Start)
             && b.app.menus.settings.level == STOCK_LEVELS[1]
+            && view.chat.last_message().is_some()
+            && b.app.menus.chat.last_message().is_some()
     })?;
+    assert_eq!(
+        guest.app.menus.chat.last_message(),
+        Some("Žofka: Vzhůru do boje!")
+    );
     let after = guest.capture("room-edited")?;
     let a = host.capture("room-host")?;
     for (x, y, w, h) in [(388, 188, 82, 23), (524, 103, 78, 73), (263, 323, 193, 35)] {
@@ -936,6 +942,10 @@ fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> R
                 .is_some_and(|s| s.world().game_started)
         })
     })?;
+    let stored = crate::settings::load(&*guest.app.preferences);
+    assert_eq!(stored.players(2)[0].name, "Žofka");
+    assert_eq!(stored.players(2)[1].color, 6);
+    assert_eq!(stored.level, STOCK_LEVELS[1]);
     let countdown = host.capture("room-countdown")?;
     pump(&mut host, &mut guest, |a, b| {
         [a, b].iter().all(|client| {

@@ -24,6 +24,10 @@ pub(super) struct Lobby {
 }
 
 impl Lobby {
+    pub(super) fn editing(&self) -> bool {
+        self.edit.is_some()
+    }
+
     pub(super) fn status(&self) -> Option<RoomStatus> {
         self.status
     }
@@ -219,7 +223,11 @@ impl NetworkClient {
     }
 
     pub fn room_pending(&self) -> bool {
-        self.lobby.edit.is_some() || self.lobby.launch.is_some() || self.lobby.confirming.is_some()
+        self.lobby.editing() || self.start_pending()
+    }
+
+    pub(crate) fn start_pending(&self) -> bool {
+        self.lobby.launch.is_some() || self.lobby.confirming.is_some()
     }
 
     pub fn edit_room(
