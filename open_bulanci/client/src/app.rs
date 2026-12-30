@@ -527,11 +527,13 @@ impl ClientApp {
             return;
         }
 
-        let (mx, my) = controller.pressed_at.unwrap_or(self.mouse_logical);
+        let (mx, my) = controller
+            .either_button_press()
+            .unwrap_or(self.mouse_logical);
         let input = bulanci_core::scene::FrameInput {
             x: mx,
             y: my,
-            pressed: self.mouse_left_down,
+            pressed: self.mouse_left_down || controller.right_pressed_at.is_some(),
             keys_pressed: controller.scene_keys(false),
             keys_down: controller.scene_keys(true),
             chars: controller

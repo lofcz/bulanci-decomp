@@ -31,6 +31,7 @@ pub(crate) fn bonus_key(key: KeyCode) -> Option<u8> {
 pub struct Input {
     pub mouse: (f32, f32),
     pub(crate) pressed_at: Option<(f32, f32)>,
+    pub(crate) right_pressed_at: Option<(f32, f32)>,
     pub(crate) pointer_moved: bool,
     pub(crate) pointer_cancelled: bool,
     pub(crate) focus_lost: bool,
@@ -136,6 +137,14 @@ impl Input {
                 self.touch.physical_input();
                 self.button(*state == ElementState::Pressed);
             }
+            WindowEvent::MouseInput {
+                button: MouseButton::Right,
+                state: ElementState::Pressed,
+                ..
+            } if !self.touch.owns_pointer() => {
+                self.touch.physical_input();
+                self.right_pressed_at = Some(self.mouse);
+            }
             WindowEvent::MouseWheel { delta, .. } => {
                 self.wheel += match delta {
                     MouseScrollDelta::LineDelta(_, y) => *y,
@@ -189,6 +198,7 @@ impl Input {
 
     fn cancel_button(&mut self) {
         self.pressed_at = None;
+        self.right_pressed_at = None;
         self.pointer_cancelled = true;
         self.left_down = false;
         self.left_pressed = false;
@@ -205,6 +215,12 @@ impl Input {
         }
         self.left_released |= !down && self.left_down;
         self.left_down = down;
+    }
+
+    pub(crate) fn either_button_press(&self) -> Option<(f32, f32)> {
+        self.left_pressed
+            .then_some(self.pressed_at.unwrap_or(self.mouse))
+            .or(self.right_pressed_at)
     }
 
     pub fn key(&mut self, key: KeyCode, down: bool) {
@@ -224,6 +240,7 @@ impl Input {
         self.pointer_cancelled = false;
         self.focus_lost = false;
         self.pressed_at = None;
+        self.right_pressed_at = None;
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();

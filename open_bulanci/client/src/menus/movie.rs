@@ -60,8 +60,9 @@ pub(super) struct Playback {
     id: u32,
     start: u64,
     last_audio_poll: u64,
-    rate: u32,
-    sample_count: u64,
+    bytes_per_second: u64,
+    sample_stride: u64,
+    audio_len: u64,
     frames: Vec<Range<usize>>,
     index: usize,
     image: Texture,
@@ -121,8 +122,9 @@ impl Playback {
             id,
             start,
             last_audio_poll: start / AUDIO_POLL_MS,
-            rate,
-            sample_count: (audio_len / stride) as u64,
+            bytes_per_second: u64::from(rate) * stride as u64,
+            sample_stride: stride as u64,
+            audio_len: audio_len as u64,
             frames,
             index: 0,
             image,
@@ -143,20 +145,25 @@ impl Playback {
             return Ok(true);
         }
         self.last_audio_poll = poll;
-        self.advance(assets, cursor.unwrap_or_else(|| self.elapsed_samples(now)))
+        self.advance(assets, now, cursor)
     }
 
-    fn elapsed_samples(&self, now: u64) -> u64 {
-        now.saturating_sub(self.start)
-            .saturating_mul(u64::from(self.rate))
-            / 1000
-    }
-
-    fn advance(&mut self, assets: &RetailAssets, position: u64) -> Result<bool> {
-        if position >= self.sample_count {
-            return Ok(false);
-        }
-        let index = (position * self.frames.len() as u64 / self.sample_count) as usize;
+    fn advance(&mut self, assets: &RetailAssets, now: u64, cursor: Option<u64>) -> Result<bool> {
+        let position = if let Some(sample) = cursor {
+            let bytes = sample.saturating_mul(self.sample_stride);
+            if bytes >= self.audio_len {
+                return Ok(false);
+            }
+            bytes
+        } else {
+            let elapsed = now.saturating_sub(self.start);
+            if elapsed > self.audio_len * 1000 / self.bytes_per_second {
+                return Ok(false);
+            }
+            elapsed * self.bytes_per_second / 1000
+        };
+        let index = (position * self.frames.len() as u64 / self.audio_len) as usize;
+        let index = index.min(self.frames.len() - 1);
         if index != self.index {
             let packet = assets
                 .resource(self.id)
@@ -197,8 +204,8 @@ impl Menus {
         let Some((items, assets)) = page.zip(assets) else {
             return self.movie.take().map(|_| MovieEvent::Stop);
         };
-        if input.left_pressed {
-            let cursor = super::press_point(input);
+        if let Some((x, y)) = input.either_button_press() {
+            let cursor = (x.floor() as i32, y.floor() as i32);
             for item in items {
                 let Item::Movie(view) = item else { continue };
                 if !view.hit(assets, self.movie.as_ref(), cursor) {
@@ -266,12 +273,21 @@ fn history_movies_follow_the_sound_cursor_through_the_last_frame() -> Result<()>
         let samples = audio.samples.len() as u64 / (u64::from(audio.channels) * 2);
         for index in 0..player.frames.len() {
             let first = (index as u64 * samples).div_ceil(player.frames.len() as u64);
-            assert!(player.advance(&assets, first)?);
+            assert!(player.advance(&assets, 0, Some(first))?);
             assert_eq!(player.index, index);
         }
-        let end = (samples * 1000).div_ceil(rate);
-        assert!(player.advance(&assets, player.elapsed_samples(end - 1))?);
-        assert!(!player.advance(&assets, player.elapsed_samples(end))?);
+        let end = samples * 1000 / rate;
+        assert!(player.advance(&assets, end, None)?);
+        assert_eq!(player.index, player.frames.len() - 1);
+        assert!(!player.advance(&assets, end + 1, None)?);
+        let byte_count = audio.samples.len() as u64;
+        let byte_rate = rate * u64::from(audio.channels) * 2;
+        for index in 0..player.frames.len() {
+            let first_byte = (index as u64 * byte_count).div_ceil(player.frames.len() as u64);
+            let first_ms = (first_byte * 1000).div_ceil(byte_rate);
+            assert!(player.advance(&assets, first_ms, None)?);
+            assert_eq!(player.index, index, "movie {} at {first_ms}ms", view.movie);
+        }
         let (mut delayed, _) = Playback::start(view.movie, data, 37)?;
         assert!(delayed.poll(&assets, 160, None)?);
         let held = delayed.index;

@@ -116,6 +116,23 @@ impl Client {
         self.frame(20)
     }
 
+    fn right_click(&mut self, x: i32, y: i32) -> Result<()> {
+        use winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
+        self.input.mouse = (x as f32, y as f32);
+        for state in [ElementState::Pressed, ElementState::Released] {
+            self.input.handle(
+                &WindowEvent::MouseInput {
+                    device_id: DeviceId::dummy(),
+                    state,
+                    button: MouseButton::Right,
+                },
+                crate::gfx::Rect::viewport(800, 600),
+            );
+        }
+        self.input.mouse = (170., 555.);
+        self.frame(20)
+    }
+
     fn capture(&mut self, name: &str) -> Result<RgbaImage> {
         let mut canvas = Canvas::new();
         self.app.draw(&mut canvas);
@@ -321,6 +338,77 @@ fn history_keeps_the_main_menu_dials_live() -> Result<()> {
     client.key(KeyH)?;
     client.key(KeyS)?;
     assert!(!client.app.menus.active());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn splash_keeps_window_keys_and_accepts_a_right_click_without_opening_history() -> Result<()> {
+    let mut client = Client::new(false)?;
+    client.frame(40)?;
+    let initial = client.capture("splash-initial")?;
+    for key in [KeyCode::Tab, KeyCode::Enter, KeyCode::NumpadEnter] {
+        client.key(key)?;
+        assert_eq!(client.app.phase, AppPhase::Intro);
+        assert!(client.capture("splash-after-key")? == initial);
+    }
+    client.right_click(59, 145)?;
+    assert_eq!(client.app.phase, AppPhase::Menu);
+    assert!(client.capture("splash-skipped")? != initial);
+    client.frame(120)?;
+    assert!(!client.app.menus.active());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn history_right_click_toggles_the_film_and_the_last_frame_holds_until_next_poll() -> Result<()> {
+    use super::history::Item;
+    let mut client = Client::new(true)?;
+    client.key(KeyCode::KeyH)?;
+    let (page, x, y) = client
+        .app
+        .menus
+        .history
+        .iter()
+        .enumerate()
+        .find_map(|(page, items)| {
+            items.iter().find_map(|item| match item {
+                Item::Movie(view) if view.movie == 0x13007 => Some((page, view.x, view.y)),
+                _ => None,
+            })
+        })
+        .unwrap();
+    client.key(KeyCode::Home)?;
+    for _ in 0..page {
+        client.key(KeyCode::ArrowRight)?;
+    }
+    let picture = |client: &mut Client, name| -> Result<_> {
+        Ok(client
+            .capture(name)?
+            .view(x as u32, y as u32, 166, 153)
+            .to_image())
+    };
+    client.input.mouse = (170., 555.);
+    client.frame(20)?;
+    let poster = picture(&mut client, "film-poster")?;
+    client.right_click(x + 5, y + 5)?;
+    assert!(client.app.menus.movie_playing());
+    assert!(picture(&mut client, "film-open")? != poster);
+    client.right_click(x + 5, y + 5)?;
+    assert!(!client.app.menus.movie_playing());
+    assert!(picture(&mut client, "film-stopped")? == poster);
+    let delay = 80 - (client.app.clock.elapsed_ms + 20) % 80;
+    client.frame(delay)?;
+    client.right_click(x + 5, y + 5)?;
+    client.frame(13_200)?;
+    let last = picture(&mut client, "film-last")?;
+    assert!(last != poster);
+    client.frame(79)?;
+    assert!(picture(&mut client, "film-held")? == last);
+    client.frame(1)?;
+    assert!(picture(&mut client, "film-return")? == poster);
+    assert!(!client.app.menus.movie_playing());
     Ok(())
 }
 
