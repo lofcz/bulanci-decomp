@@ -87,6 +87,7 @@ fn gains(master: u8, music: u8, effects: u8, background: i32, movie: bool) -> Ga
 pub struct AudioManager {
     pause: RefCell<Option<Output>>,
     movie: RefCell<Option<Output>>,
+    preview: Cell<Option<bool>>,
     output: Output,
     master: Cell<u8>,
     music: Cell<u8>,
@@ -101,6 +102,7 @@ impl AudioManager {
         Some(Self {
             pause: RefCell::new(None),
             movie: RefCell::new(None),
+            preview: Cell::new(None),
             output: Output::new()?,
             master: Cell::new(100),
             music: Cell::new(50),
@@ -161,6 +163,29 @@ impl AudioManager {
         }
         if let Some(output) = movie.as_ref() {
             output.set_volumes(volume.movie, volume.effects);
+        }
+    }
+
+    pub fn set_volume_preview(
+        &self,
+        assets: Option<&crate::arena::RetailAssets>,
+        repeat: Option<bool>,
+    ) {
+        if self.preview.replace(repeat) == repeat {
+            return;
+        }
+        let pause = self.pause.borrow();
+        self.output.stop_preview();
+        if let Some(output) = pause.as_ref() {
+            output.stop_preview();
+        }
+        if let Some(repeat) = repeat {
+            if let Some(clip) = assets.and_then(scene::volume_preview) {
+                pause
+                    .as_ref()
+                    .unwrap_or(&self.output)
+                    .start_preview(clip, repeat);
+            }
         }
     }
 

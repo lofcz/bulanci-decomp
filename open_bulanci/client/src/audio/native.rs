@@ -5,6 +5,7 @@ use std::io::Cursor;
 
 pub(super) struct Output {
     track: RefCell<Option<Sink>>,
+    preview: RefCell<Option<Sink>>,
     sounds: RefCell<Vec<Sink>>,
     music: Cell<f32>,
     effects: Cell<f32>,
@@ -20,6 +21,7 @@ impl Output {
     fn with_stream(handle: OutputStreamHandle, _stream: Option<OutputStream>) -> Self {
         Self {
             track: RefCell::default(),
+            preview: RefCell::default(),
             sounds: RefCell::default(),
             music: Cell::new(1.0),
             effects: Cell::new(1.0),
@@ -37,7 +39,12 @@ impl Output {
         if let Some(track) = self.track.borrow().as_ref() {
             track.set_volume(music);
         }
-        for sink in self.sounds.borrow().iter() {
+        for sink in self
+            .sounds
+            .borrow()
+            .iter()
+            .chain(self.preview.borrow().iter())
+        {
             sink.set_volume(effects);
         }
     }
@@ -47,6 +54,7 @@ impl Output {
             .track
             .borrow()
             .iter()
+            .chain(self.preview.borrow().iter())
             .chain(self.sounds.borrow().iter())
         {
             if focused {
@@ -76,13 +84,37 @@ impl Output {
         sink.append(decoder.repeat_infinite());
         self.track.replace(Some(sink));
     }
+    fn effect_sink(&self) -> Option<Sink> {
+        let sink = Sink::try_new(&self.handle).ok()?;
+        sink.set_volume(self.effects.get());
+        if !self.focused.get() {
+            sink.pause();
+        }
+        Some(sink)
+    }
     pub fn play_sfx(&self, pcm: Pcm<'_>, pan: i32) {
-        let Ok(sink) = Sink::try_new(&self.handle) else {
+        let Some(sink) = self.effect_sink() else {
             return;
         };
-        sink.set_volume(self.effects.get());
         sink.append(SamplesBuffer::new(2, pcm.rate, pcm.stereo(pan)));
         self.sounds.borrow_mut().push(sink);
+    }
+    pub fn stop_preview(&self) {
+        if let Some(sink) = self.preview.take() {
+            sink.stop();
+        }
+    }
+    pub fn start_preview(&self, pcm: Pcm<'_>, repeat: bool) {
+        let Some(sink) = self.effect_sink() else {
+            return;
+        };
+        let clip = SamplesBuffer::new(2, pcm.rate, pcm.stereo(0));
+        if repeat {
+            sink.append(clip.repeat_infinite());
+        } else {
+            sink.append(clip);
+        }
+        self.preview.replace(Some(sink));
     }
     pub fn play_pcm_track(&self, pcm: Pcm<'_>, delay_ms: u64) {
         self.stop_music();

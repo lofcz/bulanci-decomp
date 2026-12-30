@@ -399,6 +399,9 @@ impl ClientApp {
             }
             self.menus.error(format!("{e:#}"));
         }
+        if let Some(audio) = &self.audio {
+            audio.set_volume_preview(self.game.retail.as_ref(), self.menus.volume_preview());
+        }
         self.last_frame_ms = now_ms;
         Ok(())
     }

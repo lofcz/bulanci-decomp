@@ -19,6 +19,7 @@ pub(super) struct Output {
     context: AudioContext,
     music: GainNode,
     effects: GainNode,
+    preview: RefCell<Option<AudioBufferSourceNode>>,
     active: Rc<Cell<bool>>,
     window: Window,
     wake: Closure<dyn Fn(Event)>,
@@ -64,6 +65,7 @@ impl Output {
             context,
             music,
             effects,
+            preview: RefCell::default(),
             active,
             window,
             wake,
@@ -151,6 +153,17 @@ impl Output {
             let _ = play(&self.context, &buffer, &self.effects, false, 0);
         }
     }
+    pub fn stop_preview(&self) {
+        if let Some(source) = self.preview.take() {
+            let _ = AudioScheduledSourceNode::stop(&source);
+        }
+    }
+    pub fn start_preview(&self, pcm: Pcm<'_>, repeat: bool) {
+        if let Ok(buffer) = self.pcm(pcm, 0) {
+            self.preview
+                .replace(play(&self.context, &buffer, &self.effects, repeat, 0).ok());
+        }
+    }
     pub fn play_pcm_track(&self, pcm: Pcm<'_>, delay_ms: u64) {
         self.stop_music();
         if let Ok(buffer) = self.pcm(pcm, 0) {
@@ -168,6 +181,7 @@ impl Drop for Output {
                 .remove_event_listener_with_callback(event, self.wake.as_ref().unchecked_ref());
         }
         self.stop_music();
+        self.stop_preview();
         let _ = self.context.close();
     }
 }

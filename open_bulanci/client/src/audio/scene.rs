@@ -31,6 +31,7 @@ enum Sample {
     ShotgunDeath = 22,
     Death = 23,
     Score = 29,
+    VolumePreview = 30,
     TimeBonus = 31,
     Invisibility = 32,
     UnlimitedAmmo = 33,
@@ -58,6 +59,10 @@ enum Cue {
     Pause,
     Resume,
     Sample { bank: u32, index: usize, pan: i32 },
+}
+
+pub(super) fn volume_preview(assets: &RetailAssets) -> Option<Pcm<'_>> {
+    Pcm::bank(assets, DEFAULT_BANK, Sample::VolumePreview as usize)
 }
 
 fn sample(index: Sample, pan: i32) -> Cue {
