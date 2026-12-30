@@ -475,3 +475,31 @@ fn recording_requests_absolute_seeks_outside_short_replay_history() {
     assert_eq!(o.take_seek(), Some(6000));
     assert_eq!(o.take_seek(), None);
 }
+
+#[test]
+fn tight_cameras_avoid_empty_ground_without_hiding_a_subject_near_the_edge() {
+    let mut f = match_frame(1);
+    let pos = Point::new(197, 81, 0);
+    f.players[0].spawn(pos, 0);
+    let mut o = Observer::default();
+    o.push(&f);
+    o.key(Digit5, true);
+    o.update(Duration::ZERO);
+    let cam = o.camera();
+    let top = cam.unproject([400., 0.], 0.);
+    assert!(top[1] > -24., "camera points past the wall: {top:?}");
+    let [x, y] = cam.project(pos);
+    assert!((140.0..660.).contains(&x) && (180.0..460.).contains(&y));
+    f.players[0].spawn(Point::new(35, 35, 0), 0);
+    f.tick = HZ * 2;
+    o.push(&f);
+    o.key(KeyX, true);
+    for _ in 0..50 {
+        o.update(Duration::from_millis(80));
+        let [x, y] = o.camera().project(f.players[0].pos);
+        assert!(
+            (114.0..686.).contains(&x) && (168.0..480.).contains(&y),
+            "{x},{y}"
+        );
+    }
+}

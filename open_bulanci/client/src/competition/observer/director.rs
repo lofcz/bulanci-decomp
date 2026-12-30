@@ -412,7 +412,8 @@ impl Director {
         }
         self.cut(frame, timeline, jump);
         let mut target = self.rig.target(frame);
-        if let Some(projectile) = self.acquire(frame) {
+        let projectile = self.acquire(frame);
+        if let Some(projectile) = projectile {
             target.center = coords(projectile.pos);
             target.zoom = 2. * self.rig.zoom;
             target.pitch = 47_f32.to_radians();
@@ -422,7 +423,62 @@ impl Director {
         target.center[0] = target.center[0].clamp(0., map.width as f32);
         target.center[1] = target.center[1].clamp(0., map.height as f32);
         transition(&mut self.rig.camera, target, jump, seconds);
+        if let Some(p) = projectile {
+            keep_in_view(&mut self.rig.camera, frame, p.pos, None);
+        } else if matches!(self.rig.view, View::Auto | View::Follow | View::Macro) {
+            if let Some(subject) = self.rig.shot.actor(frame) {
+                let other = self
+                    .rig
+                    .shot
+                    .other
+                    .filter(|_| self.rig.view == View::Auto)
+                    .and_then(|id| visible(frame, id));
+                keep_in_view(
+                    &mut self.rig.camera,
+                    frame,
+                    subject.pos,
+                    other.map(|p| p.pos),
+                );
+            }
+        }
     }
+}
+
+fn keep_in_view(camera: &mut Camera, frame: &Frame, subject: Point, other: Option<Point>) {
+    let map = frame.map();
+    let mut lower = [f32::INFINITY; 2];
+    let mut upper = [f32::NEG_INFINITY; 2];
+    for corner in [[0., 0.], [800., 0.], [0., 600.], [800., 600.]] {
+        let world = camera.unproject(corner, 0.);
+        for i in 0..2 {
+            lower[i] = lower[i].min(world[i]);
+            upper[i] = upper[i].max(world[i]);
+        }
+    }
+    let mut fit = camera.center;
+    for (i, size) in [map.width, map.height].into_iter().enumerate() {
+        let lo = -lower[i];
+        let hi = size as f32 - upper[i];
+        fit[i] += if lo <= hi {
+            0f32.clamp(lo, hi)
+        } else {
+            (lo + hi) * 0.5
+        };
+    }
+    if fit == camera.center {
+        return;
+    }
+    let [mut x, mut y] = camera.project_f32(fit);
+    let side = 100. + 20. * camera.zoom;
+    let top = 76. + 37. * camera.zoom;
+    for p in std::iter::once(subject).chain(other) {
+        let [u, v] = camera.project(p);
+        x = x.clamp(400. + (u + side - 800.).min(0.), 400. + (u - side).max(0.));
+        y = y.clamp(300. + (v - 460.).min(0.), 300. + (v - top).max(0.));
+    }
+    let [cx, cy] = camera.unproject([x, y], camera.center[2]);
+    camera.center[0] = cx;
+    camera.center[1] = cy;
 }
 
 impl Rig {
