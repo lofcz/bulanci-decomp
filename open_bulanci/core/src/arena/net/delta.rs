@@ -1,4 +1,6 @@
-use super::super::{map::MAP_COUNT, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT};
+use super::super::{
+    map::MAP_COUNT, rules::Objectives, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT,
+};
 use super::{
     interest::{bit, facing, remote_actor},
     peer::Baseline,
@@ -21,7 +23,45 @@ const ROUND: u8 = 1;
 const OBJECTIVES: u8 = 2;
 const ORDNANCE: u8 = 4;
 const SMOKE: u8 = 8;
+const ZONE: u8 = 16;
+const RESTOCKS: u8 = 32;
 const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE;
+const KNOWN_FIELDS: u8 = ENTIRE_SCENE | ZONE | RESTOCKS;
+
+fn objective_delta(prev: &Objectives, next: &Objectives) -> u8 {
+    let Objectives {
+        flags,
+        bomb,
+        zone,
+        supplies,
+        vote,
+        next_map,
+        winner,
+        reason,
+        vote_locks,
+    } = prev;
+    if next.flags != *flags
+        || next.bomb != *bomb
+        || next.vote != *vote
+        || next.next_map != *next_map
+        || next.winner != *winner
+        || next.reason != *reason
+        || next.vote_locks != *vote_locks
+        || supplies.len() != next.supplies.len()
+    {
+        return OBJECTIVES;
+    }
+    let mut mask = if next.zone != *zone { ZONE } else { 0 };
+    for (a, b) in supplies.iter().zip(&next.supplies) {
+        if a.pos != b.pos || a.weapon != b.weapon {
+            return OBJECTIVES;
+        }
+        if a.ready_at != b.ready_at {
+            mask |= RESTOCKS;
+        }
+    }
+    mask
+}
 
 pub(super) struct Snapshot {
     pub feed: Feed,
@@ -283,9 +323,7 @@ impl Snapshot {
             if round(prev) != round(frame) {
                 fields |= ROUND;
             }
-            if prev.objectives != frame.objectives {
-                fields |= OBJECTIVES;
-            }
+            fields |= objective_delta(&prev.objectives, &frame.objectives);
             if prev.ordnance != frame.ordnance {
                 fields |= ORDNANCE;
             }
@@ -302,6 +340,25 @@ impl Snapshot {
         }
         if fields & OBJECTIVES != 0 {
             writer.push(&frame.objectives)?;
+        }
+        if fields & ZONE != 0 {
+            writer.push(&frame.objectives.zone)?;
+        }
+        if fields & RESTOCKS != 0 {
+            let prior = &base
+                .context("missing supply baseline")?
+                .1
+                .state
+                .objectives
+                .supplies;
+            let changes = prior
+                .iter()
+                .zip(&frame.objectives.supplies)
+                .enumerate()
+                .filter(|(_, (a, b))| a.ready_at != b.ready_at)
+                .map(|(index, (_, b))| (index, b.ready_at))
+                .collect::<Vec<_>>();
+            writer.push(&changes)?;
         }
         if fields & ORDNANCE != 0 {
             writer.push(&frame.ordnance)?;
@@ -322,7 +379,9 @@ impl Snapshot {
         let mut reader = Reader(data);
         let (tick, fields, feed, events, sounds) = reader.take::<(u32, u8, Feed, _, _)>()?;
         ensure!(
-            fields & !ENTIRE_SCENE == 0 && (old.is_some() || fields == ENTIRE_SCENE),
+            fields & !KNOWN_FIELDS == 0
+                && (fields & OBJECTIVES == 0 || fields & (RESTOCKS | ZONE) == 0)
+                && (old.is_some() || fields == ENTIRE_SCENE),
             "missing scene baseline"
         );
         let mut state = old.cloned().unwrap_or_default();
@@ -343,6 +402,24 @@ impl Snapshot {
         }
         if fields & OBJECTIVES != 0 {
             state.objectives = reader.take()?;
+        }
+        if fields & ZONE != 0 {
+            state.objectives.zone = reader.take()?;
+        }
+        if fields & RESTOCKS != 0 {
+            let count = reader.take::<usize>()?;
+            let supplies = &mut state.objectives.supplies;
+            ensure!(count > 0 && count <= supplies.len(), "invalid supply count");
+            let mut first = 0;
+            for _ in 0..count {
+                let (index, ready_at) = reader.take::<(usize, u32)>()?;
+                ensure!(
+                    index >= first && index < supplies.len(),
+                    "invalid restock index"
+                );
+                supplies[index].ready_at = ready_at;
+                first = index + 1;
+            }
         }
         if fields & ORDNANCE != 0 {
             state.ordnance = reader.take()?;

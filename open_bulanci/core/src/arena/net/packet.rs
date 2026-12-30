@@ -96,39 +96,54 @@ fn xor(dst: &mut [u8], src: &[u8]) {
     }
 }
 
-pub(super) fn split(stamp: Stamp, data: &[u8]) -> Result<Vec<Vec<u8>>> {
-    ensure!(
-        (1..=MAX_DECODED).contains(&data.len()),
-        "invalid snapshot size"
-    );
-    let compressed;
-    let (codec, bytes) = if data.len() > PAYLOAD {
-        compressed = zstd::bulk::compress(data, 1)?;
-        if compressed.len() < data.len() {
-            (COMPRESSED, compressed.as_slice())
-        } else {
-            (PLAIN, data)
+pub(super) struct Payload {
+    codec: u8,
+    bytes: Vec<u8>,
+    parity: Option<Vec<u8>>,
+}
+
+impl Payload {
+    pub fn new(mut bytes: Vec<u8>) -> Result<Self> {
+        ensure!(
+            (1..=MAX_DECODED).contains(&bytes.len()),
+            "invalid snapshot size"
+        );
+        let mut codec = PLAIN;
+        if bytes.len() > PAYLOAD {
+            let compressed = zstd::bulk::compress(&bytes, 1)?;
+            if compressed.len() < bytes.len() {
+                codec = COMPRESSED;
+                bytes = compressed;
+            }
         }
-    } else {
-        (PLAIN, data)
-    };
-    ensure!(bytes.len() <= MAX_ENCODED, "encoded snapshot too large");
-    let header = Header {
-        stamp,
-        codec,
-        len: bytes.len(),
-    };
-    if bytes.len() <= PAYLOAD {
-        return Ok(vec![header.wrap(0, bytes)]);
+        ensure!(bytes.len() <= MAX_ENCODED, "encoded snapshot too large");
+        let parity = (bytes.len() > PAYLOAD).then(|| {
+            let mut parity = vec![0; PAYLOAD];
+            for block in bytes.chunks(PAYLOAD) {
+                xor(&mut parity, block);
+            }
+            parity
+        });
+        Ok(Self {
+            codec,
+            bytes,
+            parity,
+        })
     }
-    let mut parity = [0; PAYLOAD];
-    let mut packets = Vec::with_capacity(header.slices() + 1);
-    for (index, block) in bytes.chunks(PAYLOAD).enumerate() {
-        xor(&mut parity, block);
-        packets.push(header.wrap(index, block));
+
+    pub fn packets(&self, stamp: Stamp) -> Vec<Vec<u8>> {
+        let header = Header {
+            stamp,
+            codec: self.codec,
+            len: self.bytes.len(),
+        };
+        self.bytes
+            .chunks(PAYLOAD)
+            .chain(self.parity.as_deref())
+            .enumerate()
+            .map(|(index, block)| header.wrap(index, block))
+            .collect()
     }
-    packets.push(header.wrap(header.slices(), &parity));
-    Ok(packets)
 }
 
 struct Assembly {

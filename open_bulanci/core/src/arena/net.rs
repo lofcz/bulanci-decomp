@@ -2,8 +2,9 @@ use super::{Actor, Frame, HZ};
 use anyhow::{ensure, Context, Result};
 use delta::Snapshot;
 use interest::Sample;
-use packet::Stamp;
-use std::collections::VecDeque;
+use packet::{Payload, Stamp};
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex};
 
 mod client;
 mod delta;
@@ -56,10 +57,16 @@ fn present(frame: &Frame, view: Feed, seat: u8) -> (Frame, Vec<Sound>) {
     (state, sounds)
 }
 
+struct Broadcast {
+    state: Arc<Frame>,
+    payload: Payload,
+}
+
 #[derive(Default)]
 pub struct Replicator {
     frames: VecDeque<Sample>,
     standby: Option<Sample>,
+    broadcasts: Mutex<HashMap<(u8, bool), Broadcast>>,
 }
 
 impl Replicator {
@@ -73,6 +80,7 @@ impl Replicator {
                 self.standby = None;
             }
         }
+        self.broadcasts.get_mut().unwrap().clear();
         let first = frame.tick.saturating_sub(SPECTATOR_DELAY + HISTORY);
         while self.frames.front().is_some_and(|s| s.frame.tick < first) {
             self.frames.pop_front();
@@ -151,6 +159,29 @@ impl Replicator {
         if baseline.is_none() {
             stamp.baseline_age = 0;
         }
+        let standby = |s: &Sample| self.standby.as_ref().is_some_and(|x| std::ptr::eq(x, s));
+        let at = current.frame.tick;
+        let from = baseline
+            .filter(|s| !standby(s))
+            .map_or_else(
+                || at.saturating_sub(SNAPSHOT_INTERVAL - 1),
+                |s| s.frame.tick.saturating_add(1),
+            )
+            .max(at.saturating_sub(EVENT_HISTORY - 1));
+        let shared = observer
+            && peer.seat.is_none_or(|id| {
+                (from..=at).all(|step| {
+                    self.at(step)
+                        .is_none_or(|s| s.frame.events.is_empty() || feed::out(&s.frame, id))
+                })
+            });
+        let channel = (stamp.baseline_age, peer.seat.is_some());
+        if shared {
+            if let Some(broadcast) = self.broadcasts.lock().unwrap().get(&channel) {
+                peer.remember(stamp, u128::MAX, broadcast.state.clone());
+                return Ok(broadcast.payload.packets(stamp));
+            }
+        }
         let view = current.scope(feed.target(), peer.seat);
         let mut snapshot = Snapshot {
             feed,
@@ -158,16 +189,7 @@ impl Replicator {
             events: Vec::new(),
             sounds: Vec::new(),
         };
-        let delayed = |s: &Sample| self.standby.as_ref().is_some_and(|x| std::ptr::eq(x, s));
-        if !delayed(current) {
-            let at = current.frame.tick;
-            let from = baseline
-                .filter(|s| !delayed(s))
-                .map_or_else(
-                    || at.saturating_sub(SNAPSHOT_INTERVAL - 1),
-                    |s| s.frame.tick.saturating_add(1),
-                )
-                .max(at.saturating_sub(EVENT_HISTORY - 1));
+        if !standby(current) {
             for tick in from..=at {
                 if let Some(frame) = self.at(tick).filter(|s| !s.frame.events.is_empty()) {
                     let event_view = match (feed, peer.seat) {
@@ -217,8 +239,16 @@ impl Replicator {
             .map(|(s, base)| (s.frame.players.as_slice(), base));
         let recipient = if observer { None } else { peer.seat };
         let data = snapshot.encode(&current.frame.players, recipient, view.mask, old)?;
-        let packets = packet::split(stamp, &data)?;
-        peer.remember(stamp, view.mask, snapshot.state);
+        let payload = Payload::new(data)?;
+        let packets = payload.packets(stamp);
+        let state = Arc::new(snapshot.state);
+        peer.remember(stamp, view.mask, state.clone());
+        if shared {
+            self.broadcasts
+                .lock()
+                .unwrap()
+                .insert(channel, Broadcast { state, payload });
+        }
         Ok(packets)
     }
 }

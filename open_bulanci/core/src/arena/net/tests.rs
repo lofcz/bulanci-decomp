@@ -240,6 +240,7 @@ fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
         mx: 1,
         fire: true,
         dash: true,
+        drop_bomb: true,
         vote: VoteCommand::Map(2),
         ..Command::default()
     };
@@ -249,7 +250,10 @@ fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
     peer.accept(&last, at - 2)?;
     peer.accept(&last, at - 1)?;
     let issued = peer.command(at);
-    assert!(issued.dash && issued.fire);
+    assert!(issued.dash && issued.fire && issued.drop_bomb);
+    let held = peer::hold(issued, None);
+    assert!(held.fire && !held.dash && !held.drop_bomb);
+    assert!(!peer::hold(issued, Some(&cmd)).drop_bomb);
     assert_eq!(issued.vote, VoteCommand::Map(2));
     assert_eq!(issued.rewind, INTERPOLATION + 3);
     assert_eq!(peer.command(at + 1).vote, VoteCommand::None);
@@ -341,7 +345,7 @@ fn parity_recovers_any_one_missing_slice_with_duplicates_and_reordering() -> Res
         })
         .collect();
     let stamp = Peer::new(None).stamp(219).0;
-    let blocks = packet::split(stamp, &payload)?;
+    let blocks = packet::Payload::new(payload.clone())?.packets(stamp);
     assert!(blocks.len() >= 9);
     for lost in 0..blocks.len() {
         let mut rx = packet::Receiver::default();
@@ -1055,5 +1059,115 @@ fn dead_competitors_can_only_select_a_living_ally() -> Result<()> {
         &Default::default(),
     );
     assert!(peer.accept(&invalid, scene.tick).is_err());
+    Ok(())
+}
+
+#[test]
+fn shared_broadcast_keeps_vote_channels_individual_timing_and_pre_death_events_separate(
+) -> Result<()> {
+    use super::super::rules::Vote;
+    let mut scene = match_frame(Mode::BattleRoyale);
+    scene.phase = Phase::Live;
+    scene.players.truncate(5);
+    for actor in &mut scene.players {
+        actor.bot = false;
+    }
+    let mut host = Replicator::default();
+    let mut seats = [Some(0), Some(1), None].map(|seat| (Peer::new(seat), Client::new(seat)));
+    let dash = Event::Dash { player: 3 };
+    for tick in 1..=SPECTATOR_DELAY + 6 {
+        scene.tick = tick;
+        scene.events.clear();
+        if tick <= 3 {
+            let victim = &mut scene.players[(tick - 1) as usize];
+            victim.hp = 0;
+            victim.lives = 0;
+            victim.respawn_at = 0;
+            victim.deaths = 1;
+        }
+        if tick == 1 || tick == 5 {
+            scene.events.push(dash);
+        }
+        if tick == SPECTATOR_DELAY + 3 {
+            scene.objectives.vote =
+                Vote::proposal(&scene, 3, VoteCommand::Map((scene.map + 1) % 3));
+            assert!(scene.objectives.vote.is_some());
+        }
+        scene.players[3].pos.x = 1200 + tick as i32;
+        host.begin_tick(&scene);
+        if tick != SPECTATOR_DELAY + 3 && tick != SPECTATOR_DELAY + 6 {
+            continue;
+        }
+        for (index, (peer, client)) in seats.iter_mut().enumerate() {
+            let packets = host.try_packets(peer)?;
+            for bytes in packets {
+                client.receive(&bytes)?;
+            }
+            assert_eq!(client.feed(), Feed::Delayed);
+            let frame = client.latest().unwrap();
+            assert_eq!(frame.tick, tick - SPECTATOR_DELAY);
+            assert_eq!(frame.players[3].pos.x, 1200 + frame.tick as i32);
+            assert_eq!(frame.objectives.vote.is_some(), index != 2);
+            if index == 1 && frame.tick == 3 {
+                assert!(frame.events.is_empty());
+            } else {
+                assert_eq!(frame.events, [dash]);
+            }
+            if frame.tick == 6 {
+                assert_eq!(
+                    client.input_lead(),
+                    u32::from(peer::MIN_LEAD) + index as u32
+                );
+            }
+            peer.accept(
+                &client.command(tick + 3, Command::default()),
+                tick + index as u32,
+            )?;
+        }
+        assert_eq!(host.broadcasts.lock().unwrap().len(), 2);
+    }
+    let mut late = Client::new(Some(2));
+    exchange(&host, &mut Peer::new(Some(2)), &mut late)?;
+    assert_eq!(late.latest(), seats[0].1.latest());
+    assert_eq!(host.broadcasts.lock().unwrap().len(), 3);
+    Ok(())
+}
+
+#[test]
+fn the_closing_zone_and_lost_restock_send_only_changed_fields() -> Result<()> {
+    let mut scene = match_frame(Mode::BattleRoyale);
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(None);
+    let mut guest = Client::new(None);
+    let mut truth = Vec::new();
+    for tick in 1..=6 {
+        scene.tick = tick;
+        match tick {
+            2 => scene.objectives.zone.radius -= 4,
+            3 => scene.objectives.supplies[3].ready_at = 120,
+            4 => {
+                scene.objectives.zone.radius -= 1;
+                scene.objectives.supplies[2].ready_at = 140;
+            }
+            5 => scene.objectives.supplies[3].pos.x += 1,
+            6 => scene.objectives.supplies.truncate(1),
+            _ => {}
+        }
+        truth.push(scene.objectives.clone());
+        host.begin_tick(&scene);
+    }
+    for (index, objectives) in truth.iter().enumerate() {
+        scene.tick = SPECTATOR_DELAY + index as u32 + 1;
+        host.begin_tick(&scene);
+        if index == 2 {
+            let _lost = host.try_packets(&mut peer)?;
+            continue;
+        }
+        let bytes = exchange(&host, &mut peer, &mut guest)?;
+        if index == 1 || index == 3 {
+            assert!(bytes < 128, "zone and restock delta used {bytes} bytes");
+        }
+        assert_eq!(&guest.latest().unwrap().objectives, objectives);
+    }
     Ok(())
 }

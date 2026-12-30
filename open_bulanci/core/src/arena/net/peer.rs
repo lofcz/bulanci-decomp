@@ -3,6 +3,7 @@ use super::{Feed, Stamp, HISTORY, INTERPOLATION, MAX_LEAD};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 const BACKUPS: usize = 2;
 const COMMAND: u8 = 0x43;
@@ -55,6 +56,7 @@ pub(super) fn hold(previous: Command, next: Option<&Command>) -> Command {
     let mut cmd = Command {
         weapon: None,
         dash: false,
+        drop_bomb: false,
         vote: VoteCommand::default(),
         ..previous
     };
@@ -101,7 +103,7 @@ impl Timing {
 pub(super) struct Baseline {
     pub stamp: Stamp,
     pub mask: u128,
-    pub state: Frame,
+    pub state: Arc<Frame>,
 }
 
 pub struct Peer {
@@ -184,7 +186,7 @@ impl Peer {
         (stamp, None)
     }
 
-    pub(super) fn remember(&mut self, stamp: Stamp, mask: u128, state: Frame) {
+    pub(super) fn remember(&mut self, stamp: Stamp, mask: u128, state: Arc<Frame>) {
         let earliest = stamp
             .tick
             .saturating_sub(HISTORY)
