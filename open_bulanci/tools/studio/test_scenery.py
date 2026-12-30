@@ -4,7 +4,8 @@ import unittest
 import numpy as np
 
 from bake import ART
-from scenery import CAPS, PROPS, STEM, VERTEX
+from castle import FORT
+from scenery import CAPS, PROPS, SHINGLES, STEM, VERTEX, WINDOW
 
 
 def unpack(name):
@@ -19,7 +20,7 @@ def unpack(name):
 
 class Scenery(unittest.TestCase):
     def test_packed_geometry(self):
-        for name in PROPS:
+        for name in PROPS | FORT:
             with self.subTest(name=name):
                 vertices, triangles = unpack(name)
                 self.assertLess(triangles.max(), len(vertices))
@@ -32,10 +33,10 @@ class Scenery(unittest.TestCase):
                 direction = np.sum(cross * n[triangles].mean(axis=1), axis=1)
                 self.assertTrue((direction > 0).all())
                 surface = vertices["surface"]
-                self.assertLessEqual(surface.max(), STEM)
+                self.assertTrue(((surface <= STEM) | np.isin(surface, [SHINGLES, WINDOW])).all())
                 self.assertFalse(np.ptp(surface[triangles], axis=1).any())
                 uv = vertices["uv"]
-                regular = uv[surface != STEM]
+                regular = uv[~np.isin(surface, [STEM, SHINGLES])]
                 self.assertTrue(((regular >= 0) & (regular <= 1)).all())
 
     def test_mushroom_uvs_follow_curvature(self):
@@ -60,7 +61,7 @@ class Scenery(unittest.TestCase):
         np.testing.assert_array_equal(np.ptp(crate["pos"], axis=0), [1, 1, 1])
 
     def test_cloth_tint_mask(self):
-        for name in ("spool", "pillow", "banner", "stall", "pine", "berries"):
+        for name in ("spool", "pillow", "banner", "stall", "pine", "berries", "tower", "crown"):
             with self.subTest(name=name):
                 vertices, triangles = unpack(name)
                 flags = vertices["color"][:, 3]
@@ -83,3 +84,17 @@ class Scenery(unittest.TestCase):
     def test_flower_budget(self):
         _, triangles = unpack("flowers")
         self.assertLess(len(triangles), 80)
+
+    def test_tower_has_eight_glowing_windows_and_clear_tile_seams(self):
+        tower, faces = unpack("tower")
+        for surface in (WINDOW, SHINGLES):
+            selection = tower["surface"] == surface
+            self.assertTrue(selection.any())
+            triangles = faces[selection[faces[:, 0]]]
+            if surface == WINDOW:
+                x, y = tower["pos"][selection].T[:2]
+                panes = np.rint(np.arctan2(y, x) * 4 / np.pi).astype(int) % 8
+                self.assertEqual(len(np.unique(panes)), 8)
+            else:
+                sides = np.ptp(tower["pos"][triangles, 2], axis=1) > 0
+                self.assertLess(np.ptp(tower["uv"][triangles[sides], 0], axis=1).max(), 0.1)

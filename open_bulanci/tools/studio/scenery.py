@@ -17,6 +17,8 @@ SCARLET = 11
 CRIMSON = 12
 VERMILION = 13
 STEM = 14
+SHINGLES = 20
+WINDOW = 23
 CAPS = (SCARLET, CRIMSON, VERMILION)
 OAK = (255, 242, 211)
 WALNUT = (158, 133, 119)
@@ -122,13 +124,19 @@ class Prop:
                 shade = 0.94 + np.clip(normal[:, 2], 0, 1) * 0.06
             elif surface == STEM:
                 shade = fibers(xyz, normal, data["uv"], keep)
+            elif surface == SHINGLES:
+                data["uv"][:, 0] = np.arctan2(xyz[:, 1], xyz[:, 0]) / tau + 0.5
+                data["uv"][:, 1] = 1 - xyz[:, 2]
+                shade = 0.85 + 0.15 * normal[:, 2]
+            elif surface == WINDOW:
+                shade = np.ones(len(xyz))
             elif surface != PAINT:
                 data["uv"] = uv
             data["color"][:, :3] = np.clip(np.round(shade[:, None] * rgb), 0, 255)
             data["color"][:, 3] = 0 if tint else 255
             data["surface"] = surface
             corners = data[faces]
-            if surface == STEM:
+            if surface in (STEM, SHINGLES):
                 u = corners["uv"][:, :, 0]
                 u[(np.ptp(u, axis=1) > 0.5)[:, None] & (u < 0.5)] += 1
                 if keep == "needles":
@@ -458,7 +466,9 @@ PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "
 
 
 def compile_props(tool, destination, work):
+    from castle import FORT
+
     destination.mkdir(exist_ok=True, parents=True)
     work.mkdir(parents=True, exist_ok=True)
-    for name, sculpt in PROPS.items():
+    for name, sculpt in (PROPS | FORT).items():
         sculpt().save(tool, work, name, destination)
