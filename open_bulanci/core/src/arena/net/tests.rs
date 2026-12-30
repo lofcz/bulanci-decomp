@@ -1,0 +1,518 @@
+use super::super::{
+    combat::{self, Combat},
+    rules::{Bomb, ObjectiveEvent},
+    Arena, Command, Event, Mode, Phase, Point, Projectile, Settings, Smoke, VoteCommand, Weapon,
+    MAX_PLAYERS,
+};
+use super::*;
+use std::time::Instant;
+
+fn match_frame(mode: Mode) -> Frame {
+    Arena::new(Settings::new(mode)).unwrap().frame
+}
+
+fn mill() -> Frame {
+    let mut frame = match_frame(Mode::Competitive);
+    frame.tick = 20;
+    frame.phase = Phase::Live;
+    frame.players[0].spawn(Point::new(1024, 768, 0), 0);
+    frame.players[1].spawn(Point::new(1024, 768, 96), 0);
+    frame.players[2].spawn(Point::new(1100, 768, 96), 0);
+    frame
+}
+
+fn exchange(host: &Replicator, peer: &mut Peer, client: &mut Client) -> Result<usize> {
+    let packets = host.try_packets(peer)?;
+    let mut received = 0;
+    let mut size = 0;
+    for packet in packets {
+        assert!(packet.len() <= DATAGRAM_LIMIT);
+        size += packet.len();
+        received += usize::from(client.receive(&packet)?);
+    }
+    assert_eq!(received, 1);
+    let at = client.server_tick();
+    peer.accept(&client.command(at + 1, Command::default()), at)?;
+    Ok(size)
+}
+
+#[test]
+fn overhead_fire_is_a_sound_only_and_hidden_motion_does_not_change_the_packet() -> Result<()> {
+    let mut frame = mill();
+    let shooter = frame.players[1].clone();
+    let pos = combat::aim_at(&shooter);
+    frame.objectives.bomb = Bomb {
+        attackers: 1,
+        carrier: Some(1),
+        pos: shooter.pos,
+        user: Some(1),
+        progress: 10,
+        duration: 180,
+        ..Bomb::default()
+    };
+    frame.ordnance.push(Projectile {
+        pos,
+        owner: 1,
+        weapon: Weapon::Flash,
+        ..Projectile::default()
+    });
+    frame.events = vec![
+        Event::Shot {
+            player: 1,
+            weapon: Weapon::Sniper,
+            from: pos,
+            to: pos + Point::new(300, 0, 0),
+        },
+        Event::Objective(ObjectiveEvent::BombTaken { player: 1 }),
+        Event::Objective(ObjectiveEvent::SupplyTaken {
+            player: 1,
+            weapon: Weapon::Flash,
+        }),
+    ];
+    let mut host = Replicator::default();
+    host.begin_tick(&frame);
+    let mut client = Client::new(Some(0));
+    exchange(&host, &mut Peer::new(Some(0)), &mut client)?;
+    let seen = client.latest().unwrap();
+    assert_eq!(seen.players[0], frame.players[0]);
+    assert_eq!(seen.players[2], frame.players[2]);
+    assert!(!seen.players[1].visible);
+    assert_eq!(seen.players[1].pos, Point::default());
+    assert_eq!(seen.players[1].aim, Point::default());
+    assert_eq!(seen.players[1].ammo, [0; 10]);
+    assert!(seen.ordnance.is_empty());
+    assert_eq!(seen.objectives.bomb.carrier, None);
+    assert_eq!(seen.objectives.bomb.user, None);
+    assert_eq!(seen.objectives.bomb.pos, Point::default());
+    assert!(seen.events.is_empty());
+    assert_eq!(client.sounds().len(), 1);
+    assert_eq!(client.sounds()[0].kind, SoundKind::Shot(Weapon::Sniper));
+    let before = host.try_packets(&mut Peer::new(Some(0)))?;
+    frame.players[1].aim = Point::new(123, 456, 789);
+    frame.players[1].pos.x += 8;
+    frame.players[1].hp -= 18;
+    frame.players[1].dash_ready += 64;
+    frame.objectives.bomb.pos = frame.players[1].pos;
+    let mut another = Replicator::default();
+    another.begin_tick(&frame);
+    assert_eq!(before, another.try_packets(&mut Peer::new(Some(0)))?);
+    Ok(())
+}
+
+#[test]
+fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_field() -> Result<()> {
+    let mut frame = mill();
+    frame.players[1].spawn(Point::new(1024, 600, 0), 0);
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&frame);
+    let full_size = exchange(&host, &mut peer, &mut client)?;
+    assert_eq!(client.latest().unwrap().players[1], frame.players[1]);
+    frame.tick += 1;
+    frame.players[1].pos.y += 6;
+    frame.players[1].hp -= 1;
+    frame.players[1].weapon = Weapon::Mine;
+    frame.players[1].ammo[0] = 3;
+    frame.players[1].remainder = Point::new(6, 7, 8);
+    frame.players[1].velocity = Point::new(10, -11, 0);
+    frame.players[1].aim = frame.players[0].pos;
+    frame.players[1].flash_until = 7;
+    frame.players[1].dash_ready = 13;
+    frame.players[1].score = -20;
+    host.begin_tick(&frame);
+    let delta_size = exchange(&host, &mut peer, &mut client)?;
+    assert_eq!(client.latest().unwrap().players[1], frame.players[1]);
+    assert!(full_size > delta_size);
+    frame.tick += 1;
+    frame.smokes.push(Smoke {
+        pos: Point::new(1024, 690, 0),
+        expires: frame.tick + 5,
+    });
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    assert!(!client.latest().unwrap().players[1].visible);
+    assert!(!client.view(f64::from(frame.tick)).unwrap().players[1].visible);
+    frame.tick += 6;
+    frame.smokes.clear();
+    frame.players[1].ammo[4] = 8;
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    assert_eq!(client.latest().unwrap().players[1], frame.players[1]);
+    Ok(())
+}
+
+#[test]
+fn delayed_multicast_uses_the_view_at_event_time_once_even_when_a_snapshot_was_lost() -> Result<()>
+{
+    let mut frame = mill();
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    frame.tick += 1;
+    frame.events.push(Event::Dash { player: 1 });
+    host.begin_tick(&frame);
+    let stale = host.try_packets(&mut peer)?;
+    frame.tick += 1;
+    frame.players[1].spawn(Point::new(1024, 600, 0), frame.tick);
+    frame.events = vec![Event::Shot {
+        player: 1,
+        weapon: Weapon::Pistol,
+        from: combat::aim_at(&frame.players[1]),
+        to: combat::aim_at(&frame.players[0]),
+    }];
+    host.begin_tick(&frame);
+    let first = host.try_packets(&mut peer)?;
+    for packet in first {
+        client.receive(&packet)?;
+    }
+    assert_eq!(client.latest().unwrap().events, frame.events);
+    assert_eq!(client.sounds().len(), 1);
+    assert_eq!(client.sounds()[0].kind, SoundKind::Dash);
+    frame.tick += 1;
+    frame.events.clear();
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    for packet in stale {
+        assert!(!client.receive(&packet)?);
+    }
+    assert!(client.latest().unwrap().events.is_empty());
+    assert!(client.sounds().is_empty());
+    Ok(())
+}
+
+#[test]
+fn spectators_receive_hidden_events_with_the_complete_delayed_scene() -> Result<()> {
+    let mut frame = mill();
+    frame.events.push(Event::Dash { player: 1 });
+    let first = frame.clone();
+    let mut host = Replicator::default();
+    let mut observer = Peer::new(None);
+    let mut client = Client::new(None);
+    for elapsed in 0..=SPECTATOR_DELAY {
+        host.begin_tick(&frame);
+        exchange(&host, &mut observer, &mut client)?;
+        assert_eq!(client.server_tick(), frame.tick);
+        if elapsed < SPECTATOR_DELAY {
+            let at = client.latest().unwrap();
+            assert!(at.players.iter().all(|actor| !actor.visible));
+            assert!(at.events.is_empty());
+            assert!(client.sounds().is_empty());
+        }
+        frame.tick += 1;
+        frame.players[1].score += 1;
+        frame.events.clear();
+    }
+    assert_eq!(client.latest().unwrap(), &first);
+    host.begin_tick(&frame);
+    exchange(&host, &mut observer, &mut client)?;
+    assert_eq!(client.latest().unwrap().players[1].score, 1);
+    Ok(())
+}
+
+#[test]
+fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
+    let mut frame = mill();
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&frame);
+    for packet in host.packets(&mut peer) {
+        client.receive(&packet)?;
+    }
+    let at = frame.tick + 8;
+    let cmd = Command {
+        mx: 1,
+        fire: true,
+        dash: true,
+        vote: VoteCommand::Map(2),
+        ..Command::default()
+    };
+    let _lost = client.command(at, cmd);
+    let _also_lost = client.command(at + 1, Command::default());
+    let last = client.command(at + 2, Command::default());
+    peer.accept(&last, at - 2)?;
+    peer.accept(&last, at - 1)?;
+    let issued = peer.command(at);
+    assert!(issued.dash && issued.fire);
+    assert_eq!(issued.vote, VoteCommand::Map(2));
+    assert_eq!(issued.rewind, INTERPOLATION + 3);
+    assert_eq!(peer.command(at + 1).vote, VoteCommand::None);
+    assert!(!peer.command(at + 2).fire);
+    frame.tick = at + 2;
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    assert_eq!(client.latency_ticks(), 6);
+    assert_eq!(client.input_lead(), 6 + u32::from(peer::MIN_LEAD));
+    Ok(())
+}
+
+#[test]
+fn malformed_commands_do_not_get_acknowledged_or_queued() {
+    let mut player = Peer::new(Some(2));
+    let mut observer = Peer::new(None);
+    let packet = |tick, cmd| peer::transmit(None, tick, cmd, &VecDeque::new());
+    let fire = Command {
+        fire: true,
+        ..Command::default()
+    };
+    assert!(observer.accept(&packet(80, fire), 74).is_err());
+    assert!(player.accept(&packet(0, fire), 74).is_err());
+    assert!(player.accept(&packet(200, fire), 74).is_err());
+    assert!(player
+        .accept(&packet(80, Command { mx: 2, ..fire }), 74)
+        .is_err());
+    assert!(player
+        .accept(
+            &packet(
+                80,
+                Command {
+                    aim: Point::new(i32::MAX, 0, 0),
+                    ..fire
+                }
+            ),
+            74
+        )
+        .is_err());
+    assert!(player
+        .accept(
+            &packet(
+                80,
+                Command {
+                    vote: VoteCommand::Kick(MAX_PLAYERS as u8),
+                    ..fire
+                }
+            ),
+            74
+        )
+        .is_err());
+    let mut trailing = packet(80, fire);
+    trailing.push(0);
+    assert!(player.accept(&trailing, 74).is_err());
+    assert!(!player.command(80).fire);
+    assert!(!observer.command(80).fire);
+}
+
+#[test]
+fn a_new_client_recovers_even_if_the_host_still_uses_an_old_ack() -> Result<()> {
+    let mut frame = mill();
+    let mut host = Replicator::default();
+    host.begin_tick(&frame);
+    let mut peer = Peer::new(Some(0));
+    exchange(&host, &mut peer, &mut Client::new(Some(0)))?;
+    frame.tick += 1;
+    frame.players[0].pos.y += 6;
+    host.begin_tick(&frame);
+    let mut new = Client::new(Some(0));
+    for part in host.try_packets(&mut peer)? {
+        assert!(!new.receive(&part)?);
+    }
+    assert!(new.latest().is_none());
+    peer.accept(&new.command(1, Command::default()), frame.tick)?;
+    frame.tick += 1;
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut new)?;
+    assert_eq!(new.latest().unwrap().players[0], frame.players[0]);
+    Ok(())
+}
+
+#[test]
+fn parity_recovers_any_one_missing_slice_with_duplicates_and_reordering() -> Result<()> {
+    let mut seed = 42u32;
+    let payload: Vec<u8> = (0..DATAGRAM_LIMIT * 8 + 137)
+        .map(|_| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 24) as u8
+        })
+        .collect();
+    let stamp = Peer::new(None).stamp(219).0;
+    let blocks = packet::split(stamp, &payload)?;
+    assert!(blocks.len() >= 9);
+    for lost in 0..blocks.len() {
+        let mut rx = packet::Receiver::default();
+        for (i, part) in blocks.iter().enumerate().rev() {
+            if i == lost {
+                continue;
+            }
+            if let Some((sent, data)) = rx.accept(part, None)? {
+                assert_eq!(sent, stamp);
+                assert_eq!(data, payload);
+                break;
+            }
+            assert!(rx.accept(part, None)?.is_none());
+            assert!(i > usize::from(lost == 0));
+        }
+    }
+    for n in 0..blocks[0].len() {
+        assert!(packet::Receiver::default()
+            .accept(&blocks[0][..n], None)
+            .is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn prediction_rewinds_outstanding_commands_and_only_smooths_the_display() -> Result<()> {
+    let mut frame = mill();
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&frame);
+    for part in host.try_packets(&mut peer)? {
+        client.receive(&part)?;
+    }
+    let moving = Command {
+        my: -1,
+        aim: Point::new(1024, 450, 16),
+        ..Command::default()
+    };
+    for delta in 1..=4 {
+        peer.accept(&client.command(frame.tick + delta, moving), frame.tick)?;
+    }
+    let before = client.view(f64::from(frame.tick)).unwrap().players[0].pos;
+    assert!(before.y < frame.players[0].pos.y);
+    assert_eq!(client.latest().unwrap().players[0], frame.players[0]);
+    frame.tick += 1;
+    host.begin_tick(&frame);
+    for part in host.try_packets(&mut peer)? {
+        client.receive(&part)?;
+    }
+    let after = client.view(f64::from(frame.tick)).unwrap().players[0].pos;
+    assert_eq!(after, before);
+    let mut expected = frame.players[0].clone();
+    for _ in 0..3 {
+        frame.tick += 1;
+        Combat::predict(&frame, &mut expected, moving);
+    }
+    let corrected = client.view(f64::from(frame.tick + 3)).unwrap();
+    assert_eq!(corrected.players[0], expected);
+    assert!(corrected.players[0].pos.y > before.y);
+    assert_eq!(client.latest().unwrap().players[0], frame.players[0]);
+    Ok(())
+}
+
+#[test]
+fn interpolation_respects_life_changes_and_gaps() -> Result<()> {
+    let mut frame = mill();
+    frame.players[1].spawn(Point::new(1024, 600, 0), 0);
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    frame.tick += SNAPSHOT_INTERVAL;
+    frame.players[1].pos.y += 12;
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    let between = f64::from(frame.tick) + f64::from(INTERPOLATION) - 1.5;
+    assert_eq!(client.view(between).unwrap().players[1].pos.y, 606);
+    frame.tick += SNAPSHOT_INTERVAL;
+    frame.players[1].spawn(Point::new(1024, 720, 0), frame.tick);
+    host.begin_tick(&frame);
+    exchange(&host, &mut peer, &mut client)?;
+    assert_eq!(
+        client
+            .view(between + f64::from(SNAPSHOT_INTERVAL))
+            .unwrap()
+            .players[1]
+            .pos
+            .y,
+        720
+    );
+    Ok(())
+}
+
+fn run_royale(ticks: u32) -> Result<()> {
+    let mut game = Arena::new(Settings::new(Mode::BattleRoyale))?;
+    let mut squad = super::super::bots::Squad::default();
+    let mut host = Replicator::default();
+    let mut seats: Vec<_> = (0..MAX_PLAYERS as u8)
+        .map(|id| (Peer::new(Some(id)), Client::new(Some(id))))
+        .collect();
+    let mut commands = vec![Command::default(); seats.len()];
+    let mut generation = Vec::new();
+    let mut total_bytes: usize = 0;
+    let mut datagrams: usize = 0;
+    let mut drops = 0;
+    let mut inputs = 0;
+    let mut sends = 0;
+    let mut seed = 175u32;
+    let mut lose = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        seed % 100 < 7
+    };
+    for tick in 1..=ticks {
+        squad.command(&game.frame, &mut commands);
+        for ((peer, client), cmd) in seats.iter_mut().zip(&mut commands) {
+            let bytes = client.command(tick + 3, *cmd);
+            if lose() {
+                inputs += 1;
+            } else {
+                peer.accept(&bytes, tick - 1)?;
+            }
+            *cmd = peer.command(tick);
+        }
+        game.step(&commands);
+        let start = Instant::now();
+        host.begin_tick(&game.frame);
+        if tick % SNAPSHOT_INTERVAL != 0 {
+            continue;
+        }
+        let mut batch = Vec::with_capacity(MAX_PLAYERS);
+        for (peer, _) in &mut seats {
+            batch.push(host.try_packets(peer)?);
+        }
+        generation.push(start.elapsed().as_micros());
+        for ((_, client), packets) in seats.iter_mut().zip(batch) {
+            for packet in packets.into_iter().rev() {
+                assert!(packet.len() <= DATAGRAM_LIMIT);
+                total_bytes += packet.len();
+                datagrams += 1;
+                if tick < ticks && lose() {
+                    drops += 1;
+                    continue;
+                }
+                if client.receive(&packet)? {
+                    sends += 1;
+                }
+            }
+        }
+    }
+    generation.sort_unstable();
+    let updates = generation.len() * MAX_PLAYERS;
+    let rate = total_bytes * HZ as usize / ticks as usize / MAX_PLAYERS;
+    eprintln!(
+        "{ticks} ticks · {sends}/{updates} snapshots · {datagrams} datagrams · {drops} lost downstream · {inputs} lost upstream · {rate} B/s/player · send 100 clients p50 {} µs p95 {} µs p99 {} µs",
+        generation[generation.len()/2], generation[generation.len()*95/100], generation[generation.len()*99/100]
+    );
+    assert!(sends > updates * 4 / 5);
+    assert!(drops > 0 && inputs > 0);
+    for (id, (_, client)) in seats.into_iter().enumerate() {
+        let seen = client.latest().unwrap();
+        assert_eq!(seen.tick, ticks);
+        assert_eq!(seen.players[id], game.frame.players[id]);
+        assert_eq!(seen.scores, game.frame.scores);
+        for actor in &seen.players {
+            if actor.visible {
+                assert_eq!(actor, &game.frame.players[usize::from(actor.id)]);
+            } else {
+                assert_eq!(actor.pos, Point::default());
+                assert_eq!(actor.aim, Point::default());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn one_hundred_seats_recover_from_bidirectional_packet_loss() -> Result<()> {
+    run_royale(HZ * 2)
+}
+
+#[test]
+#[ignore]
+fn profile_one_minute_of_bidirectional_royale_traffic() -> Result<()> {
+    run_royale(HZ * 60)
+}

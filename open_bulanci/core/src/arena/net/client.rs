@@ -1,0 +1,326 @@
+use super::super::{combat::Combat, Actor, Command, Frame, Phase, Point, HZ};
+use super::{
+    packet::Receiver, peer, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION, MAX_LEAD,
+    SPECTATOR_DELAY,
+};
+use anyhow::{ensure, Result};
+use std::collections::VecDeque;
+
+const SMOOTH_TICKS: u32 = HZ / 10;
+const MAX_CORRECTION: i64 = 64;
+const MAX_INTERPOLATION: i64 = 192;
+
+struct Received {
+    stamp: Stamp,
+    frame: Frame,
+}
+
+pub struct Client {
+    seat: Option<u8>,
+    receiver: Receiver,
+    frames: VecDeque<Received>,
+    pending: VecDeque<(u32, Command)>,
+    sounds: Vec<Sound>,
+    needs_full: bool,
+    correction: Point,
+}
+
+impl Client {
+    pub fn new(seat: Option<u8>) -> Self {
+        Self {
+            seat,
+            receiver: Receiver::default(),
+            frames: VecDeque::new(),
+            pending: VecDeque::new(),
+            sounds: Vec::new(),
+            needs_full: false,
+            correction: Point::default(),
+        }
+    }
+
+    pub fn latest(&self) -> Option<&Frame> {
+        self.frames.back().map(|f| &f.frame)
+    }
+
+    pub fn sounds(&self) -> &[Sound] {
+        &self.sounds
+    }
+
+    pub fn server_tick(&self) -> u32 {
+        self.frames.back().map_or(0, |f| f.stamp.tick)
+    }
+
+    pub fn input_lead(&self) -> u32 {
+        self.frames
+            .back()
+            .map_or(peer::MIN_LEAD.into(), |f| f.stamp.lead.into())
+    }
+
+    pub fn latency_ticks(&self) -> u32 {
+        self.frames.back().map_or(0, |f| f.stamp.latency.into())
+    }
+
+    pub fn jitter_ticks(&self) -> u32 {
+        self.frames.back().map_or(0, |f| f.stamp.jitter.into())
+    }
+
+    pub fn command(&mut self, tick: u32, mut input: Command) -> Vec<u8> {
+        let ack = self
+            .frames
+            .back()
+            .filter(|_| !self.needs_full)
+            .map(|f| f.stamp.tick);
+        if self.seat.is_none() {
+            input = Command::default();
+        } else {
+            input.rewind = 0;
+            if self.pending.back().is_none_or(|(t, _)| tick > *t) {
+                self.pending.push_back((tick, input));
+                while self.pending.len() > usize::from(MAX_LEAD) {
+                    self.pending.pop_front();
+                }
+            } else if let Some((_, cmd)) = self.pending.iter().rev().find(|(t, _)| tick == *t) {
+                input = *cmd;
+            }
+        }
+        peer::transmit(ack, tick, input, &self.pending)
+    }
+
+    pub fn receive(&mut self, bytes: &[u8]) -> Result<bool> {
+        let previous = self.frames.back().map(|f| f.stamp.tick);
+        let Some((stamp, data)) = self.receiver.accept(bytes, previous)? else {
+            return Ok(false);
+        };
+        ensure!(
+            (peer::MIN_LEAD..=MAX_LEAD).contains(&stamp.lead),
+            "invalid lead"
+        );
+        let age = u32::from(stamp.baseline_age);
+        ensure!(age <= HISTORY && age <= stamp.tick, "invalid baseline");
+        let prior = if age > 0 {
+            let Some(frame) = self
+                .frames
+                .iter()
+                .rev()
+                .find(|f| f.stamp.tick == stamp.tick - age)
+            else {
+                self.needs_full = true;
+                return Ok(false);
+            };
+            frame.frame.players.as_slice()
+        } else {
+            &[]
+        };
+        let Snapshot {
+            mut state,
+            events,
+            mut sounds,
+        } = Snapshot::decode(&data, prior)?;
+        ensure!(state.tick <= stamp.tick, "future frame");
+        if let Some(id) = self.seat {
+            ensure!(
+                state.tick == stamp.tick && state.player(id).is_some(),
+                "unassigned player"
+            );
+        }
+        let last = self
+            .frames
+            .back()
+            .filter(|f| {
+                self.seat.is_some() || f.stamp.tick >= f.frame.tick.saturating_add(SPECTATOR_DELAY)
+            })
+            .map(|f| f.frame.tick);
+        let fresh = |tick| last.is_none_or(|t| t < tick) && tick <= state.tick;
+        state.events.extend(
+            events
+                .into_iter()
+                .filter(|(t, _)| fresh(*t))
+                .map(|(_, event)| event),
+        );
+        sounds.retain(|sound| fresh(sound.tick));
+        self.sounds = sounds;
+        self.correction = self.reconcile(&mut state);
+        self.pending.retain(|(tick, _)| *tick > stamp.tick);
+        self.frames.push_back(Received {
+            stamp,
+            frame: state,
+        });
+        while self
+            .frames
+            .front()
+            .is_some_and(|f| stamp.tick - f.stamp.tick > HISTORY)
+        {
+            self.frames.pop_front();
+        }
+        self.needs_full = false;
+        Ok(true)
+    }
+
+    fn reconcile(&mut self, state: &mut Frame) -> Point {
+        let Some(id) = self.seat else {
+            return Point::default();
+        };
+        let Some(&(target, _)) = self.pending.back() else {
+            return Point::default();
+        };
+        let Some(prev) = self.frames.back_mut().map(|f| &mut f.frame) else {
+            return Point::default();
+        };
+        if state.map != prev.map
+            || state.round != prev.round
+            || state.phase != Phase::Live
+            || prev.phase != Phase::Live
+            || state.tick.saturating_sub(prev.tick) > u32::from(MAX_LEAD)
+            || state.tick > target
+            || target.saturating_sub(prev.tick) > u32::from(MAX_LEAD)
+        {
+            return Point::default();
+        }
+        let Some(old) = predict(prev, id, &self.pending, target) else {
+            return Point::default();
+        };
+        let corrected = predict(state, id, &self.pending, target);
+        let Some(next) = corrected
+            .as_ref()
+            .or_else(|| state.player(id))
+            .filter(|p| p.alive())
+        else {
+            return Point::default();
+        };
+        if old.spawned != next.spawned || old.pos.distance_squared(next.pos) > MAX_CORRECTION.pow(2)
+        {
+            return Point::default();
+        }
+        let remaining = fade(self.correction, (state.tick - prev.tick) as f64);
+        let offset = old.pos - next.pos + remaining;
+        if offset.distance_squared(Point::default()) > MAX_CORRECTION.pow(2) {
+            Point::default()
+        } else {
+            offset
+        }
+    }
+
+    pub fn view(&self, render_tick: f64) -> Option<Frame> {
+        let mut frame = self.latest()?.clone();
+        if let (Some(id), Some(&(tick, _))) = (self.seat, self.pending.back()) {
+            if let Some(predicted) = predict(&mut frame, id, &self.pending, tick) {
+                frame.players[usize::from(id)] = predicted;
+            }
+        }
+        if let Some(id) = self.seat {
+            let error = fade(self.correction, render_tick - f64::from(self.server_tick()));
+            let player = &mut frame.players[usize::from(id)];
+            let display = player.pos + error;
+            if error != Point::default() && frame.map().fits(display) {
+                frame.players[usize::from(id)].pos = display;
+            }
+        }
+        if frame.phase != Phase::Live {
+            return Some(frame);
+        }
+        let time = render_tick - f64::from(INTERPOLATION);
+        let right = self
+            .frames
+            .partition_point(|f| f64::from(f.stamp.tick) < time);
+        if right >= self.frames.len() {
+            return Some(frame);
+        }
+        let a = &self.frames[right.saturating_sub(1)];
+        let b = &self.frames[right];
+        let span = b.stamp.tick - a.stamp.tick;
+        let alpha = if span == 0 {
+            0.0
+        } else {
+            ((time - f64::from(a.stamp.tick)) / f64::from(span)).clamp(0.0, 1.0)
+        };
+        interpolate(&mut frame, &a.frame, &b.frame, alpha, self.seat);
+        Some(frame)
+    }
+}
+
+pub fn interpolate(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>) {
+    if [a, b]
+        .iter()
+        .any(|f| f.map != frame.map || f.round != frame.round)
+    {
+        return;
+    }
+    let alpha = alpha.clamp(0.0, 1.0);
+    for player in &mut frame.players {
+        if Some(player.id) == local || !player.visible || !player.alive() {
+            continue;
+        }
+        let Some(left) = a.player(player.id) else {
+            continue;
+        };
+        let Some(right) = b.player(player.id) else {
+            continue;
+        };
+        let continuous = |p: &Actor| p.alive() && p.visible && p.spawned == player.spawned;
+        if continuous(left)
+            && continuous(right)
+            && left.pos.distance_squared(right.pos) <= MAX_INTERPOLATION.pow(2)
+        {
+            player.pos = lerp(left.pos, right.pos, alpha);
+            player.aim = lerp(left.aim, right.aim, alpha);
+        }
+    }
+    let mut before = a.ordnance.iter().peekable();
+    let mut after = b.ordnance.iter().peekable();
+    for shot in &mut frame.ordnance {
+        while before.next_if(|s| s.id < shot.id).is_some() {}
+        while after.next_if(|s| s.id < shot.id).is_some() {}
+        let Some(left) = before.peek().filter(|s| s.id == shot.id) else {
+            continue;
+        };
+        let Some(right) = after.peek().filter(|s| s.id == shot.id) else {
+            continue;
+        };
+        shot.pos = lerp(left.pos, right.pos, alpha);
+    }
+}
+
+fn predict(
+    frame: &mut Frame,
+    id: u8,
+    pending: &VecDeque<(u32, Command)>,
+    through: u32,
+) -> Option<Actor> {
+    let mut actor = frame.player(id)?.clone();
+    if frame.phase != Phase::Live || !actor.alive() || through <= frame.tick {
+        return None;
+    }
+    let start = frame.tick;
+    let end = through.min(start.saturating_add(u32::from(MAX_LEAD)));
+    let mut inputs = pending
+        .iter()
+        .copied()
+        .filter(|(tick, _)| *tick > start)
+        .peekable();
+    let mut held = Command::default();
+    for tick in start + 1..=end {
+        let cmd = if let Some((_, cmd)) = inputs.next_if(|(t, _)| *t == tick) {
+            held = cmd;
+            cmd
+        } else {
+            peer::hold(held, inputs.peek().map(|(_, cmd)| cmd))
+        };
+        frame.tick = tick;
+        Combat::predict(frame, &mut actor, cmd);
+    }
+    frame.tick = start;
+    Some(actor)
+}
+
+fn fade(correction: Point, elapsed: f64) -> Point {
+    lerp(
+        correction,
+        Point::default(),
+        (elapsed / f64::from(SMOOTH_TICKS)).clamp(0.0, 1.0),
+    )
+}
+
+fn lerp(from: Point, to: Point, alpha: f64) -> Point {
+    let mix = |a: i32, b: i32| (f64::from(a) * (1.0 - alpha) + f64::from(b) * alpha).round() as i32;
+    Point::new(mix(from.x, to.x), mix(from.y, to.y), mix(from.z, to.z))
+}

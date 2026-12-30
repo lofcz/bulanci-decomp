@@ -1,0 +1,158 @@
+use super::{Actor, Frame, HZ};
+use anyhow::{ensure, Context, Result};
+use delta::Snapshot;
+use interest::Sample;
+use packet::Stamp;
+use std::collections::VecDeque;
+
+mod client;
+mod delta;
+mod interest;
+mod packet;
+mod peer;
+
+pub use client::{interpolate, Client};
+pub use interest::{Sound, SoundKind};
+pub use packet::DATAGRAM_LIMIT;
+pub use peer::Peer;
+
+pub const SPECTATOR_DELAY: u32 = 3 * HZ;
+pub const SNAPSHOT_INTERVAL: u32 = HZ / 20;
+const INTERPOLATION: u8 = (2 * SNAPSHOT_INTERVAL) as u8;
+const HISTORY: u32 = 2 * HZ;
+const EVENT_HISTORY: u32 = HZ / 2;
+const MAX_LEAD: u8 = HZ as u8;
+const _: () = assert!(HISTORY <= u8::MAX as u32);
+
+#[derive(Default)]
+pub struct Replicator {
+    frames: VecDeque<Sample>,
+    standby: Option<Sample>,
+}
+
+impl Replicator {
+    pub fn begin_tick(&mut self, frame: &Frame) {
+        if let Some(last) = self.frames.back() {
+            if frame.tick == last.frame.tick {
+                return;
+            }
+            if frame.tick < last.frame.tick {
+                self.frames.clear();
+                self.standby = None;
+            }
+        }
+        let first = frame.tick.saturating_sub(SPECTATOR_DELAY + HISTORY);
+        while self.frames.front().is_some_and(|s| s.frame.tick < first) {
+            self.frames.pop_front();
+        }
+        if self.standby.is_none() {
+            let players = frame
+                .players
+                .iter()
+                .map(|p| Actor {
+                    id: p.id,
+                    name: p.name.clone(),
+                    team: p.team,
+                    connected: p.connected,
+                    bot: p.bot,
+                    ..Actor::default()
+                })
+                .collect();
+            self.standby = Some(Sample::new(Frame {
+                tick: frame.tick,
+                map: frame.map,
+                mode: frame.mode,
+                limit: frame.limit,
+                players,
+                ..Frame::default()
+            }));
+        }
+        self.frames.push_back(Sample::new(frame.clone()));
+    }
+
+    fn at(&self, tick: u32) -> Option<&Sample> {
+        let start = self.frames.front()?.frame.tick;
+        let index = tick.checked_sub(start)? as usize;
+        if let Some(frame) = self.frames.get(index).filter(|s| s.frame.tick == tick) {
+            return Some(frame);
+        }
+        let i = self
+            .frames
+            .binary_search_by_key(&tick, |s| s.frame.tick)
+            .ok()?;
+        self.frames.get(i)
+    }
+
+    fn source(&self, live_tick: u32, observer: bool) -> Option<&Sample> {
+        if !observer {
+            return self.at(live_tick);
+        }
+        live_tick
+            .checked_sub(SPECTATOR_DELAY)
+            .and_then(|tick| self.at(tick))
+            .or(self.standby.as_ref())
+    }
+
+    pub fn packets(&self, peer: &mut Peer) -> Vec<Vec<u8>> {
+        self.try_packets(peer).unwrap_or_else(|error| {
+            eprintln!("Arena snapshot unavailable: {error}");
+            Vec::new()
+        })
+    }
+
+    pub fn try_packets(&self, peer: &mut Peer) -> Result<Vec<Vec<u8>>> {
+        let tick = self
+            .frames
+            .back()
+            .context("missing server tick")?
+            .frame
+            .tick;
+        let observer = peer.seat.is_none();
+        let current = self.source(tick, observer).context("missing arena frame")?;
+        ensure!(
+            observer || peer.seat.and_then(|id| current.frame.player(id)).is_some(),
+            "unassigned seat"
+        );
+        let (mut stamp, mask) = peer.stamp(tick);
+        let baseline = if stamp.baseline_age == 0 {
+            None
+        } else {
+            self.source(tick - u32::from(stamp.baseline_age), observer)
+        };
+        if baseline.is_none() {
+            stamp.baseline_age = 0;
+        }
+        let view = current.scope(peer.seat);
+        let mut snapshot = Snapshot {
+            state: view.state(),
+            events: Vec::new(),
+            sounds: Vec::new(),
+        };
+        let delayed = |s: &Sample| self.standby.as_ref().is_some_and(|x| std::ptr::eq(x, s));
+        if !delayed(current) {
+            let at = current.frame.tick;
+            let from = baseline
+                .filter(|s| !delayed(s))
+                .map_or_else(
+                    || at.saturating_sub(SNAPSHOT_INTERVAL - 1),
+                    |s| s.frame.tick.saturating_add(1),
+                )
+                .max(at.saturating_sub(EVENT_HISTORY - 1));
+            for tick in from..=at {
+                if let Some(frame) = self.at(tick).filter(|s| !s.frame.events.is_empty()) {
+                    frame
+                        .scope(peer.seat)
+                        .events(&mut snapshot.events, &mut snapshot.sounds);
+                }
+            }
+        }
+        let old = baseline.map_or(&[][..], |s| s.frame.players.as_slice());
+        let data = snapshot.encode(&current.frame.players, view.mask, old, mask)?;
+        let packets = packet::split(stamp, &data)?;
+        peer.remember(tick, view.mask);
+        Ok(packets)
+    }
+}
+
+#[cfg(test)]
+mod tests;

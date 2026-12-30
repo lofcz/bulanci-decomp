@@ -1,0 +1,323 @@
+use super::super::{
+    combat,
+    rules::{Bomb, ObjectiveEvent},
+    Actor, Event, Frame, Mode, Point, Weapon, MAX_PLAYERS,
+};
+use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
+
+const CELL: i32 = 512;
+const ORDINARY_SHOT_RANGE: i32 = 896;
+const LOUD_SHOT_RANGE: i32 = 1536;
+const DASH_RANGE: i32 = 360;
+const GLASS_RANGE: i32 = 448;
+const BLAST_RANGE: i32 = 1664;
+const EAR: Point = Point::new(0, 0, combat::HEIGHT / 2);
+const _: () = assert!(MAX_PLAYERS <= u128::BITS as usize);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum SoundKind {
+    Shot(Weapon),
+    Blast(Weapon),
+    Dash,
+    Light,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Sound {
+    pub tick: u32,
+    pub kind: SoundKind,
+    pub bearing: u8,
+    pub strength: u8,
+}
+
+impl SoundKind {
+    fn range(self) -> i32 {
+        match self {
+            Self::Shot(Weapon::Sniper | Weapon::Rocket) => LOUD_SHOT_RANGE,
+            Self::Shot(_) => ORDINARY_SHOT_RANGE,
+            Self::Blast(_) => BLAST_RANGE,
+            Self::Dash => DASH_RANGE,
+            Self::Light => GLASS_RANGE,
+        }
+    }
+}
+
+fn bearing(delta: Point) -> u8 {
+    let octants = (delta.y as f32).atan2(delta.x as f32) / std::f32::consts::FRAC_PI_4;
+    (octants.round() as i32).rem_euclid(8) as u8
+}
+
+pub(super) fn bit(id: u8) -> u128 {
+    1u128.checked_shl(id.into()).unwrap_or_default()
+}
+
+fn within(from: Point, to: Point, radius: i32) -> bool {
+    from.distance_squared(to) <= i64::from(radius).pow(2)
+}
+
+pub(super) struct Sample {
+    pub frame: Frame,
+    cells: Vec<u128>,
+    columns: usize,
+    teams: [u128; 2],
+    visibility: Vec<OnceLock<u128>>,
+}
+
+impl Sample {
+    pub fn new(frame: Frame) -> Self {
+        let map = frame.map();
+        let columns = (map.width / CELL + 1) as usize;
+        let rows = (map.height / CELL + 1) as usize;
+        let mut cells = vec![0; columns * rows];
+        let mut teams = [0; 2];
+        for actor in &frame.players {
+            let x = actor.pos.x.clamp(0, map.width) / CELL;
+            let y = actor.pos.y.clamp(0, map.height) / CELL;
+            cells[y as usize * columns + x as usize] |= bit(actor.id);
+            if let Some(team) = teams.get_mut(usize::from(actor.team)) {
+                *team |= bit(actor.id);
+            }
+        }
+        let visibility = (0..frame.players.len()).map(|_| OnceLock::new()).collect();
+        Self {
+            frame,
+            cells,
+            columns,
+            teams,
+            visibility,
+        }
+    }
+
+    fn nearby(&self, pos: Point, range: i32) -> u128 {
+        let width = self.columns;
+        let x = |p: i32| (p.max(0) as usize / CELL as usize).min(width - 1);
+        let y = |p: i32| (p.max(0) as usize / CELL as usize).min(self.cells.len() / width - 1);
+        let mut mask = 0;
+        for row in y(pos.y - range)..=y(pos.y + range) {
+            for col in x(pos.x - range)..=x(pos.x + range) {
+                mask |= self.cells[row * width + col];
+            }
+        }
+        mask
+    }
+
+    pub fn scope(&self, seat: Option<u8>) -> Scope<'_> {
+        let viewer = seat.and_then(|id| self.frame.player(id));
+        let can_see = viewer.is_some_and(|p| p.alive() && p.flash_until <= self.frame.tick);
+        let mut scope = Scope {
+            frame: &self.frame,
+            viewer,
+            mask: if seat.is_none() { u128::MAX } else { 0 },
+            can_see,
+        };
+        if let Some(player) = viewer {
+            scope.mask = *self.visibility[usize::from(player.id)].get_or_init(|| {
+                let mut mask = self
+                    .teams
+                    .get(usize::from(player.team))
+                    .copied()
+                    .unwrap_or_default()
+                    | bit(player.id);
+                if can_see {
+                    let mut candidates =
+                        self.nearby(player.pos, combat::view_range(player.weapon)) & !mask;
+                    while candidates != 0 {
+                        let target = &self.frame.players[candidates.trailing_zeros() as usize];
+                        if target.connected && target.visible && scope.sees(combat::aim_at(target))
+                        {
+                            mask |= bit(target.id);
+                        }
+                        candidates &= candidates - 1;
+                    }
+                }
+                mask
+            });
+        }
+        scope
+    }
+}
+
+pub(super) struct Scope<'a> {
+    frame: &'a Frame,
+    viewer: Option<&'a Actor>,
+    pub mask: u128,
+    can_see: bool,
+}
+
+impl Scope<'_> {
+    fn has(&self, id: u8) -> bool {
+        self.mask & bit(id) != 0
+    }
+
+    fn sees(&self, pos: Point) -> bool {
+        if self.mask == u128::MAX {
+            return true;
+        }
+        let Some(viewer) = self.viewer else {
+            return false;
+        };
+        if !self.can_see {
+            return false;
+        }
+        let eye = combat::aim_at(viewer);
+        within(eye, pos, combat::view_range(viewer.weapon)) && combat::visible(self.frame, eye, pos)
+    }
+
+    fn bomb(&self, mut bomb: Bomb) -> Bomb {
+        if self.frame.mode != Mode::Competitive || self.mask == u128::MAX {
+            return bomb;
+        }
+        if !bomb.planted()
+            && !self
+                .viewer
+                .is_some_and(|viewer| viewer.team == bomb.attackers)
+            && !bomb
+                .carrier
+                .map_or_else(|| self.sees(bomb.pos + EAR), |id| self.has(id))
+        {
+            bomb.pos = Point::default();
+            bomb.carrier = None;
+        }
+        if bomb.kit.is_some_and(|id| !self.has(id)) {
+            bomb.kit = None;
+        }
+        if bomb.user.is_some_and(|id| !self.has(id)) {
+            bomb.user = None;
+            bomb.progress = 0;
+            bomb.duration = 0;
+        }
+        bomb
+    }
+
+    pub fn state(&self) -> Frame {
+        let frame = self.frame;
+        let mut state = Frame {
+            tick: frame.tick,
+            map: frame.map,
+            phase: frame.phase,
+            phase_end: frame.phase_end,
+            mode: frame.mode,
+            seed: frame.seed,
+            round: frame.round,
+            scores: frame.scores,
+            limit: frame.limit,
+            broken_lights: frame.broken_lights,
+            objectives: frame.objectives.clone(),
+            ..Frame::default()
+        };
+        state.objectives.bomb = self.bomb(frame.objectives.bomb);
+        state
+            .objectives
+            .supplies
+            .retain(|supply| self.sees(supply.pos + EAR));
+        state.ordnance.extend(frame.ordnance.iter().filter(|shot| {
+            self.viewer.is_some_and(|player| player.id == shot.owner) || self.sees(shot.pos)
+        }));
+        state.smokes.extend(frame.smokes.iter().filter(|cloud| {
+            self.mask == u128::MAX
+                || self.viewer.is_some_and(|viewer| {
+                    let eye = combat::aim_at(viewer);
+                    within(eye, cloud.pos, combat::SMOKE_RADIUS)
+                        || (within(
+                            eye,
+                            cloud.pos,
+                            combat::view_range(viewer.weapon) + combat::SMOKE_RADIUS,
+                        ) && frame.map().clear(eye, cloud.pos + EAR))
+                })
+        }));
+        state
+    }
+
+    pub fn events(&self, out: &mut Vec<(u32, Event)>, sounds: &mut Vec<Sound>) {
+        let tick = self.frame.tick;
+        if self.mask == u128::MAX {
+            out.extend(self.frame.events.iter().map(|event| (tick, *event)));
+            return;
+        }
+        let Some(viewer) = self.viewer else { return };
+        for &event in &self.frame.events {
+            let sound = match event {
+                Event::Shot {
+                    player,
+                    weapon,
+                    from,
+                    to,
+                } if self.has(player) => {
+                    let end = if viewer.id == player || self.sees(to) {
+                        to
+                    } else {
+                        from
+                    };
+                    out.push((
+                        tick,
+                        Event::Shot {
+                            player,
+                            weapon,
+                            from,
+                            to: end,
+                        },
+                    ));
+                    continue;
+                }
+                Event::Shot { weapon, from, .. } => Some((from, SoundKind::Shot(weapon))),
+                Event::Dash { player } if !self.has(player) => {
+                    let Some(actor) = self.frame.player(player) else {
+                        continue;
+                    };
+                    Some((combat::aim_at(actor), SoundKind::Dash))
+                }
+                Event::Blast { pos, weapon } if !self.sees(pos) => {
+                    Some((pos, SoundKind::Blast(weapon)))
+                }
+                Event::Light { index } => {
+                    let Some(light) = self.frame.map().lights.get(usize::from(index)) else {
+                        continue;
+                    };
+                    (!self.sees(light.pos)).then_some((light.pos, SoundKind::Light))
+                }
+                Event::Hit { player, victim, .. }
+                    if viewer.id != player && !(self.has(player) && self.has(victim)) =>
+                {
+                    continue
+                }
+                Event::Objective(
+                    ObjectiveEvent::SupplyTaken { player, .. }
+                    | ObjectiveEvent::BombTaken { player }
+                    | ObjectiveEvent::BombDropped { player },
+                ) if !self.has(player) => continue,
+                _ => None,
+            };
+            if let Some((pos, kind)) = sound {
+                if let Some(cue) = self.audible(viewer, pos, kind) {
+                    sounds.push(cue);
+                }
+            } else {
+                out.push((tick, event));
+            }
+        }
+    }
+
+    fn audible(&self, listener: &Actor, pos: Point, kind: SoundKind) -> Option<Sound> {
+        let ear = combat::aim_at(listener);
+        if !listener.alive() || !within(ear, pos, kind.range()) {
+            return None;
+        }
+        let range = if self.frame.map().clear(ear, pos) {
+            kind.range()
+        } else {
+            kind.range() / 2
+        };
+        let distance = ear.distance_squared(pos).isqrt() as i32;
+        if distance >= range {
+            return None;
+        }
+        let band = (distance * 4 / range) as u8;
+        Some(Sound {
+            tick: self.frame.tick,
+            kind,
+            bearing: bearing(pos - ear),
+            strength: u8::MAX - band * 64,
+        })
+    }
+}
