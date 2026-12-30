@@ -99,6 +99,9 @@ fn breaking_cover_and_revising_editor_instances_refresh_the_final_frame() -> any
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn packed_arena_gallery() -> anyhow::Result<()> {
+    if let Some(pack) = std::env::var_os("BULANCI_CAPTURE_PACK") {
+        bulanci_core::arena::content::mount(std::path::Path::new(&pack))?;
+    }
     let mut draw = capture()?;
     for id in 0..Map::count() {
         let map = Map::get(id);
@@ -192,5 +195,57 @@ fn custom_light_windows_go_dark_on_the_assigned_break_bit() -> anyhow::Result<()
         count += 1;
     }
     assert!(count > 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn roofs_reveal_players_without_fading_the_rest_of_the_building() -> anyhow::Result<()> {
+    use bulanci_core::arena::Point;
+    let map = (0..Map::count())
+        .map(Map::get)
+        .find(|m| !m.ground_texture.is_empty())
+        .unwrap();
+    let mut source = Map::source(map.id);
+    let center = Point::new(map.width / 2, map.height / 2, 0);
+    for field in ["scenery", "parts", "solids", "brushes", "lights"] {
+        source[field] = json!([]);
+    }
+    source["interactions"] = json!({});
+    source["atlas"] = json!(map.ground_texture);
+    source["cutouts"] = json!([{
+        "origin":[center.x,center.y+200,90], "size":[690,400], "tilt":std::f32::consts::FRAC_PI_2,
+        "roof":true,"cast_shadow":false
+    }]);
+    let camera = Camera {
+        center: vector(center),
+        zoom: 1.,
+        yaw: 0.,
+        pitch: std::f32::consts::FRAC_PI_2,
+    };
+    let map = Arc::new(Map::preview(&source)?);
+    let mut draw = capture()?;
+    let closed = draw(Scene::preview(camera, map.clone(), 4), "roof")?;
+    let mut scene = Scene::preview(camera, map, 4);
+    scene.clearings.push(center);
+    let open = draw(scene, "roof-clearing")?;
+    let mut center_pixels = 0;
+    for (x, y, color) in closed.enumerate_pixels() {
+        let delta = color
+            .0
+            .iter()
+            .zip(open.get_pixel(x, y).0)
+            .map(|(&a, b)| a.abs_diff(b))
+            .max()
+            .unwrap();
+        let d = (x as i32 - 400).pow(2) + (y as i32 - 300).pow(2);
+        if d < 60 * 60 && delta > 12 {
+            center_pixels += 1;
+        }
+        if d > 145 * 145 {
+            assert!(delta <= 2, "roof changed at {x},{y}");
+        }
+    }
+    assert!(center_pixels > 1000, "the roof obscures the player");
     Ok(())
 }
