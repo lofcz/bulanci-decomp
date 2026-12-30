@@ -8,11 +8,11 @@ GLOSS = (254, 226, 126)
 LEAF = (87, 181, 74)
 
 
-def booth():
+def booth() -> Prop:
     return stall(linen=False)
 
 
-def carp():
+def carp() -> Prop:
     fish = Prop()
     body = "sphere(1,segs=10,rings=6) | scale(0.449,0.182,0.269)"
     fish.add(body, (46, 173, 208), at=(-0.064, 0, 0.27), smooth=80)
@@ -31,7 +31,7 @@ def carp():
     return fish
 
 
-def tea():
+def tea() -> Prop:
     pot = Prop()
     bowl = [(0.188, 0), (0.193, 0.051), (0.289, 0.156), (0.312, 0.247),
             (0.285, 0.338), (0.187, 0.446), (0.191, 0.481)]
@@ -49,7 +49,7 @@ def tea():
     return pot
 
 
-def pear():
+def pear() -> Prop:
     fruit = Prop()
     profile = [(0.111, 0), (0.193, 0.036), (0.263, 0.129), (0.271, 0.234),
                (0.201, 0.364), (0.118, 0.523), (0.068, 0.557), (0.009, 0.543)]
@@ -60,7 +60,7 @@ def pear():
     return fruit
 
 
-def loaf():
+def loaf() -> Prop:
     bread = Prop()
     bread.add("sphere(1,segs=12,rings=6) | scale(0.492,0.239,0.216)", (231, 141, 57),
               at=(0, 0, 0.216), smooth=80)
@@ -71,7 +71,7 @@ def loaf():
     return bread
 
 
-def planter():
+def planter() -> Prop:
     box = Prop()
     box.add("box(0.896,0.252,0.247) | bevel(all,0.033,segs=1)", TERRA, at=(0, 0.066, 0.124))
     box.add("box(0.963,0.282,0.069)", (222, 116, 55), at=(0, 0.067, 0.226))
@@ -91,6 +91,3 @@ def planter():
         box.add(f"extrude2d({leaf},-0.026,0.023)", LEAF, at=(x, y, 0.357),
                 spin=(26, 34, k * 144), bone=joint)
     return box
-
-
-MARKET = {"booth": booth, "carp": carp, "tea": tea, "pear": pear, "loaf": loaf, "planter": planter}

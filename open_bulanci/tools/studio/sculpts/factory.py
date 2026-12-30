@@ -11,7 +11,7 @@ BRASS = (219, 152, 59)
 RED = (190, 43, 26)
 
 
-def steam_pair():
+def steam() -> Prop:
     main = Prop()
     for x in (-0.371, 0.371):
         main.add("box(0.083,0.835,0.374)", IRON, at=(x, 0, 0.187))
@@ -28,7 +28,7 @@ def steam_pair():
     return main
 
 
-def loom():
+def loom() -> Prop:
     frame = Prop()
     frame.add("box(0.938,0.045,0.772)", WALNUT, TIMBER, at=(0, 0.015, 0.487))
     frame.add("box(0.652,0.016,0.649)", CREAM, CANVAS, at=(0, 0.044, 0.49), bone="Root/Warp")
@@ -49,7 +49,7 @@ def loom():
     return frame
 
 
-def clock():
+def clock() -> Prop:
     dial = Prop()
     for r, depth, shade, y in [(0.5, 0.09, IRON, 0.032), (0.452, 0.08, BRASS, 0.051),
                                (0.389, 0.024, CREAM, 0.087)]:
@@ -64,7 +64,7 @@ def clock():
     return dial
 
 
-def freight_door():
+def shutter() -> Prop:
     hatch = Prop()
     hatch.add("box(0.958,0.044,0.924)", IRON, at=(0, 0.016, 0.462))
     for row in range(7):
@@ -82,7 +82,7 @@ def freight_door():
     return hatch
 
 
-def fan():
+def fan() -> Prop:
     guard = Prop()
     guard.add("box(0.978,0.111,0.979) | bevel(all,0.036,segs=1)", ENAMEL, at=(0, 0.039, 0.5))
     guard.add("cyl(0.425,0.066,axis=y,segs=16)", BLACK, at=(0, 0.072, 0.5))
@@ -95,6 +95,3 @@ def fan():
     for i in (-1, 0, 1):
         guard.add("box(0.833,0.021,0.026)", IRON, at=(0, 0.167, 0.5 + i * 0.139))
     return guard
-
-
-FACTORY = {"steam": steam_pair, "loom": loom, "clock": clock, "shutter": freight_door, "fan": fan}

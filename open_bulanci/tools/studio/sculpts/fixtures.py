@@ -3,7 +3,7 @@ from math import cos, sin, tau
 from scenery import BLACK, CANVAS, COPPER, CREAM, GOLD, OAK, TIMBER, WALNUT, Prop, lathe, vec
 
 
-def sack():
+def sack() -> Prop:
     bag = Prop()
     weave = [(0.402, 0), (0.475, 0.077), (0.5, 0.24), (0.451, 0.52),
              (0.376, 0.681), (0.206, 0.755), (0.101, 0.82), (0.16, 0.918), (0.214, 0.974)]
@@ -31,7 +31,7 @@ def sack():
     return bag
 
 
-def sign():
+def sign() -> Prop:
     post = Prop()
     post.add("box(0.181,0.481,0.978) | bevel(all,0.029,segs=1)", OAK, TIMBER, at=(0, 0, 0.489))
     post.add("box(0.238,0.609,0.09)", BLACK, at=(0, 0, 0.1))
@@ -51,6 +51,3 @@ def sign():
             post.add("cyl(0.026,0.042,axis=y,segs=8)", GOLD,
                      at=(-0.325, side * 0.48, 0.733 + 0.077 * row))
     return post
-
-
-FIXTURES = {"sack": sack, "sign": sign}

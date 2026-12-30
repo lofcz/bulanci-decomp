@@ -11,7 +11,7 @@ HONEY = (255, 194, 86)
 TWINE = (215, 169, 99)
 
 
-def cabin():
+def cabin() -> Prop:
     home = Prop()
     for x in (-0.472, 0.472):
         home.add("box(0.056,1.116,0.904)", WALNUT, TIMBER, at=(x, 0, 0.469))
@@ -33,7 +33,7 @@ def cabin():
     return home
 
 
-def shutters():
+def shutters() -> Prop:
     light = Prop()
     for r, depth, shade, finish in [(0.359, 0.063, OAK, TIMBER), (0.311, 0.073, BARK, TIMBER),
                                     (0.269, 0.084, HONEY, WINDOW)]:
@@ -49,7 +49,7 @@ def shutters():
     return light
 
 
-def owl():
+def owl() -> Prop:
     stone = Prop()
     tone = (196, 184, 148)
     body = [(-0.413, 0.927), (0, 0.741), (0.413, 0.927), (0.306, 0.582),
@@ -70,7 +70,7 @@ def owl():
     return stone
 
 
-def ivy():
+def ivy() -> Prop:
     trail = Prop()
     leaf = [(-0.094, 0.069), (-0.013, 0.084), (0.092, 0.038), (0.022, -0.129), (-0.059, -0.036)]
     for i, span in enumerate((5, 2, 4, 3)):
@@ -85,7 +85,7 @@ def ivy():
     return trail
 
 
-def logs():
+def logs() -> Prop:
     pile = Prop()
     for i, (y, z) in enumerate([(-0.25, 0.248), (0.25, 0.248), (0, 0.752)]):
         pile.add("cyl(0.248,0.978,axis=x,segs=9)", WALNUT if i else OAK, TIMBER, at=(0, y, z))
@@ -98,7 +98,7 @@ def logs():
     return pile
 
 
-def hearth():
+def hearth() -> Prop:
     fire = Prop()
     fire.add("cyl(0.394,0.058,segs=12)", (75, 58, 49), at=(0, 0, 0.029))
     for j in range(10):
@@ -115,7 +115,7 @@ def hearth():
     return fire
 
 
-def fern():
+def fern() -> Prop:
     tuft = Prop()
     for i in range(8):
         color = MOSS if i % 2 else PINE
@@ -126,7 +126,3 @@ def fern():
     for x, y in ((-0.073, 0.079), (0.107, -0.021), (-0.019, -0.084)):
         tuft.add("sphere(0.047,segs=5,rings=3)", WHITE, tint=True, at=(x, y, 0.245))
     return tuft
-
-
-WOODLAND = {"cabin": cabin, "shutters": shutters, "owl": owl, "ivy": ivy,
-            "logs": logs, "hearth": hearth, "fern": fern}

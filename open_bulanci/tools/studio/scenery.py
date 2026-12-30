@@ -1,5 +1,9 @@
+from importlib import import_module
+from inspect import getmembers, isfunction
 from math import cos, sin, tau
+from pathlib import Path
 import struct
+import sys
 
 import numpy as np
 
@@ -152,7 +156,7 @@ class Prop:
         (target / (name + ".obms")).write_bytes(header + packed.tobytes() + triangles.tobytes())
 
 
-def pine():
+def pine() -> Prop:
     tree = Prop()
     roots = []
     for z, radius, depth in [(0, 0.181, 0.33), (0.078, 0.147, 0.16), (0.224, 0.106, 0.06),
@@ -184,7 +188,7 @@ def pine():
     return tree
 
 
-def berry_bush():
+def berries() -> Prop:
     bush = Prop()
     layers = []
     for z, radius in [(0, 0.286), (0.117, 0.477), (0.262, 0.388), (0.39, 0.186)]:
@@ -212,7 +216,7 @@ def berry_bush():
     return bush
 
 
-def mushroom(skin=SCARLET):
+def mushroom(skin=SCARLET) -> Prop:
     fungus = Prop()
     segments = 24
     phase = (skin - SCARLET) * tau / 3
@@ -233,7 +237,7 @@ def mushroom(skin=SCARLET):
     return fungus
 
 
-def mushroom_stem():
+def mushroom_stem() -> Prop:
     stem = Prop()
     stem.add(lathe([(0.513, 0), (0.49, 0.048), (0.485, 0.113), (0.508, 0.17), (0.518, 0.236),
                     (0.489, 0.335), (0.387, 0.523), (0.362, 0.672), (0.386, 0.792),
@@ -256,7 +260,7 @@ def mushroom_stem():
     return stem
 
 
-def pillow():
+def pillow() -> Prop:
     prop = Prop()
     def outline(radius):
         def seam(a, _):
@@ -281,7 +285,7 @@ def pillow():
     return prop
 
 
-def spool():
+def spool() -> Prop:
     prop = Prop()
     for height in (0, 0.877):
         prop.add(lathe([(0.401, 0), (0.427, 0.024), (0.427, 0.097), (0.398, 0.122)]),
@@ -293,7 +297,7 @@ def spool():
     return prop
 
 
-def banner():
+def banner() -> Prop:
     sign = Prop()
     sign.add(lathe([(0.032, 0), (0.024, 0.88), (0.022, 0.955)], 7), OAK, TIMBER)
     sign.add(lathe([(0.045, 0.9), (0.033, 0.935), (0.052, 0.953), (0.04, 0.986), (0.014, 1)], 8), GOLD)
@@ -311,7 +315,7 @@ def banner():
     return sign
 
 
-def crate():
+def crate() -> Prop:
     box = Prop()
     box.add("box(0.907,0.907,0.939)", WALNUT, TIMBER, at=(0, 0, 0.493))
     for z in (0.055, 0.925):
@@ -336,7 +340,7 @@ def crate():
     return box
 
 
-def mill():
+def mill() -> Prop:
     wheel = Prop()
     wheel.add("cyl(0.142,0.131,axis=y,segs=12)", (54, 41, 47), at=(0, 0.061, 0.5))
     teeth = []
@@ -360,7 +364,7 @@ def mill():
     return wheel
 
 
-def stall(linen=True):
+def stall(linen=True) -> Prop:
     shop = Prop()
     shop.add("box(0.81,0.168,0.052)", OAK, TIMBER, at=(0, 0.079, 0.431))
     shop.add("box(0.82,0.031,0.041)", GOLD, at=(0, 0.149, 0.444))
@@ -398,7 +402,7 @@ def stall(linen=True):
     return shop
 
 
-def flowers():
+def flowers() -> Prop:
     bunch = Prop()
     leaf = [(0, 0), (0.157, -0.077), (0.391, 0.033), (0.134, 0.073)]
     seeds = ring(5, lambda a, _: (cos(a) * 0.052, sin(a) * 0.052))
@@ -426,7 +430,7 @@ def band(profile):
     return f"extrude2d({outline},-0.498,0.498) | rot(90,0,90)"
 
 
-def stone():
+def stone() -> Prop:
     trim = Prop()
     trim.add(band([(0.594, 0), (0.594, 0.078), (0.522, 0.132), (0.522, 0.159)]),
              (213, 208, 192), STONE)
@@ -439,7 +443,7 @@ def stone():
     return trim
 
 
-def brick():
+def brick() -> Prop:
     trim = Prop()
     trim.add(band([(0.558, 0), (0.558, 0.07), (0.509, 0.105)]), (208, 189, 169), STONE)
     trim.add("box(0.999,1.062,0.137)", (102, 54, 41), at=(0, 0, 0.904))
@@ -449,7 +453,7 @@ def brick():
     return trim
 
 
-def timber():
+def timber() -> Prop:
     trim = Prop()
     trim.add("box(0.997,1.103,0.104)", OAK, TIMBER, at=(0, 0, 0.053))
     trim.add(band([(0.563, 0.91), (0.563, 1.014)]), OAK, TIMBER)
@@ -464,20 +468,27 @@ def timber():
     return trim
 
 
-PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "banner": banner,
-         "mushroom_bell": lambda: mushroom(CRIMSON), "mushroom_button": lambda: mushroom(VERMILION),
-         "mushroom_stem": mushroom_stem, "berries": berry_bush,
-         "crate": crate, "mill": mill, "stall": stall, "flowers": flowers,
-         "stone": stone, "brick": brick, "timber": timber}
+def mushroom_bell() -> Prop:
+    return mushroom(CRIMSON)
+
+
+def mushroom_button() -> Prop:
+    return mushroom(VERMILION)
 
 
 def catalog():
-    from castle import FORT
-    from factory import FACTORY
-    from market import MARKET
-    from fixtures import FIXTURES
-    from woodland import WOODLAND
-    return PROPS | FORT | FACTORY | MARKET | WOODLAND | FIXTURES
+    scripts = sorted(Path(__file__).with_name("sculpts").glob("*.py"))
+    modules = [sys.modules[__name__]]
+    modules.extend(import_module(f"sculpts.{script.stem}") for script in scripts if not script.name.startswith("_"))
+    recipes = {}
+    for module in modules:
+        for name, create in getmembers(module, isfunction):
+            if create.__module__ != module.__name__ or create.__annotations__.get("return") is not Prop:
+                continue
+            if name in recipes:
+                raise ValueError(f"duplicate scenery recipe {name}")
+            recipes[name] = create
+    return recipes
 
 
 def compile_props(tool, destination, work):

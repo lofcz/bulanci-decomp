@@ -10,7 +10,7 @@ BRASS = (226, 151, 59)
 VANILLA = (255, 219, 140)
 
 
-def crest():
+def crown() -> Prop:
     award = Prop()
     post = lathe([(0.143, 0), (0.157, 0.051), (0.092, 0.091), (0.047, 0.171), (0.047, 0.577)], 12)
     award.add(post, BRASS)
@@ -39,7 +39,7 @@ def lancet(width, height):
     return [(-width, 0), (width, 0), *(vec(x, z) for x, z in arc)]
 
 
-def tower():
+def tower() -> Prop:
     fort = Prop()
     fort.add(lathe([(0.362, 0), (0.394, 0.043), (0.384, 0.071), (0.313, 0.098),
                     (0.304, 0.388), (0.392, 0.418), (0.392, 0.473)], 20), (237, 211, 192), CANVAS)
@@ -64,7 +64,7 @@ def tower():
     return fort
 
 
-def gate():
+def portal() -> Prop:
     arch = Prop()
     span = 15
     for i in range(span):
@@ -85,7 +85,7 @@ def gate():
     return arch
 
 
-def window():
+def window() -> Prop:
     niche = Prop()
     layers = [(0.335, 1, 0.078, PAINT, (218, 198, 185)),
               (0.269, 0.928, 0.091, PAINT, TWILIGHT),
@@ -98,7 +98,7 @@ def window():
     return niche
 
 
-def parapet():
+def parapet() -> Prop:
     wall = Prop()
     wall.add("box(1,1.087,0.325)", (117, 111, 149), at=(0, 0, 0.1625))
     wall.add("box(1,1.128,0.165)", (222, 209, 195), at=(0, 0, 0.201))
@@ -108,7 +108,7 @@ def parapet():
     return wall
 
 
-def mattress():
+def mattress() -> Prop:
     bed = Prop()
 
     def frame(radius):
@@ -133,7 +133,7 @@ def mattress():
     return bed
 
 
-def pennant():
+def pennant() -> Prop:
     drape = Prop()
     drape.add("cyl(0.027,0.82,axis=x,segs=10)", BRASS, at=(0, 0.083, 0.929))
     for x in (-0.42, 0.42):
@@ -155,7 +155,7 @@ def pennant():
     return drape
 
 
-def dais():
+def dais() -> Prop:
     seat = Prop()
     wine = (178, 39, 88)
     seat.add("box(0.913,0.858,0.803) | bevel(all,0.03,segs=1)", (185, 143, 125), TIMBER, at=(0, 0, 0.464))
@@ -177,7 +177,3 @@ def dais():
     seat.add(f"extrude2d({crescent(0.213)},-0.474,0.474) | scale(0.455,1,1)", GOLD,
              at=(0, 0, 0.492), spin=(90, 0, 0), bone="Root/Velvet")
     return seat
-
-
-FORT = {"tower": tower, "crown": crest, "portal": gate, "window": window, "parapet": parapet,
-        "mattress": mattress, "dais": dais, "pennant": pennant}
