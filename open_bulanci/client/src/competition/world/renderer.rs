@@ -195,6 +195,7 @@ fn bind(
 
 struct Level {
     scenery: super::Scenery,
+    lamps: lighting::Occlusion,
     retained: bool,
     uniforms: Uniforms,
     vertex: gpu::Buffer,
@@ -265,21 +266,9 @@ impl Level {
                 );
             }
         }
-        let side = lighting::ATLAS_SIDE as u32;
-        let lamps = textures::image(
-            device,
-            queue,
-            &descriptor(
-                "Lamplight occlusion",
-                side,
-                side,
-                MASK,
-                gpu::TextureUsages::TEXTURE_BINDING,
-            ),
-            &lighting::visibility(map),
-        );
+        let lamps = lighting::Occlusion::new(device, queue, map);
         let contacts = lighting::contact::bake(device, queue, scenery);
-        let masks = [&shadow, &lamps, &contacts];
+        let masks = [&shadow, &lamps.view, &contacts];
         Self {
             scenery,
             retained: false,
@@ -293,6 +282,7 @@ impl Level {
             surface: bind(device, &pipelines.terrain, uniforms, &masks),
             floor: bind(device, &pipelines.ground, uniforms, &masks),
             actors: bind(device, &pipelines.sprites, uniforms, &masks[..2]),
+            lamps,
         }
     }
 }
@@ -632,7 +622,8 @@ impl Renderer {
         }
         let level = self.level.as_mut().unwrap();
         let previous = level.uniforms;
-        level.uniforms.update(scene, map);
+        let flashes = level.uniforms.update(scene, map);
+        level.lamps.update(queue, map, &level.uniforms, flashes);
         let region = level.uniforms.changed_lights(&previous);
         let retain = region.is_some();
         let store = retain && !level.retained;

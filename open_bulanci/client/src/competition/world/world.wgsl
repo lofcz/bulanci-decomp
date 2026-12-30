@@ -489,15 +489,18 @@ fn surface(v:Surface) -> @location(0) vec4f {
 }
 
 fn visible(index:u32, ray:vec3f, distance:f32, radius:f32) -> f32 {
-    if index>=64u {
-        return 1.;
-    }
+    let moving=index>=64u;
+    let side=select(48,24,moving);
+    let width=i32(textureDimensions(lamplight).x);
+    let columns=width/side;
+    let cell=i32(index)-select(0,64,moving);
+    let start=vec2i(cell%columns,cell/columns)*side+vec2i(0,select(0,width,moving));
     let folded = ray/max(0.001,dot(abs(ray),vec3f(1.)));
     let quadrant = select(vec2f(-1.),vec2f(1.),folded.xy>=vec2f(0.));
     let oct = select(folded.xy,(1.-abs(folded.yx))*quadrant,ray.z>0.);
-    let at = (oct+1.)*24. - 0.5;
-    let base = clamp(vec2i(floor(at)),vec2i(0),vec2i(46))+
-        vec2i(i32(index%8u),i32(index/8u))*48;
+    let at = clamp((oct+1.)*(0.5*f32(side)) - 0.5, vec2f(0.), vec2f(f32(side-1)));
+    let origin = min(vec2i(at),vec2i(side-2));
+    let base = origin + start;
     let blockers = vec4f(
         textureLoad(lamplight,base,0).r,
         textureLoad(lamplight,base+vec2i(1,0),0).r,
@@ -506,7 +509,7 @@ fn visible(index:u32, ray:vec3f, distance:f32, radius:f32) -> f32 {
     )*radius;
     let edge = 2.+distance*0.03;
     let occlusion = smoothstep(vec4f(edge),vec4f(edge*2.),distance-blockers);
-    let fraction = fract(at);
+    let fraction = at-vec2f(origin);
     let row = mix(occlusion.xz,occlusion.yw,fraction.x);
     return 1.-mix(row.x,row.y,fraction.y);
 }

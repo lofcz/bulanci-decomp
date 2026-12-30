@@ -6,7 +6,9 @@ use bulanci_core::arena::{
 use bytemuck::{Pod, Zeroable};
 
 pub(super) mod contact;
+mod occlusion;
 mod redraw;
+pub(super) use occlusion::Occlusion;
 
 const LAMPS: usize = 64;
 const FLASHES: usize = 32;
@@ -16,8 +18,6 @@ const LIGHTS_PER_TILE: usize = 8;
 const TILE_COUNT: usize = COLUMNS * ROWS;
 const SUN_SLOPE: f32 = 432.;
 const BANK: f32 = 245.;
-const OCTANT: usize = 48;
-pub(super) const ATLAS_SIDE: usize = 8 * OCTANT;
 
 type Vector = [f32; 4];
 
@@ -175,7 +175,7 @@ impl Uniforms {
         frame
     }
 
-    pub fn update(&mut self, scene: &Scene, map: &Map) {
+    pub fn update(&mut self, scene: &Scene, map: &Map) -> usize {
         let cam = scene.camera;
         let [right, down, eye] = cam.axes();
         self.center = extend(cam.center, cam.zoom);
@@ -221,6 +221,7 @@ impl Uniforms {
                 }
             }
         }
+        visible
     }
 }
 
@@ -339,40 +340,6 @@ impl Scene {
         };
         extend(vector(foot), camera.zoom * radius)
     }
-}
-
-fn ray(x: usize, y: usize) -> Vec3 {
-    let coordinate = |n: usize| (2. * n as f32 + 1.) / OCTANT as f32 - 1.;
-    let x = coordinate(x);
-    let y = coordinate(y);
-    let z = x.abs() + y.abs() - 1.;
-    let fold = z.max(0.);
-    unit([x - x.signum() * fold, y - y.signum() * fold, z])
-}
-
-pub(super) fn visibility(map: &Map) -> Vec<u8> {
-    let mut atlas = vec![255; ATLAS_SIDE * ATLAS_SIDE];
-    let rays: Vec<_> = (0..OCTANT * OCTANT)
-        .map(|p| ray(p % OCTANT, p / OCTANT))
-        .collect();
-    for (i, light) in map.lights.iter().enumerate() {
-        let start = (i / 8 * ATLAS_SIDE + i % 8) * OCTANT;
-        let radius = light.radius as f32;
-        for (j, &dir) in rays.iter().enumerate() {
-            let [x, y, z] = dir.map(|n| (n * radius).round() as i32);
-            let end = light.pos + Point::new(x, y, z);
-            if let Some(hit) = map.trace(light.pos, end) {
-                if hit.pos.z == 0 {
-                    continue;
-                }
-                let p = delta(vector(hit.pos), vector(light.pos));
-                let dist = dot(p, p).sqrt();
-                atlas[start + (j / OCTANT) * ATLAS_SIDE + j % OCTANT] =
-                    (dist * 255. / radius).round() as u8;
-            }
-        }
-    }
-    atlas
 }
 
 #[cfg(test)]

@@ -16,6 +16,69 @@ fn draw(
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn flashes_reach_nearby_cloth_but_stop_at_walls_and_between_castle_floors() -> anyhow::Result<()> {
+    use crate::competition::studio::Cast;
+    use bulanci_core::arena::{Actor, Phase, HZ};
+
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let cast = Cast::load()?;
+    for (map, source, receiver) in [
+        (0, Point::new(376, 188, 28), Point::new(376, 91, 0)),
+        (0, Point::new(376, 188, 1), Point::new(376, 91, 0)),
+        (3, Point::new(1456, 1200, 26), Point::new(1456, 1200, 64)),
+        (3, Point::new(1456, 1200, 90), Point::new(1456, 1200, 128)),
+    ] {
+        let camera = Camera {
+            center: vector(receiver),
+            zoom: 1.75,
+            pitch: std::f32::consts::FRAC_PI_2,
+            ..Default::default()
+        };
+        let mut frame = Frame {
+            map,
+            mode: Mode::Tdm,
+            phase: Phase::Live,
+            tick: HZ,
+            ..Default::default()
+        };
+        let mut actor = Actor {
+            connected: true,
+            ..Default::default()
+        };
+        actor.spawn(receiver, frame.tick);
+        actor.aim = receiver + Point::new(95, 0, 18);
+        frame.players.push(actor);
+        let mut shot = |position: Option<Point>| {
+            let mut scene = Scene::new(camera, &frame);
+            scene.focus(receiver);
+            cast.scene(&mut scene, camera, &frame, None);
+            if let Some(p) = position {
+                scene.light(p, [252, 187, 86], 240., 3.8);
+            }
+            draw(scene, &mut canvas, &mut renderer)
+        };
+        let dark = shot(None)?;
+        let blocked = shot(Some(source))?;
+        let lit = shot(Some(receiver + Point::new(-16, 3, 28)))?;
+        let changed = |other: &image::RgbaImage| {
+            (250..315)
+                .flat_map(|y| (368..432).map(move |x| (x, y)))
+                .filter(|&(x, y)| dark.get_pixel(x, y) != other.get_pixel(x, y))
+                .count()
+        };
+        assert!(changed(&lit) > 800);
+        assert_eq!(
+            changed(&blocked),
+            0,
+            "leaked light from {source:?} onto {receiver:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn castle_crossing_keeps_the_actor_visible_and_each_level_distinct() -> anyhow::Result<()> {
     use crate::competition::studio::Cast;
     use bulanci_core::arena::{Actor, Phase, HZ};
