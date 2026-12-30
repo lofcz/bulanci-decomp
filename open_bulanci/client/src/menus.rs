@@ -745,7 +745,7 @@ impl Menus {
         }
         self.reset_focus();
         self.focus = self.parent_focus.pop().flatten();
-        if matches!(closed, Some(Page::Help | Page::Settings)) {
+        if matches!(closed, Some(Page::Help | Page::Settings | Page::Message)) {
             if let Some(target @ Target::Field(field)) = self.focus {
                 if self.enabled(target) && self.field(field).is_char_boundary(self.entry.cursor) {
                     self.editing = Some(field);
@@ -1164,7 +1164,7 @@ impl Menus {
     }
 
     fn button_cue(&self, control: &Control) -> Option<MenuCue> {
-        if control.label.is_empty()
+        if !control.is_button()
             || self.page() == Some(Page::Scores)
             || (control.target == Target::Start && !self.browsing_lan())
         {
@@ -1371,12 +1371,27 @@ impl Menus {
         {
             return self.activate(Target::Field(Field::Search));
         }
-        if key(Tab) {
+        let button = controls
+            .iter()
+            .any(|c| Some(c.target) == self.focus && c.is_button());
+        let backward = key(ArrowLeft) || key(ArrowUp);
+        let forward = key(ArrowRight) || key(ArrowDown);
+        let button_arrow = button
+            && backward != forward
+            && matches!(page, Page::Lobby(_) | Page::LanGames(_) | Page::Rules);
+        if key(Tab) || button_arrow {
+            if !key(Tab) && (ctrl || input.down(AltLeft) || input.down(AltRight)) {
+                return None;
+            }
             if matches!(page, Page::Lobby(_)) {
                 controls.retain(|c| !matches!(c.target, Target::Help | Target::Replay));
             }
             controls.retain(|c| !matches!(c.target, Target::Rule(mode) if mode != self.rules.mode));
-            let reverse = input.down(ShiftLeft) || input.down(ShiftRight);
+            let reverse = if key(Tab) {
+                input.down(ShiftLeft) || input.down(ShiftRight)
+            } else {
+                backward
+            };
             self.cycle_focus(&controls, if reverse { -1 } else { 1 }, event_ms);
             return None;
         }
@@ -1456,8 +1471,8 @@ impl Menus {
                 return None;
             }
         }
-        let backward = key(ArrowLeft) || key(ArrowUp) || input.wheel > 0.;
-        let forward = key(ArrowRight) || key(ArrowDown) || input.wheel < 0.;
+        let backward = backward || input.wheel > 0.;
+        let forward = forward || input.wheel < 0.;
         let direction = forward as isize - backward as isize;
         if page == Page::History {
             use layout::PageButton;
@@ -1517,7 +1532,9 @@ impl Menus {
             }
             return None;
         }
-        if enter || key(Space) {
+        let space_action =
+            matches!(page, Page::Scores | Page::Replay) || (self.focus.is_some() && !button);
+        if enter || (key(Space) && space_action) {
             let target = match self.focus {
                 Some(Target::Rule(_) | Target::Scroll(Bar::Balance)) if enter => Target::Save,
                 Some(Target::Rule(mode)) => {

@@ -101,6 +101,10 @@ impl Control {
         }
     }
 
+    pub fn is_button(&self) -> bool {
+        !self.label.is_empty()
+    }
+
     pub fn contains(&self, (x, y): (i32, i32)) -> bool {
         (self.x..self.x + self.w).contains(&x) && (self.y..self.y + self.h).contains(&y)
     }

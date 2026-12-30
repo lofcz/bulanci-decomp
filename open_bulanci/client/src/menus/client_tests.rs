@@ -323,6 +323,48 @@ fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn training_and_three_player_button_focus_matches_tab_on_screen() -> Result<()> {
+    use super::Target;
+    use KeyCode::*;
+    let mut client = Client::rgb565(true, Client::REFERENCE_NOON_MS)?;
+    for (count, next, x, y) in [(1, Target::Options, 630, 260), (3, Target::Rules, 261, 258)] {
+        client
+            .app
+            .menus
+            .open(&format!("setup/create/{count}/{count}/lan"));
+        let level = client.app.menus.selected_round().level;
+        client.click(290 + (count - 1) * 130, 230)?;
+        client.input.mouse = (170., 555.);
+        client.key(Escape)?;
+        let button = |image: RgbaImage| image.view(x, y, 82, 25).to_image();
+        let initial = button(client.capture(&format!("local-{count}-controls"))?);
+        client.key(ArrowRight)?;
+        let moved = button(client.capture(&format!("local-{count}-right"))?);
+        assert_eq!(client.app.menus.focus, Some(next));
+        assert_ne!(initial, moved);
+        client.key(ArrowLeft)?;
+        client.key(Tab)?;
+        let tab = button(client.capture(&format!("local-{count}-tab"))?);
+        assert_eq!(tab, moved);
+        assert_eq!(client.app.menus.selected_round().level, level);
+        client.key(Enter)?;
+        assert_eq!(
+            client.app.menus.page(),
+            Some(if count == 1 {
+                Page::Settings
+            } else {
+                Page::Rules
+            })
+        );
+        client.key(Escape)?;
+        client.key(Escape)?;
+        assert!(!client.app.menus.active());
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn help_sound_shortcut_and_lobby_button_show_the_same_balance() -> Result<()> {
     let mut client = Client::new(true)?;
     client.app.menus.settings.music = 50;

@@ -850,6 +850,110 @@ fn duplicate_names_are_reported_only_for_the_local_seats() {
 }
 
 #[test]
+fn local_lobby_buttons_move_focus_without_changing_the_level_or_firing_on_space() {
+    use KeyCode::*;
+    for (count, next) in [(1, Target::Options), (2, Target::Rules), (3, Target::Rules)] {
+        let mut menu = menus();
+        menu.set_replay_available(true);
+        menu.open(&format!("setup/create/{count}/{count}/lan"));
+        let original = menu.settings.level;
+        click(&mut menu, 240, 110);
+        assert_eq!(menu.focus, None);
+        assert!(press(&mut menu, Space).is_none());
+        assert!(menu.showing_lobby());
+        press(&mut menu, End);
+        let level = menu.selected_round().level;
+        let slot = count - 1;
+        let x = 290 + 130 * slot as i32;
+        let saved_name = menu.settings.players(count)[slot].name.clone();
+        click(&mut menu, x, 198);
+        replace_text(&mut menu, "Karel");
+        click(&mut menu, x, 230);
+        assert_eq!(menu.page(), Some(Page::Keys(slot)));
+        press(&mut menu, Escape);
+        assert_eq!(menu.focus, Some(Target::Controls(slot)));
+        for modifier in [ControlLeft, AltRight] {
+            let mut input = Input::default();
+            input.key(modifier, true);
+            input.key(ArrowRight, true);
+            menu.update(&input);
+            assert_eq!(menu.focus, Some(Target::Controls(slot)));
+        }
+        press(&mut menu, ArrowRight);
+        assert_eq!(menu.focus, Some(next));
+        press(&mut menu, ArrowUp);
+        assert_eq!(menu.focus, Some(Target::Controls(slot)));
+        press(&mut menu, ArrowDown);
+        assert_eq!(menu.focus, Some(next));
+        if next == Target::Rules {
+            press(&mut menu, ArrowRight);
+        }
+        assert_eq!(menu.focus, Some(Target::Options));
+        assert_eq!(menu.selected_round().level, level);
+        press(&mut menu, ArrowRight);
+        assert_eq!(menu.focus, Some(Target::Levels));
+        press(&mut menu, Tab);
+        assert_eq!(menu.focus, Some(Target::Start));
+        assert!(press(&mut menu, Space).is_none());
+        press(&mut menu, ArrowRight);
+        assert_eq!(menu.focus, Some(Target::Back));
+        press(&mut menu, Space);
+        assert!(menu.showing_lobby());
+        press(&mut menu, ArrowRight);
+        assert_eq!(menu.focus, Some(Target::Color(0)));
+        let mut previous = Input::default();
+        previous.key(ShiftLeft, true);
+        previous.key(Tab, true);
+        menu.update(&previous);
+        assert_eq!(menu.focus, Some(Target::Back));
+        press(&mut menu, Enter);
+        assert!(!menu.showing_lobby());
+        assert_eq!(menu.settings.level, original);
+        assert_eq!(menu.settings.players(count)[slot].name, saved_name);
+    }
+}
+
+#[test]
+fn rules_button_arrows_return_to_the_selected_mode() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    click(&mut menu, 288, 270);
+    click(&mut menu, 380, 280);
+    press(&mut menu, Tab);
+    press(&mut menu, Tab);
+    assert_eq!(menu.focus, Some(Target::Save));
+    press(&mut menu, ArrowRight);
+    assert_eq!(menu.focus, Some(Target::Back));
+    press(&mut menu, ArrowDown);
+    assert_eq!(menu.focus, Some(Target::Rule(Mode::Lives)));
+    press(&mut menu, Escape);
+    assert_eq!(menu.selected_round().mode, Mode::Time);
+}
+
+#[test]
+fn closing_a_launch_error_restores_the_local_name_editor() {
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    click(&mut menu, 550, 199);
+    replace_text(&mut menu, "Žan");
+    press(&mut menu, KeyCode::ArrowLeft);
+    assert!(matches!(
+        press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::StartLocal(_))
+    ));
+    menu.show_message("Level nelze načíst.");
+    assert_eq!(menu.text_input_mode(), None);
+    press(&mut menu, KeyCode::Enter);
+    assert_eq!(menu.editing, Some(Field::Name(2)));
+    type_text(&mut menu, "bi");
+    let Some(MenuAction::StartLocal(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.players[2].name, "Žabin");
+}
+
+#[test]
 fn duplicate_names_return_focus_to_the_first_matching_player() {
     use KeyCode::*;
     let mut menu = menus();
