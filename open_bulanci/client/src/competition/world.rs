@@ -164,6 +164,14 @@ struct Flash {
     intensity: f32,
 }
 
+struct Streak {
+    from: Point,
+    to: Point,
+    width: f32,
+    tint: Color,
+    flare: bool,
+}
+
 pub struct Scene {
     camera: Camera,
     focus: Option<Point>,
@@ -176,7 +184,7 @@ pub struct Scene {
     decals: Vec<Decal>,
     fragments: Vec<Fragment>,
     shadows: Vec<(Point, f32)>,
-    streaks: Vec<(Point, Point, f32, Color)>,
+    streaks: Vec<Streak>,
     flashes: Vec<Flash>,
     volumes: Vec<Point>,
 }
@@ -196,7 +204,7 @@ impl Scene {
         scene.zone = royale.then_some((zone, frame.tick));
         scene.broken_lights = frame.broken_lights;
         scene.tick = frame.tick;
-        scene.landmarks(&frame.interactions);
+        scene.landmarks(&frame.interactions, &frame.destruction);
         if frame
             .map()
             .cutouts
@@ -215,6 +223,10 @@ impl Scene {
     }
 
     pub fn preview(camera: Camera, map: Arc<Map>, revision: u64) -> Self {
+        Self::preview_at(camera, map, revision, 0)
+    }
+
+    pub fn preview_at(camera: Camera, map: Arc<Map>, revision: u64, tick: u32) -> Self {
         let scenery = Scenery {
             map: map.id,
             banners: true,
@@ -223,7 +235,8 @@ impl Scene {
             ..Scenery::default()
         };
         let mut scene = Self::empty(camera, scenery);
-        scene.landmarks(&Default::default());
+        scene.tick = tick;
+        scene.landmarks(&Default::default(), &Default::default());
         scene
     }
 
@@ -343,8 +356,28 @@ impl Scene {
     }
 
     pub fn streak(&mut self, from: Point, to: Point, width: f32, tint: Color) {
-        if width > 0. && tint.a > 0 && from != to {
-            self.streaks.push((from, to, width, tint));
+        self.trail(Streak {
+            from,
+            to,
+            width,
+            tint,
+            flare: false,
+        })
+    }
+
+    pub fn flare(&mut self, from: Point, to: Point, width: f32, tint: Color) {
+        self.trail(Streak {
+            from,
+            to,
+            width,
+            tint,
+            flare: true,
+        })
+    }
+
+    fn trail(&mut self, beam: Streak) {
+        if beam.width > 0. && beam.tint.a > 0 && beam.from != beam.to {
+            self.streaks.push(beam);
         }
     }
 

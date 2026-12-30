@@ -683,9 +683,11 @@ fn current_follows_a_bent_stream_and_replays_at_the_same_tick() -> anyhow::Resul
         ..Default::default()
     };
     let mut sample = |tick| {
-        let mut scene = Scene::preview(camera, map.clone(), 1);
-        scene.tick = tick;
-        draw(scene, &mut canvas, &mut renderer)
+        draw(
+            Scene::preview_at(camera, map.clone(), 1, tick),
+            &mut canvas,
+            &mut renderer,
+        )
     };
     let first = sample(0)?;
     let next = sample(HZ / 2)?;

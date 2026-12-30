@@ -696,15 +696,15 @@ impl Renderer {
                 slope: [0.; 2],
             });
         }
-        for &(from, to, width, tint) in &scene.streaks {
-            let [x, y, z] = vector(to);
+        for beam in &scene.streaks {
+            let [x, y, z] = vector(beam.to);
             self.sprites.push(Billboard {
-                area: [x, y, z, width],
+                area: [x, y, z, beam.width],
                 source: [0.; 4],
-                feet: vector(from),
-                tint,
+                feet: vector(beam.from),
+                tint: beam.tint,
                 kind: STREAK,
-                slope: [0.; 2],
+                slope: [0., f32::from(beam.flare)],
             });
         }
         let count = self.sprites.len() as u32;

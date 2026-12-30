@@ -228,6 +228,17 @@ fn figure(v:Sprite) -> Figure {
         return Figure(vec4f(v.tint.rgb,v.tint.a*a*a*a),v.pixel.z);
     }
     if v.kind==4u {
+        if v.source.w>0. {
+            let along=v.disc.x*0.5+0.5;
+            let across=abs(v.disc.y);
+            let pressure=pow(1.-along,1.35);
+            let skirt=pressure*(0.6+0.35*sin(5.2*along));
+            let flare=1.-smoothstep(skirt*0.48,skirt+0.055,across);
+            let core=1.-smoothstep(0.08,0.65,along*0.54+across*1.52);
+            let rgb=mix(v.tint.rgb,vec3f(1.,1.,0.92),core);
+            let a=(1.-smoothstep(0.55,1.,along))*flare;
+            return Figure(vec4f(rgb,v.tint.a*a),v.pixel.z);
+        }
         let edge=1.-smoothstep(0.32,1.,abs(v.disc.y));
         return Figure(vec4f(v.tint.rgb,v.tint.a*edge),v.pixel.z);
     }
