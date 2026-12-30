@@ -52,6 +52,13 @@ pub(super) fn transmit(
     postcard::to_allocvec(&packet).expect("fixed command format")
 }
 
+pub(super) fn vote_only(cmd: Command) -> Command {
+    Command {
+        vote: cmd.vote,
+        ..Command::default()
+    }
+}
+
 pub(super) fn hold(previous: Command, next: Option<&Command>) -> Command {
     let mut cmd = Command {
         weapon: None,
@@ -151,10 +158,7 @@ impl Peer {
             self.sent.clear();
             self.last = None;
             for cmd in self.queued.values_mut() {
-                *cmd = Command {
-                    vote: cmd.vote,
-                    ..Command::default()
-                };
+                *cmd = vote_only(*cmd);
             }
         }
     }
@@ -268,10 +272,7 @@ impl Peer {
                     let mut cmd = if matches!(self.feed, Feed::Playing(_)) {
                         input.cmd
                     } else {
-                        Command {
-                            vote: input.cmd.vote,
-                            ..Command::default()
-                        }
+                        vote_only(input.cmd)
                     };
                     cmd.rewind = if cmd.fire {
                         anchor.map_or_else(

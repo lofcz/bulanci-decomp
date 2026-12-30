@@ -1171,3 +1171,88 @@ fn the_closing_zone_and_lost_restock_send_only_changed_fields() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn the_previous_shooter_cannot_track_downstairs_impacts_or_new_smoke_after_death() -> Result<()> {
+    let mut scene = mill();
+    scene.players.truncate(3);
+    scene.players[0].hp = 0;
+    scene.players[1].spawn(Point::new(1056, 768, 0), 0);
+    scene.players[2].spawn(Point::new(1024, 768, 96), 0);
+    let from = combat::aim_at(&scene.players[0]);
+    let to = combat::aim_at(&scene.players[1]);
+    scene.ordnance.push(Projectile {
+        owner: 0,
+        pos: to,
+        ..Default::default()
+    });
+    scene.events.push(Event::Shot {
+        player: 0,
+        weapon: Weapon::Pistol,
+        from,
+        to,
+    });
+    let mut local = LocalView::default();
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut guest = Client::new(Some(0));
+    for feed in [Feed::Following(2), Feed::Playing(0)] {
+        if feed == Feed::Playing(0) {
+            scene.tick += 3;
+            scene.players[2].hp = 0;
+            scene.smokes.push(Smoke {
+                pos: to,
+                expires: 100,
+            });
+            scene.events.clear();
+        }
+        let (source, frame, _) = local.sample(&scene, 0, None);
+        assert_eq!(source, feed);
+        host.begin_tick(&scene);
+        exchange(&host, &mut peer, &mut guest)?;
+        assert_eq!(guest.feed(), feed);
+        assert_eq!(guest.latest(), Some(&frame));
+        assert!(!frame.players[1].visible);
+        assert!(frame.ordnance.is_empty());
+        assert!(frame.smokes.is_empty());
+        if feed == Feed::Following(2) {
+            assert!(matches!(frame.events[..],[Event::Shot{to,..}] if to==from));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_lost_vote_survives_a_camera_switch_without_repeating_the_shot() -> Result<()> {
+    let mut scene = mill();
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut guest = Client::new(Some(0));
+    publisher.begin_tick(&scene);
+    exchange(&publisher, &mut peer, &mut guest)?;
+    let target = scene.tick + 5;
+    let _lost = guest.command(
+        target,
+        Command {
+            vote: VoteCommand::Yes,
+            fire: true,
+            drop_bomb: true,
+            ..Command::default()
+        },
+    );
+    scene.tick += 3;
+    scene.players[0].hp = 0;
+    publisher.begin_tick(&scene);
+    for msg in publisher.try_packets(&mut peer)? {
+        guest.receive(&msg)?;
+    }
+    assert_eq!(guest.feed(), Feed::Following(2));
+    peer.accept(&guest.command(target + 1, Command::default()), scene.tick)?;
+    let expected = Command {
+        vote: VoteCommand::Yes,
+        ..Command::default()
+    };
+    assert_eq!(peer.command(target), expected);
+    assert_eq!(peer.command(target + 1), Command::default());
+    Ok(())
+}

@@ -90,10 +90,7 @@ impl Client {
             input = Command::default();
         } else {
             if !matches!(self.feed, Feed::Playing(_)) {
-                input = Command {
-                    vote: input.vote,
-                    ..Command::default()
-                };
+                input = peer::vote_only(input);
             }
             input.rewind = 0;
             if self.pending.back().is_none_or(|(t, _)| tick > *t) {
@@ -149,8 +146,15 @@ impl Client {
         let switched = feed != self.feed;
         ensure!(!(changed || switched) || age == 0, "missing feed baseline");
         let prior_tick = self.latest().map(|f| f.tick);
-        if changed || switched {
+        if changed {
             self.pending.clear();
+        } else if switched {
+            self.pending.retain_mut(|(_, cmd)| {
+                *cmd = peer::vote_only(*cmd);
+                cmd.vote != super::super::VoteCommand::None
+            });
+        }
+        if changed || switched {
             self.frames.clear();
             self.correction = Point::default();
         }
