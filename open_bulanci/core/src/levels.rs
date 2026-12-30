@@ -3,7 +3,7 @@ mod host;
 mod model;
 mod source;
 
-use crate::engine::EngineSimulation;
+use crate::engine::{EngineSimulation, LevelEvent};
 use crate::luau_vm::Program;
 use crate::{FrameInputs, GameEvent, MapObstacle};
 use anyhow::{anyhow, ensure, Context, Result};
@@ -441,12 +441,18 @@ impl LevelRuntime {
             simulation.tick_with_elapsed(inputs, delta_ms);
             return Ok(());
         }
-        simulation.tick_with_hits(inputs, delta_ms, |sim, event| {
+        simulation.tick_with_level(inputs, delta_ms, |sim, event| {
             state.now_ms = sim.elapsed_ms();
-            self.dispatch_hit(state, sim, event)
+            match event {
+                LevelEvent::Animate => {
+                    self.advance_scene_timers(state, sim)?;
+                    Ok(true)
+                }
+                LevelEvent::Impact(hit) => self.dispatch_hit(state, sim, hit),
+            }
         })?;
         state.now_ms = simulation.elapsed_ms();
-        self.update_scene(state, simulation)
+        self.update_zones(state, simulation)
     }
 
     pub fn tick(
@@ -459,21 +465,20 @@ impl LevelRuntime {
             return Ok(());
         }
         state.now_ms = simulation.elapsed_ms();
+        self.advance_scene_timers(state, simulation)?;
         for index in 0..simulation.state.events.len() {
             self.dispatch_hit(state, simulation, simulation.state.events[index])?;
         }
-        self.update_scene(state, simulation)
+        self.update_zones(state, simulation)
     }
 
-    fn update_scene(
+    fn advance_scene_timers(
         &self,
         state: &mut LevelState,
         simulation: &mut EngineSimulation,
     ) -> Result<()> {
-        self.update_zones(state, simulation)?;
-        self.advance_animations(state, simulation)?;
         self.advance_timers(state, simulation)?;
-        Ok(())
+        self.advance_animations(state, simulation)
     }
 
     fn update_zones(
@@ -559,7 +564,7 @@ impl LevelRuntime {
         state: &mut LevelState,
         simulation: &mut EngineSimulation,
     ) -> Result<()> {
-        for index in (0..state.views.len()).rev() {
+        for index in 0..state.views.len() {
             let mut advances = 0;
             loop {
                 let view = &state.views[index];

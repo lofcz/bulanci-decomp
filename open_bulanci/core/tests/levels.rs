@@ -248,7 +248,7 @@ fn furnace_pauses_at_its_marker_then_completes_the_return_trip() -> Result<()> {
 }
 
 #[test]
-fn malaria_advances_due_animation_frames_before_the_level_restarts_playback() -> Result<()> {
+fn malaria_restarts_playback_before_a_simultaneous_frame_deadline() -> Result<()> {
     let (mut runtime, mut state, mut sim) = start(65858, LevelRole::Offline)?;
     assert_eq!(state.timers[0].as_ref().unwrap().delay_ms, 5000);
     advance(&mut runtime, &mut state, &mut sim, 599)?;
@@ -258,8 +258,12 @@ fn malaria_advances_due_animation_frames_before_the_level_restarts_playback() ->
     advance(&mut runtime, &mut state, &mut sim, 1)?;
     for slot in [6, 12] {
         let view = state.view_at_slot(slot).unwrap();
-        assert_eq!(view.frame, 58);
+        assert_eq!(view.frame, 57);
         assert!(view.playing);
+    }
+    advance(&mut runtime, &mut state, &mut sim, 6)?;
+    for slot in [6, 12] {
+        assert_eq!(state.view_at_slot(slot).unwrap().frame, 58);
     }
     Ok(())
 }
