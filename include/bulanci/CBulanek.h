@@ -149,6 +149,13 @@ private:
 
     bool HasAimZones() const { return aimZones[GameDirection::Left] != NULL; }
     void RegisterRoamingTimers();
+    void StopWalking();
+    void SetFacingAxis(const RECT& rect, int direction) {
+        if (direction >= GameDirection::Up)
+            facingAxis = rect.left;
+        else
+            facingAxis = rect.top;
+    }
 
     static bool IsBotSlot(uchar playerSlot) { return playerSlot > GameSlot::LastPlayer; }
     bool IsTrainingBot() const { return IsBot() && !IsRoamingSlot(); }

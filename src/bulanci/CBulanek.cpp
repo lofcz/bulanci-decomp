@@ -197,12 +197,8 @@ void CBulanek::ReloadPistol() {
 }
 
 bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
-    if (player.IsSuspended()) {
-        if (GetFacing() >= GameDirection::Up)
-            facingAxis = rect->left;
-        else
-            facingAxis = rect->top;
-    }
+    if (player.IsSuspended())
+        SetFacingAxis(*rect, GetFacing());
     return CDSView::AdaptDisplayRect(rect);
 }
 
@@ -472,13 +468,16 @@ void CBulanek::ClampMoveRectByCollision(
         PostEvent(CDSEventRecord::Notify, GameEvent::BotBlocked, 0, 0);
 }
 
+inline void CBulanek::StopWalking() {
+    SnapPositionToFacingAxis();
+    player.ResetTrack();
+}
+
 bool CBulanek::SetFacingTrack(int direction, bool play) {
     if (teleporting)
         return false;
-    if (!player.IsSuspended()) {
-        SnapPositionToFacingAxis();
-        player.ResetTrack();
-    }
+    if (!player.IsSuspended())
+        StopWalking();
     if (GetFacing() != direction) {
         changingWeaponFacing = true;
         weapon->SetFacing(direction);
@@ -523,8 +522,8 @@ bool CBulanek::StepMovementAndCollision() {
     CDSImage::Point position;
     position.y = bounds.top + bodyOffset.y + pendingMovement.y - nextBodyOffset.y;
     position.x = bounds.left + bodyOffset.x + pendingMovement.x - nextBodyOffset.x;
-    const int bottom = composite.bottom - composite.top + position.y;
-    const int right = composite.right - composite.left + position.x;
+    const int bottom = composite.Height() + position.y;
+    const int right = composite.Width() + position.x;
     composite.BottomRight().Set(right, bottom);
     composite.SetOrigin(position);
 
@@ -534,12 +533,8 @@ bool CBulanek::StepMovementAndCollision() {
     CopyCollisionRectLocal(&frameBounds);
     OffsetCollisionRectByFacing(&bounds, &previousCollision, previousFacing);
     previousFacing = GetFacing();
-    if (player.IsSuspended()) {
-        if (previousFacing >= GameDirection::Up)
-            facingAxis = composite.left;
-        else
-            facingAxis = composite.top;
-    }
+    if (player.IsSuspended())
+        SetFacingAxis(composite, previousFacing);
     OffsetCollisionRectByFacing(&composite, &frameBounds, previousFacing);
     ClampMoveRectByCollision(bounds, composite, frameBounds, previousCollision);
     if (!AdaptDisplayRect(&composite))
@@ -735,8 +730,7 @@ void CBulanek::ApplyAction(int action, bool pressed) {
             SetFacingTrack(action, true);
         }
     } else {
-        SnapPositionToFacingAxis();
-        player.ResetTrack();
+        StopWalking();
         if (IsLocalPlayer())
             game->SendPlayerState(slot, action + PlayerState::Stop, &bounds);
     }
