@@ -40,6 +40,12 @@ fn main() {}
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
+pub fn simulation_id() -> Vec<u8> {
+    bulanci_core::lockstep::SIMULATION_ID.to_vec()
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
 pub fn start_game(
     executable: Vec<u8>,
     maps: js_sys::Array,
