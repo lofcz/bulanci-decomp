@@ -1624,32 +1624,43 @@ mod tests {
     fn ruch_effect_flashes_via_luau_behavior() {
         let host = SceneHost::new().unwrap();
         host.preload_module("fx", FX.as_bytes()).unwrap();
-        // One line so the visible/hidden assertion is unambiguous.
-        host.load_module(
-            br#"
+        let delays: [u64; 2] = host.lua().load(
+            r#"
+            local b = require("@bulanci")
             local fx = require("@fx")
+            local function roll_delay()
+                b.rand(0, 799)
+                return math.max(1, b.rand(0, 4000))
+            end
+            b.srand(42)
+            local delays = { roll_delay(), roll_delay() }
+            b.srand(42)
             fx.ruch{ count = 1, width = 800, height = 600 }
+            return delays
             "#,
         )
+        .eval()
         .unwrap();
 
-        // root + the single line quad.
         assert_eq!(host.node_count(), 2);
-        // Starts hidden -> nothing in the draw list.
-        assert_eq!(host.draw_list().len(), 0);
-
-        // Past the [0,4000]ms initial hidden delay the line flashes on.
-        // (The re-armed 100ms visible timer fires at now+100, not now, so
-        // it doesn't immediately toggle back within this tick — this is the
-        // `after` anchoring fix.)
-        host.tick(5000, FrameInput::default()).unwrap();
-        let dl = host.draw_list();
-        assert_eq!(dl.len(), 1, "ruch line should be visible after its delay");
-        assert!(matches!(dl[0].kind, NodeKind::Quad { .. }));
-
-        // After the 100ms visible window it hides again (and re-rolls).
-        host.tick(5101, FrameInput::default()).unwrap();
-        assert_eq!(host.draw_list().len(), 0, "ruch line hides after 100ms");
+        assert!(host.draw_list().is_empty());
+        let mut hidden_at = 5_000;
+        host.tick(hidden_at, FrameInput::default()).unwrap();
+        assert!(host.draw_list().is_empty());
+        for delay in delays {
+            let visible_at = hidden_at + delay;
+            host.tick(visible_at - 1, FrameInput::default()).unwrap();
+            assert!(host.draw_list().is_empty());
+            host.tick(visible_at, FrameInput::default()).unwrap();
+            let lines = host.draw_list();
+            assert_eq!(lines.len(), 1);
+            assert!(matches!(lines[0].kind, NodeKind::Quad { .. }));
+            host.tick(visible_at + 99, FrameInput::default()).unwrap();
+            assert_eq!(host.draw_list().len(), 1);
+            hidden_at = visible_at + 100;
+            host.tick(hidden_at, FrameInput::default()).unwrap();
+            assert!(host.draw_list().is_empty());
+        }
     }
 
     // ---- editor HMR (apply_patch) ----------------------------------------
