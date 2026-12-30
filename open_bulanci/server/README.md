@@ -81,13 +81,25 @@ For an HTTPS site, put the gateway behind a TLS endpoint that forwards WebSocket
 
 Creating a browser room uses a broker gateway. The broker runs its authority in process, accepts the level script and simulation metadata, and releases the room when its creator leaves. Native clients can join the same code over UDP. The default `--hosted-rooms 4` counts both active hosted rooms and pending uploads. Set it to 0 to disable managed hosting or choose a limit up to 16. A room description is limited to 2 MiB before compression.
 
+## How the game handles latency
+
+The host runs the match at 60 ticks per second. It confirms the controls for every occupied seat, game commands and a hash of the resulting state. Every client runs the same simulation from the same starting checkpoint. The host can be a native player, a dedicated server or a room running inside the broker.
+
+The client follows the command prediction model in [Valve’s Source SDK](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/client/prediction.cpp). It timestamps local input, adjusts the lead using round-trip time and jitter, and predicts movement and firing immediately. When a batch of confirmed ticks arrives, the client checks each tick in order. If a prediction was wrong, it runs the outstanding commands again from the verified state. The recording contains only confirmed ticks.
+
+Bulánci shots travel across the map. The host resolves movement, cover and projectile impacts in simulation order. When a recently active player misses an input deadline, the host allows up to two ticks for the missing command to arrive. Once the host confirms a tick, a late packet cannot change the result.
+
+Each local player has a separate visual correction that fades over 100 ms. Remote movement uses a buffer of one to six confirmed ticks, depending on arrival timing. Teleports and respawns break the movement history. These visual adjustments stay out of hit detection and saved replays.
+
 ## Interrupted play
 
 Leave the client open during a brief outage. A silent connection times out after 12 seconds. When the gateway detects an unexpected WebSocket close, it holds the seats for three seconds so the same browser page can reconnect. The original seats, colors and pause ownership stay together. Leaving explicitly releases them immediately. Reloading the page or restarting a client loses its in-memory reservation.
 
 Switching apps or tabs during a menu-started match opens the pause dialog. The client can service the room without drawing the game. Android stops these background updates after 12 seconds to conserve battery. An operating system or browser can suspend the app or block network traffic sooner, so return promptly and resume the match.
 
-The host resends missing frames and transfers a fresh checkpoint for a longer gap. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues. For a saved match use `bulanci_client --join 192.168.1.20:34568 --record match.obr`, then `bulanci_client --verify-replay match.obr`.
+The client requests the ticks missing from its buffer. For five seconds after a gap report, the host also includes the previous two ticks in live packets to that connection when they fit. Recovery packets carry up to 16 ticks and stay within 1,200 bytes. A longer interruption can trigger a fresh checkpoint. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues.
+
+To keep a recording, run `bulanci_client --join 192.168.1.20:34568 --record match.obr`. After the match, run `bulanci_client --verify-replay match.obr` to check every tick.
 
 ## Connection checks
 

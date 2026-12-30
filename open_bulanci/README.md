@@ -57,6 +57,8 @@ bulanci_client --join --broker 192.168.1.20 --room blue --players 1
 
 Native peers try direct UDP and can switch to a relay while playing. Browser clients use WebSockets. The broker runs the simulation for a browser-hosted room. The [multiplayer guide](server/README.md) covers dedicated servers, ports, room codes, connection recovery and hosting over HTTPS.
 
+Press **F3** during an online match to see the route, ping and jitter over the last six seconds. **Vstup** shows how many ticks ahead the client schedules input. **Pozdě** counts ticks when the host applied different controls than the client sent. **Opravy** counts prediction rollbacks. See [how the game handles latency](server/README.md#how-the-game-handles-latency) for details.
+
 Choose **Konec hry** in the pause menu to end the round for everyone. On the score screen, each connection can vote for a rematch. The next round starts when everyone is ready.
 
 ## Watch and verify a match
