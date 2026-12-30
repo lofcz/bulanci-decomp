@@ -302,6 +302,58 @@ fn attachment(view: &gpu::TextureView) -> gpu::RenderPassColorAttachment<'_> {
     }
 }
 
+fn batch_by_sheet(sprites: &mut [(u32, Key, Billboard)]) {
+    const SIZE: usize = 8;
+    const COLS: usize = (WIDTH as usize).div_ceil(SIZE);
+    const ROWS: usize = (HEIGHT as usize).div_ceil(SIZE);
+    let mut occupied = [0u32; COLS * ROWS];
+    let span = |a: f32, b: f32, limit: usize| {
+        let lower = ((a.min(b) - 1.) as usize / SIZE).min(limit - 1);
+        let upper = ((a.max(b) + 1.) as usize / SIZE).min(limit - 1);
+        lower..=upper
+    };
+    for (layer, _, item) in sprites.iter_mut() {
+        let [x, y, w, h] = item.area;
+        let columns = span(x, x + w, COLS);
+        let rows = span(y, y + h, ROWS);
+        let range = |row: usize| row * COLS + columns.start()..=row * COLS + columns.end();
+        let last = rows
+            .clone()
+            .flat_map(|r| &occupied[range(r)])
+            .copied()
+            .max()
+            .unwrap_or(0);
+        *layer = last + 1;
+        for row in rows {
+            occupied[range(row)].fill(*layer);
+        }
+    }
+    sprites.sort_unstable_by_key(|(layer, key, _)| (*layer, *key));
+}
+
+#[cfg(test)]
+#[test]
+fn disjoint_sprites_share_draws_and_mirrored_sprites_keep_occlusion_order() {
+    let mut sprites = Vec::new();
+    for pair in 0..100 {
+        let x = (pair % 10) as f32 * 64.;
+        let y = (pair / 10) as f32 * 55.;
+        let mut sprite = Billboard::zeroed();
+        sprite.area = [x, y, 35., 37.];
+        sprite.feet[0] = pair as f32;
+        sprites.push((0, [2; 3], sprite));
+        sprite.area = [x + 36., y + 24., -30., -14.];
+        sprites.push((0, [1; 3], sprite));
+    }
+    batch_by_sheet(&mut sprites);
+    assert!(sprites[..100]
+        .iter()
+        .all(|&(layer, key, _)| layer == 1 && key == [2; 3]));
+    assert!(sprites[100..]
+        .iter()
+        .all(|&(layer, key, _)| layer == 2 && key == [1; 3]));
+}
+
 fn stream(device: &gpu::Device, count: usize) -> gpu::Buffer {
     device.create_buffer(&gpu::BufferDescriptor {
         label: Some("Arena billboards"),
@@ -323,6 +375,7 @@ pub(crate) struct Renderer {
     sprites: Vec<Billboard>,
     batches: Vec<(Key, Range<u32>)>,
     order: Vec<(usize, f32)>,
+    layers: Vec<(u32, Key, Billboard)>,
     stream: gpu::Buffer,
 }
 
@@ -359,6 +412,7 @@ impl Renderer {
             sprites: Vec::new(),
             batches: Vec::new(),
             order: Vec::new(),
+            layers: Vec::new(),
             stream: stream(device, 512),
         })
     }
@@ -446,15 +500,25 @@ impl Renderer {
                 continue;
             };
             let area = |r: Rect| [r.x, r.y, r.width, r.height];
+            self.layers.push((
+                0,
+                key,
+                Billboard {
+                    area: area(screen),
+                    source: area(source),
+                    feet: vector(item.feet),
+                    tint: item.tint,
+                    kind: u32::from(item.relief.is_some()),
+                    slope: floor_gradient(map, item.feet),
+                },
+            ));
+        }
+        if self.layers.len() > 8 {
+            batch_by_sheet(&mut self.layers);
+        }
+        for (_, key, sprite) in self.layers.drain(..) {
             let at = self.sprites.len() as u32;
-            self.sprites.push(Billboard {
-                area: area(screen),
-                source: area(source),
-                feet: vector(item.feet),
-                tint: item.tint,
-                kind: u32::from(item.relief.is_some()),
-                slope: floor_gradient(map, item.feet),
-            });
+            self.sprites.push(sprite);
             if let Some((_, range)) = self.batches.last_mut().filter(|(k, _)| *k == key) {
                 range.end += 1;
             } else {
