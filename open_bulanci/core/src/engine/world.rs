@@ -159,6 +159,45 @@ impl EngineSimulation {
         self.state.round.paused = paused;
     }
 
+    pub fn insert_players(&mut self) {
+        let participants = self
+            .state
+            .players
+            .iter_mut()
+            .filter(|p| !p.is_roaming())
+            .map(|p| {
+                p.is_alive = false;
+                p.id
+            })
+            .collect::<Vec<_>>();
+        for id in participants {
+            if id >= 125 {
+                let color = self.rand_range(0, 7) as u8;
+                if let Some(p) = self.player_mut(id) {
+                    p.color = color;
+                    p.team = color;
+                }
+            }
+            let placed = self.place_player(id);
+            if let Some(p) = self.player_mut(id) {
+                p.is_alive = placed;
+            }
+        }
+    }
+
+    pub fn finish_level_setup(&mut self) {
+        let rules = self.state.round.rules;
+        if rules.weapon_mode == WeaponMode::BasicWeapons && !rules.training {
+            self.state.pickups.retain(|p| p.weapon != Weapon::Shotgun);
+            self.spawn_pickup(Weapon::Shotgun);
+        }
+        for id in 125..=127 {
+            if self.player(id).is_some() {
+                self.reset_bot_timers(id);
+            }
+        }
+    }
+
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
         let old = std::mem::take(&mut self.state);
         let rules = RoundRules {
