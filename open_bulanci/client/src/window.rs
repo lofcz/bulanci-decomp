@@ -178,11 +178,13 @@ impl Desktop {
     }
 
     fn handle(&mut self, window: &Window, event: WindowEvent) -> Result<bool> {
+        if matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed) {
+            return Ok(true);
+        }
         let size = window.inner_size();
         let viewport = Rect::viewport(size.width, size.height);
         self.player.input.handle(&event, viewport);
         match event {
-            WindowEvent::CloseRequested => return Ok(true),
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                 self.player.input.remap(viewport);
                 window.request_redraw();

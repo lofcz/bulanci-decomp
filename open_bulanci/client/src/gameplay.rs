@@ -37,6 +37,7 @@ pub struct Game {
     replay_path: Option<PathBuf>,
     output: Option<PathBuf>,
     score_shown: bool,
+    show_stats: bool,
     audio_state: crate::audio::MatchAudio,
 }
 
@@ -60,6 +61,7 @@ impl Game {
             replay_path: options.replay.clone(),
             output: options.record.clone(),
             score_shown: false,
+            show_stats: false,
             audio_state: Default::default(),
         };
         Ok((game, descriptors))
@@ -288,7 +290,7 @@ impl ClientApp {
         self.menus.close();
         self.phase = AppPhase::Menu;
         self.direct = false;
-        self.day_night_hour = -1;
+        self.night = None;
         if let Some(audio) = self.audio.as_ref() {
             audio.stop_music();
         }
@@ -418,7 +420,30 @@ impl ClientApp {
         }
         let game = self.game.session.as_mut().context("missing game state")?;
         let controls = (!blocked && !chatting && self.focused).then_some(input);
-        game.update(delta, controls, self.game.client.as_mut(), blocked)?;
+        if controls.is_some_and(|keys| keys.just_pressed(KeyCode::F3)) {
+            self.game.show_stats = !self.game.show_stats;
+        }
+        let audio = self.audio.as_ref().zip(self.game.retail.as_ref());
+        let pack = self.game.pack.as_ref();
+        let state = &mut self.game.audio_state;
+        game.update(
+            delta,
+            controls,
+            self.game.client.as_mut(),
+            blocked,
+            |tick| {
+                if let Some((audio, assets)) = audio {
+                    state.update(
+                        audio,
+                        assets,
+                        pack,
+                        tick.world(),
+                        tick.level(),
+                        tick.countdown(),
+                    );
+                }
+            },
+        )?;
         self.update_game_audio();
         let session = self.game.session.as_ref().unwrap();
         if session.complete() && !self.game.score_shown {
@@ -479,6 +504,23 @@ impl ClientApp {
         }
         if self.menus.active() {
             return;
+        }
+        if self.game.show_stats {
+            if let Some(stats) = self.game.client.as_ref().and_then(NetworkClient::stats) {
+                let status = format!(
+                    "{:?}   {} ms   ±{} ms   {} ticks",
+                    stats.route, stats.rtt_ms, stats.jitter_ms, stats.input_delay
+                );
+                canvas.draw_rectangle(
+                    10,
+                    9,
+                    self.fonts.pick(14).measure(&status, 0) as i32 + 16,
+                    23,
+                    Color::new(0, 0, 0, 160),
+                );
+                self.fonts
+                    .draw_text(canvas, &status, 18., 26., 14, Color::WHITE, 0);
+            }
         }
         if session.world().round.paused && self.game.client.is_some() {
             self.fonts

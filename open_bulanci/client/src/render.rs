@@ -74,12 +74,21 @@ impl ClientApp {
             );
             let cursor = self.texture(menu::cursor::CURSOR_RETICLE);
             let (x, y) = self.mouse_logical;
-            let (w, h) = (cursor.width() as f32, cursor.height() as f32);
+            let (w, h) = (cursor.width() as i32, cursor.height() as i32);
+            let (mx, my) = (x.round() as i32, y.round() as i32);
+            let (left, top) = (mx - w / 2, my - h / 2);
+            let (right, bottom) = (left + w, top + h);
+            const HALF: u8 = 128;
+            let red = Color::new(255, 0, 0, HALF);
+            canvas.draw_rectangle(0, my, left, 1, red);
+            canvas.draw_rectangle(right, my, WIDTH as i32 - right, 1, red);
+            canvas.draw_rectangle(mx, 0, 1, top, red);
+            canvas.draw_rectangle(mx, bottom, 1, HEIGHT as i32 - bottom, red);
             canvas.sprite(
                 cursor,
                 None,
-                Rect::new((x - w * 0.5).round(), (y - h * 0.5).round(), w, h),
-                Color::WHITE,
+                Rect::new(left as f32, top as f32, w as f32, h as f32),
+                Color::new(255, 255, 255, HALF),
             );
         }
     }

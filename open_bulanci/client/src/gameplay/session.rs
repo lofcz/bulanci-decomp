@@ -344,6 +344,7 @@ impl Session {
         input: Option<&Input>,
         mut network: Option<&mut NetworkClient>,
         menu_open: bool,
+        mut after_tick: impl FnMut(&Self),
     ) -> Result<()> {
         if self.complete() && !self.playback_active() {
             return Ok(());
@@ -376,7 +377,8 @@ impl Session {
                     let endpoint = network
                         .as_deref_mut()
                         .context("network peer without connection")?;
-                    for frame in self.controls.frames(peer.next_input_tick(), input) {
+                    let tick = endpoint.next_input_tick(peer.tick(), peer.config().input_delay);
+                    for frame in self.controls.frames(tick, input) {
                         endpoint.submit(frame.clone())?;
                         peer.predict(frame)?;
                     }
@@ -386,6 +388,7 @@ impl Session {
                     player.advance()?;
                 }
             }
+            after_tick(self);
             if self.complete() {
                 break;
             }

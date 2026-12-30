@@ -49,7 +49,7 @@ pub struct ClientApp {
     #[allow(dead_code)]
     pub dev_link: Option<crate::asset::ws_dev::WsDevClient>,
 
-    pub day_night_hour: i32,
+    pub night: Option<bool>,
     pub no_main_menu_bg: bool,
 
     pub surfaces: SurfaceStack,
@@ -165,7 +165,7 @@ impl ClientApp {
             mods,
             #[cfg(not(target_arch = "wasm32"))]
             dev_link,
-            day_night_hour: -1,
+            night: None,
             no_main_menu_bg: options.no_music,
             surfaces: SurfaceStack::new(),
             mouse_logical: (400.0, 300.0),
@@ -282,7 +282,7 @@ impl ClientApp {
             let music_dirty = dirty.contains(&music::DAY_AMBIENT.raw())
                 || dirty.contains(&music::NIGHT_AMBIENT.raw());
             if music_dirty {
-                self.day_night_hour = -1;
+                self.night = None;
                 self.on_day_night_tick();
             }
         }
@@ -555,18 +555,18 @@ impl ClientApp {
         if self.phase != AppPhase::Menu {
             return;
         }
-        let hour = chrono::Local::now().hour() as i32;
-        if hour == self.day_night_hour {
+        let night = is_night(chrono::Local::now().hour());
+        if self.night == Some(night) {
             return;
         }
-        self.day_night_hour = hour;
+        self.night = Some(night);
         if self.no_main_menu_bg {
             self.scheduler.pause(SLOT_AUDIO_FADE);
             return;
         }
-        let is_day = (6..=21).contains(&hour);
+
         use crate::generated::assets::menu::music;
-        let track: AssetHandle<Mp3> = if is_day {
+        let track: AssetHandle<Mp3> = if !night {
             music::DAY_AMBIENT
         } else {
             music::NIGHT_AMBIENT
@@ -613,4 +613,18 @@ pub(crate) fn register_menu_slots(scheduler: &mut Scheduler, now_ms: u64) {
 
     scheduler.register(SLOT_AUDIO_FADE, 120, true, now_ms);
     scheduler.pause(SLOT_AUDIO_FADE);
+}
+
+fn is_night(hour: u32) -> bool {
+    const DAY_START: u32 = 6;
+    const NIGHT_START: u32 = 22;
+    !(DAY_START..NIGHT_START).contains(&hour)
+}
+
+#[test]
+fn menu_lighting_changes_at_six_and_twenty_two() {
+    assert!(is_night(5));
+    assert!(!is_night(6));
+    assert!(!is_night(21));
+    assert!(is_night(22));
 }

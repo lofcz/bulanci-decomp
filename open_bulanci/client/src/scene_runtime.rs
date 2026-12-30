@@ -233,6 +233,11 @@ pub fn draw_items(app: &ClientApp, items: &[DrawItem], d: &mut Canvas) {
                 }
             }
             NodeKind::Sprite { handle, frame } => {
+                if *handle == crate::generated::assets::menu::backgrounds::BG_HERO.raw()
+                    && app.night != Some(true)
+                {
+                    continue;
+                }
                 if let Some(atlas) = atlas_for(app, *handle) {
                     let n = atlas.frame_count();
                     if n > 0 {
