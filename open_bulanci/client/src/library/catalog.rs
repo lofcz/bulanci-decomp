@@ -4,6 +4,8 @@ use bulanci_core::eap::COMMUNITY_MAP_FLAG;
 use bulanci_core::levels::LevelDescriptor;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -14,6 +16,10 @@ const INDEX_NAME: &str = "map-catalog-v1.json";
 struct FileStamp {
     size: u64,
     modified: SystemTime,
+    #[cfg(unix)]
+    changed: (u64, i64, i64),
+    #[cfg(windows)]
+    created: SystemTime,
 }
 
 impl FileStamp {
@@ -22,6 +28,10 @@ impl FileStamp {
         Some(Self {
             size: file.len(),
             modified: file.modified().ok()?,
+            #[cfg(unix)]
+            changed: (file.ino(), file.ctime(), file.ctime_nsec()),
+            #[cfg(windows)]
+            created: file.created().ok()?,
         })
     }
 }
@@ -140,7 +150,15 @@ mod tests {
     fn exercise(dir: &Path) -> Result<()> {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig");
         let index = dir.join(INDEX_NAME);
-        let path = dir.join("level.EAP");
+        let name = format!("arena-{}.EAP", fastrand::u32(..));
+        let path = dir.join(&name);
+        let options = crate::options::Options::parse([
+            "--maps".into(),
+            dir.to_string_lossy().into_owned(),
+            "--level".into(),
+            name,
+        ])?;
+        assert_eq!(options.map_path().as_ref(), Some(&path));
         let scan = || load(vec![path.clone()], Some(&index));
         std::fs::copy(base.join("autobusy.eap"), &path)?;
         let first = scan();
@@ -149,12 +167,26 @@ mod tests {
         assert_eq!(first, scan());
         std::fs::write(&index, b"{")?;
         assert_eq!(first, scan());
+        #[cfg(unix)]
+        {
+            let metadata = path.metadata()?;
+            let replacement = dir.join("replacement");
+            let file = std::fs::File::create(&replacement)?;
+            file.set_len(metadata.len())?;
+            file.set_modified(metadata.modified()?)?;
+            std::fs::rename(replacement, &path)?;
+            assert!(scan().is_empty());
+        }
         std::fs::copy(base.join("myLevel.eap"), &path)?;
         let second = scan();
         assert_eq!(second.len(), 1);
         assert_ne!(first[0].1.key, second[0].1.key);
+        let other = dir.join("broken.eap");
+        std::fs::write(&other, b"")?;
+        assert_eq!(load(vec![path.clone(), other], Some(&index)), second);
         std::fs::write(&path, b"")?;
         assert!(scan().is_empty());
+        assert!(super::super::MapLibrary::load(&options, None).is_err());
         assert!(load(Vec::new(), Some(&index)).is_empty());
         Ok(())
     }

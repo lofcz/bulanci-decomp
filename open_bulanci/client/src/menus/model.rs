@@ -1,6 +1,7 @@
 use crate::input::Input;
 use std::net::SocketAddr;
 
+use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use bulanci_core::transport::{valid_room, valid_text, BROKER_PORT, DEFAULT_PORT, MAX_NAME};
 use bulanci_core::WeaponMode;
 use serde::{Deserialize, Serialize};
@@ -232,6 +233,7 @@ pub struct Settings {
     pub fullscreen: bool,
     pub profiles: [LocalPlayer; 6],
     pub level: u32,
+    pub level_guid: String,
     pub mode: Mode,
     pub weapon_mode: WeaponMode,
     pub limits: [u32; 3],
@@ -267,6 +269,7 @@ impl Default for Settings {
                 player("Mazlík", 4, numpad),
             ],
             level: 0x10140,
+            level_guid: String::new(),
             mode: Mode::Time,
             weapon_mode: WeaponMode::AllWeapons,
             limits: [30, 180, 30],
@@ -280,6 +283,38 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub(crate) fn installed_level<'a>(
+        &self,
+        levels: &'a [LevelDescriptor],
+    ) -> Option<&'a LevelDescriptor> {
+        levels
+            .iter()
+            .find(|level| level.key == self.level)
+            .or_else(|| {
+                if self.level_guid.is_empty() {
+                    return None;
+                }
+                levels
+                    .iter()
+                    .filter(|level| level.guid == self.level_guid)
+                    .max_by_key(|level| level.version)
+            })
+            .or_else(|| {
+                levels
+                    .iter()
+                    .min_by_key(|level| (!STOCK_LEVELS.contains(&level.key), level.version))
+            })
+    }
+
+    pub(crate) fn select_level(&mut self, level: &LevelDescriptor) {
+        self.level = level.key;
+        if STOCK_LEVELS.contains(&level.key) {
+            self.level_guid.clear();
+        } else {
+            self.level_guid.clone_from(&level.guid);
+        }
+    }
+
     pub(crate) fn players(&self, count: usize) -> &[LocalPlayer] {
         let start = count * (count - 1) / 2;
         &self.profiles[start..start + count]

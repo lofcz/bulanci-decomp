@@ -199,7 +199,7 @@ impl Menus {
             profile.color = player.color;
         }
         setup.players.clone_from_slice(profiles);
-        self.settings.level = config.map_key;
+        self.remember_level(config.map_key);
         self.settings.mode = config.rules.mode.into();
         self.settings.weapon_mode = config.rules.weapon_mode;
         self.settings.limits[self.settings.mode as usize] = config.rules.limit;

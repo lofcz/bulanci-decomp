@@ -72,9 +72,16 @@ pub fn load_with_levels(store: &dyn SettingsStore, levels: &[LevelDescriptor]) -
             settings.weapon_mode = retail.weapon_mode;
         }
     }
-    for level in levels.iter().filter(|l| !l.guid.is_empty()) {
-        if let Some(board) = settings.records.remove(&level.key.to_string()) {
-            let rows = settings.records.entry(level.guid.clone()).or_default();
+    let selected = (settings.level, &settings.level_guid);
+    for (key, guid) in std::iter::once(selected).chain(levels.iter().map(|l| (l.key, &l.guid))) {
+        if settings.records.is_empty() {
+            break;
+        }
+        if guid.is_empty() {
+            continue;
+        }
+        if let Some(board) = settings.records.remove(&key.to_string()) {
+            let rows = settings.records.entry(guid.clone()).or_default();
             if rows.is_empty() {
                 *rows = board;
             } else {

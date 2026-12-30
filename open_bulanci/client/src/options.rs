@@ -187,9 +187,15 @@ impl Options {
 
     pub fn map_path(&self) -> Option<PathBuf> {
         let path = PathBuf::from(self.level.as_ref()?);
-        path.extension()?
-            .eq_ignore_ascii_case("eap")
-            .then_some(path)
+        if !path.extension()?.eq_ignore_ascii_case("eap") {
+            return None;
+        }
+        if path.is_relative() && !path.exists() {
+            if let Some(maps) = &self.maps {
+                return Some(maps.join(path));
+            }
+        }
+        Some(path)
     }
 
     pub fn launch(
@@ -211,17 +217,25 @@ impl Options {
         }
         let level = match (custom, self.level.as_deref()) {
             (Some(key), _) => key,
-            (_, None) => settings.level,
+            (_, None) => settings
+                .installed_level(levels)
+                .map_or(settings.level, |level| level.key),
             (_, Some(name)) => {
-                let id = name.parse::<u32>().ok();
-                if let Some(number @ 1..=6) = id {
-                    STOCK_LEVELS[number as usize - 1]
+                let title = name.to_lowercase();
+                let id = match title.strip_prefix("0x") {
+                    Some(hex) => u32::from_str_radix(hex, 16).ok(),
+                    None => title.parse().ok(),
+                };
+                if let Some(key) = id
+                    .and_then(|n| n.checked_sub(1))
+                    .and_then(|i| STOCK_LEVELS.get(i as usize))
+                {
+                    *key
                 } else {
                     levels
                         .iter()
-                        .find(|l| {
-                            Some(l.key) == id || l.title.to_lowercase() == name.to_lowercase()
-                        })
+                        .find(|l| Some(l.key) == id)
+                        .or_else(|| levels.iter().find(|l| l.title.to_lowercase() == title))
                         .with_context(|| format!("level {name} isn't installed"))?
                         .key
                 }
@@ -304,6 +318,29 @@ mod tests {
             assert_eq!(setup.weapon_mode, expected, "{command}");
         }
         assert_eq!(settings.weapon_mode, WeaponMode::BasicWeapons);
+        Ok(())
+    }
+
+    #[test]
+    fn a_map_id_takes_precedence_over_a_numeric_title() -> Result<()> {
+        let mut levels = bulanci_core::levels::LevelRuntime::catalog(1)?;
+        let key = 0xd9d1ee1b_u32;
+        levels[0].title = key.to_string();
+        levels.push(LevelDescriptor {
+            key,
+            title: "Aréna".into(),
+            guid: "level-a".into(),
+            version: 1,
+        });
+        for id in [key.to_string(), format!("{key:#x}"), "ARÉNA".into()] {
+            let launch = parse(&format!("--level {id}"))?;
+            let Some(MenuAction::StartLocal(setup)) =
+                launch.launch(&Settings::default(), &levels, None)?
+            else {
+                unreachable!()
+            };
+            assert_eq!(setup.level, key);
+        }
         Ok(())
     }
 

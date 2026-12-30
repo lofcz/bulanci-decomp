@@ -59,15 +59,19 @@ impl MapLibrary {
         let mut catalog = LevelRuntime::catalog(CZECH)?;
         let mut maps = Self::default();
         #[cfg(target_arch = "wasm32")]
+        let requested = options.level.as_deref().map(str::to_lowercase);
+        #[cfg(target_arch = "wasm32")]
         for (file, level) in &options.files.maps {
-            if options
-                .level
+            if requested
                 .as_deref()
-                .is_some_and(|arg| arg.eq_ignore_ascii_case(&file.name()))
+                .is_some_and(|name| name == file.name().to_lowercase())
             {
                 maps.custom = Some(level.key);
             }
-            if maps.browser.files.insert(level.key, file.clone()).is_none() {
+            if let std::collections::btree_map::Entry::Vacant(slot) =
+                maps.browser.files.entry(level.key)
+            {
+                slot.insert(file.clone());
                 catalog.push(level.clone());
             }
         }
@@ -128,6 +132,7 @@ impl MapLibrary {
                     if path
                         .extension()
                         .is_some_and(|e| e.eq_ignore_ascii_case("eap"))
+                        && path.is_file()
                     {
                         files.push(path);
                     }

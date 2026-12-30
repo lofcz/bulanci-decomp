@@ -72,6 +72,7 @@ enum SavedDialog {
 pub struct Menus {
     pub settings: Settings,
     levels: Vec<LevelDescriptor>,
+    search_titles: Vec<String>,
     visible_levels: Vec<usize>,
     search: String,
     previews: Vec<std::cell::OnceCell<Option<u32>>>,
@@ -134,10 +135,8 @@ impl Menus {
             let range = mode.range();
             *limit = (*limit).clamp(*range.start(), *range.end());
         }
-        if !levels.iter().any(|level| level.key == settings.level) {
-            if let Some(level) = levels.first() {
-                settings.level = level.key;
-            }
+        if let Some(level) = settings.installed_level(&levels) {
+            settings.select_level(level);
         }
         Self {
             rules: RuleEditor::new((&settings).into()),
@@ -145,6 +144,10 @@ impl Menus {
             visible_levels: (0..levels.len()).collect(),
             search: String::new(),
             previews: vec![std::cell::OnceCell::new(); levels.len()],
+            search_titles: levels
+                .iter()
+                .map(|level| level.title.to_lowercase())
+                .collect(),
             map_images: VecDeque::new(),
             unavailable_images: BTreeSet::new(),
             levels,
@@ -642,11 +645,21 @@ impl Menus {
             .unwrap_or_else(|| (&self.settings).into())
     }
 
-    fn set_level(&mut self, key: u32) {
-        if let Some(round) = &mut self.network_round {
-            round.level = key;
+    pub(crate) fn remember_level(&mut self, key: u32) {
+        if let Some(level) = self.levels.iter().find(|level| level.key == key) {
+            self.settings.select_level(level);
         } else {
             self.settings.level = key;
+            self.settings.level_guid.clear();
+        }
+    }
+
+    fn set_level(&mut self, index: usize) {
+        let level = &self.levels[index];
+        if let Some(round) = &mut self.network_round {
+            round.level = level.key;
+        } else {
+            self.settings.select_level(level);
         }
     }
 
@@ -666,10 +679,10 @@ impl Menus {
                 self.room
                     .as_ref()
                     .is_none_or(|room| room.available(self.levels[i].key))
-                    && (query.is_empty() || self.levels[i].title.to_lowercase().contains(&query))
+                    && (query.is_empty() || self.search_titles[i].contains(&query))
             }));
         if let Some(&index) = self.visible_levels.get(self.level_index()) {
-            self.set_level(self.levels[index].key);
+            self.set_level(index);
         }
         self.level_left = 0;
         self.reveal_level();
@@ -681,7 +694,7 @@ impl Menus {
             return;
         }
         if let Some(&index) = self.visible_levels.get(row) {
-            self.set_level(self.levels[index].key);
+            self.set_level(index);
             self.reveal_level();
             self.focus = Some(Target::Levels);
         }

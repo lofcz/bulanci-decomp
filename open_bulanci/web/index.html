@@ -93,6 +93,7 @@ footer button:hover { background:#ffdf8a; }
   <div class="panel"><h1>Open Bulánci</h1><p id="reason">The game has ended.</p><button id="again">Play again</button></div>
 </section>
 <script type="module">
+import { indexMaps } from './map_catalog.mjs'
 const el = id => document.getElementById(id)
 const parameters = new URLSearchParams(location.search)
 const preview = parameters.get('scene')
@@ -136,17 +137,10 @@ async function mapCatalog() {
         const saved = JSON.parse(sessionStorage.getItem(key))
         if (saved?.simulation === simulation) previous = new Map(saved.entries)
     } catch {}
-    const entries = []
     try {
-        for (const [index, file] of files.entries()) {
+        const entries = await indexMaps(catalog, files, previous, parameters.get('level'), (index, file) => {
             el('status').textContent = `Indexing map ${index + 1} of ${files.length} · ${file.name}`
-            const stamp = JSON.stringify([file.name, file.size, file.lastModified])
-            let entry = previous.get(stamp)
-            if (typeof entry !== 'string' || !catalog.restore(file, entry)) {
-                entry = catalog.add(file, await read(file))
-            }
-            entries.push([stamp, entry])
-        }
+        })
         try {
             sessionStorage.setItem(key, JSON.stringify({simulation, entries}))
         } catch {}

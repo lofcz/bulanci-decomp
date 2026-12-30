@@ -53,6 +53,49 @@ fn retail_first_run_config_restores_the_original_names_and_keys() -> Result<()> 
 }
 
 #[test]
+fn replacing_an_eap_preserves_its_selection_and_records_by_guid() -> Result<()> {
+    use crate::menus::{MenuAction, Menus};
+    use crate::options::Options;
+    let dir = Sandbox::open();
+    let store = dir.session();
+    let mut settings = Settings::default();
+    let edition = |key, guid: &str, version| LevelDescriptor {
+        key,
+        guid: guid.into(),
+        title: "Aréna".into(),
+        version,
+    };
+    settings.select_level(&edition(0x80000010, "level-a", 1));
+    settings.records.insert(
+        settings.level.to_string(),
+        vec![ScoreRow::record("Karel".into(), 21, 3)],
+    );
+    save(&store, &settings);
+    let mut levels = LevelRuntime::catalog(1)?;
+    let stock = levels.iter().min_by_key(|l| l.version).unwrap().key;
+    levels.push(edition(0x80000011, "level-b", 1));
+    let options = Options::parse(["--players".into(), "1".into()])?;
+    let launch = |levels: &[LevelDescriptor]| -> Result<u32> {
+        let current = load_with_levels(&dir.session(), levels);
+        let Some(MenuAction::StartLocal(setup)) = options.launch(&current, levels, None)? else {
+            unreachable!()
+        };
+        Ok(setup.level)
+    };
+    assert_eq!(launch(&levels)?, stock);
+    levels.push(edition(0x80000013, "level-a", 3));
+    levels.push(edition(0x80000012, "level-a", 2));
+    assert_eq!(launch(&levels)?, 0x80000013);
+    let updated = Menus::new(load_with_levels(&dir.session(), &levels), levels.clone());
+    assert_eq!(updated.settings.level, 0x80000013);
+    assert_eq!(updated.settings.records["level-a"][0].name, "Karel");
+    assert!(!updated.settings.records.contains_key("level-b"));
+    levels.push(edition(settings.level, "level-a", 1));
+    assert_eq!(launch(&levels)?, settings.level);
+    Ok(())
+}
+
+#[test]
 fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Result<()> {
     let dir = Sandbox::open();
     let store = dir.session();

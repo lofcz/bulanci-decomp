@@ -441,7 +441,7 @@ impl ClientApp {
             let (source, pack) = self.game.maps.open(setup.level)?;
             let config = session::config(&setup, &source, seed, countdown)?;
             let session = Session::local(&setup, config, source)?;
-            self.menus.settings.level = setup.level;
+            self.menus.remember_level(setup.level);
             if setup.total != 1 {
                 self.menus.settings.weapon_mode = setup.weapon_mode;
             }
@@ -573,8 +573,14 @@ impl ClientApp {
     pub fn update_browser(&mut self) -> Result<()> {
         if let Some(key) = self.menus.requested_preview() {
             #[cfg(target_arch = "wasm32")]
-            if !self.game.maps.ready(key)? {
-                return Ok(());
+            match self.game.maps.ready(key) {
+                Ok(true) => {}
+                Ok(false) => return Ok(()),
+                Err(error) => {
+                    eprintln!("Map preview unavailable: {error:#}");
+                    self.menus.set_level_preview(key, None);
+                    return Ok(());
+                }
             }
             let image = self.game.maps.open(key).ok().and_then(|(source, pack)| {
                 let mut sim = bulanci_core::engine::EngineSimulation::new();
