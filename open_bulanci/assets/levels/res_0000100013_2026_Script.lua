@@ -1,5 +1,9 @@
 local engine = require("@engine")
 
+local function signed(value)
+    return (value + 2147483648) % 4294967296 - 2147483648
+end
+
 local fn_0x0000, fn_0x05b0, fn_0x064a, fn_0x06e4
 
 function Describe(language)
@@ -160,7 +164,7 @@ function fn_0x05b0(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 2 then
             local1 = 0
         end
@@ -185,7 +189,7 @@ function fn_0x064a(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 2 then
             local1 = 0
         end
@@ -210,7 +214,7 @@ function fn_0x06e4(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 2 then
             local1 = 0
         end

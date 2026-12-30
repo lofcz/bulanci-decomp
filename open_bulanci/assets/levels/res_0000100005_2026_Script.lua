@@ -1,5 +1,9 @@
 local engine = require("@engine")
 
+local function signed(value)
+    return (value + 2147483648) % 4294967296 - 2147483648
+end
+
 local fn_0x0000, fn_0x042c, fn_0x05bc, fn_0x074c, fn_0x08dc, fn_0x0a6c, fn_0x0bfc, fn_0x0d8c
 local fn_0x0f1c, fn_0x10ac
 
@@ -176,7 +180,7 @@ function fn_0x042c(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -225,7 +229,7 @@ function fn_0x05bc(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -274,7 +278,7 @@ function fn_0x074c(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -323,7 +327,7 @@ function fn_0x08dc(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -372,7 +376,7 @@ function fn_0x0a6c(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -421,7 +425,7 @@ function fn_0x0bfc(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -470,7 +474,7 @@ function fn_0x0d8c(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -519,7 +523,7 @@ function fn_0x0f1c(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end
@@ -568,7 +572,7 @@ function fn_0x10ac(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 8 then
             local1 = 0
         end

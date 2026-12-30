@@ -681,12 +681,16 @@ class Emitter:
             return "{" + ", ".join(E(a) for a in args) + "}"
         if name == "Rand":
             return f"engine.rand({E(args[0])}, {E(args[1])})"
-        if name == "Add":
-            return f"({E(args[0])} + {E(args[1])})"
-        if name == "Sub":
-            return f"({E(args[0])} - {E(args[1])})"
+        if name in ("Add", "Sub"):
+            self.helpers.add("signed")
+            op = "+" if name == "Add" else "-"
+            lhs, rhs = E(args[0]), E(args[1])
+            if rhs.startswith("-"):
+                op, rhs = ("-" if op == "+" else "+"), rhs[1:]
+            return f"signed({lhs} {op} {rhs})"
         if name == "Mul":
-            return f"({E(args[0])} * {E(args[1])})"
+            self.helpers.update(("signed", "multiply"))
+            return f"multiply({E(args[0])}, {E(args[1])})"
         if name == "Div":
             self.helpers.add("divide")
             return f"divide({E(args[0])}, {E(args[1])})"
@@ -698,7 +702,8 @@ class Emitter:
             self.helpers.add("clamp")
             return f"clamp({E(args[0])}, {E(args[1])}, {E(args[2])})"
         if name == "Negate":
-            return f"(-{E(args[0])})"
+            self.helpers.add("signed")
+            return f"signed(-({E(args[0])}))"
         if name == "Not":
             self.helpers.add("signed")
             return f"signed(bit32.bnot({E(args[0])}))"
@@ -1023,6 +1028,13 @@ def transpile_asm(text: str, kind=None) -> str:
         header += [
             "local function signed(value)",
             "    return (value + 2147483648) % 4294967296 - 2147483648",
+            "end", "",
+        ]
+    if "multiply" in em.helpers:
+        header += [
+            "local function multiply(lhs, rhs)",
+            "    local low = lhs % 65536",
+            "    return signed(low * rhs + (lhs - low) * (rhs % 65536))",
             "end", "",
         ]
     if "divide" in em.helpers:

@@ -1,5 +1,9 @@
 local engine = require("@engine")
 
+local function signed(value)
+    return (value + 2147483648) % 4294967296 - 2147483648
+end
+
 local fn_0x0000, fn_0x049c
 
 function Describe(language)
@@ -154,7 +158,7 @@ function fn_0x049c(arg0)
                 return 1
             end
         end
-        local1 = (local1 + 1)
+        local1 = signed(local1 + 1)
         if local1 == 4 then
             local1 = 0
         end

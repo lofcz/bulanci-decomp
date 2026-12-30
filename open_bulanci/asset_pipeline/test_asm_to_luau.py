@@ -72,6 +72,19 @@ fn export#0 @ 0x0:
         self.assertIn("local0 = divide(-7, 2) return local0", output)
         self.assertIn("return clamp(10, -2, local0)", output)
 
+    def test_signed_arithmetic_and_negative_literals(self):
+        output = compiler.transpile_asm("""
+fn export#0 @ 0x0:
+    @0x1 SetGlobalVar(0, Add(IntConst(2147483647), IntConst(1)))
+    @0x2 SetGlobalVar(1, Sub(IntConst(-2147483648), IntConst(1)))
+    @0x3 SetGlobalVar(2, Negate(IntConst(-2147483648)))
+    @0x4 Return(Mul(IntConst(2147483647), IntConst(2147483647)))
+""")
+        self.assertIn("signed(2147483647 + 1)", output)
+        self.assertIn("signed(-2147483648 - 1)", output)
+        self.assertIn("signed(-(-2147483648))", output)
+        self.assertIn("return multiply(2147483647, 2147483647)", output)
+
     def test_switch_uses_first_match_select_uses_last_value(self):
         output = compiler.transpile_asm("""
 fn export#0 @ 0x0:
