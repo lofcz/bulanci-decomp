@@ -1,0 +1,412 @@
+use anyhow::Result;
+use bulanci_core::engine::TICK_RATE;
+use bulanci_core::levels::{LevelRole, LevelSource};
+use bulanci_core::lockstep::{
+    Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry, Snapshot,
+    HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION,
+};
+use bulanci_core::replay::Replay;
+use bulanci_core::{FrameInputs, GameEvent, RoundRules};
+
+fn roster() -> Vec<RosterEntry> {
+    vec![
+        RosterEntry {
+            id: 1,
+            name: "Modrý".into(),
+            team: 5,
+        },
+        RosterEntry {
+            id: 0,
+            name: "Zelený".into(),
+            team: 2,
+        },
+    ]
+}
+
+fn room(config: MatchConfig) -> Result<Authority> {
+    let simulation = config.simulation()?;
+    Authority::new(config, simulation, roster())
+}
+
+fn controls(tick: u64, player: u8) -> InputFrame {
+    let segment = (tick / 14 + u64::from(player) * 2) % 4;
+    InputFrame {
+        tick,
+        player,
+        inputs: FrameInputs {
+            right: segment == 0,
+            down: segment == 1,
+            left: segment == 2,
+            up: segment == 3,
+            shoot: tick % 13 < 4,
+            next_weapon: tick % 37 == 0,
+        },
+    }
+}
+
+#[test]
+fn delayed_inputs_reordered_delivery_and_resends_converge() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let initial = host.snapshot();
+    let mut local = Predictor::new(initial.clone())?;
+    let mut remote = Predictor::new(Snapshot::decode(&initial.encode()?)?)?;
+    local.set_local_player(0)?;
+    remote.set_local_player(1)?;
+    host.schedule(1, Command::Start)?;
+    host.schedule(32, Command::Pause(true))?;
+    host.schedule(39, Command::Pause(false))?;
+    host.schedule(120, Command::End)?;
+    let mut recording = Replay::new(initial.clone());
+    let mut peer_recording = Replay::new(initial);
+    for tick in 1..=120 {
+        for peer in [&mut local, &mut remote] {
+            let player = peer.local_player().unwrap();
+            let input = controls(peer.next_input_tick(), player);
+            peer.predict(input.clone())?;
+            if input.tick <= 120 && (player == 0 || tick % 7 != 0) {
+                assert!(host.submit(input.clone())?);
+                assert!(!host.submit(input)?);
+            }
+            peer.advance()?;
+        }
+        let frame = host.advance()?;
+        assert!(!host.submit(controls(tick, 1))?);
+        local.receive(frame.clone())?;
+        assert_eq!(local.confirmed_hash(), host.hash());
+        if tick % 5 != 0 {
+            remote.receive(frame.clone())?;
+            remote.receive(frame)?;
+        }
+        if tick % 10 == 0 {
+            let through = remote.confirmed_tick();
+            for missed in host
+                .frames_since(through)
+                .cloned()
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+            {
+                remote.receive(missed)?;
+            }
+            assert_eq!(remote.confirmed_snapshot(), &host.snapshot());
+        }
+        if (32..39).contains(&tick) {
+            assert_eq!(host.phase(), Phase::Paused);
+            assert_eq!(host.world().tick, 31);
+        }
+        recording.record_authoritative(&host)?;
+        peer_recording.record_confirmed(&remote)?;
+    }
+    assert_eq!(local.snapshot(), host.snapshot());
+    assert_eq!(remote.snapshot(), host.snapshot());
+    assert!(remote.rollbacks() > 0);
+    assert_eq!(host.phase(), Phase::Ended);
+    assert!(matches!(
+        host.world().events.last(),
+        Some(GameEvent::RoundComplete { .. })
+    ));
+    assert_eq!(recording, peer_recording);
+    assert_eq!(recording.verify()?, host.snapshot());
+    assert!(host.advance().is_err());
+    Ok(())
+}
+
+#[test]
+fn slots_belong_to_current_players_and_departure_cancels_pending_input() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    peer.set_local_player(1)?;
+    assert_eq!(host.roster()[0].id, 0);
+    assert_eq!(host.simulation().player(1).unwrap().color, 5);
+    assert!(host.schedule(1, Command::Pause(true)).is_err());
+    assert!(host.schedule(1, Command::Leave(3)).is_err());
+    host.schedule(1, Command::Start)?;
+    assert!(host.schedule(2, Command::Start).is_err());
+    assert!(host
+        .schedule(2, Command::Join(roster()[0].clone()))
+        .is_err());
+    assert!(host.submit(controls(4, 1))?);
+    host.schedule(2, Command::Leave(1))?;
+    assert!(host.submit(controls(3, 1)).is_err());
+    host.schedule(
+        4,
+        Command::Join(RosterEntry {
+            id: 1,
+            name: "Host".into(),
+            team: 7,
+        }),
+    )?;
+    for _ in 1..=4 {
+        peer.receive(host.advance()?)?;
+    }
+    assert_eq!(host.frame(2).unwrap().inputs.len(), 1);
+    assert_eq!(
+        host.frame(4).unwrap().inputs[1].inputs,
+        FrameInputs::default()
+    );
+    assert_eq!(host.simulation().player(1).unwrap().color, 7);
+    assert_eq!(peer.local_player(), None);
+    assert_eq!(peer.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn invalid_frames_and_mismatched_versions_are_rejected_without_state_loss() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let initial = host.snapshot();
+    let mut peer = Predictor::new(initial.clone())?;
+    let mut foreign = initial.clone();
+    foreign.config.protocol += 1;
+    foreign.hash = foreign.state_hash()?;
+    assert!(!initial.config.compatible(&foreign.config));
+    assert!(peer.sync(foreign).is_err());
+    let mut altered = initial.clone();
+    altered.simulation.state.rng_state ^= 1;
+    assert!(peer.sync(altered).is_err());
+    let mut invalid = initial.encode()?;
+    invalid[4] ^= 1;
+    assert!(Snapshot::decode(&invalid).is_err());
+    invalid[4] ^= 1;
+    invalid[6..10].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(Snapshot::decode(&invalid).is_err());
+    assert!(host.submit(controls(MAX_INPUT_LEAD + 1, 0)).is_err());
+    assert!(host.schedule(MAX_INPUT_LEAD + 1, Command::Start).is_err());
+    host.schedule(1, Command::Start)?;
+    let frame = host.advance()?;
+    let mut damaged = frame.clone();
+    damaged.hash[0] ^= 1;
+    assert!(peer.receive(damaged).is_err());
+    let mut incomplete = frame.clone();
+    incomplete.inputs.pop();
+    assert!(peer.receive(incomplete).is_err());
+    let mut reversed = frame.clone();
+    reversed.inputs.reverse();
+    assert!(peer.receive(reversed).is_err());
+    assert_eq!(peer.snapshot(), initial);
+    peer.receive(frame.clone())?;
+    let mut conflicting = frame;
+    conflicting.hash[1] ^= 1;
+    assert!(peer.receive(conflicting).is_err());
+    assert_eq!(peer.snapshot(), host.snapshot());
+    assert!(peer.sync(initial).is_err());
+    Ok(())
+}
+
+#[test]
+fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut replay = Replay::new(host.snapshot());
+    let mut peer = Predictor::new(host.snapshot())?;
+    host.schedule(1, Command::Start)?;
+    for _ in 0..=HISTORY_TICKS {
+        host.advance()?;
+        peer.advance()?;
+    }
+    assert_eq!(peer.tick(), MAX_PREDICTION);
+    assert_eq!(host.frames_since(0).count(), HISTORY_TICKS);
+    assert!(host.frame(1).is_none());
+    assert!(peer
+        .receive(host.frame(host.tick()).unwrap().clone())
+        .is_err());
+    assert!(replay.record_authoritative(&host).is_err());
+    let checkpoint = Snapshot::decode(&host.snapshot().encode()?)?;
+    peer.sync(checkpoint.clone())?;
+    let mut late = Replay::new(checkpoint);
+    for _ in 0..16 {
+        peer.receive(host.advance()?)?;
+    }
+    assert_eq!(late.record_confirmed(&peer)?, 16);
+    assert_eq!(late.record_confirmed(&peer)?, 0);
+    assert_eq!(late.verify()?, host.snapshot());
+    assert_eq!(peer.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn training_game_replay_roundtrips_seeks_and_detects_tampering() -> Result<()> {
+    let config = MatchConfig {
+        capacity: 1,
+        rules: RoundRules {
+            limit: 1,
+            ..RoundRules::training()
+        },
+        ..MatchConfig::default()
+    };
+    let mut host = Authority::new(
+        config.clone(),
+        config.simulation()?,
+        vec![roster().pop().unwrap()],
+    )?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for tick in 1..=TICK_RATE {
+        host.submit(controls(tick, 0))?;
+        replay.record(host.advance()?)?;
+    }
+    assert_eq!(host.phase(), Phase::Ended);
+    assert_eq!(
+        host.world().players.iter().filter(|p| p.id >= 125).count(),
+        3
+    );
+    let path = std::env::temp_dir().join(format!("open-bulanci-{}.obreplay", std::process::id()));
+    replay.save(&path)?;
+    let loaded = Replay::load(&path);
+    std::fs::remove_file(path)?;
+    let loaded = loaded?;
+    assert_eq!(loaded, replay);
+    assert_eq!(loaded.verify()?, host.snapshot());
+    let mut player = loaded.into_player()?;
+    player.seek(32)?;
+    assert_eq!(player.snapshot().hash, host.frame(32).unwrap().hash);
+    player.seek(2)?;
+    assert_eq!(player.snapshot().hash, host.frame(2).unwrap().hash);
+    while player.advance()? {}
+    assert_eq!(player.snapshot(), &host.snapshot());
+    assert!(player.finished());
+    assert!(player.seek(TICK_RATE + 1).is_err());
+    let mut damaged = replay.encode()?;
+    damaged[10] ^= 1;
+    assert!(Replay::decode(&damaged).is_err());
+    replay.frames[10].hash[0] ^= 1;
+    assert!(replay.verify().is_err());
+    let mut player = replay.player()?;
+    assert!(player.seek(11).is_err());
+    assert_eq!(player.snapshot().tick, 10);
+    Ok(())
+}
+
+#[test]
+fn split_players_share_a_tick_and_replay_survives_resync() -> Result<()> {
+    let config = MatchConfig {
+        capacity: 4,
+        ..MatchConfig::default()
+    };
+    let mut players = roster();
+    for id in 2..4 {
+        players.push(RosterEntry {
+            id,
+            name: format!("Player {id}"),
+            team: id,
+        });
+    }
+    let mut host = Authority::new(config.clone(), config.simulation()?, players)?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut recording = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    peer.receive(host.advance()?)?;
+    for tick in 2..=90 {
+        for id in 0..3 {
+            let input = controls(tick, id);
+            peer.predict(input.clone())?;
+            host.submit(input)?;
+        }
+        peer.advance()?;
+        let frame = host.advance()?;
+        if tick < 30 || tick > 47 {
+            assert_eq!(peer.snapshot(), host.snapshot());
+            peer.receive(frame)?;
+            recording.record_confirmed(&peer)?;
+        } else if tick == 47 {
+            let sync = Snapshot::decode(&host.sync_snapshot().encode()?)?;
+            let restored = Predictor::new(sync.clone())?;
+            assert_eq!(restored.confirmed_frames_since(29).count(), 18);
+            peer.sync(sync)?;
+            assert_eq!(recording.record_confirmed(&peer)?, 18);
+        }
+    }
+    assert_eq!(recording.len(), 90);
+    assert_eq!(recording.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn scripted_arenas_restore_dynamic_state_during_rollback_and_replay() -> Result<()> {
+    for key in 65855..=65860 {
+        let source = LevelSource::stock(key)?;
+        let config = MatchConfig::for_map(key)?;
+        assert_eq!(config, MatchConfig::for_source(&source)?);
+        let mut bad = config.clone();
+        bad.content_hash[0] ^= 1;
+        assert!(!bad.compatible(&config));
+        assert!(bad.validate().is_err());
+        let mut host = room(MatchConfig {
+            networked: true,
+            ..config
+        })?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut replay = Replay::new(host.snapshot());
+        host.schedule(1, Command::Start)?;
+        peer.receive(host.advance()?)?;
+        assert_eq!(peer.level().unwrap().map_key(), key);
+        assert_eq!(peer.level().unwrap().role, LevelRole::Host);
+        for tick in 2..=7 {
+            let input = controls(tick, 0);
+            host.submit(input.clone())?;
+            peer.predict(input)?;
+            peer.advance()?;
+        }
+        host.submit(controls(2, 1))?;
+        peer.receive(host.advance()?)?;
+        assert_eq!(peer.tick(), 7);
+        assert_eq!(peer.confirmed_tick(), 2);
+        assert!(peer.rollbacks() > 0);
+        let checkpoint = Snapshot::decode(&host.snapshot().encode()?)?;
+        let mut restarted = Authority::from_snapshot(checkpoint)?;
+        for tick in 3..=72 {
+            if tick <= 7 {
+                restarted.submit(controls(tick, 0))?;
+            }
+            let frame = host.advance()?;
+            assert_eq!(
+                restarted.advance()?,
+                frame,
+                "restored arena {key} tick {tick}"
+            );
+            peer.receive(frame)?;
+            assert_eq!(peer.confirmed_snapshot(), &host.snapshot());
+        }
+        replay.record_authoritative(&host)?;
+        assert_eq!(replay.verify()?, host.snapshot());
+    }
+    Ok(())
+}
+
+#[test]
+fn community_bytecode_identity_is_part_of_session_compatibility() -> Result<()> {
+    let mut program = vec![0];
+    for (slot, text) in [(0, "Arena"), (2, "c95f6e96-2739-485b-9825-b61cb9d23ca0")] {
+        program.extend([11, slot, 27]);
+        for unit in text.encode_utf16().chain([0]) {
+            program.extend(unit.to_le_bytes());
+        }
+    }
+    program.extend([11, 1, 0, 1, 0, 0, 0]);
+    program.extend([17, 0, 0, 0, 0, 0]);
+    let noop = program.len() as u32;
+    program.extend([0, 17, 0, 0, 0, 0, 0]);
+    let mut bytecode = Vec::new();
+    for field in [program.len() as u32, 11, 3] {
+        bytecode.extend(field.to_le_bytes());
+    }
+    bytecode.extend(program);
+    bytecode.extend(0u32.to_le_bytes());
+    for _ in 1..11 {
+        bytecode.extend(noop.to_le_bytes());
+    }
+    let source = LevelSource::community(70123, &bytecode, Default::default())?;
+    let config = MatchConfig::for_source(&source)?;
+    bytecode[16] = b'B';
+    let other = LevelSource::community(70123, &bytecode, Default::default())?;
+    assert!(!config.compatible(&MatchConfig::for_source(&other)?));
+    assert!(Authority::with_source(config.clone(), config.simulation()?, roster(), other).is_err());
+    let mut host = Authority::with_source(config.clone(), config.simulation()?, roster(), source)?;
+    let mut replay = Replay::new(Snapshot::decode(&host.snapshot().encode()?)?);
+    host.schedule(1, Command::Start)?;
+    for _ in 0..8 {
+        replay.record(host.advance()?)?;
+    }
+    let resumed = Snapshot::decode(&host.snapshot().encode()?)?;
+    assert_eq!(resumed.level.as_ref().unwrap().descriptor.title, "Arena");
+    assert_eq!(Replay::decode(&replay.encode()?)?.verify()?, resumed);
+    Ok(())
+}

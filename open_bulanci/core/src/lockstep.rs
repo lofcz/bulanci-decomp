@@ -1,0 +1,1084 @@
+use crate::engine::{EngineSimulation, TICK_RATE};
+use crate::levels::{self, LevelRole, LevelRuntime, LevelSource, LevelState};
+use crate::{FrameInputs, RoundRules, WorldState};
+use anyhow::{ensure, Context, Result};
+use blake2::{Blake2s256, Digest};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use std::collections::{BTreeMap, VecDeque};
+
+pub const PROTOCOL_VERSION: u16 = 1;
+pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
+pub const MAX_PLAYERS: u8 = 4;
+pub const HISTORY_TICKS: usize = 240;
+pub const MAX_PREDICTION: u64 = 24;
+pub const MAX_INPUT_LEAD: u64 = 120;
+pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_COMMANDS: usize = 16;
+const SNAPSHOT_MAGIC: &[u8; 4] = b"OBSN";
+pub type StateHash = [u8; 32];
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MatchConfig {
+    pub protocol: u16,
+    pub capacity: u8,
+    pub tick_ms: u64,
+    pub input_delay: u8,
+    pub seed: u32,
+    pub rules: RoundRules,
+    pub map_key: u32,
+    pub content_hash: StateHash,
+    pub community: bool,
+    pub networked: bool,
+}
+
+impl Default for MatchConfig {
+    fn default() -> Self {
+        Self {
+            protocol: PROTOCOL_VERSION,
+            capacity: 2,
+            tick_ms: TICK_MS,
+            input_delay: 3,
+            seed: 1,
+            rules: RoundRules::default(),
+            map_key: 0,
+            content_hash: [0; 32],
+            community: false,
+            networked: false,
+        }
+    }
+}
+
+impl MatchConfig {
+    fn level_role(&self) -> LevelRole {
+        if self.networked {
+            LevelRole::Host
+        } else {
+            LevelRole::Offline
+        }
+    }
+
+    pub fn for_map(map_key: u32) -> Result<Self> {
+        if map_key == 0 {
+            return Ok(Self::default());
+        }
+        Ok(Self {
+            map_key,
+            content_hash: levels::content_hash(map_key)?,
+            ..Self::default()
+        })
+    }
+
+    pub fn for_source(source: &LevelSource) -> Result<Self> {
+        source.validate()?;
+        Ok(Self {
+            map_key: source.map_key(),
+            content_hash: source.content_hash()?,
+            community: !source.is_stock(),
+            ..Self::default()
+        })
+    }
+
+    pub fn compatible(&self, other: &Self) -> bool {
+        self.protocol == PROTOCOL_VERSION
+            && self.protocol == other.protocol
+            && self.tick_ms == other.tick_ms
+            && self.map_key == other.map_key
+            && self.community == other.community
+            && self.content_hash == other.content_hash
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.protocol == PROTOCOL_VERSION,
+            "incompatible lockstep protocol"
+        );
+        ensure!(
+            (1..=MAX_PLAYERS).contains(&self.capacity),
+            "invalid room capacity"
+        );
+        ensure!(self.tick_ms == TICK_MS, "incompatible tick cadence");
+        ensure!(
+            u64::from(self.input_delay) < MAX_PREDICTION,
+            "input delay exceeds prediction window"
+        );
+        ensure!(
+            (1..=9999).contains(&self.rules.limit),
+            "invalid round limit"
+        );
+        if self.community {
+            ensure!(
+                self.map_key != 0 && self.content_hash != [0; 32],
+                "missing community level identity"
+            );
+        } else {
+            let installed = Self::for_map(self.map_key)?;
+            ensure!(
+                installed.content_hash == self.content_hash,
+                "level content mismatch"
+            );
+        }
+        Ok(())
+    }
+
+    pub fn simulation(&self) -> Result<EngineSimulation> {
+        self.validate()?;
+        let mut simulation = EngineSimulation::new();
+        simulation.set_seed(self.seed);
+        simulation.state.level_id = self.map_key;
+        Ok(simulation)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RosterEntry {
+    pub id: u8,
+    pub name: String,
+    pub team: u8,
+}
+
+impl RosterEntry {
+    fn validate(&self, capacity: u8) -> Result<()> {
+        ensure!(
+            self.id < capacity && self.team < 8,
+            "invalid player slot or color"
+        );
+        ensure!(
+            !self.name.trim().is_empty()
+                && self.name.len() <= 96
+                && !self.name.chars().any(char::is_control),
+            "invalid player name"
+        );
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Phase {
+    Lobby,
+    Playing,
+    Paused,
+    Ended,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Command {
+    Join(RosterEntry),
+    Leave(u8),
+    Start,
+    Pause(bool),
+    End,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct InputFrame {
+    pub tick: u64,
+    pub player: u8,
+    pub inputs: FrameInputs,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AuthoritativeFrame {
+    pub tick: u64,
+    pub inputs: Vec<InputFrame>,
+    pub commands: Vec<Command>,
+    pub hash: StateHash,
+}
+
+impl AuthoritativeFrame {
+    pub(crate) fn validate(&self, capacity: u8) -> Result<()> {
+        ensure!(
+            self.tick > 0 && self.inputs.len() <= capacity as usize,
+            "invalid input frame"
+        );
+        ensure!(self.commands.len() <= MAX_COMMANDS, "too many commands");
+        for cmd in &self.commands {
+            match cmd {
+                Command::Join(player) => player.validate(capacity)?,
+                Command::Leave(id) => ensure!(*id < capacity, "invalid departure"),
+                _ => {}
+            }
+        }
+        for input in &self.inputs {
+            ensure!(
+                input.tick == self.tick && input.player < capacity,
+                "invalid input slot or tick"
+            );
+        }
+        ensure!(
+            self.inputs
+                .windows(2)
+                .all(|pair| pair[0].player < pair[1].player),
+            "unsorted or duplicate player inputs"
+        );
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Snapshot {
+    pub config: MatchConfig,
+    pub tick: u64,
+    pub roster: Vec<RosterEntry>,
+    pub phase: Phase,
+    pub simulation: EngineSimulation,
+    pub level: Option<LevelState>,
+    pub hash: StateHash,
+    source: Option<LevelSource>,
+    recent: VecDeque<AuthoritativeFrame>,
+}
+
+impl Snapshot {
+    pub fn state_hash(&self) -> Result<StateHash> {
+        let mut hash = Blake2s256::new();
+        hash.update(postcard::to_allocvec(&(
+            &self.config,
+            self.tick,
+            &self.roster,
+            self.phase,
+            &self.simulation,
+            self.level.is_some(),
+        ))?);
+        if let Some(level) = &self.level {
+            hash.update(postcard::to_allocvec(&level.descriptor)?);
+            hash.update(level.write_dynamic_state()?);
+        }
+        Ok(hash.finalize().into())
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        self.config.validate()?;
+        self.simulation.validate().map_err(anyhow::Error::msg)?;
+        let world = &self.simulation.state;
+        ensure!(
+            world.level_id == self.config.map_key,
+            "simulation level mismatch"
+        );
+        ensure!(
+            world.round.finished == (self.phase == Phase::Ended),
+            "invalid round completion"
+        );
+        if self.phase != Phase::Ended {
+            ensure!(
+                world.round.paused == (self.phase == Phase::Paused),
+                "invalid pause state"
+            );
+        }
+        if self.phase != Phase::Lobby {
+            ensure!(
+                world.round.rules == self.config.rules,
+                "round rules mismatch"
+            );
+        }
+        ensure!(
+            self.roster.len() <= self.config.capacity as usize,
+            "oversized roster"
+        );
+        ensure!(
+            self.roster.windows(2).all(|p| p[0].id < p[1].id),
+            "noncanonical roster"
+        );
+        for entry in &self.roster {
+            entry.validate(self.config.capacity)?;
+            ensure!(
+                self.simulation
+                    .state
+                    .players
+                    .iter()
+                    .any(|p| p.id == entry.id && p.team == entry.team && p.name == entry.name),
+                "roster does not match simulation"
+            );
+        }
+        for player in &self.simulation.state.players {
+            ensure!(
+                player.id >= MAX_PLAYERS || self.roster.iter().any(|entry| entry.id == player.id),
+                "unowned player in simulation"
+            );
+        }
+        let expects_level = self.config.community || self.config.map_key != 0;
+        ensure!(
+            self.level.is_some() == (expects_level && self.phase != Phase::Lobby),
+            "missing or unexpected level"
+        );
+        ensure!(
+            self.source.is_some() == (self.config.community && self.phase == Phase::Lobby),
+            "invalid level source"
+        );
+        if let Some(level) = &self.level {
+            level.validate()?;
+            ensure!(
+                level.map_key() == self.config.map_key
+                    && level.role == self.config.level_role()
+                    && level.source.is_stock() != self.config.community
+                    && level.content_hash()? == self.config.content_hash,
+                "level identity mismatch"
+            );
+        }
+        if let Some(source) = &self.source {
+            source.validate()?;
+            ensure!(
+                !source.is_stock()
+                    && source.map_key() == self.config.map_key
+                    && source.content_hash()? == self.config.content_hash,
+                "source identity mismatch"
+            );
+        }
+        ensure!(
+            self.hash == self.state_hash()?,
+            "invalid snapshot state hash"
+        );
+        ensure!(
+            self.recent.len() <= HISTORY_TICKS,
+            "oversized snapshot history"
+        );
+        if let Some(last) = self.recent.back() {
+            ensure!(last.hash == self.hash, "history does not match checkpoint");
+        }
+        let mut tick = self.tick;
+        for frame in self.recent.iter().rev() {
+            frame.validate(self.config.capacity)?;
+            ensure!(tick == frame.tick, "incomplete snapshot history");
+            tick -= 1;
+        }
+        Ok(())
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>> {
+        self.validate()?;
+        encode(SNAPSHOT_MAGIC, self, MAX_SNAPSHOT_BYTES)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self> {
+        let snapshot: Self = decode(SNAPSHOT_MAGIC, bytes, MAX_SNAPSHOT_BYTES)?;
+        snapshot.validate()?;
+        Ok(snapshot)
+    }
+}
+
+pub(crate) fn encode<T: Serialize>(magic: &[u8; 4], item: &T, limit: usize) -> Result<Vec<u8>> {
+    let raw = postcard::to_allocvec(item)?;
+    ensure!(raw.len() <= limit, "serialized data exceeds size limit");
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(magic);
+    bytes.extend_from_slice(&PROTOCOL_VERSION.to_le_bytes());
+    bytes.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&Blake2s256::digest(&raw));
+    bytes.extend_from_slice(&zstd::bulk::compress(&raw, 1)?);
+    Ok(bytes)
+}
+
+pub(crate) fn decode<T: DeserializeOwned>(
+    magic: &[u8; 4],
+    bytes: &[u8],
+    limit: usize,
+) -> Result<T> {
+    const HEADER: usize = 42;
+    ensure!(
+        bytes.len() > HEADER && bytes.len() <= limit + limit / 128 + 1024,
+        "invalid compressed length"
+    );
+    ensure!(
+        &bytes[..4] == magic && bytes[4..6] == PROTOCOL_VERSION.to_le_bytes(),
+        "invalid format or protocol"
+    );
+    let size = u32::from_le_bytes(bytes[6..10].try_into()?) as usize;
+    ensure!(size <= limit, "decoded length exceeds size limit");
+    let raw = zstd::bulk::decompress(&bytes[HEADER..], size)?;
+    ensure!(
+        raw.len() == size && Blake2s256::digest(&raw)[..] == bytes[10..HEADER],
+        "corrupt payload"
+    );
+    let (value, tail) = postcard::take_from_bytes(&raw)?;
+    ensure!(tail.is_empty(), "trailing bytes in payload");
+    Ok(value)
+}
+
+type InputSlots = [Option<FrameInputs>; MAX_PLAYERS as usize];
+
+impl Command {
+    fn apply(&self, phase: &mut Phase, roster: &mut Vec<RosterEntry>, capacity: u8) -> Result<()> {
+        ensure!(*phase != Phase::Ended, "match has already ended");
+        match self {
+            Self::Join(player) => {
+                player.validate(capacity)?;
+                let slot = roster
+                    .binary_search_by_key(&player.id, |p| p.id)
+                    .err()
+                    .context("player slot already occupied")?;
+                roster.insert(slot, player.clone());
+            }
+            Self::Leave(id) => {
+                let slot = roster
+                    .binary_search_by_key(id, |p| p.id)
+                    .ok()
+                    .context("player slot is empty")?;
+                roster.remove(slot);
+            }
+            Self::Start => {
+                ensure!(
+                    *phase == Phase::Lobby && !roster.is_empty(),
+                    "cannot start this match"
+                );
+                *phase = Phase::Playing;
+            }
+            Self::Pause(paused) => {
+                ensure!(*phase != Phase::Lobby, "cannot pause in the lobby");
+                *phase = if *paused {
+                    Phase::Paused
+                } else {
+                    Phase::Playing
+                };
+            }
+            Self::End => {
+                ensure!(*phase != Phase::Lobby, "cannot end an unstarted match");
+                *phase = Phase::Ended;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn attach_player(sim: &mut EngineSimulation, entry: &RosterEntry) -> Result<()> {
+    let width = sim.tunables.arena_w;
+    let height = sim.tunables.arena_h;
+    let x = if entry.id % 2 == 0 {
+        width / 4
+    } else {
+        width - width / 4
+    };
+    let y = if entry.id < 2 {
+        height / 3
+    } else {
+        height - height / 3
+    };
+    sim.add_player(entry.id, entry.team, x, y);
+    let player = sim
+        .state
+        .players
+        .iter_mut()
+        .find(|p| p.id == entry.id)
+        .context("simulation rejected a player")?;
+    player.name.clone_from(&entry.name);
+    player.team = entry.team;
+    player.color = entry.team;
+    Ok(())
+}
+
+pub(crate) struct Timeline {
+    pub(crate) snapshot: Snapshot,
+    runtime: Option<LevelRuntime>,
+}
+
+impl Timeline {
+    pub(crate) fn new(snapshot: Snapshot) -> Result<Self> {
+        Self::with_history(snapshot).map(|(game, _)| game)
+    }
+
+    fn with_history(mut snapshot: Snapshot) -> Result<(Self, VecDeque<AuthoritativeFrame>)> {
+        snapshot.validate()?;
+        let recent = std::mem::take(&mut snapshot.recent);
+        Ok((Self::restore(snapshot)?, recent))
+    }
+
+    fn restore(snapshot: Snapshot) -> Result<Self> {
+        let runtime = snapshot
+            .level
+            .as_ref()
+            .map(LevelRuntime::restore)
+            .transpose()?;
+        Ok(Self { snapshot, runtime })
+    }
+
+    fn command(&mut self, command: &Command) -> Result<()> {
+        let state = &mut self.snapshot;
+        command.apply(&mut state.phase, &mut state.roster, state.config.capacity)?;
+        let sim = &mut state.simulation;
+        match command {
+            Command::Join(player) => attach_player(sim, player)?,
+            Command::Leave(id) => sim.remove_player(*id),
+            Command::Start => {
+                let config = &state.config;
+                sim.start_round(config.rules, config.seed);
+                sim.state.level_id = config.map_key;
+                if config.community || config.map_key != 0 {
+                    let source = match state.source.take() {
+                        Some(source) => source,
+                        None => LevelSource::stock(config.map_key)?,
+                    };
+                    let (runtime, level) = LevelRuntime::load_with_role(
+                        source,
+                        config.seed,
+                        sim,
+                        config.level_role(),
+                    )?;
+                    self.runtime = Some(runtime);
+                    state.level = Some(level);
+                }
+            }
+            Command::Pause(paused) => sim.set_paused(*paused),
+            Command::End => sim.end_round(),
+        }
+        Ok(())
+    }
+
+    fn step(&mut self, commands: &[Command], inputs: &InputSlots) -> Result<()> {
+        ensure!(
+            self.snapshot.phase != Phase::Ended,
+            "match has already ended"
+        );
+        let next = self
+            .snapshot
+            .tick
+            .checked_add(1)
+            .context("match tick overflow")?;
+        self.snapshot.simulation.state.events.clear();
+        for command in commands {
+            self.command(command)?;
+        }
+        let state = &mut self.snapshot;
+        if state.phase == Phase::Playing {
+            let expired = state.simulation.tick(inputs);
+            if let (Some(runtime), Some(level)) = (&mut self.runtime, &mut state.level) {
+                runtime.tick(level, &mut state.simulation, &expired)?;
+            }
+            if state.simulation.state.round.finished {
+                state.phase = Phase::Ended;
+            }
+        }
+        state.tick = next;
+        state.hash = state.state_hash()?;
+        Ok(())
+    }
+
+    fn advance(
+        &mut self,
+        commands: Vec<Command>,
+        inputs: InputSlots,
+    ) -> Result<AuthoritativeFrame> {
+        let mut active = [None; MAX_PLAYERS as usize];
+        let mut present = [false; MAX_PLAYERS as usize];
+        for entry in &self.snapshot.roster {
+            present[entry.id as usize] = true;
+        }
+        for command in &commands {
+            match command {
+                Command::Join(entry) => present[entry.id as usize] = true,
+                Command::Leave(id) => present[*id as usize] = false,
+                _ => {}
+            }
+        }
+        for (index, connected) in present.into_iter().enumerate() {
+            if connected {
+                active[index] = Some(inputs[index].unwrap_or_default());
+            }
+        }
+        self.step(&commands, &active)?;
+        let state = &self.snapshot;
+        let inputs = state
+            .roster
+            .iter()
+            .map(|entry| InputFrame {
+                tick: state.tick,
+                player: entry.id,
+                inputs: active[entry.id as usize].unwrap_or_default(),
+            })
+            .collect();
+        Ok(AuthoritativeFrame {
+            tick: state.tick,
+            inputs,
+            commands,
+            hash: state.hash,
+        })
+    }
+
+    pub(crate) fn apply(&mut self, frame: &AuthoritativeFrame) -> Result<()> {
+        frame.validate(self.snapshot.config.capacity)?;
+        ensure!(
+            self.snapshot.tick.checked_add(1) == Some(frame.tick),
+            "nonconsecutive frame"
+        );
+        let mut inputs = [None; MAX_PLAYERS as usize];
+        for input in &frame.inputs {
+            inputs[input.player as usize] = Some(input.inputs);
+        }
+        let before = self.snapshot.clone();
+        let result = self.step(&frame.commands, &inputs).and_then(|_| {
+            ensure!(
+                self.snapshot
+                    .roster
+                    .iter()
+                    .map(|p| p.id)
+                    .eq(frame.inputs.iter().map(|i| i.player)),
+                "frame input roster mismatch at tick {}",
+                frame.tick
+            );
+            ensure!(
+                self.snapshot.hash == frame.hash,
+                "state hash mismatch at tick {}",
+                frame.tick
+            );
+            Ok(())
+        });
+        if result.is_err() {
+            *self = Self::restore(before)?;
+        }
+        result
+    }
+}
+
+#[derive(Default)]
+struct Inputs(BTreeMap<u64, InputSlots>);
+
+impl Inputs {
+    fn submit(&mut self, after: u64, capacity: u8, input: InputFrame) -> Result<bool> {
+        ensure!(input.player < capacity, "player outside room");
+        if input.tick <= after {
+            return Ok(false);
+        }
+        ensure!(input.tick - after <= MAX_INPUT_LEAD, "input too far ahead");
+        let queued = &mut self.0.entry(input.tick).or_default()[input.player as usize];
+        if queued.is_some() {
+            return Ok(false);
+        }
+        *queued = Some(input.inputs);
+        Ok(true)
+    }
+
+    fn at(&self, tick: u64) -> InputSlots {
+        self.0.get(&tick).copied().unwrap_or_default()
+    }
+}
+
+fn remember(history: &mut VecDeque<AuthoritativeFrame>, frame: AuthoritativeFrame) {
+    if history.len() >= HISTORY_TICKS {
+        history.pop_front();
+    }
+    history.push_back(frame);
+}
+
+pub struct Authority {
+    game: Timeline,
+    inputs: Inputs,
+    commands: BTreeMap<u64, Vec<Command>>,
+    history: VecDeque<AuthoritativeFrame>,
+}
+
+impl Authority {
+    pub fn new(
+        config: MatchConfig,
+        simulation: EngineSimulation,
+        roster: Vec<RosterEntry>,
+    ) -> Result<Self> {
+        Self::initialize(config, simulation, roster, None)
+    }
+
+    pub fn with_source(
+        config: MatchConfig,
+        simulation: EngineSimulation,
+        roster: Vec<RosterEntry>,
+        source: LevelSource,
+    ) -> Result<Self> {
+        ensure!(
+            config.compatible(&MatchConfig::for_source(&source)?),
+            "incompatible level source"
+        );
+        Self::initialize(
+            config,
+            simulation,
+            roster,
+            (!source.is_stock()).then_some(source),
+        )
+    }
+
+    fn initialize(
+        config: MatchConfig,
+        mut simulation: EngineSimulation,
+        mut roster: Vec<RosterEntry>,
+        source: Option<LevelSource>,
+    ) -> Result<Self> {
+        config.validate()?;
+        simulation.validate().map_err(anyhow::Error::msg)?;
+        simulation.state.level_id = config.map_key;
+        ensure!(roster.len() <= config.capacity as usize, "oversized room");
+        roster.sort_by_key(|entry| entry.id);
+        for entry in &roster {
+            entry.validate(config.capacity)?;
+            attach_player(&mut simulation, entry)?;
+        }
+        let mut snapshot = Snapshot {
+            config,
+            simulation,
+            roster,
+            phase: Phase::Lobby,
+            source,
+            hash: [0; 32],
+            tick: 0,
+            level: None,
+            recent: VecDeque::new(),
+        };
+        snapshot.hash = snapshot.state_hash()?;
+        Self::from_snapshot(snapshot)
+    }
+
+    pub fn from_snapshot(snapshot: Snapshot) -> Result<Self> {
+        let (game, history) = Timeline::with_history(snapshot)?;
+        Ok(Self {
+            game,
+            inputs: Inputs::default(),
+            history,
+            commands: BTreeMap::new(),
+        })
+    }
+
+    pub fn tick(&self) -> u64 {
+        self.game.snapshot.tick
+    }
+    pub fn phase(&self) -> Phase {
+        self.game.snapshot.phase
+    }
+    pub fn snapshot(&self) -> Snapshot {
+        self.game.snapshot.clone()
+    }
+
+    pub fn sync_snapshot(&self) -> Snapshot {
+        let mut snapshot = self.snapshot();
+        snapshot.recent = self.history.clone();
+        snapshot
+    }
+    pub fn hash(&self) -> StateHash {
+        self.game.snapshot.hash
+    }
+    pub fn simulation(&self) -> &EngineSimulation {
+        &self.game.snapshot.simulation
+    }
+    pub fn world(&self) -> &WorldState {
+        &self.simulation().state
+    }
+    pub fn roster(&self) -> &[RosterEntry] {
+        &self.game.snapshot.roster
+    }
+    pub fn level(&self) -> Option<&LevelState> {
+        self.game.snapshot.level.as_ref()
+    }
+    pub fn config(&self) -> &MatchConfig {
+        &self.game.snapshot.config
+    }
+
+    pub fn frame(&self, tick: u64) -> Option<&AuthoritativeFrame> {
+        let first = self.history.front()?.tick;
+        self.history.get(tick.checked_sub(first)?.try_into().ok()?)
+    }
+
+    pub fn frames_since(&self, tick: u64) -> impl Iterator<Item = &AuthoritativeFrame> {
+        self.history.iter().filter(move |frame| frame.tick > tick)
+    }
+
+    pub fn schedule(&mut self, tick: u64, command: Command) -> Result<()> {
+        ensure!(
+            tick > self.tick() && tick - self.tick() <= MAX_INPUT_LEAD,
+            "command outside scheduling window"
+        );
+        let mut schedule = self.commands.clone();
+        let batch = schedule.entry(tick).or_default();
+        ensure!(
+            batch.len() < MAX_COMMANDS,
+            "too many commands at tick {tick}"
+        );
+        let departing = if let Command::Leave(id) = &command {
+            Some(*id)
+        } else {
+            None
+        };
+        batch.push(command);
+        let mut phase = self.phase();
+        let mut roster = self.roster().to_vec();
+        for commands in schedule.values() {
+            for command in commands {
+                command.apply(&mut phase, &mut roster, self.config().capacity)?;
+            }
+        }
+        if let Some(id) = departing {
+            for (_, slots) in self.inputs.0.range_mut(tick..) {
+                slots[id as usize] = None;
+            }
+        }
+        self.commands = schedule;
+        Ok(())
+    }
+
+    pub fn submit(&mut self, input: InputFrame) -> Result<bool> {
+        if input.tick <= self.tick() || self.phase() == Phase::Ended {
+            return Ok(false);
+        }
+        let mut present = self.roster().iter().any(|entry| entry.id == input.player);
+        for (_, commands) in self.commands.range(..=input.tick) {
+            for command in commands {
+                match command {
+                    Command::Join(entry) if entry.id == input.player => present = true,
+                    Command::Leave(id) if *id == input.player => present = false,
+                    _ => {}
+                }
+            }
+        }
+        ensure!(present, "input for inactive player");
+        self.inputs
+            .submit(self.tick(), self.config().capacity, input)
+    }
+
+    pub fn advance(&mut self) -> Result<AuthoritativeFrame> {
+        let tick = self.tick().checked_add(1).context("match tick overflow")?;
+        let commands = self.commands.get(&tick).cloned().unwrap_or_default();
+        let inputs = self.inputs.at(tick);
+        let before = self.snapshot();
+        let frame = match self.game.advance(commands, inputs) {
+            Ok(frame) => frame,
+            Err(error) => {
+                self.game = Timeline::restore(before)?;
+                return Err(error);
+            }
+        };
+        self.commands.remove(&tick);
+        self.inputs.0.remove(&tick);
+        remember(&mut self.history, frame.clone());
+        Ok(frame)
+    }
+}
+
+pub struct Predictor {
+    confirmed: Timeline,
+    prediction: Option<Timeline>,
+    checkpoints: BTreeMap<u64, StateHash>,
+    inputs: Inputs,
+    buffered: BTreeMap<u64, AuthoritativeFrame>,
+    history: VecDeque<AuthoritativeFrame>,
+    local_player: Option<u8>,
+    rollbacks: u64,
+}
+
+impl Predictor {
+    pub fn new(snapshot: Snapshot) -> Result<Self> {
+        let (confirmed, history) = Timeline::with_history(snapshot)?;
+        Ok(Self {
+            confirmed,
+            prediction: None,
+            checkpoints: BTreeMap::new(),
+            inputs: Inputs::default(),
+            buffered: BTreeMap::new(),
+            history,
+            local_player: None,
+            rollbacks: 0,
+        })
+    }
+
+    fn live(&self) -> &Snapshot {
+        &self.prediction.as_ref().unwrap_or(&self.confirmed).snapshot
+    }
+
+    pub fn tick(&self) -> u64 {
+        self.live().tick
+    }
+    pub fn hash(&self) -> StateHash {
+        self.live().hash
+    }
+    pub fn phase(&self) -> Phase {
+        self.live().phase
+    }
+    pub fn config(&self) -> &MatchConfig {
+        &self.live().config
+    }
+    pub fn snapshot(&self) -> Snapshot {
+        self.live().clone()
+    }
+    pub fn simulation(&self) -> &EngineSimulation {
+        &self.live().simulation
+    }
+    pub fn world(&self) -> &WorldState {
+        &self.simulation().state
+    }
+    pub fn roster(&self) -> &[RosterEntry] {
+        &self.live().roster
+    }
+    pub fn level(&self) -> Option<&LevelState> {
+        self.live().level.as_ref()
+    }
+    pub fn local_player(&self) -> Option<u8> {
+        self.local_player
+    }
+    pub fn confirmed_tick(&self) -> u64 {
+        self.confirmed.snapshot.tick
+    }
+    pub fn confirmed_hash(&self) -> StateHash {
+        self.confirmed.snapshot.hash
+    }
+    pub fn confirmed_snapshot(&self) -> &Snapshot {
+        &self.confirmed.snapshot
+    }
+    pub fn rollbacks(&self) -> u64 {
+        self.rollbacks
+    }
+
+    pub fn next_input_tick(&self) -> u64 {
+        self.tick()
+            .saturating_add(u64::from(self.config().input_delay.max(1)))
+    }
+
+    pub fn set_local_player(&mut self, id: u8) -> Result<()> {
+        ensure!(
+            self.roster().iter().any(|entry| entry.id == id),
+            "player not on roster"
+        );
+        self.local_player = Some(id);
+        Ok(())
+    }
+
+    pub fn confirmed_frames_since(&self, tick: u64) -> impl Iterator<Item = &AuthoritativeFrame> {
+        self.history.iter().filter(move |frame| frame.tick > tick)
+    }
+
+    pub fn predict(&mut self, input: InputFrame) -> Result<()> {
+        ensure!(
+            self.roster().iter().any(|entry| entry.id == input.player),
+            "input for inactive player"
+        );
+        let tick = input.tick;
+        if self
+            .inputs
+            .submit(self.confirmed_tick(), self.config().capacity, input)?
+            && tick <= self.tick()
+        {
+            self.rewind(self.tick())?;
+        }
+        Ok(())
+    }
+
+    pub fn advance(&mut self) -> Result<()> {
+        if self.tick() - self.confirmed_tick() >= MAX_PREDICTION || self.phase() == Phase::Ended {
+            return Ok(());
+        }
+        if self.prediction.is_none() {
+            self.prediction = Some(Timeline::restore(self.confirmed.snapshot.clone())?);
+        }
+        let tick = self.tick().checked_add(1).context("match tick overflow")?;
+        let mut inputs = self.inputs.at(tick);
+        for player in &self.world().players {
+            if let Some(slot) = inputs.get_mut(player.id as usize) {
+                slot.get_or_insert(player.previous_input);
+            }
+        }
+        let prediction = self.prediction.as_mut().context("missing prediction")?;
+        match prediction.advance(Vec::new(), inputs) {
+            Ok(frame) => {
+                self.checkpoints.insert(tick, frame.hash);
+                Ok(())
+            }
+            Err(error) => {
+                self.prediction = None;
+                self.checkpoints.clear();
+                Err(error)
+            }
+        }
+    }
+
+    fn rewind(&mut self, target: u64) -> Result<()> {
+        self.prediction = None;
+        self.checkpoints.clear();
+        self.rollbacks += 1;
+        while self.tick() < target && self.phase() != Phase::Ended {
+            self.advance()?;
+        }
+        Ok(())
+    }
+
+    pub fn receive(&mut self, frame: AuthoritativeFrame) -> Result<()> {
+        frame.validate(self.config().capacity)?;
+        if frame.tick <= self.confirmed_tick() {
+            if let Some(previous) = self.history.iter().rev().find(|f| f.tick == frame.tick) {
+                ensure!(*previous == frame, "conflicting confirmed frame");
+            }
+            return Ok(());
+        }
+        ensure!(
+            frame.tick - self.confirmed_tick() <= HISTORY_TICKS as u64,
+            "frame beyond history, snapshot required"
+        );
+        if let Some(previous) = self.buffered.get(&frame.tick) {
+            ensure!(*previous == frame, "conflicting pending frame");
+            return Ok(());
+        }
+        self.buffered.insert(frame.tick, frame);
+        self.confirm_frames()
+    }
+
+    fn confirm_frames(&mut self) -> Result<()> {
+        let target = self.tick();
+        let mut diverged = false;
+        while let Some(tick) = self.confirmed_tick().checked_add(1) {
+            let Some(frame) = self.buffered.remove(&tick) else {
+                break;
+            };
+            if let Err(error) = self.confirmed.apply(&frame) {
+                self.rewind(target)?;
+                return Err(error);
+            }
+            self.inputs.0.remove(&tick);
+            diverged |= self
+                .checkpoints
+                .remove(&tick)
+                .is_some_and(|hash| hash != frame.hash);
+            for command in &frame.commands {
+                if let Command::Leave(id) = command {
+                    if self.local_player == Some(*id) {
+                        self.local_player = None;
+                    }
+                    for slots in self.inputs.0.values_mut() {
+                        slots[*id as usize] = None;
+                    }
+                }
+            }
+            remember(&mut self.history, frame);
+        }
+        if diverged {
+            self.rewind(target)?;
+        } else if self.confirmed_tick() > target {
+            self.prediction = None;
+            self.checkpoints.clear();
+        }
+        Ok(())
+    }
+
+    pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
+        ensure!(
+            snapshot.config == *self.config(),
+            "snapshot from different match"
+        );
+        ensure!(snapshot.tick >= self.confirmed_tick(), "stale snapshot");
+        let tick = snapshot.tick;
+        let target = self.tick();
+        let (confirmed, history) = Timeline::with_history(snapshot)?;
+        let through = self.confirmed_tick();
+        if tick != through || confirmed.snapshot.hash != self.confirmed_hash() {
+            let overlaps = history.iter().find(|frame| frame.tick == through);
+            if history
+                .front()
+                .is_some_and(|frame| Some(frame.tick) == through.checked_add(1))
+                || overlaps.is_some_and(|frame| frame.hash == self.confirmed_hash())
+            {
+                for frame in history.into_iter().filter(|frame| frame.tick > through) {
+                    remember(&mut self.history, frame);
+                }
+            } else {
+                self.history = history;
+            }
+        }
+        self.confirmed = confirmed;
+        self.buffered.retain(|&t, _| t > tick);
+        self.inputs.0.retain(|&t, _| t > tick);
+        if self
+            .local_player
+            .is_some_and(|id| !self.confirmed.snapshot.roster.iter().any(|p| p.id == id))
+        {
+            self.local_player = None;
+        }
+        self.rewind(target)?;
+        self.confirm_frames()
+    }
+}
