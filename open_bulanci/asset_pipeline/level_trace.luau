@@ -1,5 +1,5 @@
 local engine = {}
-local globals, slots, timers, incoming, trace
+local globals, slots, timers, incoming, outgoing, packets, trace
 local seed, network, nextId, nextTimer, active, attempts
 
 local function record(name, ...)
@@ -79,9 +79,36 @@ function engine.get_timer_data(index)
     return timers[index] or 0
 end
 
+function engine.strm_set_size(stream, size)
+    record("strm_set_size", stream, size)
+    outgoing[stream] = table.create(size, 0)
+    return stream
+end
+
+function engine.strm_write(stream, value, bytes)
+    record("strm_write", stream, value, bytes)
+    local data = outgoing[stream] or {}
+    outgoing[stream] = data
+    for offset = 0, bytes - 1 do
+        table.insert(data, bit32.extract(value, offset * 8, 8))
+    end
+    return stream
+end
+
+function engine.strm_send(stream)
+    record("strm_send", stream)
+    table.insert(packets, table.clone(outgoing[stream] or {}))
+    return stream
+end
+
 function engine.strm_read(stream, bytes)
     record("strm_read", stream, bytes)
-    return table.remove(incoming, 1) or 0
+    local value = 0
+    for offset = 0, bytes - 1 do
+        local byte = assert(table.remove(incoming, 1), "short level message")
+        value += bit32.lshift(byte, offset * 8)
+    end
+    return value
 end
 
 function engine.is_animation_playing(view)
@@ -109,23 +136,38 @@ bind("load_preface set_music insert_bulanci insert_vampires insert_opponent defi
      function() return 0 end)
 bind("set_insert_mode insert_view set_order_axis set_obstacle_bounds enable_fire_through " ..
      "hide_view show_view set_position set_anim pause_anim play_anim set_anim_stop_frame " ..
-     "remove_view seek_anim set_timer_delay suspend_timer resume_timer set_comm_strm " ..
-     "strm_set_size strm_write strm_send collection_insert", function(value) return value end)
+     "remove_view seek_anim set_timer_delay suspend_timer resume_timer set_comm_strm collection_insert",
+     function(value) return value end)
 
 local function invoke(name, callback, ...)
     record(name, ...)
     record("result", callback(...))
 end
 
-local function run(initialSeed, role, full)
-    globals, slots, timers, incoming, trace = {}, {}, {}, {}, {}
+local function start(initialSeed, role)
+    globals, slots, timers, incoming, outgoing = {}, {}, {}, {}, {}
     seed, network, nextId, nextTimer, active, attempts = initialSeed, role, 0, 0, false, 0
     invoke("Describe", Describe, 1)
     assert(type(globals[0]) == "string" and type(globals[1]) == "number" and type(globals[2]) == "string")
     invoke("Describe", Describe, 2)
     invoke("Initialize", Initialize)
     invoke("Start", Start)
+end
+
+local function run(initialSeed, role, full)
+    packets, trace = {}, {}
+    start(initialSeed, role)
     if full then
+        for side = 0, 1 do
+            invoke("EnterZone", EnterZone, side, side)
+            for pass = 1, 4 do
+                invoke("Timer", Timer, 0)
+                for marker = 0, 2 do
+                    invoke("ImageNotify", ImageNotify, 9, marker)
+                end
+            end
+            invoke("LeaveZone", LeaveZone, side, side)
+        end
         for direction = 0, 3 do
             for slot = 4, 14 do
                 invoke("ImageNotify", ImageNotify, slot, direction)
@@ -161,21 +203,32 @@ local function run(initialSeed, role, full)
             invoke("Hit", Hit, target, 0, 0)
         end
         invoke("ImageNotify", ImageNotify, 20, 0)
-        for message = 0, 6 do
-            incoming = {message, message % 2, 0, 0}
-            invoke("Receive", Receive, 1)
-        end
     else
         invoke("ImageNotify", ImageNotify, 0, 0)
         invoke("Hit", Hit, 0, 1, 2)
         invoke("Timer", Timer, 0)
-        invoke("EnterZone", EnterZone, 0, 0)
-        invoke("LeaveZone", LeaveZone, 0, 0)
-        incoming = {1, 0, 12, 42}
+        for actor = 0, 3 do
+            invoke("EnterZone", EnterZone, 0, actor)
+            invoke("LeaveZone", LeaveZone, 0, actor)
+        end
+    end
+    local sent = packets
+    packets = {}
+    for message = 0, full and 6 or 0 do
+        incoming = {message, message % 2, 0, 0}
         invoke("Receive", Receive, 1)
     end
     invoke("HitSuccess", HitSuccess, 1, 0)
     invoke("Shutdown", Shutdown)
+    if role == 1 and #sent > 0 then
+        start(initialSeed, 2)
+        for _, packet in ipairs(sent) do
+            incoming = packet
+            invoke("Receive", Receive, 1)
+            assert(#incoming == 0, "unread level message bytes")
+        end
+        invoke("Shutdown", Shutdown)
+    end
     return table.concat(trace, "\n")
 end
 
