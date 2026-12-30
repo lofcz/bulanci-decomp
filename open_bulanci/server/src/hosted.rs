@@ -1,4 +1,4 @@
-use super::{Broker, GameHost, Member, Room, MAX_ROOMS};
+use super::{Broker, GameHost, Member, Room};
 use bulanci_core::transport::{
     invalid, random_token, send, valid_room, HostedGame, Message, Packet, Token, CHUNK_BYTES,
     MAX_ROOM_CHUNKS, SESSION_TIMEOUT, TRANSFER_WINDOW,
@@ -18,14 +18,18 @@ pub(super) struct Hosted {
 }
 
 impl Hosted {
+    pub(super) fn owned_by(&self, from: SocketAddr, key: Token) -> bool {
+        self.owner.addr == from && self.owner.key == key
+    }
+
     pub(super) fn reconnect(&mut self, guest: &Member, addr: SocketAddr) {
-        if self.owner.addr == guest.addr && self.owner.key == guest.key {
+        if self.owned_by(guest.addr, guest.key) {
             self.owner.addr = addr;
         }
     }
 
     pub(super) fn accepts(&self, from: SocketAddr, key: Token) -> bool {
-        (from == self.owner.addr && key == self.owner.key) || self.game.has_players()
+        self.owned_by(from, key) || self.game.has_players()
     }
 }
 
@@ -41,6 +45,10 @@ pub(super) struct Upload {
 }
 
 impl Upload {
+    pub(super) fn reserves(&self, room: &str) -> bool {
+        self.room == room
+    }
+
     pub(super) fn owned_by(&self, from: SocketAddr, key: Token) -> bool {
         self.owner.addr == from && self.owner.key == key
     }
@@ -124,7 +132,7 @@ impl Broker {
         if let Some((&transfer, upload)) = self
             .uploads
             .iter_mut()
-            .find(|(_, upload)| upload.room == room)
+            .find(|(_, upload)| upload.reserves(&room))
         {
             if upload.owner.key == key && chunks == upload.chunks {
                 if upload.owner.addr != from {
@@ -134,9 +142,7 @@ impl Broker {
             }
             return self.deny(from, key, "Room name already in use");
         }
-        if self.uploads.len() + self.hosted_count() >= self.hosted_limit
-            || self.rooms.len() >= MAX_ROOMS
-        {
+        if self.uploads.len() + self.hosted_count() >= self.hosted_limit || self.at_capacity() {
             return self.deny(from, key, "No hosted rooms available");
         }
         let transfer = random_token()?;
@@ -207,7 +213,7 @@ impl Broker {
             ..
         } = self.uploads.remove(&transfer).unwrap();
         let key = owner.key;
-        if self.rooms.contains_key(&room) || self.rooms.len() >= MAX_ROOMS {
+        if self.rooms.contains_key(&room) || self.at_capacity() {
             return self.deny(from, key, "Room no longer available");
         }
         let endpoint = self.local_endpoint()?;

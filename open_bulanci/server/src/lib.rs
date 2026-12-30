@@ -75,6 +75,10 @@ impl Broker {
         self.rooms.len()
     }
 
+    fn at_capacity(&self) -> bool {
+        self.rooms.len() + self.uploads.len() >= MAX_ROOMS
+    }
+
     fn deny(&self, to: SocketAddr, key: Token, reason: &str) -> io::Result<()> {
         send(
             &self.socket,
@@ -138,7 +142,10 @@ impl Broker {
                     current.host.addr = from;
                     current.host.last_seen = now;
                 } else {
-                    if self.rooms.len() >= MAX_ROOMS {
+                    if self.uploads.values().any(|upload| upload.reserves(&room)) {
+                        return self.deny(from, key, "Room name already in use");
+                    }
+                    if self.at_capacity() {
                         return self.deny(from, key, "Broker full");
                     }
                     self.rooms.insert(
@@ -159,9 +166,7 @@ impl Broker {
                 send(&self.socket, from, &Packet::Registered { key })?;
             }
             Packet::Unregister { key } => {
-                if self.cancellations.len() < MAX_CANCELLATIONS {
-                    self.cancellations.entry((from, key)).or_insert(now);
-                }
+                let mut host = (from, key);
                 self.uploads.retain(|_, upload| !upload.owned_by(from, key));
                 if let Some(ticket) = self.routes.iter().find_map(|(ticket, name)| {
                     self.rooms
@@ -174,20 +179,33 @@ impl Broker {
                     if let Some(name) = self.routes.remove(&ticket) {
                         if let Some(room) = self.rooms.get_mut(&name) {
                             room.guests.remove(&ticket);
-                            let _ = send(
-                                &self.socket,
-                                room.host.addr,
-                                &Packet::Relay {
-                                    ticket,
-                                    round: 0,
-                                    message: Message::Leave,
-                                },
-                            );
+                            if room
+                                .hosted
+                                .as_ref()
+                                .is_some_and(|game| game.owned_by(from, key))
+                            {
+                                host = (room.host.addr, room.host.key);
+                            } else {
+                                let _ = send(
+                                    &self.socket,
+                                    room.host.addr,
+                                    &Packet::Relay {
+                                        ticket,
+                                        round: 0,
+                                        message: Message::Leave,
+                                    },
+                                );
+                            }
                         }
                     }
                 }
+                for lease in [(from, key), host] {
+                    if self.cancellations.len() < MAX_CANCELLATIONS {
+                        self.cancellations.entry(lease).or_insert(now);
+                    }
+                }
                 self.rooms.retain(|_, room| {
-                    let keep = room.host.addr != from || room.host.key != key;
+                    let keep = (room.host.addr, room.host.key) != host;
                     if !keep {
                         for (&ticket, guest) in &room.guests {
                             let _ = send(
@@ -360,6 +378,96 @@ impl Broker {
 mod tests {
     use super::*;
     use std::net::Ipv4Addr;
+
+    #[test]
+    fn a_managed_owner_can_reopen_before_the_next_broker_poll() {
+        use bulanci_core::levels::{LevelSource, STOCK_LEVELS};
+        use bulanci_core::lockstep::MatchConfig;
+        use bulanci_core::transport::{HostedGame, CHUNK_BYTES};
+
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let owner = UdpSocket::bind(local).unwrap();
+        let from = owner.local_addr().unwrap();
+        let mut broker = Broker::bind(local).unwrap();
+        let key = random_token().unwrap();
+        let now = Instant::now();
+        let source = LevelSource::stock(STOCK_LEVELS[0]).unwrap();
+        let data = HostedGame {
+            config: MatchConfig::for_source(&source).unwrap(),
+            source,
+            interactive: true,
+        }
+        .encode()
+        .unwrap();
+        let chunks = data.len().div_ceil(CHUNK_BYTES) as u16;
+        broker
+            .create(from, "room".into(), key, chunks, now)
+            .unwrap();
+        let transfer = *broker.uploads.keys().next().unwrap();
+        for (index, chunk) in data.chunks(CHUNK_BYTES).enumerate() {
+            broker
+                .upload(from, transfer, index as u16, chunk.to_vec(), now)
+                .unwrap();
+        }
+        let old = &broker.rooms["room"].host;
+        let (old_addr, old_key) = (old.addr, old.key);
+        broker
+            .handle(Packet::Unregister { key }, from, now)
+            .unwrap();
+        assert!(broker.routes.is_empty());
+        assert!(broker.rooms.is_empty());
+        let register = |key| Packet::Register {
+            room: "room".into(),
+            key,
+            sequence: 1,
+        };
+        broker.handle(register(old_key), old_addr, now).unwrap();
+        assert!(broker.rooms.is_empty());
+        let replacement = random_token().unwrap();
+        broker.handle(register(replacement), from, now).unwrap();
+        broker.poll().unwrap();
+        assert_eq!(broker.rooms["room"].host.key, replacement);
+    }
+
+    #[test]
+    fn a_managed_upload_reserves_its_name_and_place_until_canceled() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let owner = UdpSocket::bind(local).unwrap();
+        let native = UdpSocket::bind(local).unwrap();
+        let mut broker = Broker::bind(local).unwrap();
+        let now = Instant::now();
+        let key = random_token().unwrap();
+        let register = |room| Packet::Register {
+            room,
+            key: random_token().unwrap(),
+            sequence: 1,
+        };
+        let native = native.local_addr().unwrap();
+        let owner = owner.local_addr().unwrap();
+        broker.create(owner, "shared".into(), key, 2, now).unwrap();
+        broker
+            .handle(register("shared".into()), native, now)
+            .unwrap();
+        assert!(broker.rooms.is_empty());
+        for i in 1..MAX_ROOMS {
+            broker
+                .handle(register(format!("room{i}")), native, now)
+                .unwrap();
+        }
+        broker
+            .handle(register("extra".into()), native, now)
+            .unwrap();
+        assert_eq!(broker.room_count(), MAX_ROOMS - 1);
+        assert!(!broker.rooms.contains_key("extra"));
+        broker
+            .handle(Packet::Unregister { key }, owner, now)
+            .unwrap();
+        broker
+            .handle(register("shared".into()), native, now)
+            .unwrap();
+        assert_eq!(broker.room_count(), MAX_ROOMS);
+        assert_eq!(broker.rooms["shared"].host.addr, native);
+    }
 
     #[test]
     fn late_room_opens_cannot_reclaim_a_canceled_name_or_upload_slot() {
