@@ -1,167 +1,150 @@
-# BitmapSprite (ClassID 52) — engine-side reference
+# BitmapSprite playback and rendering
 
-The `BitmapSprite` name is the unpacker's convention; the editor source
-has no entry for ClassID 52. The format is game-side only.
-
-This file is the **ASM-matching reference** for ClassID 52 plus its FLX
-animation payload: function table, struct layouts, opcode dispatch,
-algorithms, and the runtime transparency model. The on-disk byte layout
-of the FLX frame stream is documented in
-[`flx_file_format.md`](flx_file_format.md); both files describe the
-same bytes from two layers (container ↔ FLX stream).
-
----
+The unpacker labels class 52 resources `BitmapSprite`. The engine
+opens them as `CDSFlxFile` video sources. This reference follows a
+track from its source to the frame image that reaches the screen.
+See [FLX animation format](flx_file_format.md) for the byte layout.
 
 ## 1. Function reference
 
-All addresses are stable RVAs in `orig/bulanci.exe`.
+Addresses are virtual addresses in the 1.80 `orig/bulanci.exe`.
 
 ### 1.1 Factories & registration
 
 | Address    | Symbol                 | Role                                                    |
 |-----------:|------------------------|---------------------------------------------------------|
-| `0x0047cdd0` | (init stub)           | Registers ClassID 52 with `CDSResInfo` (`0x004b7e08`). Pushes factory `0x00432a50` and ClassID `0x34`. |
-| `0x00432a50` | ClassID-52 factory    | Allocates 0x50 bytes; fills four vtable slots; refcount=1. Returns a thin handle (no pixel data). |
-| `0x0040eb30` | `CBulPicture_Create`  | Allocates 0x470 bytes; loop at `0x100` writes `0xFFFFFFFF` into `puVar1[0x1b..0x1b+0xFF]` → palette `+0x6c..+0x46b`. |
+| `0x0047cdd0` | Class registration | Registers `CDSFlxFile::classInfo` at `0x004b7e08` with class ID 52 and factory `0x00432a50`. |
+| `0x00432a50` | `CDSFlxFile::CreateObject` | Allocates 0x50 bytes with five vtable pointers and a reference count of one. |
+| `0x0040eb30` | `CBulPicture::CreateObject` | Allocates a 0x470-byte view and initializes all 256 palette entries to `0xffffffff`. |
 
-### 1.2 `CDSFlxFile` (FLX stream decoder, 27 methods)
+### 1.2 `CDSFlxFile` and its frame image
 
 | Address    | Symbol                              | Role                                                       |
 |-----------:|-------------------------------------|------------------------------------------------------------|
 | `0x00432740` | `CDSFlxFile::DecodeRleColor`      | BRUN-style RLE → byte buffer (color or mask plane)         |
 | `0x00432780` | `CDSFlxFile::DecodeDeltaColor`    | Skip-aware RLE delta → byte buffer                         |
 | `0x004327e0` | `CDSFlxFile::DecodeCopyColor`     | `memcpy(dst, src, n)` → color plane                        |
-| `0x00432800` | `CDSFlxFile::DecodePaletteRgb`    | FLI/FLC `COLOR_256` cursor-based palette update            |
+| `0x00432800` | `CDSFlxFile::DecodePaletteBgr` | Relative skips and BGR triples into four-byte entries |
 | `0x00432840` | `CDSFlxFile::ResetCursor`         | vtable: `*param = 0`                                       |
 | `0x00432850` | `CDSFlxFile::DecodeRegionList`    | Parse ≤32 `(u8 kind, i16 x, i16 y)` records + broadcast    |
-| `0x004328e0` | `CDSFlxFile::GetClassRegistry`    | Returns `&DAT_004b7e08`                                    |
+| `0x004328e0` | `CDSFlxFile::GetObjectClassTable` | Returns `&CDSFlxFile::classInfo` |
 | `0x00432aa0` | `CDSFlxFile::ScalarDeletingDtor`  | `Destruct + maybe free(this)`                              |
-| `0x00432ac0` | `CDSFlxFile::BindStream`          | One-shot `IStream::Read(buf, 0x24)` of the file header     |
-| `0x00432b60` | `CDSFlxFile::CloseStream`         | Release stream + free scratch decode buffer                |
-| `0x00432be0` | `CDSFlxFile::CreateBoundClone`    | Allocate 0x60-byte satellite (per-instance playhead?)      |
+| `0x00432ac0` | `CDSFlxFile::Deserialize` | Reads the 0x24-byte file header |
+| `0x00432b60` | `CDSFlxFile::CloseStream` | Buffers all frames and releases the source stream |
+| `0x00432be0` | `CDSFlxFile::CreateFrameImage` | Creates a packed `CDSImage`, sets its color key and returns its `IDSImage*` |
 | `0x00432c60` | `CDSFlxFile::DecodeFrame`         | **The frame/chunk dispatcher.** See §3 for the state machine. |
-| `0x00436e80` | `CDSFlxFile::NotifyMove`          | Observer fan-out for `(s16 x, s16 y)` position             |
-| `0x00436eb0` | `CDSFlxFile::NotifyRegionList`    | Observer fan-out for the region list                       |
-| `0x00436ef0` | `NotifyFrameTime`                 | Observer fan-out for `u16` frame duration (slot vtbl[0x10])|
-| `0x00436ff0` | `CDSFlxFile::AllocMaskPlane`      | Lazy `width * height` byte mask plane at consumer `+0x20`  |
+| `0x00436e80` | `IDSImage::NotifyMove` | Broadcasts a position delta |
+| `0x00436eb0` | `IDSImage::NotifyRegionList` | Broadcasts tagged points |
+| `0x00436ef0` | `IDSImage::BroadcastFrameMarker` | Calls `ODSImage::OnFrameMarker` (slot 4) with a u16 ID |
+| `0x00436ff0` | `IDSImage::AllocMaskPlane` | Allocates `width * height` bytes at image `+0x20` |
 | `0x00437080` | `NotifyDirtyAll`                  | Build `RECT(0,0,w,h)` and fan out via `NotifyDirtyRect`    |
 | `0x00436e40` | `NotifyDirtyRect`                 | Observer fan-out: call vtbl[0] on every observer with rect |
 
-`CDSFlxFile` adjustor thunks (multi-inheritance) — generated by MSVC,
-not engine-meaningful: `Sub04Dtor`, `Sub04Release`, `Sub1cDtor`,
-`Sub1cRelease`, `Sub20ChainOp`, `Sub24Dtor`, `Sub24Release`,
-`Sub24ChainOp`, `Sub28Dtor`, `Sub28Release`, `ReleaseRef`,
-`DestructInPlace`.
-
-### 1.3 Render-side (CPoemScroller + blit kernels)
+### 1.3 Render-side functions
 
 | Address    | Symbol                          | Role                                                          |
 |-----------:|---------------------------------|---------------------------------------------------------------|
-| `0x004368d0` | `CPoemScroller::BlitDispatch` | Master blit dispatcher. Picks a kernel from one of 5 tables (§4). |
-| `0x0043f470` | `BlitChromaKey`               | Source-chroma-key blit (`if (src != key) dst = src`).         |
-| `0x004414e0` | `BlitMasked`                  | Mask-plane blit (per-pixel alpha from `consumer+0x20`).       |
-| `0x004360d0` | `GetPaletteBuffer`            | Returns palette base when `consumer+0x34` is in `[1, 256]`, else 0. |
-| `0x004360f0` | `GetColorPlane`               | Returns `consumer+0x1c` adjusted by `consumer+0x34 * 4` bytes (the color plane base; consumer+0x34 is a sub-slot offset). |
+| `0x004368d0` | `IDSImage::BlitDispatch` | Picks a kernel from the five tables in §1.4. |
+| `0x0043f470` | `Blit::Blend` | Indexed1 to RGB565 with constant opacity. |
+| `0x004414e0` | `Blit::BlendMask` | Indexed1 to RGB565 with a per-pixel mask. |
+| `0x004360d0` | `IDSImage::GetPaletteEntries` | Returns the buffer base for palettes of 1–256 entries, otherwise null. |
+| `0x004360f0` | `IDSImage::GetColorPlane` | Returns the pixel bytes following any palette (`4 * colorCount` bytes). |
 
 ### 1.4 Blit-kernel dispatch tables (data)
 
-5 parallel function-pointer tables, all indexed by `(src_format << 3) | dst_format` (row stride = 8 entries × 4 bytes = 32 bytes; valid rows = the supported pixel-format pairs). Each entry is a fully specialised blit kernel for that source/destination pixel-format combination.
+Each table uses `(src_format << 3) | dst_format` as the index. A row holds eight four-byte pointers. The dispatcher skips null entries.
 
 | Address     | Symbol                  | Selected when                                                              |
 |------------:|-------------------------|----------------------------------------------------------------------------|
-| `0x004b08c8` | `BlitTable_Opaque`     | `consumer+0x14 == 0xFFFFFFFF` AND `consumer+0x18 == 0xFF` AND `consumer+0x20 == NULL` |
-| `0x004b09c8` | `BlitTable_DestKey`    | `consumer+0x14 != 0xFFFFFFFF` (destination chroma override)               |
-| `0x004b0ac8` | `BlitTable_ChromaKey`  | `consumer+0x18 != 0xFF` AND `consumer+0x20 == NULL` (source chroma only)  |
-| `0x004b0bc8` | `BlitTable_Masked`     | `consumer+0x20 != NULL` AND `consumer+0x18 == 0xFF` (mask only)           |
-| `0x004b0cc8` | `BlitTable_KeyAndMask` | `consumer+0x20 != NULL` AND `consumer+0x18 != 0xFF` (chroma + mask)       |
+| `0x004b08c8` | `CDSRasterBlit::opaque` | Opaque copy or conversion |
+| `0x004b09c8` | `CDSRasterBlit::keyed` | Source color key |
+| `0x004b0ac8` | `CDSRasterBlit::opacity` | Constant opacity |
+| `0x004b0bc8` | `CDSRasterBlit::mask` | Per-pixel mask |
+| `0x004b0cc8` | `CDSRasterBlit::maskOpacity` | Mask and constant opacity |
 
-Only `BlitDispatch @ 0x004368d0` references these.
+See §5 for selection order when several properties apply.
 
 ---
 
 ## 2. Struct layouts
 
-### 2.1 ClassID-52 handle (size 0x50)
+### 2.1 Class ID 52 (`CDSFlxFile`, 0x50 bytes)
 
-| Offset | Type    | Field                              |
-|-------:|---------|------------------------------------|
-| `+0x00` | vtable* | primary (`CDSObject`)              |
-| `+0x04` | vtable* | secondary subobject                |
-| `+0x08` | `void*` | source stream (set by `Read`)      |
-| `+0x0c` | `void*` | parent `CBulanci`                  |
-| `+0x1c` | vtable* | tertiary                           |
-| `+0x20` | `u32`   | refcount                           |
-| `+0x24` | vtable* | per-instance ID                    |
-| `+0x28` | vtable* | type-tag (embedded `CDSChain` head)|
-| `+0x2c..+0x4f` | bytes | reserved / runtime scratch    |
-
-Doesn't hold pixel data — it's a lazy wrapper. Pixels live in a
-sibling `CBulPicture` bound at first draw.
+The resource holds the video format and encoded frame data. Its
+[complete-object layout](flx_file_format.md#class-shape) is summarized
+in §2.4. The player keeps a separate cursor for each track and owns
+the decoded frame image described in §2.3.
 
 ### 2.2 `CBulPicture` (size 0x470 = 1136 bytes)
 
 | Offset | Type                | Field                                                         |
 |-------:|---------------------|---------------------------------------------------------------|
 | `+0x00` | vtable*            | (4 vtables at `+0x00 / +0x04 / +0x10 / +0x18`)                |
-| `+0x68` | `CDSBitmap*`       | Decoded surface (init `0`)                                    |
-| `+0x6c..+0x46b` | `u32[256]` | RGBA palette, BGRA in memory; init `0xFFFFFFFF`           |
-| `+0x46c` | `u8`              | (tail byte)                                                   |
-| `+0x46d` | `u8`              | Transparent palette index (`0xFF` = no key; init by `CBulanci::FUN_004101d0` at `+0x004102a6`) |
+| `+0x68` | `CDSImage::RasterRef` | Reference to the source image |
+| `+0x6c..+0x46b` | `u32[256]` | Player palette, initially filled with `0xffffffff` |
+| `+0x46c` | `u8` | Player slot |
+| `+0x46d` | `u8` | Opacity (`0xff` leaves the image opacity unchanged) |
 
-`CBulPicture::DrawSurface @ 0x0040b050` reads `+0x46d`; when not
-`0xFF` it sets `flags = 0xC` (= `8 | 4`, i.e. "chroma-key active") and
-`color_key = N * 0x010101`, otherwise `flags = 8`. Then calls
-`BlitDispatch(scroller, this+0x30, this+0x68, NULL, &flags)`.
+[`CBulPicture::Render`](../../src/bulanci/CBulPicture.cpp) at `0x0040b050`
+always sets `OverridePalette` (8). When opacity is below 255, it also
+sets `OverrideOpacity` (4) and repeats the byte across all three color
+channels. This view has its own palette, separate from the FLX decoder.
 
-### 2.3 FLX "consumer" object (the `param_2` of `DecodeFrame`)
+### 2.3 Frame image (`IDSImage`)
 
-The pointer passed to `DecodeFrame` is a consumer/surface object —
-**not** the `CBulPicture`. Its layout (as observed by the chunk handlers
-and `BlitDispatch`):
+`CreateFrameImage` calls the `CDSImage` constructor at `0x00425620`.
+Offsets here are relative to the `IDSImage*` passed to `DecodeFrame`,
+four bytes into the 0x60-byte `CDSImage`.
 
 | Offset | Type    | Field                                                                                  |
 |-------:|---------|----------------------------------------------------------------------------------------|
-| `+0x04` | `u32`  | observer move target (slot index for `NotifyMove`)                                     |
-| `+0x08` | `u32`  | width (read by `NotifyDirtyAll`)                                                       |
+| `+0x04` | `i32` | Width in pixels |
+| `+0x08` | `i32` | Height in pixels |
 | `+0x0c` | `u32`  | pixel-format code (used as row index into blit dispatch tables)                        |
 | `+0x10` | `u32`  | stride / pitch (passed to blit kernels)                                                |
-| `+0x14` | `u32`  | destination chroma key (init `0xFFFFFFFF` = no key)                                    |
-| `+0x18` | `u8`   | **source chroma index** (set by FLX opcode `0x0D`)                                     |
-| `+0x1c` | `u8*`  | color plane base pointer (the 8-bit pixel buffer)                                      |
-| `+0x20` | `u8*`  | **mask plane** base pointer (NULL until first `0x0E`/`0x0F`; allocated by `AllocMaskPlane`) |
-| `+0x24` | `u32`  | clip rect base (passed to per-blit rect-intersect)                                     |
-| `+0x34` | `i32`  | sub-slot offset (passed through `GetColorPlane` / `GetPaletteBuffer`)                  |
+| `+0x14` | `i32` | Source color key, initialized from the FLX header (`-1` disables the key) |
+| `+0x18` | `u8` | Opacity, initially 255 and updated by tag `0x0d` |
+| `+0x1c` | `CDSHeapBuffer` | Palette followed by packed pixel rows for Indexed8 |
+| `+0x20` | `CDSHeapBuffer` | Mask allocated on demand by tag `0x0e` and updated in place by `0x0f` |
+| `+0x24` | `CDSRect` | Clip rectangle |
+| `+0x34` | `i32` | Palette entry count (256 for Indexed8) |
 | `+0x38` | `void**`| observer array base                                                                   |
 | `+0x40` | `u32`  | observer count                                                                         |
 
-### 2.4 `CDSFlxFile` outer layout (partial)
+### 2.4 `CDSFlxFile` outer layout
 
-| Offset | Type     | Field                                                                              |
-|-------:|----------|------------------------------------------------------------------------------------|
-| `+0x00` | vtable* | `v0` = `0x004872d0` (`CDSObject`)                                                  |
-| `+0x04` | vtable* | `v1` = `0x004872a4` (`DecodeFrame` is slot 8; `CreateBoundClone` is slot 9)         |
-| `+0x1c` | vtable* | `v2` = `0x00487290`                                                                |
-| `+0x20` | `u32`   | refcount                                                                           |
-| `+0x24` | vtable* | `v3` = `0x00487274` (`BindStream` is slot 4)                                       |
-| `+0x28` | vtable* | `v4` = `0x0048725c` + embedded `CDSChain`                                          |
-| `+0x30..+0x37` | `u64` | source-stream `Tell()` snapshot at start of body                              |
-| `+0x38` | `void*` | `IDSStream*` source                                                                |
-| `+0x3c` | `void*` | scratch decode buffer (`FUN_0042f6f0` alloc / `FUN_0042f720` free)                 |
-| `+0x40` | `u32`   | body size = stream length − `0x24`                                                 |
-| `+0x44` | `u32`   | (header dword; not yet decoded)                                                    |
-| `+0x48` | `u32`   | "child window id" — consumed by `CreateBoundClone`                                  |
+| Offset | Field |
+|---:|---|
+| `+0x00` | `CDSObject` vtable at `0x004872d0` |
+| `+0x04` | `IDSVideoSource` vtable at `0x004872a4`. Zero-based slots 7, 8 and 9 are `DecodeFrame`, `ReleaseCursor` and `CreateFrameImage`. |
+| `+0x08..+0x1b` | `format` (width, height, pixel format, duration in ms, timed frame count) |
+| `+0x1c` | `IDSReferenced` vtable at `0x00487290` |
+| `+0x20` | Reference count |
+| `+0x24` | `IDSStreamable` vtable at `0x00487274` (`Deserialize` in slot 4) |
+| `+0x28` | `IDSResource` vtable at `0x0048725c` |
+| `+0x2c` | `CDSResInfo* info` |
+| `+0x30..+0x37` | `frameDataStart`, the stream position after the file header |
+| `+0x38` | `stream`, the retained source stream |
+| `+0x3c` | `frameData`, one streamed frame or the entire buffered body |
+| `+0x40` | `loopResumeOffset` relative to the first frame |
+| `+0x44` | `frameDataSize` (file size minus 0x24) |
+| `+0x48` | `maxFrameSize` for the streaming buffer |
+| `+0x4c` | `colorKey` copied to a new frame image |
 
 ---
 
 ## 3. `DecodeFrame` state machine
 
 ```text
-void CDSFlxFile::DecodeFrame(this, u32 *cursor, void *consumer)
-    cursor_in   = *cursor                          ; capture for circular-buffer test
-    frame_base  = body_base + *cursor              ; in-mem path (this+0x34 == NULL)
+void CDSFlxFile::DecodeFrame(this, CursorHandle& cursor, IDSImage* consumer)
+    if stream:
+        frame_base = read_frame_at(frameDataStart + cursor)
+    else:
+        frame_base = frameData + cursor
+    cursor_in = cursor
     frame_size  = u32 @ frame_base                 ; bytes incl. 5-byte header
     n_inner     = u8  @ frame_base + 4             ; inner-chunk count
-    any_pixel   = false                            ; set when an opcode wrote to color/mask
+    dirty       = false
     chunk_pos   = frame_base + 5
     for i in 0..n_inner-1:
         size  = u32 @ chunk_pos                    ; chunk total bytes incl. header
@@ -169,40 +152,40 @@ void CDSFlxFile::DecodeFrame(this, u32 *cursor, void *consumer)
         body  = chunk_pos + 5
         n     = size - 5
         switch tag:                                ; see §3.1
-            0  : DecodeRleColor(n, body, GetColorPlane(consumer));      any_pixel = true
-            4  : DecodeDeltaColor(n, body, GetColorPlane(consumer));    any_pixel = true
-            8  : DecodeCopyColor(n, body, GetColorPlane(consumer));     any_pixel = true
-            9  : DecodePaletteRgb(n, body, GetPaletteBuffer(consumer)); any_pixel = true
-            10 : { i16 x = body[0..1]; i16 y = body[2..3]; NotifyMove(consumer, &x); }
+            0  : DecodeRleColor(n, body, GetColorPlane(consumer));      dirty = true
+            4  : DecodeDeltaColor(n, body, GetColorPlane(consumer));    dirty = true
+            8  : DecodeCopyColor(n, body, GetColorPlane(consumer));     dirty = true
+            9  : DecodePaletteBgr(n, body, GetPaletteEntries(consumer)); dirty = true
+            10 : NotifyMove(consumer, Point(i16 @ body, i16 @ (body + 2)))
             11 : DecodeRegionList(n, body, consumer)
-            12 : { u16 ticks = body[0..1]; NotifyFrameTime(consumer, ticks); }
-            13 : { *(u8*)(consumer+0x18) = body[0]; any_pixel = true; }
-            14 : if (*(consumer+0x20) == 0) AllocMaskPlane(consumer);
-                 DecodeRleColor(n, body, *(u8**)(consumer+0x20));       any_pixel = true
-            15 : DecodeDeltaColor(n, body, *(u8**)(consumer+0x20));     any_pixel = true
+            12 : BroadcastFrameMarker(consumer, u16 @ body)
+            13 : consumer->opacity = body[0]; dirty = true
+            14 : if !consumer->mask: AllocMaskPlane(consumer)
+                 DecodeRleColor(n, body, consumer->mask);              dirty = true
+            15 : DecodeDeltaColor(n, body, consumer->mask);            dirty = true
         chunk_pos += size
-    if any_pixel: NotifyDirtyAll(consumer)         ; broadcast (0,0,w,h)
-    if (cursor_in == *cursor):                     ; nobody advanced — we did it
-        *cursor += frame_size
-        if (*cursor >= this+0x40): *cursor = this+0x3c   ; circular wrap (ring loop)
+    if dirty: NotifyDirtyAll(consumer)
+    if cursor_in == cursor:
+        cursor += frame_size
+        if cursor >= frameDataSize: cursor = loopResumeOffset
 ```
 
-Observed inner-opcode histogram across the 130-sprite master pack
-(1305 frames total):
+The 130 master-pack clips contain 2,695 stored frames, including
+ring frames. The inner-opcode histogram is
 `{0x00:538, 0x04:1581, 0x09:311, 0x0a:315, 0x0b:107, 0x0c:58, 0x0d:6, 0x0e:230, 0x0f:315}`.
 
 ### 3.1 Opcode summary
 
 | Tag  | Symbol               | Target                  | Source ref           |
 |-----:|----------------------|-------------------------|----------------------|
-| `0x00` | `DecodeRleColor`   | color plane (`+0x1c`)   | FLI BRUN (id 15) shape; tag renumbered |
+| `0x00` | `DecodeRleColor`   | color plane after palette | FLI BRUN (id 15) shape |
 | `0x04` | `DecodeDeltaColor` | color plane             | FLI LC (id 12) shape; tag renumbered |
 | `0x08` | `DecodeCopyColor`  | color plane             | `memcpy` (FLI COPY shape) |
-| `0x09` | `DecodePaletteRgb` | palette buffer          | **FLI COLOR_256 (id 4) shape, renumbered** |
+| `0x09` | `DecodePaletteBgr` | palette buffer | relative skip, count minus one, BGR triples |
 | `0x0A` | (inline)           | `NotifyMove`            | sub-image position broadcast |
-| `0x0B` | `DecodeRegionList` | observer broadcast      | dirty-rect list (≤32 records) |
-| `0x0C` | (inline)           | `NotifyFrameTime`       | `u16` frame duration |
-| `0x0D` | (inline)           | `consumer+0x18` (u8)    | source chroma key |
+| `0x0B` | `DecodeRegionList` | observer broadcast | tagged points (up to 32 records) |
+| `0x0C` | (inline) | `BroadcastFrameMarker` | `u16` marker ID |
+| `0x0D` | (inline) | `consumer+0x18` (u8) | global opacity |
 | `0x0E` | `DecodeRleColor`   | mask plane (`+0x20`)    | (alloc on demand) |
 | `0x0F` | `DecodeDeltaColor` | mask plane              | |
 
@@ -217,7 +200,7 @@ while src < end:
     N = i8(read u8)
     if N == 0:        count = u16(read); v = u8(read); emit (count + 1) * [v]
     elif 1 <= N <= 127: v = u8(read);                  emit (N + 1) * [v]
-    else:             copy (256 - N) literal bytes verbatim
+    else:             copy (-N) literal bytes verbatim
 ```
 
 The `N == 0` long-run escape is a Bulanci extension over stock FLI BRUN.
@@ -232,11 +215,11 @@ while src < end:
     dst += skip
     N = i8(read u8)
     if N == 0:        continue                                ; no-op separator
-    elif N == 0x80:   c = i16(read)
+    elif N == -128:   c = i16(read)
                       if c >= 0: emit (c + 1) * [u8(read)]
                       else     : copy (-c) literal bytes
     elif 1 <= N <= 127: emit (N + 1) * [u8(read)]
-    else:             copy (256 - N) literal bytes
+    else:             copy (-N) literal bytes
 ```
 
 ### 4.3 `DecodeCopyColor` @ `0x004327e0`
@@ -245,54 +228,39 @@ while src < end:
 memcpy(dst, src, n)
 ```
 
-### 4.4 `DecodePaletteRgb` @ `0x00432800`
+### 4.4 `DecodePaletteBgr` @ `0x00432800`
 
-**Single cursor walks the 256-entry BGRA palette across the chunk.**
-The first byte of each packet is a *relative* skip (FLI/FLC
-`COLOR_256` semantics — NOT an absolute start index):
+A single cursor walks the 256-entry palette across the chunk. The
+first byte of each packet skips entries relative to the cursor.
 
 ```text
 cursor = 0
 while src < end:
-    skip  = u8(read)            ; cursor += skip
-    count = u8(read) + 1        ; write `count` BGRA entries
+    skip  = u8(read)
+    count = u8(read) + 1
     cursor += skip
     repeat count:
         palette[cursor].B = u8(read)
         palette[cursor].G = u8(read)
         palette[cursor].R = u8(read)
-        ; alpha byte left untouched at whatever buffer init wrote
         cursor += 1
 ```
 
-Ghidra-level (`param_3` is `u16*`; `+ skip * 2` advances by `skip * 4`
-bytes = `skip` BGRA slots):
+The decoder advances by four bytes per entry, leaving the fourth
+byte untouched.
 
-```c
-param_3 = param_3 + (uint)*param_2 * 2;          // cursor += skip
-param_2 = param_2 + 2;
-iVar2  = *pbVar1 + 1;                             // count = body[1] + 1
-do {
-    *param_3                  = *(u16*)param_2;   // dst[0..1] = src[0..1]
-    *(u8*)(param_3 + 1)       = param_2[2];       // dst[2]    = src[2]
-    param_2 = param_2 + 3;
-    param_3 = param_3 + 2;                         // cursor += 1 BGRA slot
-} while (--iVar2 != 0);
-```
+Of the 130 master-pack clips, 89 contain tag 9 and 41 have no inline
+palette. The latter all use color key 104. A supplied palette can come
+from the game. For example, [`CScore`](../../src/bulanci/CScore.cpp)
+builds the player's palette and passes it to `IDSAnim::SetTrack`
+(`0x004391e0`). On initial bitmap binding, the animation sets the
+image, copies any supplied palette through `IDSBitmap::SetPalette`
+(`0x00439010`), then resets playback.
 
-89/130 master-pack sprites carry an inline palette; the remaining 41
-inherit a palette from a sibling resource at runtime via the engine's
-ambient render context. The inheritance rule is empirically
-**"most-recently-loaded inline-palette sibling, in resource load
-order"** — every recolour variant in the master pack is a contiguous
-ID-range follower of an inline-palette head sprite (see §9 for the
-groupings). The unpacker mirrors that rule by carrying a single
-1024-byte palette buffer across the per-pack `save_resource` loop in
-`tools/bulanci_unpack/bulanci_unpack.py`; sprites without an
-opcode-0x09 packet seed their decode from the previous sibling's
-final palette and surface the link in `decoded.inheritedFrom` /
-`decoded.paletteSource == "inherited"`. All 41 master-pack recolour
-variants now render in their authentic colours.
+`CDSVideoPlayer::SetCurrentTrack` reuses the frame image across tracks
+with matching dimensions and pixel format. Palette entries persist on
+that image until overwritten. The unpacker's `paletteSource` and
+`inheritedFrom` fields report its own pack-order preview heuristic.
 
 ### 4.5 `DecodeRegionList` @ `0x00432850`
 
@@ -304,66 +272,45 @@ No count prefix — the chunk size bounds the loop.
 
 ## 5. Runtime transparency model
 
-`BlitDispatch @ 0x004368d0` is the single point where the engine picks
-its blit kernel. The decision tree (for `param_4 == NULL`, i.e. the
-default `CBulPicture::Draw` path):
+[`IDSImage::BlitDispatch`](../../src/bulanci/CDSImage.cpp) takes the
+key, opacity, mask and palette from the source image, then applies
+any `BlitOptions` overrides. For a normal blit it uses the first
+available kernel for the format pair in this order.
 
-```text
-if consumer+0x14 == 0xFFFFFFFF:                       ; no dest override
-    if consumer+0x18 == 0xFF:                         ; no source chroma
-        if consumer+0x20 == NULL:  BlitTable_Opaque   ; ←─ 88/130 sprites
-        else:                       BlitTable_Masked  ; ←─ 39/130 sprites
-    else:                                             ; source chroma set
-        if consumer+0x20 == NULL:  BlitTable_ChromaKey ; ←─ 3/130 sprites
-        else:                       BlitTable_KeyAndMask
-else:
-    BlitTable_DestKey                                 ; not seen in master pack
-```
+1. With reduced opacity, zero skips the draw. Otherwise try
+   `maskOpacity` if a mask exists, then `opacity`.
+2. With a mask, try `mask`.
+3. With a source color key other than `-1`, try `keyed`.
+4. Try `opaque` and fall back to `BlitOpaqueFallback` if needed.
 
-**Only two `consumer+0x??` slots are reachable from the FLX stream:**
-* `+0x18` (source chroma) — written by opcode `0x0D` (3 sprites).
-* `+0x20` (mask plane) — lazily allocated by opcodes `0x0E`/`0x0F`
-  (39 sprites).
-
-`+0x14` (destination chroma) is **never** touched by an FLX opcode and
-is initialised to the DDraw `NO_COLORKEY` sentinel `0xFFFFFFFF`. The
-remaining 88 sprites therefore hit the **opaque blit** at the
-per-sprite layer. Their in-game cut-out comes from the destination
-back-buffer's own chroma key (typical DDraw 8bpp pattern; the
-back-buffer's create-flags carry the screen chroma, and the
-buffer-to-screen flip honours it). That layer lives upstream of
-`CDSFlxFile` and is not pinned to a specific function yet.
+The 1.80 master pack contains 128 clips with a source key and two with
+`-1`. Of the 128 keyed clips, 39 contain masks and three others set
+opacity. All six tag `0x0d` packets in those three clips set opacity
+to 100. Their source key remains 0. The remaining 86 keyed clips
+use neither mask nor opacity packets.
 
 ---
 
-## 6. Container header (0x2c bytes)
+## 6. Container header (0x24 bytes)
 
-Eleven little-endian u32s. The 5-byte frame-0 header *overlaps* file
-offsets `0x24..0x28`: `encodedSize3` doubles as frame-0 `frameSize`,
-and the low byte of `packed` is frame-0 `numInner`.
+The nine little-endian 32-bit fields form one `FlxHeader`. The
+unpacker's legacy eleven-word dump includes eight bytes from the
+first frame. See [the file-to-object mapping](flx_file_format.md#file-layout).
 
-| Off | u32           | Empirical meaning (130/130 samples)                                       |
-|----:|---------------|---------------------------------------------------------------------------|
-| `+0x00` | `totalSize`     | `== len(raw)` = `.eap` record size                                    |
-| `+0x04` | `encodedSize`   | = frame-0 `frameSize`                                                 |
-| `+0x08` | `encodedSize2`  | Usually `== encodedSize`; multi-stream divergence on 44/130 sprites   |
-| `+0x0c` | `width` (legacy)| Display-tile width hint? Commonly `104`; sentinels `0` (compound) and `0xFFFFFFFF` (fit). NOT the bitmap width. |
-| `+0x10` | `height` (legacy)| **Actual BITMAP WIDTH in pixels.** Mis-labeled historically.         |
-| `+0x14` | `frameCount`     | **Actual BITMAP HEIGHT in pixels.** Mis-labeled historically.        |
-| `+0x18` | `channels`       | Always `3` (BGR palette triplets)                                    |
-| `+0x1c` | `inMemSize`      | Runtime alloc hint; commonly `0x470` = `sizeof(CBulPicture)`         |
-| `+0x20` | `flags`          | `== frameCount - 1` = animation length minus one (130/130)           |
-| `+0x24` | `encodedSize3`   | `== encodedSize`; **doubles as frame-0 `frameSize`**                  |
-| `+0x28` | `packed`         | `low byte = frame-0 numInner`; high 3 bytes = first 3 body bytes      |
+| Offset | Field | Meaning |
+|---:|---|---|
+| `+0x00` | `totalSize` | File size including header |
+| `+0x04` | `maxFrameSize` | Streaming buffer size in bytes |
+| `+0x08` | `loopResumeOffset` | Offset of the frame to decode after the ring frame, relative to the start of frame 0 |
+| `+0x0c` | `colorKey` | Source key (`-1` for no key) |
+| `+0x10` | `dimensions.x` | Bitmap width in pixels |
+| `+0x14` | `dimensions.y` | Bitmap height in pixels |
+| `+0x18` | `pixelFormat` | `3` means Indexed8 |
+| `+0x1c` | `durationMs` | Sequence duration in milliseconds |
+| `+0x20` | `frameCount` | Timed frame count, excluding the extra ring frame |
 
-The `width` / `height` field name swap is confirmed two ways:
-
-1. **Decode-size invariant.** Every opcode-0x00 (RLE keyframe) chunk
-   decompresses to exactly `fields[4] * fields[5]` bytes on all 538
-   keyframe chunks in the pack.
-2. **Visual orientation.** Rendering as `fields[4]` wide × `fields[5]`
-   tall produces recognisable sprites; the transpose rotates everything
-   90°.
+Each of the 538 RLE color keyframes in the master pack decompresses
+to exactly `dimensions.x * dimensions.y` bytes.
 
 The manifest preserves the legacy field names but spells out the real
 geometry as `bitmapWidth` / `bitmapHeight` under `decoded`.
@@ -372,25 +319,21 @@ geometry as `bitmapWidth` / `bitmapHeight` under `decoded`.
 
 ## 7. Frame-stream layout
 
-Conceptually, after the 0x2c-byte header the rest of the file is a
-chain of back-to-back animation frames. Because the first 5-byte frame
-header overlaps the file header (`encodedSize3` + low byte of `packed`),
-the layout is:
+The first frame follows the file header immediately.
 
 ```
-+0x00 .. +0x23   eleven u32 file-header fields (totalSize..flags)
-+0x24 .. +0x27   u32 frameSize (== encodedSize3)
-+0x28            u8  numInner  (low byte of `packed`)
++0x00 .. +0x23   nine 32-bit file-header fields (totalSize..frameCount)
++0x24 .. +0x27   u32 frameSize
++0x28            u8  numInner
 +0x29 ..         body of frame 0 (numInner inner chunks back-to-back)
                  ... frame 1, frame 2, ... each prefixed by
                  the same 5-byte (u32 frameSize, u8 numInner) header ...
 EOF              reached exactly after the last frame's body
 ```
 
-The chain terminates exactly at EOF on all 130/130 samples and
-`flags + 1 == frameCount` is preserved everywhere.
-
-`numInner` histogram across all 1305 frames:
+All 130 samples end exactly at EOF after `frameCount + 1` stored
+frames. The 2,565 timed frames and 130 extra ring frames give the
+following histogram for all 2,695 frames.
 
 | `numInner` | frames | meaning                                                |
 |-----------:|-------:|--------------------------------------------------------|
@@ -405,20 +348,16 @@ Empty frames are always exactly 5 bytes long.
 
 ### 7.1 Ring frame (FLI/FLC loop convention)
 
-`DecodeFrame`'s closing branch advances the cursor by `frameSize` and,
-when it reaches `*(this + 0x40)` (stream end), wraps to
-`*(this + 0x3c)` (stream start). This is the FLI/FLC ring-buffer idiom.
+Unless a callback changed the cursor, `DecodeFrame` advances by
+`frameSize`. At `frameDataSize` it resumes at `loopResumeOffset`.
+In all 130 clips that offset equals the first frame's size, so the
+next decode starts at frame 1. An explicit reset starts at frame 0.
 
-**Empirical: 130/130 master-pack sprites satisfy
-`snapshots[-1] == snapshots[0]` at the pixel level.** Two structural
-variants appear:
-
-* **Explicit re-keyframe** (68/130): the last frame carries a full
-  keyframe (opcodes `[0, 14]` = RLE-color + RLE-mask, or `[0, 9]` =
-  RLE-color + palette, etc.) that rewrites the bitmap to frame 0's
-  content.
-* **Empty ring** (62/130): last frame has `numInner == 0`; the bitmap
-  is already on its loop point from the previous frame.
+In all 130 clips, the last frame leaves the pixel indices equal to
+those after the first frame. The palette can retain entries written
+by intervening frames. Of the 130 ring frames, 62 are empty, 41 use
+RLE color, 24 use delta color and three contain only move and opacity
+packets.
 
 ---
 
@@ -439,14 +378,14 @@ For every BitmapSprite, the unpacker writes (next to the raw payload
   (per-frame local color tables for palette-cycle sprites; chroma
   slot marked transparent via GCE; infinite-loop Netscape extension).
 
-`transparencySource` reflects which engine path the sprite would have
-hit, with one synthetic case for the 88 implicit-opaque sprites:
+The unpacker uses `transparencySource` to describe its preview rules.
+These labels are independent of the runtime blit selection in §5.
 
 | Value         | Count | Method                                                                                  |
 |---------------|------:|-----------------------------------------------------------------------------------------|
-| `mask-plane`  | 39    | Engine-authoritative. `(color, mask) == (corner_color, corner_mask)` → transparent.     |
-| `explicit`    |  3    | FLX opcode `0x0D` set `N`; remap palette entries sharing `palette[N]`'s RGB to alpha 0. |
-| `perimeter`   | 86    | Synthetic chroma key — perimeter-pixel RGB tally, dominant RGB (>50% of perimeter) becomes the key. Matches the in-game destination chroma-key effect. |
+| `mask-plane`  | 39 | Uses the corner color and mask as a transparency heuristic. |
+| `explicit`    | 3 | Legacy preview interprets the opacity byte as a palette index. |
+| `perimeter`   | 86 | Infers a key from the most common perimeter color. |
 | `none`        |  2    | Perimeter has no dominant RGB across frames — content fills the bitmap. Leave opaque.   |
 
 The chroma-key and mask-plane paths reserve an unused palette slot
@@ -455,34 +394,12 @@ GIF GCE transparent index).
 
 ---
 
-## 9. Open questions
+## 9. Master-pack coverage
 
-1. **Header field `+0x0c` ("width" = `104` for most sprites).** Likely
-   a screen-tile size or display-rect width (sentinels `0` =
-   compound atlas, `0xFFFFFFFF` = fit-to-source).
-2. ~~**Palette inheritance.**~~ **Resolved.** 41/130 sprites carry
-   no inline palette and inherit from the most-recently-loaded
-   inline-palette sibling at runtime. Confirmed by the load-order
-   grouping in the master pack (3 inline heads cover all 41
-   followers: 65715 → 65716..65747 (33 sprites), 65753 → 65754,
-   65830 → 65831..65838) and by the visual plausibility of the
-   reconstructed renders (cohesive Bulánek character / decoration
-   palettes). The unpacker now carries a 1024-byte ambient palette
-   buffer across `save_resource` calls and stamps every inheriting
-   sprite's atlas sidecar with `inheritedFrom: <head_id>`.
-3. **Inner opcodes `0x08 / 0x0A / 0x0B / 0x0C / 0x0F`.** All are
-   implemented and dispatched, but `0x08` does not appear in the
-   master pack; `0x0A..0x0C` appear sparingly. Future sample sets
-   may exercise them differently.
-4. **Destination-side chroma keying** for the 88 implicit-opaque
-   sprites. The destination back-buffer is presumably allocated with
-   a DDraw chroma key somewhere in the scene setup; that path is
-   upstream of `CDSFlxFile` and hasn't been pinned to a specific
-   call site.
-5. **`CDSFlxFile::CreateBoundClone`.** Allocates 0x60 bytes via
-   `CDSObject::FUN_00425620` and stores `outer+0x48` into the
-   satellite's `+0x14`. Looks like a per-instance playhead; needs a
-   caller sweep to confirm.
+The dispatch table supports tag `0x08` (raw color copy), though none
+of the 130 clips uses it. All 107 tagged points use ID 0, and the 58
+frame markers use IDs 0–3. The decoder passes these identifiers to
+observers without assigning a duration or rectangle to them.
 
 ---
 
@@ -494,11 +411,10 @@ Helper scripts under `tools/bulanci_unpack/`:
 # Dump the first 11 u32s of every BitmapSprite + per-field histograms.
 python tools/bulanci_unpack/inspect_sprite_headers.py unpacked/overlay
 
-# Print one specific sprite's 44-byte header + per-frame inventory.
+# Print the legacy 44-byte dump and per-frame inventory.
 python tools/bulanci_unpack/dump_chunk_bodies.py 65716
 
-# Verify structural sanity (channels==3, totalSize==size, etc.) and
-# show frame/opcode histograms across the whole pack.
+# Check structural invariants under the unpacker's legacy field names.
 python tools/bulanci_unpack/check_sprite_manifest.py unpacked/overlay
 
 # End-to-end regression of the production pixel decoders against all
@@ -508,10 +424,10 @@ python tools/bulanci_unpack/proto_decoder.py
 
 Empirical totals (master pack):
 
-* 130/130 samples — `channels == 3`, `totalSize == .eap-record size`,
-  `encodedSize3 == encodedSize`, `flags + 1 == frameCount`.
+* 130/130 samples use Indexed8, match the record size, resume at
+  frame 1 and store one ring frame beyond the timed frame count.
 * 538 keyframe RLE chunks, all decode to `bitmapWidth * bitmapHeight` bytes.
 * 1581 delta chunks, all consume their body cleanly.
 * 311 palette chunks, all within the 256-entry palette.
-* 44 multi-stream variants (`encodedSize != encodedSize2`).
+* 44 samples have different values for `maxFrameSize` and `loopResumeOffset`.
 * 130/130 sprites produce an atlas PNG + JSON sidecar + animated GIF.
