@@ -13,7 +13,9 @@ use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::{Fullscreen, Window, WindowId};
+#[cfg(not(target_arch = "wasm32"))]
+use winit::window::Fullscreen;
+use winit::window::{Window, WindowId};
 
 struct Player {
     options: Options,
@@ -141,6 +143,7 @@ struct Desktop {
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
     error: Option<anyhow::Error>,
+    #[cfg(not(target_arch = "wasm32"))]
     fullscreen: bool,
     text_mode: Option<&'static str>,
     #[cfg(target_arch = "wasm32")]
@@ -155,8 +158,9 @@ impl Desktop {
             let attr = Window::default_attributes()
                 .with_title("Open Bulánci")
                 .with_inner_size(PhysicalSize::new(WIDTH, HEIGHT))
-                .with_min_inner_size(PhysicalSize::new(WIDTH / 2, HEIGHT / 2))
                 .with_resizable(true);
+            #[cfg(not(target_arch = "wasm32"))]
+            let attr = attr.with_min_inner_size(PhysicalSize::new(WIDTH / 2, HEIGHT / 2));
             #[cfg(target_arch = "wasm32")]
             let attr = {
                 use wasm_bindgen::JsCast;
@@ -190,6 +194,7 @@ impl Desktop {
                 web_window.request_redraw();
             });
         }
+        #[cfg(not(target_arch = "wasm32"))]
         self.adjust_screen();
         if self.player.frames == 0 {
             self.player.start = Instant::now();
@@ -198,6 +203,7 @@ impl Desktop {
         Ok(())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn adjust_screen(&mut self) {
         let Some(window) = &self.window else { return };
         let fullscreen = self.player.app.menus.settings.fullscreen;
@@ -238,7 +244,14 @@ impl Desktop {
                 #[cfg(target_arch = "wasm32")]
                 let tapped = input.tapped_field();
                 if self.player.app.menus.handle_display_shortcut(input) {
+                    #[cfg(not(target_arch = "wasm32"))]
                     self.player.app.save_preferences();
+                    #[cfg(target_arch = "wasm32")]
+                    if let (Some(window), Ok(event)) =
+                        (web_sys::window(), web_sys::Event::new("ob-fullscreen"))
+                    {
+                        let _ = window.dispatch_event(&event);
+                    }
                 }
                 let was_showing_scores = self.player.app.menus.showing_scores();
                 if self.player.frame(renderer)? {
@@ -258,6 +271,7 @@ impl Desktop {
                     crate::input::keyboard::focus(mode, tapped);
                 }
                 self.text_mode = mode;
+                #[cfg(not(target_arch = "wasm32"))]
                 self.adjust_screen();
                 window.request_redraw();
             }
@@ -319,6 +333,7 @@ pub fn run(options: Options) -> Result<()> {
         window: None,
         renderer: None,
         error: None,
+        #[cfg(not(target_arch = "wasm32"))]
         fullscreen: false,
         text_mode: None,
         #[cfg(target_arch = "wasm32")]

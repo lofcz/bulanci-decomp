@@ -115,6 +115,7 @@ impl Input {
     }
 
     pub fn remap(&mut self, viewport: Rect) {
+        self.remap_touch(viewport);
         if let Some((x, y)) = self.pointer {
             self.mouse = viewport.logical(x, y);
         }

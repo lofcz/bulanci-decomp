@@ -31,18 +31,25 @@ footer { display:flex; align-items:center; justify-content:space-between; margin
 footer button { background:var(--accent); color:#181711; border:0; padding:10px 30px; border-radius:6px; }
 footer button:hover { background:#ffdf8a; }
 #status:not(:empty) { display:block; margin-top:14px; color:var(--accent); overflow-wrap:anywhere; }
-#game { width:100%; align-self:center; display:flex; flex-direction:column; align-items:center; }
-#stage { position:relative; width:100%; display:grid; place-items:center; background:black; }
-#stage:fullscreen { height:100vh; }
-#typing { position:absolute; left:50%; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; font-size:16px; }
+#game { position:fixed; left:0; top:var(--view-top,0px); height:var(--view-height,100dvh); width:100%; display:flex; flex-direction:column; overflow:auto; }
+#stage { position:relative; flex:none; margin-top:auto; background:black; }
+#stage.expanded { position:fixed; inset:0; margin:0; display:flex; align-items:center; padding-top:var(--view-top,0px); padding-bottom:max(0px,calc(100dvh - var(--view-height,100dvh) - var(--view-top,0px))); }
+#stage.expanded + #controls { display:none; }
+#restore { display:none; position:fixed; left:8px; top:calc(8px + var(--view-top,0px)); font-size:20px; padding:2px 10px; }
+#stage.expanded #restore { display:block; }
+@media not all and (any-pointer:coarse) {
+    #stage:fullscreen #restore { display:none; }
+}
+#typing { position:absolute; left:50%; top:50%; width:1px; height:1px; opacity:0; pointer-events:none; font-size:16px; }
 #keyboard { display:none; position:absolute; right:8px; top:8px; }
 @media (any-pointer:coarse) {
     #typing[inputmode]:not(:focus) + #keyboard { display:block; }
+    #stage:has(#typing:focus) + #controls { display:none; }
 }
-#canvas { display:block; width:calc(800px * var(--zoom,1)) !important; height:auto !important; aspect-ratio:4/3; touch-action:none; image-rendering:pixelated; cursor:none; outline:none; }
-#stage.fit #canvas { width:min(100vw,calc((100dvh - 60px) * 4/3)) !important; }
-#stage:fullscreen #canvas { width:min(100vw,calc(100dvh * 4/3)) !important; }
-#controls { display:flex; gap:8px; padding:10px; align-items:center; justify-content:center; flex-wrap:wrap; }
+#canvas { display:block; margin-inline:auto; width:calc(800px * var(--zoom,1)) !important; height:auto !important; aspect-ratio:4/3; touch-action:none; image-rendering:pixelated; cursor:none; outline:none; }
+#stage.fit #canvas { width:clamp(1px,calc((var(--view-height,100dvh) - var(--controls-height,0px)) * 4/3),100%) !important; }
+#stage.expanded #canvas { width:min(100%,calc(var(--view-height,100dvh) * 4/3)) !important; }
+#controls { display:flex; flex:none; margin-bottom:auto; gap:8px; padding:10px; align-items:center; justify-content:center; flex-wrap:wrap; }
 #controls button { font-size:13px; padding:5px 10px; }
 #controls input { width:90px; }
 #restart { position:fixed; z-index:2; inset:0; background:#0009; display:grid; place-items:center; }
@@ -78,6 +85,7 @@ footer button:hover { background:#ffdf8a; }
     <canvas id="canvas" width="800" height="600" tabindex="0" aria-label="Bulánci"></canvas>
     <input id="typing" tabindex="-1" aria-label="Game text input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
     <button id="keyboard" aria-label="Open on-screen keyboard">Keyboard</button>
+    <button id="restore" aria-label="Exit fullscreen" title="Exit fullscreen">×</button>
   </div>
   <nav id="controls" aria-label="Game controls">
     <button data-zoom="100">1×</button><button data-zoom="200">2×</button>
@@ -216,6 +224,26 @@ async function play(event) {
 }
 el('loader').addEventListener('submit', play)
 el('canvas').oncontextmenu = event => event.preventDefault()
+const game = el('game')
+const stage = el('stage')
+const controls = el('controls')
+function fitViewport() {
+    const view = window.visualViewport
+    game.style.setProperty('--view-height', Math.floor(view?.height ?? innerHeight) + 'px')
+    game.style.setProperty('--view-top', (view?.offsetTop ?? 0) + 'px')
+}
+window.addEventListener('resize', fitViewport)
+window.visualViewport?.addEventListener('resize', fitViewport)
+window.visualViewport?.addEventListener('scroll', fitViewport)
+fitViewport()
+new ResizeObserver(() => {
+    requestAnimationFrame(() => {
+        const height = Math.ceil(controls.getBoundingClientRect().height) + 'px'
+        if (game.style.getPropertyValue('--controls-height') !== height) {
+            game.style.setProperty('--controls-height', height)
+        }
+    })
+}).observe(controls)
 const typing = el('typing')
 const marker = '\u200b'
 el('keyboard').onclick = () => typing.focus({preventScroll:true})
@@ -250,14 +278,40 @@ typing.oninput = event => { if (!event.isComposing) commitText() }
 typing.oncompositionend = () => queueMicrotask(commitText)
 el('again').onclick = el('reload').onclick = () => location.reload()
 function scale(percent) {
-    el('stage').classList.remove('fit')
+    stage.classList.remove('fit')
     el('canvas').style.setProperty('--zoom', percent / 100)
     el('zoom').value = percent
 }
 document.querySelectorAll('[data-zoom]').forEach(button => button.onclick = () => scale(button.dataset.zoom))
 el('zoom').oninput = event => scale(event.target.value)
-el('fit').onclick = () => el('stage').classList.add('fit')
-el('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el('stage').requestFullscreen()
+el('fit').onclick = () => stage.classList.add('fit')
+function showFullscreen(active) {
+    stage.classList.toggle('expanded', active)
+    fitViewport()
+    el('canvas').focus({preventScroll:true})
+}
+async function toggleFullscreen() {
+    if (document.fullscreenElement) {
+        try { await document.exitFullscreen() } catch {}
+    } else if (stage.classList.contains('expanded')) {
+        showFullscreen(false)
+    } else {
+        try { await stage.requestFullscreen() }
+        catch { showFullscreen(true) }
+    }
+}
+document.addEventListener('fullscreenchange', () => showFullscreen(document.fullscreenElement === stage))
+window.addEventListener('ob-fullscreen', toggleFullscreen)
+window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.fullscreenElement && stage.classList.contains('expanded')) {
+        event.preventDefault()
+        event.stopPropagation()
+        showFullscreen(false)
+    }
+}, true)
+el('fullscreen').onclick = el('restore').onclick = toggleFullscreen
+el('restore').onmousedown = event => event.preventDefault()
+controls.onmousedown = event => { if (event.target.closest('button')) event.preventDefault() }
 let volume = 100
 function sound(amount) {
     if (amount > 0) volume = amount
@@ -267,7 +321,7 @@ function sound(amount) {
 }
 el('volume').oninput = event => sound(Number(event.target.value))
 el('sound').onclick = () => sound(Number(el('volume').value) ? 0 : volume)
-el('controls').addEventListener('click', () => el('canvas').focus())
+controls.addEventListener('click', () => el('canvas').focus({preventScroll:true}))
 window.addEventListener('ob-replay', async () => {
     const save = el('save')
     save.hidden = false

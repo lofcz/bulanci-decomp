@@ -68,6 +68,7 @@ enum Contact {
 #[derive(Debug, Default)]
 pub(super) struct TouchPad {
     mode: TouchMode,
+    viewport: Rect,
     visible: bool,
     primary: Option<u64>,
     contacts: BTreeMap<u64, Contact>,
@@ -186,6 +187,22 @@ impl TouchPad {
 }
 
 impl Input {
+    pub(super) fn remap_touch(&mut self, viewport: Rect) {
+        if self.touch.viewport == viewport {
+            return;
+        }
+        self.touch.viewport = viewport;
+        if self.touch.primary.take().is_some() {
+            self.cancel_pointer();
+        }
+        self.touch.contacts.clear();
+        self.touch.shortcuts.retain(|(owner, _)| owner.is_none());
+        self.touch.pressed_by.fill(None);
+        for (cancelled, held) in self.touch.cancelled.iter_mut().zip(&mut self.touch.held) {
+            *cancelled |= std::mem::take(held);
+        }
+    }
+
     pub(crate) fn set_touch_mode(&mut self, mode: TouchMode) {
         if self.touch.mode == mode {
             return;
@@ -222,6 +239,7 @@ impl Input {
         viewport: Rect,
     ) {
         use TouchPhase::*;
+        self.remap_touch(viewport);
         if phase == Started {
             self.touch.visible = true;
         }
@@ -424,6 +442,43 @@ mod tests {
         input.touch(2, Started, (703., 393.), viewport);
         input.touch(2, Cancelled, (703., 393.), viewport);
         assert!(!input.touch_pressed(4) && !input.touch_button(4));
+    }
+
+    #[test]
+    fn rotation_cancels_active_fingers_but_keeps_finished_taps_and_keys() {
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: true });
+        let viewport = Rect::viewport(800, 600);
+        input.key(KeyCode::Numpad0, true);
+        input.touch(1, Started, (105., 340.), viewport);
+        input.touch(2, Started, (703., 393.), viewport);
+        let mut pending = false;
+        assert!(!input.latch_touch(4, &mut pending));
+        assert!(pending);
+        input.reset();
+        input.touch(3, Started, (592., 436.), viewport);
+        input.touch(3, Ended, (592., 436.), viewport);
+        input.touch(4, Started, (748., 48.), viewport);
+        input.remap(viewport);
+        assert!(input.touch_button(2) && input.touch_button(4));
+        let rotated = Rect::viewport(600, 800);
+        input.remap(rotated);
+        input.touch(1, Moved, (130., 449.), rotated);
+        input.touch(2, Ended, (528., 470.), rotated);
+        assert!(!input.latch_touch(4, &mut pending));
+        assert!(!pending && !input.touch.held.contains(&true));
+        assert!(input.touch_pressed(5) && input.down(KeyCode::Numpad0));
+        assert!(!input.just_pressed(KeyCode::Escape));
+    }
+
+    #[test]
+    fn menu_release_after_rotation_cannot_click_a_different_item() {
+        let mut input = Input::default();
+        input.touch(1, Started, (280., 450.), Rect::viewport(800, 600));
+        input.reset();
+        input.touch(1, Ended, (280., 450.), Rect::viewport(600, 800));
+        assert!(input.pointer_cancelled);
+        assert!(!input.left_down && !input.left_released);
     }
 
     #[test]
