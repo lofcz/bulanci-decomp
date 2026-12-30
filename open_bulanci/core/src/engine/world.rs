@@ -336,7 +336,13 @@ impl EngineSimulation {
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
         self.clear_round_runtime();
-        let old = std::mem::take(&mut self.state);
+        let mut old = std::mem::take(&mut self.state);
+        if old.game_started || old.round.finished {
+            old.players.retain(|p| !p.is_bot());
+            old.script_obstacles.clear();
+            old.timers.clear();
+            self.pending_spawn_points.clear();
+        }
         self.depth_sequence = old
             .script_obstacles
             .iter()

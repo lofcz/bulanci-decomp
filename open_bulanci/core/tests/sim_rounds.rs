@@ -140,6 +140,40 @@ fn a_new_round_restores_keyboard_polling_and_stops_at_timeout() {
 }
 
 #[test]
+fn training_rematch_recreates_bot_placements_colors_and_timers_from_the_new_seed() {
+    let mut lobby = EngineSimulation::new();
+    lobby.add_player(0, 3, 300, 150);
+    let mut rematch = lobby.clone();
+    rematch.start_round(RoundRules::training(), 7240);
+    assert!(rematch.hit(125, 0, RIGHT));
+    rematch.end_round();
+    lobby.start_round(RoundRules::training(), 6592);
+    rematch.start_round(RoundRules::training(), 6592);
+    assert_eq!(rematch.state.rng_state, lobby.state.rng_state);
+    assert_eq!(rematch, lobby);
+}
+
+#[test]
+fn death_limit_rematch_discards_eliminations_and_the_previous_scripted_arena() {
+    let mut sim = game(RoundMode::DeathLimit, 1);
+    sim.add_vampires();
+    sim.add_opponent(3, 2, 100, -1).unwrap();
+    sim.set_script_obstacle(1, 21, Some(Position::new(390, 240).rect(40, 50)), false);
+    sim.pending_spawn_points.push(Position::new(200, 200));
+    sim.add_timer(19, 2, 0);
+    assert!(sim.hit(0, 1, LEFT));
+    assert!(sim.hit(1, 0, RIGHT));
+    sim.tick(&[]);
+    assert_eq!(sim.state.round.elimination_order, [0, 1]);
+    assert_eq!(sim.state.round.winner, Some(1));
+    sim.start_round(sim.state.round.rules, 45);
+    assert!(sim.tick(&[]).is_empty());
+    let mut fresh = game(RoundMode::DeathLimit, 1);
+    fresh.tick(&[]);
+    assert_eq!(sim, fresh);
+}
+
+#[test]
 fn closing_disarms_the_bonus_keyboard_but_keeps_timed_effects_running() {
     let mut sim = game(RoundMode::TimeLimit, 20);
     sim.give_bonus(0, BonusKind::Invulnerability);
