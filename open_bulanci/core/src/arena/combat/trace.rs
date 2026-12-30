@@ -93,6 +93,7 @@ impl Combat {
         let current = self.history.back().unwrap();
         let age = usize::from(rewind.min(MAX_REWIND)).min(self.history.len() - 1);
         let past = &self.history[self.history.len() - 1 - age];
+        let rewind = age > 0 && current.feet_at(past, usize::from(owner)).is_some();
         let mut candidates = past.actors.along(from, end);
         if age > 0 {
             candidates |= current.actors.along(from, end);
@@ -103,10 +104,14 @@ impl Combat {
             if !current.solid(i) {
                 continue;
             }
-            let feet = if age == 0 || source.is_some_and(|s| s.allied(player)) {
+            let feet = if !rewind || source.is_some_and(|s| s.allied(player)) {
                 player.pos
             } else if let Some(pos) = current.feet_at(past, i) {
-                pos
+                if past.saw(frame.map(), owner, pos) {
+                    pos
+                } else {
+                    player.pos
+                }
             } else {
                 continue;
             };

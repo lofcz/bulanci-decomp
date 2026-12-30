@@ -613,3 +613,56 @@ fn repeated_royale_fire_and_movement_reach_the_same_state_with_100_seats() {
     }
     assert!(shots > 300);
 }
+
+#[test]
+fn rewind_uses_the_shooters_available_view_before_their_command() {
+    for case in ["smoke", "flash", "new life", "out of view"] {
+        let target_x = if case == "out of view" { 1430 } else { 300 };
+        let mut combat = Combat::default();
+        let mut frame = scene(&[ground(80, 48), ground(target_x, 48)]);
+        let aim = aim_at(&frame.players[1]);
+        match case {
+            "smoke" => frame.smokes.push(Smoke {
+                pos: Point::new(192, 48, 16),
+                expires: 2,
+            }),
+            "flash" => frame.players[0].flash_until = 2,
+            _ => {}
+        }
+        step(&mut combat, &mut frame, &[]);
+        if case == "new life" {
+            frame.players[0].spawn(ground(80, 48), 2);
+        }
+        let dodge = Command {
+            my: 1,
+            dash: true,
+            ..Command::default()
+        };
+        step(&mut combat, &mut frame, &[Command::default(), dodge]);
+        wait(&mut combat, &mut frame, 3);
+        let shot = Command {
+            rewind: 5,
+            ..shoot(Weapon::Sniper, aim)
+        };
+        step(&mut combat, &mut frame, &[shot]);
+        assert_eq!(frame.players[1].hp, MAX_HEALTH, "{case}");
+    }
+}
+
+#[test]
+fn a_blind_shot_still_hits_the_current_target() {
+    let mut combat = Combat::default();
+    let mut frame = scene(&[ground(80, 48), ground(300, 48)]);
+    frame.smokes.push(Smoke {
+        pos: Point::new(192, 48, 16),
+        expires: SMOKE_TICKS,
+    });
+    wait(&mut combat, &mut frame, 3);
+    let aim = aim_at(&frame.players[1]);
+    let shot = Command {
+        rewind: 3,
+        ..shoot(Weapon::Sniper, aim)
+    };
+    step(&mut combat, &mut frame, &[shot]);
+    assert_eq!(frame.players[1].hp, 0);
+}

@@ -31,6 +31,13 @@ pub fn aim_at(actor: &Actor) -> Point {
     actor.pos + Point::new(0, 0, HEIGHT / 2)
 }
 
+pub const fn view_range(weapon: Weapon) -> i32 {
+    match weapon {
+        Weapon::Sniper => SNIPER_RANGE,
+        _ => 1024,
+    }
+}
+
 fn dot(a: Point, b: Point) -> i64 {
     i64::from(a.x) * i64::from(b.x)
         + i64::from(a.y) * i64::from(b.y)
@@ -59,11 +66,15 @@ fn integrate(velocity: Point, remainder: &mut Point) -> Point {
 }
 
 pub fn obscured(frame: &Frame, from: Point, to: Point) -> bool {
+    through_smoke(&frame.smokes, frame.tick, from, to)
+}
+
+fn through_smoke(clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
     let direction = to - from;
     let length2 = dot(direction, direction);
     let radius2 = i64::from(SMOKE_RADIUS).pow(2);
-    frame.smokes.iter().any(|cloud| {
-        if cloud.expires <= frame.tick {
+    clouds.iter().any(|cloud| {
+        if cloud.expires <= tick {
             return false;
         }
         let offset = cloud.pos - from;
@@ -183,9 +194,6 @@ impl Combat {
         current.record(frame, self.history.back());
         self.history.push_back(current);
     }
-}
-
-impl Combat {
     pub fn step(&mut self, frame: &mut Frame, commands: &[Command]) {
         frame.smokes.retain(|smoke| smoke.expires > frame.tick);
         self.bodies.fill(&frame.players);
@@ -217,6 +225,7 @@ impl Combat {
             }
         }
         self.advance_ordnance(frame);
+        self.history.back_mut().unwrap().record_view(frame);
     }
 }
 

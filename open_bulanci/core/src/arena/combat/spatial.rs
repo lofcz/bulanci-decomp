@@ -1,4 +1,6 @@
-use super::{Actor, Frame, Map, Point, HEIGHT, LIGHT_RADIUS, RADIUS};
+use super::{
+    through_smoke, view_range, Actor, Frame, Map, Point, Smoke, HEIGHT, LIGHT_RADIUS, RADIUS,
+};
 use std::ops::BitOrAssign;
 
 const VOXEL: i32 = 128;
@@ -106,6 +108,7 @@ struct Pose {
     feet: Point,
     since: u32,
     alive: bool,
+    range: i32,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -113,6 +116,7 @@ pub(super) struct Positions {
     pub tick: u32,
     pub actors: Partition<u128>,
     poses: Vec<Pose>,
+    smokes: Vec<Smoke>,
 }
 
 impl Positions {
@@ -132,6 +136,7 @@ impl Positions {
                 feet: player.pos,
                 since: uninterrupted.map_or(frame.tick, |old| old.since),
                 alive: player.alive(),
+                range: 0,
             });
         }
     }
@@ -142,6 +147,28 @@ impl Positions {
 
     pub fn solid(&self, index: usize) -> bool {
         self.poses[index].alive
+    }
+
+    pub fn record_view(&mut self, frame: &Frame) {
+        self.smokes.clone_from(&frame.smokes);
+        for (pose, player) in self.poses.iter_mut().zip(&frame.players) {
+            if player.alive() && player.flash_until <= frame.tick {
+                pose.range = view_range(player.weapon);
+            }
+        }
+    }
+
+    pub fn saw(&self, map: &Map, owner: u8, target: Point) -> bool {
+        let viewer = self.poses[usize::from(owner)];
+        if viewer.range == 0
+            || viewer.feet.distance_squared(target) > i64::from(viewer.range).pow(2)
+        {
+            return false;
+        }
+        let height = Point::new(0, 0, HEIGHT / 2);
+        let eye = viewer.feet + height;
+        let center = target + height;
+        !through_smoke(&self.smokes, self.tick, eye, center) && map.clear(eye, center)
     }
 }
 
