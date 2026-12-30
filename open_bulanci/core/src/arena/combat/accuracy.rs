@@ -82,14 +82,25 @@ pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
 }
 
 fn offset(actor: &Actor, target: Point, lateral: i32, vertical: i32) -> Point {
+    if lateral == 0 && vertical == 0 {
+        return target;
+    }
     let dir = target - aim_at(actor);
-    let distance = dot(dir, dir).isqrt() as i32;
-    let tilt = |n: i32| (n + n.signum() * (SLOPE_UNIT / 2)) / SLOPE_UNIT;
+    let [x, y, z] = [dir.x, dir.y, dir.z].map(i64::from);
+    let distance = dot(dir, dir).isqrt();
+    let radius = (x * x + y * y).isqrt();
+    let (u, v) = if radius == 0 { (1, 0) } else { (x, y) };
+    let side = i64::from(lateral) * distance;
+    let rise = i64::from(vertical);
+    let tilt = |n: i64, scale: i64| {
+        let unit = i64::from(SLOPE_UNIT) * scale.max(1);
+        ((n + n.signum() * (unit / 2)) / unit) as i32
+    };
     target
         + Point::new(
-            tilt(-dir.y * lateral),
-            tilt(dir.x * lateral),
-            tilt(distance * vertical),
+            tilt(-v * side - u * z * rise, radius),
+            tilt(u * side - v * z * rise, radius),
+            tilt(radius * rise, 1),
         )
 }
 
@@ -125,6 +136,18 @@ fn sample(frame: &Frame, actor: &Actor, spread: i32) -> (i32, i32) {
 
 pub(super) fn destination(frame: &Frame, actor: &Actor) -> Point {
     let cone = accuracy(frame, actor);
+    if cone == Accuracy::default() {
+        return actor.aim;
+    }
     let (x, y) = sample(frame, actor, cone.spread);
-    offset(actor, actor.aim, cone.recoil + x, y)
+    let eye = aim_at(actor);
+    let mut ray = actor.aim - eye;
+    if ray == Point::default() {
+        ray.x = 1;
+    }
+    let min_length = i64::from(SLOPE_UNIT / 2);
+    while dot(ray, ray) < min_length.pow(2) {
+        ray = ray + ray;
+    }
+    offset(actor, eye + ray, cone.recoil + x, y)
 }

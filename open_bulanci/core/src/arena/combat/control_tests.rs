@@ -1,5 +1,40 @@
 use super::*;
 
+#[test]
+fn short_and_vertical_aim_vectors_retain_the_whole_cone_of_fire() {
+    let mut frame = scene(&[ground(80, 48)]);
+    let mut actor = frame.players[0].clone();
+    actor.weapon = Weapon::MachineGun;
+    let eye = aim_at(&actor);
+    for _ in 0..5 {
+        frame.tick += fire_interval(actor.weapon);
+        accuracy::fired(frame.tick, &mut actor);
+    }
+    let cone = accuracy(&frame, &actor);
+    assert!(cone.recoil.abs() > cone.spread);
+    let extent = i64::from(SLOPE_UNIT);
+    let mut sideways = Vec::new();
+    for axis in [
+        Point::new(1, 0, 0),
+        Point::new(0, 1, 0),
+        Point::new(0, 0, 1),
+        Point::new(0, 0, -1),
+    ] {
+        let span = scale(axis, extent, 1);
+        actor.aim = eye + axis;
+        let short = accuracy::destination(&frame, &actor);
+        actor.aim = eye + span;
+        let full = accuracy::destination(&frame, &actor);
+        let error = normalized(short - eye, SLOPE_UNIT) - normalized(full - eye, SLOPE_UNIT);
+        assert!(dot(error, error) <= 4);
+        let displacement = full - actor.aim;
+        assert_eq!(dot(axis, displacement), 0);
+        sideways.push(dot(displacement, displacement));
+    }
+    assert!(sideways[0] > 0);
+    assert!(sideways.iter().all(|n| *n == sideways[0]));
+}
+
 fn predict_step(combat: &mut Combat, frame: &mut Frame, command: Command) {
     frame.tick += 1;
     frame.events.clear();
