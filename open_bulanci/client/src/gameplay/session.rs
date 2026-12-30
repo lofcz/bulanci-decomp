@@ -373,6 +373,31 @@ impl Session {
         }
         Ok(())
     }
+    fn local_command(
+        host: &mut Authority,
+        recording: &mut Option<Replay>,
+        command: Command,
+    ) -> Result<()> {
+        host.schedule(host.tick() + 1, command)?;
+        let frame = host.advance()?;
+        if let Some(replay) = recording {
+            replay.record(frame)?;
+        }
+        Ok(())
+    }
+
+    pub fn end_round(&mut self, network: Option<&mut NetworkClient>) -> Result<()> {
+        if self.complete() {
+            return Ok(());
+        }
+        match &mut self.timeline {
+            Timeline::Local(host) => Self::local_command(host, &mut self.recording, Command::End)?,
+            Timeline::Connected(_) => network.context("connection lost")?.end_round()?,
+            Timeline::Playback(_) => {}
+        }
+        Ok(())
+    }
+
     pub fn pause(&mut self, network: Option<&mut NetworkClient>, paused: bool) -> Result<()> {
         if self.complete() {
             return Ok(());
@@ -389,11 +414,7 @@ impl Session {
                     } else {
                         0
                     };
-                    h.schedule(h.tick() + 1, Command::PauseSlots(owners))?;
-                    let frame = h.advance()?;
-                    if let Some(replay) = &mut self.recording {
-                        replay.record(frame)?;
-                    }
+                    Self::local_command(h, &mut self.recording, Command::PauseSlots(owners))?;
                 }
             }
             Timeline::Connected(_) => network.context("connection lost")?.set_paused(paused)?,

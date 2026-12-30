@@ -990,8 +990,13 @@ impl Menus {
             Target::Restart => return Some(MenuAction::Restart),
             Target::Replay => return Some(MenuAction::Replay),
             Target::Leave => {
+                let action = if self.page() == Some(Page::Pause) {
+                    MenuAction::EndRound
+                } else {
+                    MenuAction::LeaveMatch
+                };
                 self.close();
-                return Some(MenuAction::LeaveMatch);
+                return Some(action);
             }
         }
         None

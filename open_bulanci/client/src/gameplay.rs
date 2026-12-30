@@ -267,6 +267,14 @@ impl ClientApp {
                     client.start_room(source)?;
                 }
             }
+            MenuAction::EndRound => {
+                let session = self.game.session.as_mut().context("missing game state")?;
+                if session.playback_active() {
+                    self.leave_match()?;
+                } else {
+                    session.end_round(self.game.client.as_mut())?;
+                }
+            }
             MenuAction::LeaveMatch => {
                 let local_players = self
                     .game
@@ -844,6 +852,7 @@ impl ClientApp {
                 .sync_network_pause(session.world().round.paused_slots, session.locals());
         }
         if session.complete() && !self.game.score_shown {
+            self.menus.close();
             self.game.score_shown = true;
             self.finish_recording()?;
             let session = self.game.session.as_ref().unwrap();

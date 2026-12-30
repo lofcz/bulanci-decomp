@@ -479,6 +479,7 @@ pub enum MenuAction {
     Resume,
     Restart,
     Replay,
+    EndRound,
     LeaveMatch,
     ApplySettings,
     Quit,

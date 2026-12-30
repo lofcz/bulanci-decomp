@@ -128,6 +128,43 @@ impl Client {
         Ok(pixels)
     }
 
+    fn finish_from_pause(&mut self, players: usize) -> Result<()> {
+        self.key(KeyCode::Escape)?;
+        assert_eq!(self.app.menus.page(), Some(Page::Pause));
+        let tick = self.app.game.session.as_ref().unwrap().confirmed().0;
+        self.click(495, 317)?;
+        self.frame(20)?;
+        assert_eq!(self.app.phase, AppPhase::Playing);
+        assert!(self.app.game.session.as_ref().unwrap().complete());
+        self.advance_until(|app| app.menus.page() == Some(Page::Scores))?;
+        let game = self.app.game.session.as_ref().unwrap();
+        let data = self
+            .app
+            .preferences
+            .get_bytes(crate::gameplay::LAST_REPLAY)
+            .unwrap();
+        let replay = bulanci_core::replay::Replay::decode(&data)?;
+        let result = replay.verify()?;
+        assert_eq!(result.tick, tick + 1);
+        assert_eq!((result.tick, result.hash), game.confirmed());
+        assert_eq!(result.phase, bulanci_core::lockstep::Phase::Ended);
+        assert!(!game.world().round.paused);
+        assert!(game.world().round.remaining_seconds > 0);
+        assert_eq!(self.app.menus.scores.len(), players);
+        let score = self.capture(&format!("early-score-{players}"))?;
+        if players == 1 {
+            let mut crc = flate2::Crc::new();
+            crc.update(score.view(330, 190, 350, 130).to_image().as_raw());
+            assert_eq!(crc.sum(), 0x8a70f7c6);
+        }
+        self.key(KeyCode::Escape)?;
+        assert_eq!(self.app.phase, AppPhase::Menu);
+        assert_eq!(self.app.menus.lobby().unwrap().local, players);
+        self.key(KeyCode::Escape)?;
+        assert!(!self.app.menus.active());
+        Ok(())
+    }
+
     fn leave(&mut self) -> Result<()> {
         self.key(KeyCode::Escape)?;
         assert_eq!(self.app.menus.page(), Some(Page::Pause));
@@ -532,6 +569,55 @@ fn numeric_limit_renders_insertion_and_overwrite_carets() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn ending_a_shared_keyboard_round_from_pause_still_records_the_score() -> Result<()> {
+    for players in [2, 3] {
+        let mut client = Client::new(true)?;
+        assert!(client
+            .app
+            .menus
+            .open(&format!("setup/create/{players}/{players}/lan")));
+        client.frame(20)?;
+        client.key(KeyCode::Enter)?;
+        client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
+        client.frame(155)?;
+        client.finish_from_pause(players)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn training_countdown_matches_each_signal_in_retail_180() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.app.menus.open("setup/create/1/1/lan");
+    client.frame(20)?;
+    client.key(KeyCode::Home)?;
+    client.key(KeyCode::Enter)?;
+    let signals = [0x7961bed5, 0xb51279e2, 0x49509d12, 0x5b73c0b1, 0x259f2e58];
+    for (lights, expected) in signals.into_iter().enumerate() {
+        let shown = client.app.game.session.as_ref().unwrap().countdown();
+        assert_eq!(shown, Some(lights as u8));
+        let image = client.capture(&format!("training-signal-{lights}"))?;
+        let mut crc = flate2::Crc::new();
+        crc.update(image.as_raw());
+        assert_eq!(crc.sum(), expected);
+        for _ in 0..4 {
+            client.frame(250)?;
+        }
+    }
+    assert!(client
+        .app
+        .game
+        .session
+        .as_ref()
+        .unwrap()
+        .countdown()
+        .is_none());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     use KeyCode::*;
     let mut client = Client::new(true)?;
@@ -618,7 +704,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
     client.frame(150)?;
     assert!(client.capture("training-active")? != loading);
-    client.leave()?;
+    client.finish_from_pause(1)?;
 
     client.click(290, 213)?;
     client.click(290, 331)?;

@@ -1101,7 +1101,7 @@ fn dragging_across_pause_buttons_between_frames_does_not_leave_the_match() {
     input.button(false);
     assert!(matches!(
         menu.update_at(&input, 500),
-        Some(MenuAction::LeaveMatch)
+        Some(MenuAction::EndRound)
     ));
 }
 
@@ -1126,7 +1126,7 @@ fn focus_loss_cancels_the_pressed_button_before_a_new_click() {
     assert_eq!(menu.press, None);
     assert!(matches!(
         click(&mut menu, 490, 317),
-        Some(MenuAction::LeaveMatch)
+        Some(MenuAction::EndRound)
     ));
 }
 
