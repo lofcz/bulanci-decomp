@@ -351,6 +351,19 @@ pub(super) fn draw(
             icon(canvas, assets, ELIMINATED, left + 35, y + 60);
         }
         spells(canvas, assets, player, x, top);
+        if world.round.paused_slots & (1 << player.id) != 0 {
+            let width = portrait.width() as i32;
+            let height = portrait.height() as i32;
+            canvas.draw_rectangle(x, top, width, height, Color::new(0, 0, 0, 159));
+            label(
+                canvas,
+                font,
+                &font.atlas,
+                "Pauza",
+                Rect::new(x as f32, top as f32, width as f32, height as f32),
+                Color::new(238, 238, 238, 255),
+            );
+        }
         let right = x + portrait.width() as i32 + 3;
         let bottom = top + portrait.height() as i32;
         ammo(canvas, assets, player, x, bottom + 3);
