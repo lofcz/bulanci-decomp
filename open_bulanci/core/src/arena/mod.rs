@@ -20,6 +20,7 @@ pub use game::{
 };
 pub use rules::VoteCommand;
 
+pub const WIRE_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/wire.id"));
 pub const HZ: u32 = 60;
 pub const MAX_PLAYERS: usize = 100;
 pub const SOLO: u8 = u8::MAX;

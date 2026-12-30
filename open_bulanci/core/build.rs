@@ -95,7 +95,7 @@ fn simulation_id() -> [u8; 32] {
     hash.finalize().into()
 }
 
-fn arena_id() -> [u8; 32] {
+fn arena_ids() -> ([u8; 32], [u8; 32]) {
     fn gather(dir: &Path, files: &mut Vec<PathBuf>) {
         if !dir.is_dir() {
             return;
@@ -119,9 +119,17 @@ fn arena_id() -> [u8; 32] {
         gather(Path::new(dir), &mut files);
     }
     files.sort_by_key(|path| path.to_str().unwrap().replace('\\', "/"));
-    let mut hash = Blake2s256::new();
+    let mut simulation = Blake2s256::new();
+    let mut wire = Blake2s256::new();
     for path in files {
         let name = path.to_str().unwrap().replace('\\', "/");
+        let module = name
+            .strip_prefix("src/arena/")
+            .and_then(|s| s.split(['/', '.']).next());
+        if name.ends_with("/tests.rs") || matches!(module, Some("bots" | "live")) {
+            continue;
+        }
+        let networking = matches!(module, Some("wire" | "host" | "net" | "lan"));
         let body = if name.ends_with(".rs") {
             fs::read_to_string(&path)
                 .unwrap()
@@ -131,18 +139,25 @@ fn arena_id() -> [u8; 32] {
             fs::read(&path).unwrap()
         };
         for part in [name.as_bytes(), &body] {
-            hash.update((part.len() as u64).to_le_bytes());
-            hash.update(part);
+            let len = (part.len() as u64).to_le_bytes();
+            if !networking {
+                simulation.update(len);
+                simulation.update(part);
+            }
+            wire.update(len);
+            wire.update(part);
         }
     }
-    hash.finalize().into()
+    (simulation.finalize().into(), wire.finalize().into())
 }
 
 fn main() {
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed=../tools/map_builder/visibility.rs");
     visibility::compile(Path::new("../assets/arenas"), &output);
-    fs::write(output.join("arena.id"), arena_id()).unwrap();
+    let (simulation, wire) = arena_ids();
+    fs::write(output.join("arena.id"), simulation).unwrap();
+    fs::write(output.join("wire.id"), wire).unwrap();
     fs::write(output.join("simulation.id"), simulation_id()).unwrap();
     let pack_path = Path::new("../assets.pack");
     println!("cargo:rerun-if-changed={}", pack_path.display());

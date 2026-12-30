@@ -1,17 +1,17 @@
-use super::{wire::broker::MAX_SPECTATORS, Phase, Settings, NAME_LIMIT, SIMULATION_ID};
+use super::{wire::broker::MAX_SPECTATORS, Phase, Settings, NAME_LIMIT, WIRE_ID};
 use crate::transport::{valid_text, Token};
 use serde::{Deserialize, Serialize};
 
 const DISCOVER: &[u8; 4] = b"OBL?";
 const ANNOUNCE: &[u8; 4] = b"OBL!";
-const VERSION_END: usize = DISCOVER.len() + SIMULATION_ID.len();
+const VERSION_END: usize = DISCOVER.len() + WIRE_ID.len();
 const HEADER: usize = VERSION_END + std::mem::size_of::<Token>();
 const QUERY_SIZE: usize = 128;
 
 pub fn query(nonce: Token) -> [u8; QUERY_SIZE] {
     let mut packet = [0; QUERY_SIZE];
     packet[..DISCOVER.len()].copy_from_slice(DISCOVER);
-    packet[DISCOVER.len()..VERSION_END].copy_from_slice(&SIMULATION_ID);
+    packet[DISCOVER.len()..VERSION_END].copy_from_slice(&WIRE_ID);
     packet[VERSION_END..HEADER].copy_from_slice(&nonce);
     packet
 }
@@ -19,7 +19,7 @@ pub fn query(nonce: Token) -> [u8; QUERY_SIZE] {
 fn header(packet: &[u8], kind: &[u8; 4]) -> Option<Token> {
     if !(HEADER..=QUERY_SIZE).contains(&packet.len())
         || !packet.starts_with(kind)
-        || packet[kind.len()..VERSION_END] != SIMULATION_ID
+        || packet[kind.len()..VERSION_END] != WIRE_ID
     {
         return None;
     }
