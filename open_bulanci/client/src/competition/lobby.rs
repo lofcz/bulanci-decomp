@@ -157,10 +157,18 @@ impl Lobby {
         self.selected = Mode::ALL.iter().position(|&m| m == mode).unwrap();
     }
 
+    fn managed_host(&self) -> bool {
+        self.route == Route::Host && cfg!(target_arch = "wasm32")
+    }
+
+    fn via_broker(&self) -> bool {
+        self.managed_host() || !self.room.is_empty()
+    }
+
     fn address(&self) -> &str {
         match self.route {
             Route::Local | Route::Lan => "",
-            _ if !self.room.is_empty() => &self.broker,
+            _ if self.via_broker() => &self.broker,
             Route::Host => &self.bind,
             Route::Join => &self.server,
         }
@@ -197,6 +205,11 @@ impl Lobby {
             return Some(action);
         }
         let room = (self.route.manual() && !self.room.is_empty()).then(|| self.room.clone());
+        if self.managed_host() && room.is_none() {
+            self.begin(Field::Room);
+            self.error = Some("Enter a room code or select New code.".into());
+            return None;
+        }
         if room.as_ref().is_some_and(|s| !valid_room(s)) {
             self.begin(Field::Room);
             self.error = Some("Room codes use 1 to 32 letters, digits, - or _.".into());

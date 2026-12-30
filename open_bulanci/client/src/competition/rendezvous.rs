@@ -92,6 +92,33 @@ impl Socket {
                 )
             })
             .transpose()?;
+        Self::start(transport, target, rendezvous)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn hosted(
+        address: &str,
+        room: &str,
+        settings: bulanci_core::arena::Settings,
+        watch: bool,
+    ) -> Result<Self> {
+        let (transport, target) = open(address, BROKER_PORT)?;
+        let rendezvous = Rendezvous::hosted(
+            target,
+            room,
+            random_token()?,
+            settings,
+            watch,
+            Instant::now(),
+        )?;
+        Self::start(transport, target, Some(rendezvous))
+    }
+
+    fn start(
+        transport: Transport,
+        target: SocketAddr,
+        rendezvous: Option<Rendezvous>,
+    ) -> Result<Self> {
         let mut socket = Self {
             transport,
             target,
@@ -100,6 +127,24 @@ impl Socket {
         };
         socket.poll()?;
         Ok(socket)
+    }
+
+    pub fn reopen(&mut self, address: &str, room: Option<&str>) -> Result<()> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(path) = self.rendezvous.as_mut().filter(|p| p.managed_owner()) {
+            self.transport = self.transport.reopen(DATAGRAM_LIMIT)?;
+            self.pending = None;
+            path.rebind(Instant::now());
+            return self.poll();
+        }
+        *self = Self::new(address, room)?;
+        Ok(())
+    }
+
+    pub fn managed_owner(&self) -> bool {
+        self.rendezvous
+            .as_ref()
+            .is_some_and(Rendezvous::managed_owner)
     }
 
     pub fn route(&self) -> Route {

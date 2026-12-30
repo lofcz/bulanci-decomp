@@ -14,6 +14,7 @@ impl Lobby {
         let Some(Editing { field, draft, .. }) = self.editing.take() else {
             return;
         };
+        let broker = self.via_broker();
         let settings = &mut self.presets[self.selected];
         match field {
             Field::Name => self.name = draft.trim().to_owned(),
@@ -27,7 +28,7 @@ impl Lobby {
                     self.error = Some("Enter a UDP port from 1 to 65535.".to_owned());
                 }
             }
-            Field::Address if !self.room.is_empty() => self.broker = draft.trim().to_owned(),
+            Field::Address if broker => self.broker = draft.trim().to_owned(),
             Field::Address => match self.route {
                 Route::Host => self.bind = draft.trim().to_owned(),
                 Route::Join => self.server = draft.trim().to_owned(),
@@ -43,6 +44,19 @@ impl Lobby {
                     settings.limit = n.clamp(1, MAX_LIMIT);
                 }
             }
+        }
+    }
+
+    fn generate_room(&mut self) {
+        let alphabet = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+        match super::super::rendezvous::random_token() {
+            Ok(token) => {
+                self.room = token[..6]
+                    .iter()
+                    .map(|b| alphabet[usize::from(*b) % alphabet.len()] as char)
+                    .collect();
+            }
+            Err(e) => self.error = Some(e.to_string()),
         }
     }
 
@@ -77,6 +91,9 @@ impl Lobby {
                     self.lan.reset(self.lan.port);
                 }
                 self.route = route;
+                if self.managed_host() && self.room.is_empty() {
+                    self.generate_room();
+                }
             }
             Target::Game(row) => self.lan.select(self.lan.first() + row),
             Target::Page(dir) => {
@@ -89,22 +106,10 @@ impl Lobby {
             }
             Target::Edit(field) => self.begin(field),
             Target::RoomAction => {
-                if !self.room.is_empty() {
-                    self.room.clear();
+                if self.room.is_empty() || self.managed_host() {
+                    self.generate_room();
                 } else {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    {
-                        let alphabet = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-                        match bulanci_core::transport::random_token() {
-                            Ok(token) => {
-                                self.room = token[..6]
-                                    .iter()
-                                    .map(|b| alphabet[usize::from(*b) % alphabet.len()] as char)
-                                    .collect()
-                            }
-                            Err(e) => self.error = Some(e.to_string()),
-                        }
-                    }
+                    self.room.clear();
                 }
                 self.focus = Target::Edit(Field::Room);
             }

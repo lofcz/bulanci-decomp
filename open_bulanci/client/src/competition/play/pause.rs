@@ -81,7 +81,12 @@ impl Menu {
             return;
         };
         let local = matches!(play.source, Source::Local(_));
-        let host = !local && !matches!(play.source, Source::Remote(_));
+        let host = match &play.source {
+            Source::Remote(link) => link.managed_owner(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Source::Host(_) => true,
+            _ => false,
+        };
         let watching = play.feed.local.is_none();
         let top = self.top();
         let mut d = Deck { canvas, font };

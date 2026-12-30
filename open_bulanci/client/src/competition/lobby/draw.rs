@@ -138,7 +138,7 @@ impl Lobby {
             d.center(
                 a.cx(),
                 a.cy(),
-                if self.room.is_empty() {
+                if self.room.is_empty() || self.managed_host() {
                     if self.route == Route::Host {
                         "New code"
                     } else {
@@ -151,6 +151,7 @@ impl Lobby {
             );
             d.panel(24, 132, 372, 31, PAPER);
             let room_hint = match (self.route, self.room.is_empty()) {
+                (Route::Host, true) if self.managed_host() => "Enter a code or select New code.",
                 (_, true) => "Leave the code blank for a direct connection.",
                 (Route::Host, false) => "Share the room code and broker address.",
                 _ => "Use the host's room code and broker address.",
@@ -159,7 +160,7 @@ impl Lobby {
             self.field(
                 &mut d,
                 Field::Address,
-                if !self.room.is_empty() {
+                if self.via_broker() {
                     "Broker"
                 } else if self.route == Route::Host {
                     "Bind to"
@@ -349,7 +350,12 @@ impl Lobby {
             d.fill(a.x + 2, a.y + a.h - 2, a.w - 4, 2, GOLD);
         } else {
             let display = if field == Field::Room && self.room.is_empty() {
-                "Optional code".into()
+                if self.managed_host() {
+                    "Room code"
+                } else {
+                    "Optional code"
+                }
+                .into()
             } else {
                 d.fit(&self.value(field), width)
             };

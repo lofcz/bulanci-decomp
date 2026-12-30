@@ -85,7 +85,6 @@ impl Target {
 impl Lobby {
     pub(super) fn enabled(&self, t: Target) -> bool {
         match t {
-            Target::Tab(Route::Host) => !cfg!(target_arch = "wasm32"),
             Target::Tab(Route::Lan) => !cfg!(target_arch = "wasm32"),
             Target::Game(row) => {
                 self.route == Route::Lan && self.lan.first() + row < self.lan.games.len()

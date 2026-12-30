@@ -31,7 +31,33 @@ pub(super) struct Connection {
 
 impl Connection {
     pub fn new(address: &str, name: &str, observer: bool, room: Option<&str>) -> Result<Self> {
-        let mut socket = Socket::new(address, room)?;
+        Self::start(address, name, observer, room, Socket::new(address, room)?)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn hosted(
+        address: &str,
+        room: &str,
+        name: &str,
+        observer: bool,
+        settings: bulanci_core::arena::Settings,
+    ) -> Result<Self> {
+        Self::start(
+            address,
+            name,
+            observer,
+            Some(room),
+            Socket::hosted(address, room, settings, observer)?,
+        )
+    }
+
+    fn start(
+        address: &str,
+        name: &str,
+        observer: bool,
+        room: Option<&str>,
+        mut socket: Socket,
+    ) -> Result<Self> {
         let link = Link::new(random_token()?, name, observer);
         socket.send(&link.join()?)?;
         Ok(Self {
@@ -51,6 +77,10 @@ impl Connection {
         })
     }
 
+    pub(super) fn managed_owner(&self) -> bool {
+        self.socket.managed_owner()
+    }
+
     pub(super) fn reconnecting(&self) -> bool {
         self.last_resume.is_some()
     }
@@ -63,16 +93,16 @@ impl Connection {
         self.next_input = now;
         let request = self.link.reconnect(random_token()?)?;
         if reopen {
-            if let Ok(socket) = Socket::new(&self.address, self.room.as_deref()) {
-                self.socket = socket;
-            }
+            let _ = self.socket.reopen(&self.address, self.room.as_deref());
         }
         let _ = self.socket.send(&request);
         Ok(())
     }
 
     fn interrupted(&mut self, now: Duration, error: anyhow::Error) -> Result<()> {
-        if self.link.settings.is_none() {
+        if self.link.settings.is_none()
+            || error.is::<bulanci_core::arena::wire::broker::RoomClosed>()
+        {
             return Err(error);
         }
         if self

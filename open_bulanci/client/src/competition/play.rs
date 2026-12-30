@@ -60,7 +60,14 @@ impl Source {
         let seat = (!watch).then_some(name);
         if let Some(_address) = host {
             #[cfg(target_arch = "wasm32")]
-            anyhow::bail!("Use a native app to host an arena");
+            {
+                let Some((server, room)) = broker else {
+                    anyhow::bail!("Choose a room code and broker to host an arena");
+                };
+                return Ok(Self::Remote(Box::new(Connection::hosted(
+                    server, room, name, watch, settings,
+                )?)));
+            }
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let mut host = Host::bind(_address.parse()?, settings, seat, true)?;
