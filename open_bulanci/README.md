@@ -78,7 +78,7 @@ Drag the replay bar with a mouse or finger to jump anywhere in the match. The wh
 | Comma and period | Step back or forward one tick while paused |
 | Up and down | Change playback speed from 1× to 8× |
 
-Verification runs without opening a window or an audio device.
+Verification runs without opening a window or an audio device. For batch recordings, `--headless --ticks 600` and headless network matches also work without a graphics adapter. Add `--capture end.png` to render the final frame with wgpu.
 
 ## Package the game
 

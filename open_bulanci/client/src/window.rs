@@ -69,7 +69,7 @@ impl Player {
         }
     }
 
-    fn frame(&mut self, renderer: &mut Renderer) -> Result<bool> {
+    fn frame(&mut self, renderer: Option<&mut Renderer>) -> Result<bool> {
         let now = self.elapsed();
         self.app.update(&self.input, now)?;
         self.input.reset();
@@ -104,7 +104,9 @@ impl Player {
                     !session.needs_history() && (session.confirmed().0 >= n || session.complete())
                 }) || (self.options.headless && self.options.network() && session.complete())
             });
-        if !self.options.headless || self.options.ticks.is_none() || done || self.frames == 1 {
+        let draw =
+            !self.options.headless || self.options.ticks.is_none() || done || self.frames == 1;
+        if let Some(renderer) = renderer.filter(|_| draw) {
             self.app.draw(&mut self.canvas);
             self.input.draw_touch(&mut self.canvas);
             renderer.draw(&self.canvas)?;
@@ -133,11 +135,17 @@ impl Player {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn headless(options: Options) -> Result<()> {
-    let mut renderer =
-        futures_lite::future::block_on(Renderer::with_color_depth(None, options.color_depth))?;
+    let mut renderer = if options.render_frames() {
+        Some(futures_lite::future::block_on(Renderer::with_color_depth(
+            None,
+            options.color_depth,
+        ))?)
+    } else {
+        None
+    };
     let mut player = Player::new(options)?;
     let result = loop {
-        match player.frame(&mut renderer) {
+        match player.frame(renderer.as_mut()) {
             Ok(false) => {}
             Ok(true) => break Ok(()),
             Err(e) => break Err(e),
@@ -146,7 +154,7 @@ pub fn headless(options: Options) -> Result<()> {
             std::thread::sleep(Duration::from_millis(2));
         }
     };
-    player.stop(Some(&renderer))?;
+    player.stop(renderer.as_ref())?;
     result
 }
 
@@ -275,7 +283,7 @@ impl Desktop {
                     }
                 }
                 let cursor_visible = self.player.system_cursor();
-                if self.player.frame(renderer)? {
+                if self.player.frame(Some(renderer))? {
                     return Ok(true);
                 }
                 if self.player.system_cursor() != cursor_visible {

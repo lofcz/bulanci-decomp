@@ -34,7 +34,7 @@ pub const HELP: &str = "Open Bulánci
   --capture FILE.png          save the last rendered frame
   --frames N                  quit after N rendered frames
   --ticks N                   quit at a confirmed match tick
-  --headless                  render offscreen with sound disabled";
+  --headless                  run muted without a window, --ticks alone needs no GPU";
 
 #[derive(Default, Debug)]
 pub struct Options {
@@ -187,6 +187,12 @@ impl Options {
         opts.muted |= opts.headless || std::env::var("BULANCI_MUTE").is_ok_and(|v| v == "1");
         Ok(opts)
     }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn render_frames(&self) -> bool {
+        !self.headless || self.capture.is_some() || self.frames.is_some()
+    }
+
     pub fn network(&self) -> bool {
         self.host.is_some() || self.join.is_some()
     }
@@ -310,6 +316,29 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn headless_recordings_only_need_an_adapter_for_requested_frames() -> Result<()> {
+        for args in [
+            "--headless --ticks 5 --record sample.obr",
+            "--headless --join localhost",
+        ] {
+            let options = parse(args)?;
+            assert!(!options.render_frames());
+            assert!(options.muted);
+        }
+        for args in [
+            "--ticks 5",
+            "--headless --ticks 5 --capture sample.png",
+            "--headless --frames 5",
+            "--headless",
+        ] {
+            assert!(parse(args)?.render_frames());
+        }
+        Ok(())
+    }
+
     fn parse(cmd: &str) -> Result<Options> {
         Options::parse(cmd.split_ascii_whitespace().map(str::to_owned))
     }
