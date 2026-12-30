@@ -6,6 +6,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 
 const MIN_SPEED: i32 = 9 * SUBPIXEL / 4;
+const LANDING_SPEED: i32 = 3 * SUBPIXEL;
 const RUN_SPEED: i32 = 220 * SUBPIXEL / HZ as i32;
 const RUN_INTERVAL: u32 = HZ * 3 / 10;
 const WALK_INTERVAL: u32 = HZ * 4 / 10;
@@ -81,6 +82,7 @@ impl Stride {
         tick: u32,
         start: Point,
         fraction: Point,
+        vertical_speed: i32,
         actor: &Actor,
     ) -> Option<Step> {
         if self.spawned != actor.spawned {
@@ -90,6 +92,16 @@ impl Stride {
             };
         }
         let travel = actor.pos - start;
+        if vertical_speed <= -LANDING_SPEED && actor.velocity.z == 0 {
+            self.remaining = STRIDE;
+            self.next = tick + RUN_INTERVAL;
+            self.right = !self.right;
+            return Some(Step {
+                surface: map.ground_material(actor.pos)?.into(),
+                right: self.right,
+                light: false,
+            });
+        }
         let remainder = actor.remainder - fraction;
         let speed2 = i64::from(actor.velocity.x).pow(2) + i64::from(actor.velocity.y).pow(2);
         if tick < actor.dash_until

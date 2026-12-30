@@ -4,6 +4,8 @@ use super::{
 use spatial::{indices, Partition, Positions};
 use std::collections::VecDeque;
 
+#[cfg(test)]
+mod jump_tests;
 mod motion;
 mod ordnance;
 mod spatial;
@@ -248,15 +250,21 @@ impl Combat {
             let mut player = std::mem::take(&mut frame.players[i]);
             let start = player.pos;
             let fraction = player.remainder;
+            let vertical_speed = player.velocity.z;
             let nearby = self
                 .bodies
                 .nearby(player.pos, 2 * motion::DASH_SPEED + HEIGHT);
             if prepare(frame, &mut player, command(i), nearby) {
                 frame.events.push(Event::Dash { player: player.id });
             }
-            if let Some(step) =
-                self.strides[i].advance(frame.map(), frame.tick, start, fraction, &player)
-            {
+            if let Some(step) = self.strides[i].advance(
+                frame.map(),
+                frame.tick,
+                start,
+                fraction,
+                vertical_speed,
+                &player,
+            ) {
                 frame.events.push(Event::Step {
                     player: player.id,
                     step,

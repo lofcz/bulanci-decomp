@@ -11,6 +11,7 @@ const STOP_ACCELERATION: i32 = SUBPIXEL;
 const GROUND_ACCELERATION: i32 = 2 * SUBPIXEL;
 const AIR_ACCELERATION: i32 = SUBPIXEL / 4;
 const GRAVITY: i32 = SUBPIXEL / 2;
+const JUMP_SPEED: i32 = 5 * SUBPIXEL;
 const TERMINAL_SPEED: i32 = 14 * SUBPIXEL;
 const CONTACT: i32 = 2 * RADIUS;
 const STEP: i32 = RADIUS / 2;
@@ -76,7 +77,23 @@ fn support(frame: &Frame, nearby: u128, pos: Point) -> i32 {
     floor
 }
 
-fn slide(frame: &Frame, nearby: u128, from: Point, movement: Point) -> Point {
+fn ceiling(frame: &Frame, nearby: u128, pos: Point) -> i32 {
+    let mut ceiling = frame.map().ceiling(pos);
+    for i in indices(nearby) {
+        let player = &frame.players[i];
+        if player.pos.z >= pos.z + HEIGHT
+            && player.pos.z < ceiling
+            && player.alive()
+            && player.visible
+            && horizontal_distance(pos, player.pos) < CONTACT.pow(2)
+        {
+            ceiling = player.pos.z;
+        }
+    }
+    ceiling
+}
+
+fn slide(frame: &Frame, nearby: u128, from: Point, movement: Point, grounded: bool) -> Point {
     let map = frame.map();
     let mut pos = from;
     let distance = movement.x.abs().max(movement.y.abs());
@@ -86,13 +103,13 @@ fn slide(frame: &Frame, nearby: u128, from: Point, movement: Point) -> Point {
         let total = scale(movement, step.into(), steps.into());
         let delta = total - previous;
         previous = total;
-        let next = map.walk(pos, delta.x, delta.y);
+        let next = map.slide(pos, delta.x, delta.y, grounded);
         if blocked(&frame.players, nearby, pos, next) {
             for (dx, dy) in [(delta.x, 0), (0, delta.y)] {
                 if dx == 0 && dy == 0 {
                     continue;
                 }
-                let alternative = map.walk(pos, dx, dy);
+                let alternative = map.slide(pos, dx, dy, grounded);
                 if !blocked(&frame.players, nearby, pos, alternative) {
                     pos = alternative;
                 }
@@ -147,14 +164,17 @@ pub(super) fn advance(
     };
     actor.velocity.x = horizontal.x;
     actor.velocity.y = horizontal.y;
+    let jump = grounded && !busy && cmd.jump && frame.tick >= actor.dash_until;
     if grounded {
-        actor.velocity.z = 0;
+        actor.velocity.z = if jump { JUMP_SPEED } else { 0 };
         actor.remainder.z = 0;
-    } else {
+    }
+    let airborne = !grounded || jump;
+    if airborne {
         actor.velocity.z = (actor.velocity.z - GRAVITY / 2).max(-TERMINAL_SPEED);
     }
     let delta = integrate(actor.velocity, &mut actor.remainder);
-    let mut pos = slide(frame, nearby, from, delta);
+    let mut pos = slide(frame, nearby, from, delta, !airborne);
     if pos.x - from.x != delta.x {
         actor.velocity.x = 0;
         actor.remainder.x = 0;
@@ -163,10 +183,19 @@ pub(super) fn advance(
         actor.velocity.y = 0;
         actor.remainder.y = 0;
     }
-    if !grounded {
-        let floor = support(frame, nearby, pos);
-        pos.z = (pos.z + delta.z).max(floor);
-        if pos.z == floor {
+    if airborne {
+        let rising = actor.velocity.z > 0;
+        let limit = if rising {
+            ceiling(frame, nearby, pos) - HEIGHT
+        } else {
+            support(frame, nearby, pos)
+        };
+        pos.z = if rising {
+            (pos.z + delta.z).min(limit)
+        } else {
+            (pos.z + delta.z).max(limit)
+        };
+        if pos.z == limit {
             actor.velocity.z = 0;
             actor.remainder.z = 0;
         } else {

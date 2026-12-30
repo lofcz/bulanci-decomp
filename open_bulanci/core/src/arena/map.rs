@@ -243,7 +243,19 @@ impl Map {
             })
     }
 
-    fn step(&self, from: Point, dx: i32, dy: i32) -> Option<Point> {
+    pub(super) fn ceiling(&self, feet: Point) -> i32 {
+        self.nearby(feet)
+            .filter(|s| s.min.z >= feet.z + HEIGHT && s.overlaps(feet, RADIUS))
+            .map(|s| s.min.z)
+            .min()
+            .unwrap_or(i32::MAX)
+    }
+
+    fn step(&self, from: Point, dx: i32, dy: i32, grounded: bool) -> Option<Point> {
+        if !grounded {
+            let pos = from + Point::new(dx, dy, 0);
+            return self.fits(pos).then_some(pos);
+        }
         let mut pos = Point::new(from.x + dx, from.y + dy, from.z + STEP);
         let below = self.support(pos);
         pos.z = if below >= from.z - STEP {
@@ -255,6 +267,10 @@ impl Map {
     }
 
     pub fn walk(&self, from: Point, dx: i32, dy: i32) -> Point {
+        self.slide(from, dx, dy, true)
+    }
+
+    pub(super) fn slide(&self, from: Point, dx: i32, dy: i32, grounded: bool) -> Point {
         let steps = (dx.abs().max(dy.abs()) + STEP - 1) / STEP;
         let mut pos = from;
         let mut last = (0, 0);
@@ -262,13 +278,15 @@ impl Map {
             let next = (dx * i / steps, dy * i / steps);
             let (x, y) = (next.0 - last.0, next.1 - last.1);
             last = next;
-            if let Some(full) = self.step(pos, x, y) {
+            if let Some(full) = self.step(pos, x, y, grounded) {
                 pos = full;
             } else {
                 for (a, b) in [(x, 0), (0, y)] {
                     let length = a.abs() + b.abs();
                     for j in (1..=length).rev() {
-                        if let Some(slide) = self.step(pos, a.signum() * j, b.signum() * j) {
+                        if let Some(slide) =
+                            self.step(pos, a.signum() * j, b.signum() * j, grounded)
+                        {
                             pos = slide;
                             break;
                         }
