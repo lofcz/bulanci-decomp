@@ -138,6 +138,64 @@ fn match_clock_has_no_drift_and_countdown_freezes_scripts_inputs_and_timers() ->
 }
 
 #[test]
+fn delayed_local_fire_is_visible_immediately_and_retracted_if_the_packet_is_lost() -> Result<()> {
+    let mut host = room(MatchConfig {
+        input_delay: 17,
+        networked: true,
+        ..MatchConfig::default()
+    })?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut recording = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    peer.receive(host.advance()?)?;
+    let tick = peer.next_input_tick();
+    assert_eq!(tick, 18);
+    for player in 0..2 {
+        let frame = InputFrame {
+            tick,
+            player,
+            inputs: FrameInputs {
+                shoot: true,
+                ..FrameInputs::default()
+            },
+        };
+        if player == 0 {
+            host.submit(frame.clone())?;
+        }
+        peer.predict(frame)?;
+    }
+    peer.advance_to(tick)?;
+    assert_eq!(peer.tick(), tick);
+    assert_eq!(peer.next_input_tick(), tick + 1);
+    let shooters = |events: &[GameEvent]| {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::Fired { player, .. } => Some(*player),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shooters(&peer.world().events), vec![0, 1]);
+    recording.record_confirmed(&peer)?;
+    assert_eq!(recording.last_tick(), 1);
+    while host.tick() < tick {
+        peer.receive(host.advance()?)?;
+    }
+    assert_eq!(peer.snapshot(), host.snapshot());
+    assert_eq!(shooters(&peer.world().events), vec![0]);
+    recording.record_confirmed(&peer)?;
+    assert_eq!(recording.verify()?, host.snapshot());
+    peer.advance_to(u64::MAX)?;
+    assert!(peer.tick() - peer.confirmed_tick() < MAX_PREDICTION);
+    for _ in 0..MAX_PREDICTION {
+        peer.advance_to(u64::MAX)?;
+    }
+    assert_eq!(peer.tick() - peer.confirmed_tick(), MAX_PREDICTION);
+    Ok(())
+}
+
+#[test]
 fn delayed_inputs_reordered_delivery_and_resends_converge() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let initial = host.snapshot();

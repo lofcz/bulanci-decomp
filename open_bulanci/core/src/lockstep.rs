@@ -14,6 +14,7 @@ pub const MAX_PLAYERS: u8 = 4;
 pub const HISTORY_TICKS: usize = 4 * TICK_RATE as usize;
 pub const RECOVERY_TICKS: usize = 16 * TICK_RATE as usize;
 pub const MAX_PREDICTION: u64 = 24;
+const PREDICTION_HEADROOM: u64 = 4;
 pub const MAX_INPUT_LEAD: u64 = 120;
 pub const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_COMMANDS: usize = 16;
@@ -1028,8 +1029,18 @@ impl Predictor {
     }
 
     pub fn next_input_tick(&self) -> u64 {
-        self.tick()
-            .saturating_add(u64::from(self.config().input_delay.max(1)))
+        self.inputs
+            .0
+            .keys()
+            .next_back()
+            .copied()
+            .unwrap_or_default()
+            .max(self.tick())
+            .saturating_add(1)
+            .max(
+                self.confirmed_tick()
+                    .saturating_add(u64::from(self.config().input_delay)),
+            )
     }
 
     pub fn set_local_player(&mut self, id: u8) -> Result<()> {
@@ -1092,6 +1103,22 @@ impl Predictor {
         }
     }
 
+    pub fn advance_to(&mut self, input_tick: u64) -> Result<()> {
+        let lead = self
+            .confirmed_tick()
+            .saturating_add(MAX_PREDICTION - PREDICTION_HEADROOM);
+        let target = input_tick.min(lead.max(self.tick().saturating_add(1)));
+        self.advance_until(target)
+    }
+
+    fn advance_until(&mut self, target: u64) -> Result<()> {
+        let target = target.min(self.confirmed_tick().saturating_add(MAX_PREDICTION));
+        while self.tick() < target && self.phase() != Phase::Ended {
+            self.advance()?;
+        }
+        Ok(())
+    }
+
     fn reset_prediction(&mut self) {
         self.checkpoints.clear();
         if let Some(prediction) = self.prediction.as_mut() {
@@ -1108,10 +1135,7 @@ impl Predictor {
     fn rewind(&mut self, target: u64) -> Result<()> {
         self.reset_prediction();
         self.rollbacks += 1;
-        while self.tick() < target && self.phase() != Phase::Ended {
-            self.advance()?;
-        }
-        Ok(())
+        self.advance_until(target)
     }
 
     pub fn receive(&mut self, frame: AuthoritativeFrame) -> Result<()> {
