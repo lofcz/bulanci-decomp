@@ -35,9 +35,8 @@ impl Training {
             shoot: held && action == FIRE,
             ..Default::default()
         };
-        let expired = self.sim.tick_with_elapsed(&[Some(input)], 20);
         self.runtime
-            .tick(&mut self.level, &mut self.sim, &expired)?;
+            .step(&mut self.level, &mut self.sim, &[Some(input)], 20)?;
         Ok(())
     }
 }

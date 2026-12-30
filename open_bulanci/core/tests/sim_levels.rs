@@ -29,15 +29,16 @@ fn training_reproduces_recorded_placements_and_every_change_in_player_bounds() -
     for frame in 0..=248 {
         let held = frame % 31 < 15;
         let action = frame / 31;
-        let expired = sim.tick(&[Some(FrameInputs {
+        let inputs = [Some(FrameInputs {
             right: held && action == 0,
             left: held && action == 3,
             up: held && action == 6,
             down: held && action == 8,
             shoot: held && matches!(action, 1 | 2 | 4 | 5 | 7),
             ..Default::default()
-        })]);
-        runtime.tick(&mut level, &mut sim, &expired)?;
+        })];
+        let dt = sim.next_tick_ms();
+        runtime.step(&mut level, &mut sim, &inputs, dt)?;
         let r = sim.player(0).unwrap().bounds();
         let bounds = [r.x1, r.y1, r.x2, r.y2];
         if changes.last().map(|(_, b)| *b) != Some(bounds) {
@@ -93,8 +94,8 @@ fn stock_levels_play_through_the_first_three_minutes() -> Result<()> {
                     next_weapon: tick % 541 == 0,
                 })
             });
-            let expired = sim.tick(&inputs);
-            runtime.tick(&mut level, &mut sim, &expired)?;
+            let dt = sim.next_tick_ms();
+            runtime.step(&mut level, &mut sim, &inputs, dt)?;
             if tick % TICK_RATE == 0 {
                 sim.validate()
                     .unwrap_or_else(|e| panic!("level {key} at {tick}: {e}"));
