@@ -842,6 +842,12 @@ impl Timeline {
     }
 
     fn step(&mut self, commands: &[Command], inputs: &InputSlots) -> Result<()> {
+        self.simulate(commands, inputs)?;
+        self.snapshot.hash = self.snapshot.state_hash()?;
+        Ok(())
+    }
+
+    fn simulate(&mut self, commands: &[Command], inputs: &InputSlots) -> Result<()> {
         ensure!(
             self.snapshot.phase != Phase::Ended,
             "match has already ended"
@@ -886,7 +892,6 @@ impl Timeline {
                 .tick_with_elapsed(&[], EngineSimulation::tick_ms_after(state.tick));
         }
         state.tick = next;
-        state.hash = state.state_hash()?;
         Ok(())
     }
 
@@ -1284,9 +1289,22 @@ pub struct PredictedScores {
 }
 
 struct PredictedTick {
-    hash: StateHash,
+    hash: Option<StateHash>,
     inputs: InputSlots,
     teleport_mask: u8,
+}
+
+impl PredictedTick {
+    fn matches(&self, frame: &AuthoritativeFrame) -> bool {
+        if let Some(hash) = self.hash {
+            return hash == frame.hash;
+        }
+        frame.commands.is_empty()
+            && frame
+                .inputs
+                .iter()
+                .all(|input| self.inputs[input.player as usize] == Some(input.inputs))
+    }
 }
 
 pub struct Predictor {
@@ -1432,6 +1450,10 @@ impl Predictor {
     }
 
     pub fn advance(&mut self) -> Result<()> {
+        self.advance_one(true)
+    }
+
+    fn advance_one(&mut self, visible: bool) -> Result<()> {
         if self.tick() - self.confirmed_tick() >= MAX_PREDICTION || self.phase() == Phase::Ended {
             return Ok(());
         }
@@ -1446,8 +1468,19 @@ impl Predictor {
             }
         }
         let prediction = self.prediction.as_mut().context("missing prediction")?;
-        match prediction.step(&[], &inputs) {
-            Ok(()) => {
+        let step = prediction.simulate(&[], &inputs).and_then(|()| {
+            if visible
+                || prediction.snapshot.phase != Phase::Playing
+                || prediction.snapshot.countdown_ticks != 0
+            {
+                prediction.snapshot.hash = prediction.snapshot.state_hash()?;
+                Ok(Some(prediction.snapshot.hash))
+            } else {
+                Ok(None)
+            }
+        });
+        match step {
+            Ok(hash) => {
                 let sim = &prediction.snapshot.simulation;
                 let teleport_mask = sim
                     .state
@@ -1458,7 +1491,7 @@ impl Predictor {
                 self.checkpoints.insert(
                     tick,
                     PredictedTick {
-                        hash: prediction.snapshot.hash,
+                        hash,
                         inputs,
                         teleport_mask,
                     },
@@ -1502,13 +1535,13 @@ impl Predictor {
     }
 
     pub fn advance_to(&mut self, input_tick: u64) -> Result<()> {
-        self.advance_until(self.advance_target(input_tick))
+        self.advance_until(self.advance_target(input_tick), false)
     }
 
-    fn advance_until(&mut self, target: u64) -> Result<()> {
+    fn advance_until(&mut self, target: u64, rewinding: bool) -> Result<()> {
         let target = target.min(self.confirmed_tick().saturating_add(MAX_PREDICTION));
         while self.tick() < target && self.phase() != Phase::Ended {
-            self.advance()?;
+            self.advance_one(!rewinding || self.tick() + 1 == target)?;
         }
         Ok(())
     }
@@ -1530,7 +1563,7 @@ impl Predictor {
     fn rewind(&mut self, target: u64) -> Result<()> {
         self.reset_prediction();
         self.rollbacks += 1;
-        self.advance_until(target)
+        self.advance_until(target, true)
     }
 
     pub fn receive(&mut self, frame: AuthoritativeFrame) -> Result<()> {
@@ -1636,7 +1669,7 @@ impl Predictor {
             diverged |= self
                 .checkpoints
                 .remove(&tick)
-                .is_some_and(|step| step.hash != frame.hash);
+                .is_some_and(|step| !step.matches(&frame));
             for command in &frame.commands {
                 if let Command::Leave(id) = command {
                     self.release_player(*id);
@@ -1678,7 +1711,7 @@ impl Predictor {
             && self
                 .checkpoints
                 .get(&tick)
-                .is_none_or(|step| step.hash != confirmed.snapshot.hash);
+                .is_none_or(|step| step.hash != Some(confirmed.snapshot.hash));
         if unchanged {
             if history.len() > self.history.len() {
                 self.history = history;

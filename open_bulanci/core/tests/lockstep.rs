@@ -562,6 +562,63 @@ fn contiguous_remote_changes_replay_the_prediction_only_after_the_batch() -> Res
 }
 
 #[test]
+fn rewinding_checks_each_confirmation_and_hashes_early_predicted_wins() -> Result<()> {
+    let mut host = room(MatchConfig {
+        networked: true,
+        rules: RoundRules {
+            mode: RoundMode::ScoreLimit,
+            limit: 1,
+            ..Default::default()
+        },
+        ..Default::default()
+    })?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    peer.advance_to(TICK_RATE)?;
+    let held = |tick| InputFrame {
+        tick,
+        player: 0,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    host.submit(held(2))?;
+    peer.receive(host.advance()?)?;
+    let mut reference = Predictor::new(host.snapshot())?;
+    reference.advance_to(TICK_RATE)?;
+    assert_eq!(peer.rollbacks(), 1);
+    assert_eq!(peer.phase(), Phase::Ended);
+    assert!(peer.tick() < TICK_RATE);
+    assert_eq!(peer.snapshot(), reference.snapshot());
+    assert_eq!(peer.hash(), peer.snapshot().state_hash()?);
+
+    host.submit(held(3))?;
+    let frame = host.advance()?;
+    let mut corrupt = frame.clone();
+    corrupt.hash[0] ^= 1;
+    assert!(peer.receive(corrupt).is_err());
+    assert_eq!(peer.confirmed_tick(), 2);
+    assert_eq!(peer.snapshot(), reference.snapshot());
+    peer.receive(frame)?;
+    host.schedule(4, Command::PauseSlots(1))?;
+    host.schedule(5, Command::PauseSlots(0))?;
+    while host.phase() != Phase::Ended && host.tick() < TICK_RATE {
+        host.submit(held(host.tick() + 1))?;
+        peer.receive(host.advance()?)?;
+        assert_eq!(peer.confirmed_snapshot(), &host.snapshot());
+        assert_eq!(peer.hash(), peer.snapshot().state_hash()?);
+        if host.tick() == 4 {
+            assert_eq!(peer.phase(), Phase::Paused);
+        }
+    }
+    assert_eq!(host.phase(), Phase::Ended);
+    assert_eq!(peer.snapshot(), host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn invalid_batch_tails_preserve_the_verified_prefix_and_pending_input() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     host.schedule(1, Command::Start)?;
