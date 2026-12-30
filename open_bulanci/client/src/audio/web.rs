@@ -1,0 +1,173 @@
+use super::Pcm;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
+use wasm_bindgen_futures::{spawn_local, JsFuture};
+use web_sys::{
+    AudioBuffer, AudioBufferSourceNode, AudioContext, AudioContextState, AudioScheduledSourceNode,
+    Event, GainNode, Window,
+};
+
+const GESTURES: [&str; 3] = ["pointerdown", "touchend", "keydown"];
+
+struct Track {
+    generation: u64,
+    source: Option<AudioBufferSourceNode>,
+}
+
+pub(super) struct Output {
+    context: AudioContext,
+    music: GainNode,
+    effects: GainNode,
+    active: Rc<Cell<bool>>,
+    window: Window,
+    wake: Closure<dyn Fn(Event)>,
+    track: Rc<RefCell<Track>>,
+}
+
+fn play(
+    context: &AudioContext,
+    buffer: &AudioBuffer,
+    gain: &GainNode,
+    repeat: bool,
+    delay_ms: u64,
+) -> Result<AudioBufferSourceNode, JsValue> {
+    let source = context.create_buffer_source()?;
+    source.set_buffer(Some(buffer));
+    source.set_loop(repeat);
+    source.connect_with_audio_node(gain)?;
+    source.start_with_when(context.current_time() + delay_ms as f64 / 1000.0)?;
+    Ok(source)
+}
+
+impl Output {
+    pub fn new() -> Option<Self> {
+        let window = web_sys::window()?;
+        let context = AudioContext::new().ok()?;
+        let music = context.create_gain().ok()?;
+        let effects = context.create_gain().ok()?;
+        music.connect_with_audio_node(&context.destination()).ok()?;
+        effects
+            .connect_with_audio_node(&context.destination())
+            .ok()?;
+        let active = Rc::new(Cell::new(true));
+        let wake = {
+            let active = active.clone();
+            let context = context.clone();
+            Closure::wrap(Box::new(move |_: Event| {
+                if active.get() && context.state() == AudioContextState::Suspended {
+                    let _ = context.resume();
+                }
+            }) as Box<dyn Fn(Event)>)
+        };
+        let output = Self {
+            context,
+            music,
+            effects,
+            active,
+            window,
+            wake,
+            track: Rc::new(RefCell::new(Track {
+                generation: 0,
+                source: None,
+            })),
+        };
+        for event in GESTURES {
+            output
+                .window
+                .add_event_listener_with_callback(event, output.wake.as_ref().unchecked_ref())
+                .ok()?;
+        }
+        Some(output)
+    }
+
+    pub fn auxiliary(&self) -> Option<Self> {
+        Self::new()
+    }
+
+    pub fn set_volumes(&self, music: f32, effects: f32) {
+        self.music.gain().set_value(music);
+        self.effects.gain().set_value(effects);
+    }
+
+    pub fn set_focused(&self, focused: bool) {
+        if self.active.replace(focused) != focused {
+            let _ = if focused {
+                self.context.resume()
+            } else {
+                self.context.suspend()
+            };
+        }
+    }
+
+    pub fn stop_music(&self) {
+        let mut track = self.track.borrow_mut();
+        track.generation = track.generation.wrapping_add(1);
+        if let Some(source) = track.source.take() {
+            let _ = AudioScheduledSourceNode::stop(&source);
+        }
+    }
+
+    pub fn play_music(&self, bytes: &[u8]) {
+        self.stop_music();
+        let data = js_sys::Uint8Array::from(bytes);
+        let Ok(promise) = self.context.decode_audio_data(&data.buffer()) else {
+            return;
+        };
+        let generation = self.track.borrow().generation;
+        let pending = Rc::downgrade(&self.track);
+        let context = self.context.clone();
+        let gain = self.music.clone();
+        spawn_local(async move {
+            let Ok(value) = JsFuture::from(promise).await else {
+                return;
+            };
+            let Ok(buffer) = value.dyn_into::<AudioBuffer>() else {
+                return;
+            };
+            let Some(track) = pending.upgrade() else {
+                return;
+            };
+            let mut track = track.borrow_mut();
+            if track.generation == generation {
+                track.source = play(&context, &buffer, &gain, true, 0).ok();
+            }
+        });
+    }
+
+    fn pcm(&self, pcm: Pcm<'_>, pan: i32) -> Result<AudioBuffer, JsValue> {
+        let stereo = pcm.stereo(pan);
+        let buffer = self
+            .context
+            .create_buffer(2, (stereo.len() / 2) as u32, pcm.rate as f32)?;
+        for channel in 0..2 {
+            let plane: Vec<_> = stereo.iter().skip(channel).step_by(2).copied().collect();
+            buffer.copy_to_channel(&plane, channel as i32)?;
+        }
+        Ok(buffer)
+    }
+    pub fn play_sfx(&self, pcm: Pcm<'_>, pan: i32) {
+        if let Ok(buffer) = self.pcm(pcm, pan) {
+            let _ = play(&self.context, &buffer, &self.effects, false, 0);
+        }
+    }
+    pub fn play_score(&self, pcm: Pcm<'_>, delay_ms: u64) {
+        self.stop_music();
+        if let Ok(buffer) = self.pcm(pcm, 0) {
+            self.track.borrow_mut().source =
+                play(&self.context, &buffer, &self.music, false, delay_ms).ok();
+        }
+    }
+}
+
+impl Drop for Output {
+    fn drop(&mut self) {
+        for event in GESTURES {
+            let _ = self
+                .window
+                .remove_event_listener_with_callback(event, self.wake.as_ref().unchecked_ref());
+        }
+        self.stop_music();
+        let _ = self.context.close();
+    }
+}
