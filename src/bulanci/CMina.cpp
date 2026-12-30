@@ -29,10 +29,10 @@ CMina::CMina() {}
 void CMina::QueuePlayback(CDynPtrArray* entries) {
     CAnim::QueuePlayback(entries);
 #if BULANCI_RELEASE >= 182
-    if (IsSlotLive(ArmTimer) && !GetEventSlot(ArmTimer)->IsSuspended())
-#else
-    if (!GetEventSlot(ArmTimer)->IsSuspended())
+    if (!IsSlotLive(ArmTimer))
+        return;
 #endif
+    if (!GetEventSlot(ArmTimer)->IsSuspended())
         PauseEntry::Append(entries, GetEventSlot(ArmTimer));
 }
 

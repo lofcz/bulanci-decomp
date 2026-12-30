@@ -70,11 +70,11 @@ void IDSUpdated::DispatchDueEvents() {
         while (!slot->IsSuspended() && slot->lastFireMs + slot->delayMs <= CDSApp::GetElapsedTime()) {
             slot->lastFireMs += slot->delayMs;
             OnTimer(index);
-            if (
 #if BULANCI_RELEASE >= 182
-                IsSlotLive(index) &&
+            if (!IsSlotLive(index))
+                continue;
 #endif
-                !(slot->flags & EventSlot::Repeat)) {
+            if (!(slot->flags & EventSlot::Repeat)) {
                 FreeSlot(index);
                 break;
             }
