@@ -75,16 +75,23 @@ def draw_assets(directory):
     atlas(directory / "weapons", [held[name] for name in CLASSIC])
     atlas(directory / "actors", poses)
     objectives.draw_props(directory)
-    sockets = []
-    for pose in poses[:len(MOTION)]:
-        hand = pose.anchors["RightHand"] + SOCKET
-        sockets.append([project(hand, camera(i))[:2].round().astype(int).tolist() for i in range(VIEWS)])
+    write_layout(directory, poses)
+
+
+def write_layout(directory, poses):
+    def sockets(joint):
+        anchors = [pose.anchors[joint] + SOCKET for pose in poses[:len(MOTION)]]
+        return [[project(hand, camera(i))[:2].round().astype(int).tolist() for i in range(VIEWS)]
+                for hand in anchors]
+
+    ring = project(np.array([0, objectives.POLE_HEIGHT, 0]), camera(0))
     manifest = {
         "cell": CELL, "feet": FOOT.tolist(), "elevation": ELEVATION,
         "views": ["east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east"],
         "actors": [*MOTION, *SPECIAL], "gear": SPECIAL, "weapons": CLASSIC, "payload": PAYLOAD,
-        "actor_scale": UNIT, "payload_scale": FLIGHT_SCALE, "right_hand": sockets,
-        "objectives": objectives.ROWS
+        "actor_scale": UNIT, "payload_scale": FLIGHT_SCALE,
+        "right_hand": sockets("RightHand"), "left_hand": sockets("LeftHand"),
+        "objectives": objectives.ROWS, "flag_socket": ring[:2].round(2).tolist()
     }
     (directory / "atlas.json").write_text(json.dumps(manifest, separators=(",", ":")) + "\n")
 

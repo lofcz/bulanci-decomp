@@ -8,6 +8,7 @@ from sprites import actor_frame, atlas, load
 
 
 ROWS = ("flag", "flag_crest", "flag_trough", "supply", "dropped", "planted", "pedestal", "site", "planted_dim")
+POLE_HEIGHT = 0.28
 
 
 def disc(radius, height, sides=32):
@@ -125,7 +126,7 @@ def pedestal():
     item.part("plinth", "cone(0.462,0.375,0.125,segs=12)", "Cloth", (0, 0, 0.148))
     item.part("cushion", oval(0.399, 0.399, 0.076), "Cloth", (0, 0, 0.199))
     item.part("cup", disc(0.128, 0.06, 16), "Cocoa", (0, 0, 0.251))
-    item.part("ring", "torus(0.117,0.021,segs=20,rings=6)", "Lemon", (0, 0, 0.28))
+    item.part("ring", "torus(0.117,0.021,segs=20,rings=6)", "Lemon", (0, 0, POLE_HEIGHT))
     for i, (x, y) in enumerate(points(0.412, 6)):
         item.part(f"stud{i}", oval(0.047, 0.047, 0.047), "Lemon", (x, y, 0.169))
     return item

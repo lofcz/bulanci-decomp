@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from bake import ART, INPUT, SOCKET
+from bake import ART, INPUT, MOTION, SOCKET
 from geometry import read
 from objectives import ROWS
 from raster import render
@@ -89,13 +89,29 @@ class Studio(unittest.TestCase):
         for state in ("planted_dim", "dropped"):
             self.assertTrue((red[ROWS.index("planted")] > red[ROWS.index(state)] + 100).all())
 
-    def test_walk_socket_and_render_match(self):
+    def test_flag_socket_tracks_the_pedestal_ring(self):
+        layout = json.loads((ART / "atlas.json").read_text())
+        model = load(ART / "models/pedestal.glb")
+        parts = (read(model, p.attributes.POSITION) for p in model.meshes[0].primitives)
+        points = max(parts, key=lambda p: p[:, 1].max())
+        center = (points.min(axis=0) + points.max(axis=0)) / 2
+        for heading in range(len(layout["views"])):
+            anchor = project(center, camera(heading))
+            np.testing.assert_allclose(anchor[:2], layout["flag_socket"], atol=0.005)
+
+    def test_hand_sockets_track_the_rig(self):
         layout = json.loads((ART / "atlas.json").read_text())
         model = load(ART / "models/pillow.glb")
+        for index, (clip, key) in enumerate(MOTION.values()):
+            pose = actor_frame(model, clip, key)
+            for joint, name in (("RightHand", "right_hand"), ("LeftHand", "left_hand")):
+                for heading, expected in enumerate(layout[name][index]):
+                    actual = project(pose.anchors[joint] + SOCKET, camera(heading))
+                    np.testing.assert_array_equal(actual[:2].round().astype(int), expected)
+
+    def test_walk_render_matches_atlas(self):
+        model = load(ART / "models/pillow.glb")
         pose = actor_frame(model, "Walk", 1)
-        for heading, expected in enumerate(layout["right_hand"][1]):
-            actual = project(pose.anchors["RightHand"] + SOCKET, camera(heading))
-            np.testing.assert_array_equal(actual[:2].round().astype(int), expected)
         for suffix, actual in zip(PASSES, bake(pose, 2)):
             saved = np.asarray(Image.open(ART / f"actors{suffix}.png"))
             np.testing.assert_allclose(saved[CELL:2*CELL, 2*CELL:3*CELL], actual, atol=1)
