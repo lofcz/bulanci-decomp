@@ -230,6 +230,8 @@ pub struct ScriptObstacle {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct BotState {
+    pub aim_zones: [u8; 4],
+    pub active_zone: Option<u8>,
     pub target_dir: Option<u8>,
     pub fire_ms: Option<u64>,
     pub wander_ms: u64,

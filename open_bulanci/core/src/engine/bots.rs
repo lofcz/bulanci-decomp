@@ -127,16 +127,88 @@ impl EngineSimulation {
         !blocked_y && (dir < UP || !blocked_x)
     }
 
-    fn target_direction(&self, i: usize) -> Option<u8> {
+    fn aim_zones(&self, i: usize) -> [u8; 4] {
+        let t = self.tunables;
+        let actor = self.state.players[i].hitbox_with(t);
+        let zones = [
+            MapObstacle {
+                x1: 0,
+                x2: actor.x1,
+                ..actor
+            },
+            MapObstacle {
+                x1: actor.x2,
+                x2: t.arena_w - 1,
+                ..actor
+            },
+            MapObstacle {
+                y1: 0,
+                y2: actor.y1,
+                ..actor
+            },
+            MapObstacle {
+                y1: actor.y2,
+                y2: t.arena_h,
+                ..actor
+            },
+        ];
+        let mut occupants = [0; 4];
+        for p in &self.state.players {
+            if !p.is_bot() && p.is_alive && !p.invisible {
+                let target = p.hitbox_with(t);
+                for (mask, zone) in occupants.iter_mut().zip(zones) {
+                    if zone.overlaps(target) {
+                        *mask |= 1 << p.id;
+                    }
+                }
+            }
+        }
+        occupants
+    }
+
+    fn aim_at_zone(&mut self, i: usize, dir: u8) -> bool {
+        let mask = self.state.players[i].bot.aim_zones[dir as usize];
+        if mask == 0 {
+            return false;
+        }
         let actor = self.state.players[i].hitbox_with(self.tunables);
-        [LEFT, RIGHT, UP, DOWN].into_iter().find(|&dir| {
-            self.state.players.iter().any(|target| {
-                !target.is_bot()
-                    && target.is_alive
-                    && !target.invisible
-                    && self.line_of_fire(actor, target.hitbox_with(self.tunables), dir)
-            })
-        })
+        let clear = self.state.players.iter().any(|target| {
+            !target.is_bot()
+                && mask & (1 << target.id) != 0
+                && self.line_of_fire(actor, target.hitbox_with(self.tunables), dir)
+        });
+        if clear && self.face(i, dir, false) {
+            let delay = if self.state.players[i].is_roaming() {
+                20000 / self.state.players[i].speed_percent.max(1) as u64
+            } else {
+                self.rand_range(0, 3) as u64 * 500
+            };
+            self.state.players[i].bot.target_dir = Some(dir);
+            self.state.players[i].bot.fire_ms = Some(self.elapsed_ms() + delay);
+        }
+        clear
+    }
+
+    fn refresh_aim_zones(&mut self, i: usize) {
+        let current = self.aim_zones(i);
+        let previous = std::mem::replace(&mut self.state.players[i].bot.aim_zones, current);
+        if current == previous {
+            return;
+        }
+        for dir in [DOWN, UP, RIGHT, LEFT] {
+            let old = previous[dir as usize];
+            let new = current[dir as usize];
+            let bot = &mut self.state.players[i].bot;
+            if old & !new != 0 && bot.active_zone.is_some() {
+                bot.active_zone = None;
+                bot.target_dir = None;
+                bot.fire_ms = None;
+            }
+            if new & !old != 0 && bot.active_zone.is_none() {
+                bot.active_zone = Some(dir);
+                self.aim_at_zone(i, dir);
+            }
+        }
     }
 
     pub(super) fn advance_bot(&mut self, i: usize) {
@@ -147,32 +219,22 @@ impl EngineSimulation {
         }
         let id = p.id;
         let roaming = p.is_roaming();
+        self.refresh_aim_zones(i);
+        if roaming && now >= self.state.players[i].bot.aim_ms {
+            self.state.players[i].bot.aim_ms += 2000;
+            for dir in [LEFT, RIGHT, UP, DOWN] {
+                if self.aim_at_zone(i, dir) {
+                    break;
+                }
+            }
+        }
+        let p = &self.state.players[i];
         let idle = p.firing_since_ms.is_none();
         if idle && roaming && now >= p.bot.wander_ms {
             self.wander(i);
             self.arm_bot_timers(id);
         } else if idle && !roaming && now >= p.bot.teleport_ms {
             self.teleport(id, -1, -1, false);
-        }
-        let target = self.target_direction(i);
-        let p = &mut self.state.players[i];
-        let recheck = roaming && now >= p.bot.aim_ms;
-        if recheck {
-            p.bot.aim_ms = now + 2000;
-        }
-        if target != p.bot.target_dir || recheck {
-            p.bot.target_dir = target;
-            p.bot.fire_ms = None;
-            if let Some(dir) = target {
-                if self.face(i, dir, false) {
-                    let delay = if roaming {
-                        20000 / self.state.players[i].speed_percent.max(1) as u64
-                    } else {
-                        self.rand_range(0, 3) as u64 * 500
-                    };
-                    self.state.players[i].bot.fire_ms = Some(now + delay);
-                }
-            }
         }
         if self.state.players[i]
             .bot
