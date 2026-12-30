@@ -1,0 +1,271 @@
+import json
+from collections import defaultdict, deque
+from itertools import groupby
+from pathlib import Path
+from random import Random
+
+
+UNIT = 32
+HALF = UNIT // 2
+MAX_LIGHTS = 64
+TEAM_SIZE = 10
+DROP_COUNT = 100
+OUTPUT = Path(__file__).resolve().parents[2] / "assets" / "arenas"
+
+
+def center(x, y, z=0):
+    return x * UNIT + HALF, y * UNIT + HALF, z
+
+
+def plane(brush, x, y):
+    if brush is None:
+        return 0
+    (x1, y1, z1), (x2, y2, z2), ramp, _ = brush
+    if ramp == "Flat":
+        return z2
+    run, length = {
+        "East": (x - x1, x2 - x1),
+        "West": (x2 - x, x2 - x1),
+        "South": (y - y1, y2 - y1),
+        "North": (y2 - y, y2 - y1),
+    }[ramp]
+    return z1 + run * (z2 - z1) // length
+
+
+class Arena:
+    def __init__(self, number, name, theme, ground, width, height):
+        self.number = number
+        self.name = name
+        self.theme = theme
+        self.ground = ground
+        self.width = width
+        self.height = height
+        self.solids = []
+        self.layers = set()
+        self.lights = []
+        self.props = []
+        self.spawns = []
+        self.flags = []
+        self.sites = []
+        self.loot = []
+
+    def solid(self, x, y, width, depth, top, material, base=0, ramp="Flat", accessible=False):
+        assert 0 <= x < x + width <= self.width and 0 <= y < y + depth <= self.height
+        assert 0 <= base < top
+        if ramp in ("East", "West"):
+            assert width * UNIT == 3 * (top - base)
+        if ramp in ("North", "South"):
+            assert depth * UNIT == 3 * (top - base)
+        low = x * UNIT, y * UNIT, base
+        high = (x + width) * UNIT, (y + depth) * UNIT, top
+        if accessible:
+            self.layers.add(len(self.solids))
+        self.solids.append((low, high, ramp, material))
+
+    def wall(self, x, y, width, depth, material="Brick", height=96):
+        self.solid(x, y, width, depth, height, material)
+
+    def deck(self, x, y, width, depth, material="Timber", height=96):
+        self.solid(x, y, width, depth, height, material, height - 16, accessible=True)
+
+    def ramp(self, x, y, direction, width=4, material="Timber", height=96):
+        length = 3 * height // UNIT
+        w, d = (length, width) if direction in ("East", "West") else (width, length)
+        self.solid(x, y, w, d, height, material, ramp=direction, accessible=True)
+
+    def light(self, x, y, z=61, radius=234, color=(255, 202, 124)):
+        assert len(self.lights) < MAX_LIGHTS
+        self.lights.append((center(x, y, z), radius, color))
+
+    def prop(self, kind, x, y, z, size):
+        self.props.append((center(x, y, z), kind, size))
+
+    def spool(self, x, y, tall=False):
+        height = 48 if tall else 21
+        self.wall(x, y, 1, 1, "Timber", height)
+        self.prop("Spool", x, y, height, 32)
+
+    def bedding(self, x, y, width=2, depth=2, height=25):
+        self.wall(x, y, width, depth, "Canvas", height)
+        self.prop("Pillow", x, y, height, 37)
+        if width > 1 and depth > 1:
+            self.prop("Pillow", x + width - 1, y + depth - 1, height, 42)
+
+    def bases(self, y, inset=3):
+        for side in (-1, 1):
+            def column(distance):
+                return distance if side == -1 else self.width - distance - 1
+
+            self.flags.append(center(column(inset), y))
+            self.spawns.append([
+                center(column(inset + dx), y + dy)
+                for dx in (4, 2) for dy in (0, -2, 2, -4, 4)
+            ])
+            self.wall(column(inset), y - 2, 1, 1, "Timber", 63)
+            self.prop("Banner", column(inset), y - 2, 63, 84)
+        assert len(self.spawns[0]) == TEAM_SIZE
+
+    def bridge(self, x, y, vertical=False, material="Timber"):
+        if vertical:
+            self.ramp(x - 2, y - 15, "South", material=material)
+            self.deck(x - 2, y - 6, 4, 12, material)
+            self.ramp(x - 2, y + 6, "North", material=material)
+            for dx in (-2, 1):
+                for dy in (-6, 5):
+                    self.wall(x + dx, y + dy, 1, 1, "Stone", 80)
+        else:
+            self.ramp(x - 15, y - 2, "East", material=material)
+            self.deck(x - 6, y - 2, 12, 4, material)
+            self.ramp(x + 6, y - 2, "West", material=material)
+            for dx in (-6, 5):
+                for dy in (-2, 1):
+                    self.wall(x + dx, y + dy, 1, 1, "Stone", 80)
+        self.loot.append(center(x, y, 96))
+
+    def surfaces(self):
+        columns = defaultdict(list)
+        for index, (low, high, _, _) in enumerate(self.solids):
+            for x in range(low[0] // UNIT, high[0] // UNIT):
+                for y in range(low[1] // UNIT, high[1] // UNIT):
+                    columns[x, y].append(index)
+        floors = {}
+        for y in range(self.height):
+            for x in range(self.width):
+                column = columns[x, y]
+                candidates = [None] + [i for i in column if i in self.layers]
+                for layer in candidates:
+                    deck = self.solids[layer] if layer is not None else None
+                    z = plane(deck, *center(x, y)[:2])
+                    blocked = any(
+                        i != layer and self.solids[i][0][2] < z + UNIT and self.solids[i][1][2] > z
+                        for i in column
+                    )
+                    if not blocked:
+                        floors[x, y, z] = layer
+        return floors
+
+    def links(self, floors):
+        levels = defaultdict(list)
+        for x, y, z in floors:
+            levels[x, y].append(z)
+        adjacent = defaultdict(list)
+        for point, layer in floors.items():
+            x, y, z = point
+            for dx, dy in ((1, 0), (0, 1)):
+                for other_z in levels.get((x + dx, y + dy), ()):
+                    other = x + dx, y + dy, other_z
+                    other_layer = floors[other]
+                    edge = x * UNIT + HALF * (dx + 1), y * UNIT + HALF * (dy + 1)
+                    left = self.solids[layer] if layer is not None else None
+                    right = self.solids[other_layer] if other_layer is not None else None
+                    if plane(left, *edge) == plane(right, *edge):
+                        adjacent[point].append(other)
+                        adjacent[other].append(point)
+        return adjacent
+
+    def reachable(self):
+        floors = self.surfaces()
+        adjacent = self.links(floors)
+        bx, by, bz = self.flags[0]
+        start = bx // UNIT, by // UNIT, bz
+        assert start in floors, (self.name, "No flag floor", start)
+        connected = {start}
+        pending = deque([start])
+        while pending:
+            for point in adjacent[pending.popleft()]:
+                if point not in connected:
+                    connected.add(point)
+                    pending.append(point)
+        for group in self.spawns + [self.flags, self.sites, self.loot]:
+            for x, y, z in group:
+                pos = x // UNIT, y // UNIT, z
+                assert pos in connected, (self.name, "Inaccessible", pos)
+        assert self.layers <= {floors[p] for p in connected}, (self.name, "Unreachable platform")
+        for point in floors.keys() - connected:
+            if adjacent[point]:
+                raise ValueError(f"{self.name}: isolated passage at {point}")
+        return {p: floors[p] for p in floors if p in connected}, adjacent
+
+    def positions(self, floors, count, occupied, seed):
+        positions = [center(x, y) for x, y, z in floors if z == 0]
+        random = Random(seed)
+        random.shuffle(positions)
+        positions = positions[: min(count * 24, len(positions))]
+        separation = [min((x - a) ** 2 + (y - b) ** 2 for a, b, _ in occupied) for x, y, _ in positions]
+        result = []
+        for _ in range(count):
+            best = max(range(len(positions)), key=separation.__getitem__)
+            assert separation[best] >= UNIT * UNIT
+            x, y, z = positions[best]
+            result.append((x, y, z))
+            for i, (a, b, _) in enumerate(positions):
+                distance = (x - a) ** 2 + (y - b) ** 2
+                if distance < separation[i]:
+                    separation[i] = distance
+        return result
+
+    def bake(self):
+        floors, adjacent = self.reachable()
+        zones, portals = navigation(floors, adjacent)
+        occupied = self.sites + self.flags + self.spawns[0] + self.spawns[1]
+        count = 128 if self.theme == "Grove" else 24
+        self.loot += self.positions(floors, count - len(self.loot), occupied + self.loot, 111)
+        drops = self.positions(floors, DROP_COUNT, occupied + self.loot, 719)
+        data = dict(
+            id=self.number, name=self.name, theme=self.theme, ground=self.ground,
+            width=self.width * UNIT, height=self.height * UNIT, solids=self.solids,
+            props=self.props, lights=self.lights, spawns=self.spawns, flags=self.flags,
+            sites=self.sites, drops=drops, loot=self.loot, areas=zones, portals=portals,
+        )
+        print(f"{self.name}: {len(floors)} walkable cells, {len(zones)} areas, "
+              f"{len(portals)} portals, {len(self.solids)} solids, {len(self.lights)} lights")
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+
+
+def navigation(floors, adjacent):
+    by_layer = defaultdict(set)
+    for (x, y, _), layer in floors.items():
+        by_layer[layer].add((x, y))
+    owner = {}
+    zones = []
+    for layer, remaining in by_layer.items():
+        for x, y in sorted(remaining, key=lambda p: (p[1], p[0])):
+            if (x, y) not in remaining:
+                continue
+            best = width = height = 0
+            span = len(remaining)
+            row = y
+            while (x, row) in remaining:
+                columns = 0
+                while columns < span and (x + columns, row) in remaining:
+                    columns += 1
+                span = columns
+                row += 1
+                if span * (row - y) > best:
+                    width, height = span, row - y
+                    best = width * height
+            for j in range(y, y + height):
+                for i in range(x, x + width):
+                    remaining.remove((i, j))
+                    owner[layer, i, j] = len(zones)
+            left, top, _ = center(x, y)
+            right, bottom, _ = center(x + width - 1, y + height - 1)
+            zones.append((left, top, right, bottom, layer))
+    seams = defaultdict(list)
+    for p, layer in floors.items():
+        x, y, _ = p
+        a = owner[layer, x, y]
+        for q in adjacent[p]:
+            u, v, _ = q
+            if u < x or v < y:
+                continue
+            b = owner[floors[q], u, v]
+            if a != b:
+                seams[a, b, u != x, x if u != x else y].append(y if u != x else x)
+    portals = []
+    for (a, b, east, edge), cells in sorted(seams.items()):
+        for _, run in groupby(enumerate(sorted(cells)), key=lambda entry: entry[1] - entry[0]):
+            strip = [cell for _, cell in run]
+            portals.append((a, b, east, (edge + 1) * UNIT, strip[0] * UNIT + HALF, strip[-1] * UNIT + HALF))
+    assert len(zones) < 65535
+    return zones, portals

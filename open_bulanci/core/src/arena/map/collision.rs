@@ -1,0 +1,213 @@
+use super::{Hit, Map, Point, Ramp, Solid, SECTOR};
+
+#[derive(Clone, Copy)]
+struct Fraction {
+    numerator: i64,
+    denominator: i64,
+}
+
+impl Fraction {
+    const ZERO: Self = Self::new(0, 1);
+    const END: Self = Self::new(1, 1);
+    const NEVER: Self = Self::new(1, 0);
+
+    const fn new(numerator: i32, denominator: i32) -> Self {
+        Self {
+            numerator: numerator as i64,
+            denominator: denominator as i64,
+        }
+    }
+
+    fn before(self, other: Self) -> bool {
+        self.numerator * other.denominator < other.numerator * self.denominator
+    }
+
+    fn along(self, ray: Ray) -> Point {
+        let advance =
+            |a: i32, b: i32| a + (i64::from(b - a) * self.numerator / self.denominator) as i32;
+        Point::new(
+            advance(ray.from.x, ray.to.x),
+            advance(ray.from.y, ray.to.y),
+            advance(ray.from.z, ray.to.z),
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Ray {
+    from: Point,
+    to: Point,
+}
+
+struct Clip {
+    enter: Fraction,
+    leave: Fraction,
+    normal: Point,
+}
+
+impl Clip {
+    fn trim(&mut self, start: i32, end: i32, normal: Point) -> bool {
+        if start >= 0 {
+            if end > 0 || (start == 0 && end == 0) {
+                return false;
+            }
+            let t = Fraction::new(start, start - end);
+            if self.enter.before(t) || self.normal == Point::default() {
+                self.enter = t;
+                self.normal = normal;
+            }
+        } else if end > 0 {
+            let t = Fraction::new(-start, end - start);
+            if t.before(self.leave) {
+                self.leave = t;
+            }
+        }
+        !self.leave.before(self.enter)
+    }
+}
+
+impl Solid {
+    fn top_plane(&self) -> (Point, Point) {
+        let rise = self.max.z - self.min.z;
+        let run_x = || (self.max.x - self.min.x) / rise;
+        let run_y = || (self.max.y - self.min.y) / rise;
+        let normal = match self.ramp {
+            Ramp::Flat => Point::new(0, 0, 1),
+            Ramp::East => Point::new(-1, 0, run_x()),
+            Ramp::West => Point::new(1, 0, run_x()),
+            Ramp::South => Point::new(0, -1, run_y()),
+            Ramp::North => Point::new(0, 1, run_y()),
+        };
+        let origin = match self.ramp {
+            Ramp::East | Ramp::South => self.min,
+            Ramp::West | Ramp::North => Point::new(self.max.x, self.max.y, self.min.z),
+            Ramp::Flat => self.max,
+        };
+        (origin, normal)
+    }
+
+    fn intersect(&self, ray: Ray, closest: Fraction) -> Option<(Fraction, Point)> {
+        let a = ray.from;
+        let b = ray.to;
+        let lo = self.min;
+        let hi = self.max;
+        let mut clip = Clip {
+            enter: Fraction::ZERO,
+            leave: closest,
+            normal: Point::default(),
+        };
+        if !clip.trim(lo.x - a.x, lo.x - b.x, Point::new(-1, 0, 0))
+            || !clip.trim(a.x - hi.x, b.x - hi.x, Point::new(1, 0, 0))
+            || !clip.trim(lo.y - a.y, lo.y - b.y, Point::new(0, -1, 0))
+            || !clip.trim(a.y - hi.y, b.y - hi.y, Point::new(0, 1, 0))
+            || !clip.trim(lo.z - a.z, lo.z - b.z, Point::new(0, 0, -1))
+        {
+            return None;
+        }
+        let (origin, normal) = self.top_plane();
+        let distance = |pos: Point| {
+            (pos.x - origin.x) * normal.x
+                + (pos.y - origin.y) * normal.y
+                + (pos.z - origin.z) * normal.z
+        };
+        if !clip.trim(distance(a), distance(b), normal) {
+            return None;
+        }
+        if clip.normal == Point::default() {
+            clip.normal = Point::new(0, 0, 1);
+        }
+        Some((clip.enter, clip.normal))
+    }
+}
+
+struct Crossing {
+    index: i32,
+    step: i32,
+    next: Fraction,
+}
+
+impl Crossing {
+    fn new(start: i32, end: i32, range: i32) -> Self {
+        let index = start.clamp(0, range - 1) / SECTOR;
+        let step = (end - start).signum();
+        let next = match step {
+            1 => Fraction::new((index + 1) * SECTOR - start, end - start),
+            -1 => Fraction::new(start - index * SECTOR, start - end),
+            _ => Fraction::NEVER,
+        };
+        Self { index, step, next }
+    }
+
+    fn advance(&mut self) {
+        self.index += self.step;
+        self.next.numerator += i64::from(SECTOR);
+    }
+}
+
+impl Map {
+    pub fn clear(&self, from: Point, to: Point) -> bool {
+        self.cast::<true>(Ray { from, to }).is_none()
+    }
+
+    pub fn trace(&self, from: Point, to: Point) -> Option<Hit> {
+        self.cast::<false>(Ray { from, to })
+    }
+
+    fn cast<const ANY: bool>(&self, ray: Ray) -> Option<Hit> {
+        let a = ray.from;
+        let b = ray.to;
+        let mut nearest = Fraction::NEVER;
+        let mut normal = Point::default();
+        for (start, end, axis) in [
+            (a.x, b.x, Point::new(1, 0, 0)),
+            (self.width - a.x, self.width - b.x, Point::new(-1, 0, 0)),
+            (a.y, b.y, Point::new(0, 1, 0)),
+            (self.height - a.y, self.height - b.y, Point::new(0, -1, 0)),
+            (a.z, b.z, Point::new(0, 0, 1)),
+        ] {
+            if start < 0 {
+                return Some(Hit {
+                    pos: a,
+                    normal: axis,
+                });
+            }
+            if end <= 0 && end < start {
+                let t = Fraction::new(start, start - end);
+                if t.before(nearest) {
+                    nearest = t;
+                    normal = axis;
+                }
+            }
+        }
+        let mut col = Crossing::new(a.x, b.x, self.width);
+        let mut row = Crossing::new(a.y, b.y, self.height);
+        loop {
+            let index = col.index + row.index * (self.width / SECTOR);
+            for &id in &self.sectors[index as usize].solids {
+                let Some((t, n)) = self.solids[id as usize].intersect(ray, nearest) else {
+                    continue;
+                };
+                if t.before(nearest) {
+                    nearest = t;
+                    normal = n;
+                    if ANY {
+                        return Some(Hit { pos: a, normal });
+                    }
+                }
+            }
+            let crossing = if row.next.before(col.next) {
+                &mut row
+            } else {
+                &mut col
+            };
+            if !crossing.next.before(Fraction::END) || !crossing.next.before(nearest) {
+                break;
+            }
+            crossing.advance();
+        }
+        (nearest.denominator != 0).then(|| Hit {
+            pos: nearest.along(ray),
+            normal,
+        })
+    }
+}

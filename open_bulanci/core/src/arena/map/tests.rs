@@ -1,0 +1,168 @@
+use super::*;
+use std::collections::HashSet;
+
+fn walk_route(map: &Map, from: Point, to: Point) {
+    let waypoints = map.route(from, to);
+    assert_eq!(waypoints.last(), Some(&to));
+    let mut at = from;
+    for &next in &waypoints {
+        let reached = map.walk(at, next.x - at.x, next.y - at.y);
+        assert_eq!(
+            reached, next,
+            "{} blocked {at:?} → {next:?}, path {from:?} {waypoints:?}",
+            map.name
+        );
+        assert_eq!(reached.z, map.support(reached));
+        assert!(map.fits(reached));
+        at = reached;
+    }
+}
+
+#[test]
+fn all_starts_and_goals_are_on_the_connected_walkable_mesh() {
+    for id in 0..MAP_COUNT {
+        let map = Map::get(id);
+        assert_eq!(map.width % SECTOR, 0);
+        assert_eq!(map.height % SECTOR, 0);
+        assert_eq!(map.drops.len(), 100);
+        assert_eq!(
+            map.drops.iter().collect::<HashSet<_>>().len(),
+            map.drops.len()
+        );
+        assert!((1..=64).contains(&map.lights.len()));
+        for &goal in map
+            .spawns
+            .iter()
+            .flatten()
+            .chain(&map.drops)
+            .chain(&map.flags)
+            .chain(&map.sites)
+            .chain(&map.loot)
+        {
+            assert!(map.fits(goal), "{} {goal:?}", map.name);
+            assert_eq!(goal.z, map.floor(goal));
+            walk_route(map, map.flags[0], goal);
+            walk_route(map, goal, map.flags[1]);
+        }
+    }
+}
+
+#[test]
+fn actors_can_cross_every_baked_portal_in_both_directions() {
+    for id in 0..MAP_COUNT {
+        let map = Map::get(id);
+        for portal in &map.portals {
+            let a = portal.endpoints(map, portal.a, true);
+            let b = portal.endpoints(map, portal.b, true);
+            for (p, q) in [(a.0, b.0), (a.1, b.1)] {
+                assert!(map.fits(p) && map.fits(q));
+                assert_eq!(
+                    map.walk(p, q.x - p.x, q.y - p.y),
+                    q,
+                    "{} {p:?} → {q:?}",
+                    map.name
+                );
+                assert_eq!(
+                    map.walk(q, p.x - q.x, p.y - q.y),
+                    p,
+                    "{} {q:?} → {p:?}",
+                    map.name
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn both_floors_at_the_mill_crossing_work_independently() {
+    let map = Map::get(0);
+    let ground = Point::new(1024, 768, 0);
+    let deck = Point::new(1024, 768, 96);
+    assert!(map.fits(ground) && map.fits(deck));
+    assert!(!map.fits(Point::new(1024, 768, 52)));
+    assert_eq!(map.floor(ground), 0);
+    assert_eq!(map.floor(deck), 96);
+    walk_route(map, ground, deck);
+    walk_route(map, deck, ground);
+    assert!(map.clear(Point::new(1024, 600, 16), Point::new(1024, 900, 16)));
+    assert!(map.clear(Point::new(860, 768, 112), Point::new(1190, 768, 112)));
+    let below = Point::new(1024, 768, 16);
+    let above = Point::new(1024, 768, 112);
+    assert_eq!(
+        map.trace(below, above),
+        Some(Hit {
+            pos: Point::new(1024, 768, 80),
+            normal: Point::new(0, 0, -1)
+        })
+    );
+    assert_eq!(
+        map.trace(above, below),
+        Some(Hit {
+            pos: deck,
+            normal: Point::new(0, 0, 1)
+        })
+    );
+    assert!(map.clear(deck, above));
+}
+
+#[test]
+fn all_ramp_directions_share_surface_and_trace_geometry() {
+    for id in 0..MAP_COUNT {
+        let map = Map::get(id);
+        for solid in map.solids.iter().filter(|s| s.ramp != Ramp::Flat) {
+            let x = (solid.min.x + solid.max.x) / 2;
+            let y = (solid.min.y + solid.max.y) / 2;
+            let z = solid.top(x, y);
+            let hit = map
+                .trace(Point::new(x, y, z + 32), Point::new(x, y, 0))
+                .unwrap();
+            assert_eq!(hit.pos, Point::new(x, y, z));
+            assert_eq!(hit.normal.z, 3);
+            assert_eq!(map.floor(hit.pos), z);
+            assert!(map.fits(hit.pos));
+        }
+    }
+}
+
+#[test]
+fn dash_stops_at_thin_walls_and_slides_along_flat_surfaces() {
+    let map = Map::get(0);
+    let from = Point::new(430, 678, 0);
+    let impact = map.walk(from, 148, 80);
+    assert_eq!(impact, Point::new(480 - RADIUS, 758, 0));
+    let muzzle = Point::new(from.x, from.y, 23);
+    assert_eq!(
+        map.trace(muzzle, Point::new(600, 678, 23)),
+        Some(Hit {
+            pos: Point::new(480, 678, 23),
+            normal: Point::new(-1, 0, 0)
+        })
+    );
+    assert!(map.clear(Point::new(480, 678, 23), muzzle));
+    assert!(!map.clear(muzzle, Point::new(480, 678, 23)));
+}
+
+#[test]
+fn rays_stay_in_the_world_and_can_leave_a_surface() {
+    for id in 0..MAP_COUNT {
+        let map = Map::get(id);
+        let at = Point::new(3, 5, 16);
+        assert_eq!(map.trace(at, Point::new(-2, 5, 16)).unwrap().pos.x, 0);
+        assert_eq!(map.trace(at, Point::new(3, -2, 16)).unwrap().pos.y, 0);
+        assert_eq!(map.trace(at, Point::new(3, 5, -2)).unwrap().pos.z, 0);
+        assert_eq!(map.trace(Point::new(0, 1, 16), at), None);
+        assert_eq!(map.trace(Point::new(1, 1, 0), at), None);
+        assert_eq!(map.trace(at, at), None);
+        assert!(map.clear(
+            Point::new(2, 2, 300),
+            Point::new(map.width - 1, map.height - 1, 300)
+        ));
+        assert_eq!(
+            map.trace(Point::new(2, 2, 300), Point::new(map.width + 100, 2, 300))
+                .unwrap()
+                .pos
+                .x,
+            map.width
+        );
+    }
+}
