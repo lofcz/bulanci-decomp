@@ -12,6 +12,14 @@ pub(crate) struct Ending {
     pending: Duration,
 }
 
+impl Drop for Ending {
+    fn drop(&mut self) {
+        if let Err(error) = self.runtime.shutdown(&mut self.level, &mut self.simulation) {
+            eprintln!("Level shutdown failed: {error:#}");
+        }
+    }
+}
+
 impl Ending {
     pub fn new(simulation: &EngineSimulation, level: &LevelState) -> Result<Self> {
         Self::with_duration(simulation, level, ROUND_END_SOUND_MS)

@@ -467,6 +467,9 @@ fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
     assert_eq!((rows[0].kills, rows[1].deaths), (1, 1));
     assert_eq!((rows[0].score, rows[1].score), (1, -1));
     assert_eq!(rows[0].tallies, [(victim, 1)]);
+    let mut hidden_arena = Canvas::new();
+    client.app.draw_gameplay(&mut hidden_arena);
+    assert!(hidden_arena.quads.is_empty());
     let podium = client.capture("closing-score")?;
     let tally = image::imageops::crop_imm(&podium, 172, 452, 16, 18);
     let marker = arena::player_color(victim);
@@ -484,6 +487,9 @@ fn last_second_shot_reaches_the_scoreboard_and_the_replay() -> Result<()> {
     let status = 32 * replay.width() as usize * 4;
     assert!(hit.as_raw()[status..] == replay.as_raw()[status..]);
     client.frame(500)?;
+    let frozen = client.capture("replay-after-closing")?;
+    client.frame(300)?;
+    assert!(frozen == client.capture("replay-final-frame")?);
     assert!(!client.app.menus.showing_scores());
     client.key(KeyCode::Escape)?;
     assert_eq!(client.app.menus.page(), Some(Page::Pause));

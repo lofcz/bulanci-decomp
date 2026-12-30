@@ -811,6 +811,9 @@ impl ClientApp {
             .session
             .as_ref()
             .is_some_and(Session::playback_active);
+        if !playback && self.game.score_shown && self.game.ending.is_none() {
+            return Ok(());
+        }
         if !blocked
             && (self.game.ending.is_none() || playback)
             && (input.just_pressed(KeyCode::Escape) || input.just_pressed(KeyCode::Pause))
@@ -931,6 +934,7 @@ impl ClientApp {
             .map_or_else(|| session.world(), |ending| &ending.simulation.state);
         self.menus.set_random_source_state(world.rng_state);
         self.menus.score_match(world);
+        self.game.ending = None;
         if !self.direct {
             self.save_preferences();
         }
@@ -951,6 +955,9 @@ impl ClientApp {
     }
 
     pub fn draw_gameplay(&self, canvas: &mut Canvas) {
+        if self.menus.showing_scores() {
+            return;
+        }
         let Some(session) = &self.game.session else {
             return;
         };
