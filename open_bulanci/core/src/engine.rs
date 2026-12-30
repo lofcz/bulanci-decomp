@@ -69,9 +69,14 @@ pub struct EngineSimulation {
     bonus_keys: [BonusKeys; 4],
 }
 
+pub(crate) enum LevelEvent {
+    Animate,
+    Impact(GameEvent),
+}
+
 struct HitDispatch<'a, E> {
     next_event: usize,
-    callback: &'a mut dyn FnMut(&mut EngineSimulation, GameEvent) -> Result<bool, E>,
+    callback: &'a mut dyn FnMut(&mut EngineSimulation, LevelEvent) -> Result<bool, E>,
 }
 
 impl<E> HitDispatch<'_, E> {
@@ -82,13 +87,13 @@ impl<E> HitDispatch<'_, E> {
             self.next_event += 1;
             match event {
                 GameEvent::Hit { victim, .. } if sim.player(victim).is_none() => {
-                    let present = (self.callback)(sim, event)?;
+                    let present = (self.callback)(sim, LevelEvent::Impact(event))?;
                     if self.next_event == first + 1 {
                         target_present = present;
                     }
                 }
                 GameEvent::HitSuccess { attacker, .. } if sim.player(attacker).is_none() => {
-                    (self.callback)(sim, event)?;
+                    (self.callback)(sim, LevelEvent::Impact(event))?;
                 }
                 _ => {}
             }
@@ -121,14 +126,22 @@ impl EngineSimulation {
         delta_ms: u32,
         mut callback: impl FnMut(&mut Self, GameEvent) -> Result<bool, E>,
     ) -> Result<Vec<i32>, E> {
+        self.tick_with_level(inputs, delta_ms, |sim, event| match event {
+            LevelEvent::Animate => Ok(true),
+            LevelEvent::Impact(event) => callback(sim, event),
+        })
+    }
+
+    pub(crate) fn tick_with_level<E>(
+        &mut self,
+        inputs: &[Option<FrameInputs>],
+        delta_ms: u32,
+        mut callback: impl FnMut(&mut Self, LevelEvent) -> Result<bool, E>,
+    ) -> Result<Vec<i32>, E> {
         self.state.events.clear();
         if self.state.round.paused || self.state.round.finished {
             return Ok(Vec::new());
         }
-        let mut hits = HitDispatch {
-            next_event: 0,
-            callback: &mut callback,
-        };
         for (id, message) in std::mem::take(&mut self.posted) {
             match message {
                 ActorMessage::WeaponEmpty => self.equip_best_available(id),
@@ -144,6 +157,12 @@ impl EngineSimulation {
         self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;
         self.advance_deaths();
+        callback(self, LevelEvent::Animate)?;
+        let mut hits = HitDispatch {
+            next_event: 0,
+            callback: &mut callback,
+        };
+        hits.dispatch(self)?;
         self.advance_teleports();
         self.update_items();
         self.advance_bullets(&mut hits)?;
@@ -184,6 +203,38 @@ impl EngineSimulation {
 mod tests {
     use super::*;
     use crate::{Position, RIGHT};
+
+    #[test]
+    fn animation_impacts_clear_obstacles_before_actor_timers() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.add_player(125, 1, 200, 100);
+        sim.set_script_obstacle(1, 20, Some(Position::new(150, 90).rect(1, 40)), false);
+        let mut impacts = Vec::new();
+        sim.tick_with_level(&[], 20, |sim, event| {
+            match event {
+                LevelEvent::Animate => {
+                    assert_eq!(sim.elapsed_ms(), 20);
+                    sim.spawn_shot(150, 94, RIGHT, 8, 1);
+                }
+                LevelEvent::Impact(event) => {
+                    impacts.push(event);
+                    sim.set_script_obstacle(1, 20, None, false);
+                }
+            }
+            Ok::<_, ()>(false)
+        })
+        .unwrap();
+        assert_eq!(
+            impacts,
+            [GameEvent::Hit {
+                victim: 20,
+                attacker: 8,
+                flags: RIGHT,
+            }]
+        );
+        assert_eq!(sim.player(125).unwrap().bot.target_dir, Some(crate::LEFT));
+    }
 
     #[test]
     fn test_player_movement_and_bounds() {
