@@ -682,3 +682,63 @@ fn defenders_split_to_both_sites_without_crossing_the_spawn_exit() {
         }
     }
 }
+
+#[test]
+fn team_marks_send_one_available_bot_and_alerts_never_pick_a_target() {
+    use super::super::{rules::RADIO_LIFETIME, Radio};
+    let mut game = Arena::new(Settings {
+        map: 0,
+        seats: 6,
+        ..Settings::new(Mode::Tdm)
+    })
+    .unwrap();
+    game.frame.players[0].spawn(Point::new(80, 260, 0), 0);
+    game.frame.players[2].spawn(Point::new(144, 310, 0), 0);
+    game.frame.players[4].spawn(Point::new(144, 100, 0), 0);
+    for p in &mut game.frame.players {
+        p.bot = p.team == 0 && p.id != 0;
+    }
+    let mark = Point::new(80, 450, HEIGHT / 2);
+    let mut commands = vec![Command::default(); 6];
+    commands[0] = Command {
+        radio: Some(Radio::Mark),
+        aim: mark,
+        ..Command::default()
+    };
+    game.step(&commands);
+    let responds = |frame: &Frame, id: usize| {
+        let actor = &frame.players[id];
+        Mind::default().respond(frame, actor, Style::at(frame, actor))
+    };
+    assert!(responds(&game.frame, 2).is_none());
+    commands[0] = Command::default();
+    for _ in 0..HZ {
+        game.step(&commands);
+    }
+    assert!(matches!(
+        responds(&game.frame, 2),
+        Some(radio::Response::Rally(_))
+    ));
+    assert!(responds(&game.frame, 4).is_none());
+    assert!(responds(&game.frame, 1).is_none());
+
+    let mut alert = game.frame.clone();
+    alert.objectives.radio[0].kind = Radio::Danger;
+    let mut mind = Mind::default();
+    let turn = mind.decide(&alert, &alert.players[2]);
+    assert_eq!(turn.aim, mark);
+    assert!(turn.walk && !turn.fire && mind.target.is_none());
+    alert.mode = Mode::Competitive;
+    alert.objectives.bomb.carrier = Some(2);
+    assert!(responds(&alert, 2).is_none());
+
+    let mut squad = Squad::default();
+    for _ in 0..HZ * 2 {
+        advance(&mut game, &mut squad, &mut commands);
+    }
+    assert!(within(game.frame.players[2].pos, mark, 4 * RADIUS));
+    for _ in 0..RADIO_LIFETIME {
+        advance(&mut game, &mut squad, &mut commands);
+    }
+    assert!(responds(&game.frame, 2).is_none());
+}

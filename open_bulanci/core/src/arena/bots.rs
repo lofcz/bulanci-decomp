@@ -4,6 +4,7 @@ use super::{Actor, Command, Frame, Mode, Phase, Point, Weapon, HZ};
 use std::collections::VecDeque;
 mod competitive;
 mod perception;
+mod radio;
 mod shooting;
 mod tactics;
 mod utility;
@@ -337,7 +338,12 @@ impl Mind {
         let weapon = target
             .filter(|&t| self.engage(frame, actor, t, style))
             .and_then(|t| shooting::select(frame, actor, style, t.gap(actor)));
-        let destination = self.tactical_goal(frame, actor, style, target, weapon, goal);
+        let response = self.respond(frame, actor, style);
+        let destination = if let Some(radio::Response::Rally(point)) = response {
+            point
+        } else {
+            self.tactical_goal(frame, actor, style, target, weapon, goal)
+        };
         if !at(actor.pos, destination, WAYPOINT) {
             self.navigate(frame, actor, destination, &mut cmd);
         } else {
@@ -369,6 +375,11 @@ impl Mind {
         }
         if target.is_none() {
             self.listen(frame, actor, style, &mut cmd);
+            if let Some(radio::Response::Watch(point)) = response {
+                cmd.aim = point;
+                cmd.dash = false;
+                cmd.walk = within(actor.pos, point, super::steps::RANGE);
+            }
             if frame.mode == Mode::Competitive {
                 self.guard_charge(frame, actor, style, &mut cmd);
             }
