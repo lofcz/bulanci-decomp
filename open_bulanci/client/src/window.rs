@@ -1,7 +1,7 @@
 use crate::app::ClientApp;
 use crate::gfx::{Canvas, Rect, HEIGHT, WIDTH};
 use crate::gpu::Renderer;
-use crate::input::Input;
+use crate::input::{Input, TouchMode};
 use crate::options::Options;
 #[cfg(not(target_arch = "wasm32"))]
 use anyhow::Context;
@@ -61,6 +61,24 @@ impl Player {
         let now = self.elapsed();
         self.app.update(&self.input, now)?;
         self.input.reset();
+        let session = self
+            .app
+            .game
+            .session
+            .as_ref()
+            .filter(|_| !self.app.menus.active());
+        let touch = match session {
+            Some(game) if game.playback_active() => {
+                let (tick, end, paused, _) = game.replay_status().unwrap();
+                TouchMode::Replay {
+                    paused,
+                    finished: tick == end,
+                }
+            }
+            Some(game) if game.countdown().is_none() => TouchMode::Play,
+            _ => TouchMode::Pointer,
+        };
+        self.input.set_touch_mode(touch);
         self.frames += 1;
         let done = self.options.frames.is_some_and(|n| self.frames >= n)
             || self
@@ -74,6 +92,7 @@ impl Player {
             });
         if !self.options.headless || self.options.ticks.is_none() || done || self.frames == 1 {
             self.app.draw(&mut self.canvas);
+            self.input.draw_touch(&mut self.canvas);
             renderer.draw(&self.canvas)?;
         }
         Ok(done)

@@ -1,3 +1,6 @@
+mod touch;
+pub(crate) use touch::TouchMode;
+
 use crate::gfx::Rect;
 use std::collections::BTreeSet;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -15,6 +18,7 @@ pub struct Input {
     pub inside: bool,
     held: BTreeSet<KeyCode>,
     pointer: Option<(f32, f32)>,
+    touch: touch::TouchPad,
 }
 
 impl Input {
@@ -46,13 +50,22 @@ impl Input {
                 self.inside = true;
                 self.remap(viewport);
             }
+            WindowEvent::Touch(touch) => self.touch(
+                touch.id,
+                touch.phase,
+                (touch.location.x as f32, touch.location.y as f32),
+                viewport,
+            ),
             WindowEvent::Resized(_) => self.remap(viewport),
             WindowEvent::CursorLeft { .. } => self.inside = false,
             WindowEvent::MouseInput {
                 button: MouseButton::Left,
                 state,
                 ..
-            } => self.button(*state == ElementState::Pressed),
+            } => {
+                self.touch.physical_input();
+                self.button(*state == ElementState::Pressed);
+            }
             WindowEvent::MouseWheel { delta, .. } => {
                 self.wheel += match delta {
                     MouseScrollDelta::LineDelta(_, y) => *y,
@@ -61,6 +74,7 @@ impl Input {
             }
             WindowEvent::Focused(false) => {
                 self.reset();
+                self.touch.cancel();
                 self.held.clear();
                 self.button(false);
                 self.inside = false;
@@ -83,6 +97,7 @@ impl Input {
 
     pub fn key(&mut self, key: KeyCode, down: bool) {
         if down {
+            self.touch.physical_input();
             if self.held.insert(key) {
                 self.pressed.push(key);
             }
@@ -92,6 +107,7 @@ impl Input {
     }
 
     pub fn reset(&mut self) {
+        self.touch.reset();
         self.left_pressed = false;
         self.left_released = false;
         self.pressed.clear();

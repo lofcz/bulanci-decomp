@@ -51,10 +51,10 @@ impl Controls {
         })
     }
     fn latch(&mut self, input: Option<&Input>) {
-        for (keys, taps) in self.keys.iter().zip(&mut self.taps) {
-            for (&key, tap) in keys.iter().zip(taps) {
+        for (seat, (keys, taps)) in self.keys.iter().zip(&mut self.taps).enumerate() {
+            for (button, (&key, tap)) in keys.iter().zip(taps).enumerate() {
                 if let Some(input) = input {
-                    *tap |= input.just_pressed(key);
+                    *tap |= input.just_pressed(key) || (seat == 0 && input.touch_pressed(button));
                 } else {
                     *tap = false;
                 }
@@ -70,9 +70,11 @@ impl Controls {
             .iter()
             .zip(&self.keys)
             .zip(&mut self.taps)
-            .map(move |((&player, keys), taps)| {
+            .enumerate()
+            .map(move |(seat, ((&player, keys), taps))| {
                 let mut buttons = keys.map(|key| input.is_some_and(|input| input.down(key)));
-                for (button, tap) in buttons.iter_mut().zip(taps) {
+                for (i, (button, tap)) in buttons.iter_mut().zip(taps).enumerate() {
+                    *button |= seat == 0 && input.is_some_and(|input| input.touch_button(i));
                     *button |= std::mem::take(tap);
                 }
                 let [left, right, up, down, shoot, next_weapon] = buttons;
