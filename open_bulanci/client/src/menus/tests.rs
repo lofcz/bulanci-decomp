@@ -404,6 +404,34 @@ fn scores(count: usize) -> Vec<ScoreRow> {
 }
 
 #[test]
+fn tied_scores_follow_the_podium_and_record_table_order() {
+    let mut menu = menus();
+    let mut tied = scores(2);
+    for row in &mut tied {
+        row.score = 0;
+        row.kills = 0;
+        row.deaths = 0;
+        row.tallies.clear();
+    }
+    menu.score(tied.clone());
+    assert_eq!(menu.scores[0].name, "Uzlík");
+    tied.pop();
+    menu.score(tied);
+    let board = &menu.settings.records[&menu.settings.level];
+    assert_eq!(board[4].name, "Bulík");
+    assert_eq!(board[5].name, "Terčík");
+    let mut last = scores(1);
+    last[0].name = "Kulička".into();
+    last[0].kills = 9;
+    last[0].deaths = 9;
+    menu.score(last);
+    assert!(menu.new_record);
+    assert!(menu.settings.records[&menu.settings.level]
+        .iter()
+        .any(|row| row.name == "Kulička"));
+}
+
+#[test]
 fn podium_tallies_follow_victim_ids_while_places_follow_elimination_order() {
     use bulanci_core::{Player, RoundMode, WorldState};
     let mut world = WorldState::default();
@@ -596,6 +624,23 @@ fn render_menu_pages() -> anyhow::Result<()> {
     menu.pause();
     capture(&menu, "pause")?;
     menu.set_replay_available(true);
+    let mut tied = scores(2);
+    for (i, player) in tied.iter_mut().enumerate() {
+        player.color = menu.settings.players(2)[i].color;
+        player.score = 0;
+        player.kills = 0;
+        player.deaths = 0;
+        player.tallies.clear();
+    }
+    menu.score(tied.clone());
+    capture(&menu, "duo-tie-start")?;
+    clock.set(clock.get() + 5000);
+    capture(&menu, "duo-tie")?;
+    tied.pop();
+    menu.score(tied);
+    capture(&menu, "solo-tie-start")?;
+    clock.set(clock.get() + 5000);
+    capture(&menu, "solo-tie")?;
     for count in 1..=4 {
         menu.score(scores(count));
         let first = capture(&menu, &format!("title-{count}"))?;

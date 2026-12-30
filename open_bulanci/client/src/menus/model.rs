@@ -121,9 +121,9 @@ impl Settings {
         let retained = board.len() < 6
             || board
                 .iter()
-                .any(|existing| existing.difference() < player.difference());
+                .any(|existing| existing.difference() <= player.difference());
         board.push(player.clone());
-        board.sort_by_key(|row| std::cmp::Reverse(row.difference()));
+        ScoreRow::rank(board, ScoreRow::difference);
         board.truncate(6);
         retained
     }
@@ -168,11 +168,22 @@ pub struct ScoreRow {
 }
 
 impl ScoreRow {
+    pub(super) fn rank(rows: &mut [Self], score: fn(&Self) -> i32) {
+        for last in (1..rows.len()).rev() {
+            let lowest = (0..=last).min_by_key(|&i| score(&rows[i])).unwrap();
+            rows.swap(lowest, last);
+        }
+    }
+
     pub fn from_world(world: &bulanci_core::WorldState) -> Vec<Self> {
-        world
+        let mut players: Vec<_> = world
             .players
             .iter()
             .filter(|player| !player.is_bot())
+            .collect();
+        players.sort_by_key(|player| player.id);
+        players
+            .into_iter()
             .map(|player| {
                 let tallies = player
                     .kills_by_victim

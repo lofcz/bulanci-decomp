@@ -550,6 +550,10 @@ impl Menus {
     }
 
     fn paint_scores(&self, p: &mut Painter) {
+        const SCORE_TEXT: Color = Color::new(206, 206, 206, 255);
+        const PREVIOUS_SCORE: Color = Color::new(206, 206, 206, 144);
+        let line_height = p.fonts.pick(14).line_height as i32;
+        let text_top = |top: i32, height: i32| top + (height - line_height) / 2;
         if !p.resource(0x100a4, 0, 0, 255) {
             p.canvas.draw_rectangle(0, 0, 800, 600, PANEL);
         }
@@ -586,19 +590,37 @@ impl Menus {
                 place
             };
             p.actor(x + 33, y, animation, i, row.color);
-            p.center(x + 59, y - 28, p.fit(&row.name, 14, 118, false), 14, LIGHT);
+            p.center(
+                x + 59,
+                text_top(y - 28, 18),
+                p.fit(&row.name, 14, 118, false),
+                14,
+                SCORE_TEXT,
+            );
             for (j, &(victim, count)) in row.tallies.iter().enumerate() {
                 let marker = if victim == 7 {
                     Color::new(47, 47, 47, 255)
                 } else {
                     tint(victim)
                 };
-                let top = 452 - j as i32 * 14;
+                let top = text_top(452 - j as i32 * 14, 18);
                 p.center(x + 44, top, "\u{1f}", 14, marker);
-                p.center(x + 64, top, &count.to_string(), 14, LIGHT);
+                p.center(x + 64, top, &count.to_string(), 14, SCORE_TEXT);
             }
-            p.center(x + 59, 471, &format!("Zabil: {}x", row.kills), 14, LIGHT);
-            p.center(x + 59, 485, &format!("Mrtev: {}x", row.deaths), 14, TEXT);
+            p.center(
+                x + 59,
+                text_top(471, 15),
+                &format!("Zabil: {}x", row.kills),
+                14,
+                SCORE_TEXT,
+            );
+            p.center(
+                x + 59,
+                text_top(485, 15),
+                &format!("Mrtev: {}x", row.deaths),
+                14,
+                SCORE_TEXT,
+            );
         }
         if let [player] = &self.scores[..] {
             let Some(board) = self.settings.records.get(&self.settings.level) else {
@@ -612,7 +634,7 @@ impl Menus {
                 .into_iter()
                 .zip(["Pořadí", "Jméno", "Zabil", "Mrtev", "Rozdíl"])
             {
-                p.center(x, 195, title, 14, LIGHT);
+                p.center(x, text_top(191, 23), title, 14, SCORE_TEXT);
             }
             let mut rank = 0;
             let mut previous = None;
@@ -636,8 +658,8 @@ impl Menus {
                     row.deaths.to_string(),
                     diff.to_string(),
                 ];
-                let color = if selected { LIGHT } else { DIM };
-                let y = 221 + i as i32 * 26;
+                let color = if selected { SCORE_TEXT } else { PREVIOUS_SCORE };
+                let y = text_top(217 + i as i32 * 26, 23);
                 for (column, (x, text)) in positions.into_iter().zip(values).enumerate() {
                     if column == 1 {
                         p.label(387, y, p.fit(&text, 14, 93, false), 14, color);

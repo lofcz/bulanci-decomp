@@ -261,7 +261,6 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.key(Enter)?;
     assert!(!client.app.menus.active());
     client.advance_until(|app| app.menus.page() == Some(Page::Scores))?;
-    let result = client.app.game.session.as_ref().unwrap().confirmed();
     assert_eq!(client.app.menus.scores.len(), 2);
     assert!(client.app.game.replay_available());
     assert!(client
@@ -272,6 +271,16 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     let title = client.capture("result-title")?;
     client.frame(5000)?;
     assert!(title != client.capture("result")?);
+    let level = client.app.menus.settings.level;
+    client.key(Enter)?;
+    assert_eq!(client.app.phase, AppPhase::Menu);
+    let lobby = client.app.menus.lobby().unwrap();
+    assert_eq!((lobby.network, lobby.local), (Network::Local, 2));
+    assert_eq!(client.app.menus.settings.level, level);
+    client.capture("local-return")?;
+    client.key(Enter)?;
+    client.advance_until(|app| app.menus.page() == Some(Page::Scores))?;
+    let result = client.app.game.session.as_ref().unwrap().confirmed();
     client.click(489, 554)?;
     assert!(client.app.game.session.as_ref().unwrap().playback_active());
     client.key(Space)?;

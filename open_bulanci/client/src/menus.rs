@@ -167,7 +167,7 @@ impl Menus {
 
     pub fn score(&mut self, mut rows: Vec<ScoreRow>) {
         self.close();
-        rows.sort_by_key(|row| std::cmp::Reverse(row.score));
+        ScoreRow::rank(&mut rows, |row| row.score);
         rows.truncate(4);
         self.new_record = match &rows[..] {
             [player] => self.settings.record(player),
