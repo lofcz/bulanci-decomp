@@ -1,6 +1,8 @@
 {
   "ground": 65639,
   "sprites": {
+    "rocks": {"resource": 65639, "rect": [317, 347, 153, 114]},
+    "cliff": {"resource": 65639, "rect": [110, 0, 247, 185]},
     "canopy": {"resource": 65627},
     "trunk": {"resource": 65628},
     "upper_fern": {"resource": 65782},

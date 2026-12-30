@@ -1,6 +1,9 @@
 {
   "ground": 65623,
   "sprites": {
+    "crucibles": {"resource": 65623, "rect": [675, 143, 125, 221]},
+    "ladle": {"resource": 65623, "rect": [635, 0, 117, 70]},
+    "pipes": {"resource": 65623, "rect": [422, 447, 127, 68]},
     "steel_drum": {"resource": 65622},
     "truss": {"resource": 65621},
     "support": {"resource": 65626},

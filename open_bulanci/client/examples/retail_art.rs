@@ -15,6 +15,7 @@ struct Source {
     resource: u32,
     #[serde(default)]
     frame: usize,
+    rect: Option<[u32; 4]>,
 }
 
 #[derive(Deserialize)]
@@ -52,18 +53,27 @@ fn export(assets: &RetailAssets, dir: &Path) -> Result<()> {
         let image = assets
             .texture(data.resource, data.frame)
             .with_context(|| format!("cannot decode {name} resource {}", data.resource))?;
-        sprites.push((name, image));
+        let [left, top, width, height] = data.rect.unwrap_or([0, 0, image.width(), image.height()]);
+        ensure!(
+            width > 0
+                && height > 0
+                && left <= image.width()
+                && top <= image.height()
+                && width <= image.width() - left
+                && height <= image.height() - top,
+            "invalid source rectangle for {name}"
+        );
+        sprites.push((name, image, [left, top, width, height]));
     }
-    sprites.sort_by_key(|(_, image)| std::cmp::Reverse(image.height()));
+    sprites.sort_by_key(|(_, _, rect)| std::cmp::Reverse(rect[3]));
     let mut atlas = Atlas {
         width: WIDTH,
         height: 0,
         sprites: BTreeMap::new(),
     };
     let (mut x, mut y, mut row_height) = (0, 0, 0);
-    for (name, image) in &sprites {
-        let w = image.width();
-        let h = image.height();
+    for (name, _, [_, _, w, h]) in &sprites {
+        let (w, h) = (*w, *h);
         ensure!(w + GUTTER * 2 <= WIDTH, "sprite {name} too wide");
         if x + w + GUTTER * 2 > WIDTH {
             x = 0;
@@ -82,13 +92,13 @@ fn export(assets: &RetailAssets, dir: &Path) -> Result<()> {
         "invalid spritesheet height"
     );
     let mut sheet = RgbaImage::new(atlas.width, atlas.height);
-    for (name, image) in sprites {
+    for (name, image, [source_x, source_y, _, _]) in sprites {
         let [left, top, w, h] = atlas.sprites[&name];
         for v in top - GUTTER..top + h + GUTTER {
-            let row = v.saturating_sub(top).min(h - 1);
+            let row = source_y + v.saturating_sub(top).min(h - 1);
             for u in left - GUTTER..left + w + GUTTER {
-                let col = u.saturating_sub(left).min(w - 1);
-                let start = ((row * w + col) * 4) as usize;
+                let col = source_x + u.saturating_sub(left).min(w - 1);
+                let start = ((row * image.width() + col) * 4) as usize;
                 let rgba = &image.rgba()[start..start + 4];
                 sheet.get_pixel_mut(u, v).0.copy_from_slice(rgba);
             }

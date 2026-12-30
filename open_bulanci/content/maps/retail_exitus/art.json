@@ -1,6 +1,8 @@
 {
   "ground": 65638,
   "sprites": {
+    "bridge": {"resource": 65638, "rect": [112, 33, 134, 87]},
+    "rocks": {"resource": 65638, "rect": [330, 322, 281, 145]},
     "upper_pine": {"resource": 65583},
     "lower_pine": {"resource": 65584},
     "grave_floor": {"resource": 65574},

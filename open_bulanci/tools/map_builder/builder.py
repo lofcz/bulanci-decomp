@@ -59,8 +59,10 @@ class Arena:
         self.parts = []
         self.scenery = []
         self.cutouts = []
+        self.brushes = []
         self.ground_texture = ""
         self.atlas = ""
+        self.interactions = {}
 
     def solid(self, x, y, width, depth, top, material, base=0, ramp="Flat", accessible=False):
         assert 0 <= x < x + width <= self.width and 0 <= y < y + depth <= self.height
@@ -247,7 +249,7 @@ class Arena:
         scene = CONTENT / "scene" / f"{self.slug}.json"
         scenery = json.loads(scene.read_text()) if scene.is_file() else self.scenery
         accents = CONTENT / "scene" / f"{self.slug}.brushes.json"
-        brushes = json.loads(accents.read_text()) if accents.is_file() else []
+        brushes = json.loads(accents.read_text()) if accents.is_file() else self.brushes
         return dict(
             id=self.number, slug=self.slug, name=self.name, theme=self.theme, ground=self.ground,
             width=self.width * UNIT, height=self.height * UNIT,
@@ -255,6 +257,7 @@ class Arena:
             solids=self.solids, walkable=sorted(self.layers), parts=self.parts,
             ground_texture=self.ground_texture, atlas=self.atlas, cutouts=self.cutouts, scenery=scenery,
             brushes=brushes, props=self.props, lights=self.lights, spawns=self.spawns, flags=self.flags,
+            interactions=self.interactions,
             sites=self.sites, drops=drops, loot=self.loot,
         )
 
@@ -293,6 +296,11 @@ def validate(data, floors):
     materials = {surface["material"] for surface in data["surfaces"] if surface["tag"]}
     assert data["ground"] in materials
     assert all(brush[3] in materials for brush in data["solids"])
+    for (x, y, z), _, _ in data["lights"]:
+        for brush in data["solids"]:
+            (left, top, base), (right, bottom, _), _, _ = brush
+            if left <= x < right and top <= y < bottom:
+                assert z < base or z - 8 >= plane(brush, x, y), (slug, "buried light", x, y, z)
     for instance in data["cutouts"] + data["scenery"] + data["brushes"]:
         for key in ("solid", "part", "light"):
             if key in instance and instance[key] is not None:

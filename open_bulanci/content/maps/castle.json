@@ -1702,6 +1702,7 @@
     {"mesh": "parapet", "origin": [-158.16046, 476, 0.1560564], "size": [25.844475, 36, 21], "yaw": 1.5707964}
   ],
   "brushes": [
+    {"shape": "ground", "surface": 16, "period": 256},
     {"shape": "block", "lo": [192, 0, 0], "hi": [3072, 64, 95], "edge": 2, "surface": 18, "period": 128, "solid": 2, "replace": true},
     {"shape": "block", "lo": [0, 192, 0], "hi": [64, 2368, 95], "edge": 2, "surface": 18, "period": 128, "solid": 3, "replace": true},
     {"shape": "block", "lo": [3008, 64, 0], "hi": [3072, 2368, 95], "edge": 2, "surface": 18, "period": 128, "solid": 4, "replace": true},

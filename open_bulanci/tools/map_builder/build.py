@@ -8,6 +8,7 @@ from fair import fair
 from fixtures import fixtures
 from grove import grove
 from mill import mill
+from retail import dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus
 
 
 def readable(data):
@@ -23,7 +24,7 @@ def readable(data):
 
 
 def author_maps(selected):
-    for author in (mill, grove, fair, castle):
+    for author in (mill, grove, fair, castle, dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus):
         arena = author()
         if selected and arena.slug not in selected:
             continue
