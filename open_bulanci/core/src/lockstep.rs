@@ -1014,6 +1014,9 @@ impl Predictor {
     }
 
     pub fn predict(&mut self, input: InputFrame) -> Result<()> {
+        if self.confirmed.snapshot.phase == Phase::Ended {
+            return Ok(());
+        }
         ensure!(
             self.roster().iter().any(|entry| entry.id == input.player),
             "input for inactive player"
@@ -1087,6 +1090,9 @@ impl Predictor {
             }
             return Ok(());
         }
+        if self.confirmed.snapshot.phase == Phase::Ended {
+            return Ok(());
+        }
         ensure!(
             frame.tick - self.confirmed_tick() <= HISTORY_TICKS as u64,
             "frame beyond history, snapshot required"
@@ -1102,7 +1108,10 @@ impl Predictor {
     fn confirm_frames(&mut self) -> Result<()> {
         let target = self.tick();
         let mut diverged = false;
-        while let Some(tick) = self.confirmed_tick().checked_add(1) {
+        while self.confirmed.snapshot.phase != Phase::Ended {
+            let Some(tick) = self.confirmed_tick().checked_add(1) else {
+                break;
+            };
             let Some(frame) = self.buffered.remove(&tick) else {
                 break;
             };
@@ -1127,7 +1136,12 @@ impl Predictor {
             }
             remember(&mut self.history, frame);
         }
-        if diverged {
+        if self.confirmed.snapshot.phase == Phase::Ended {
+            self.buffered.clear();
+            self.inputs.0.clear();
+            self.checkpoints.clear();
+            self.prediction = None;
+        } else if diverged {
             self.rewind(target)?;
         } else if self.confirmed_tick() > target {
             self.reset_prediction();
@@ -1147,7 +1161,11 @@ impl Predictor {
         let target = self.tick();
         let (confirmed, history) = Timeline::with_history(snapshot)?;
         let through = self.confirmed_tick();
-        if tick != through || confirmed.snapshot.hash != self.confirmed_hash() {
+        if tick == through && confirmed.snapshot.hash == self.confirmed_hash() {
+            if history.len() > self.history.len() {
+                self.history = history;
+            }
+        } else {
             let overlaps = history.iter().find(|frame| frame.tick == through);
             if history
                 .front()

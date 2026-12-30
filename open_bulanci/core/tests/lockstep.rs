@@ -327,6 +327,73 @@ fn invalid_frames_and_mismatched_versions_are_rejected_without_state_loss() -> R
 }
 
 #[test]
+fn resync_repairs_incorrect_recordings_even_at_the_same_tick() -> Result<()> {
+    let mut branch = room(MatchConfig::default())?;
+    let mut host = room(MatchConfig::default())?;
+    let mut peer = Predictor::new(branch.snapshot())?;
+    let mut recording = Replay::new(branch.snapshot());
+    let mut expected = Replay::new(host.snapshot());
+    branch.schedule(1, Command::Start)?;
+    host.schedule(1, Command::Start)?;
+    for tick in 1..=24 {
+        if tick > 5 {
+            host.submit(controls(tick, 0))?;
+        }
+        expected.record(host.advance()?)?;
+        peer.receive(branch.advance()?)?;
+        recording.record_confirmed(&peer)?;
+    }
+    assert_ne!(peer.confirmed_hash(), host.hash());
+    let mut same_tick = recording.clone();
+    same_tick.record_authoritative(&host)?;
+    assert_eq!(same_tick, expected);
+    host.schedule(32, Command::End)?;
+    for _ in 25..=32 {
+        expected.record(host.advance()?)?;
+    }
+    let before = recording.clone();
+    peer.sync(host.snapshot())?;
+    assert!(recording.record_confirmed(&peer).is_err());
+    assert_eq!(recording, before);
+    peer.sync(host.sync_snapshot())?;
+    recording.record_confirmed(&peer)?;
+    assert_eq!(recording, expected);
+    assert_eq!(recording.record_confirmed(&peer)?, 0);
+    assert_eq!(recording.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
+fn settled_result_discards_predictions_and_unreachable_future_frames() -> Result<()> {
+    let mut host = room(MatchConfig::default())?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut recording = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    host.schedule(3, Command::End)?;
+    peer.receive(host.advance()?)?;
+    peer.receive(host.advance()?)?;
+    for tick in 3..=9 {
+        peer.predict(controls(tick, 0))?;
+        peer.advance()?;
+    }
+    assert_eq!(recording.record_confirmed(&peer)?, 2);
+    let end = host.advance()?;
+    let mut beyond = end.clone();
+    beyond.tick += 1;
+    for input in &mut beyond.inputs {
+        input.tick = beyond.tick;
+    }
+    peer.receive(beyond.clone())?;
+    peer.receive(end.clone())?;
+    peer.receive(end)?;
+    peer.receive(beyond)?;
+    assert_eq!(peer.snapshot(), host.snapshot());
+    assert_eq!(recording.record_confirmed(&peer)?, 1);
+    assert_eq!(recording.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<()> {
     let mut host = room(MatchConfig::default())?;
     let mut replay = Replay::new(host.snapshot());

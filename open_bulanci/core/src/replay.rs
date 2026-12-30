@@ -1,12 +1,14 @@
-use crate::lockstep::{self, AuthoritativeFrame, Authority, Predictor, Snapshot, Timeline};
+use crate::lockstep::{
+    self, AuthoritativeFrame, Authority, Predictor, Snapshot, StateHash, Timeline,
+};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
-const REPLAY_MAGIC: &[u8; 4] = b"OBRP";
-const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
+pub const REPLAY_MAGIC: &[u8; 4] = b"OBRP";
+pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FRAMES: usize = 60 * 60 * 60 * 4;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -50,20 +52,69 @@ impl Replay {
         Ok(())
     }
 
-    fn append<'a>(
+    fn append<'a, I: Iterator<Item = &'a AuthoritativeFrame>>(
         &mut self,
-        frames: impl Iterator<Item = &'a AuthoritativeFrame>,
         through: u64,
+        hash: StateHash,
+        since: impl Fn(u64) -> I,
     ) -> Result<usize> {
-        let before = self.len();
+        let cursor = self.last_tick();
+        let previous = self
+            .frames
+            .last()
+            .map_or(self.initial.hash, |frame| frame.hash);
+        if through == cursor && previous == hash {
+            return Ok(0);
+        }
+        ensure!(through >= cursor, "recording ahead of confirmed match");
+        ensure!(
+            through - self.initial.tick <= MAX_FRAMES as u64,
+            "replay exceeds duration limit"
+        );
+        let mut frames = since(cursor.saturating_sub(1)).peekable();
+        let overlap = frames.next_if(|frame| frame.tick == cursor);
+        if overlap.is_some_and(|frame| frame.hash != previous)
+            || (overlap.is_none() && !self.is_empty())
+        {
+            let mut recent = since(self.initial.tick).peekable();
+            let first = recent.peek().context("missing replay history")?.tick;
+            ensure!(
+                first - 1 <= cursor,
+                "missing replay history through tick {through}"
+            );
+            let keep = (first - 1 - self.initial.tick) as usize;
+            let mut game = Timeline::new(self.initial.clone())?;
+            for frame in &self.frames[..keep] {
+                game.apply(frame)?;
+            }
+            for frame in recent {
+                game.apply(frame)?;
+            }
+            ensure!(
+                game.snapshot.tick == through && game.snapshot.hash == hash,
+                "replay correction did not reach confirmed state"
+            );
+            self.frames.truncate(keep);
+            self.frames.extend(since(self.initial.tick).cloned());
+            return Ok(self.len() - keep);
+        }
+        let mut next = cursor;
+        let mut tail = previous;
         for frame in frames {
-            self.record(frame.clone())?;
+            ensure!(
+                next.checked_add(1) == Some(frame.tick),
+                "missing replay history through tick {through}"
+            );
+            frame.validate(self.initial.config.capacity)?;
+            next = frame.tick;
+            tail = frame.hash;
         }
         ensure!(
-            self.last_tick() == through,
+            next == through && tail == hash,
             "missing replay history through tick {through}"
         );
-        Ok(self.len() - before)
+        self.frames.extend(since(cursor).cloned());
+        Ok((through - cursor) as usize)
     }
 
     pub fn record_confirmed(&mut self, peer: &Predictor) -> Result<usize> {
@@ -71,10 +122,9 @@ impl Replay {
             *peer.config() == self.initial.config,
             "different replay configuration"
         );
-        self.append(
-            peer.confirmed_frames_since(self.last_tick()),
-            peer.confirmed_tick(),
-        )
+        self.append(peer.confirmed_tick(), peer.confirmed_hash(), |tick| {
+            peer.confirmed_frames_since(tick)
+        })
     }
 
     pub fn record_authoritative(&mut self, host: &Authority) -> Result<usize> {
@@ -82,7 +132,7 @@ impl Replay {
             *host.config() == self.initial.config,
             "different replay configuration"
         );
-        self.append(host.frames_since(self.last_tick()), host.tick())
+        self.append(host.tick(), host.hash(), |tick| host.frames_since(tick))
     }
 
     pub fn verify(&self) -> Result<Snapshot> {
