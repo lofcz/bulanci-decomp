@@ -3,7 +3,7 @@ use bulanci_core::transport::{
     invalid, random_token, send, valid_room, HostedGame, Message, Packet, Token, CHUNK_BYTES,
     MAX_ROOM_CHUNKS, SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
-use std::collections::HashMap;
+use std::collections::{hash_map::Entry, HashMap};
 use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Instant;
@@ -35,6 +35,8 @@ pub(super) struct Upload {
     room: String,
     chunks: u16,
     next: u16,
+    requested_end: u16,
+    pending: HashMap<u16, Vec<u8>>,
     bytes: Vec<u8>,
 }
 
@@ -43,7 +45,8 @@ impl Upload {
         self.owner.addr == from && self.owner.key == key
     }
 
-    fn request(&self, transfer: Token) -> Packet {
+    fn request(&mut self, transfer: Token) -> Packet {
+        self.requested_end = self.chunks.min(self.next + TRANSFER_WINDOW as u16);
         Packet::UploadRequest {
             key: self.owner.key,
             transfer,
@@ -137,7 +140,7 @@ impl Broker {
             return self.deny(from, key, "No hosted rooms available");
         }
         let transfer = random_token()?;
-        let upload = Upload {
+        let mut upload = Upload {
             owner: Member {
                 addr: from,
                 key,
@@ -149,6 +152,8 @@ impl Broker {
             room,
             chunks,
             next: 0,
+            requested_end: 0,
+            pending: HashMap::new(),
             bytes: Vec::new(),
         };
         send(&self.socket, from, &upload.request(transfer))?;
@@ -168,22 +173,28 @@ impl Broker {
             return Ok(());
         };
         if (upload.owner.addr != from && upload.pending_addr != Some(from))
-            || index != upload.next
+            || !(upload.next..upload.requested_end).contains(&index)
             || data.is_empty()
             || data.len() > CHUNK_BYTES
             || (index + 1 < upload.chunks && data.len() != CHUNK_BYTES)
         {
             return Ok(());
         }
+        let Entry::Vacant(chunk) = upload.pending.entry(index) else {
+            return Ok(());
+        };
+        chunk.insert(data);
         if upload.owner.addr != from {
             upload.owner.addr = from;
             upload.pending_addr = None;
         }
-        upload.bytes.extend(data);
-        upload.next += 1;
+        while let Some(chunk) = upload.pending.remove(&upload.next) {
+            upload.bytes.extend(chunk);
+            upload.next += 1;
+        }
         upload.owner.last_seen = now;
         if upload.next < upload.chunks {
-            if (upload.next as usize).is_multiple_of(TRANSFER_WINDOW) {
+            if upload.next == upload.requested_end {
                 send(&self.socket, from, &upload.request(transfer))?;
             }
             return Ok(());
@@ -269,5 +280,69 @@ impl Broker {
             }
             false
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::UdpSocket;
+
+    #[test]
+    fn reversed_upload_windows_keep_unique_chunks_and_resume_from_the_first_gap() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let mut broker = Broker::bind(local).unwrap();
+        let first = UdpSocket::bind(local).unwrap();
+        let next = UdpSocket::bind(local).unwrap();
+        let first = first.local_addr().unwrap();
+        let next = next.local_addr().unwrap();
+        let key = random_token().unwrap();
+        let now = Instant::now();
+        let window = TRANSFER_WINDOW as u16;
+        let count = window * 2 + 3;
+        broker
+            .create(first, "room".into(), key, count, now)
+            .unwrap();
+        let transfer = *broker.uploads.keys().next().unwrap();
+        let chunk = |index: u16| vec![index as u8; CHUNK_BYTES];
+        for index in (0..window).rev().filter(|&i| i != 2) {
+            broker
+                .upload(first, transfer, index, chunk(index), now)
+                .unwrap();
+        }
+        let later = now + SESSION_TIMEOUT / 2;
+        for duplicate in [0, 3, window, u16::MAX] {
+            broker
+                .upload(first, transfer, duplicate, chunk(99), later)
+                .unwrap();
+        }
+        let upload = &broker.uploads[&transfer];
+        assert_eq!(upload.next, 2);
+        assert_eq!(upload.pending.len(), TRANSFER_WINDOW - 3);
+        assert_eq!(upload.owner.last_seen, now);
+        broker
+            .create(next, "room".into(), key, count, later)
+            .unwrap();
+        broker.upload(next, transfer, 2, chunk(2), later).unwrap();
+        assert_eq!(broker.uploads[&transfer].next, window);
+        broker
+            .upload(first, transfer, window, chunk(99), later)
+            .unwrap();
+        for index in (window..window + 2)
+            .rev()
+            .chain((window + 2..count - 1).rev())
+        {
+            broker
+                .upload(next, transfer, index, chunk(index), later)
+                .unwrap();
+        }
+        let upload = &broker.uploads[&transfer];
+        assert_eq!(upload.next, count - 1);
+        assert_eq!(upload.requested_end, count);
+        assert!(upload.pending.is_empty());
+        assert_eq!(
+            upload.bytes,
+            (0..count - 1).flat_map(chunk).collect::<Vec<_>>()
+        );
     }
 }

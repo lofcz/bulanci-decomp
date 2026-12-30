@@ -255,6 +255,15 @@ fn delayed_lobby_cannot_restore_a_departed_player_or_move_their_successor_back()
 
 #[test]
 fn hosted_lobby_resumes_a_partial_upload_and_reuses_a_lost_offer_after_rebinding() {
+    resume_hosted_upload(0);
+}
+
+#[test]
+fn hosted_lobby_keeps_out_of_order_map_data_when_the_senders_address_changes() {
+    resume_hosted_upload(1);
+}
+
+fn resume_hosted_upload(delivered: u16) {
     let mut broker = Broker::bind(local()).unwrap();
     broker.set_hosted_limit(1).unwrap();
     let addr = broker.local_addr().unwrap();
@@ -285,8 +294,8 @@ fn hosted_lobby_resumes_a_partial_upload_and_reuses_a_lost_offer_after_rebinding
                     create = Some(packet.clone());
                 }
                 Packet::Upload { index, .. } => {
-                    partial = true;
-                    return *index == 0;
+                    partial |= *index == delivered;
+                    return *index == delivered;
                 }
                 _ => {}
             }
@@ -309,6 +318,7 @@ fn hosted_lobby_resumes_a_partial_upload_and_reuses_a_lost_offer_after_rebinding
                 Packet::UploadRequest { first, .. } => {
                     resumed_at.get_or_insert(*first);
                 }
+                Packet::Upload { index, .. } if *index == delivered => return false,
                 Packet::Offer { ticket, .. } => {
                     lost_ticket = Some(*ticket);
                     return false;
@@ -322,7 +332,7 @@ fn hosted_lobby_resumes_a_partial_upload_and_reuses_a_lost_offer_after_rebinding
         assert_eq!(host.closed, None);
         lost_ticket.is_some()
     });
-    assert_eq!(resumed_at, Some(1));
+    assert_eq!(resumed_at, Some(u16::from(delivered == 0)));
     assert_eq!(broker.hosted_count(), 1);
     let mut third = PacketProxy::new(addr);
     route.service = third.addr();

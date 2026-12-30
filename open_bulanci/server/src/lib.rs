@@ -16,6 +16,7 @@ pub use websocket::WebSocketGateway;
 
 const MAX_ROOMS: usize = 256;
 const MAX_CONNECTIONS_PER_ROOM: usize = 16;
+const MAX_CANCELLATIONS: usize = MAX_ROOMS * (MAX_CONNECTIONS_PER_ROOM + 1);
 
 struct Member {
     addr: SocketAddr,
@@ -39,6 +40,7 @@ pub struct Broker {
     relayed: u64,
     hosted_limit: usize,
     uploads: HashMap<Token, hosted::Upload>,
+    cancellations: HashMap<(SocketAddr, Token), Instant>,
 }
 
 impl Broker {
@@ -53,6 +55,7 @@ impl Broker {
             relayed: 0,
             hosted_limit: DEFAULT_HOSTED_ROOMS,
             uploads: HashMap::new(),
+            cancellations: HashMap::new(),
         })
     }
 
@@ -84,6 +87,8 @@ impl Broker {
     }
 
     fn expire(&mut self, now: Instant) {
+        self.cancellations
+            .retain(|_, canceled| now.duration_since(*canceled) < SESSION_TIMEOUT);
         self.rooms.retain(|_, room| {
             let alive = now.duration_since(room.host.last_seen) < SESSION_TIMEOUT;
             room.guests.retain(|ticket, guest| {
@@ -104,6 +109,13 @@ impl Broker {
 
     fn handle(&mut self, packet: Packet, from: SocketAddr, now: Instant) -> io::Result<()> {
         match packet {
+            Packet::Create { key, .. }
+            | Packet::Register { key, .. }
+            | Packet::Find { key, .. }
+                if self.cancellations.contains_key(&(from, key)) =>
+            {
+                return Ok(());
+            }
             Packet::Create { room, key, chunks } => self.create(from, room, key, chunks, now)?,
             Packet::Upload {
                 transfer,
@@ -147,6 +159,9 @@ impl Broker {
                 send(&self.socket, from, &Packet::Registered { key })?;
             }
             Packet::Unregister { key } => {
+                if self.cancellations.len() < MAX_CANCELLATIONS {
+                    self.cancellations.entry((from, key)).or_insert(now);
+                }
                 self.uploads.retain(|_, upload| !upload.owned_by(from, key));
                 if let Some(ticket) = self.routes.iter().find_map(|(ticket, name)| {
                     self.rooms
@@ -216,6 +231,7 @@ impl Broker {
                 }
                 guest.addr = from;
                 guest.detached = false;
+                self.cancellations.remove(&(from, key));
                 self.handle(
                     Packet::Find {
                         room,
@@ -337,5 +353,116 @@ impl Broker {
         }
         self.poll_hosted(now);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn late_room_opens_cannot_reclaim_a_canceled_name_or_upload_slot() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let owner = UdpSocket::bind(local).unwrap();
+        let from = owner.local_addr().unwrap();
+        let now = Instant::now();
+        for managed in [false, true] {
+            let mut broker = Broker::bind(local).unwrap();
+            broker.set_hosted_limit(1).unwrap();
+            let open = |key| {
+                if managed {
+                    Packet::Create {
+                        room: "room".into(),
+                        key,
+                        chunks: 2,
+                    }
+                } else {
+                    Packet::Register {
+                        room: "room".into(),
+                        key,
+                        sequence: 1,
+                    }
+                }
+            };
+            let key = random_token().unwrap();
+            broker.handle(open(key), from, now).unwrap();
+            broker
+                .handle(Packet::Unregister { key }, from, now)
+                .unwrap();
+            broker.handle(open(key), from, now).unwrap();
+            assert!(broker.rooms.is_empty());
+            assert!(broker.uploads.is_empty());
+            let fresh = random_token().unwrap();
+            broker.handle(open(fresh), from, now).unwrap();
+            broker
+                .handle(Packet::Unregister { key }, from, now)
+                .unwrap();
+            if managed {
+                assert!(broker
+                    .uploads
+                    .values()
+                    .any(|upload| upload.owned_by(from, fresh)));
+            } else {
+                assert_eq!(broker.rooms["room"].host.key, fresh);
+            }
+            broker.expire(now + SESSION_TIMEOUT);
+            assert!(broker.cancellations.is_empty());
+        }
+    }
+
+    #[test]
+    fn canceled_finds_do_not_rebook_a_guest_and_a_valid_ticket_can_return_to_a_previous_endpoint() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let host = UdpSocket::bind(local).unwrap();
+        let first = UdpSocket::bind(local).unwrap();
+        let second = UdpSocket::bind(local).unwrap();
+        let mut broker = Broker::bind(local).unwrap();
+        let now = Instant::now();
+        broker
+            .handle(
+                Packet::Register {
+                    room: "room".into(),
+                    key: random_token().unwrap(),
+                    sequence: 1,
+                },
+                host.local_addr().unwrap(),
+                now,
+            )
+            .unwrap();
+        let key = random_token().unwrap();
+        let first = first.local_addr().unwrap();
+        let second = second.local_addr().unwrap();
+        let find = Packet::Find {
+            room: "room".into(),
+            key,
+            relay_only: true,
+        };
+        broker.handle(find.clone(), first, now).unwrap();
+        let ticket = *broker.routes.keys().next().unwrap();
+        let refresh = |sequence| Packet::Refresh {
+            room: "room".into(),
+            key,
+            ticket,
+            relay_only: true,
+            sequence,
+        };
+        broker.handle(refresh(1), second, now).unwrap();
+        broker
+            .handle(Packet::Unregister { key }, first, now)
+            .unwrap();
+        broker.handle(find.clone(), first, now).unwrap();
+        assert_eq!(broker.routes.len(), 1);
+        let returned = now + RECONNECT_GRACE;
+        broker.handle(refresh(2), first, returned).unwrap();
+        let guest = &broker.rooms["room"].guests[&ticket];
+        assert_eq!(guest.addr, first);
+        assert_eq!(guest.last_seen, returned);
+        broker
+            .handle(Packet::Unregister { key }, first, returned)
+            .unwrap();
+        broker.handle(find, first, returned).unwrap();
+        assert!(broker.routes.is_empty());
+        assert!(broker.rooms["room"].guests.is_empty());
     }
 }
