@@ -4,7 +4,16 @@ pub(crate) use touch::TouchMode;
 use crate::gfx::Rect;
 use std::collections::BTreeSet;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
+
+fn keyboard_code(physical: PhysicalKey, logical: &Key) -> Option<KeyCode> {
+    match (physical, logical) {
+        (_, Key::Named(NamedKey::NumLock)) => Some(KeyCode::NumLock),
+        (_, Key::Named(NamedKey::Pause)) => Some(KeyCode::Pause),
+        (PhysicalKey::Code(code), _) => Some(code),
+        _ => None,
+    }
+}
 
 #[derive(Default, Debug)]
 pub struct Input {
@@ -36,7 +45,7 @@ impl Input {
                 is_synthetic: false,
                 ..
             } => {
-                if let PhysicalKey::Code(key) = event.physical_key {
+                if let Some(key) = keyboard_code(event.physical_key, &event.logical_key) {
                     self.key(key, event.state.is_pressed());
                 }
                 if event.state.is_pressed() {
@@ -141,6 +150,27 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn num_lock_and_pause_do_not_steal_split_keyboard_controls() {
+        for (physical, logical, expected) in [
+            (KeyCode::Pause, NamedKey::NumLock, KeyCode::NumLock),
+            (KeyCode::ControlLeft, NamedKey::Pause, KeyCode::Pause),
+            (
+                KeyCode::ControlLeft,
+                NamedKey::Control,
+                KeyCode::ControlLeft,
+            ),
+            (KeyCode::Numpad8, NamedKey::ArrowUp, KeyCode::Numpad8),
+            (KeyCode::Numpad0, NamedKey::Insert, KeyCode::Numpad0),
+        ] {
+            assert_eq!(
+                keyboard_code(PhysicalKey::Code(physical), &Key::Named(logical)),
+                Some(expected)
+            );
+        }
+    }
+
     #[test]
     fn edges_outlive_fast_taps_and_focus_loss_clears_held_keys() {
         let mut input = Input::default();
