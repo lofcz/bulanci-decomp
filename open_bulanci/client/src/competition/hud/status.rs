@@ -400,7 +400,10 @@ impl Deck<'_> {
             ("5   6   7", "Mine, detonator, sniper rifle"),
             ("8   9   0", "Flash, smoke, HE grenade"),
             ("B   Y / N", "Call a vote, approve or reject"),
-            ("Tab   PgUp / PgDn", "Scores and pages"),
+            (
+                "Tab    PgUp / PgDn",
+                "Scores, pages    /    Enter finds you",
+            ),
             ("F3   F9", "Connection, observer offline"),
             ("Esc", "Game menu"),
             ("H   or tap", "Close this guide"),
@@ -453,7 +456,7 @@ impl Deck<'_> {
             row("Drop bomb", "Pass the bomb to a teammate");
         }
         row("Vote", "Choose a map or kick a player");
-        row("Scores   /   Menu", "Standings or game menu");
+        row("Scores   /   Menu", "Tap your rank to find your row");
         row("Tap anywhere", "Close this guide");
     }
 }

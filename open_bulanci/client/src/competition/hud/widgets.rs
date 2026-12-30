@@ -1,7 +1,6 @@
 use super::super::Font;
 use crate::gfx::{Canvas, Color};
-use bulanci_core::arena::{rules::ObjectiveEvent, Actor, Event, Frame, Mode, Phase, HZ};
-use std::cmp::Reverse;
+use bulanci_core::arena::{rules::ObjectiveEvent, Event, Frame, Mode, Phase, HZ};
 
 pub(crate) const INK: Color = Color::new(13, 19, 27, 238);
 pub(crate) const GLASS: Color = Color::new(16, 23, 31, 218);
@@ -12,10 +11,6 @@ pub(crate) const GOLD: Color = Color::new(255, 202, 97, 255);
 pub(crate) const AQUA: Color = Color::new(101, 223, 195, 255);
 pub(crate) const BLUE: Color = Color::new(117, 200, 255, 255);
 pub(crate) const RED: Color = Color::new(255, 128, 117, 255);
-pub(crate) const ROWS: usize = 12;
-pub(crate) const FIRST_ROW: i32 = 144;
-pub(crate) const SCORE_X: std::ops::Range<i32> = 98..702;
-pub(crate) const ROW: i32 = 27;
 
 pub(crate) fn team(id: u8) -> Color {
     match id {
@@ -59,36 +54,6 @@ pub(crate) fn outcome(frame: &Frame) -> Option<String> {
         _ => "",
     };
     Some(format!("{team} wins the {prize}{reason}"))
-}
-
-pub(crate) fn ranking(frame: &Frame) -> Vec<&Actor> {
-    let mut ranked: Vec<_> = frame.players.iter().filter(|p| p.connected).collect();
-    ranked.sort_unstable_by_key(|p| {
-        (
-            Reverse(frame.mode == Mode::BattleRoyale && p.alive()),
-            Reverse(if frame.mode == Mode::Lives {
-                p.lives
-            } else {
-                0
-            }),
-            Reverse(p.score),
-            Reverse(p.kills),
-            Reverse(p.assists),
-            p.deaths,
-            p.id,
-        )
-    });
-    ranked
-}
-
-pub(crate) fn pages(frame: &Frame) -> usize {
-    frame
-        .players
-        .iter()
-        .filter(|p| p.connected)
-        .count()
-        .div_ceil(ROWS)
-        .max(1)
 }
 
 #[derive(Clone, Copy)]
@@ -304,130 +269,6 @@ impl Deck<'_> {
                 }
             }
             _ => String::new(),
-        }
-    }
-
-    pub(crate) fn scores(
-        &mut self,
-        f: &Frame,
-        page: usize,
-        current: Option<u8>,
-        hint: &str,
-        broadcast: bool,
-    ) {
-        let count = pages(f);
-        let page = page.min(count - 1);
-        let start = page * ROWS;
-        let x = SCORE_X.start;
-        let width = SCORE_X.end - x;
-        let ranked = ranking(f);
-        let competitive = f.mode == Mode::Competitive;
-        let lives = f.mode == Mode::Lives;
-        let teams = f.mode.team_play();
-        let observer = current.and_then(|id| f.player(id));
-        self.panel(x - 4, 80, width + 8, 436, INK);
-        self.text(x + 14, 102, f.mode.name(), GOLD);
-        let mark = if count > 1 {
-            format!("Page {} / {count}", page + 1)
-        } else {
-            format!("{} players", ranked.len())
-        };
-        self.text(688 - self.font.width(&mark), 102, &mark, PALE);
-        if teams {
-            let score = format!("{}   -   {}", f.scores[0], f.scores[1]);
-            self.center(400, 102, &score, WHITE);
-            self.fill(400 - self.font.width(&score) / 2 - 24, 100, 14, 4, team(0));
-            self.fill(410 + self.font.width(&score) / 2, 100, 14, 4, team(1));
-        }
-        self.fill(x + 8, 118, width - 16, 1, LINE);
-        self.text(146, 132, "Player", PALE);
-        let hp_x = if f.economy { 296 } else { 350 };
-        self.center(hp_x, 132, if lives { "Lives" } else { "HP" }, PALE);
-        if f.economy {
-            self.center(352, 132, "Cash", PALE);
-        }
-        self.center(408, 132, "K", PALE);
-        if teams {
-            self.center(449, 132, "A", PALE);
-        }
-        let deaths_x = if teams { 490 } else { 474 };
-        self.center(deaths_x, 132, "D", PALE);
-        let damage_x = if competitive { 541 } else { 568 };
-        self.center(damage_x, 132, if competitive { "ADR" } else { "DMG" }, PALE);
-        if competitive {
-            self.center(596, 132, "MVP", PALE);
-        }
-        self.center(662, 132, "Score", PALE);
-
-        for (i, p) in ranked.into_iter().skip(start).take(ROWS).enumerate() {
-            let y = FIRST_ROW + i as i32 * ROW;
-            let color = team(p.team);
-            if Some(p.id) == current {
-                self.fill(
-                    x,
-                    y,
-                    width,
-                    ROW - 1,
-                    Color::new(color.r, color.g, color.b, 36),
-                );
-                self.fill(x, y, 3, ROW - 1, color);
-            } else if i % 2 == 0 {
-                self.fill(x, y, width, ROW - 1, Color::new(214, 221, 227, 10));
-            }
-            let ink = if p.alive() { WHITE } else { PALE };
-            let y = y + ROW / 2;
-            self.center(x + 24, y, &(start + i + 1).to_string(), PALE);
-            self.text(
-                146,
-                y,
-                &self.fit(&p.name, hp_x - 179),
-                if p.alive() { color } else { PALE },
-            );
-            let hp = if lives {
-                p.lives.to_string()
-            } else if !p.alive() {
-                "Out".into()
-            } else if p.visible {
-                p.hp.to_string()
-            } else {
-                "-".into()
-            };
-            self.center(hp_x, y, &hp, if p.alive() { AQUA } else { PALE });
-            if f.economy {
-                let show_cash = broadcast || observer.is_some_and(|viewer| viewer.allied(p));
-                if show_cash {
-                    self.center(352, y, &format!("${}", p.cash), GOLD);
-                } else {
-                    self.center(352, y, "-", PALE);
-                }
-            }
-            self.center(408, y, &p.kills.to_string(), ink);
-            if teams {
-                self.center(449, y, &p.assists.to_string(), ink);
-            }
-            self.center(deaths_x, y, &p.deaths.to_string(), ink);
-            let damage = if competitive {
-                let rounds = u32::from(f.round.max(1));
-                (p.damage.saturating_add(rounds / 2)) / rounds
-            } else {
-                p.damage
-            };
-            self.center(damage_x, y, &damage.to_string(), ink);
-            if competitive {
-                self.center(
-                    596,
-                    y,
-                    &p.mvps.to_string(),
-                    if p.round_mvp { GOLD } else { ink },
-                );
-            }
-            self.center(662, y, &p.score.to_string(), ink);
-        }
-        self.fill(x + 8, 475, width - 16, 1, LINE);
-        self.center(400, 495, hint, PALE);
-        if count > 1 {
-            self.text(164, 495, "< Prev", GOLD);
-            self.text(576, 495, "Next >", GOLD);
         }
     }
 }

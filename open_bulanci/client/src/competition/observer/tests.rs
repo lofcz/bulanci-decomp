@@ -320,12 +320,12 @@ fn full_battle_royale_ranking_pages_cover_every_live_seat() {
     assert!(o.panel == Panel::None);
     o.key(Tab, true);
     o.wheel(1.);
-    assert_eq!(o.page, 8);
-    o.click(215, 210);
+    assert_eq!(o.page, 4);
+    o.click(540, 410);
     assert_eq!(subject(&o), Some(0));
     o.key(Tab, true);
     o.key(PageUp, true);
-    o.click(215, 240);
+    o.click(540, 440);
     assert_eq!(subject(&o), Some(0));
     assert!(o.panel == Panel::Scores);
     o.key(PageDown, true);

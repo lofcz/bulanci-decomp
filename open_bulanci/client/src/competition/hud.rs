@@ -1,6 +1,7 @@
 pub(crate) mod ballot;
 mod callouts;
 pub(super) mod radar;
+pub(super) mod scores;
 mod status;
 #[cfg(test)]
 mod tests;
@@ -257,6 +258,8 @@ impl Hud {
                 self.toggle(panel);
                 if self.panel == Panel::Vote {
                     self.ballot.open(frame, local);
+                } else if self.panel == Panel::Scores {
+                    self.page = scores::player_page(frame, local);
                 }
             }
             return VoteCommand::None;
@@ -288,17 +291,24 @@ impl Hud {
                 }
             }
             Panel::Scores => {
-                let prev = key(PageUp)
-                    || input.wheel > 0.
-                    || matches!(click, Some((144..=255, 475..=516)));
-                let next = key(PageDown)
-                    || input.wheel < 0.
-                    || matches!(click, Some((545..=656, 475..=516)));
-                let count = pages(frame);
-                if prev || next {
-                    self.page = (self.page + if prev { count - 1 } else { 1 }) % count;
-                } else if click.is_some() || key(Backspace) {
+                let prev = key(PageUp) || key(ArrowLeft) || input.wheel > 0.;
+                let next = key(PageDown) || key(ArrowRight) || input.wheel < 0.;
+                if key(Backspace) {
                     self.panel = Panel::Play;
+                } else if let Some(point) = click {
+                    match scores::click(frame, self.page, scores::Viewer::Player(local), point) {
+                        scores::Action::Page(page) => self.page = page,
+                        scores::Action::Close => self.panel = Panel::Play,
+                        _ => (),
+                    }
+                } else if key(Enter) || key(NumpadEnter) {
+                    self.page = scores::player_page(frame, local);
+                } else if key(Home) {
+                    self.page = 0;
+                } else if key(End) {
+                    self.page = scores::pages(frame) - 1;
+                } else if prev || next {
+                    self.page = scores::turn(self.page, scores::pages(frame), prev);
                 }
             }
             Panel::Weapons if key(Backspace) => self.panel = Panel::Play,
@@ -344,7 +354,7 @@ impl Hud {
             );
         }
         match self.panel {
-            Panel::Scores => d.scores(frame, self.page, Some(local), "Tab or tap to close", false),
+            Panel::Scores => d.scores(frame, self.page, scores::Viewer::Player(local)),
             Panel::Help => d.player_help(self.touch, frame),
             Panel::Weapons => {
                 self.picker.draw(&mut d, cast, player, frame, self.touch);

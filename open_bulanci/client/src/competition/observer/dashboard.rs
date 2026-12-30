@@ -1,4 +1,4 @@
-use super::super::hud::widgets::*;
+use super::super::hud::{scores, widgets::*};
 use super::{Canvas, Drag, Font, Frame, KeyCode, Observer, Panel, View};
 use bulanci_core::arena::{Event, Point, HZ, MAX_HEALTH};
 
@@ -14,12 +14,8 @@ impl Observer {
     pub(super) fn turn_page(&mut self, previous: bool) {
         self.hidden = false;
         self.panel = Panel::Scores;
-        let count = self.frame().map_or(1, pages);
-        self.page = if previous {
-            self.page + count - 1
-        } else {
-            self.page + 1
-        } % count;
+        let count = self.frame().map_or(1, scores::pages);
+        self.page = scores::turn(self.page, count, previous);
     }
 
     pub(super) fn scrub(&mut self, x: i32) {
@@ -86,21 +82,16 @@ impl Observer {
         }
         if self.panel == Panel::Scores {
             if let Some(frame) = self.frame() {
-                if SCORE_X.contains(&x) && (FIRST_ROW..FIRST_ROW + ROW * ROWS as i32).contains(&y) {
-                    let offset =
-                        self.page.min(pages(frame) - 1) * ROWS + ((y - FIRST_ROW) / ROW) as usize;
-                    if let Some(actor) = ranking(frame)
-                        .get(offset)
-                        .filter(|p| p.visible && p.alive())
-                    {
-                        self.director.focus(actor.id);
+                let viewer = scores::Viewer::Broadcast(self.director.subject(frame).map(|p| p.id));
+                match scores::click(frame, self.page, viewer, (x, y)) {
+                    scores::Action::Page(page) => self.page = page,
+                    scores::Action::Close => self.panel = Panel::None,
+                    scores::Action::Follow(id) => {
+                        self.director.focus(id);
                         self.panel = Panel::None;
                     }
-                    return true;
+                    scores::Action::None => (),
                 }
-            }
-            if (475..516).contains(&y) {
-                self.turn_page(x < 400);
                 return true;
             }
         }
@@ -134,9 +125,7 @@ impl Observer {
             Panel::Scores => d.scores(
                 frame,
                 self.page,
-                self.director.subject(frame).map(|p| p.id),
-                "Click a live player to follow",
-                true,
+                scores::Viewer::Broadcast(self.director.subject(frame).map(|p| p.id)),
             ),
             Panel::Help => d.help(self.recording.is_some()),
             Panel::Tactics => self.draw_map(&mut d, frame),
