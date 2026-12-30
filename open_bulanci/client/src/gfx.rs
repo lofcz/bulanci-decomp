@@ -91,6 +91,11 @@ impl Texture {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self> {
+        if bytes.starts_with(&[0xff, 0xd8]) {
+            if let Ok(texture) = crate::arena::decode_jpeg(bytes) {
+                return Ok(texture);
+            }
+        }
         let image = image::load_from_memory(bytes)?.into_rgba8();
         Self::from_rgba(image.width(), image.height(), image.into_raw())
     }
@@ -259,6 +264,55 @@ impl Canvas {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grayscale_jpegs_still_decode_as_opaque_textures() -> Result<()> {
+        let mut bytes = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new(&mut bytes).encode(
+            &[85; 64],
+            8,
+            8,
+            image::ColorType::L8,
+        )?;
+        let texture = Texture::decode(&bytes)?;
+        assert_eq!((texture.width(), texture.height()), (8, 8));
+        assert!(texture
+            .0
+            .rgba
+            .chunks_exact(4)
+            .all(|p| p == [85, 85, 85, 255]));
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires orig/bulanci.exe"]
+    fn menu_jpeg_matches_the_retail_background() -> Result<()> {
+        use crate::arena::RetailAssets;
+        use crate::asset::AssetServer;
+        use crate::generated::assets::menu::backgrounds::BG_MENU;
+        use bulanci_core::assets::AssetFileSystem;
+        use std::path::Path;
+
+        let server = AssetServer::new(Arc::new(AssetFileSystem::load()?));
+        let menu = Texture::decode(&server.bytes(BG_MENU))?;
+        let retail = RetailAssets::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
+        let expected = retail.texture(0x1013b, 0).unwrap();
+        assert_eq!(
+            (menu.width(), menu.height()),
+            (expected.width(), expected.height())
+        );
+        let differences = menu
+            .0
+            .rgba
+            .chunks_exact(4)
+            .zip(expected.0.rgba.chunks_exact(4))
+            .filter(|(actual, reference)| actual != reference)
+            .count();
+        assert_eq!(differences, 0);
+        Ok(())
+    }
+
     #[test]
     fn viewport_and_input_share_the_same_transform() {
         for (w, h) in [(800, 600), (1920, 1080), (640, 1136), (1733, 1001)] {
