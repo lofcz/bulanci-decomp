@@ -1,4 +1,4 @@
-use super::SpriteOptions;
+use super::{Opacity, SpriteOptions};
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::eap::{
     image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG},
@@ -136,6 +136,22 @@ pub(super) struct Sprite {
 }
 
 impl Sprite {
+    pub(super) fn texture_opacity(&self, frame: usize, options: SpriteOptions) -> Opacity {
+        let image = &self.frames[frame];
+        if options.opacity == Opacity::Blended
+            && self.bits == 32
+            && self.color_key == u32::MAX
+            && image.mask.is_empty()
+            && options.mask.is_none()
+        {
+            Opacity::Blended
+        } else if options.opacity != Opacity::Source && image.opacity != u8::MAX {
+            Opacity::Opaque
+        } else {
+            Opacity::Source
+        }
+    }
+
     pub fn indices(&self, frame: usize) -> Option<impl Iterator<Item = u8> + '_> {
         let bits = self.bits;
         if bits > 8 {
@@ -164,17 +180,20 @@ impl Sprite {
     ) -> Result<Vec<u8>> {
         let image = &self.frames[frame];
         let mask = mask.unwrap_or(&image.mask);
-        let opacity = if options.override_opacity {
-            u8::MAX
-        } else {
+        let opacity = if options.opacity == Opacity::Source {
             image.opacity
+        } else {
+            u8::MAX
         };
         let area = self.width * self.height;
         ensure!(
             mask.is_empty() || mask.len() >= area,
             "mask smaller than sprite"
         );
-        let keyed = self.color_key != u32::MAX || !mask.is_empty() || opacity != u8::MAX;
+        let keyed = self.color_key != u32::MAX
+            || !mask.is_empty()
+            || opacity != u8::MAX
+            || options.opacity == Opacity::Blended;
         let mut output = Vec::with_capacity(area * 4);
         let mut push = |index: usize, key: u32, rgb: [u8; 3]| {
             let alpha = if keyed && key == self.color_key {

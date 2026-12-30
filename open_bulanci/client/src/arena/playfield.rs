@@ -103,7 +103,7 @@ impl Playfield<'_> {
         }
         let options = SpriteOptions {
             mask: view.mask,
-            override_opacity: view.opacity.is_some(),
+            opacity: view.opacity.into(),
             ..Default::default()
         };
         if let Some(texture) = self.assets.variant(level, id, view.frame, options) {
@@ -154,7 +154,7 @@ impl Playfield<'_> {
             return;
         }
         let options = SpriteOptions {
-            override_opacity: opacity != u8::MAX,
+            opacity: (opacity != u8::MAX).then_some(opacity).into(),
             ..Default::default()
         };
         let Some(body) = self.assets.variant(
@@ -326,9 +326,7 @@ mod tests {
     use bulanci_core::levels::{LevelRuntime, FIRST_LEVEL_RESOURCE, STOCK_LEVELS};
 
     fn indexed_images(entries: &[(u32, u8, u8)]) -> anyhow::Result<RetailAssets> {
-        let mut table = (entries.len() as u64).to_le_bytes().to_vec();
-        let mut data = Vec::new();
-        for &(id, pixel, opacity) in entries {
+        bitmap_pack(entries.iter().map(|&(id, pixel, opacity)| {
             let mut bitmap = Vec::new();
             for value in [1u32, 1, 3, 1, u32::MAX] {
                 bitmap.extend(value.to_le_bytes());
@@ -339,6 +337,16 @@ mod tests {
             bitmap.extend(0u32.to_le_bytes());
             bitmap.extend(0x00ffffffu32.to_le_bytes());
             bitmap.push(pixel);
+            (id, bitmap)
+        }))
+    }
+
+    fn bitmap_pack(
+        entries: impl ExactSizeIterator<Item = (u32, Vec<u8>)>,
+    ) -> anyhow::Result<RetailAssets> {
+        let mut table = (entries.len() as u64).to_le_bytes().to_vec();
+        let mut data = Vec::new();
+        for (id, bitmap) in entries {
             for field in [90, id, BITMAP] {
                 table.extend(field.to_le_bytes());
             }
@@ -363,6 +371,81 @@ mod tests {
         view.opacity = None;
         view.mask = None;
         Ok(view)
+    }
+
+    fn fading_bgra_view() -> anyhow::Result<Canvas> {
+        let mut bitmap = Vec::new();
+        for value in [2u32, 1, 6, 8, u32::MAX] {
+            bitmap.extend(value.to_le_bytes());
+        }
+        bitmap.extend([255, 0, 0, 0, 0, 0]);
+        bitmap.extend(u32::MAX.to_le_bytes());
+        bitmap.extend(0x00ffffffu32.to_le_bytes());
+        let id = FIRST_LEVEL_RESOURCE;
+        let assets = bitmap_pack(std::iter::once((id, bitmap)))?;
+        let mut scene = Playfield {
+            assets: &assets,
+            pieces: Vec::new(),
+        };
+        let mut view = single_pixel_view()?;
+        view.resources = vec![id];
+        view.width = 2;
+        for (x, alpha) in [None, Some(127), Some(255), Some(63)]
+            .into_iter()
+            .enumerate()
+        {
+            view.x = x as i32 * 2;
+            view.opacity = alpha;
+            scene.level_view(None, &view);
+        }
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 8, 1, Color::BLACK);
+        scene.paint(&mut canvas);
+        Ok(canvas)
+    }
+
+    #[test]
+    fn bgra_fades_test_the_full_color_key_and_reuse_blended_textures() -> anyhow::Result<()> {
+        let canvas = fading_bgra_view()?;
+        let layers = &canvas.batches[1..];
+        assert_eq!(layers.len(), 4);
+        assert_eq!(layers[0].texture.key(), layers[2].texture.key());
+        assert_eq!(layers[1].texture.key(), layers[3].texture.key());
+        assert_eq!(layers[0].texture.0.rgba, [255; 8]);
+        assert_eq!(
+            layers[1].texture.0.rgba,
+            [255, 255, 255, 0, 255, 255, 255, 255]
+        );
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter"]
+    fn bgra_fades_preserve_the_background_at_keyed_pixels() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+        let canvas = fading_bgra_view()?;
+        for (depth, channels) in [
+            (ColorDepth::TrueColor, [255; 3]),
+            (ColorDepth::Rgb565, [248, 252, 248]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&canvas)?;
+            let output = renderer.capture()?;
+            for (x, value) in [255u8, 255, 0, 127, 255, 255, 0, 63]
+                .into_iter()
+                .enumerate()
+            {
+                let expected = channels.map(|mask| value & mask);
+                assert_eq!(
+                    output[(x as u32, 0)].0[..3],
+                    expected,
+                    "{depth:?}, pixel {x}"
+                );
+            }
+        }
+        Ok(())
     }
 
     fn masked_views() -> anyhow::Result<Canvas> {

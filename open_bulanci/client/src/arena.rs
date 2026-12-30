@@ -35,10 +35,28 @@ pub(crate) fn decode_bmp(bytes: &[u8]) -> Result<Texture> {
 }
 
 #[derive(Clone, Copy, Default, Hash, Eq, PartialEq, Ord, PartialOrd)]
+enum Opacity {
+    #[default]
+    Source,
+    Opaque,
+    Blended,
+}
+
+impl From<Option<u8>> for Opacity {
+    fn from(value: Option<u8>) -> Self {
+        match value {
+            None => Self::Source,
+            Some(u8::MAX) => Self::Opaque,
+            Some(_) => Self::Blended,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Hash, Eq, PartialEq, Ord, PartialOrd)]
 struct SpriteOptions {
     color: Option<u8>,
     mask: Option<u32>,
-    override_opacity: bool,
+    opacity: Opacity,
 }
 
 #[derive(Clone, Copy, Hash, Eq, PartialEq, Ord, PartialOrd)]
@@ -264,7 +282,7 @@ impl RetailAssets {
         let sprite = owner.sprite(id)?;
         let frame = frame % sprite.frames.len();
         options.color = options.color.map(|color| color.min(8));
-        options.override_opacity &= sprite.frames[frame].opacity != u8::MAX;
+        options.opacity = sprite.texture_opacity(frame, options);
         let key = ImageKey { id, frame, options };
         let cache = match options.mask {
             Some(mask) if mask >= FIRST_LEVEL_RESOURCE => self.level_owner(level, mask),
