@@ -255,6 +255,37 @@ fn with_the_rabbit_present_the_last_bot_timer_precedes_the_bird_marker() -> Resu
 }
 
 #[test]
+fn steel_works_revives_simultaneous_blast_victims_in_animation_order() -> Result<()> {
+    let mut game = Training::recording(65857, 6766, 5032, 17)?;
+    for poll in 0..1472 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert!(!game.sim.player(127).unwrap().is_alive);
+    assert!(!game.sim.player(0).unwrap().is_alive);
+    game.poll(1472, TRAINING_INPUT)?;
+    assert_eq!(
+        game.sim.state.events,
+        [
+            GameEvent::Respawn { player: 127 },
+            GameEvent::Respawn { player: 0 },
+            GameEvent::Fired {
+                player: 125,
+                weapon: Weapon::Pistol,
+            },
+        ]
+    );
+    assert_eq!(
+        game.sim.player(127).unwrap().bounds().origin(),
+        Position::new(458, 223)
+    );
+    assert_eq!(
+        game.sim.player(0).unwrap().bounds().origin(),
+        Position::new(64, 66)
+    );
+    Ok(())
+}
+
+#[test]
 fn steel_works_retains_the_teleport_pose_when_a_blast_hits() -> Result<()> {
     let mut game = Training::load(65857, 11300)?;
     let actions = [UP, UP, UP, UP, UP, UP, RIGHT, RIGHT, UP, FIRE, FIRE, FIRE];

@@ -34,6 +34,10 @@ impl Death {
         }
     }
 
+    fn ends_at(self) -> u64 {
+        self.started_ms.saturating_add(self.duration_ms)
+    }
+
     fn frame_time(self) -> u64 {
         match self.track {
             0x100da => 57,
@@ -120,7 +124,7 @@ impl EngineSimulation {
             self.state.round.elimination_order.push(victim);
             p.respawn_ms = None;
         } else {
-            p.respawn_ms = Some(now + death.duration_ms);
+            p.respawn_ms = Some(death.ends_at());
         }
         self.state.deaths.push(death);
         if vampire {
@@ -235,42 +239,42 @@ impl EngineSimulation {
     pub(super) fn advance_deaths(&mut self) {
         let now = self.elapsed_ms();
         self.state.deaths.retain_mut(|death| {
-            let age = now.saturating_sub(death.started_ms);
-            if age >= death.duration_ms {
+            if now >= death.ends_at() {
+                if self.state.players.iter().any(|player| {
+                    player.id == death.player_id
+                        && player.respawn_ms == Some(death.ends_at())
+                }) {
+                    self.posted.push((death.player_id, ActorMessage::Respawn));
+                }
                 return false;
             }
+            let age = now.saturating_sub(death.started_ms);
             death.frame = (age / death.frame_time()) as u8;
             if death.frame >= death.collision_end_frame {
                 death.collision = None;
             }
             true
         });
-        let mut revive = None;
         if self.state.game_started
             && self.state.level_id == 0x10144
             && now >= self.state.round.next_vampire_ms
         {
             self.state.round.next_vampire_ms += 7000;
-            revive = self
+            if let Some(player) = self
                 .state
                 .players
                 .iter()
-                .find(|p| p.is_vampire() && p.respawn_ms.is_some())
-                .map(|p| p.id);
+                .find(|p| p.is_vampire() && p.respawn_ms.is_some_and(|time| time > now))
+            {
+                self.posted.push((player.id, ActorMessage::Respawn));
+            }
         }
-        for i in 0..self.state.players.len() {
-            let p = &mut self.state.players[i];
+        for p in &mut self.state.players {
             if let Some(start) = p.fade_started_ms {
                 p.opacity = ((now.saturating_sub(start) / 100).min(10) * 10) as u8;
                 if p.opacity == 100 {
                     p.fade_started_ms = None;
                 }
-            }
-            let id = p.id;
-            if p.respawn_ms
-                .is_some_and(|time| time <= now || Some(id) == revive)
-            {
-                self.posted.push((id, ActorMessage::Respawn));
             }
         }
     }
