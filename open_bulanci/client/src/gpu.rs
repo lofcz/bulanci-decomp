@@ -539,6 +539,9 @@ fn pass<'a>(
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+mod scenarios;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
     use crate::gfx::Color;
