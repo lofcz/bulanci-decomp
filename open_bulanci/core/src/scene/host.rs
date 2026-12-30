@@ -1084,6 +1084,10 @@ fn install_api(lua: &Lua, inner: &Rc<RefCell<Inner>>) -> LuaResult<()> {
     b.set("hovered", lua.create_function(move |_, id: u32| {
         Ok(s.borrow().hover_node == Some(id))
     })?)?;
+    let s = shared!();
+    b.set("pressed", lua.create_function(move |_, id: u32| {
+        Ok(s.borrow().press_node == Some(id))
+    })?)?;
 
     // --- keyboard ----------------------------------------------------------
     let s = shared!();

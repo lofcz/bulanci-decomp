@@ -41,6 +41,9 @@ pub(super) fn describe(path: &Path) -> Result<LevelDescriptor> {
 }
 
 fn save(index: &Path, entries: &Catalog) -> Result<()> {
+    if let Some(dir) = index.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
     let tmp = index.with_extension(format!("{}.tmp", std::process::id()));
     let data = serde_json::to_vec(entries)?;
     std::fs::write(&tmp, data)?;
@@ -52,9 +55,7 @@ fn save(index: &Path, entries: &Catalog) -> Result<()> {
 }
 
 pub(super) fn installed(paths: Vec<PathBuf>) -> Vec<(PathBuf, LevelDescriptor)> {
-    let index = std::env::current_exe()
-        .ok()
-        .map(|exe| exe.with_file_name(INDEX_NAME));
+    let index = crate::settings::data_dir().map(|dir| dir.join(INDEX_NAME));
     load(paths, index.as_deref())
 }
 

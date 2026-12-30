@@ -338,6 +338,7 @@ impl ClientApp {
             let (source, pack) = self.game.maps.open(setup.level)?;
             let config = session::config(&setup, &source, seed, countdown)?;
             let session = Session::local(&setup, config, source)?;
+            self.menus.settings.level = setup.level;
             self.enter_play(session, pack);
         }
         self.game.setup = Some(setup);

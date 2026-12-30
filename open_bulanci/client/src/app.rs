@@ -56,6 +56,7 @@ pub struct ClientApp {
 
     pub mouse_logical: (f32, f32),
     pub mouse_left_down: bool,
+    pub(crate) wait_for_release: bool,
 
     pub menu_btn_off: crate::atlas::Atlas,
     pub menu_btn_on: crate::atlas::Atlas,
@@ -71,11 +72,11 @@ impl ClientApp {
             AudioManager::new()
         };
         let preferences = settings::default_store();
-        let mut settings = settings::load(&*preferences);
+        let (mut game, levels) = Game::load(options)?;
+        let mut settings = settings::load_with_levels(&*preferences, &levels);
         if let Some(full) = options.fullscreen {
             settings.fullscreen = full;
         }
-        let (mut game, levels) = Game::load(options)?;
         if let Some(bytes) = preferences.get_bytes(crate::gameplay::LAST_REPLAY) {
             game.restore_last(&bytes);
         }
@@ -170,6 +171,7 @@ impl ClientApp {
             surfaces: SurfaceStack::new(),
             mouse_logical: (400.0, 300.0),
             mouse_left_down: false,
+            wait_for_release: false,
             menu_btn_off,
             menu_btn_on,
             cursor_atlas,
@@ -372,7 +374,10 @@ impl ClientApp {
         }
 
         self.mouse_logical = input.mouse;
-        self.mouse_left_down = input.left_down || input.left_pressed;
+        if !input.left_down || input.left_pressed {
+            self.wait_for_release = false;
+        }
+        self.mouse_left_down = !self.wait_for_release && (input.left_down || input.left_pressed);
         let mut total_fires = 0u32;
         const MAX_FIRES_PER_FRAME: u32 = 4096;
         while let Some(slot_id) = self.scheduler.next_due_event(now_ms) {
@@ -474,7 +479,7 @@ impl ClientApp {
         }
     }
 
-    fn update_surfaces(&mut self, controller: &Input, now_ms: u64) {
+    pub(crate) fn update_surfaces(&mut self, controller: &Input, now_ms: u64) {
         let n = self.surfaces.len();
         if n == 0 {
             return;
