@@ -7,7 +7,7 @@ use std::ops::Range;
 mod fittings;
 mod props;
 
-const CELL: i32 = 768;
+const CELL: i32 = 256;
 const PAINT: u32 = 10;
 const ENAMEL: u32 = 11;
 const LANTERN: u32 = 16;
@@ -38,15 +38,38 @@ impl Vertex {
 
 pub(super) struct Chunk {
     center: Vec3,
-    radius: f32,
+    half: Vec3,
     pub indices: Range<u32>,
 }
 
 impl Chunk {
-    pub fn visible(&self, camera: Camera) -> bool {
-        let [x, y] = camera.project_f32(self.center);
-        let r = self.radius * camera.zoom;
-        x >= -r && y >= -r && x <= WIDTH as f32 + r && y <= HEIGHT as f32 + r
+    pub fn visible(chunks: &[Self], camera: Camera, mut submit: impl FnMut(Range<u32>)) {
+        let [right, down, _] = camera.axes();
+        let radius = [right.map(f32::abs), down.map(f32::abs)];
+        let limits = [
+            WIDTH as f32 / (2. * camera.zoom),
+            HEIGHT as f32 / (2. * camera.zoom),
+        ];
+        let mut batch: Option<Range<u32>> = None;
+        for chunk in chunks.iter().rev() {
+            let d = delta(chunk.center, camera.center);
+            if dot(d, right).abs() > limits[0] + dot(chunk.half, radius[0])
+                || dot(d, down).abs() > limits[1] + dot(chunk.half, radius[1])
+            {
+                continue;
+            }
+            if let Some(active) = &mut batch {
+                if active.start == chunk.indices.end {
+                    active.start = chunk.indices.start;
+                    continue;
+                }
+                submit(active.clone());
+            }
+            batch = Some(chunk.indices.clone());
+        }
+        if let Some(active) = batch {
+            submit(active);
+        }
     }
 }
 
@@ -199,7 +222,7 @@ impl Builder {
             let half = delta(cell.hi, center);
             chunks.push(Chunk {
                 center,
-                radius: dot(half, half).sqrt(),
+                half,
                 indices: start..self.indices.len() as u32,
             });
         }

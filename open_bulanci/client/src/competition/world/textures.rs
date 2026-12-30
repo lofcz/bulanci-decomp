@@ -1,9 +1,11 @@
 use super::Sprite;
-use crate::gfx::{Image, Texture};
+use crate::gfx::{Image, Rect, Texture};
 use anyhow::{ensure, Result};
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 use wgpu::{self as gpu, util::DeviceExt};
+
+mod atlas;
 
 const TILE_SIDE: usize = 256;
 const MATERIALS: usize = 10;
@@ -58,22 +60,7 @@ fn tiles(device: &gpu::Device, queue: &gpu::Queue, data: &[u8]) -> Result<gpu::T
             let from = (start + row * w) * 4;
             pixels.extend_from_slice(&source.as_raw()[from..from + TILE_SIDE * 4]);
         }
-        let mut size = TILE_SIDE;
-        while size > 1 {
-            let offset = pixels.len() - size * size * 4;
-            let stride = size * 4;
-            for y in (0..size).step_by(2) {
-                for x in (0..size).step_by(2) {
-                    let i = offset + y * stride + x * 4;
-                    for j in i..i + 4 {
-                        let top = pixels[j] as u16 + pixels[j + 4] as u16;
-                        let bottom = pixels[j + stride] as u16 + pixels[j + stride + 4] as u16;
-                        pixels.push(((top + bottom + 2) / 4) as u8);
-                    }
-                }
-            }
-            size /= 2;
-        }
+        atlas::downsample(&mut pixels, TILE_SIDE, TILE_SIDE, TILE_SIDE.ilog2());
     }
     let mut desc = descriptor(
         "Arena surfaces",
@@ -136,11 +123,13 @@ pub(super) type Key = [usize; 3];
 struct Sheet {
     sources: [Weak<Image>; 3],
     binding: gpu::BindGroup,
+    bounds: HashMap<[u32; 4], Option<Rect>>,
 }
 
 pub(super) struct Sheets {
     sheets: HashMap<Key, Sheet>,
     layout: gpu::BindGroupLayout,
+    sampler: gpu::Sampler,
     pub blank: gpu::BindGroup,
 }
 
@@ -148,10 +137,15 @@ fn bind(
     device: &gpu::Device,
     layout: &gpu::BindGroupLayout,
     views: [&gpu::TextureView; 3],
+    sampler: &gpu::Sampler,
 ) -> gpu::BindGroup {
-    let entries: [gpu::BindGroupEntry<'_>; 3] = std::array::from_fn(|i| gpu::BindGroupEntry {
+    let entries: [gpu::BindGroupEntry<'_>; 4] = std::array::from_fn(|i| gpu::BindGroupEntry {
         binding: i as u32 + 3,
-        resource: gpu::BindingResource::TextureView(views[i]),
+        resource: if i < 3 {
+            gpu::BindingResource::TextureView(views[i])
+        } else {
+            gpu::BindingResource::Sampler(sampler)
+        },
     });
     device.create_bind_group(&gpu::BindGroupDescriptor {
         label: Some("Actor albedo, normals and depth"),
@@ -171,9 +165,17 @@ impl Sheets {
             gpu::TextureUsages::TEXTURE_BINDING,
         );
         let white = image(device, queue, &desc, &[255; 4]);
+        let sampler = device.create_sampler(&gpu::SamplerDescriptor {
+            label: Some("Relief portrait filtering"),
+            mag_filter: gpu::FilterMode::Linear,
+            min_filter: gpu::FilterMode::Linear,
+            mipmap_filter: gpu::MipmapFilterMode::Linear,
+            ..Default::default()
+        });
         Self {
             sheets: HashMap::new(),
-            blank: bind(device, &layout, [&white; 3]),
+            blank: bind(device, &layout, [&white; 3], &sampler),
+            sampler,
             layout,
         }
     }
@@ -187,12 +189,17 @@ impl Sheets {
         &self.sheets[&key].binding
     }
 
-    pub fn prepare(&mut self, device: &gpu::Device, queue: &gpu::Queue, sprite: &Sprite) -> Key {
+    pub fn prepare(
+        &mut self,
+        device: &gpu::Device,
+        queue: &gpu::Queue,
+        sprite: &Sprite,
+    ) -> Option<(Key, Rect, Rect)> {
         let base = &sprite.base;
         let (normal, depth) = sprite.relief.as_ref().map_or((base, base), |(n, d)| (n, d));
         let textures = [base, normal, depth];
         let key = textures.map(Texture::key);
-        self.sheets.entry(key).or_insert_with(|| {
+        let sheet = self.sheets.entry(key).or_insert_with(|| {
             let upload = |t: &Texture| {
                 let desc = descriptor(
                     "Arena sprite",
@@ -201,7 +208,11 @@ impl Sheets {
                     gpu::TextureFormat::Rgba8Unorm,
                     gpu::TextureUsages::TEXTURE_BINDING,
                 );
-                image(device, queue, &desc, &t.0.rgba)
+                if sprite.relief.is_some() {
+                    atlas::upload(device, queue, desc, t)
+                } else {
+                    image(device, queue, &desc, &t.0.rgba)
+                }
             };
             let base = upload(base);
             let views = if sprite.relief.is_some() {
@@ -211,9 +222,19 @@ impl Sheets {
             };
             Sheet {
                 sources: textures.map(|t| Arc::downgrade(&t.0)),
-                binding: bind(device, &self.layout, views.each_ref()),
+                binding: bind(device, &self.layout, views.each_ref(), &self.sampler),
+                bounds: HashMap::new(),
             }
         });
-        key
+        let s = sprite.source;
+        if sprite.relief.is_none() {
+            return Some((key, s, sprite.screen));
+        }
+        let cell = [s.x, s.y, s.width, s.height].map(f32::to_bits);
+        let trimmed = (*sheet
+            .bounds
+            .entry(cell)
+            .or_insert_with(|| atlas::bounds(base, s)))?;
+        Some((key, trimmed, atlas::placement(sprite.screen, s, trimmed)))
     }
 }

@@ -30,6 +30,7 @@ struct Scene {
 @group(1) @binding(3) var base_sheet: texture_2d<f32>;
 @group(1) @binding(4) var normal_sheet: texture_2d<f32>;
 @group(1) @binding(5) var depth_sheet: texture_2d<f32>;
+@group(1) @binding(6) var portrait: sampler;
 
 const midpoint = vec2f(400., 300.);
 const up = vec3f(0.,0.,1.);
@@ -115,6 +116,7 @@ struct Sprite {
     @location(3) @interpolate(flat) tint:vec4f,
     @location(4) @interpolate(flat) kind:u32,
     @location(5) @interpolate(flat) flip:vec2f,
+    @location(6) @interpolate(flat) mip:f32,
 }
 
 @vertex
@@ -141,7 +143,7 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
     } else if kind==4u {
         let line = project(area.xyz)-project(feet);
         let left = vec2f(-line.y,line.x)/max(0.001,length(line));
-        let width = max(area.w,1./scene.center.w);
+        let width = max(area.w,1.5/scene.center.w);
         let side = (scene.right.xyz*left.x+scene.down.xyz*left.y)*(disc.y*width*0.5);
         p = mix(feet,area.xyz,c.x) + side;
     } else {
@@ -150,7 +152,8 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         p = feet + scene.right.xyz*shift.x + scene.down.xyz*shift.y;
         p += scene.eye.xyz * max(0.65, (feet.z+0.65-p.z)/max(scene.eye.z,0.07));
     }
-    return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw));
+    let mip=max(0.,log2(max(1.,source.z/max(0.001,abs(area.z))))-0.58);
+    return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw),mip);
 }
 
 struct Figure {
@@ -178,7 +181,13 @@ fn figure(v:Sprite) -> Figure {
         return Figure(vec4f(v.tint.rgb,v.tint.a*edge),v.pixel.z);
     }
     let texel = vec2i(floor(v.uv));
-    let dye = textureLoad(base_sheet,texel,0);
+    let uv=v.uv/vec2f(textureDimensions(base_sheet));
+    var dye=vec4f(0.);
+    if v.kind==1u {
+        dye=textureSampleLevel(base_sheet,portrait,uv,v.mip);
+    } else {
+        dye=textureLoad(base_sheet,texel,0);
+    }
     var diffuse = dye*v.tint;
     if diffuse.a<=0. {
         discard;
@@ -187,9 +196,11 @@ fn figure(v:Sprite) -> Figure {
     var p = v.pos;
     var gloss = 0.1;
     if v.kind==1u {
-        let relief_normal = textureLoad(normal_sheet,texel,0).rgb*2.-1.;
-        let channels = textureLoad(depth_sheet,texel,0).rgb;
-        diffuse = vec4f(dye.rgb*mix(vec3f(1.),v.tint.rgb,channels.g),diffuse.a);
+        let relief_texel = textureSampleLevel(normal_sheet,portrait,uv,v.mip);
+        let relief_normal = relief_texel.rgb*2./max(0.001,relief_texel.a)-1.;
+        let attributes = textureSampleLevel(depth_sheet,portrait,uv,v.mip);
+        let channels = attributes.rgb/max(0.001,attributes.a);
+        diffuse = vec4f(dye.rgb/dye.a*mix(vec3f(1.),v.tint.rgb,channels.g),diffuse.a);
         gloss = 0.08+0.6*channels.b;
         n = normalize(scene.right.xyz*(relief_normal.x*v.flip.x)
                       -scene.down.xyz*(relief_normal.y*v.flip.y)
@@ -274,7 +285,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
     let dy = dpdy(v.uv);
     let sight = v.pos-scene.focus.xyz;
     let focus = v.pixel.xy-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
-    if sight.z>8. && dot(sight,scene.eye.xyz)>14. &&
+    if sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
        dot(focus,focus)<scene.focus.w*scene.focus.w {
         let border = dot(focus,focus)/(scene.focus.w*scene.focus.w);
         if smoothstep(0.7,1.,border)<grain(v.pixel.xy) {

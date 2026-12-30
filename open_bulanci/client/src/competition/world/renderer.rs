@@ -393,12 +393,14 @@ impl Renderer {
         self.order.sort_by(|a, b| a.1.total_cmp(&b.1));
         for &(i, _) in &self.order {
             let item = &scene.sprites[i];
-            let key = self.sheets.prepare(device, queue, item);
+            let Some((key, source, screen)) = self.sheets.prepare(device, queue, item) else {
+                continue;
+            };
             let area = |r: Rect| [r.x, r.y, r.width, r.height];
             let at = self.sprites.len() as u32;
             self.sprites.push(Billboard {
-                area: area(item.screen),
-                source: area(item.source),
+                area: area(screen),
+                source: area(source),
                 feet: vector(item.feet),
                 tint: item.tint,
                 kind: u32::from(item.relief.is_some()),
@@ -464,14 +466,9 @@ impl Renderer {
         pass.set_bind_group(1, &self.materials, &[]);
         pass.set_vertex_buffer(0, level.vertex.slice(..));
         pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
-        for chunk in level
-            .chunks
-            .iter()
-            .rev()
-            .filter(|c| c.visible(scene.camera))
-        {
-            pass.draw_indexed(chunk.indices.clone(), 0, 0..1);
-        }
+        Chunk::visible(&level.chunks, scene.camera, |range| {
+            pass.draw_indexed(range, 0, 0..1);
+        });
         pass.set_pipeline(&self.pipelines.sky);
         pass.set_bind_group(0, &self.sky, &[]);
         pass.draw(0..3, 0..1);
