@@ -209,6 +209,13 @@ mod tests {
         frame.players[0].flash_until = frame.tick + HZ;
         assert!(observe(&mut mind, &frame).is_none());
         assert!(mind.guard.is_none());
+        frame.tick += HZ;
+        mind.relocate(&frame, &frame.players[0]);
+        assert!(observe(&mut mind, &frame).is_none());
+        assert!(mind.guard.is_some());
+        frame.players[0].pos.x += CLOSE_QUARTERS;
+        mind.relocate(&frame, &frame.players[0]);
+        assert!(mind.guard.is_none());
     }
 
     #[test]

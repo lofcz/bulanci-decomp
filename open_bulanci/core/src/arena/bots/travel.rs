@@ -568,6 +568,7 @@ impl Mind {
         self.destination = None;
         self.let_pass = None;
         self.warning = None;
+        self.guard = None;
         self.mine_turn = None;
         self.retreat = None;
         self.target = None;
