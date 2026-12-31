@@ -291,6 +291,38 @@ fn a_rifle_round_has_a_finite_and_predictable_reach() {
 }
 
 #[test]
+#[ignore = "plays and replays 32-player and full-lobby flag attacks"]
+fn crowded_grove_attacks_convert_before_the_match_times_out() -> anyhow::Result<()> {
+    use crate::arena::{map_id, rules::EndReason, tape::Tape, Match, MAX_PLAYERS};
+    for seats in [32, MAX_PLAYERS as u8] {
+        let settings = Settings {
+            map: map_id("grove")?,
+            seed: 5,
+            seats,
+            limit: 1,
+            ..Settings::new(Mode::Ctf)
+        };
+        let mut game = Match::new(settings, true)?;
+        for _ in 0..game.frame().phase_end {
+            if game.step()?.phase == Phase::Finished {
+                break;
+            }
+        }
+        let frame = game.frame();
+        assert_eq!(
+            frame.objectives.reason,
+            Some(EndReason::Captures),
+            "{seats} seats, score {:?} after {} ticks",
+            frame.scores,
+            frame.tick
+        );
+        let tape = game.finish()?.unwrap().encode()?;
+        assert_eq!(Tape::decode(&tape)?.verify()?, *game.frame());
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "runs complete matches over multiple seeds and maps"]
 fn complete_matches_contest_objectives_and_finish() {
     use super::super::rules::ObjectiveEvent;
