@@ -6,5 +6,6 @@
   {"mesh":"firefly","origin":[1104,944,51],"size":[38,38,38],"yaw":0.3,"tint":[255,190,96],"light":2,"replace":true},
   {"mesh":"firefly","origin":[560,848,108],"size":[38,38,38],"yaw":-1.05,"tint":[252,246,165],"light":3,"replace":true},
   {"mesh":"firefly","origin":[1392,1136,115],"size":[38,38,38],"yaw":2.77,"tint":[187,244,215],"light":4,"replace":true},
-  {"mesh":"firefly","origin":[336,400,84],"size":[38,38,38],"yaw":-2.16,"tint":[212,219,255],"light":5,"replace":true}
+  {"mesh":"firefly","origin":[336,400,84],"size":[38,38,38],"yaw":-2.16,"tint":[212,219,255],"light":5,"replace":true},
+  {"mesh":"meadow/casement","origin":[1190,886,39],"solid":1}
 ]

@@ -31,15 +31,15 @@
     {"min": [584, 976, 73], "max": [616, 1008, 137], "material": "Canvas", "tag": "nestling", "mesh": "", "health": 34, "mass_grams": 170},
     {"min": [576, 288, 0], "max": [608, 320, 42], "material": "Stone", "tag": "mouse burrow", "mesh": "", "health": 34, "mass_grams": 7800},
     {"min": [160, 416, 0], "max": [352, 512, 53], "material": "Grass", "tag": "berry bush", "mesh": "", "health": 57, "mass_grams": 8500},
-    {"min": [448, 448, 0], "max": [480, 480, 32], "material": "Grass", "tag": "chanterelle", "mesh": "mushroom", "health": 0, "mass_grams": 425},
-    {"min": [704, 320, 0], "max": [736, 352, 32], "material": "Grass", "tag": "chanterelle", "mesh": "mushroom", "health": 0, "mass_grams": 425},
-    {"min": [896, 864, 0], "max": [928, 896, 32], "material": "Grass", "tag": "chanterelle", "mesh": "mushroom", "health": 0, "mass_grams": 425},
-    {"min": [1376, 928, 0], "max": [1408, 960, 32], "material": "Grass", "tag": "chanterelle", "mesh": "mushroom", "health": 0, "mass_grams": 425},
-    {"min": [1536, 1152, 0], "max": [1568, 1184, 32], "material": "Grass", "tag": "chanterelle", "mesh": "mushroom", "health": 0, "mass_grams": 425},
-    {"min": [1248, 1248, 0], "max": [1280, 1280, 32], "material": "Grass", "tag": "chanterelle", "mesh": "mushroom", "health": 0, "mass_grams": 425},
-    {"min": [960, 832, 0], "max": [992, 864, 27], "material": "Tile", "tag": "garden pot", "mesh": "planter", "health": 0, "mass_grams": 7900},
-    {"min": [960, 864, 0], "max": [992, 896, 27], "material": "Tile", "tag": "garden pot", "mesh": "planter", "health": 0, "mass_grams": 7900},
-    {"min": [1344, 832, 0], "max": [1376, 864, 27], "material": "Tile", "tag": "garden pot", "mesh": "planter", "health": 0, "mass_grams": 7900}
+    {"min": [448, 448, 0], "max": [480, 480, 32], "material": "Grass", "tag": "chanterelle", "mesh": "meadow/toadstool", "health": 0, "mass_grams": 425},
+    {"min": [704, 320, 0], "max": [736, 352, 32], "material": "Grass", "tag": "chanterelle", "mesh": "meadow/toadstool", "health": 0, "mass_grams": 425},
+    {"min": [896, 864, 0], "max": [928, 896, 32], "material": "Grass", "tag": "chanterelle", "mesh": "meadow/toadstool", "health": 0, "mass_grams": 425},
+    {"min": [1376, 928, 0], "max": [1408, 960, 32], "material": "Grass", "tag": "chanterelle", "mesh": "meadow/toadstool", "health": 0, "mass_grams": 425},
+    {"min": [1536, 1152, 0], "max": [1568, 1184, 32], "material": "Grass", "tag": "chanterelle", "mesh": "meadow/toadstool", "health": 0, "mass_grams": 425},
+    {"min": [1248, 1248, 0], "max": [1280, 1280, 32], "material": "Grass", "tag": "chanterelle", "mesh": "meadow/toadstool", "health": 0, "mass_grams": 425},
+    {"min": [960, 832, 0], "max": [992, 864, 27], "material": "Tile", "tag": "garden pot", "mesh": "meadow/crock", "health": 0, "mass_grams": 7900},
+    {"min": [960, 864, 0], "max": [992, 896, 27], "material": "Tile", "tag": "garden pot", "mesh": "meadow/crock", "health": 0, "mass_grams": 7900},
+    {"min": [1344, 832, 0], "max": [1376, 864, 27], "material": "Tile", "tag": "garden pot", "mesh": "meadow/crock", "health": 0, "mass_grams": 7900}
   ],
   "ground_texture": "maps/retail_bedtime_story/ground.png",
   "atlas": "maps/retail_bedtime_story/sprites.png",
@@ -59,7 +59,8 @@
     {"mesh": "firefly", "origin": [1104, 944, 51], "size": [38, 38, 38], "yaw": 0.3, "tint": [255, 190, 96], "light": 2, "replace": true},
     {"mesh": "firefly", "origin": [560, 848, 108], "size": [38, 38, 38], "yaw": -1.05, "tint": [252, 246, 165], "light": 3, "replace": true},
     {"mesh": "firefly", "origin": [1392, 1136, 115], "size": [38, 38, 38], "yaw": 2.77, "tint": [187, 244, 215], "light": 4, "replace": true},
-    {"mesh": "firefly", "origin": [336, 400, 84], "size": [38, 38, 38], "yaw": -2.16, "tint": [212, 219, 255], "light": 5, "replace": true}
+    {"mesh": "firefly", "origin": [336, 400, 84], "size": [38, 38, 38], "yaw": -2.16, "tint": [212, 219, 255], "light": 5, "replace": true},
+    {"mesh": "meadow/casement", "origin": [1190, 886, 39], "solid": 1}
   ],
   "brushes": [
     {"shape": "quad", "points": [[800, 672, 0.0], [992, 672, 64.0], [992, 800, 64.0], [800, 800, 0.0]], "tint": [160, 131, 95], "solid": 2, "surface": 1, "period": 120, "replace": true},

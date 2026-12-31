@@ -1,0 +1,9 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Ivory": {"surface": "Paint", "color": [254, 243, 216]},
+    "Scarlet": {"surface": "Paint", "color": [235, 35, 19]},
+    "Grass": {"surface": "Grass", "color": [69, 150, 46]},
+    "Gills": {"surface": "Paint", "color": [237, 183, 131]}
+  }
+}

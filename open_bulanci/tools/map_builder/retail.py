@@ -306,9 +306,9 @@ def bedtime_story():
         meadow.animation(name + "_fall", 240, y, 73, part=mouse, trigger=[0, lane], on_break=True)
     berry = meadow.breakable("Grass", "berry bush", 53, (70, 150, 151, 187), 57)
     meadow.sprite("berry_bush", 61, 127, 53, part=berry, profile=lambda u, v: 61 * dome(u, v))
-    meadow.clusters("chanterelle", "mushroom", "Grass", 32,
+    meadow.clusters("chanterelle", "meadow/toadstool", "Grass", 32,
                     [(14, 14), (22, 10), (28, 27), (43, 29), (48, 36), (39, 39)])
-    meadow.clusters("garden pot", "planter", "Tile", 27, [(30, 26), (30, 27), (42, 26)])
+    meadow.clusters("garden pot", "meadow/crock", "Tile", 27, [(30, 26), (30, 27), (42, 26)])
     for x, y, z, color in ((29, 23, 85, (254, 211, 132)), (43, 23, 85, (253, 199, 101)),
                            (34, 29, 51, (255, 190, 96)), (17, 26, 108, (252, 246, 165)),
                            (43, 35, 115, (187, 244, 215)), (10, 12, 84, (212, 219, 255))):
