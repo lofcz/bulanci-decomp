@@ -139,7 +139,7 @@ impl Stride {
 mod tests {
     use super::*;
     use crate::arena::{
-        combat::{Combat, DASH_TICKS},
+        combat::{dash_ticks, Combat},
         Command, Event, Frame, Phase, Weapon,
     };
 
@@ -220,7 +220,7 @@ mod tests {
             ..Command::default()
         };
         let dash = Command { dash: true, ..run };
-        assert!(move_for(&mut combat, &mut frame, dash, DASH_TICKS).is_empty());
+        assert!(move_for(&mut combat, &mut frame, dash, dash_ticks()).is_empty());
         assert_ne!(frame.players[0].pos, start);
         frame.players[0].spawn(Point::new(192 - RADIUS, 260, 0), frame.tick);
         assert!(move_for(&mut combat, &mut frame, run, HZ).is_empty());

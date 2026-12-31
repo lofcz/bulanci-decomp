@@ -1,4 +1,4 @@
-use super::super::combat::{blast_radius, fire_interval, BULLET_LIFETIME, BULLET_SPEED, GRAVITY};
+use super::super::combat::{blast_radius, fire_interval, gravity, BULLET_LIFETIME, BULLET_SPEED};
 use super::*;
 
 fn have(actor: &Actor, weapon: Weapon) -> bool {
@@ -28,7 +28,7 @@ fn intercept(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, styl
     let mut point = target.pos + Point::new(lead(velocity.x), lead(velocity.y), 0);
     if target.airborne {
         let terrain = frame.terrain();
-        let displacement = velocity.z * elapsed - GRAVITY * elapsed * elapsed / 2;
+        let displacement = velocity.z * elapsed - gravity() * elapsed * elapsed / 2;
         let floor = terrain.support(point);
         let ceiling = terrain.ceiling(point) - HEIGHT;
         let predicted = (point.z + displacement / SUBPIXEL).max(floor).min(ceiling);

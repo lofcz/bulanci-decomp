@@ -170,7 +170,7 @@ fn all_eight_directions_reach_equal_speeds_and_stop_quickly_by_counter_strafing(
             let mut braking = moving.clone();
             let walk = stance(Command { walk: true, ..run });
             let speed = speed_xy(&moving.players[0]);
-            assert!((speed - motion::RUN_SPEED * SUBPIXEL).abs() <= 2);
+            assert!((speed - crate::arena::content::tuning().movement.run_speed).abs() <= 2);
             assert!((2 * speed_xy(&walk.players[0]) - speed).abs() <= 3);
             for _ in 0..2 {
                 predict_step(&mut Combat::default(), &mut moving, Command::default());
@@ -364,7 +364,9 @@ fn blast_lift_survives_the_ground_test_and_momentum_decays() {
     predict_step(&mut combat, &mut frame, Command::default());
     let actor = &frame.players[0];
     assert!(actor.pos.z > 0 && actor.velocity.z > 0);
-    assert!((motion::RUN_SPEED * SUBPIXEL..forward.x).contains(&actor.velocity.x));
+    assert!(
+        (crate::arena::content::tuning().movement.run_speed..forward.x).contains(&actor.velocity.x)
+    );
     for _ in 0..HZ / 2 {
         predict_step(&mut combat, &mut frame, Command::default());
     }

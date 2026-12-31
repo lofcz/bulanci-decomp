@@ -1,5 +1,5 @@
 use super::*;
-use crate::arena::combat::SPAWN_AMMO;
+use crate::arena::combat::spawn_ammo;
 use crate::arena::COMPETITIVE_SEATS;
 
 #[cfg(test)]
@@ -52,7 +52,7 @@ pub fn can_buy(frame: &Frame, actor: &Actor, weapon: Weapon) -> bool {
         && actor.team < 2
         && cost > 0
         && actor.cash >= cost
-        && actor.ammo[weapon as usize] < SPAWN_AMMO[weapon as usize]
+        && actor.ammo[weapon as usize] < spawn_ammo()[weapon as usize]
 }
 
 fn kill_reward(weapon: Weapon) -> u16 {
@@ -76,7 +76,7 @@ pub(super) fn spawn(actor: &mut Actor, pos: Point, tick: u32) {
     } else {
         [0; Weapon::ALL.len()]
     };
-    ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
+    ammo[Weapon::Pistol as usize] = spawn_ammo()[Weapon::Pistol as usize];
     ammo[Weapon::Detonator as usize] = u8::from(ammo[Weapon::Mine as usize] != 0);
     actor.spawn(pos, tick);
     actor.ammo = ammo;
@@ -107,9 +107,9 @@ impl Ledger {
             }
             let actor = &mut frame.players[seat];
             actor.cash -= price(weapon);
-            actor.ammo[weapon as usize] = SPAWN_AMMO[weapon as usize];
+            actor.ammo[weapon as usize] = spawn_ammo()[weapon as usize];
             if weapon == Weapon::Mine {
-                actor.ammo[Weapon::Detonator as usize] = SPAWN_AMMO[Weapon::Detonator as usize];
+                actor.ammo[Weapon::Detonator as usize] = spawn_ammo()[Weapon::Detonator as usize];
             }
             actor.weapon = weapon;
         }

@@ -215,7 +215,7 @@ fn predicted_dash_keeps_the_hole_across_commands_without_touching_the_snapshot(
         client.receive(&packet)?;
     }
     let mut combat = Combat::default();
-    for _ in 0..DASH_TICKS + 3 {
+    for _ in 0..dash_ticks() + 3 {
         let cmd = Command {
             my: -1,
             dash: true,

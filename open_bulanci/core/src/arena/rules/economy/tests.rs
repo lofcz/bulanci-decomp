@@ -37,7 +37,7 @@ fn pistol_only(actor: &Actor) -> bool {
     actor.weapon == Weapon::Pistol
         && Weapon::ALL.into_iter().all(|w| {
             let expected = if w == Weapon::Pistol {
-                SPAWN_AMMO[w as usize]
+                spawn_ammo()[w as usize]
             } else {
                 0
             };
@@ -54,7 +54,7 @@ fn the_economy_is_optional_and_buy_time_ends_at_the_live_tick() {
         .frame
         .players
         .iter()
-        .all(|p| p.ammo == SPAWN_AMMO && p.cash == 0));
+        .all(|p| p.ammo == spawn_ammo() && p.cash == 0));
     full.frame.players[0].ammo[Weapon::Sniper as usize] = 0;
     full.frame.players[0].cash = MAX_CASH;
     step(&mut full, 0, order(Weapon::Sniper));
@@ -106,7 +106,7 @@ fn purchases_fill_one_pack_equip_it_and_charge_once_per_press() {
         step(&mut game, 0, buy);
         let player = &game.frame.players[0];
         assert_eq!(player.weapon, weapon);
-        assert_eq!(player.ammo[slot], SPAWN_AMMO[slot]);
+        assert_eq!(player.ammo[slot], spawn_ammo()[slot]);
         assert_eq!(player.cash, cost);
         assert!(!can_buy(&game.frame, player, weapon));
         assert_eq!(
@@ -116,11 +116,11 @@ fn purchases_fill_one_pack_equip_it_and_charge_once_per_press() {
         game.frame.players[0].ammo[slot] -= 1;
         step(&mut game, 0, buy);
         assert_eq!(game.frame.players[0].cash, cost);
-        assert_eq!(game.frame.players[0].ammo[slot], SPAWN_AMMO[slot] - 1);
+        assert_eq!(game.frame.players[0].ammo[slot], spawn_ammo()[slot] - 1);
         step(&mut game, 0, Command::default());
         step(&mut game, 0, buy);
         assert_eq!(game.frame.players[0].cash, 0);
-        assert_eq!(game.frame.players[0].ammo[slot], SPAWN_AMMO[slot]);
+        assert_eq!(game.frame.players[0].ammo[slot], spawn_ammo()[slot]);
     }
 }
 
@@ -170,7 +170,7 @@ fn survival_keeps_unspent_ammo_death_discards_it_and_halftime_resets_both_accoun
             ..Command::default()
         },
     );
-    let left = SPAWN_AMMO[gun as usize] - 1;
+    let left = spawn_ammo()[gun as usize] - 1;
     assert_eq!(game.frame.players[0].ammo[gun as usize], left);
     eliminate(&mut game, 1);
     advance(&mut game);

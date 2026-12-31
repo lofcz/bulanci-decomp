@@ -87,7 +87,7 @@ impl Program {
     pub fn from_sources<'a>(
         sources: impl IntoIterator<Item = (&'a str, &'a [u8])>,
     ) -> anyhow::Result<Self> {
-        Self::with_magazine(sources, crate::arena::combat::SPAWN_AMMO)
+        Self::with_magazine(sources, crate::arena::combat::spawn_ammo())
     }
 
     pub(in crate::arena) fn with_magazine<'a>(

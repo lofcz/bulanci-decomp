@@ -6,13 +6,7 @@ const MAX_THICKNESS: i32 = 96;
 const BLAST_POWER: i32 = 24;
 
 fn power(weapon: Weapon) -> i32 {
-    match weapon {
-        Weapon::Sniper => 32,
-        Weapon::MachineGun => 12,
-        Weapon::Pistol => 8,
-        Weapon::Shotgun => 5,
-        _ => 0,
-    }
+    crate::arena::content::tuning().penetration(weapon)
 }
 
 impl Surface {

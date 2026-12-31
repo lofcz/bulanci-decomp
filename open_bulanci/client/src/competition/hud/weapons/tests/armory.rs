@@ -49,7 +49,7 @@ fn scaled_touch_buys_survive_between_ticks_and_number_keys_only_equip() -> anyho
     );
     assert_eq!(actor.weapon, Weapon::Flash);
     for w in [Weapon::Flash, Weapon::Smoke, Weapon::Pistol] {
-        assert_eq!(actor.ammo[w as usize], SPAWN_AMMO[w as usize]);
+        assert_eq!(actor.ammo[w as usize], spawn_ammo()[w as usize]);
     }
     assert_eq!(frame.phase, Phase::Warmup);
     assert!(frame.ordnance.is_empty());
@@ -70,7 +70,7 @@ fn keyboard_can_buy_a_bundle_but_numbers_never_purchase() -> anyhow::Result<()> 
     assert_eq!(actor.cash, START_CASH - price(Weapon::Mine));
     assert_eq!(actor.weapon, Weapon::Mine);
     for w in [Weapon::Mine, Weapon::Detonator] {
-        assert_eq!(actor.ammo[w as usize], SPAWN_AMMO[w as usize]);
+        assert_eq!(actor.ammo[w as usize], spawn_ammo()[w as usize]);
     }
     assert_eq!(actor.ammo[Weapon::Flash as usize], 0);
     Ok(())
@@ -247,7 +247,7 @@ fn a_drag_through_the_buy_deadline_neither_purchases_nor_shoots() -> anyhow::Res
     let actor = &frame.players[0];
     assert_eq!(actor.cash, START_CASH);
     assert_eq!(actor.weapon, Weapon::Pistol);
-    assert_eq!(actor.ammo[0], SPAWN_AMMO[0]);
+    assert_eq!(actor.ammo[0], spawn_ammo()[0]);
     assert_eq!(actor.ammo[Weapon::Flash as usize], 0);
     Ok(())
 }

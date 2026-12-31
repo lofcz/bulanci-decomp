@@ -357,7 +357,7 @@ fn payloads_appear_over_their_shadows_and_a_dash_leaves_short_ghosts() -> Result
         aim: center + Point::new(150, 0, 16),
         ..Command::default()
     };
-    for _ in 0..combat::DASH_TICKS {
+    for _ in 0..combat::dash_ticks() {
         ticks(&mut combat, &mut preview.fx, &mut frame, run);
     }
     let dash = preview.draw(&frame, None, "dash")?;

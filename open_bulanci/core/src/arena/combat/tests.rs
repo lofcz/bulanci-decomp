@@ -57,7 +57,7 @@ fn wait(combat: &mut Combat, frame: &mut Frame, ticks: u32) {
 fn predicted_movement_tracks_ground_friction_dash_reload_and_walls() {
     let mut combat = Combat::default();
     let mut frame = scene(&[ground(80, 260)]);
-    for tick in 1..=DASH_COOLDOWN * 3 {
+    for tick in 1..=dash_cooldown() * 3 {
         let cmd = Command {
             mx: if tick < 100 { 1 } else { -1 },
             my: if tick < 50 { 0 } else { -1 },
@@ -73,22 +73,26 @@ fn predicted_movement_tracks_ground_friction_dash_reload_and_walls() {
         let actual = &frame.players[0];
         assert_eq!(&predicted, actual);
         assert!(frame.map().fits(actual.pos));
-        if tick == DASH_TICKS {
-            assert_eq!(actual.pos.x, 80 + DASH_TICKS as i32 * motion::DASH_SPEED);
+        if tick == dash_ticks() {
+            assert_eq!(
+                actual.pos.x,
+                80 + dash_ticks() as i32 * crate::arena::content::tuning().movement.dash_speed
+                    / SUBPIXEL
+            );
         }
         if tick == 30 {
             assert_eq!(actual.pos.x, 192 - RADIUS);
-            assert_eq!(actual.dash_ready, 1 + DASH_COOLDOWN);
+            assert_eq!(actual.dash_ready, 1 + dash_cooldown());
         }
         if tick == 100 {
             assert_eq!(actual.ammo[0], 0);
             assert!(actual.reload_ready > tick);
         }
         if tick == 121 {
-            assert_eq!(actual.dash_until, tick + DASH_TICKS);
+            assert_eq!(actual.dash_until, tick + dash_ticks());
         }
         if tick == 145 {
-            assert_eq!(actual.ammo[0], SPAWN_AMMO[0] - 1);
+            assert_eq!(actual.ammo[0], spawn_ammo()[0] - 1);
             assert_eq!(actual.reload_ready, 0);
         }
     }
@@ -142,12 +146,12 @@ fn dash_cannot_tunnel_through_a_player_or_solid_cover() {
         ..Command::default()
     };
     step(&mut combat, &mut frame, &[dash]);
-    wait(&mut combat, &mut frame, DASH_TICKS);
+    wait(&mut combat, &mut frame, dash_ticks());
     assert!(frame.players[0].pos.x <= frame.players[1].pos.x - 2 * RADIUS);
     frame.players[1].hp = 0;
-    wait(&mut combat, &mut frame, DASH_COOLDOWN);
+    wait(&mut combat, &mut frame, dash_cooldown());
     step(&mut combat, &mut frame, &[dash]);
-    wait(&mut combat, &mut frame, DASH_TICKS);
+    wait(&mut combat, &mut frame, dash_ticks());
     assert_eq!(frame.players[0].pos, ground(192 - RADIUS, 260));
 }
 
@@ -162,7 +166,7 @@ fn bomb_use_blocks_actions_without_consuming_ammo_or_dash() {
     step(&mut combat, &mut frame, &[cmd]);
     let p = &frame.players[0];
     assert_eq!(p.pos, ground(80, 260));
-    assert_eq!(p.ammo, SPAWN_AMMO);
+    assert_eq!(p.ammo, spawn_ammo());
     assert_eq!(p.dash_ready, 0);
     assert_eq!(p.weapon, Weapon::Pistol);
     assert!(frame.ordnance.is_empty());

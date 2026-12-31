@@ -35,11 +35,11 @@ fn step(combat: &mut Combat, frame: &mut Frame, command: Command) -> Point {
     assert!(frame.map().fits(actor.pos));
     let velocity = Point::new(actor.velocity.x, actor.velocity.y, 0);
     let speed = if frame.tick < actor.dash_until {
-        DASH_SPEED
+        tuning().movement.dash_speed
     } else {
-        RUN_SPEED
+        tuning().movement.run_speed
     };
-    assert!(dot(velocity, velocity) <= i64::from(speed * SUBPIXEL).pow(2));
+    assert!(dot(velocity, velocity) <= i64::from(speed).pow(2));
     for other in &frame.players[1..] {
         assert!(
             horizontal_distance(actor.pos, other.pos) >= CONTACT.pow(2)
@@ -55,14 +55,14 @@ fn step(combat: &mut Combat, frame: &mut Frame, command: Command) -> Point {
 #[test]
 fn air_strafing_and_short_aim_vectors_cannot_exceed_speed_limits() {
     let start = Point::new(260, 1232, 0);
-    for speed in [WALK_SPEED, SNIPER_SPEED, RUN_SPEED] {
+    let physics = &tuning().movement;
+    for top in [physics.walk_speed, physics.sniper_speed, physics.run_speed] {
         let mut frame = castle(&[start + Point::new(0, 0, HEIGHT)]);
-        let top = speed * SUBPIXEL;
         frame.players[0].velocity = Point::new(top, 2, 0);
         let strafe = Command {
             mx: 1,
-            weapon: (speed == SNIPER_SPEED).then_some(Weapon::Sniper),
-            walk: speed == WALK_SPEED,
+            weapon: (top == physics.sniper_speed).then_some(Weapon::Sniper),
+            walk: top == physics.walk_speed,
             ..Command::default()
         };
         step(&mut Combat::default(), &mut frame, strafe);
@@ -80,7 +80,7 @@ fn air_strafing_and_short_aim_vectors_cannot_exceed_speed_limits() {
     };
     step(&mut Combat::default(), &mut frame, dash);
     let velocity = frame.players[0].velocity;
-    assert!(dot(velocity, velocity) >= i64::from(DASH_SPEED * SUBPIXEL - 2).pow(2));
+    assert!(dot(velocity, velocity) >= i64::from(tuning().movement.dash_speed - 2).pow(2));
     assert!((velocity.x - 2 * velocity.y).abs() <= 1);
 }
 
@@ -124,7 +124,7 @@ fn dash_stops_at_body_contact_and_retains_tangential_velocity() {
         let blocker = blocker + Point::new(2, 16 * side, 0);
         let mut frame = castle(&[start, blocker]);
         let mut combat = Combat::default();
-        for _ in 0..DASH_TICKS {
+        for _ in 0..tuning().movement.dash_ticks {
             step(&mut combat, &mut frame, dash);
         }
         let end = frame.players[0].pos;

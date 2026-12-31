@@ -275,7 +275,7 @@ impl Actor {
         self.motion = combat::Motion::default();
         self.remainder = Point::default();
         self.weapon = Weapon::Pistol;
-        self.ammo = combat::SPAWN_AMMO;
+        self.ammo = combat::spawn_ammo();
         self.dash_until = 0;
         self.dash_ready = 0;
         self.fire_ready = 0;

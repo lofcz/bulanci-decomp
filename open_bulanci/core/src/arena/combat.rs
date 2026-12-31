@@ -23,9 +23,6 @@ pub(super) use ordnance::{
     launch_velocity, predict_throw, predict_throw_moving, BULLET_LIFETIME, BULLET_SPEED, PELLETS,
 };
 
-pub const SPAWN_AMMO: [u8; 10] = [5, 4, 16, 2, 4, 1, 5, 2, 1, 1];
-pub const DASH_COOLDOWN: u32 = 2 * HZ;
-pub const DASH_TICKS: u32 = HZ / 10;
 pub const SMOKE_TICKS: u32 = 12 * HZ;
 pub const SMOKE_RADIUS: i32 = 116;
 const SMOKE_BLOOM: u32 = HZ / 2;
@@ -36,12 +33,10 @@ pub const FLASH_RADIUS: i32 = 450;
 pub const MAX_REWIND: u8 = (HZ / 5) as u8;
 pub const SNIPER_RANGE: i32 = 2048;
 pub const SUBPIXEL: i32 = 256;
-pub(super) const GRAVITY: i32 = SUBPIXEL / 2;
 pub const HEIGHT: i32 = 32;
 pub const RADIUS: i32 = 13;
 pub const LIGHT_RADIUS: i32 = 8;
 pub const MINE_ARM_TICKS: u32 = 2 * HZ;
-pub const PISTOL_RELOAD: u32 = 3 * HZ / 2;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Motion {
@@ -154,8 +149,11 @@ fn through_smoke(map: Terrain<'_>, clouds: &[Smoke], tick: u32, from: Point, to:
 }
 
 pub fn visible(frame: &Frame, from: Point, to: Point) -> bool {
-    let map = frame.terrain();
-    map.potentially_visible(from, to) && !obscured(frame, from, to) && map.clear(from, to)
+    frame.terrain().potentially_visible(from, to) && unoccluded(frame, from, to)
+}
+
+pub(super) fn unoccluded(frame: &Frame, from: Point, to: Point) -> bool {
+    !obscured(frame, from, to) && frame.terrain().clear(from, to)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -167,15 +165,28 @@ pub struct Combat {
     history: VecDeque<Positions>,
 }
 
-pub const fn fire_interval(weapon: Weapon) -> u32 {
-    match weapon {
-        Weapon::Pistol => 13,
-        Weapon::Shotgun => 47,
-        Weapon::MachineGun => 8,
-        Weapon::Rocket | Weapon::Mine | Weapon::Detonator => 22,
-        Weapon::Sniper => 75,
-        Weapon::Flash | Weapon::Smoke | Weapon::Explosive => 39,
-    }
+pub fn fire_interval(weapon: Weapon) -> u32 {
+    super::content::tuning().weapons[weapon as usize].fire_ticks
+}
+
+pub fn spawn_ammo() -> [u8; Weapon::ALL.len()] {
+    super::content::tuning().ammo
+}
+
+pub fn pistol_reload() -> u32 {
+    super::content::tuning().weapons[Weapon::Pistol as usize].reload_ticks
+}
+
+pub fn dash_cooldown() -> u32 {
+    super::content::tuning().movement.dash_cooldown_ticks
+}
+
+pub fn dash_ticks() -> u32 {
+    super::content::tuning().movement.dash_ticks
+}
+
+pub(super) fn gravity() -> i32 {
+    super::content::tuning().movement.gravity
 }
 
 fn equip(actor: &mut Actor, selected: Option<Weapon>) {
@@ -194,7 +205,7 @@ struct Movement {
 
 fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Movement {
     if actor.reload_ready > 0 && frame.tick >= actor.reload_ready {
-        actor.ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
+        actor.ammo[Weapon::Pistol as usize] = spawn_ammo()[Weapon::Pistol as usize];
         actor.reload_ready = 0;
     }
     let busy = frame.objectives.bomb.user == Some(actor.id);
@@ -207,7 +218,12 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Move
     actor.motion.scoped = !busy && cmd.scoped && actor.weapon == Weapon::Sniper;
     let start = actor.pos;
     let (dashed, incoming) = motion::advance(frame, actor, cmd, nearby, busy);
-    let impacts = destruction::dash(frame, actor, incoming, motion::DASH_SPEED * SUBPIXEL);
+    let impacts = destruction::dash(
+        frame,
+        actor,
+        incoming,
+        super::content::tuning().movement.dash_speed,
+    );
     let entrance = actor.pos;
     let teleported = super::interactions::teleport(frame, actor, start);
     if teleported {
@@ -250,7 +266,7 @@ fn trigger(frame: &Frame, actor: &mut Actor, cmd: Command) -> bool {
     }
     actor.fire_ready = frame.tick + fire_interval(actor.weapon);
     if actor.weapon == Weapon::Pistol && *ammo == 0 {
-        actor.reload_ready = frame.tick + PISTOL_RELOAD;
+        actor.reload_ready = frame.tick + pistol_reload();
     }
     true
 }
@@ -306,6 +322,8 @@ impl Combat {
         frame.smokes.retain(|smoke| smoke.expires > frame.tick);
         self.bodies.fill(&frame.players);
         self.strides.resize(frame.players.len(), Stride::default());
+        let speed = &super::content::tuning().movement;
+        let stride = (speed.dash_speed.max(speed.max_knockback) + SUBPIXEL - 1) / SUBPIXEL;
         let command = |i| commands.get(i).copied().unwrap_or_default();
         for i in 0..frame.players.len() {
             if !frame.players[i].alive() {
@@ -315,9 +333,7 @@ impl Combat {
             let start = player.pos;
             let fraction = player.remainder;
             let vertical_speed = player.velocity.z;
-            let nearby = self
-                .bodies
-                .nearby(player.pos, 2 * motion::DASH_SPEED + HEIGHT);
+            let nearby = self.bodies.nearby(player.pos, 2 * stride + HEIGHT);
             let movement = prepare(frame, &mut player, command(i), nearby);
             if movement.dashed {
                 frame.events.push(Event::Dash { player: player.id });

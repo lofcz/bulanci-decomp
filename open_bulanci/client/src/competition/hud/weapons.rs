@@ -5,7 +5,7 @@ use crate::{
     input::Input,
 };
 use bulanci_core::arena::{
-    combat::{PISTOL_RELOAD, SPAWN_AMMO},
+    combat::{pistol_reload, spawn_ammo},
     rules::economy::{buy_time, can_buy, price},
     Actor, Frame, Phase, Weapon, HZ,
 };
@@ -158,7 +158,7 @@ impl Picker {
             ("Included".into(), LINE, PALE)
         } else if w == Weapon::Detonator {
             ("With mines".into(), LINE, PALE)
-        } else if ammo >= SPAWN_AMMO[w as usize] {
+        } else if ammo >= spawn_ammo()[w as usize] {
             ("Full".into(), LINE, AQUA)
         } else {
             (format!("${cost}"), LINE, RED)
@@ -282,7 +282,7 @@ impl Picker {
         );
         if store {
             let count = actor.ammo[weapon as usize];
-            let capacity = SPAWN_AMMO[weapon as usize];
+            let capacity = spawn_ammo()[weapon as usize];
             let label = if active {
                 format!("Held   {count}/{capacity}")
             } else {
@@ -340,12 +340,12 @@ impl Picker {
         let (x, y) = origin(weapon);
         let reload = actor.reload_ready.saturating_sub(now);
         if weapon == Weapon::Pistol && reload > 0 {
-            let progress = PISTOL_RELOAD.saturating_sub(reload);
+            let progress = pistol_reload().saturating_sub(reload);
             d.fill(x + 9, y + 119, WIDTH - 18, 2, LINE);
             d.fill(
                 x + 9,
                 y + 119,
-                (WIDTH - 18) * progress as i32 / PISTOL_RELOAD as i32,
+                (WIDTH - 18) * progress as i32 / pistol_reload() as i32,
                 2,
                 GOLD,
             );

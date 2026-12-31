@@ -1,12 +1,6 @@
-use super::{
-    aim_at, dot, fire_interval, motion::RUN_SPEED, Actor, Frame, Point, Weapon, HZ, SUBPIXEL,
-};
+use super::{aim_at, dot, fire_interval, Actor, Frame, Point, Weapon, HZ};
+use crate::arena::content::tuning;
 
-const BURST_RECOVERY: u32 = HZ / 3;
-const PISTOL: &[i32] = &[0, -6, -12, -9, 6];
-const MACHINE_GUN: &[i32] = &[
-    0, 7, 17, 31, 49, 64, 57, 35, 10, -16, -41, -62, -74, -61, -32, -12,
-];
 pub const SLOPE_UNIT: i32 = 1000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -24,13 +18,14 @@ fn burst(tick: u32, actor: &Actor) -> u8 {
     let elapsed = tick
         .saturating_sub(motion.fired)
         .saturating_sub(cycle + cycle / 10);
-    let remaining = BURST_RECOVERY.saturating_sub(elapsed);
-    (remaining * u32::from(motion.recoil) / BURST_RECOVERY) as u8
+    let recovery = tuning().aim.burst_recovery_ticks;
+    let remaining = recovery.saturating_sub(elapsed);
+    (remaining * u32::from(motion.recoil) / recovery) as u8
 }
 
 pub(super) fn fired(tick: u32, actor: &mut Actor) {
-    actor.motion.recoil = match actor.weapon {
-        Weapon::MachineGun | Weapon::Pistol => burst(tick, actor).saturating_add(1),
+    actor.motion.recoil = match &tuning().weapons[actor.weapon as usize].gun {
+        Some(gun) if !gun.recoil.is_empty() => burst(tick, actor).saturating_add(1),
         _ => 0,
     };
     actor.motion.last_weapon = actor.weapon;
@@ -56,35 +51,42 @@ impl super::Motion {
 }
 
 pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
-    let count = usize::from(burst(frame.tick, actor));
-    let (pattern, standing, running, air) = match actor.weapon {
-        Weapon::Pistol => (PISTOL, 0, 47, 110),
-        Weapon::MachineGun => (MACHINE_GUN, 0, 62, 130),
-        Weapon::Shotgun => (&[][..], 0, 32, 90),
-        Weapon::Sniper if actor.motion.scoped => (&[][..], 0, 68, 160),
-        Weapon::Sniper => (&[][..], 8, 84, 180),
-        _ => return Accuracy::default(),
+    let tuning = tuning();
+    let Some(gun) = &tuning.weapons[actor.weapon as usize].gun else {
+        return Accuracy::default();
     };
-    let recoil = pattern
-        .get(count)
-        .or(pattern.last())
+    let aim = &tuning.aim;
+    let cone = if actor.motion.scoped {
+        gun.scoped.as_ref().unwrap_or(&gun.spread)
+    } else {
+        &gun.spread
+    };
+    let count = burst(frame.tick, actor);
+    let recoil = gun
+        .recoil
+        .get(usize::from(count))
+        .or_else(|| gun.recoil.last())
         .copied()
         .unwrap_or_default();
     let v = actor.velocity;
     let speed = (i64::from(v.x).pow(2) + i64::from(v.y).pow(2)).isqrt() as i32;
-    let run = RUN_SPEED * SUBPIXEL;
-    let moving = (100 * speed / run - 34).clamp(0, 61);
-    let mut spread = standing + moving * running / 61 + count.min(10) as i32 * 2;
+    let run = tuning.movement.run_speed;
+    let range = aim.movement_full_percent - aim.movement_start_percent;
+    let moving = (100 * speed / run - aim.movement_start_percent).clamp(0, range);
+    let mut spread = cone.standing
+        + moving * cone.running / range
+        + i32::from(count.min(aim.burst_steps)) * aim.burst_spread;
     if actor.motion.airborne {
-        let vertical = v.z.unsigned_abs().min(5 * SUBPIXEL as u32);
-        let rise = (vertical * 10000 / (5 * SUBPIXEL as u32)).isqrt() as i32;
-        spread += air * rise.max(25) / 100;
+        let jump = tuning.movement.jump_speed as u32;
+        let vertical = v.z.unsigned_abs().min(jump);
+        let rise = (vertical * 10000 / jump).isqrt() as i32;
+        spread += cone.air * rise.max(aim.apex_percent) / 100;
     } else {
         let landing = actor.motion.landing_ticks(frame.tick);
-        spread += landing.min(HZ / 4) as i32 * 5;
+        spread += landing.min(HZ / 4) as i32 * aim.landing_spread;
     }
     if frame.tick < actor.dash_until {
-        spread += air;
+        spread += cone.air;
     }
     Accuracy { recoil, spread }
 }

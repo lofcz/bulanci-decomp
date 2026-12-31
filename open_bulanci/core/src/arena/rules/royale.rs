@@ -1,4 +1,4 @@
-use super::super::{combat::SPAWN_AMMO, MAX_HEALTH};
+use super::super::{combat::spawn_ammo, MAX_HEALTH};
 use super::*;
 
 const STAGES: u8 = 6;
@@ -109,20 +109,20 @@ pub(super) fn prepare(frame: &mut Frame) {
 }
 
 pub(super) fn equip(p: &mut Actor) {
-    p.ammo = [0; SPAWN_AMMO.len()];
-    p.ammo[Weapon::Pistol as usize] = SPAWN_AMMO[Weapon::Pistol as usize];
+    p.ammo = [0; Weapon::ALL.len()];
+    p.ammo[Weapon::Pistol as usize] = spawn_ammo()[Weapon::Pistol as usize];
 }
 
 fn stock(player: &mut Actor, supply: &mut Supply, tick: u32) -> bool {
     let slot = supply.weapon as usize;
-    let clip = SPAWN_AMMO[slot];
+    let clip = spawn_ammo()[slot];
     let capacity = clip.saturating_mul(MAGAZINES);
     if player.ammo[slot] >= capacity && player.hp == MAX_HEALTH {
         return false;
     }
     player.ammo[slot] = player.ammo[slot].saturating_add(clip).min(capacity);
     if supply.weapon == Weapon::Mine {
-        player.ammo[Weapon::Detonator as usize] = 1;
+        player.ammo[Weapon::Detonator as usize] = spawn_ammo()[Weapon::Detonator as usize];
     }
     if player.weapon == Weapon::Pistol {
         player.weapon = supply.weapon;

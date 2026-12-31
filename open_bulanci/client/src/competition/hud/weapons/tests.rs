@@ -1,7 +1,7 @@
 use super::super::super::play::{Media, Play, Source};
 use super::*;
 use crate::{gfx::Rect, input::TouchMode};
-use bulanci_core::arena::{combat::SPAWN_AMMO, rules::Vote, Mode, Point, Settings, VoteCommand};
+use bulanci_core::arena::{combat::spawn_ammo, rules::Vote, Mode, Point, Settings, VoteCommand};
 use std::time::Duration;
 use winit::{event::TouchPhase::*, keyboard::KeyCode::*};
 
@@ -78,7 +78,7 @@ fn scaled_touch_taps_between_ticks_equip_the_tapped_weapon_once_without_shooting
     let frame = tape.verify()?;
     assert_eq!(frame.tick, 1);
     assert_eq!(frame.players[0].weapon, Weapon::Sniper);
-    assert_eq!(frame.players[0].ammo, SPAWN_AMMO);
+    assert_eq!(frame.players[0].ammo, spawn_ammo());
     Ok(())
 }
 
@@ -111,7 +111,7 @@ fn dragging_off_a_card_or_closing_while_held_never_fires_or_equips() -> anyhow::
     assert_eq!(play.touch_mode(), TouchMode::Arena { team: true });
     let frame = play.finish()?.unwrap().verify()?;
     assert_eq!(frame.players[0].weapon, Weapon::Pistol);
-    assert_eq!(frame.players[0].ammo, SPAWN_AMMO);
+    assert_eq!(frame.players[0].ammo, spawn_ammo());
     Ok(())
 }
 
@@ -122,7 +122,7 @@ fn cards_and_number_keys_match_all_inventory_slots_and_allow_a_reloading_pistol(
     ];
     let mut frame = ready();
     frame.players[0].ammo[0] = 0;
-    frame.players[0].reload_ready = PISTOL_RELOAD;
+    frame.players[0].reload_ready = pistol_reload();
     for (key, weapon) in keys.into_iter().zip(Weapon::ALL) {
         let (x, y) = origin(weapon);
         let mut input = Input::default();
@@ -216,6 +216,6 @@ fn selecting_by_keyboard_while_dragging_survives_until_the_command_tick() -> any
     advance(&mut play, &mut input, 20)?;
     let frame = play.finish()?.unwrap().verify()?;
     assert_eq!(frame.players[0].weapon, Weapon::Sniper);
-    assert_eq!(frame.players[0].ammo, SPAWN_AMMO);
+    assert_eq!(frame.players[0].ammo, spawn_ammo());
     Ok(())
 }

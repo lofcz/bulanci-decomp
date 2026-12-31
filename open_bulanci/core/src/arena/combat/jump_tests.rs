@@ -87,7 +87,7 @@ fn players_cannot_pass_through_each_other_or_jump_while_planting_or_dashing() {
             ..jump
         },
     );
-    for _ in 1..DASH_TICKS {
+    for _ in 1..dash_ticks() {
         assert_eq!(frame.players[0].pos.z, 128);
         advance(&mut combat, &mut frame, jump);
     }

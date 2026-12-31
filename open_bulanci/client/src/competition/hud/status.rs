@@ -1,7 +1,7 @@
 use super::{widgets::*, Camera, Hud};
 use crate::gfx::Color;
 use bulanci_core::arena::{
-    combat::{DASH_COOLDOWN, PISTOL_RELOAD},
+    combat::{dash_cooldown, pistol_reload},
     rules::economy,
     Actor, Frame, Mode, Phase, Weapon, HZ, MAX_HEALTH,
 };
@@ -163,7 +163,7 @@ impl Deck<'_> {
         };
         self.center(244, 537, "Dash", WHITE);
         self.fill(202, 550, 84, 7, LINE);
-        let charge = DASH_COOLDOWN.saturating_sub(dash) * 84 / DASH_COOLDOWN;
+        let charge = dash_cooldown().saturating_sub(dash) * 84 / dash_cooldown();
         self.fill(202, 550, charge as i32, 7, if ready { GOLD } else { PALE });
         self.center(244, 571, &status, if ready { GOLD } else { PALE });
     }
@@ -185,7 +185,8 @@ impl Deck<'_> {
         if reload {
             self.text(453, 538, "Reload", GOLD);
             self.fill(314, 548, 206, 2, LINE);
-            let width = 206 * PISTOL_RELOAD.saturating_sub(p.reload_ready - now) / PISTOL_RELOAD;
+            let width =
+                206 * pistol_reload().saturating_sub(p.reload_ready - now) / pistol_reload();
             self.fill(314, 548, width as i32, 2, GOLD);
         } else {
             let ammo = p.ammo[p.weapon as usize];

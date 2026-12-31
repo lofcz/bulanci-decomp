@@ -1,5 +1,5 @@
 use super::*;
-use crate::arena::combat::SPAWN_AMMO;
+use crate::arena::combat::spawn_ammo;
 #[cfg(test)]
 use crate::arena::rules::economy::can_buy;
 use crate::arena::rules::economy::{buy_time, price};
@@ -12,7 +12,7 @@ pub(super) fn primary(actor: &Actor) -> Option<Weapon> {
 }
 
 pub(super) fn depleted(actor: &Actor, gun: Option<Weapon>) -> bool {
-    gun.is_some_and(|gun| actor.ammo[gun as usize] <= SPAWN_AMMO[gun as usize] / 4)
+    gun.is_some_and(|gun| actor.ammo[gun as usize] <= spawn_ammo()[gun as usize] / 4)
 }
 
 fn team_ready(frame: &Frame, actor: &Actor) -> bool {
@@ -110,7 +110,10 @@ mod tests {
                 } else {
                     Weapon::Flash
                 };
-                assert_eq!(actor.ammo[expected as usize], SPAWN_AMMO[expected as usize]);
+                assert_eq!(
+                    actor.ammo[expected as usize],
+                    spawn_ammo()[expected as usize]
+                );
                 assert_eq!(actor.cash, START_CASH - price(expected));
             } else {
                 assert_eq!(actor.cash, START_CASH);
@@ -146,12 +149,12 @@ mod tests {
             p.cash = 6_000;
         }
         let rifle = Weapon::MachineGun as usize;
-        game.frame.players[0].ammo[rifle] = SPAWN_AMMO[rifle] - 1;
+        game.frame.players[0].ammo[rifle] = spawn_ammo()[rifle] - 1;
         game.frame.players[1].ammo[rifle] = 1;
         shop(&mut game);
         let players = &game.frame.players;
-        assert_eq!(players[0].ammo[rifle], SPAWN_AMMO[rifle] - 1);
-        assert_eq!(players[1].ammo[rifle], SPAWN_AMMO[rifle]);
+        assert_eq!(players[0].ammo[rifle], spawn_ammo()[rifle] - 1);
+        assert_eq!(players[1].ammo[rifle], spawn_ammo()[rifle]);
         let rifle_budget = |player: &Actor| {
             let other_purchases = Weapon::ALL
                 .into_iter()
@@ -186,9 +189,9 @@ mod tests {
             }
             game.frame.players[1].bot = false;
             game.frame.players[1].ammo[Weapon::Sniper as usize] =
-                SPAWN_AMMO[Weapon::Sniper as usize];
+                spawn_ammo()[Weapon::Sniper as usize];
             game.frame.players[1].ammo[Weapon::Rocket as usize] =
-                SPAWN_AMMO[Weapon::Rocket as usize];
+                spawn_ammo()[Weapon::Rocket as usize];
             for actor in &game.frame.players {
                 if actor.bot {
                     let role = if actor.id == sniper {

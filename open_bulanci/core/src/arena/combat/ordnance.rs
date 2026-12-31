@@ -1,14 +1,16 @@
-use super::motion::{knockback, limit_speed, RUN_SPEED};
+use super::motion::{knockback, limit_speed};
 use super::trace::{Hit, Target};
 use super::{
     aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Combat, Event, Frame,
     Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS, SMOKE_TICKS,
     SNIPER_RANGE, SUBPIXEL,
 };
-use crate::arena::destruction::{self, Terrain};
+use crate::arena::{
+    content::tuning,
+    destruction::{self, Terrain},
+};
 
 pub(in crate::arena) const BULLET_SPEED: i32 = crate::engine::BULLET_SPEED * SUBPIXEL / 3;
-const BUCKSHOT_SPREAD: i32 = 5 * SUBPIXEL / 3;
 pub(in crate::arena) const PELLETS: u8 = 5;
 const ROCKET_SPEED: i32 = 10 * SUBPIXEL;
 pub(in crate::arena) const BULLET_LIFETIME: u32 = HZ * 2;
@@ -26,7 +28,6 @@ const ELASTICITY: i64 = 45;
 const BODY_ELASTICITY: i64 = 30;
 const SLEEP_SPEED: i32 = SUBPIXEL;
 const MAX_BOUNCES_PER_TICK: usize = 3;
-const SNIPER_DAMAGE: u16 = 120;
 
 pub fn armed(mine: &Projectile, tick: u32) -> bool {
     tick >= mine.expires.saturating_sub(MINE_LIFETIME) + MINE_ARM_TICKS
@@ -43,7 +44,7 @@ fn throw_velocity(target: Point, momentum: Point) -> Point {
     };
     velocity.z = (target.z * SUBPIXEL / ticks + GRENADE_GRAVITY * ticks / 2)
         .clamp(-THROW_SPEED * SUBPIXEL, THROW_SPEED * SUBPIXEL);
-    let carry = limit_speed(momentum, RUN_SPEED * SUBPIXEL);
+    let carry = limit_speed(momentum, tuning().movement.run_speed);
     velocity + scale(carry, 5, 4)
 }
 
@@ -59,13 +60,23 @@ pub(in crate::arena) fn launch_velocity(
         Weapon::Flash | Weapon::Smoke | Weapon::Explosive => return throw_velocity(aim, momentum),
         Weapon::Shotgun => {
             let outer = i32::from(PELLETS) - 1;
-            (i32::from(pellet) * 2 - outer) * BUCKSHOT_SPREAD / outer
+            (i32::from(pellet) * 2 - outer) * tuning().weapons[weapon as usize].pellet_spread
+                / outer
         }
         _ => 0,
     };
     let bullet = normalized(aim, BULLET_SPEED);
     let drift = Point::new(-bullet.y, bullet.x, 0);
     bullet + scale(drift, spread.into(), BULLET_SPEED.into())
+}
+
+impl super::Tuning {
+    pub(in crate::arena) fn penetration(&self, weapon: Weapon) -> i32 {
+        self.weapons[weapon as usize]
+            .gun
+            .as_ref()
+            .map_or(0, |gun| gun.penetration)
+    }
 }
 
 impl Projectile {
@@ -198,13 +209,10 @@ impl Combat {
         mut hit: Option<Hit>,
         rewind: u8,
     ) -> bool {
-        let base = match p.weapon {
-            Weapon::Sniper => SNIPER_DAMAGE,
-            Weapon::Pistol => 34,
-            Weapon::Shotgun => 26,
-            Weapon::MachineGun => 24,
-            _ => return false,
+        let Some(gun) = &tuning().weapons[p.weapon as usize].gun else {
+            return false;
         };
+        let base = gun.damage;
         let mut layers = p.layers_crossed();
         let mut energy = base.saturating_sub(u16::from(p.penetration_loss()));
         for crossing in 0..=destruction::MAX_PENETRATIONS {
@@ -537,14 +545,14 @@ fn flash(frame: &mut Frame, origin: Point, victim: usize) {
     frame.players[victim].flash_until = actor.flash_until.max(frame.tick + ticks as u32);
 }
 
-pub const fn blast_radius(weapon: Weapon) -> i32 {
-    match weapon {
-        Weapon::Explosive => 156,
-        Weapon::Mine => 92,
-        Weapon::Rocket => 110,
-        Weapon::Flash => FLASH_RADIUS,
-        _ => 0,
+pub fn blast_radius(weapon: Weapon) -> i32 {
+    if weapon == Weapon::Flash {
+        return FLASH_RADIUS;
     }
+    tuning().weapons[weapon as usize]
+        .blast
+        .as_ref()
+        .map_or(0, |b| b.radius)
 }
 
 pub const CHARGE_RADIUS: i32 = 420;
@@ -567,11 +575,10 @@ impl Combat {
     fn explode(&self, frame: &mut Frame, p: &Projectile) {
         let radius = blast_radius(p.weapon);
         let nearby = self.history.back().unwrap().actors.nearby(p.pos, radius);
-        let peak = if p.weapon == Weapon::Explosive {
-            140
-        } else {
-            130
-        };
+        let peak = tuning().weapons[p.weapon as usize]
+            .blast
+            .as_ref()
+            .map_or(0, |b| b.damage);
         explode(frame, p.pos, p.weapon, p.owner, radius, peak, nearby);
     }
 }
