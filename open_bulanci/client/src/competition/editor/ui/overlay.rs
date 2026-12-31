@@ -163,6 +163,23 @@ impl Editor {
                 fill(c, [x, y, w, h], Color::new(108, 192, 255, 42));
                 c.draw_rectangle_lines(x, y, w, h, BLUE);
             }
+            Some(Drag::Handle {
+                start,
+                vertical,
+                handle,
+            }) => {
+                let delta = self.translation(start, vertical);
+                let p = handle.point;
+                let [x, y, z] = [
+                    p.x as f32 + delta[0],
+                    p.y as f32 + delta[1],
+                    p.z as f32 + delta[2],
+                ];
+                let target = cam.project_f32([x, y, z]);
+                line(c, cam.project(p), target, 2., GOLD);
+                draw_box(c, cam, Bounds::point([x, y, z]), ACCENT);
+                label = Some(format!("X {x:.0}   Y {y:.0}   Z {z:.0}"));
+            }
             Some(Drag::Shift { .. }) if delta != [0.; 3] => {
                 label = Some(format!(
                     "{:+.0}   {:+.0}   {:+.0}",
@@ -196,7 +213,11 @@ impl Editor {
                 }
             }
             None => {
-                if let Some(id) = target {
+                if let Some(handle) = self.handle_at(self.cursor) {
+                    let [x, y] = cam.project(handle.point);
+                    c.draw_circle(x.round() as i32, y.round() as i32, 5., ACCENT);
+                    label = Some("Drag point   ·   Ctrl for height".to_owned());
+                } else if let Some(id) = target {
                     if !doc.selected.contains(&id) {
                         draw_box(c, cam, id.bounds(&doc.source), ACCENT);
                     }

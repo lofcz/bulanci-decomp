@@ -194,7 +194,7 @@ impl Editor {
                     };
                     let value = if row.value.is_empty() {
                         "-"
-                    } else if matches!(row.label, "Floor art" | "Atlas") {
+                    } else if matches!(row.label, "Floor art" | "Atlas" | "Sheet" | "Mesh") {
                         row.value.rsplit('/').next().unwrap_or(&row.value)
                     } else {
                         &row.value

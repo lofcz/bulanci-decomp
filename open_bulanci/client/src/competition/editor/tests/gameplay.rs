@@ -237,3 +237,39 @@ fn a_new_vampire_nest_uses_loaded_pack_art_and_survives_move_and_delete() -> Res
     assert_eq!(Some(nest), e.doc.full.interactions.vampires.as_ref());
     Ok(())
 }
+
+#[test]
+fn dragging_stream_and_pipe_handles_changes_only_the_chosen_coordinate() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    let shift = |editor: &mut Editor, point: Point, delta: Point| {
+        let camera = editor.view.camera;
+        drag(editor, camera.project(point), camera.project(point + delta))
+    };
+    paint(&mut e, Kind::Flow, [384., 640., 0.], [1024., 640., 0.])?;
+    e.modify(field(&e, "Split"), 0, None)?;
+    assert_eq!(e.logic.key, 1);
+    let path = e.doc.full.interactions.currents[0].path.clone();
+    let center = e.view.camera.project(path[1]);
+    assert_eq!(
+        e.view.under(&e.doc, center).first(),
+        Some(&Id(Kind::Flow, 0))
+    );
+    let delta = Point::new(0, 160, 0);
+    shift(&mut e, path[1], delta)?;
+    assert_eq!(
+        e.doc.full.interactions.currents[0].path,
+        [path[0], path[1] + delta, path[2]]
+    );
+    e.doc.undo(false)?;
+    assert_eq!(e.doc.full.interactions.currents[0].path, path);
+    paint(&mut e, Kind::Pipe, [384., 256., 0.], [1024., 256., 0.])?;
+    let before = e.doc.full.interactions.pipes[0].clone();
+    shift(&mut e, before.exit, delta)?;
+    let after = &e.doc.full.interactions.pipes[0];
+    assert_eq!(after.min, before.min);
+    assert_eq!(after.max, before.max);
+    assert_eq!(after.exit, before.exit + delta);
+    assert!(game(&e).is_ok());
+    Ok(())
+}

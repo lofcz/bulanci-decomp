@@ -60,11 +60,25 @@ impl Tool {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Drag {
+    Handle {
+        start: Pixel,
+        vertical: bool,
+        handle: super::handles::Handle,
+    },
     Pan(Pixel),
     Orbit(Pixel),
-    Shift { start: Pixel, vertical: bool },
-    Place { point: Vec3, start: Pixel },
-    Box { start: Pixel, append: bool },
+    Shift {
+        start: Pixel,
+        vertical: bool,
+    },
+    Place {
+        point: Vec3,
+        start: Pixel,
+    },
+    Box {
+        start: Pixel,
+        append: bool,
+    },
 }
 
 pub(super) struct Draft {
@@ -366,6 +380,17 @@ impl Editor {
     }
 
     pub(super) fn pick(&mut self, at: Pixel, append: bool, vertical: bool) {
+        if !append {
+            if let Some(handle) = self.handle_at(at) {
+                self.grab_handle(handle);
+                self.drag = Some(Drag::Handle {
+                    start: at,
+                    vertical,
+                    handle,
+                });
+                return;
+            }
+        }
         if let Some(id) = self.view.pick(&self.doc, at) {
             let group = id.group(&self.doc.source);
             let selected = &mut self.doc.selected;
@@ -435,6 +460,13 @@ impl Editor {
                     }
                 }
                 self.reset();
+            }
+            Drag::Handle {
+                start,
+                vertical,
+                handle,
+            } => {
+                self.move_handle(handle, self.translation(start, vertical))?;
             }
             Drag::Shift { start, vertical } => {
                 let delta = self.translation(start, vertical);

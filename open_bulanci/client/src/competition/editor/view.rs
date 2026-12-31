@@ -10,6 +10,12 @@ pub(super) fn dist(a: Pixel, b: Pixel) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+fn segment_distance(a: Pixel, b: Pixel, p: Pixel) -> f32 {
+    let [x, y] = [b[0] - a[0], b[1] - a[1]];
+    let t = (((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y).max(0.001)).clamp(0., 1.);
+    dist(p, [a[0] + t * x, a[1] + t * y])
+}
+
 pub(super) fn snap(value: f32, grid: i32) -> f32 {
     (value / grid as f32).round() * grid as f32
 }
@@ -43,6 +49,14 @@ impl Bounds {
             yaw: 0.,
             tilt: 0.,
             ramp: None,
+        }
+    }
+
+    pub fn between(lo: bulanci_core::arena::Point, hi: bulanci_core::arena::Point) -> Self {
+        let v = |p: bulanci_core::arena::Point| [p.x as f32, p.y as f32, p.z as f32];
+        Self {
+            hi: v(hi),
+            ..Self::point(v(lo))
         }
     }
 
@@ -288,10 +302,10 @@ impl View {
             }
             Kind::Sentry => {
                 for lane in &map.sentries[id.1].lanes {
-                    let v = |p: bulanci_core::arena::Point| [p.x as f32, p.y as f32, p.z as f32];
-                    let mut bounds = Bounds::point(v(lane.min));
-                    bounds.hi = v(lane.max);
-                    bounds.faces(cam).into_iter().for_each(&mut include);
+                    Bounds::between(lane.min, lane.max)
+                        .faces(cam)
+                        .into_iter()
+                        .for_each(&mut include);
                     include(cam.project(lane.muzzle));
                 }
             }
@@ -390,8 +404,31 @@ impl View {
             if id.0.logic() && !self.logic && !doc.selected.contains(&id) {
                 continue;
             }
-            if b.lo == b.hi {
-                let d = dist(self.camera.project_f32(b.lo), p);
+            if id.0 == Kind::Sentry {
+                let hit = doc.full.interactions.sentries[id.1]
+                    .lanes
+                    .iter()
+                    .filter_map(|lane| Bounds::between(lane.min, lane.max).hit(ray))
+                    .max_by(f32::total_cmp);
+                if let Some(depth) = hit {
+                    hits.push((id, depth, 0.))
+                }
+            } else if b.lo == b.hi {
+                let d = if id.0 == Kind::Flow {
+                    doc.full.interactions.currents[id.1]
+                        .path
+                        .windows(2)
+                        .map(|pair| {
+                            segment_distance(
+                                self.camera.project(pair[0]),
+                                self.camera.project(pair[1]),
+                                p,
+                            )
+                        })
+                        .fold(f32::INFINITY, f32::min)
+                } else {
+                    dist(self.camera.project_f32(b.lo), p)
+                };
                 if (self.marker(id) || doc.selected.contains(&id)) && d < 10. {
                     hits.push((id, f32::MAX, -d));
                 }

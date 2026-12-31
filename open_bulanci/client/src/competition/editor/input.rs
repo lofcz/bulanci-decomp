@@ -165,7 +165,8 @@ impl Editor {
             }
             Cmd::FitPins => {
                 let n = self.doc.fit_pins()?;
-                self.announce(format!("Refitted {n} markers"), false);
+                let unit = if n == 1 { "marker" } else { "markers" };
+                self.announce(format!("Refitted {n} {unit}"), false);
             }
             Cmd::LogicList(kind) => {
                 self.scroll = 0;

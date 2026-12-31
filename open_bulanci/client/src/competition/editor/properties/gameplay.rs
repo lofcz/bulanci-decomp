@@ -273,11 +273,14 @@ impl Editor {
                     rows.push(row("Guard", text, Control::Trigger));
                 }
                 rows.push(Row::title("Source image"));
+                let fits = super::super::interactions::actor_atlas(
+                    &self.doc.full.interactions.animations[id.1],
+                );
                 rows.push(Row::choice(
                     "Sheet",
                     path("texture"),
                     src,
-                    names(&self.images),
+                    names(self.images.iter().copied().filter(|path| fits(path))),
                 ));
                 rows.push(num("width", "Width", 1.));
                 rows.push(num("height", "Height", 1.));

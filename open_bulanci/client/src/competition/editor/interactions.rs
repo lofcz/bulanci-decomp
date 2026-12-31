@@ -1,7 +1,11 @@
 use super::document::{index, list, shift, Id, Kind};
 use super::view::Vec3;
 use anyhow::{ensure, Context, Result};
-use bulanci_core::arena::{content, interactions::vampire, map::Map};
+use bulanci_core::arena::{
+    content,
+    interactions::{vampire, Animation},
+    map::Map,
+};
 use serde_json::{json, Value};
 
 fn dimensions(path: &str) -> Option<[u32; 2]> {
@@ -19,6 +23,20 @@ pub(super) fn vampire_atlas(path: &str) -> bool {
     dimensions(path) == Some(vampire::SIZE)
 }
 
+pub(super) fn actor_atlas(clip: &Animation) -> impl Fn(&str) -> bool {
+    let [right, bottom] = clip.frames.iter().fold([0, 0], |[x, y], cel| {
+        [
+            x.max(u32::from(cel.left) + u32::from(clip.width)),
+            y.max(u32::from(cel.top) + u32::from(clip.height)),
+        ]
+    });
+    move |path| {
+        dimensions(path).is_some_and(|[w, h]| {
+            u64::from(w) * u64::from(h) <= 16_777_216 && right <= w && bottom <= h
+        })
+    }
+}
+
 pub(super) fn validate(map: &Map) -> Result<()> {
     map.interactions.validate(map)?;
     if let Some(nest) = &map.interactions.vampires {
@@ -29,16 +47,10 @@ pub(super) fn validate(map: &Map) -> Result<()> {
         );
     }
     for clip in &map.interactions.animations {
-        let [w, h] = dimensions(&clip.texture)
-            .with_context(|| format!("Missing actor image {}", clip.texture))?;
         ensure!(
-            u64::from(w) * u64::from(h) <= 16_777_216
-                && clip
-                    .frames
-                    .iter()
-                    .all(|cel| u32::from(cel.left) + u32::from(clip.width) <= w
-                        && u32::from(cel.top) + u32::from(clip.height) <= h),
-            "Actor frames must fit the {w} x {h} sheet"
+            actor_atlas(clip)(&clip.texture),
+            "Actor frames must fit {}",
+            clip.texture
         );
     }
     Ok(())
