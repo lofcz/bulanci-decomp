@@ -1,0 +1,90 @@
+use super::{draw, vector, Camera, Canvas, Frame, Point, Renderer, Scene};
+use crate::competition::studio::Cast;
+use bulanci_core::arena::{Actor, Mode, Phase, HZ};
+use image::RgbaImage;
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn moving_bodies_block_lamps_and_flashes_at_their_actual_heights() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let cast = Cast::load()?;
+    let mut frame = Frame {
+        mode: Mode::Tdm,
+        phase: Phase::Live,
+        tick: HZ,
+        ..Default::default()
+    };
+    let light = frame.map().lights[0].pos;
+    let floor = Point { z: 0, ..light };
+    let camera = Camera {
+        center: vector(floor + Point::new(-34, 0, 0)),
+        zoom: 3.2,
+        pitch: 60_f32.to_radians(),
+        ..Camera::default()
+    };
+    let foot = floor + Point::new(-42, -17, 0);
+    let mut shot = |name: &str, position: Option<Point>, lamp: bool, flash: bool| {
+        frame.players.clear();
+        frame.broken_lights = u64::MAX - u64::from(lamp);
+        if let Some(pos) = position {
+            let mut actor = Actor {
+                connected: true,
+                ..Default::default()
+            };
+            actor.spawn(pos, 0);
+            actor.aim = light;
+            frame.players.push(actor);
+        }
+        let mut scene = Scene::new(camera, &frame);
+        if position.is_some() {
+            scene.focus(foot);
+        }
+        cast.scene(&mut scene, camera, &frame, None);
+        if flash {
+            scene.light(light, [105, 189, 255], 216., 2.4);
+        }
+        let picture = draw(scene, &mut canvas, &mut renderer)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            picture.save(std::path::PathBuf::from(dir).join(format!("caster_{name}.png")))?;
+        }
+        Ok::<_, anyhow::Error>(picture)
+    };
+    let empty = shot("empty", None, true, false)?;
+    let near = shot("near", Some(foot), true, false)?;
+    let moved = shot("moved", Some(foot + Point::new(54, 57, 0)), true, false)?;
+    let lifted = shot("lifted", Some(foot + Point::new(0, 0, 35)), true, false)?;
+    let dark = shot("out", Some(foot), false, false)?;
+    let clear = shot("dark", None, false, false)?;
+    let burst = shot("flash", Some(foot), false, true)?;
+    let base = shot("flash_empty", None, false, true)?;
+    assert!(near == shot("rewind", Some(foot), true, false)?);
+    let loss = |background: &RgbaImage, image: &RgbaImage, channel: usize| {
+        let mut sum = 0;
+        for x in 25..40 {
+            for y in -16..-4 {
+                let [u, v] = camera.project(foot + Point::new(-x, y, 0));
+                let at =
+                    |picture: &RgbaImage| i32::from(picture.get_pixel(u as u32, v as u32)[channel]);
+                sum += at(background) - at(image);
+            }
+        }
+        sum / 180
+    };
+    let [u, v] = camera.project(light);
+    for y in v as u32 - 6..v as u32 + 6 {
+        for x in u as u32 - 10..u as u32 + 10 {
+            assert_eq!(
+                near.get_pixel(x, y),
+                empty.get_pixel(x, y),
+                "clipped lamp at {x},{y}"
+            );
+        }
+    }
+    assert!(loss(&empty, &near, 0) > 20);
+    assert!(loss(&empty, &moved, 0) <= 1);
+    assert!(loss(&empty, &lifted, 0) < 6);
+    assert!(loss(&clear, &dark, 0) <= 1);
+    assert!(loss(&base, &burst, 2) > 20);
+    Ok(())
+}

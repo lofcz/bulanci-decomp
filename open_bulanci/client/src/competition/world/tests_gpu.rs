@@ -2,6 +2,8 @@ use super::*;
 use crate::gfx::Canvas;
 use crate::gpu::Renderer;
 
+mod moving;
+
 fn draw(
     scene: Scene,
     canvas: &mut Canvas,

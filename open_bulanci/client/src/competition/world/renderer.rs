@@ -363,7 +363,7 @@ impl Level {
             uniforms,
             &[(4, artwork.cutouts())],
         );
-        let lamps = lighting::Occlusion::new(device, queue, scenery.terrain());
+        let lamps = lighting::Occlusion::new(device, scenery.terrain());
         let contacts = lighting::contact::bake(device, queue, scenery);
         let currents = textures::current::bake(device, queue, map);
         let masks = |sheet| [(1, &shadow), (2, &lamps.view), (3, &contacts), (4, sheet)];
@@ -464,7 +464,7 @@ impl Level {
         scenery: &super::Scenery,
         pipeline: &gpu::RenderPipeline,
     ) {
-        self.lamps.refresh(queue, &self.scenery, scenery);
+        self.lamps.refresh(&self.scenery, scenery);
         lighting::contact::refresh(queue, &self.contacts, &self.scenery, scenery);
         self.scenery = scenery.clone();
         self.retained = false;
@@ -672,7 +672,9 @@ impl Renderer {
                 && x - range < WIDTH as f32
                 && y - range < HEIGHT as f32
         };
-        for &(foot, radius) in &scene.shadows {
+        for caster in &scene.shadows {
+            let foot = caster.floor;
+            let radius = caster.radius;
             if !intersects(foot, 64. + radius * 2.) {
                 continue;
             }
@@ -943,10 +945,10 @@ impl Renderer {
         }
         let previous = level.uniforms;
         let flashes = level.uniforms.update(scene, &map);
-        level
+        let changed = level
             .lamps
-            .update(queue, map, &level.uniforms, flashes, &scene.volumes);
-        let region = level.uniforms.changed_lights(&previous);
+            .update(queue, map, &level.uniforms, flashes, scene);
+        let region = level.uniforms.changed_lights(&previous, changed);
         let retain = region.is_some();
         let store = retain && !level.retained;
         level.retained = retain;

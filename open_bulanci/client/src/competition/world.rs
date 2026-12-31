@@ -171,6 +171,12 @@ struct Flash {
     intensity: f32,
 }
 
+struct Shadow {
+    foot: Point,
+    floor: Point,
+    radius: f32,
+}
+
 #[derive(Clone, Copy)]
 enum Trail {
     Beam,
@@ -198,7 +204,7 @@ pub struct Scene {
     sprites: Vec<Sprite>,
     decals: Vec<Decal>,
     fragments: Vec<Fragment>,
-    shadows: Vec<(Point, f32)>,
+    shadows: Vec<Shadow>,
     streaks: Vec<Streak>,
     flashes: Vec<Flash>,
     volumes: Vec<Point>,
@@ -443,8 +449,16 @@ impl Scene {
     }
 
     pub fn shadow(&mut self, feet: Point, radius: f32) {
+        self.raised_shadow(feet, feet, radius);
+    }
+
+    pub(super) fn raised_shadow(&mut self, foot: Point, floor: Point, radius: f32) {
         if radius > 0. {
-            self.shadows.push((feet, radius));
+            self.shadows.push(Shadow {
+                foot,
+                floor,
+                radius,
+            });
         }
     }
 

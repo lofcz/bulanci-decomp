@@ -30,7 +30,11 @@ impl Uniforms {
         self.center[3]
     }
 
-    pub(in super::super) fn changed_lights(&self, previous: &Self) -> Option<Region> {
+    pub(in super::super) fn changed_lights(
+        &self,
+        previous: &Self,
+        changed: u128,
+    ) -> Option<Region> {
         if self.center != previous.center
             || self.right != previous.right
             || self.down != previous.down
@@ -49,11 +53,11 @@ impl Uniforms {
         for (i, tile) in self.tiles.iter().enumerate() {
             if tile == &previous.tiles[i]
                 && tile.iter().all(|&id| {
-                    if id <= LAMPS as u32 {
+                    if id == 0 {
                         return true;
                     }
                     let slot = (id - 1) as usize;
-                    self.lights[slot] == previous.lights[slot]
+                    changed & (1_u128 << slot) == 0 && self.lights[slot] == previous.lights[slot]
                 })
             {
                 continue;

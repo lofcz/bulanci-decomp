@@ -1,8 +1,10 @@
-use super::super::{textures, Scenery, VOLUMES, VOLUME_RANGE};
+use super::super::{textures, Scene, Scenery, VOLUMES, VOLUME_RANGE};
 use super::{delta, dot, unit, vector, Point, Uniforms, Vec3, Vector, FLASHES, LAMPS};
 use bulanci_core::arena::destruction::Terrain;
 use std::collections::VecDeque;
 use wgpu as gpu;
+
+mod moving;
 
 const LAMP: usize = 48;
 const BURST: usize = 24;
@@ -48,39 +50,47 @@ fn blockers(map: Terrain<'_>, source: Point, radius: f32, directions: &[Vec3], o
 pub(in super::super) struct Occlusion {
     pub view: gpu::TextureView,
     directions: Vec<Vec3>,
+    emitters: Vec<moving::Emitter>,
+    lamp_rays: Vec<Vec3>,
+    flash_rays: Vec<Vec3>,
+    nearby: Vec<moving::Caster>,
     origins: [Vector; SOURCES],
     recent: VecDeque<(Vector, [u8; BURST * BURST])>,
 }
 
 impl Occlusion {
-    pub fn new(device: &gpu::Device, queue: &gpu::Queue, map: Terrain<'_>) -> Self {
-        let mut atlas = vec![255; WIDTH * HEIGHT];
+    pub fn new(device: &gpu::Device, map: Terrain<'_>) -> Self {
+        let mut emitters: Vec<moving::Emitter> = std::iter::repeat_with(Default::default)
+            .take(LAMPS + FLASHES)
+            .collect();
         let directions = rays(LAMP);
         let mut tile = [255; LAMP * LAMP];
         for (i, light) in map.lights.iter().enumerate() {
             blockers(map, light.pos, light.radius as f32, &directions, &mut tile);
-            let start = (i / 8 * WIDTH + i % 8) * LAMP;
-            for (row, data) in tile.chunks_exact(LAMP).enumerate() {
-                let offset = start + row * WIDTH;
-                atlas[offset..offset + LAMP].copy_from_slice(data);
-            }
+            emitters[i].reset(&tile);
         }
         let desc = textures::descriptor(
             "Local light occlusion",
             WIDTH as u32,
             HEIGHT as u32,
-            gpu::TextureFormat::R8Unorm,
+            gpu::TextureFormat::Rgba8Unorm,
             gpu::TextureUsages::TEXTURE_BINDING | gpu::TextureUsages::COPY_DST,
         );
         Self {
-            view: textures::image(device, queue, &desc, &atlas),
+            view: device
+                .create_texture(&desc)
+                .create_view(&Default::default()),
+            emitters,
+            lamp_rays: moving::directions(LAMP),
+            flash_rays: moving::directions(BURST),
+            nearby: Vec::new(),
             directions: rays(BURST),
             origins: [[0.; 4]; SOURCES],
             recent: VecDeque::new(),
         }
     }
 
-    pub fn refresh(&mut self, queue: &gpu::Queue, before: &Scenery, after: &Scenery) {
+    pub fn refresh(&mut self, before: &Scenery, after: &Scenery) {
         let map = after.terrain();
         let changes = map
             .parts
@@ -102,7 +112,7 @@ impl Occlusion {
             }
             let rays = directions.get_or_insert_with(|| rays(LAMP));
             blockers(map, light.pos, light.radius as f32, rays, &mut tile);
-            self.write(queue, i, 0, LAMP, &tile);
+            self.emitters[i].reset(&tile);
         }
         let dirty = |[x, y, z, reach]: Vector| {
             reach > 0.
@@ -119,8 +129,15 @@ impl Occlusion {
         }
     }
 
-    fn write(&self, queue: &gpu::Queue, i: usize, base: usize, side: usize, tile: &[u8]) {
-        let mut target = self.view.texture().as_image_copy();
+    fn write(
+        view: &gpu::TextureView,
+        queue: &gpu::Queue,
+        i: usize,
+        base: usize,
+        side: usize,
+        tile: &[[u8; 4]],
+    ) {
+        let mut target = view.texture().as_image_copy();
         let columns = WIDTH / side;
         target.origin = gpu::Origin3d {
             x: ((i % columns) * side) as u32,
@@ -129,10 +146,10 @@ impl Occlusion {
         };
         queue.write_texture(
             target,
-            tile,
+            bytemuck::cast_slice(tile),
             gpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(side as u32),
+                bytes_per_row: Some(4 * side as u32),
                 rows_per_image: None,
             },
             gpu::Extent3d {
@@ -149,13 +166,13 @@ impl Occlusion {
         map: Terrain<'_>,
         frame: &Uniforms,
         count: usize,
-        volumes: &[Point],
-    ) {
+        scene: &Scene,
+    ) -> u128 {
         let flashes = frame.lights[LAMPS..LAMPS + count]
             .iter()
             .map(|l| l.origin)
             .enumerate();
-        let clouds = volumes.iter().enumerate().map(|(i, &point)| {
+        let clouds = scene.volumes.iter().enumerate().map(|(i, &point)| {
             let [x, y, z] = vector(point);
             (FLASHES + i, [x, y, z, VOLUME_RANGE])
         });
@@ -178,8 +195,14 @@ impl Occlusion {
                 self.recent.push_front((origin, tile));
                 &self.recent[0].1
             };
-            self.write(queue, i, WIDTH, BURST, tile);
+            if i < FLASHES {
+                self.emitters[LAMPS + i].reset(tile);
+            } else {
+                let pixels = tile.map(|v| [v, 255, 0, 0]);
+                Self::write(&self.view, queue, i, WIDTH, BURST, &pixels);
+            }
             self.origins[i] = origin;
         }
+        self.project(queue, frame, scene)
     }
 }

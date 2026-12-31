@@ -742,9 +742,10 @@ fn paint_surface(v:Surface, overlay:bool) -> vec4f {
     let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
     let in_passage=scene.lens.w>0. && distance(v.pixel.xy,scene.lens.xy)<scene.lens.z && suspended(v.pos);
     if overlay!=in_passage {discard;}
+    let opening=mix(min(scene.focus.w,14.*scene.center.w),scene.focus.w,smoothstep(55.,136.,sight.z));
     if !overlay && !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
-       dot(focus,focus)<scene.focus.w*scene.focus.w {
-        let border = dot(focus,focus)/(scene.focus.w*scene.focus.w);
+       dot(focus,focus)<opening*opening {
+        let border = dot(focus,focus)/(opening*opening);
         if smoothstep(0.93,1.,border)<grain(v.pixel.xy) {
             discard;
         }
@@ -818,14 +819,19 @@ fn visible(index:u32, ray:vec3f, distance:f32, radius:f32) -> f32 {
     let at = clamp((oct+1.)*(0.5*f32(side)) - 0.5, vec2f(0.), vec2f(f32(side-1)));
     let origin = min(vec2i(at),vec2i(side-2));
     let base = origin + start;
-    let blockers = vec4f(
-        textureLoad(lamplight,base,0).r,
-        textureLoad(lamplight,base+vec2i(1,0),0).r,
-        textureLoad(lamplight,base+vec2i(0,1),0).r,
-        textureLoad(lamplight,base+vec2i(1,1),0).r
-    )*radius;
+    let a=textureLoad(lamplight,base,0);
+    let b=textureLoad(lamplight,base+vec2i(1,0),0);
+    let c=textureLoad(lamplight,base+vec2i(0,1),0);
+    let d=textureLoad(lamplight,base+vec2i(1,1),0);
+    let blockers = vec4f(a.r,b.r,c.r,d.r)*radius;
     let edge = 2.+distance*0.03;
-    let occlusion = smoothstep(vec4f(edge),vec4f(edge*2.),distance-blockers);
+    var occlusion = smoothstep(vec4f(edge),vec4f(edge*2.),distance-blockers);
+    let cover=vec4f(a.b,b.b,c.b,d.b);
+    if any(cover>vec4f(0.)) {
+        let path=distance-vec4f(a.g,b.g,c.g,d.g)*radius;
+        let moving_shadow=smoothstep(vec4f(edge),vec4f(edge*3.),path)*cover;
+        occlusion=max(occlusion,moving_shadow*0.9);
+    }
     let fraction = at-vec2f(origin);
     let row = mix(occlusion.xz,occlusion.yw,fraction.x);
     return 1.-mix(row.x,row.y,fraction.y);

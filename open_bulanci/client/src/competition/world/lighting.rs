@@ -396,7 +396,8 @@ impl Scene {
             }
             let mut nearest = 88. * 88.;
             let mut candidate = None;
-            for &(foot, _) in &self.shadows {
+            for shadow in &self.shadows {
+                let foot = shadow.floor;
                 let d = delta(vector(foot), camera.center);
                 let separation = dot(d, d);
                 if separation < nearest {

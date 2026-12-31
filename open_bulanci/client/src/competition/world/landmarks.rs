@@ -2,6 +2,7 @@ use super::{Color, Rect, Scene, Texture, HEIGHT, WIDTH};
 use bulanci_core::arena::{
     combat, content, destruction,
     interactions::{vampire, State},
+    Point,
 };
 use bulanci_core::{DOWN, LEFT, RIGHT, UP};
 use std::cell::RefCell;
@@ -95,7 +96,7 @@ impl Scene {
                     contact.z = self.scenery.terrain().floor(feet);
                     let height = (feet.z - contact.z).max(0) as f32;
                     let radius = size.x.min(size.y) as f32 * 0.5;
-                    self.shadow(contact, radius / (1. + height / radius));
+                    self.raised_shadow(feet, contact, radius / (1. + height / radius));
                 }
                 self.billboard(&texture, Some(src), dst, Color::WHITE, feet);
             }
@@ -146,7 +147,11 @@ impl Scene {
                 scale * h,
             );
             if actor.alive() {
-                self.shadow(actor.pos, combat::RADIUS as f32);
+                let floor = Point {
+                    z: self.scenery.terrain().support(actor.pos),
+                    ..actor.pos
+                };
+                self.raised_shadow(actor.pos, floor, combat::RADIUS as f32);
                 self.clearings.push(actor.pos);
             }
             self.billboard(

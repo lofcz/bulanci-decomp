@@ -1,7 +1,7 @@
 use super::world::{Camera, Scene};
 use crate::gfx::{Color, Rect, Texture};
 use anyhow::{ensure, Context, Result};
-use bulanci_core::arena::combat::{HEIGHT, RADIUS, SUBPIXEL};
+use bulanci_core::arena::combat::{self, HEIGHT, RADIUS, SUBPIXEL};
 use bulanci_core::arena::content::{
     self,
     atlas::{HandSockets, Sheet as Layer, VIEWS},
@@ -484,7 +484,14 @@ impl Cast {
         {
             let figure = Figure::guard(camera, guard, frame.tick);
             if figure.tint.a > 0 {
-                scene.shadow(guard.pos, 21.);
+                let center = guard.pos + Point::new(0, 0, HEIGHT / 2);
+                if !combat::obscured(frame, center, center) {
+                    let floor = Point {
+                        z: frame.terrain().support(guard.pos),
+                        ..guard.pos
+                    };
+                    scene.raised_shadow(guard.pos, floor, 21.);
+                }
                 self.figure(scene, camera, figure);
             }
         }
@@ -512,7 +519,10 @@ impl Cast {
         } else {
             usize::from(actor.id)
         });
-        scene.shadow(floor, 21.);
+        let body = combat::aim_at(actor);
+        if !combat::obscured(frame, body, body) {
+            scene.raised_shadow(actor.pos, floor, 21.);
+        }
         if local {
             scene.light(actor.pos + Point::new(0, 0, 26), [255, 236, 176], 52., 0.22);
         }
@@ -712,7 +722,7 @@ mod tests {
         let stage = || Scene::new(camera, &frame);
         let clean = capture(stage())?;
         let mut shadow = stage();
-        shadow.shadow(floor, 21.);
+        shadow.raised_shadow(frame.players[0].pos, floor, 21.);
         let reference = capture(shadow)?;
         let mut jumping = stage();
         Cast::load()?.scene(&mut jumping, camera, &frame, None);
