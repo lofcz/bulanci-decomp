@@ -17,7 +17,7 @@ impl Editor {
 
     fn panel_len(&self) -> usize {
         match self.tab {
-            Tab::Logic => 12,
+            Tab::Logic => 14,
             Tab::Scene => self.scene_ids().count(),
             Tab::Inspect => self.rows().len(),
             Tab::Assets if self.browse_images => self.images.len(),

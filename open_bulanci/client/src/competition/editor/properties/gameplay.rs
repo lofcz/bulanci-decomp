@@ -19,6 +19,7 @@ pub(super) enum Press {
     ToggleBreak,
     InsertLane,
     FitArea,
+    FitMine,
 }
 
 const DIRECTIONS: [[i32; 3]; 4] = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
@@ -124,6 +125,11 @@ impl Editor {
             }
             Kind::Portal => {
                 rows.extend(triple("landing", ["Land X", "Land Y", "Land Z"]));
+                if list(v, "/exits").is_empty() {
+                    rows.push(Row::title("Arrival only"));
+                    rows.push(button("Link", "Add exit", Press::Add));
+                    return;
+                }
                 let (i, key) = slot("/exits", "Exit");
                 rows.push(key);
                 rows.push(link(&format!("exits/{i}"), "Target", Kind::Portal, false));
@@ -202,6 +208,11 @@ impl Editor {
                 rows.extend(triple(&format!("{lane}/max"), ["Max X", "Max Y", "Max Z"]));
                 rows.push(button("Expand", "Add lane", Press::InsertLane));
                 rows.push(button("Delete", "Cut lane", Press::Remove));
+            }
+            Kind::Mine => {
+                rows.push(preview);
+                rows.push(Row::title("Proximity trigger"));
+                rows.push(button("Floor", "Fit floor", Press::FitMine));
             }
             Kind::Vampire => {
                 rows.push(preview);
@@ -394,6 +405,15 @@ impl Editor {
                     Ok(())
                 })?;
             }
+            Control::Button(Press::FitMine) => {
+                let origin = id.position(&self.doc.source);
+                let floor = self.doc.landing(origin, None, false)?;
+                self.doc.translate([
+                    floor.x as f32 - origin[0],
+                    floor.y as f32 - origin[1],
+                    floor.z as f32 - origin[2],
+                ])?;
+            }
             Control::Button(Press::FitArea) => {
                 let [x, y, _] = id
                     .bounds(&self.doc.source)
@@ -472,10 +492,14 @@ fn change(src: &mut Value, id: Id, key: &mut usize, action: Press) -> Result<()>
             let n = seq.len();
             let at = *key % n.max(1);
             if matches!(action, Press::Remove) {
-                let min = if id.0 == Kind::Flow { 2 } else { 1 };
+                let min = match id.0 {
+                    Kind::Flow => 2,
+                    Kind::Portal => 0,
+                    _ => 1,
+                };
                 ensure!(n > min, "Keep at least {min} entries");
                 seq.remove(at);
-                *key = at.min(seq.len() - 1);
+                *key = at.min(seq.len().saturating_sub(1));
                 if id.0 == Kind::Sentry {
                     Kind::Actor.items(src)?.retain_mut(|clip| {
                         if index(&clip["trigger"][0]) != Some(id.1) {

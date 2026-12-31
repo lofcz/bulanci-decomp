@@ -88,11 +88,6 @@ pub(super) fn remove(src: &mut Value, id: Id) -> Result<()> {
             if portals.len() == 1 {
                 portals.clear();
             }
-            for (i, p) in portals.iter_mut().enumerate() {
-                if list(p, "/exits").is_empty() {
-                    p["exits"] = json!([if i == 0 { 1 } else { 0 }]);
-                }
-            }
         }
         Kind::Pipe => {
             for (i, p) in Kind::Pipe.items(src)?.iter_mut().enumerate() {
@@ -139,7 +134,7 @@ pub(super) fn move_item(kind: Kind, item: &mut Value, delta: Vec3) -> Result<()>
                 move_point(p);
             }
         }
-        Kind::Vampire => move_point(item),
+        Kind::Vampire | Kind::Mine => move_point(item),
         Kind::Actor => move_point(&mut item["anchor"]),
         _ => {}
     }

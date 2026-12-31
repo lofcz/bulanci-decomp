@@ -10,6 +10,7 @@ impl Editor {
             Kind::Sentry,
             Kind::Actor,
             Kind::Vampire,
+            Kind::Mine,
             Kind::Blue,
             Kind::Red,
             Kind::Flag,
@@ -21,12 +22,12 @@ impl Editor {
         .enumerate()
         {
             let count = kind.list(&self.doc.source).len();
-            let y = FIRST + i as i32 * 26 + if i >= 7 { 9 } else { 0 };
+            let y = FIRST + i as i32 * 25 + if i >= 8 { 4 } else { 0 };
             let label = format!("{}   {count}", kind.label());
             let tool = Tool::Logic(kind);
             b.push(
                 Button::new(
-                    [596, y, 123, 25],
+                    [596, y, 123, 23],
                     label,
                     Cmd::LogicList(kind),
                     "List these objects in Scene",
@@ -43,7 +44,7 @@ impl Editor {
                 "Add"
             };
             b.push(
-                Button::new([723, y, 66, 25], action, Cmd::Tool(tool), tool.hint())
+                Button::new([723, y, 66, 23], action, Cmd::Tool(tool), tool.hint())
                     .active(self.tool == tool),
             );
         }

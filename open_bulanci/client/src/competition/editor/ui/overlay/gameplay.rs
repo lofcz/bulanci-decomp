@@ -2,7 +2,9 @@ use super::*;
 use crate::competition::editor::{
     document::{index, list, vector},
     navigation::{at, surface},
+    view::dist,
 };
+use bulanci_core::arena::combat::{MINE_ARM_TICKS, MINE_PROXIMITY};
 use serde_json::Value;
 
 fn arrow(c: &mut Canvas, start: Pixel, end: Pixel, color: Color) {
@@ -184,8 +186,17 @@ impl Editor {
                     }
                     let pipe = id.0 == Kind::Pipe;
                     let field = if pipe { "exit" } else { "landing" };
-                    let a = at(&v[field]);
+                    let a = project(bound.center());
+                    let exit = at(&v[field]);
+                    if selected && dist(a, exit) > 8. {
+                        line(c, a, exit, 1.3, ink);
+                    }
+                    let crowded = id.0.list(source).len() > 6;
+                    let highlight = selected || dist(self.cursor, a) < 10.;
                     let dest = |i: usize, primary: bool, c: &mut Canvas| {
+                        if crowded && !highlight && doc.active() != Some(Id(id.0, i)) {
+                            return;
+                        }
                         if let Some(target) = id.0.list(source).get(i) {
                             let end = project(point(&target[field]));
                             arrow(c, a, end, if primary { ink } else { dim });
@@ -202,17 +213,40 @@ impl Editor {
                     } else {
                         let exits = list(v, "/exits");
                         for (slot, exit) in exits.iter().enumerate() {
+                            if exits.len() > 8 && slot != self.logic.key % exits.len() {
+                                continue;
+                            }
                             if let Some(i) = index(exit) {
                                 dest(i, selected && slot == self.logic.key % exits.len(), c);
                             }
                         }
-                        dot(c, a, ink, 4.);
+                        dot(
+                            c,
+                            exit,
+                            if exits.is_empty() && !selected {
+                                BLUE
+                            } else {
+                                ink
+                            },
+                            4.,
+                        );
+                    }
+                    if crowded && !highlight {
+                        continue;
                     }
                     caption(
                         c,
                         f,
                         [a[0], a[1] - 22.],
-                        &format!("{} {}", id.0.label(), id.1 + 1),
+                        &format!(
+                            "{} {}",
+                            if !pipe && list(v, "/exits").is_empty() {
+                                "Arrival"
+                            } else {
+                                id.0.label()
+                            },
+                            id.1 + 1
+                        ),
                         ink,
                     );
                 }
@@ -264,6 +298,25 @@ impl Editor {
                         }
                     }
                 }
+                Kind::Mine => {
+                    let [x, y] = project(bound.lo);
+                    if selected {
+                        let time = self.timeline as u32;
+                        let armed = time >= MINE_ARM_TICKS;
+                        let state = if armed {
+                            "Armed".to_string()
+                        } else {
+                            format!("Arms in {} t", MINE_ARM_TICKS - time)
+                        };
+                        let color = if armed { RED } else { GOLD };
+                        draw_circle(c, cam, bound.lo, MINE_PROXIMITY as f32, color);
+                        if doc.active() == Some(id) {
+                            caption(c, f, [x, y - 24.], &state, color);
+                        }
+                    } else if self.view.markers && cam.zoom < 0.9 {
+                        dot(c, [x, y], RED, 2.5);
+                    }
+                }
                 Kind::Vampire => {
                     let [x, y] = project(bound.lo);
                     dot(c, [x, y], if selected { GOLD } else { RED }, 7.);
@@ -296,7 +349,13 @@ impl Editor {
         }
         if let Some(Drag::Place { point, .. }) = self.drag {
             if let Tool::Logic(kind) = self.tool {
-                if !kind.marker() && kind != Kind::Zone {
+                if kind == Kind::Mine {
+                    for spot in self.mine_row(at(point), at(self.placement(self.cursor, false))) {
+                        let p = [spot.x as f32, spot.y as f32, spot.z as f32];
+                        draw_circle(c, cam, p, MINE_PROXIMITY as f32, GOLD);
+                        dot(c, cam.project(spot), RED, 3.);
+                    }
+                } else if !kind.marker() && kind != Kind::Zone {
                     arrow(c, project(point), self.cursor, ACCENT);
                 }
             }

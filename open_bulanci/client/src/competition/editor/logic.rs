@@ -27,6 +27,7 @@ pub(super) fn hint(kind: Kind) -> &'static str {
         Kind::Pipe => "Drag between two pipe mouths to redirect shots",
         Kind::Flow => "Drag downstream to create a current",
         Kind::Actor => "Drag the actor's movement path   ·   Click to keep still",
+        Kind::Mine => "Place a floor mine   ·   Drag for a spaced row",
         Kind::Vampire => "Place a roaming vampire spawn on a free floor",
         Kind::Sentry => "Select a breakable body and drag along its firing lane",
         Kind::Drop | Kind::Flag | Kind::Site => "Move the selected marker to a free floor",
@@ -71,6 +72,30 @@ impl Editor {
         Ok(())
     }
 
+    pub(super) fn mine_row(&self, p: Point, q: Point) -> Vec<Point> {
+        let map = &self.doc.full;
+        let spacing = self
+            .view
+            .grid
+            .max(2 * bulanci_core::arena::combat::MINE_PROXIMITY);
+        let width = (q.x - p.x).abs().max((q.y - p.y).abs());
+        let segments = (width / spacing).min(8191);
+        let interpolate = |a: i32, b: i32, i: i32| {
+            a + ((b - a) as f32 * i as f32 / segments.max(1) as f32).round() as i32
+        };
+        (0..=segments)
+            .filter_map(|i| {
+                let mut spot = Point::new(
+                    interpolate(p.x, q.x, i),
+                    interpolate(p.y, q.y, i),
+                    interpolate(p.z, q.z, i),
+                );
+                spot.z = map.support(spot);
+                map.fits(spot).then_some(spot)
+            })
+            .collect()
+    }
+
     pub(super) fn place_logic(&mut self, kind: Kind, point: Vec3, b: Bounds) -> Result<()> {
         if kind.marker() {
             return self.doc.set_pin(kind, point);
@@ -80,6 +105,17 @@ impl Editor {
         let (p, q) = (at(point), at(end));
         let source = &self.doc.source;
         let value = match kind {
+            Kind::Mine => {
+                let points = self.mine_row(p, q);
+                ensure!(!points.is_empty(), "Place mines on a free floor");
+                return self.doc.edit("Plant mines", |src, sel| {
+                    sel.clear();
+                    for mine in points {
+                        sel.push(insert(src, kind, json!(pos(mine)))?)
+                    }
+                    Ok(())
+                });
+            }
             Kind::Vampire => {
                 let atlas = self
                     .images

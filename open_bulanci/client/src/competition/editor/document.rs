@@ -26,10 +26,11 @@ pub(super) enum Kind {
     Sentry,
     Actor,
     Vampire,
+    Mine,
 }
 
 impl Kind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Solid,
         Self::Part,
         Self::Mesh,
@@ -48,6 +49,7 @@ impl Kind {
         Self::Sentry,
         Self::Actor,
         Self::Vampire,
+        Self::Mine,
     ];
 
     pub fn logic(self) -> bool {
@@ -60,6 +62,7 @@ impl Kind {
                 | Self::Sentry
                 | Self::Actor
                 | Self::Vampire
+                | Self::Mine
         )
     }
 
@@ -89,6 +92,7 @@ impl Kind {
             Self::Sentry => "/interactions/sentries",
             Self::Actor => "/interactions/animations",
             Self::Vampire => "/interactions/vampires/spawns",
+            Self::Mine => "/interactions/mines",
             Self::Loot => "/loot",
         }
     }
@@ -112,6 +116,7 @@ impl Kind {
             Self::Sentry => "Guard",
             Self::Actor => "Actor",
             Self::Vampire => "Vampire",
+            Self::Mine => "Mine",
             Self::Loot => "Supply",
         }
     }
@@ -577,6 +582,8 @@ fn visible_source(level: &Value, ceiling: i32) -> Value {
         Kind::Part,
         Kind::Mesh,
         Kind::Cutout,
+        Kind::Mine,
+        Kind::Actor,
     ] {
         let mut remap = Vec::new();
         let mut next = 0usize;

@@ -188,6 +188,7 @@ impl Editor {
             || !map.interactions.animations.is_empty()
             || !map.interactions.currents.is_empty()
             || !map.interactions.pulses.is_empty()
+            || !map.interactions.mines.is_empty()
             || self.view.logic
             || map
                 .cutouts

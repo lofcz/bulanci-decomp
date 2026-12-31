@@ -273,3 +273,62 @@ fn dragging_stream_and_pipe_handles_changes_only_the_chosen_coordinate() -> Resu
     assert!(game(&e).is_ok());
     Ok(())
 }
+
+#[test]
+fn planted_mines_support_rows_duplicates_and_the_live_arming_delay() -> Result<()> {
+    use bulanci_core::arena::{
+        combat::{Combat, MINE_ARM_TICKS},
+        Phase,
+    };
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    paint(&mut e, Kind::Mine, [384., 640., 0.], [768., 640., 0.])?;
+    let mines = e.doc.full.interactions.mines.clone();
+    assert!(mines.len() > 1);
+    let pos = [384., 640., 0.];
+    paint(&mut e, Kind::Mine, pos, pos)?;
+    assert_eq!(e.doc.full.interactions.mines.last(), mines.first());
+    e.doc.delete()?;
+    assert_eq!(mines, e.doc.full.interactions.mines);
+    let mut frame = game(&e)?.frame().clone();
+    assert_eq!(frame.map().interactions.mines, mines);
+    frame.players.truncate(1);
+    frame.phase = Phase::Live;
+    frame.players[0].pos = mines[0];
+    let mut combat = Combat::default();
+    let start = frame.tick;
+    for dt in [0, MINE_ARM_TICKS - 1] {
+        frame.tick = start + dt;
+        combat.step(&mut frame, &[]);
+        assert_eq!(frame.mines().count(), mines.len());
+    }
+    frame.tick = start + MINE_ARM_TICKS;
+    combat.step(&mut frame, &[]);
+    assert!(frame.mines().count() < mines.len());
+    Ok(())
+}
+
+#[test]
+fn one_way_arrivals_stay_inert_after_adding_and_removing_another_pair() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    paint(&mut e, Kind::Portal, [384., 640., 0.], [960., 768., 0.])?;
+    e.select(Id(Kind::Portal, 1), false);
+    e.modify(field(&e, "Unlink"), 0, None)?;
+    assert!(e.rows().iter().any(|r| r.label == "Arrival only"));
+    e.view.fit(&e.doc);
+    paint(&mut e, Kind::Portal, [512., 320., 0.], [960., 320., 0.])?;
+    e.doc.delete()?;
+    assert!(e.doc.full.interactions.portals[1].exits.is_empty());
+    let arena = game(&e)?;
+    let frame = arena.frame();
+    let mut actor = frame.players[0].clone();
+    actor.pos = frame.map().interactions.portals[0].landing;
+    assert!(interactions::teleport(frame, &mut actor, Point::default()));
+    assert_eq!(actor.pos, frame.map().interactions.portals[1].landing);
+    assert!(!interactions::teleport(frame, &mut actor, Point::default()));
+    e.select(Id(Kind::Portal, 1), false);
+    e.modify(field(&e, "Link"), 0, None)?;
+    assert_eq!(e.doc.full.interactions.portals[1].exits, [0]);
+    Ok(())
+}

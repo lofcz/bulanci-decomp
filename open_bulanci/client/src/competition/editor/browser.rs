@@ -80,18 +80,23 @@ impl Browser {
             let words = fold_map_name(&self.query);
             let packed = find_maps(&self.query);
             self.matches.clear();
+            let mut templates = [None; u8::MAX as usize + 1];
             for (i, (loc, name)) in self.entries.iter().enumerate() {
-                let found = match loc {
-                    Location::Template(id) => packed.contains(id),
+                match loc {
+                    Location::Template(id) => templates[usize::from(*id)] = Some(i),
                     Location::File(_) => {
                         let filename = fold_map_name(name);
-                        words.split_whitespace().all(|word| filename.contains(word))
+                        if words.split_whitespace().all(|word| filename.contains(word)) {
+                            self.matches.push(i);
+                        }
                     }
-                };
-                if found {
-                    self.matches.push(i);
                 }
             }
+            self.matches.extend(
+                packed
+                    .into_iter()
+                    .filter_map(|id| templates[usize::from(id)]),
+            );
             self.selected = 0;
             self.start = 0;
         }
