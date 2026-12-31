@@ -16,7 +16,7 @@ pub(super) struct Issue {
     pub message: String,
 }
 
-fn markers(map: &Map) -> impl Iterator<Item = (Id, Point)> + '_ {
+pub(super) fn markers(map: &Map) -> impl Iterator<Item = (Id, Point)> + '_ {
     [
         (Kind::Flag, &map.flags[..]),
         (Kind::Site, &map.sites[..]),

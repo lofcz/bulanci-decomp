@@ -1,3 +1,4 @@
+mod gameplay;
 use super::document::{Id, Kind};
 use super::view::{dist, CENTER};
 use super::*;

@@ -19,10 +19,16 @@ pub(super) enum Kind {
     Red,
     Loot,
     Drop,
+    Zone,
+    Portal,
+    Pipe,
+    Flow,
+    Sentry,
+    Actor,
 }
 
 impl Kind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 17] = [
         Self::Solid,
         Self::Part,
         Self::Mesh,
@@ -34,7 +40,27 @@ impl Kind {
         Self::Red,
         Self::Loot,
         Self::Drop,
+        Self::Zone,
+        Self::Portal,
+        Self::Pipe,
+        Self::Flow,
+        Self::Sentry,
+        Self::Actor,
     ];
+
+    pub fn logic(self) -> bool {
+        matches!(
+            self,
+            Self::Zone | Self::Portal | Self::Pipe | Self::Flow | Self::Sentry | Self::Actor
+        )
+    }
+
+    pub fn marker(self) -> bool {
+        matches!(
+            self,
+            Self::Flag | Self::Site | Self::Blue | Self::Red | Self::Loot | Self::Drop
+        )
+    }
 
     pub fn path(self) -> &'static str {
         match self {
@@ -48,6 +74,12 @@ impl Kind {
             Self::Blue => "/spawns/0",
             Self::Red => "/spawns/1",
             Self::Drop => "/drops",
+            Self::Zone => "/zones",
+            Self::Portal => "/interactions/portals",
+            Self::Pipe => "/interactions/pipes",
+            Self::Flow => "/interactions/currents",
+            Self::Sentry => "/interactions/sentries",
+            Self::Actor => "/interactions/animations",
             Self::Loot => "/loot",
         }
     }
@@ -64,21 +96,27 @@ impl Kind {
             Self::Blue => "Blue spawn",
             Self::Red => "Red spawn",
             Self::Drop => "Landing",
+            Self::Zone => "Area",
+            Self::Portal => "Portal",
+            Self::Pipe => "Pipe",
+            Self::Flow => "Stream",
+            Self::Sentry => "Guard",
+            Self::Actor => "Actor",
             Self::Loot => "Supply",
         }
     }
 
     pub fn fixed(self) -> bool {
-        matches!(
-            self,
-            Self::Site | Self::Flag | Self::Blue | Self::Red | Self::Drop
-        )
+        matches!(self, Self::Site | Self::Flag | Self::Drop)
     }
 
     pub fn location(self) -> &'static str {
         match self {
             Self::Mesh | Self::Cutout => "/origin",
-            Self::Part => "/min",
+            Self::Part | Self::Zone | Self::Portal | Self::Pipe => "/min",
+            Self::Flow => "/path/0",
+            Self::Actor => "/anchor",
+            Self::Sentry => "/lanes/0/min",
             Self::Light | Self::Solid => "/0",
             _ => "",
         }
@@ -88,8 +126,12 @@ impl Kind {
         list(level, self.path())
     }
 
-    fn items(self, level: &mut Value) -> Result<&mut Vec<Value>> {
-        if matches!(self, Self::Mesh | Self::Part | Self::Cutout)
+    pub fn items(self, level: &mut Value) -> Result<&mut Vec<Value>> {
+        if let Some(key) = self.path().strip_prefix("/interactions/") {
+            if level["interactions"][key].is_null() {
+                level["interactions"][key] = json!([]);
+            }
+        } else if matches!(self, Self::Mesh | Self::Part | Self::Cutout | Self::Zone)
             && level.pointer(self.path()).is_none()
         {
             level[&self.path()[1..]] = json!([]);
@@ -147,6 +189,15 @@ impl Id {
                 if v[2] == "Flat" { "block" } else { "ramp" }
             ),
             Kind::Part => format!("{}  {id}", v["tag"].as_str().unwrap_or("Breakable")),
+            Kind::Zone => v["name"].as_str().unwrap_or("Area").to_owned(),
+            Kind::Actor => format!(
+                "{}  {id}",
+                v["texture"]
+                    .as_str()
+                    .and_then(|path| path.rsplit('/').next())
+                    .unwrap_or("Actor")
+                    .trim_end_matches(".png")
+            ),
             kind => format!("{}  {id}", kind.label()),
         }
     }
@@ -174,6 +225,14 @@ impl Id {
     }
 
     pub fn owner(self, source: &Value) -> Option<Id> {
+        if matches!(self.0, Kind::Actor | Kind::Sentry) {
+            let key = if self.0 == Kind::Actor {
+                "part"
+            } else {
+                "body"
+            };
+            return index(&self.value(source)[key]).map(|i| Id(Kind::Part, i));
+        }
         if !matches!(self.0, Kind::Mesh | Kind::Cutout) {
             return None;
         }
@@ -218,7 +277,8 @@ impl Id {
                     _ => None,
                 };
             }
-            Kind::Part => b.hi = vector(&v["max"]),
+            Kind::Part | Kind::Zone | Kind::Portal | Kind::Pipe => b.hi = vector(&v["max"]),
+            Kind::Sentry => b.hi = vector(&v["lanes"][0]["max"]),
             Kind::Mesh => {
                 let (lo, hi) = scenery::bounds(v["mesh"].as_str().unwrap_or_default())
                     .unwrap_or(([-0.5, -0.5, 0.], [0.5, 0.5, 1.]));
@@ -236,7 +296,11 @@ impl Id {
 
     fn remove(self, level: &mut Value) -> Result<()> {
         ensure!(!self.0.fixed(), "This marker is required. Move it instead.");
+        if matches!(self.0, Kind::Blue | Kind::Red) {
+            ensure!(self.0.list(level).len() > 1, "Each team needs a start");
+        }
         self.0.items(level)?.remove(self.1);
+        super::interactions::remove(level, self)?;
         if let Some(key) = self.0.bind() {
             remap_art(level, key, |v| reindex(v, self.1));
             if self.0 == Kind::Solid {
@@ -250,7 +314,9 @@ impl Id {
 
     fn translate(self, level: &mut Value, delta: Vec3) -> Result<()> {
         let v = &mut self.0.items(level)?[self.1];
-        if matches!(self.0, Kind::Mesh | Kind::Cutout) {
+        if self.0.logic() {
+            super::interactions::move_item(self.0, v, delta)?;
+        } else if matches!(self.0, Kind::Mesh | Kind::Cutout) {
             for_point(v, |p| shift(p, delta, true));
         } else {
             shift(
@@ -399,12 +465,19 @@ pub(super) fn resize(level: &mut Value, id: Id, axis: usize, extent: f32) -> Res
     let at = b.lo[axis];
     let factor = extent / (b.hi[axis] - at);
     let target = &mut id.0.items(level)?[id.1];
-    let end = if id.0 == Kind::Part {
+    let end = if matches!(id.0, Kind::Part | Kind::Zone | Kind::Portal | Kind::Pipe) {
         &mut target["max"]
     } else {
         &mut target[1]
     };
     end[axis] = json!((at + extent).round() as i32);
+    if id.0.logic() {
+        if id.0 == Kind::Portal {
+            let landing = vector(&target["landing"])[axis];
+            target["landing"][axis] = json!(landing.min(at + extent).round() as i32);
+        }
+        return Ok(());
+    }
     let key = id.0.bind().context("No block selected")?;
     for path in ["scenery", "cutouts", "brushes"] {
         if let Some(rows) = level.get_mut(path).and_then(Value::as_array_mut) {
@@ -553,8 +626,10 @@ pub(super) struct Document {
     pub source: Value,
     pub selected: Vec<Id>,
     pub map: Arc<Map>,
+    pub full: Arc<Map>,
     pub marks: Vec<(Id, Bounds)>,
     pub issues: Vec<audit::Issue>,
+    pub planes: std::cell::OnceCell<Vec<bulanci_core::arena::content::NavigationPlane>>,
     pub revision: u64,
     pub layers: Vec<i32>,
     pub floor: i32,
@@ -615,12 +690,15 @@ impl Document {
     pub fn open(source: Value) -> Result<Self> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
+        map.interactions.validate(&map)?;
         let mut doc = Self {
+            planes: std::cell::OnceCell::new(),
             issues: audit::inspect(&map, &source)?,
             layers: heights(&source),
             saved: Some(serde_json::to_vec(&source)?),
             source,
             selected: vec![],
+            full: map.clone(),
             map,
             marks: vec![],
             revision: next_revision(),
@@ -704,7 +782,7 @@ impl Document {
     fn set_preview(&self, source: &Value, ceiling: Option<i32>) -> Result<Arc<Map>> {
         let map = match ceiling {
             Some(z) => Map::preview(&visible_source(source, z))?,
-            None => Map::preview(source)?,
+            None => return Ok(self.full.clone()),
         };
         Ok(Arc::new(map))
     }
@@ -712,7 +790,9 @@ impl Document {
     fn install(&mut self, source: Value, selected: Vec<Id>) -> Result<()> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
+        map.interactions.validate(&map)?;
         let issues = if audit::changed(&self.source, &source) {
+            self.planes.take();
             audit::inspect(&map, &source)?
         } else {
             self.issues.clone()
@@ -735,8 +815,9 @@ impl Document {
         let shown = if ceiling.is_some() {
             self.set_preview(&source, ceiling)?
         } else {
-            map
+            map.clone()
         };
+        self.full = map;
         self.dirty = match &self.saved {
             Some(saved) => *saved != serde_json::to_vec(&source)?,
             None => true,
@@ -806,12 +887,18 @@ impl Document {
             let mut ids = roots(level, selected);
             ids.sort_by_key(|id| {
                 (
-                    !matches!(id.0, Kind::Mesh | Kind::Cutout),
+                    match id.0 {
+                        Kind::Actor => 0,
+                        Kind::Sentry | Kind::Mesh | Kind::Cutout => 1,
+                        _ => 2,
+                    },
                     std::cmp::Reverse(id.1),
                 )
             });
             for id in ids {
-                id.remove(level)?
+                if id.1 < id.0.list(level).len() {
+                    id.remove(level)?
+                }
             }
             selected.clear();
             Ok(())

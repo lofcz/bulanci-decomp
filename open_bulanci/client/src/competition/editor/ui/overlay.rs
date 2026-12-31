@@ -1,3 +1,4 @@
+mod gameplay;
 use super::*;
 use crate::competition::editor::{
     document::{Document, Id},
@@ -119,6 +120,7 @@ impl Editor {
         let doc = &self.doc;
         let cam = self.view.camera;
         self.grid(c);
+        self.plane_overlay(c, f);
         for &(id, b) in &doc.marks {
             if self.view.marker(id) {
                 draw_marker(c, f, cam.project_f32(b.lo), id, doc);
@@ -134,6 +136,7 @@ impl Editor {
         } else {
             [0.; 3]
         };
+        self.logic_overlay(c, f, delta);
         for &id in &doc.selected {
             let bounds = id.bounds(&doc.source).translate(delta);
             draw_box(

@@ -19,6 +19,7 @@ pub(super) enum Tool {
     Sprite,
     Light,
     Supply,
+    Logic(Kind),
 }
 
 impl Tool {
@@ -48,6 +49,7 @@ impl Tool {
             Self::Sprite => "Sprite  ·  Click to place or drag to scale",
             Self::Light => "Light  ·  Click to place, drag for a custom radius",
             Self::Supply => "Supply  ·  Place a pickup for battle royale",
+            Self::Logic(kind) => super::logic::hint(kind),
         }
     }
 
@@ -87,6 +89,7 @@ impl Editor {
     pub(super) fn choose_tool(&mut self, tool: Tool) {
         self.tool = tool;
         self.drag = None;
+        self.view.logic = matches!(tool, Tool::Logic(_));
         if tool == Tool::Mesh {
             self.tab = Tab::Assets;
             self.browse_images = false;
@@ -95,7 +98,12 @@ impl Editor {
     }
 
     pub(super) fn placement(&self, p: Pixel, force_floor: bool) -> Vec3 {
-        if force_floor {
+        if force_floor
+            || matches!(
+                self.tool,
+                Tool::Logic(Kind::Pipe | Kind::Sentry | Kind::Zone | Kind::Flow)
+            )
+        {
             self.view.at(p, self.doc.floor as f32)
         } else {
             self.view.ground(&self.doc, p)
@@ -111,6 +119,7 @@ impl Editor {
             Tool::Ramp => [288., 128., 96.],
             Tool::Deck => [256., 192., 16.],
             Tool::Breakable => [64.; 3],
+            Tool::Logic(Kind::Zone) => [192., 192., 96.],
             _ => [96.; 3],
         };
         let mut slope = "Flat";
@@ -166,6 +175,12 @@ impl Editor {
             .unwrap_or(&src["ground"]);
         let int = |p: Vec3| p.map(|c| c.round() as i32);
         let (kind, value) = match self.tool {
+            Tool::Logic(kind) => {
+                if kind != Kind::Zone {
+                    b = Bounds::point(point);
+                }
+                (kind, json!({"min":int(b.lo),"max":int(b.hi)}))
+            }
             Tool::Breakable => {
                 let mesh = self.meshes.get(self.asset).copied().unwrap_or_default();
                 let tag = if mesh.is_empty() { "breakable" } else { mesh };
@@ -372,7 +387,9 @@ impl Editor {
         match drag {
             Drag::Place { point, start } => {
                 let draft = self.draft(point, start)?;
-                if draft.kind == Kind::Cutout {
+                if let Tool::Logic(kind) = self.tool {
+                    self.place_logic(kind, point, draft.bounds)?;
+                } else if draft.kind == Kind::Cutout {
                     let stamp = self.stamp.context("Choose an image in Assets")?;
                     self.doc.edit("Place sprite", |level, selected| {
                         ensure!(
@@ -396,6 +413,9 @@ impl Editor {
                 }
                 if dist(start, self.cursor) > 3. {
                     for &(id, b) in &self.doc.marks {
+                        if id.0.logic() && !self.view.logic {
+                            continue;
+                        }
                         if b.lo == b.hi && !self.view.marker(id) {
                             continue;
                         }

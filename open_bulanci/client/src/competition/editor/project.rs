@@ -230,6 +230,7 @@ impl Project {
         source["name"] = json!("Untitled");
         for key in [
             "solids", "walkable", "parts", "lights", "props", "cutouts", "scenery", "brushes",
+            "zones",
         ] {
             source[key] = json!([]);
         }

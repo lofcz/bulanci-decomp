@@ -3,6 +3,8 @@ mod cutout;
 mod document;
 mod input;
 mod interactions;
+mod logic;
+mod navigation;
 mod project;
 mod properties;
 mod tools;
@@ -36,6 +38,7 @@ pub(super) enum Action {
 enum Tab {
     Inspect,
     Scene,
+    Logic,
     Assets,
 }
 
@@ -102,6 +105,10 @@ enum Cmd {
     Atlas,
     FloorArt,
     Sprite,
+    AnimateImage,
+    LogicList(document::Kind),
+    Planes,
+    FitPins,
     Property(usize, i32),
     Scroll(i32),
     Unlink,
@@ -128,6 +135,7 @@ pub(super) struct Editor {
     tab: Tab,
     scroll: usize,
     filter: Option<document::Kind>,
+    logic: logic::Controls,
     cursor: Pixel,
     drag: Option<Drag>,
     modal: Option<Modal>,
@@ -166,6 +174,7 @@ impl Editor {
             tab: Tab::Inspect,
             scroll: 0,
             filter: None,
+            logic: logic::Controls::default(),
             cursor: view::CENTER,
             drag: None,
             modal: None,
@@ -210,6 +219,8 @@ impl Editor {
 
     fn reset(&mut self) {
         self.stamp = None;
+        self.logic = logic::Controls::default();
+        self.view.logic = self.doc.active().is_some_and(|id| id.0.logic());
         self.tab = Tab::Inspect;
         self.scroll = 0;
         self.tool = Tool::Select;
@@ -263,12 +274,7 @@ impl Editor {
     }
 
     pub(super) fn draw(&self, canvas: &mut Canvas, font: &Font) {
-        canvas.world = Some(world::Scene::preview_at(
-            self.view.camera,
-            self.doc.map.clone(),
-            self.doc.revision,
-            self.timeline as u32,
-        ));
+        canvas.world = Some(self.preview_scene());
         if !self.clean_view || self.modal.is_some() || self.job.is_some() {
             self.paint(canvas, font);
         }

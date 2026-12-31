@@ -1,9 +1,87 @@
-use super::document::{index, list, shift};
+use super::document::{index, list, shift, Id, Kind};
 use super::view::Vec3;
+use anyhow::{Context, Result};
 use serde_json::{json, Value};
 
 const SENTRIES: &str = "/interactions/sentries";
 const CLIPS: &str = "/interactions/animations";
+
+pub(super) fn remove(src: &mut Value, id: Id) -> Result<()> {
+    let update = |v: &mut Value| {
+        let Some(i) = index(v) else { return true };
+        if i > id.1 {
+            *v = json!(i - 1);
+        }
+        i != id.1
+    };
+    match id.0 {
+        Kind::Portal => {
+            let portals = Kind::Portal.items(src)?;
+            for p in portals.iter_mut() {
+                p["exits"]
+                    .as_array_mut()
+                    .context("Missing portal exits")?
+                    .retain_mut(update);
+            }
+            if portals.len() == 1 {
+                portals.clear();
+            }
+            for (i, p) in portals.iter_mut().enumerate() {
+                if list(p, "/exits").is_empty() {
+                    p["exits"] = json!([if i == 0 { 1 } else { 0 }]);
+                }
+            }
+        }
+        Kind::Pipe => {
+            for (i, p) in Kind::Pipe.items(src)?.iter_mut().enumerate() {
+                if !update(&mut p["outlet"]) {
+                    p["outlet"] = json!(i);
+                }
+            }
+        }
+        Kind::Sentry => {
+            if let Some(clips) = src.pointer_mut(CLIPS).and_then(Value::as_array_mut) {
+                clips.retain_mut(|a| a["trigger"].is_null() || update(&mut a["trigger"][0]));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+pub(super) fn move_item(kind: Kind, item: &mut Value, delta: Vec3) -> Result<()> {
+    let move_point = |point: &mut Value| shift(point, delta, false);
+    match kind {
+        Kind::Zone | Kind::Pipe | Kind::Portal => {
+            move_point(&mut item["min"]);
+            move_point(&mut item["max"]);
+            if kind == Kind::Portal {
+                move_point(&mut item["landing"]);
+            }
+            if kind == Kind::Pipe {
+                move_point(&mut item["exit"]);
+            }
+        }
+        Kind::Sentry => {
+            for lane in item["lanes"]
+                .as_array_mut()
+                .context("Missing guard lanes")?
+            {
+                for key in ["min", "max", "muzzle"] {
+                    move_point(&mut lane[key]);
+                }
+            }
+        }
+        Kind::Flow => {
+            for p in item["path"].as_array_mut().context("Missing stream")? {
+                move_point(p);
+            }
+        }
+        Kind::Actor => move_point(&mut item["anchor"]),
+        _ => {}
+    }
+    Ok(())
+}
 
 pub(super) fn shift_part(level: &mut Value, part: usize, delta: Vec3) {
     if let Some(clips) = level.pointer_mut(CLIPS).and_then(Value::as_array_mut) {

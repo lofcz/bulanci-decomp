@@ -17,6 +17,7 @@ impl Editor {
 
     fn panel_len(&self) -> usize {
         match self.tab {
+            Tab::Logic => 12,
             Tab::Scene => self.scene_ids().count(),
             Tab::Inspect => self.rows().len(),
             Tab::Assets if self.browse_images => self.images.len(),
@@ -40,21 +41,20 @@ impl Editor {
     }
 
     pub(super) fn panel_buttons(&self, b: &mut Vec<Button>) {
-        for (i, (tab, title)) in [
-            (Tab::Inspect, "Inspect"),
-            (Tab::Scene, "Scene"),
-            (Tab::Assets, "Assets"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        for (tab, title, x, w) in [
+            (Tab::Inspect, "Inspect", 588, 57),
+            (Tab::Scene, "Scene", 645, 50),
+            (Tab::Logic, "Logic", 695, 48),
+            (Tab::Assets, "Assets", 743, 55),
+        ] {
             b.push(
                 Button::new(
-                    [PANEL + 3 + i as i32 * 69, 51, 69, 32],
+                    [x, 51, w, 32],
                     title,
                     Cmd::Tab(tab),
                     match tab {
                         Tab::Inspect => "Inspect a selection or change map settings",
+                        Tab::Logic => "Edit map rules, hazards and markers   I",
                         Tab::Scene => "Select and frame an object by name",
                         Tab::Assets => "Browse meshes and textures from this pack",
                     },
@@ -77,6 +77,7 @@ impl Editor {
             );
         }
         match self.tab {
+            Tab::Logic => self.logic_palette(b),
             Tab::Scene => {
                 b.push(Button::new(
                     [596, 91, 24, 24],
@@ -266,11 +267,19 @@ impl Editor {
             b.push(
                 Button::new(
                     [656, 550, 61, 20],
-                    "Clone",
-                    Cmd::Clone,
-                    "Duplicate   Ctrl+D",
+                    if id.0.fixed() { "Move" } else { "Clone" },
+                    if id.0.fixed() {
+                        Cmd::Tool(Tool::Logic(id.0))
+                    } else {
+                        Cmd::Clone
+                    },
+                    if id.0.fixed() {
+                        "Move this marker to a free floor"
+                    } else {
+                        "Duplicate   Ctrl+D"
+                    },
                 )
-                .on(!id.0.fixed()),
+                .on(id.0 != Kind::Sentry),
             );
             b.push(
                 Button::new(
@@ -292,6 +301,7 @@ impl Editor {
         let count = self.panel_len();
         let scroll = self.offset(count);
         let mut title = match self.tab {
+            Tab::Logic => "Gameplay".into(),
             Tab::Scene => self.filter.map_or("All items", Kind::label).to_owned(),
             Tab::Assets => String::new(),
             Tab::Inspect => self
@@ -341,6 +351,7 @@ impl Editor {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
+                Tab::Logic => "Name lists all objects".into(),
                 Tab::Scene => "Shift adds to selection".into(),
                 Tab::Assets if self.browse_images && self.stamp.is_none() => {
                     "Click an image to preview".into()

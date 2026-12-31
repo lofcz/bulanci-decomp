@@ -1,10 +1,13 @@
+mod gameplay;
 use super::document::{list, resize, Kind};
 use super::Editor;
 use anyhow::{ensure, Context, Result};
 use bulanci_core::arena::Mode;
+use gameplay::Control;
 use serde_json::{json, Value};
 
 enum Field {
+    Control(Control),
     Position(usize),
     Size(usize),
     Number(String, f32),
@@ -87,6 +90,7 @@ impl Row {
                 | Field::Pulse(_)
                 | Field::SetView
                 | Field::RecallView
+                | Field::Control(Control::Button(_))
                 | Field::Heading
         )
     }
@@ -179,6 +183,10 @@ impl Editor {
             for (i, label) in ["X", "Y", "Z"].into_iter().enumerate() {
                 rows.push(Row::new(label, number(pos[i]), Field::Position(i)));
             }
+            if id.0.logic() {
+                self.gameplay_rows(&mut rows, id);
+                return rows;
+            }
             if matches!(id.0, Kind::Solid | Kind::Part) {
                 let bounds = id.bounds(src);
                 for (i, label) in ["Width", "Depth", "Height"].into_iter().enumerate() {
@@ -213,6 +221,7 @@ impl Editor {
                     let mut choices = vec![String::new()];
                     choices.extend(names(&self.meshes));
                     rows.push(Row::choice("Mesh", path("mesh"), src, choices));
+                    self.damage_rows(&mut rows, id);
                 } else {
                     rows.push(Row::choice(
                         "Slope",
@@ -407,6 +416,7 @@ impl Editor {
         let grid = self.view.grid as f32;
         let active = || self.doc.active().context("Select an object");
         let (path, value) = match row.field {
+            Field::Control(action) => return self.modify_gameplay(action, by),
             Field::Position(axis) => {
                 let mut delta = [0.; 3];
                 delta[axis] = numeric(if axis == 2 {

@@ -1,0 +1,496 @@
+use super::super::document::{index, vector, Id};
+use super::*;
+use bulanci_core::arena::HZ;
+
+pub(super) enum Control {
+    Button(Press),
+    Index(usize),
+    Link(String, Kind, bool),
+    Facing(String),
+    Damage,
+    Trigger,
+}
+pub(super) enum Press {
+    Preview,
+    Add,
+    Remove,
+    Expose,
+    GoTo(Id),
+    ToggleBreak,
+    InsertLane,
+    FitArea,
+}
+
+const DIRECTIONS: [[i32; 3]; 4] = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
+const HEADINGS: [&str; 4] = ["East", "South", "West", "North"];
+
+fn direction(v: &Value) -> usize {
+    let a = vector(v).map(|n| n as i32);
+    DIRECTIONS.iter().position(|&d| d == a).unwrap_or_default()
+}
+
+fn row(label: &'static str, text: impl Into<String>, action: Control) -> Row {
+    Row::new(label, text, Field::Control(action))
+}
+
+fn button(label: &'static str, text: &str, action: Press) -> Row {
+    row(label, text, Control::Button(action))
+}
+
+impl Editor {
+    pub(super) fn damage_rows(&self, rows: &mut Vec<Row>, id: Id) {
+        let Some(part) = self.doc.map.parts.get(id.1) else {
+            return;
+        };
+        let hp = part.hit_points(&self.doc.map);
+        let text = if !self.logic.preview || self.logic.damage == 0 {
+            "Intact".into()
+        } else if self.logic.damage >= hp {
+            "Broken".into()
+        } else {
+            format!("{} / {hp}", self.logic.damage)
+        };
+        rows.push(row("Preview", text, Control::Damage));
+        rows.push(button("Guard", "Add lane", Press::InsertLane));
+        if let Some(i) = Kind::Sentry
+            .list(&self.doc.source)
+            .iter()
+            .position(|s| index(&s["body"]) == Some(id.1))
+        {
+            rows.push(button(
+                "Trigger",
+                "Edit guard",
+                Press::GoTo(Id(Kind::Sentry, i)),
+            ));
+        }
+    }
+
+    pub(super) fn gameplay_rows(&self, rows: &mut Vec<Row>, id: Id) {
+        let src = &self.doc.source;
+        let v = id.value(src);
+        let b = id.bounds(src);
+        let path = |key: &str| format!("{}/{}/{key}", id.0.path(), id.1);
+        let num = |key: &str, label: &'static str, step: f32| {
+            let p = path(key);
+            Row::numeric(
+                label,
+                src.pointer(&p).and_then(Value::as_f64).unwrap_or_default() as f32,
+                p,
+                step,
+            )
+        };
+        let triple = |key: &str, labels: [&'static str; 3]| {
+            labels
+                .into_iter()
+                .enumerate()
+                .map(|(i, label)| num(&format!("{key}/{i}"), label, 1.))
+                .collect::<Vec<_>>()
+        };
+        let link = |key: &str, label: &'static str, kind: Kind, optional: bool| {
+            let path = path(key);
+            let name = src
+                .pointer(&path)
+                .and_then(index)
+                .map_or_else(|| "None".into(), |i| format!("{} {}", kind.label(), i + 1));
+            row(label, name, Control::Link(path, kind, optional))
+        };
+        let facing = |key: &str| {
+            let p = path(key);
+            let i = direction(src.pointer(&p).unwrap_or(&Value::Null));
+            row("Facing", HEADINGS[i], Control::Facing(p))
+        };
+        let slot = |key: &str, label: &'static str| {
+            let n = list(v, key).len();
+            let at = self.logic.key % n.max(1);
+            (
+                at,
+                row(label, format!("{} / {n}", at + 1), Control::Index(n)),
+            )
+        };
+        if matches!(id.0, Kind::Zone | Kind::Portal | Kind::Pipe) {
+            for (i, label) in ["Width", "Depth", "Height"].into_iter().enumerate() {
+                rows.push(Row::new(label, number(b.hi[i] - b.lo[i]), Field::Size(i)));
+            }
+        }
+        let preview = button(
+            "Preview",
+            if self.logic.preview { "Stop" } else { "Run" },
+            Press::Preview,
+        );
+        match id.0 {
+            Kind::Zone => {
+                rows.push(Row::text("Callout", path("name"), src));
+                rows.push(button("Bounds", "Fit floor", Press::FitArea));
+            }
+            Kind::Portal => {
+                rows.extend(triple("landing", ["Land X", "Land Y", "Land Z"]));
+                let (i, key) = slot("/exits", "Exit");
+                rows.push(key);
+                rows.push(link(&format!("exits/{i}"), "Target", Kind::Portal, false));
+                if let Some(i) = index(&v["exits"][i]) {
+                    rows.push(button("View", "Go to", Press::GoTo(Id(Kind::Portal, i))));
+                }
+                rows.push(button("Link", "Add exit", Press::Add));
+                rows.push(button("Unlink", "Remove", Press::Remove));
+                rows.push(preview);
+            }
+            Kind::Pipe => {
+                rows.extend(triple("exit", ["Exit X", "Exit Y", "Exit Z"]));
+                rows.push(facing("facing"));
+                rows.push(num("delay", "Ticks", 1.));
+                rows.push(link("outlet", "Outlet", Kind::Pipe, false));
+                if let Some(i) = index(&v["outlet"]) {
+                    rows.push(button("View", "Go to", Press::GoTo(Id(Kind::Pipe, i))));
+                }
+                rows.push(preview);
+            }
+            Kind::Flow => {
+                rows.push(num("radius", "Radius", 1.));
+                let (i, key) = slot("/path", "Point");
+                rows.push(key);
+                rows.extend(triple(
+                    &format!("path/{i}"),
+                    ["Point X", "Point Y", "Point Z"],
+                ));
+                rows.push(button("Split", "Add point", Press::Add));
+                rows.push(button("Delete", "Cut point", Press::Remove));
+                rows.push(preview);
+            }
+            Kind::Sentry => {
+                let (i, key) = slot("/lanes", "Lane");
+                rows.push(key);
+                rows.push(preview);
+                rows.push(link("body", "Body", Kind::Part, false));
+                rows.push(Row::choice(
+                    "Weapon",
+                    path("weapon"),
+                    src,
+                    names(["Pistol", "Shotgun"]),
+                ));
+
+                for (key, label) in [
+                    ("windup", "Windup"),
+                    ("duration", "Duration"),
+                    ("interval", "Cooldown"),
+                ] {
+                    rows.push(num(key, label, 1.));
+                }
+                let exposed = v["exposure"].is_array();
+                rows.push(button(
+                    "Exposed",
+                    if exposed { "Window" } else { "Always" },
+                    Press::Expose,
+                ));
+                if exposed {
+                    rows.push(num("exposure/0", "From", 1.));
+                    rows.push(num("exposure/1", "Until", 1.));
+                    rows.push(link("shield", "Shield", Kind::Part, true));
+                    rows.push(Row::toggle(
+                        "Retreat",
+                        v["retreat_if_empty"] == true,
+                        Field::Toggle(path("retreat_if_empty")),
+                    ));
+                }
+                let lane = format!("lanes/{i}");
+                rows.push(Row::title("Trigger volume"));
+                rows.push(facing(&format!("{lane}/facing")));
+                rows.extend(triple(
+                    &format!("{lane}/muzzle"),
+                    ["Muzzle X", "Muzzle Y", "Muzzle Z"],
+                ));
+                rows.extend(triple(&format!("{lane}/min"), ["Min X", "Min Y", "Min Z"]));
+                rows.extend(triple(&format!("{lane}/max"), ["Max X", "Max Y", "Max Z"]));
+                rows.push(button("Expand", "Add lane", Press::InsertLane));
+                rows.push(button("Delete", "Cut lane", Press::Remove));
+            }
+            Kind::Actor => {
+                rows.push(preview);
+                rows.push(num("scale", "Scale", 50.));
+                let (i, key) = slot("/frames", "Frame");
+                rows.push(key);
+                let cel = format!("frames/{i}");
+                let [time, left, top, offset] = if v["frames"][i].is_array() {
+                    ["0", "1", "2", "3"]
+                } else {
+                    ["end_ms", "left", "top", "offset"]
+                };
+                for (field, label) in [(time, "End ms"), (left, "Left"), (top, "Top")] {
+                    rows.push(num(&format!("{cel}/{field}"), label, 1.));
+                }
+                rows.extend(triple(
+                    &format!("{cel}/{offset}"),
+                    ["Offset X", "Offset Y", "Offset Z"],
+                ));
+
+                rows.push(button("Insert", "Add frame", Press::Add));
+                rows.push(button("Remove", "Cut frame", Press::Remove));
+                rows.push(link("part", "Bound to", Kind::Part, true));
+                if v["part"].is_number() && list(v, "/stages").is_empty() {
+                    let broken = v["on_break"] == true;
+                    rows.push(button(
+                        "On break",
+                        if broken { "Yes" } else { "No" },
+                        Press::ToggleBreak,
+                    ));
+                    if broken {
+                        rows.push(Row::toggle(
+                            "Hold last",
+                            v["hold_last"] == true,
+                            Field::Toggle(path("hold_last")),
+                        ));
+                    }
+                }
+                if list(v, "/stages").is_empty() {
+                    let text = match (index(&v["trigger"][0]), index(&v["trigger"][1])) {
+                        (Some(a), Some(b)) => format!("{} / {}", a + 1, b + 1),
+                        _ => "None".to_owned(),
+                    };
+                    rows.push(row("Guard", text, Control::Trigger));
+                }
+                rows.push(Row::title("Source image"));
+                rows.push(Row::choice(
+                    "Sheet",
+                    path("texture"),
+                    src,
+                    names(&self.images),
+                ));
+                rows.push(num("width", "Width", 1.));
+                rows.push(num("height", "Height", 1.));
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn modify_gameplay(&mut self, action: Control, by: i32) -> Result<()> {
+        let id = self.doc.active().context("Select an item")?;
+        let key = self.logic.key;
+        let v = id.value(&self.doc.source);
+        match action {
+            Control::Button(Press::GoTo(target)) => self.select(target, false),
+            Control::Button(Press::InsertLane) => self.logic_tool(Kind::Sentry)?,
+            Control::Button(Press::Preview) => {
+                ensure!(
+                    !self.doc.sliced,
+                    "Switch to all floors for trigger previews"
+                );
+                self.logic.preview = !self.logic.preview;
+                self.running = self.logic.preview;
+                self.timeline = 0.;
+            }
+            Control::Index(count) => {
+                ensure!(count > 0, "Nothing to select");
+                self.logic.key = (key as i32 + by).rem_euclid(count as i32) as usize;
+
+                if id.0 == Kind::Actor {
+                    let a = self
+                        .doc
+                        .map
+                        .interactions
+                        .animations
+                        .get(id.1)
+                        .context("Switch to all floors")?;
+                    let start = self
+                        .logic
+                        .key
+                        .checked_sub(1)
+                        .map_or(0, |i| a.frames[i].end_ms);
+                    self.timeline = (start * HZ).div_ceil(1000) as f64;
+                    self.running = false;
+                    self.logic.preview = true;
+                }
+            }
+            Control::Damage => {
+                let map = &self.doc.map;
+                let hp = map
+                    .parts
+                    .get(id.1)
+                    .context("Switch to all floors")?
+                    .hit_points(map);
+                let mut choices = vec![0, hp];
+                for a in map
+                    .interactions
+                    .animations
+                    .iter()
+                    .filter(|a| a.part == Some(id.1 as u16))
+                {
+                    choices.extend_from_slice(&a.stages);
+                }
+                choices.sort_unstable();
+                choices.dedup();
+                self.logic.damage = step(&choices, &self.logic.damage, by)?;
+                self.logic.preview = self.logic.damage > 0;
+                self.timeline = 0.;
+                self.running = self.logic.preview;
+            }
+            Control::Link(path, kind, optional) => {
+                let mut options = Vec::new();
+                if optional {
+                    options.push(Value::Null);
+                }
+                for i in 0..kind.list(&self.doc.source).len() {
+                    if kind == Kind::Portal && i == id.1
+                        || path.ends_with("shield") && v["body"] == i
+                    {
+                        continue;
+                    }
+                    options.push(json!(i));
+                }
+                let current = self.doc.source.pointer(&path).unwrap_or(&Value::Null);
+                let target = step(&options, current, by)?;
+                self.doc.edit("Link", |src, _| write(src, &path, target))?;
+            }
+            Control::Facing(path) => {
+                let dir = direction(
+                    self.doc
+                        .source
+                        .pointer(&path)
+                        .context("Missing direction")?,
+                );
+                let value = DIRECTIONS[(dir as i32 + by).rem_euclid(4) as usize];
+                self.doc
+                    .edit("Facing", |src, _| write(src, &path, json!(value)))?;
+            }
+
+            Control::Trigger => {
+                let mut options = vec![Value::Null];
+                for (i, sentry) in Kind::Sentry.list(&self.doc.source).iter().enumerate() {
+                    for lane in 0..list(sentry, "/lanes").len() {
+                        options.push(json!([i, lane]));
+                    }
+                }
+                let target = step(&options, &v["trigger"], by)?;
+                self.doc.edit("Guard trigger", |src, _| {
+                    let actor = &mut id.0.items(src)?[id.1];
+                    if !target.is_null() {
+                        actor["pauses_ms"] = json!([]);
+                    }
+                    actor["trigger"] = target;
+                    Ok(())
+                })?;
+            }
+            Control::Button(Press::FitArea) => {
+                let [x, y, _] = id
+                    .bounds(&self.doc.source)
+                    .center()
+                    .map(|n| n.round() as i32);
+                let z = id.position(&self.doc.source)[2] as i32;
+                let plane = *self
+                    .doc
+                    .planes()?
+                    .iter()
+                    .filter(|p| x >= p.min[0] && x < p.max[0] && y >= p.min[1] && y < p.max[1])
+                    .min_by_key(|p| {
+                        (p.solid
+                            .and_then(|i| self.doc.map.solids.get(i as usize))
+                            .map_or(0, |s| s.top(x, y))
+                            - z)
+                            .abs()
+                    })
+                    .context("Center this area over a reachable floor")?;
+                self.doc.edit("Fit floor", |src, _| {
+                    let zone = &mut id.0.items(src)?[id.1];
+                    for i in 0..2 {
+                        zone["min"][i] = json!(plane.min[i]);
+                        zone["max"][i] = json!(plane.max[i]);
+                    }
+                    Ok(())
+                })?;
+            }
+            Control::Button(press) => {
+                self.doc
+                    .edit("Interaction", |src, _| change(src, id, key, press))?;
+                self.logic.key = 0;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn change(src: &mut Value, id: Id, key: usize, action: Press) -> Result<()> {
+    let count = id.0.list(src).len();
+    let v = &mut id.0.items(src)?[id.1];
+
+    match action {
+        Press::ToggleBreak => {
+            let broken = v["on_break"] != true;
+            v["on_break"] = json!(broken);
+            if broken {
+                v["pauses_ms"] = json!([]);
+            } else {
+                v["hold_last"] = json!(false);
+            }
+        }
+        Press::Expose => {
+            if v["exposure"].is_array() {
+                v["retreat_if_empty"] = json!(false);
+                v["shield"] = Value::Null;
+                v["exposure"] = Value::Null;
+            } else {
+                v["exposure"] = json!([v["windup"], v["duration"]]);
+            }
+        }
+        Press::Add | Press::Remove => {
+            let field = match id.0 {
+                Kind::Flow => "path",
+                Kind::Portal => "exits",
+                Kind::Sentry => "lanes",
+                Kind::Actor => "frames",
+                _ => anyhow::bail!("Select an interaction"),
+            };
+            let seq = v[field].as_array_mut().context("Missing keys")?;
+            let n = seq.len();
+            let at = key % n.max(1);
+            if matches!(action, Press::Remove) {
+                let min = if id.0 == Kind::Flow { 2 } else { 1 };
+                ensure!(n > min, "Keep at least {min} entries");
+                seq.remove(at);
+                if id.0 == Kind::Sentry {
+                    Kind::Actor.items(src)?.retain_mut(|clip| {
+                        if index(&clip["trigger"][0]) != Some(id.1) {
+                            return true;
+                        }
+                        let Some(i) = index(&clip["trigger"][1]) else {
+                            return true;
+                        };
+                        if i > at {
+                            clip["trigger"][1] = json!(i - 1);
+                        }
+                        i != at
+                    });
+                }
+            } else {
+                match id.0 {
+                    Kind::Portal => {
+                        let next = (0..count)
+                            .find(|&n| n != id.1 && !seq.iter().any(|v| index(v) == Some(n)))
+                            .context("All other portals already linked")?;
+                        seq.push(json!(next));
+                    }
+
+                    Kind::Flow => {
+                        let a = at.min(n - 2);
+                        let (p, q) = (vector(&seq[a]), vector(&seq[a + 1]));
+                        let mid: [i32; 3] =
+                            std::array::from_fn(|i| ((p[i] + q[i]) * 0.5).round() as i32);
+                        seq.insert(a + 1, json!(mid));
+                    }
+                    Kind::Actor => {
+                        let frame = seq[at].clone();
+                        seq.insert(at + 1, frame);
+                        for cel in &mut seq[at + 1..] {
+                            let t = if cel.is_array() {
+                                &mut cel[0]
+                            } else {
+                                &mut cel["end_ms"]
+                            };
+                            *t = json!(index(t).context("Invalid time")? + 100);
+                        }
+                    }
+                    _ => anyhow::bail!("Choose a path or actor"),
+                }
+            }
+        }
+        _ => anyhow::bail!("Unsupported field"),
+    }
+    Ok(())
+}

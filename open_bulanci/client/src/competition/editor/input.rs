@@ -139,8 +139,28 @@ impl Editor {
             Cmd::Tab(tab) => {
                 self.scroll = 0;
                 self.tab = tab;
+                self.view.logic = tab == super::Tab::Logic;
+                self.tool = Tool::Select;
             }
+            Cmd::Tool(Tool::Logic(kind)) => self.logic_tool(kind)?,
             Cmd::Tool(tool) => self.choose_tool(tool),
+            Cmd::Planes => {
+                if !self.view.planes {
+                    self.doc.planes()?;
+                }
+                self.view.planes = !self.view.planes;
+            }
+            Cmd::FitPins => {
+                let n = self.doc.fit_pins()?;
+                self.announce(format!("Refitted {n} markers"), false);
+            }
+            Cmd::LogicList(kind) => {
+                self.scroll = 0;
+                self.filter = Some(kind);
+                self.tab = super::Tab::Scene;
+                self.tool = Tool::Select;
+                self.view.logic = true;
+            }
             Cmd::Select(id) => self.select(id, append),
             Cmd::Asset(i) => {
                 self.asset = i;
@@ -161,12 +181,16 @@ impl Editor {
                     sheet.clear();
                 }
             }
-            Cmd::FloorArt | Cmd::Atlas | Cmd::Sprite => {
+            Cmd::FloorArt | Cmd::Atlas | Cmd::Sprite | Cmd::AnimateImage => {
                 if let Some(Modal::Image(sheet)) = &self.modal {
                     let stamp = sheet.stamp();
-                    if cmd == Cmd::Sprite {
+                    if matches!(cmd, Cmd::Sprite | Cmd::AnimateImage) {
                         self.stamp = Some(stamp);
-                        self.tool = Tool::Sprite;
+                        self.tool = if cmd == Cmd::AnimateImage {
+                            Tool::Logic(super::document::Kind::Actor)
+                        } else {
+                            Tool::Sprite
+                        };
                     } else {
                         let field = if cmd == Cmd::FloorArt {
                             "ground_texture"
@@ -248,6 +272,8 @@ impl Editor {
                 KeyG => Cmd::Grid,
                 KeyN => Cmd::Snap,
                 KeyM => Cmd::Markers,
+                KeyI => Cmd::Tab(super::Tab::Logic),
+                KeyV => Cmd::Planes,
                 KeyK => Cmd::Animate,
                 KeyJ => Cmd::Rewind,
                 BracketLeft => Cmd::Step(-1),

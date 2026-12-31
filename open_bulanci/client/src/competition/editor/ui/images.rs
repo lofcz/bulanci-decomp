@@ -8,6 +8,7 @@ pub(in crate::competition::editor) struct Stamp {
     pub atlas: &'static str,
     pub uv: [f32; 4],
     pub size: Pixel,
+    pub origin: [i32; 2],
 }
 
 pub(in crate::competition::editor) struct Sheet {
@@ -90,6 +91,7 @@ impl Sheet {
                 (a.y + a.height) / self.height(),
             ],
             size: [a.width, a.height],
+            origin: [a.x as i32, a.y as i32],
         }
     }
 
@@ -100,10 +102,16 @@ impl Sheet {
     pub(super) fn buttons(&self, editor: &Editor, b: &mut Vec<Button>) {
         b.push(Button::new([74, 508, 100, 30], "Close", Cmd::Cancel, ""));
         b.push(Button::new(
-            [181, 508, 122, 30],
+            [176, 508, 92, 30],
             "Full image",
             Cmd::FullImage,
             "Reset the selected region",
+        ));
+        b.push(Button::new(
+            [274, 508, 86, 30],
+            "Animate",
+            Cmd::AnimateImage,
+            "Drag a path for a moving sprite",
         ));
         b.push(Button::new(
             [365, 508, 117, 30],

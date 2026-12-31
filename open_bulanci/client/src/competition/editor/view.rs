@@ -192,6 +192,8 @@ pub(super) struct View {
     pub grid: i32,
     pub draw_grid: bool,
     pub markers: bool,
+    pub logic: bool,
+    pub planes: bool,
     pub guides: bool,
     anchor: Pixel,
     target_zoom: f32,
@@ -206,6 +208,8 @@ impl View {
             grid: 32,
             draw_grid: false,
             markers: true,
+            logic: false,
+            planes: false,
             guides: true,
             anchor: CENTER,
             target_zoom: 1.,
@@ -306,6 +310,9 @@ impl View {
     }
 
     pub fn marker(&self, id: Id) -> bool {
+        if self.logic && (id.0.marker() || id.0.logic()) {
+            return true;
+        }
         self.markers
             && match id.0 {
                 Kind::Site | Kind::Flag => true,
@@ -320,6 +327,9 @@ impl View {
         let ray = Ray::new(self.camera, p);
         let mut hits = Vec::new();
         for &(id, b) in doc.marks.iter().rev() {
+            if id.0.logic() && !self.logic && !doc.selected.contains(&id) {
+                continue;
+            }
             if b.lo == b.hi {
                 let d = dist(self.camera.project_f32(b.lo), p);
                 if (self.marker(id) || doc.selected.contains(&id)) && d < 10. {

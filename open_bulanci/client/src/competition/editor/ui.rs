@@ -1,5 +1,6 @@
 mod icons;
 pub(super) mod images;
+mod logic;
 mod overlay;
 mod panel;
 
@@ -158,6 +159,7 @@ impl Editor {
             || !map.interactions.animations.is_empty()
             || !map.interactions.currents.is_empty()
             || !map.interactions.pulses.is_empty()
+            || self.view.logic
             || map
                 .cutouts
                 .iter()
