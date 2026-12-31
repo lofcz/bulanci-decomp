@@ -171,6 +171,11 @@ pub fn fire_interval(weapon: Weapon) -> u32 {
     super::content::tuning().weapons[weapon as usize].fire_ticks
 }
 
+pub fn throw_range() -> i32 {
+    let grenade = &super::content::tuning().grenade;
+    (grenade.speed * grenade.max_flight_ticks as i32 / SUBPIXEL).max(1)
+}
+
 pub fn spawn_ammo() -> [u8; Weapon::ALL.len()] {
     super::content::tuning().ammo
 }

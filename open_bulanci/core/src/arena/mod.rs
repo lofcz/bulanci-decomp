@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::ops::{Add, Sub};
 
+mod axes;
 pub mod bots;
 pub mod combat;
 pub mod content;
@@ -220,8 +221,7 @@ impl Command {
                 .into_iter()
                 .all(|n| (-edge..=edge).contains(&n))
         };
-        (-1..=1).contains(&self.mx)
-            && (-1..=1).contains(&self.my)
+        self.valid_direction()
             && valid_point(self.aim)
             && self
                 .radio_at

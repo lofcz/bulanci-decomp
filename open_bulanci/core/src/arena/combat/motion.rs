@@ -7,10 +7,29 @@ use crate::arena::content::tuning;
 const CONTACT: i32 = 2 * RADIUS;
 const STEP: i32 = RADIUS / 2;
 const MAX_CONTACTS: usize = 4;
+const SPEED_TOLERANCE: i32 = 2;
 
 #[cfg(test)]
 #[path = "physics_tests.rs"]
 mod physics_tests;
+
+pub(super) fn surface_speed(velocity: Point) -> i32 {
+    let physics = &tuning().movement;
+    let speed = (i64::from(velocity.x).pow(2) + i64::from(velocity.y).pow(2)).isqrt() as i32;
+    if speed == 0 {
+        return 0;
+    }
+    let close = |cap: i32| (cap - SPEED_TOLERANCE..=cap).contains(&speed);
+    if close(physics.run_speed) {
+        physics.run_speed
+    } else if close(physics.sniper_speed) {
+        physics.sniper_speed
+    } else if close(physics.walk_speed) {
+        physics.walk_speed
+    } else {
+        speed
+    }
+}
 
 pub(super) fn limit_speed(velocity: Point, limit: i32) -> Point {
     let length2 = dot(velocity, velocity);
@@ -48,8 +67,13 @@ fn walk_velocity(frame: &Frame, actor: &Actor, wish: Point, grounded: bool, walk
     } else {
         physics.run_speed
     };
-    let direction = normalized(wish, SUBPIXEL);
-    let forward = (dot(velocity, direction) / i64::from(SUBPIXEL)) as i32;
+    let unit = if wish.x.abs().max(wish.y.abs()) > 1 {
+        SUBPIXEL * SUBPIXEL
+    } else {
+        SUBPIXEL
+    };
+    let direction = normalized(wish, unit);
+    let forward = (dot(velocity, direction) / i64::from(unit)) as i32;
     let remaining = dot(velocity, velocity).isqrt() as i32;
     let (added, limit) = if grounded {
         if forward < 0 && remaining <= physics.ground_acceleration && remaining + forward <= 2 {
@@ -62,7 +86,7 @@ fn walk_velocity(frame: &Frame, actor: &Actor, wish: Point, grounded: bool, walk
         let drag = (remaining - physics.run_speed).max(0) / 10;
         (push, (remaining - drag).max(top))
     };
-    velocity = velocity + scale(direction, added.into(), SUBPIXEL.into());
+    velocity = velocity + scale(direction, added.into(), unit.into());
     limit_speed(velocity, limit)
 }
 
@@ -189,7 +213,7 @@ pub(super) fn advance(
     let nearby = nearby & !(1 << actor.id);
     let from = actor.pos;
     let grounded = actor.velocity.z <= 0 && from.z <= support(frame, nearby, from);
-    let wish = Point::new(cmd.mx.signum().into(), cmd.my.signum().into(), 0);
+    let wish = Point::new(cmd.mx.into(), cmd.my.into(), 0);
     face(actor, cmd.aim);
     let mut dashed = false;
     let horizontal = if busy {
@@ -233,8 +257,9 @@ pub(super) fn advance(
         if jump {
             let rested = motion.last_jump == 0
                 || frame.tick.saturating_sub(motion.last_jump) >= physics.jump_recovery_ticks;
-            let running =
-                !cmd.walk && dot(horizontal, horizontal) >= i64::from(physics.run_speed - 2).pow(2);
+            let running = !cmd.walk
+                && dot(horizontal, horizontal)
+                    >= i64::from(physics.run_speed - SPEED_TOLERANCE).pow(2);
             actor.velocity.z = if !rested {
                 physics.jump_speed - SUBPIXEL
             } else if running {

@@ -155,6 +155,47 @@ fn stance(command: Command) -> Frame {
 }
 
 #[test]
+fn analog_headings_preserve_speed_spread_and_running_jumps() {
+    let tuning = &crate::arena::content::tuning().movement;
+    for (weapon, walk, cap) in [
+        (Weapon::Pistol, false, tuning.run_speed),
+        (Weapon::Pistol, true, tuning.walk_speed),
+        (Weapon::Sniper, false, tuning.sniper_speed),
+    ] {
+        let cmd = Command {
+            mx: 1,
+            walk,
+            weapon: Some(weapon),
+            ..Command::default()
+        };
+        let standard = stance(cmd);
+        let spread = accuracy(&standard, &standard.players[0]).spread;
+        for minor in 1..=127 {
+            let (mx, my) = Command::direction(127, minor);
+            let input = Command { mx, my, ..cmd };
+            let mut moving = stance(input);
+            let player = &moving.players[0];
+            assert_eq!(player.weapon, weapon);
+            let speed = speed_xy(player);
+            assert!((cap - 2..=cap).contains(&speed), "{input:?} {speed}");
+            assert!(dot(player.velocity, player.velocity) <= i64::from(cap).pow(2));
+            assert_eq!(accuracy(&moving, player).spread, spread, "{input:?}");
+            if cap == tuning.run_speed {
+                let jump = Command {
+                    jump: true,
+                    ..input
+                };
+                predict_step(&mut Combat::default(), &mut moving, jump);
+                assert_eq!(
+                    moving.players[0].velocity.z,
+                    tuning.running_jump_speed - tuning.gravity
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn all_eight_directions_reach_equal_speeds_and_stop_quickly_by_counter_strafing() {
     for mx in -1..=1 {
         for my in -1..=1 {

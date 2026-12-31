@@ -69,7 +69,7 @@ pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
         .copied()
         .unwrap_or_default();
     let v = actor.velocity;
-    let speed = (i64::from(v.x).pow(2) + i64::from(v.y).pow(2)).isqrt() as i32;
+    let speed = super::motion::surface_speed(v);
     let run = tuning.movement.run_speed;
     let range = aim.movement_full_percent - aim.movement_start_percent;
     let moving = (100 * speed / run - aim.movement_start_percent).clamp(0, range);

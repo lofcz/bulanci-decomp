@@ -78,17 +78,10 @@ impl CommandClock {
 }
 
 fn bridge(previous: Command, next: Command) -> Command {
+    let (mx, my) = previous.common_direction(next);
     Command {
-        mx: if previous.mx == next.mx {
-            previous.mx
-        } else {
-            0
-        },
-        my: if previous.my == next.my {
-            previous.my
-        } else {
-            0
-        },
+        mx,
+        my,
         fire: previous.fire && next.fire,
         walk: previous.walk || next.walk,
         scoped: previous.scoped && next.scoped,

@@ -71,12 +71,7 @@ pub(super) fn hold(previous: Command, next: Option<&Command>) -> Command {
         ..previous
     };
     if let Some(next) = next {
-        if cmd.mx != next.mx {
-            cmd.mx = 0;
-        }
-        if cmd.my != next.my {
-            cmd.my = 0;
-        }
+        (cmd.mx, cmd.my) = previous.common_direction(*next);
         cmd.fire &= next.fire;
         cmd.walk |= next.walk;
         cmd.interact &= next.interact;
