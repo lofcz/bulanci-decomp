@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from community import Community, ROOT, discover, identifier, save_source
+from community import Community, ROOT, VAMPIRE_ATLAS, discover, identifier, save_source
 
 
 MAX_VOLUME_ART = 224 * 1024 * 1024
@@ -116,8 +116,15 @@ def export_level(task):
         arena = Community(index, scene.slug, scene.stage)
         level = arena.source()
         save_source(level, scene.stage, folder)
+        events = level["interactions"]
+        portals = events.get("portals", [])
         return dict(id=index, slug=scene.slug, title=level["name"], files=scene.files, sha256=scene.sha256,
                     key=scene.key, same_scene_as=scene.same_scene_as,
+                    triggers=sum(bool(p["exits"]) for p in portals),
+                    destinations=sum(not p["exits"] for p in portals),
+                    exits=sum(len(p["exits"]) for p in portals), mines=len(events.get("mines", [])),
+                    vampires=events.get("vampires", {}).get("limit", 0),
+                    opponents=events.get("opponents", []),
                     scale=arena.scale, disabled=len(arena.disabled), solids=len(arena.solids),
                     sprites=len(arena.cutouts), starts=sum(map(len, arena.spawns)), drops=len(level["drops"]))
     except Exception as err:
@@ -150,7 +157,7 @@ def pack_and_check(packer, folder):
     return dict(pack=pack.name, sha256=sha, bytes=pack.stat().st_size)
 
 
-def build_collection(scenes, maximum, output, packer, workers):
+def build_collection(scenes, maximum, output, packer, workers, decoder, data):
     result = []
     with ProcessPoolExecutor(max_workers=workers) as pool:
         for index, batch in enumerate(volumes(scenes, maximum), 1):
@@ -163,6 +170,8 @@ def build_collection(scenes, maximum, output, packer, workers):
                     print(f'{entry["slug"]}  Disabled {entry["disabled"]} full-playfield obstacle(s)')
                 if entry["scale"] > 1:
                     print(f'{entry["slug"]}  Enlarged to {entry["scale"]} times the standard scale')
+            if any(entry["vampires"] for entry in entries):
+                run(decoder, data, (folder / VAMPIRE_ATLAS).parent, "--vampires")
             volume = pack_and_check(packer, folder)
             volume["maps"] = entries
             result.append(volume)
@@ -187,7 +196,7 @@ def assemble(args, cache):
     with TemporaryDirectory(dir=args.out.parent) as temp:
         output = Path(temp) / "collection"
         output.mkdir()
-        build_collection(scenes, args.maps_per_pack, output, packer, args.workers)
+        build_collection(scenes, args.maps_per_pack, output, packer, args.workers, decoder, args.data)
         output.rename(args.out)
     print(f"Verified {len(scenes)} editable maps under {args.out}")
 

@@ -5,12 +5,42 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from builder import DROP_COUNT, TEAM_SIZE, UNIT
-from community import (COVER_HEIGHT, THROUGH_HEIGHT, Community, discover, footprints,
-                       identifier, partition, project_depth)
+from community import (COVER_HEIGHT, THROUGH_HEIGHT, Community, discover, encounters,
+                       footprints, ground_point, identifier, partition, portal_network, project_depth)
 from retail import FRAME_HEIGHT, FRAME_WIDTH, SCALE_X, SCALE_Y, TILT
 
 
 class CommunityImport(unittest.TestCase):
+    def test_one_way_arrivals_retain_authored_targets_and_overlapping_trigger_order(self):
+        first = dict(min=[90, 74], max=[109, 105], destinations=[[114, 94], [210, 220]])
+        second = dict(min=[105, 78], max=[123, 111], destinations=[[210, 220]])
+        portals = portal_network([first, second], 2)
+        self.assertEqual(len(portals), 3)
+        self.assertEqual(portals[0]["min"], ground_point(second["min"], 2))
+        self.assertEqual(portals[0]["exits"], [2])
+        self.assertEqual(portals[1]["exits"], [0, 2])
+        self.assertEqual(portals[2]["exits"], [])
+        self.assertEqual(portals[2]["landing"], ground_point([210, 220], 2))
+
+    def test_planted_mines_keep_duplicates_and_vampire_spawns_use_level_positions(self):
+        layout = dict(mines=[[153, 113], [153, 113], [-7, -2]],
+                      vampires=[[240, 318], [378, 115]], spawns=[[240, 318], [210, 181]])
+        events = encounters(layout, 3)
+        mine = ground_point(layout["mines"][0], 3)
+        self.assertEqual(events["mines"], [mine, mine, [0, 0, 0]])
+        self.assertEqual(events["vampires"]["limit"], 2)
+        expected = [ground_point(p, 3) for p in ([240, 318], [378, 115], [210, 181])]
+        self.assertEqual(events["vampires"]["spawns"], expected)
+
+    def test_failed_initial_spawns_keep_the_requested_roster(self):
+        requests = [dict(color=None, hits=6, speed_percent=100, weapon=None)]
+        starts = [[60, 170], [104, 173], [409, 450], [310, 120]]
+        layout = dict(swarm=True, opponents=requests, vampires=[], spawns=starts)
+        events = encounters(layout, 1)
+        self.assertEqual(events["opponents"], requests)
+        self.assertEqual(events["vampires"]["limit"], 4)
+        self.assertEqual(events["vampires"]["spawns"], [ground_point(p, 1) for p in starts])
+
     def test_depth_order_does_not_invert_when_a_tall_sprite_crosses_a_short_one(self):
         def raised(y, h, z):
             tile = {"uv": [0, 0, 1, 1]}

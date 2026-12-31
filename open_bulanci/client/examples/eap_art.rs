@@ -1,10 +1,12 @@
 use anyhow::{ensure, Context, Result};
 use bulanci_client::arena::RetailAssets;
 use bulanci_client::gfx::Texture;
+use bulanci_core::arena::{interactions::Opponent, Weapon};
 use bulanci_core::engine::{
     EngineSimulation, ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH,
 };
 use bulanci_core::layer;
+use bulanci_core::levels::OpponentRequest;
 use bulanci_core::levels::{LevelRuntime, LevelView, ViewKind};
 use image::{imageops, Rgba, RgbaImage};
 use serde::Serialize;
@@ -15,6 +17,12 @@ use std::{env, fs};
 
 #[path = "art/atlas.rs"]
 mod atlas;
+#[path = "art/matte.rs"]
+mod matte;
+#[path = "art/routes.rs"]
+mod routes;
+#[path = "art/vampires.rs"]
+mod vampires;
 
 const MAX_PIXELS: u64 = 4096 * 4096;
 const SPAWN_SAMPLES: usize = 512;
@@ -53,10 +61,61 @@ fn samples(sim: &mut EngineSimulation) -> Result<Vec<[i32; 2]>> {
     Ok(centers)
 }
 
-fn extract(game: &RetailAssets, input: &Path, work: &Path) -> Result<()> {
+fn opponent(request: OpponentRequest) -> Result<Opponent> {
+    let weapon = match request.weapon {
+        n if n < 0 => None,
+        n => Some(match bulanci_core::Weapon::ALL.get(n as usize) {
+            Some(bulanci_core::Weapon::Pistol) => Weapon::Pistol,
+            Some(bulanci_core::Weapon::Shotgun) => Weapon::Shotgun,
+            Some(bulanci_core::Weapon::MachineGun) => Weapon::MachineGun,
+            Some(bulanci_core::Weapon::RocketLauncher) => Weapon::Rocket,
+            _ => anyhow::bail!("unsupported roaming weapon {n}"),
+        }),
+    };
+    Ok(Opponent {
+        color: (0..8)
+            .contains(&request.color)
+            .then_some(request.color as u8),
+        hits: request.hits.max(1).try_into()?,
+        speed_percent: request.speed_percent.clamp(40, 200) as u16,
+        weapon,
+    })
+}
+
+fn extract(game: Option<&RetailAssets>, input: &Path, work: &Path) -> Result<()> {
     let level = RetailAssets::load(input)?;
     let mut sim = EngineSimulation::new();
-    let (_, mut state) = LevelRuntime::load_source(level.level_source()?, 1, &mut sim)?;
+    let (mut runtime, mut state, spawns) =
+        LevelRuntime::load_for_editor(level.level_source()?, 1, &mut sim)?;
+    let portals = routes::portals(&mut runtime, &state)?;
+    let mines: Vec<_> = sim
+        .state
+        .mines
+        .iter()
+        .map(|m| routes::center(m.bounds()))
+        .collect();
+    let vampires: Vec<_> = sim
+        .state
+        .players
+        .iter()
+        .filter(|p| p.is_vampire())
+        .map(|p| routes::center(p.hitbox()))
+        .collect();
+    let opponents: Vec<_> = spawns
+        .opponents
+        .into_iter()
+        .map(opponent)
+        .collect::<Result<_>>()?;
+    let swarm = spawns.vampires;
+    let Some(game) = game else {
+        fs::create_dir_all(work)?;
+        let metadata = json!({"portals":portals, "mines":mines, "vampires":vampires, "swarm":swarm, "opponents":opponents});
+        fs::write(
+            work.join("encounters.json"),
+            serde_json::to_vec_pretty(&metadata)?,
+        )?;
+        return Ok(());
+    };
     let title = state.descriptor.title.clone();
     state.views.sort_by_key(LevelView::scene_order);
 
@@ -107,7 +166,10 @@ fn extract(game: &RetailAssets, input: &Path, work: &Path) -> Result<()> {
                 pixels += u64::from(width) * u64::from(height);
                 ensure!(pixels <= MAX_PIXELS, "too much artwork for one map");
                 let name = format!("image_{}", view.id);
-                let crop = imageops::crop_imm(&image, left, top, width, height).to_image();
+                let mut crop = imageops::crop_imm(&image, left, top, width, height).to_image();
+                if matte::remove_matte(&mut crop) {
+                    println!("{name}  Removed opaque sprite matte");
+                }
                 let tile = Texture::from_rgba(width, height, crop.into_raw())?;
                 tiles.push((name.clone(), tile, [0, 0, width, height]));
                 slot.insert(name)
@@ -156,6 +218,11 @@ fn extract(game: &RetailAssets, input: &Path, work: &Path) -> Result<()> {
         "disabled": disabled,
         "walls": sim.state.obstacles,
         "spawns": starts,
+        "portals": portals,
+        "mines": mines,
+        "vampires": vampires,
+        "swarm": swarm,
+        "opponents": opponents,
     });
     fs::write(
         work.join("layout.json"),
@@ -173,12 +240,23 @@ fn main() -> Result<()> {
     let args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
     ensure!(
         args.len() >= 3,
-        "eap_art <bulanci.dat|bulanci.exe> <output> <maps.eap>..."
+        "eap_art <bulanci.dat|bulanci.exe> <output> [--vampires | <maps.eap>...]\neap_art --encounters <output> <maps.eap>..."
     );
+    if args[0] == Path::new("--encounters") {
+        for (index, input) in args[2..].iter().enumerate() {
+            extract(None, input, &args[1].join(index.to_string()))
+                .with_context(|| input.display().to_string())?;
+        }
+        return Ok(());
+    }
     let game = RetailAssets::load(&args[0])?;
+    if args[2..] == [Path::new("--vampires")] {
+        fs::create_dir_all(&args[1])?;
+        return vampires::export(&game, &args[1]);
+    }
     for (i, input) in args[2..].iter().enumerate() {
         let work = args[1].join(i.to_string());
-        extract(&game, input, &work).with_context(|| input.display().to_string())?;
+        extract(Some(&game), input, &work).with_context(|| input.display().to_string())?;
     }
     Ok(())
 }

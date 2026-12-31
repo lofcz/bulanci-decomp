@@ -50,7 +50,20 @@ cargo run -p bulanci_core --bin arena_pack -- \
 
 ## Conversion
 
-The classic engine initializes each level with seed 1. The importer takes a snapshot after the startup events, using the game's own image decoder, masks, layer ordering and obstacle bounds. It copies visual assets only. Scripted events and animation playback after initialization stay in the classic version.
+The classic engine initializes each level with seed 1. The importer takes a snapshot after the startup events, using the game's own image decoder, masks, layer ordering and obstacle bounds. It keeps the untouched classic composition as `reference.png`. The converted atlas removes magenta corner mattes on opaque sprites and extends the nearest visible colors into the transparent border for texture filtering.
+
+The importer records enemy settings before the classic engine chooses random colors and weapons. The editable `interactions` section holds those settings alongside planted mines, vampire spawns and portal routes. A null opponent color or weapon keeps the original random choice. Maps with vampires share one animated atlas per volume. Mine positions use the centers of the original contact rectangles, clamped to the playfield at its edges.
+
+Portal triggers account for the original player hitbox. The importer runs each zone's entry callback across the classic random generator's range, recording unique destinations in selection order. A portal with empty `exits` is an arrival point only. The arena uses its own seeded selection during play. It checks each landing for obstacles and players.
+
+To inspect the scripts without exporting artwork, pass `--encounters` to the decoder.
+
+```sh
+cargo run -p bulanci_client --example eap_art -- \
+  --encounters ../build/rust/encounters ../orig/tunel.eap
+```
+
+Each input gets a numbered directory with `encounters.json`. The importer does not include music or run arbitrary classic scripts during arena matches. Custom timer callbacks and animated scenery tracks outside the supported interactions stay in the classic version.
 
 The 800 × 515 playfield normally maps onto 1,792 × 1,408 world units. If the largest connected region cannot fit both teams, pickups and 100 landings, the importer enlarges the playfield and adjusts the camera zoom by the same factor. The default 55° camera preserves the painted perspective. Sprite placements reuse atlas tiles. Foreground roofs fade only near players. The importer clips overlapping walls into disjoint boxes and rounds their coordinates to world units. Invisible `clip` brushes preserve collision where a wall is already painted into the scene.
 
@@ -62,6 +75,7 @@ The engine samples 512 legal player placements. Team starts use those positions 
 
 ```sh
 python3 -m unittest discover -s tools/map_builder
+cargo test -p bulanci_client --example eap_art
 BULANCI_CAPTURE_PACK="$PWD"/../build/community.pack \
 BULANCI_CAPTURE_SCENERY="$PWD"/../build/community-gallery \
 cargo test -p bulanci_client --lib -- \

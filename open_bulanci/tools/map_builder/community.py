@@ -22,6 +22,59 @@ MAX_RISE = 90
 MAX_EXTENT = 16384
 MIN_CAMERA_ZOOM = 0.05
 MAX_SCALE = min(MAX_EXTENT // (max(WIDTH, HEIGHT) * UNIT), int(1 / (MIN_CAMERA_ZOOM * SCALE_X)))
+VAMPIRE_ATLAS = "maps/actors/vampires.png"
+VAMPIRE_LIMIT = 4
+VAMPIRE_SPAWNS = 128
+VAMPIRE_SPEED = 96
+PORTAL_HEIGHT = 9
+
+
+def ground_point(point, scale, height=0):
+    x, y = point
+    return [min(max(0, round(x * SCALE_X * scale)), WIDTH * UNIT * scale - 1),
+            min(max(0, round(y * SCALE_Y * scale)), HEIGHT * UNIT * scale - 1),
+            height]
+
+
+def portal_network(zones, scale):
+    portals = []
+    landings = {}
+    for zone in reversed(zones):
+        low, high = zone["min"], zone["max"]
+        mid = tuple((a + b) // 2 for a, b in zip(low, high))
+        landings.setdefault(mid, len(portals))
+        portals.append(dict(min=ground_point(low, scale),
+                            max=ground_point(high, scale, PORTAL_HEIGHT),
+                            landing=ground_point(mid, scale), exits=[]))
+    for index, zone in enumerate(reversed(zones)):
+        for destination in zone["destinations"]:
+            key = tuple(destination)
+            target = landings.get(key)
+            if target is None or target == index:
+                target = len(portals)
+                landings[key] = target
+                point = ground_point(key, scale)
+                portals.append(dict(min=point, max=ground_point(key, scale, PORTAL_HEIGHT),
+                                    landing=point, exits=[]))
+            portals[index]["exits"].append(target)
+    return portals
+
+
+def encounters(layout, scale):
+    events = {}
+    if zones := layout.get("portals"):
+        events["portals"] = portal_network(zones, scale)
+    if mines := layout.get("mines"):
+        events["mines"] = [ground_point(point, scale) for point in mines]
+    vampires = layout.get("vampires", [])
+    if layout.get("swarm") or vampires:
+        spawns = list(dict.fromkeys(tuple(p) for p in vampires + layout["spawns"]))
+        limit = VAMPIRE_LIMIT if layout.get("swarm") else len(vampires)
+        events["vampires"] = dict(texture=VAMPIRE_ATLAS, speed=VAMPIRE_SPEED, limit=limit,
+                                  spawns=[ground_point(p, scale) for p in spawns[:VAMPIRE_SPAWNS]])
+    if opponents := layout.get("opponents"):
+        events["opponents"] = opponents
+    return events
 
 
 def footprints(layout, scale=1):
@@ -175,6 +228,7 @@ class Community(Retail):
         self.slug = slug
         self.disabled = layout.get("disabled", [])
         self.ground_texture = f"maps/{slug}/ground.png"
+        self.interactions.update(encounters(layout, self.scale))
         self.artwork(stage, layout["layers"])
 
     def artwork(self, stage, layers):
@@ -271,13 +325,16 @@ def save_source(data, directory, output):
 
 def write_sources(sources, stage, output):
     used = set()
+    vampires = False
     for i, source in enumerate(sources):
         slug = identifier(source, used)
         directory = stage / str(i)
         arena = Community(i, slug, directory)
         data = arena.source()
         save_source(data, directory, output)
+        vampires |= "vampires" in data["interactions"]
         print(f"{slug}  {len(arena.solids)} collision boxes, {len(arena.cutouts)} sprite placements")
+    return vampires
 
 
 def run(name, bin_dir, *args):
@@ -309,7 +366,8 @@ def main():
     with tempfile.TemporaryDirectory(dir=temp) as path:
         stage = args.work.resolve() if args.work else Path(path)
         run("eap_art", tools, args.data.resolve(), stage, *sources)
-        write_sources(sources, stage, output)
+        if write_sources(sources, stage, output):
+            run("eap_art", tools, args.data.resolve(), (output / VAMPIRE_ATLAS).parent, "--vampires")
     if args.pack:
         args.pack.parent.mkdir(exist_ok=True, parents=True)
         run("arena_pack", tools, "--standalone", output, args.pack.resolve())
