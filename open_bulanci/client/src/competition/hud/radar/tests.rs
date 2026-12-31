@@ -104,6 +104,21 @@ fn masked_and_occluded_bomb_carriers_have_no_marker_or_pick_target() {
 }
 
 #[test]
+fn a_carrier_exposing_only_their_feet_does_not_expose_a_dropped_bomb() {
+    let mut f = castle();
+    f.players[0].pos = Point::new(1664, 1314, 0);
+    f.players[1].pos = Point::new(1664, 1056, 64);
+    let radar = Radar::default();
+    let enemy = &f.players[1];
+    let chart = player(&radar, &f);
+    assert!(chart.contact(enemy));
+    assert_eq!(chart.bomb(), Some(enemy.pos));
+    f.objectives.bomb.carrier = None;
+    f.objectives.bomb.pos = enemy.pos;
+    assert_eq!(player(&radar, &f).bomb(), None);
+}
+
+#[test]
 fn sight_stops_at_walls_smoke_and_flash_without_affecting_authoritative_contacts() {
     let mut f = castle();
     let radar = Radar::default();

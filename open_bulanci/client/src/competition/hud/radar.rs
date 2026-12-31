@@ -201,18 +201,26 @@ impl Chart<'_> {
         if local.allied(p) {
             return true;
         }
-        self.spotted(local, camera, combat::aim_at(p))
+        self.spotted(local, camera, combat::aim_at(p), true)
     }
 
-    fn spotted(&self, local: &Actor, camera: Camera, to: Point) -> bool {
+    fn spotted(&self, local: &Actor, camera: Camera, to: Point, body: bool) -> bool {
         let from = combat::aim_at(local);
-        let [x, y] = camera.project(to);
-        local.alive()
-            && local.flash_until <= self.frame.tick
-            && (0.0..800.).contains(&x)
-            && (0.0..600.).contains(&y)
-            && from.distance_squared(to) <= i64::from(combat::view_range(local.weapon)).pow(2)
-            && combat::visible(self.frame, from, to)
+        if !local.alive()
+            || local.flash_until > self.frame.tick
+            || from.distance_squared(to) > i64::from(combat::view_range(local.weapon)).pow(2)
+        {
+            return false;
+        }
+        let point = if body {
+            combat::body_target(self.frame, from, to)
+        } else {
+            combat::visible(self.frame, from, to).then_some(to)
+        };
+        point.is_some_and(|p| {
+            let [x, y] = camera.project(p);
+            (0.0..800.).contains(&x) && (0.0..600.).contains(&y)
+        })
     }
 
     pub fn draw(&self, d: &mut Deck, focus: Option<&Actor>, sight: bool) {

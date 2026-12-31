@@ -310,7 +310,8 @@ impl Controls {
                             && other.visible
                             && !actor.allied(other)
                             && aim_at(other).distance_squared(at) <= near
-                            && bulanci_core::arena::combat::visible(frame, eye, aim_at(other))
+                            && bulanci_core::arena::combat::body_target(frame, eye, aim_at(other))
+                                .is_some()
                     });
                     (at, danger)
                 }

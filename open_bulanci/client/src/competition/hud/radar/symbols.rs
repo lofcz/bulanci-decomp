@@ -221,6 +221,7 @@ impl Chart<'_> {
                     local,
                     camera,
                     bomb.pos + Point::new(0, 0, combat::HEIGHT / 2),
+                    false,
                 ) {
                     return None;
                 }

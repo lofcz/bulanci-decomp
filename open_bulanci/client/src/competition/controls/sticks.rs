@@ -40,7 +40,7 @@ pub(super) fn target(
     } else {
         260.
     };
-    elevation::along(frame, actor, delta(range), weapon)
+    elevation::along_view(frame, actor, delta(range), weapon, Some(camera))
 }
 
 impl Controls {
