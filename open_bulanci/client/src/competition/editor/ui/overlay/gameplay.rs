@@ -264,6 +264,11 @@ impl Editor {
                         }
                     }
                 }
+                Kind::Vampire => {
+                    let [x, y] = project(bound.lo);
+                    dot(c, [x, y], if selected { GOLD } else { RED }, 7.);
+                    f.center(c, x as i32, y as i32 - 8, "V", INK);
+                }
                 Kind::Actor => {
                     dot(c, project(bound.lo), ink, 4.);
                     if selected {

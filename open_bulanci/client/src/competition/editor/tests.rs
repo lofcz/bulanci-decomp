@@ -910,6 +910,33 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     editor.clean_view = true;
     let start = draw(&editor, "timeline_zero")?;
     assert!(changed(&start, &moving) > 100);
+    for (name, template, id, tick) in [
+        ("guard", "retail_bedtime_story", Id(Kind::Sentry, 0), 26),
+        ("shield", "retail_eight_bit", Id(Kind::Part, 3), 30),
+        ("vampire", "retail_exitus", Id(Kind::Vampire, 0), 18),
+    ] {
+        let mut scene = gameplay::template(&dir, template)?;
+        scene.select(id, false);
+        scene.clean_view = true;
+        scene.timeline = tick as f64;
+        let original = scene.doc.source.clone();
+        let off = draw(&scene, &format!("{name}-off"))?;
+        scene.modify(field(&scene, "Preview"), -1, None)?;
+        scene.timeline = tick as f64;
+        let active = draw(&scene, &format!("{name}-active"))?;
+        assert!(
+            changed(&off, &active) > 80,
+            "preview for {name} has no visible effect"
+        );
+        scene.clean_view = false;
+        draw(&scene, &format!("{name}-inspector"))?;
+        assert_eq!(scene.doc.source, original);
+        scene.logic.preview = false;
+        scene.clean_view = true;
+        let stopped = draw(&scene, &format!("{name}-reset"))?;
+        assert_eq!(changed(&off, &stopped), 0);
+    }
+
     assert!(!editor.doc.dirty);
     Ok(())
 }

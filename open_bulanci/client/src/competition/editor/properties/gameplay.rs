@@ -203,6 +203,31 @@ impl Editor {
                 rows.push(button("Expand", "Add lane", Press::InsertLane));
                 rows.push(button("Delete", "Cut lane", Press::Remove));
             }
+            Kind::Vampire => {
+                rows.push(preview);
+                rows.push(row("Pose", HEADINGS[self.logic.key % 4], Control::Index(4)));
+                rows.push(Row::title("All vampires"));
+                let nest = &src["interactions"]["vampires"];
+                for (field, label) in [("speed", "Speed"), ("limit", "Max alive")] {
+                    rows.push(Row::numeric(
+                        label,
+                        nest[field].as_f64().unwrap_or_default() as f32,
+                        format!("/interactions/vampires/{field}"),
+                        1.,
+                    ));
+                }
+                let sheets = self
+                    .images
+                    .iter()
+                    .copied()
+                    .filter(|p| super::super::interactions::vampire_atlas(p));
+                rows.push(Row::choice(
+                    "Sheet",
+                    "/interactions/vampires/texture".into(),
+                    src,
+                    names(sheets),
+                ));
+            }
             Kind::Actor => {
                 rows.push(preview);
                 rows.push(num("scale", "Scale", 50.));
@@ -276,27 +301,24 @@ impl Editor {
                 self.logic.preview = !self.logic.preview;
                 self.running = self.logic.preview;
                 self.timeline = 0.;
+                if id.0 == Kind::Actor && self.logic.preview {
+                    self.logic.damage = u16::MAX;
+                    let clip = &self.doc.full.interactions.animations[id.1];
+                    let pause = clip.pauses_ms.first().copied().unwrap_or_default();
+                    self.timeline = f64::from((pause * HZ).div_ceil(1000));
+                    self.sync_actor();
+                }
             }
             Control::Index(count) => {
                 ensure!(count > 0, "Nothing to select");
                 self.logic.key = (key as i32 + by).rem_euclid(count as i32) as usize;
 
                 if id.0 == Kind::Actor {
-                    let a = self
-                        .doc
-                        .full
-                        .interactions
-                        .animations
-                        .get(id.1)
-                        .context("Switch to all floors")?;
-                    let start = self
-                        .logic
-                        .key
-                        .checked_sub(1)
-                        .map_or(0, |i| a.frames[i].end_ms);
-                    self.timeline = (start * HZ).div_ceil(1000) as f64;
-                    self.running = false;
-                    self.logic.preview = true;
+                    ensure!(
+                        !self.doc.sliced,
+                        "Switch to all floors for animation previews"
+                    );
+                    self.seek_actor(id.1);
                 }
             }
             Control::Damage => {
@@ -403,6 +425,9 @@ impl Editor {
                     change(src, id, &mut selected, press)
                 })?;
                 self.logic.key = selected;
+                if id.0 == Kind::Actor && !self.doc.sliced {
+                    self.seek_actor(id.1);
+                }
             }
         }
         Ok(())

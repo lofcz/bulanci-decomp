@@ -25,10 +25,11 @@ pub(super) enum Kind {
     Flow,
     Sentry,
     Actor,
+    Vampire,
 }
 
 impl Kind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Solid,
         Self::Part,
         Self::Mesh,
@@ -46,12 +47,19 @@ impl Kind {
         Self::Flow,
         Self::Sentry,
         Self::Actor,
+        Self::Vampire,
     ];
 
     pub fn logic(self) -> bool {
         matches!(
             self,
-            Self::Zone | Self::Portal | Self::Pipe | Self::Flow | Self::Sentry | Self::Actor
+            Self::Zone
+                | Self::Portal
+                | Self::Pipe
+                | Self::Flow
+                | Self::Sentry
+                | Self::Actor
+                | Self::Vampire
         )
     }
 
@@ -80,6 +88,7 @@ impl Kind {
             Self::Flow => "/interactions/currents",
             Self::Sentry => "/interactions/sentries",
             Self::Actor => "/interactions/animations",
+            Self::Vampire => "/interactions/vampires/spawns",
             Self::Loot => "/loot",
         }
     }
@@ -102,6 +111,7 @@ impl Kind {
             Self::Flow => "Stream",
             Self::Sentry => "Guard",
             Self::Actor => "Actor",
+            Self::Vampire => "Vampire",
             Self::Loot => "Supply",
         }
     }
@@ -127,6 +137,12 @@ impl Kind {
     }
 
     pub fn items(self, level: &mut Value) -> Result<&mut Vec<Value>> {
+        if self == Self::Vampire {
+            return level
+                .pointer_mut(self.path())
+                .and_then(Value::as_array_mut)
+                .context("Create a vampire nest first");
+        }
         if let Some(key) = self.path().strip_prefix("/interactions/") {
             if level["interactions"][key].is_null() {
                 level["interactions"][key] = json!([]);
@@ -697,7 +713,7 @@ impl Document {
     pub fn open(source: Value) -> Result<Self> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
-        map.interactions.validate(&map)?;
+        super::interactions::validate(&map)?;
         let mut doc = Self {
             planes: std::cell::OnceCell::new(),
             issues: audit::inspect(&map, &source)?,
@@ -797,7 +813,7 @@ impl Document {
     fn install(&mut self, source: Value, selected: Vec<Id>) -> Result<()> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
-        map.interactions.validate(&map)?;
+        super::interactions::validate(&map)?;
         let issues = if audit::changed(&self.source, &source) {
             self.planes.take();
             audit::inspect(&map, &source)?

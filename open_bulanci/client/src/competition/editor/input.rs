@@ -121,14 +121,26 @@ impl Editor {
                 }
             }
             Cmd::Markers => self.view.markers = !self.view.markers,
-            Cmd::Animate => self.running = !self.running,
+            Cmd::Animate => {
+                self.running = !self.running;
+                if self.running
+                    && matches!(
+                        self.doc.active(),
+                        Some(super::document::Id(super::document::Kind::Actor, _))
+                    )
+                {
+                    self.logic.damage = u16::MAX;
+                }
+            }
             Cmd::Step(by) => {
                 self.running = false;
                 self.timeline = (self.timeline.floor() + f64::from(by)).max(0.);
+                self.sync_actor();
             }
             Cmd::Rewind => {
                 self.running = false;
                 self.timeline = 0.;
+                self.sync_actor();
             }
             Cmd::Slice | Cmd::Floor(_) => {
                 let step = if let Cmd::Floor(n) = cmd { n } else { 0 };

@@ -1,7 +1,48 @@
 use super::document::{index, list, shift, Id, Kind};
 use super::view::Vec3;
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
+use bulanci_core::arena::{content, interactions::vampire, map::Map};
 use serde_json::{json, Value};
+
+fn dimensions(path: &str) -> Option<[u32; 2]> {
+    let image = content::read(path)?;
+    if !image.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return None;
+    }
+    Some([
+        u32::from_be_bytes(image.get(16..20)?.try_into().ok()?),
+        u32::from_be_bytes(image.get(20..24)?.try_into().ok()?),
+    ])
+}
+
+pub(super) fn vampire_atlas(path: &str) -> bool {
+    dimensions(path) == Some(vampire::SIZE)
+}
+
+pub(super) fn validate(map: &Map) -> Result<()> {
+    map.interactions.validate(map)?;
+    if let Some(nest) = &map.interactions.vampires {
+        ensure!(
+            vampire_atlas(&nest.texture),
+            "Invalid vampire sheet {}",
+            nest.texture
+        );
+    }
+    for clip in &map.interactions.animations {
+        let [w, h] = dimensions(&clip.texture)
+            .with_context(|| format!("Missing actor image {}", clip.texture))?;
+        ensure!(
+            u64::from(w) * u64::from(h) <= 16_777_216
+                && clip
+                    .frames
+                    .iter()
+                    .all(|cel| u32::from(cel.left) + u32::from(clip.width) <= w
+                        && u32::from(cel.top) + u32::from(clip.height) <= h),
+            "Actor frames must fit the {w} x {h} sheet"
+        );
+    }
+    Ok(())
+}
 
 const SENTRIES: &str = "/interactions/sentries";
 const CLIPS: &str = "/interactions/animations";
@@ -15,6 +56,15 @@ pub(super) fn remove(src: &mut Value, id: Id) -> Result<()> {
         i != id.1
     };
     match id.0 {
+        Kind::Vampire => {
+            let count = Kind::Vampire.list(src).len();
+            let nest = &mut src["interactions"]["vampires"];
+            if count == 0 {
+                *nest = Value::Null;
+            } else if index(&nest["limit"]).is_some_and(|n| n > count) {
+                nest["limit"] = json!(count);
+            }
+        }
         Kind::Portal => {
             let portals = Kind::Portal.items(src)?;
             for p in portals.iter_mut() {
@@ -77,6 +127,7 @@ pub(super) fn move_item(kind: Kind, item: &mut Value, delta: Vec3) -> Result<()>
                 move_point(p);
             }
         }
+        Kind::Vampire => move_point(item),
         Kind::Actor => move_point(&mut item["anchor"]),
         _ => {}
     }

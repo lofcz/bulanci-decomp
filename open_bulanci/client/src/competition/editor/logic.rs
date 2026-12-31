@@ -1,4 +1,5 @@
 use super::document::{insert, Id, Kind};
+use super::interactions::vampire_atlas;
 use super::navigation::at;
 use super::tools::Tool;
 use super::view::{Bounds, Vec3};
@@ -26,6 +27,7 @@ pub(super) fn hint(kind: Kind) -> &'static str {
         Kind::Pipe => "Drag between two pipe mouths to redirect shots",
         Kind::Flow => "Drag downstream to create a current",
         Kind::Actor => "Drag the actor's movement path   ·   Click to keep still",
+        Kind::Vampire => "Place a roaming vampire spawn on a free floor",
         Kind::Sentry => "Select a breakable body and drag along its firing lane",
         Kind::Drop | Kind::Flag | Kind::Site => "Move the selected marker to a free floor",
         _ => "Place a marker on the nearest free floor",
@@ -78,6 +80,23 @@ impl Editor {
         let (p, q) = (at(point), at(end));
         let source = &self.doc.source;
         let value = match kind {
+            Kind::Vampire => {
+                let atlas = self
+                    .images
+                    .iter()
+                    .copied()
+                    .find(|p| vampire_atlas(p))
+                    .context("Pack needs a compatible vampire sheet")?;
+                let landing = self.doc.landing(point, None, true)?;
+                return self.doc.edit("Vampire spawn", |src, sel| {
+                    let nest = &mut src["interactions"]["vampires"];
+                    if nest.is_null() {
+                        *nest = json!({"texture":atlas,"spawns":[],"speed":96,"limit":1});
+                    }
+                    *sel = vec![insert(src, kind, json!(pos(landing)))?];
+                    Ok(())
+                });
+            }
             Kind::Zone => {
                 let name = format!("Area {}", kind.list(source).len() + 1);
                 json!({"name":name,"min":pos(at(b.lo)),"max":pos(at(b.hi))})
@@ -181,10 +200,57 @@ impl Editor {
         if !self.logic.preview || self.doc.sliced {
             return world::Scene::preview_at(camera, map.clone(), revision, tick);
         }
+        let (state, damage) = self.preview_inputs(tick);
+        world::Scene::preview_state(camera, map.clone(), revision, tick, &state, &damage)
+    }
+
+    pub(super) fn sync_actor(&mut self) {
+        let Some(Id(Kind::Actor, index)) = self.doc.active() else {
+            return;
+        };
+        if !self.logic.preview || self.doc.sliced {
+            return;
+        }
+        let tick = self.timeline as u32;
+        let (state, damage) = self.preview_inputs(tick);
+        let clip = &self.doc.full.interactions.animations[index];
+        if let Some(frame) = clip.sample(tick, 0, &state, &damage) {
+            self.logic.key = clip.frames.partition_point(|f| f.end_ms < frame.end_ms);
+        }
+    }
+
+    pub(super) fn seek_actor(&mut self, index: usize) {
+        let clip = &self.doc.full.interactions.animations[index];
+        self.logic.key %= clip.frames.len();
+        let start = |i: usize| i.checked_sub(1).map_or(0, |p| clip.frames[p].end_ms);
+        let pause = clip.pauses_ms.first().copied().unwrap_or_default();
+        let ms = start(self.logic.key).saturating_sub(start(clip.stages.len())) + pause;
+        self.timeline = f64::from((ms * HZ).div_ceil(1000));
+        self.running = false;
+        self.logic.preview = true;
+        self.logic.damage = clip.stages.get(self.logic.key).copied().unwrap_or(u16::MAX);
+    }
+
+    fn preview_inputs(&self, tick: u32) -> (State, destruction::State) {
+        let map = &self.doc.map;
         let mut state = State::default();
         let mut impacts = Vec::new();
         let mut watch = None;
         match self.doc.active() {
+            Some(Id(Kind::Vampire, i)) => {
+                if let Some(&p) = map
+                    .interactions
+                    .vampires
+                    .as_ref()
+                    .and_then(|nest| nest.spawns.get(i))
+                {
+                    use bulanci_core::{
+                        arena::interactions::vampire::Vampire, DOWN, LEFT, RIGHT, UP,
+                    };
+                    let heading = [RIGHT, DOWN, LEFT, UP][self.logic.key % 4];
+                    state.vampires.push(Vampire::preview(p, heading));
+                }
+            }
             Some(Id(Kind::Sentry, i)) => {
                 if let Some(s) = map.interactions.sentries.get(i) {
                     watch = Some([i as u16, (self.logic.key % s.lanes.len()) as u16]);
@@ -195,7 +261,7 @@ impl Editor {
                     watch = a.trigger;
                     if let Some(part) = a.part {
                         if a.on_break {
-                            impacts.push((part, u16::MAX));
+                            impacts.push((part, self.logic.damage));
                             state.reactions.push(Reaction {
                                 part,
                                 trigger: a.trigger,
@@ -231,16 +297,16 @@ impl Editor {
                 if let Some(shield) = s.shield {
                     impacts.push((shield, u16::MAX));
                 }
-                if tick < s.duration {
+                let age = tick % s.interval;
+                if age < s.duration {
                     state.watches.push(Watch {
                         index,
                         lane,
-                        start: 0,
+                        start: tick - age,
                     });
                 }
             }
         }
-        let damage = destruction::State::preview(map, impacts);
-        world::Scene::preview_state(camera, map.clone(), revision, tick, &state, &damage)
+        (state, destruction::State::preview(map, impacts))
     }
 }

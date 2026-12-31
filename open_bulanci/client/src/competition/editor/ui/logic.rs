@@ -9,6 +9,7 @@ impl Editor {
             Kind::Flow,
             Kind::Sentry,
             Kind::Actor,
+            Kind::Vampire,
             Kind::Blue,
             Kind::Red,
             Kind::Flag,
@@ -20,7 +21,7 @@ impl Editor {
         .enumerate()
         {
             let count = kind.list(&self.doc.source).len();
-            let y = FIRST + i as i32 * 28 + if i >= 6 { 10 } else { 0 };
+            let y = FIRST + i as i32 * 26 + if i >= 7 { 9 } else { 0 };
             let label = format!("{}   {count}", kind.label());
             let tool = Tool::Logic(kind);
             b.push(

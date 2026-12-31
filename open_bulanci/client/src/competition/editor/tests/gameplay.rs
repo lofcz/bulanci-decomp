@@ -6,7 +6,7 @@ fn game(editor: &Editor) -> Result<bulanci_core::arena::Match> {
     bulanci_core::arena::Match::playtest(Settings::new(editor.mode), source)
 }
 
-fn template(dir: &Sandbox, slug: &str) -> Result<Editor> {
+pub(super) fn template(dir: &Sandbox, slug: &str) -> Result<Editor> {
     let id = (0..Map::count())
         .find(|&n| Map::get(n).slug == slug)
         .context("Missing template")?;
@@ -165,5 +165,75 @@ fn moving_actor_frame_edits_and_sentry_triggers_survive_save() -> Result<()> {
     e.project.save(&mut e.doc)?;
     let again = Editor::open(&e.project.path, 0)?;
     assert_eq!(again.doc.full.interactions, e.doc.full.interactions);
+    Ok(())
+}
+
+#[test]
+fn framing_and_editing_tracks_the_visible_actor_and_rejects_bad_atlas_offsets() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    let path = e
+        .images
+        .iter()
+        .copied()
+        .find(|p| p.ends_with("/bird.png"))
+        .unwrap();
+    let mut image = ui::images::Sheet::open(path)?;
+    image.select(Some([90., 260.]), [127., 284.], false);
+    e.stamp = Some(image.stamp());
+    paint(&mut e, Kind::Actor, [384., 640., 0.], [1312., 800., 0.])?;
+    for _ in 0..3 {
+        e.view.orbit(0.7, -0.13);
+        key(&mut e, KeyCode::KeyF)?;
+        let clip = &e.doc.full.interactions.animations[0];
+        for frame in &clip.frames {
+            let [x, y] = e.view.camera.project(clip.anchor + frame.offset);
+            assert!(
+                (73.0..560.0).contains(&x) && (84.0..498.0).contains(&y),
+                "point at {x},{y}"
+            );
+        }
+    }
+    let unchanged = e.doc.source.clone();
+    assert!(e.modify(field(&e, "Left"), 0, Some("4000")).is_err());
+    assert_eq!(e.doc.source, unchanged);
+    e.modify(field(&e, "Preview"), 0, None)?;
+    e.running = false;
+    e.timeline = 29.;
+    key(&mut e, KeyCode::BracketRight)?;
+    assert_eq!(e.logic.key, 30);
+    key(&mut e, KeyCode::KeyJ)?;
+    assert_eq!(e.logic.key, 0);
+    e.modify(field(&e, "Frame"), 1, None)?;
+    assert_eq!(e.logic.key, 1);
+    assert_eq!(e.timeline, 1.);
+    assert_eq!(e.doc.source, unchanged);
+    Ok(())
+}
+
+#[test]
+fn a_new_vampire_nest_uses_loaded_pack_art_and_survives_move_and_delete() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    for pos in [[384., 640., 0.], [1024., 864., 0.]] {
+        paint(&mut e, Kind::Vampire, pos, pos)?;
+    }
+    e.modify(field(&e, "Speed"), 0, Some("148"))?;
+    e.modify(field(&e, "Max alive"), 1, None)?;
+    e.doc.translate([32., 0., 0.])?;
+    let map = game(&e)?;
+    let nest = map.frame().map().interactions.vampires.as_ref().unwrap();
+    assert_eq!(nest.speed, 148);
+    assert_eq!(nest.limit, 2);
+    assert_eq!(nest.spawns.len(), 2);
+    assert_eq!(Some(nest), e.doc.full.interactions.vampires.as_ref());
+    e.doc.delete()?;
+    assert_eq!(e.doc.full.interactions.vampires.as_ref().unwrap().limit, 1);
+    e.doc.selected.push(Id(Kind::Vampire, 0));
+    e.doc.delete()?;
+    assert!(e.doc.full.interactions.vampires.is_none());
+    e.doc.undo(false)?;
+    e.doc.undo(false)?;
+    assert_eq!(Some(nest), e.doc.full.interactions.vampires.as_ref());
     Ok(())
 }

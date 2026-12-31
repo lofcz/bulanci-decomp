@@ -235,6 +235,7 @@ impl Editor {
         self.clock += dt;
         if self.running && input.focused() && self.modal.is_none() && self.job.is_none() {
             self.timeline += dt.as_secs_f64() * f64::from(bulanci_core::arena::HZ);
+            self.sync_actor();
         }
         if self
             .notice
