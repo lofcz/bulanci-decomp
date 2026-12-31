@@ -560,6 +560,102 @@ fn portal_prediction_waits_for_hidden_exits_and_reuses_confirmed_crossings() -> 
 }
 
 #[test]
+fn portal_prediction_accounts_for_visible_runners_approaching_either_end() -> Result<()> {
+    let mut scene = Frame {
+        tick: 99,
+        seed: 414,
+        phase: Phase::Live,
+        map: super::super::map_id("retail_eight_bit")?,
+        ..Frame::default()
+    };
+    let map = scene.level();
+    let portal = &map.interactions.portals[2];
+    let speed = combat::run_speed();
+    let stride = speed / combat::SUBPIXEL;
+    for id in 0..2 {
+        let mut runner = Actor {
+            connected: true,
+            id,
+            ..Actor::default()
+        };
+        let y = if id == 0 {
+            portal.landing.y
+        } else {
+            portal.max.y - combat::HEIGHT
+        };
+        let steps = SNAPSHOT_INTERVAL - u32::from(id);
+        runner.spawn(
+            Point::new(portal.min.x + 1 - steps as i32 * stride, y, 0),
+            0,
+        );
+        runner.velocity.x = speed;
+        assert!(scene.terrain().fits(runner.pos));
+        scene.players.push(runner);
+    }
+    let input = Command {
+        mx: 1,
+        ..Command::default()
+    };
+    let race = scene.players.pop().unwrap();
+    let mut block = race.clone();
+    block.spawn(
+        Point::new(
+            portal.min.x + 1 + 2 * combat::RADIUS - stride,
+            portal.landing.y + combat::HEIGHT / 2,
+            0,
+        ),
+        0,
+    );
+    block.velocity.y = -speed;
+    let across = Command {
+        my: -1,
+        ..Command::default()
+    };
+    for (rival, command) in [(None, input), (Some(race), input), (Some(block), across)] {
+        let mut frame = scene.clone();
+        frame.players.extend(rival);
+        let mut peer = Peer::new(Some(0));
+        let mut host = Replicator::default();
+        let mut client = Client::new(Some(0));
+        let mut combat = Combat::default();
+        host.begin_tick(&frame);
+        for packet in host.try_packets(&mut peer)? {
+            client.receive(&packet)?;
+        }
+        for _ in 0..SNAPSHOT_INTERVAL {
+            let tick = frame.tick + 1;
+            let packet = client.command(tick, input);
+            peer.accept(&packet, frame.tick)?;
+            peer.accept(&packet, frame.tick)?;
+            frame.tick = tick;
+            combat.step(&mut frame, &[peer.command(tick), command]);
+            host.begin_tick(&frame);
+        }
+        let shown = client.view(f64::from(frame.tick)).unwrap().players[0].pos;
+        let actual = frame.players[0].pos;
+        let crossed = portal
+            .exits
+            .iter()
+            .any(|&i| map.interactions.portals[usize::from(i)].landing == actual);
+        assert_eq!(crossed, command.my == 0);
+        if frame.players.len() > 1 {
+            assert_ne!(frame.players[1].pos, actual);
+            assert!((portal.min.x..=portal.max.x).contains(&shown.x));
+        } else {
+            assert_eq!(shown, actual);
+        }
+        for packet in host.try_packets(&mut peer)? {
+            client.receive(&packet)?;
+        }
+        assert_eq!(
+            client.view(f64::from(frame.tick)).unwrap().players[0].pos,
+            actual
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn prediction_rewinds_outstanding_commands_and_only_smooths_the_display() -> Result<()> {
     let mut frame = mill();
     let mut host = Replicator::default();

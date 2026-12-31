@@ -551,8 +551,65 @@ struct Prediction {
     grenades: Vec<(usize, Projectile)>,
 }
 
-fn known_exit(frame: &Frame, actor: &Actor, baseline: u32, landing: Point) -> bool {
-    if !frame.players.iter().any(|p| !p.visible && p.alive()) {
+fn can_block_warp(frame: &Frame, player: &Actor, ticks: u32, entry: Point, landing: Point) -> bool {
+    let pos = player.pos;
+    let speed = player
+        .velocity
+        .x
+        .unsigned_abs()
+        .max(player.velocity.y.unsigned_abs())
+        .max(combat::run_speed() as u32);
+    let travel = speed
+        .saturating_mul(ticks)
+        .div_ceil(combat::SUBPIXEL as u32);
+    let vertical = player
+        .velocity
+        .z
+        .unsigned_abs()
+        .saturating_mul(ticks)
+        .saturating_add(combat::gravity() as u32 * ticks * ticks / 2)
+        .div_ceil(combat::SUBPIXEL as u32);
+    let span = travel + (2 * RADIUS) as u32;
+    let reaches = |point: Point| {
+        pos.x.abs_diff(point.x) < span
+            && pos.y.abs_diff(point.y) < span
+            && pos.z.abs_diff(point.z) < vertical + HEIGHT as u32
+    };
+    if reaches(entry) || reaches(landing) {
+        return true;
+    }
+    let portals = &frame.map().interactions.portals;
+    portals.iter().any(|portal| {
+        let edge = Point::new(
+            pos.x.clamp(portal.min.x, portal.max.x),
+            pos.y.clamp(portal.min.y, portal.max.y),
+            pos.z.clamp(portal.min.z, portal.max.z),
+        );
+        edge != pos
+            && pos.x.abs_diff(edge.x) <= travel
+            && pos.y.abs_diff(edge.y) <= travel
+            && pos.z.abs_diff(edge.z) <= vertical
+            && portal
+                .exits
+                .iter()
+                .any(|&i| portals[usize::from(i)].landing == landing)
+    })
+}
+
+fn known_exit(frame: &Frame, actor: &Actor, baseline: u32, entry: Point, landing: Point) -> bool {
+    let mut hidden = false;
+    for other in frame
+        .players
+        .iter()
+        .filter(|p| p.id != actor.id && p.alive())
+    {
+        if !other.visible {
+            hidden = true;
+        } else if can_block_warp(frame, other, frame.tick - baseline, entry, landing) {
+            return false;
+        }
+    }
+    if !hidden {
         return true;
     }
     let eye = combat::aim_at(actor);
@@ -635,7 +692,13 @@ fn predict(
             std::mem::swap(&mut actor, &mut frame.players[usize::from(id)]);
         }
         if let Some(entry) = movement.portal_entry {
-            if !known_exit(frame, &frame.players[usize::from(id)], start, actor.pos) {
+            if !known_exit(
+                frame,
+                &frame.players[usize::from(id)],
+                start,
+                entry,
+                actor.pos,
+            ) {
                 actor.aim = actor.aim + (entry - actor.pos);
                 actor.pos = entry;
                 break;
