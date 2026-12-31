@@ -1,0 +1,374 @@
+use super::{
+    aim_at, break_light, damage, destruction, dot, indices, integrate, limit_speed, scale, tuning,
+    Combat, Frame, Hit, Point, Projectile, Target, Terrain, Weapon, GRENADE_RADIUS, SUBPIXEL,
+};
+use crate::arena::{
+    combat::{
+        trace::{Segment, SCALE},
+        visible, HEIGHT, LIGHT_RADIUS, RADIUS,
+    },
+    Actor,
+};
+
+const MAX_BOUNCES_PER_TICK: usize = 4;
+const MAX_ELASTICITY: i64 = 90;
+
+pub(super) fn throw_velocity(mut target: Point, momentum: Point) -> Point {
+    let physics = &tuning().grenade;
+    if target == Point::default() {
+        target.x = 1;
+    }
+    let horizontal = Point::new(target.x, target.y, 0);
+    let unit = i64::from(SUBPIXEL);
+    let speed = i64::from(physics.speed);
+    let distance = (dot(horizontal, horizontal) * unit.pow(2)).isqrt();
+    let time = (distance * unit / speed).clamp(
+        i64::from(physics.min_flight_ticks) * unit,
+        i64::from(physics.max_flight_ticks) * unit,
+    );
+    let mut velocity = limit_speed(scale(horizontal, unit.pow(2), time), physics.speed);
+    let lift = i64::from(physics.gravity) * time / (2 * unit);
+    velocity.z = (i64::from(target.z) * unit.pow(2) / time + lift).clamp(-speed, speed) as i32;
+    let carry = limit_speed(momentum, tuning().movement.run_speed);
+    velocity + scale(carry, physics.carry_percent, 100)
+}
+
+#[derive(Clone, Debug)]
+pub struct ThrowPreview {
+    pub path: Vec<Point>,
+    pub contacts: Vec<Point>,
+    pub landing: Point,
+    pub normal: Point,
+    pub ticks: u32,
+}
+
+#[derive(Copy, Clone)]
+struct Bounce {
+    hit: Hit,
+    elapsed: i64,
+    after: Point,
+    impact: Option<destruction::Impact>,
+}
+
+struct Targets<'a> {
+    actors: &'a [Actor],
+    players: u128,
+    lamps: u64,
+}
+
+fn collide(
+    terrain: Terrain<'_>,
+    targets: &Targets<'_>,
+    from: Point,
+    to: Point,
+    velocity: Point,
+) -> Option<Bounce> {
+    let wall = terrain.contact_box::<GRENADE_RADIUS>(from, to);
+    let elapsed = wall.as_ref().map(|contact| contact.elapsed(SCALE));
+    let mut segment = Segment::sweep(from, to, elapsed);
+    for player in indices(targets.players) {
+        segment.intersect::<GRENADE_RADIUS>(
+            aim_at(&targets.actors[player]),
+            RADIUS,
+            HEIGHT / 2,
+            Target::Player(player),
+        );
+    }
+    for lamp in indices(targets.lamps.into()) {
+        segment.intersect::<GRENADE_RADIUS>(
+            terrain.lights[lamp].pos,
+            LIGHT_RADIUS,
+            LIGHT_RADIUS,
+            Target::Light(lamp),
+        );
+    }
+    let physics = &tuning().grenade;
+    if let Some((hit, elapsed)) = segment.first() {
+        let factor = match hit.target {
+            Target::Player(_) => physics.body_elasticity,
+            Target::Light(_) => 100,
+            Target::Wall => unreachable!(),
+        };
+        return Some(Bounce {
+            hit,
+            elapsed,
+            after: rebound(velocity, hit.normal, factor, factor, 0),
+            impact: None,
+        });
+    }
+    let collision = wall?;
+    let surface = terrain.surface(collision.solid.map_or(terrain.ground, |s| s.material));
+    let hit = Hit {
+        pos: collision.hit.pos,
+        normal: collision.hit.normal,
+        target: Target::Wall,
+    };
+    let friction = i64::from(surface.friction);
+    let mut bounce = Bounce {
+        hit,
+        elapsed: collision.elapsed(SCALE),
+        after: rebound(
+            velocity,
+            hit.normal,
+            90 + i64::from(surface.restitution),
+            125 - friction / 2,
+            friction,
+        ),
+        impact: None,
+    };
+
+    let Some(id) = collision.part.filter(|id| terrain.damageable(*id)) else {
+        return Some(bounce);
+    };
+    let incoming = -dot(velocity, hit.normal).min(0);
+    let speed2 = incoming.pow(2) / dot(hit.normal, hit.normal);
+    let energy = (physics.impact_damage * speed2 / i64::from(physics.speed).pow(2))
+        .min(i64::from(u16::MAX)) as u16;
+    if energy > 0 {
+        let index = usize::from(id);
+        let needed = terrain.damage_state()?.remaining(&terrain, index);
+        bounce.impact = Some(destruction::Impact {
+            pos: terrain.parts[index].closest(hit.pos),
+            normal: hit.normal,
+            energy,
+            material: surface.material,
+            part: Some(id),
+            broken: energy >= needed,
+        });
+        if energy >= needed {
+            let residual = i64::from(energy - needed) * 10000 / i64::from(energy);
+            bounce.after = scale(
+                velocity,
+                residual.isqrt().min(physics.breakthrough_percent),
+                100,
+            );
+        }
+    }
+    Some(bounce)
+}
+
+fn stable(normal: Point, friction: i64) -> bool {
+    let run = i64::from(normal.x).pow(2) + i64::from(normal.y).pow(2);
+    normal.z > 0 && run * 10000 <= (friction * i64::from(normal.z)).pow(2)
+}
+
+fn rebound(velocity: Point, normal: Point, bounce: i64, slide: i64, friction: i64) -> Point {
+    let physics = &tuning().grenade;
+    let incident = scale(normal, dot(velocity, normal), dot(normal, normal));
+    let tangent = velocity - incident;
+    let damp = |v, factor: i64| {
+        scale(
+            v,
+            (factor * physics.elasticity).min(MAX_ELASTICITY * 100),
+            10000,
+        )
+    };
+    let after = damp(tangent, slide) - damp(incident, bounce);
+
+    if normal.z > 0 && dot(after, after) < i64::from(physics.sleep_speed).pow(2) {
+        if stable(normal, friction) {
+            return Point::default();
+        }
+        return tangent;
+    }
+    after
+}
+
+fn resting(map: Terrain<'_>, p: &Projectile) -> Option<Point> {
+    if p.velocity != Point::default() {
+        return None;
+    }
+    let collision = map.contact_box::<GRENADE_RADIUS>(p.pos, p.pos - Point::new(0, 0, 1))?;
+    let surface = map.surface(collision.solid.map_or(map.ground, |s| s.material));
+    let normal = collision.hit.normal;
+    stable(normal, surface.friction.into()).then_some(normal)
+}
+
+fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point, Point) -> Option<Bounce>) {
+    p.velocity.z -= tuning().grenade.gravity / 2;
+    let mut delta = integrate(p.velocity, &mut p.remainder);
+    p.velocity.z -= tuning().grenade.gravity / 2;
+    let mut time = SCALE;
+    for _ in 0..MAX_BOUNCES_PER_TICK {
+        if delta == Point::default() {
+            break;
+        }
+        let to = p.pos + delta;
+        let Some(bounce) = trace(p.pos, to, p.velocity) else {
+            p.pos = to;
+            break;
+        };
+        p.pos = bounce.hit.pos;
+        p.velocity = bounce.after;
+        p.remainder = Point::default();
+        time = time * (SCALE - bounce.elapsed) / SCALE;
+        delta = integrate(scale(p.velocity, time, SCALE), &mut p.remainder);
+    }
+}
+
+fn forecast(
+    map: Terrain<'_>,
+    mut p: Projectile,
+    mut targets: Targets<'_>,
+    mut record: impl FnMut(Point, bool),
+) -> (Point, Point, u32) {
+    let mut forecast = None;
+    let physics = &tuning().grenade;
+    let ticks = physics.lifetime(p.weapon);
+    for ahead in 0..ticks {
+        let current = map.projected(forecast.as_ref(), ahead);
+        if let Some(normal) = resting(current, &p) {
+            return (p.pos, normal, physics.fuse_ticks.max(ahead));
+        }
+        toss_step(&mut p, |a, b, velocity| {
+            let current = map.projected(forecast.as_ref(), ahead);
+            let bounce = collide(current, &targets, a, b, velocity)?;
+            if let Target::Light(index) = bounce.hit.target {
+                targets.lamps &= !(1 << index);
+            }
+            if let Some(impact) = bounce.impact {
+                if let Some(id) = impact.part {
+                    let state = forecast
+                        .get_or_insert_with(|| map.damage_state().cloned().unwrap_or_default());
+                    state.harm(&map, id, impact.energy);
+                }
+            }
+            record(bounce.hit.pos, true);
+            Some(bounce)
+        });
+        record(p.pos, false);
+    }
+    let final_map = map.projected(forecast.as_ref(), ticks);
+    (p.pos, resting(final_map, &p).unwrap_or_default(), ticks)
+}
+
+fn thrown(weapon: Weapon, from: Point, aim: Point, momentum: Point) -> Projectile {
+    Projectile {
+        pos: from,
+        weapon,
+        velocity: throw_velocity(aim - from, momentum),
+        ..Projectile::default()
+    }
+}
+
+fn lamps(map: Terrain<'_>) -> u64 {
+    ((1u128 << map.lights.len()) - 1) as u64 & !map.broken_lights
+}
+
+pub(crate) fn predict_throw<'a>(
+    map: impl Into<Terrain<'a>>,
+    weapon: Weapon,
+    from: Point,
+    aim: Point,
+) -> Point {
+    predict_throw_moving(map, weapon, from, aim, Point::default())
+}
+
+pub(crate) fn predict_throw_moving<'a>(
+    map: impl Into<Terrain<'a>>,
+    weapon: Weapon,
+    from: Point,
+    aim: Point,
+    momentum: Point,
+) -> Point {
+    let map = map.into();
+    let targets = Targets {
+        actors: &[],
+        players: 0,
+        lamps: lamps(map),
+    };
+    forecast(map, thrown(weapon, from, aim, momentum), targets, |_, _| {}).0
+}
+
+pub fn throw_preview(frame: &Frame, actor: &Actor, aim: Point) -> Option<ThrowPreview> {
+    if !matches!(
+        actor.weapon,
+        Weapon::Flash | Weapon::Smoke | Weapon::Explosive
+    ) || !actor.alive()
+        || actor.ammo[actor.weapon as usize] == 0
+    {
+        return None;
+    }
+    let from = aim_at(actor);
+    let mut players = 0;
+    for (i, player) in frame.players.iter().enumerate() {
+        if actor.id != player.id
+            && player.alive()
+            && player.visible
+            && visible(frame, from, aim_at(player))
+        {
+            players |= 1 << i;
+        }
+    }
+    let map = frame.terrain();
+    let targets = Targets {
+        actors: &frame.players,
+        players,
+        lamps: lamps(map),
+    };
+    let p = thrown(actor.weapon, from, aim, actor.velocity);
+    let mut path = vec![from];
+    let mut contacts = Vec::new();
+    let (landing, normal, ticks) = forecast(map, p, targets, |pos, contact| {
+        if path.last() != Some(&pos) {
+            path.push(pos);
+        }
+        if contact && contacts.last() != Some(&pos) {
+            contacts.push(pos);
+        }
+    });
+    Some(ThrowPreview {
+        path,
+        contacts,
+        landing,
+        normal,
+        ticks,
+    })
+}
+
+impl Combat {
+    pub(super) fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
+        let physics = &tuning().grenade;
+        let stopped = resting(frame.terrain(), p).is_some();
+        if p.expires <= frame.tick
+            || (p.weapon == Weapon::Smoke
+                && stopped
+                && frame.tick
+                    >= p.expires
+                        .saturating_sub(physics.smoke_fuse_ticks - physics.fuse_ticks))
+        {
+            self.explode(frame, p);
+            return false;
+        }
+        if stopped {
+            return true;
+        }
+
+        let owner = p.owner;
+        let weapon = p.weapon;
+        let players = &self.history.back().unwrap().actors;
+        toss_step(p, |from, to, velocity| {
+            let targets = Targets {
+                actors: &frame.players,
+                players: players.along(from, to) & !(1 << owner),
+                lamps: self.lamps.along(from, to) & !frame.broken_lights,
+            };
+            let bounce = collide(frame.terrain(), &targets, from, to, velocity)?;
+            match bounce.hit.target {
+                Target::Wall => {
+                    if let Some(impact) = bounce.impact {
+                        destruction::record_impact(frame, impact);
+                    }
+                }
+                Target::Light(i) => break_light(frame, i),
+                Target::Player(i) => {
+                    if -dot(velocity, bounce.hit.normal) > i64::from(physics.sleep_speed) {
+                        damage(frame, owner, i, weapon, physics.body_damage);
+                    }
+                }
+            }
+            Some(bounce)
+        });
+        true
+    }
+}

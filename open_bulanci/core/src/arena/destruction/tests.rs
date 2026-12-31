@@ -4,6 +4,8 @@ use super::*;
 mod collapse;
 #[path = "multiplayer.rs"]
 mod multiplayer;
+#[path = "throws.rs"]
+mod throws;
 use crate::arena::{
     combat::{aim_at, dash_ticks, Combat, RADIUS},
     Actor, Command, Event, Mode, Phase, Weapon, HZ, MAX_HEALTH, SOLO,

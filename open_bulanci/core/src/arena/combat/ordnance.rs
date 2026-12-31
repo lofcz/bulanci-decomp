@@ -16,36 +16,15 @@ const ROCKET_SPEED: i32 = 10 * SUBPIXEL;
 pub(in crate::arena) const BULLET_LIFETIME: u32 = HZ * 2;
 const MINE_LIFETIME: u32 = HZ * 90;
 const MINE_PROXIMITY: i32 = 30;
-const GRENADE_FUSE: u32 = HZ * 3 / 2;
-const SMOKE_FUSE: u32 = HZ * 3;
 pub(super) const GRENADE_RADIUS: i32 = 2;
-const GRENADE_IMPACT: i64 = 32;
-const GRENADE_GRAVITY: i32 = SUBPIXEL / 4;
-const THROW_SPEED: i32 = 10;
-const MAX_FLIGHT: i32 = 52;
-const MIN_FLIGHT: i32 = 14;
-const ELASTICITY: i64 = 45;
-const BODY_ELASTICITY: i64 = 30;
-const SLEEP_SPEED: i32 = SUBPIXEL;
-const MAX_BOUNCES_PER_TICK: usize = 3;
+
+mod throws;
+use throws::throw_velocity;
+pub(crate) use throws::{predict_throw, predict_throw_moving};
+pub use throws::{throw_preview, ThrowPreview};
 
 pub fn armed(mine: &Projectile, tick: u32) -> bool {
     tick >= mine.expires.saturating_sub(MINE_LIFETIME) + MINE_ARM_TICKS
-}
-
-fn throw_velocity(target: Point, momentum: Point) -> Point {
-    let horizontal = Point::new(target.x, target.y, 0);
-    let distance = dot(horizontal, horizontal).isqrt() as i32;
-    let ticks = (distance / THROW_SPEED).clamp(MIN_FLIGHT, MAX_FLIGHT);
-    let mut velocity = if distance > ticks * THROW_SPEED {
-        normalized(horizontal, THROW_SPEED * SUBPIXEL)
-    } else {
-        scale(horizontal, SUBPIXEL.into(), ticks.into())
-    };
-    velocity.z = (target.z * SUBPIXEL / ticks + GRENADE_GRAVITY * ticks / 2)
-        .clamp(-THROW_SPEED * SUBPIXEL, THROW_SPEED * SUBPIXEL);
-    let carry = limit_speed(momentum, tuning().movement.run_speed);
-    velocity + scale(carry, 5, 4)
 }
 
 pub(in crate::arena) fn launch_velocity(
@@ -140,8 +119,7 @@ impl Combat {
         }
         let lifetime = match weapon {
             Weapon::Mine => MINE_LIFETIME,
-            Weapon::Flash | Weapon::Explosive => GRENADE_FUSE,
-            Weapon::Smoke => SMOKE_FUSE,
+            Weapon::Flash | Weapon::Explosive | Weapon::Smoke => tuning().grenade.lifetime(weapon),
             _ => BULLET_LIFETIME,
         };
         let pos = if weapon == Weapon::Mine {
@@ -270,209 +248,11 @@ fn separate(hit: Hit) -> Point {
     hit.pos + Point::new(n.x.signum(), n.y.signum(), n.z.signum())
 }
 
-#[derive(Copy, Clone)]
-struct Response {
-    bounce: i64,
-    slide: i64,
-}
-
-fn surface_hit(
-    terrain: Terrain<'_>,
-    from: Point,
-    to: Point,
-    velocity: Point,
-) -> Option<(Hit, Point, Option<destruction::Impact>)> {
-    let collision = terrain.contact_box::<GRENADE_RADIUS>(from, to)?;
-    let surface = terrain.surface(collision.solid.map_or(terrain.ground, |s| s.material));
-    let hit = Hit {
-        pos: collision.hit.pos,
-        normal: collision.hit.normal,
-        target: Target::Wall,
-    };
-    let response = Response {
-        bounce: 90 + i64::from(surface.restitution),
-        slide: 125 - i64::from(surface.friction) / 2,
-    };
-    let bounce = rebound(velocity, hit, response);
-    let Some(id) = collision.part.filter(|id| terrain.damageable(*id)) else {
-        return Some((hit, bounce, None));
-    };
-    let incoming = -dot(velocity, hit.normal).min(0);
-    let scale2 = i64::from(THROW_SPEED * SUBPIXEL).pow(2);
-    let energy = GRENADE_IMPACT * incoming.pow(2) / (dot(hit.normal, hit.normal) * scale2);
-    if energy == 0 {
-        return Some((hit, bounce, None));
-    }
-    let index = usize::from(id);
-    let needed = i64::from(terrain.damage_state()?.remaining(&terrain, index));
-    let impact = destruction::Impact {
-        pos: terrain.parts[index].closest(hit.pos),
-        normal: hit.normal,
-        energy: energy as u16,
-        material: surface.material,
-        part: Some(id),
-        broken: energy >= needed,
-    };
-    let after = if impact.broken {
-        let residual = (energy - needed) * i64::from(SUBPIXEL).pow(2) / energy;
-        scale(velocity, residual.isqrt(), SUBPIXEL.into())
-    } else {
-        bounce
-    };
-    Some((hit, after, Some(impact)))
-}
-
-fn rebound(velocity: Point, hit: Hit, surface: Response) -> Point {
-    let normal = hit.normal;
-    let length2 = dot(normal, normal);
-    if length2 == 0 {
-        return Point::default();
-    }
-    let incident = scale(normal, dot(velocity, normal), length2);
-    let tangent = velocity - incident;
-    let after = scale(tangent, surface.slide * ELASTICITY, 100 * 100)
-        - scale(incident, surface.bounce * ELASTICITY, 100 * 100);
-    if normal.z > 0 && dot(after, after) < i64::from(SLEEP_SPEED).pow(2) {
-        return Point::default();
-    }
-    after
-}
-
-fn resting(map: Terrain<'_>, p: &Projectile) -> bool {
-    p.velocity == Point::default()
-        && map
-            .trace_box::<GRENADE_RADIUS>(p.pos, p.pos - Point::new(0, 0, 2))
-            .is_some_and(|hit| hit.normal.z > 0)
-}
-
-fn toss_step(
-    p: &mut Projectile,
-    mut trace: impl FnMut(Point, Point, Point) -> Option<(Hit, Point)>,
-) {
-    p.velocity.z -= GRENADE_GRAVITY / 2;
-    let mut delta = integrate(p.velocity, &mut p.remainder);
-    p.velocity.z -= GRENADE_GRAVITY / 2;
-    let mut time = i64::from(SUBPIXEL);
-    for _ in 0..MAX_BOUNCES_PER_TICK {
-        if delta == Point::default() {
-            break;
-        }
-        let to = p.pos + delta;
-        let Some((hit, after)) = trace(p.pos, to, p.velocity) else {
-            p.pos = to;
-            break;
-        };
-        p.pos = hit.pos;
-        if hit.normal.z > 1 {
-            p.pos.z += 1;
-        }
-        p.velocity = after;
-        p.remainder = Point::default();
-        let approach = -dot(delta, hit.normal);
-        if approach <= 0 {
-            break;
-        }
-        let unused = dot(hit.pos - to, hit.normal).clamp(0, approach);
-        time = time * unused / approach;
-        delta = integrate(scale(p.velocity, time, SUBPIXEL.into()), &mut p.remainder);
-    }
-}
-
-pub(crate) fn predict_throw<'a>(
-    map: impl Into<Terrain<'a>>,
-    weapon: Weapon,
-    from: Point,
-    aim: Point,
-) -> Point {
-    predict_throw_moving(map, weapon, from, aim, Point::default())
-}
-
-pub(crate) fn predict_throw_moving<'a>(
-    map: impl Into<Terrain<'a>>,
-    weapon: Weapon,
-    from: Point,
-    aim: Point,
-    momentum: Point,
-) -> Point {
-    let map = map.into();
-    let ticks = if weapon == Weapon::Smoke {
-        SMOKE_FUSE
-    } else {
-        GRENADE_FUSE
-    };
-    let mut p = Projectile {
-        pos: from,
-        weapon,
-        velocity: throw_velocity(aim - from, momentum),
-        ..Projectile::default()
-    };
-    let mut forecast = None;
-    for ahead in 0..ticks {
-        let current = map.projected(forecast.as_ref(), ahead);
-        if resting(current, &p) {
-            break;
-        }
-        toss_step(&mut p, |a, b, velocity| {
-            let current = map.projected(forecast.as_ref(), ahead);
-            let (hit, after, impact) = surface_hit(current, a, b, velocity)?;
-            if let Some(impact) = impact {
-                if let Some(id) = impact.part {
-                    let state = forecast
-                        .get_or_insert_with(|| map.damage_state().cloned().unwrap_or_default());
-                    state.harm(&map, id, impact.energy);
-                }
-            }
-            Some((hit, after))
-        });
-    }
-    p.pos
-}
-
 impl Combat {
-    fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
-        let resting = resting(frame.terrain(), p);
-        if p.expires <= frame.tick
-            || (p.weapon == Weapon::Smoke
-                && resting
-                && frame.tick >= p.expires.saturating_sub(SMOKE_FUSE - GRENADE_FUSE))
-        {
-            self.explode(frame, p);
-            return false;
-        }
-        if resting {
-            return true;
-        }
-
-        let owner = p.owner;
-        toss_step(p, |from, to, velocity| {
-            let hit = self.trace::<GRENADE_RADIUS>(frame, owner, from, to, 0)?;
-            let response = match hit.target {
-                Target::Wall => {
-                    let (hit, after, impact) = surface_hit(frame.terrain(), from, to, velocity)?;
-                    if let Some(impact) = impact {
-                        destruction::record_impact(frame, impact);
-                    }
-                    return Some((hit, after));
-                }
-                Target::Light(i) => {
-                    break_light(frame, i);
-                    100
-                }
-                Target::Player(_) => BODY_ELASTICITY,
-            };
-            let surface = Response {
-                bounce: response,
-                slide: response,
-            };
-            Some((hit, rebound(velocity, hit, surface)))
-        });
-        true
-    }
-
     fn mine(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
         let support = frame.terrain().floor(p.pos) + 1;
         if p.pos.z > support {
-            p.velocity.z -= GRENADE_GRAVITY;
+            p.velocity.z -= tuning().grenade.gravity;
             p.pos.z = (p.pos.z + integrate(p.velocity, &mut p.remainder).z).max(support);
             if p.pos.z == support {
                 p.velocity.z = 0;
@@ -583,6 +363,26 @@ impl Combat {
     }
 }
 
+fn blast_exposure(terrain: Terrain<'_>, source: Point, center: Point, aim: Point) -> i64 {
+    let up = Point::new(0, 0, super::HEIGHT / 2 - 1);
+    let facing = aim - center;
+    let side = if facing.x == 0 && facing.y == 0 {
+        Point::new(0, super::RADIUS - 1, 0)
+    } else {
+        normalized(Point::new(-facing.y, facing.x, 0), super::RADIUS - 1)
+    };
+    [
+        (center, 4),
+        (center + up, 2),
+        (center - up, 2),
+        (center + side, 1),
+        (center - side, 1),
+    ]
+    .into_iter()
+    .map(|(point, weight)| i64::from(terrain.transmission(source, point, None)) * weight)
+    .sum()
+}
+
 fn explode(
     frame: &mut Frame,
     pos: Point,
@@ -615,13 +415,8 @@ fn explode(
         if d2 >= radius2 {
             continue;
         }
-        let samples = [-10, 0, 10];
-        let terrain = frame.terrain();
-        let exposed: i64 = samples
-            .into_iter()
-            .map(|z| i64::from(terrain.transmission(pos, center + Point::new(0, 0, z), None)))
-            .sum();
-        let amount = peak * (radius2 - d2) * exposed / (radius2 * samples.len() as i64 * 100);
+        let exposed = blast_exposure(frame.terrain(), pos, center, actor.aim);
+        let amount = peak * (radius2 - d2) * exposed / (radius2 * 10 * 100);
         if amount > 0 && (owner == actor.id || frame.player(owner).is_none_or(|a| !a.allied(actor)))
         {
             let force = amount * 8 * i64::from(SUBPIXEL) / i64::from(crate::arena::MAX_HEALTH);

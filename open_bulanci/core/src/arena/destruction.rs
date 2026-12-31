@@ -159,7 +159,11 @@ impl State {
 
 impl Frame {
     pub fn terrain(&self) -> Terrain<'_> {
-        Terrain::new(self.map(), &self.destruction).timed(&self.interactions, self.tick)
+        Terrain::new(self.map(), &self.destruction).timed(
+            &self.interactions,
+            self.tick,
+            self.broken_lights,
+        )
     }
 }
 

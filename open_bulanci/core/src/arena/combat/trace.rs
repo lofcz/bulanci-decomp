@@ -1,6 +1,6 @@
 use super::{indices, scale, Combat, Frame, Point, HEIGHT, LIGHT_RADIUS, MAX_REWIND, RADIUS};
 
-const SCALE: i64 = 1 << 20;
+pub(super) const SCALE: i64 = 1 << 20;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Target {
@@ -16,7 +16,7 @@ pub(super) struct Hit {
     pub target: Target,
 }
 
-struct Segment {
+pub(super) struct Segment {
     from: Point,
     change: Point,
     fraction: i64,
@@ -24,6 +24,19 @@ struct Segment {
 }
 
 impl Segment {
+    pub(super) fn sweep(from: Point, to: Point, stop: Option<i64>) -> Self {
+        Self {
+            from,
+            change: to - from,
+            fraction: stop.unwrap_or(SCALE + 1),
+            hit: None,
+        }
+    }
+
+    pub(super) fn first(self) -> Option<(Hit, i64)> {
+        self.hit.map(|hit| (hit, self.fraction))
+    }
+
     fn new<const HULL: i32>(frame: &Frame, from: Point, to: Point) -> Self {
         let hit = frame
             .terrain()
@@ -41,7 +54,7 @@ impl Segment {
         }
     }
 
-    fn intersect<const HULL: i32>(
+    pub(super) fn intersect<const HULL: i32>(
         &mut self,
         center: Point,
         radius: i32,

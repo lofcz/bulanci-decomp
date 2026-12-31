@@ -18,7 +18,9 @@ mod tuning;
 pub(super) use tuning::Tuning;
 
 pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
-pub use ordnance::{armed, blast_radius, detonate_charge, CHARGE_RADIUS};
+pub use ordnance::{
+    armed, blast_radius, detonate_charge, throw_preview, ThrowPreview, CHARGE_RADIUS,
+};
 pub(super) use ordnance::{
     launch_velocity, predict_throw, predict_throw_moving, BULLET_LIFETIME, BULLET_SPEED, PELLETS,
 };

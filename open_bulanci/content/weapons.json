@@ -1,4 +1,19 @@
 {
+  "grenade": {
+    "speed": 2560,
+    "gravity": 64,
+    "carry_percent": 125,
+    "min_flight_ticks": 14,
+    "max_flight_ticks": 52,
+    "fuse_ticks": 90,
+    "smoke_fuse_ticks": 180,
+    "elasticity": 45,
+    "body_elasticity": 30,
+    "breakthrough_percent": 40,
+    "sleep_speed": 256,
+    "impact_damage": 32,
+    "body_damage": 2
+  },
   "aim": {
     "movement_start_percent": 34,
     "movement_full_percent": 95,

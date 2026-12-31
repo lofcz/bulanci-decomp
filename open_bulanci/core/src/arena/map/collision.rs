@@ -1,7 +1,7 @@
 use super::terrain::Terrain;
 use super::{Hit, Map, Point, Ramp, Solid, HEIGHT, NAV_INSET, RADIUS, SECTOR, STEP};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Fraction {
     numerator: i64,
     denominator: i64,
@@ -164,9 +164,14 @@ pub(in crate::arena) struct Contact {
     pub hit: Hit,
     pub solid: Option<Solid>,
     pub part: Option<u16>,
+    at: Fraction,
 }
 
 impl Contact {
+    pub fn elapsed(&self, duration: i64) -> i64 {
+        duration * self.at.numerator / self.at.denominator
+    }
+
     pub fn exit(&self, from: Point, to: Point) -> Option<Point> {
         let ray = Ray { from, to };
         let clip = self.solid?.intersect::<0>(ray, Fraction::END)?;
@@ -296,6 +301,7 @@ impl Terrain<'_> {
                     },
                     solid: None,
                     part: None,
+                    at: Fraction::ZERO,
                 });
             }
             if end <= 0 && end < start {
@@ -334,6 +340,7 @@ impl Terrain<'_> {
                             hit: Hit { pos: a, normal },
                             solid: surface,
                             part: object,
+                            at: nearest,
                         });
                     }
                 }
@@ -348,13 +355,23 @@ impl Terrain<'_> {
             }
             crossing.advance();
         }
-        (nearest.denominator != 0).then(|| Contact {
-            hit: Hit {
-                pos: nearest.along(ray),
-                normal,
-            },
+        if nearest.denominator == 0 {
+            return None;
+        }
+        let mut pos = nearest.along(ray);
+        if HULL > 0 && normal.z > 0 && (normal.x != 0 || normal.y != 0) {
+            let solid = surface.unwrap();
+            let (origin, _) = solid.top_plane();
+            let offset = HULL * (normal.x.abs() + normal.y.abs() + normal.z)
+                - (pos.x - origin.x) * normal.x
+                - (pos.y - origin.y) * normal.y;
+            pos.z = (origin.z - (-offset).div_euclid(normal.z)).min(solid.max.z + HULL);
+        }
+        Some(Contact {
+            hit: Hit { pos, normal },
             solid: surface,
             part: object,
+            at: nearest,
         })
     }
 }

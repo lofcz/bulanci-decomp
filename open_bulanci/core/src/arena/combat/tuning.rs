@@ -8,12 +8,14 @@ pub(in crate::arena) struct Tuning {
     pub(super) weapons: [Settings; 10],
     pub(super) aim: Aim,
     pub(super) movement: Movement,
+    pub(super) grenade: Grenade,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Weapons {
     aim: Aim,
+    grenade: Grenade,
     pistol: Settings,
     shotgun: Settings,
     machine_gun: Settings,
@@ -24,6 +26,24 @@ struct Weapons {
     flash: Settings,
     smoke: Settings,
     explosive: Settings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Grenade {
+    pub speed: i32,
+    pub gravity: i32,
+    pub carry_percent: i64,
+    pub min_flight_ticks: u32,
+    pub max_flight_ticks: u32,
+    pub fuse_ticks: u32,
+    pub smoke_fuse_ticks: u32,
+    pub elasticity: i64,
+    pub body_elasticity: i64,
+    pub breakthrough_percent: i64,
+    pub sleep_speed: i32,
+    pub impact_damage: i64,
+    pub body_damage: i16,
 }
 
 #[derive(Deserialize)]
@@ -128,6 +148,7 @@ impl Tuning {
         ];
         movement.validate().context("movement.json")?;
         source.aim.validate().context("weapons.json aim")?;
+        source.grenade.validate().context("weapons.json grenade")?;
         for weapon in Weapon::ALL {
             weapons[weapon as usize]
                 .validate(weapon)
@@ -138,6 +159,7 @@ impl Tuning {
             ammo,
             weapons,
             aim: source.aim,
+            grenade: source.grenade,
             movement,
         })
     }
@@ -223,6 +245,48 @@ impl Aim {
             "invalid burst or landing spread"
         );
         Ok(())
+    }
+}
+
+impl Grenade {
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            (1..=8192).contains(&self.speed)
+                && (1..=self.speed).contains(&self.sleep_speed)
+                && (0..=200).contains(&self.carry_percent),
+            "invalid throw speed, carry or sleep speed"
+        );
+        ensure!(
+            (2..=512).contains(&self.gravity) && self.gravity % 2 == 0,
+            "grenade gravity must split evenly into half steps"
+        );
+        ensure!(
+            self.min_flight_ticks > 0
+                && self.min_flight_ticks <= self.max_flight_ticks
+                && self.max_flight_ticks <= self.fuse_ticks
+                && self.fuse_ticks <= self.smoke_fuse_ticks
+                && self.smoke_fuse_ticks <= 600,
+            "invalid grenade flight or fuse duration"
+        );
+        ensure!(
+            (0..=90).contains(&self.elasticity)
+                && (0..=100).contains(&self.body_elasticity)
+                && (0..=100).contains(&self.breakthrough_percent),
+            "invalid grenade elasticity or breakthrough speed"
+        );
+        ensure!(
+            (0..=1000).contains(&self.impact_damage) && (0..=100).contains(&self.body_damage),
+            "invalid grenade impact damage"
+        );
+        Ok(())
+    }
+
+    pub fn lifetime(&self, weapon: Weapon) -> u32 {
+        if weapon == Weapon::Smoke {
+            self.smoke_fuse_ticks
+        } else {
+            self.fuse_ticks
+        }
     }
 }
 

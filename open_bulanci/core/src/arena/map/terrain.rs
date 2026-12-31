@@ -6,6 +6,7 @@ use std::ops::Deref;
 pub struct Terrain<'a> {
     pub(super) map: &'a Map,
     pub(super) state: Option<&'a State>,
+    pub(in crate::arena) broken_lights: u64,
     clock: Option<(&'a interactions::State, u32)>,
 }
 
@@ -28,6 +29,7 @@ impl<'a> Terrain<'a> {
         Self {
             map,
             state: Some(state),
+            broken_lights: 0,
             clock: None,
         }
     }
@@ -36,12 +38,19 @@ impl<'a> Terrain<'a> {
         Self {
             map,
             state: None,
+            broken_lights: 0,
             clock: None,
         }
     }
 
-    pub(in crate::arena) fn timed(mut self, state: &'a interactions::State, tick: u32) -> Self {
+    pub(in crate::arena) fn timed(
+        mut self,
+        state: &'a interactions::State,
+        tick: u32,
+        broken_lights: u64,
+    ) -> Self {
         self.clock = Some((state, tick));
+        self.broken_lights = broken_lights;
         self
     }
 
@@ -53,6 +62,7 @@ impl<'a> Terrain<'a> {
         Terrain {
             map: self.map,
             state: state.or(self.state),
+            broken_lights: self.broken_lights,
             clock: self
                 .clock
                 .map(|(watch, tick)| (watch, tick.saturating_add(ahead))),
