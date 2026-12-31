@@ -140,6 +140,7 @@ impl Editor {
                 self.scroll = 0;
                 self.tab = tab;
                 self.view.logic = tab == super::Tab::Logic;
+                self.view.pins = None;
                 self.tool = Tool::Select;
             }
             Cmd::Tool(Tool::Logic(kind)) => self.logic_tool(kind)?,
@@ -160,6 +161,7 @@ impl Editor {
                 self.tab = super::Tab::Scene;
                 self.tool = Tool::Select;
                 self.view.logic = true;
+                self.view.pins = Some(kind);
             }
             Cmd::Select(id) => self.select(id, append),
             Cmd::Asset(i) => {

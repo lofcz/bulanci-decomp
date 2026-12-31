@@ -246,6 +246,9 @@ impl Id {
     }
 
     pub fn group(self, source: &Value) -> Vec<Id> {
+        if self.0.logic() {
+            return vec![self];
+        }
         let mut ids = Vec::new();
         if let Some(owner) = self.owner(source) {
             ids.push(owner);
@@ -355,6 +358,10 @@ impl Id {
         copy_id: impl Fn(usize) -> Option<usize>,
     ) -> Result<Self> {
         ensure!(!self.0.fixed(), "This marker is required once per slot");
+        ensure!(
+            self.0 != Kind::Sentry,
+            "Duplicate the guard's body to copy its lanes"
+        );
         let v = self.value(level).clone();
         let other = insert(level, self.0, v)?;
         if self.0 == Kind::Part {

@@ -200,6 +200,7 @@ impl Editor {
                                 part,
                                 trigger: a.trigger,
                                 start: 0,
+                                detached: None,
                             });
                         }
                     }
@@ -218,6 +219,7 @@ impl Editor {
                         part,
                         trigger: a.trigger,
                         start: 0,
+                        detached: None,
                     });
                     watch = a.trigger;
                 }

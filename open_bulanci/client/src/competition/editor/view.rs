@@ -193,6 +193,7 @@ pub(super) struct View {
     pub draw_grid: bool,
     pub markers: bool,
     pub logic: bool,
+    pub pins: Option<Kind>,
     pub planes: bool,
     pub guides: bool,
     anchor: Pixel,
@@ -209,6 +210,7 @@ impl View {
             draw_grid: false,
             markers: true,
             logic: false,
+            pins: None,
             planes: false,
             guides: true,
             anchor: CENTER,
@@ -244,6 +246,64 @@ impl View {
             return;
         };
         let b = id.bounds(&doc.source);
+        let map = &doc.full.interactions;
+        let cam = self.camera;
+        let mut lo = [f32::INFINITY; 2];
+        let mut hi = [f32::NEG_INFINITY; 2];
+        let mut include = |pixel: Pixel| {
+            for i in 0..2 {
+                lo[i] = lo[i].min(pixel[i]);
+                hi[i] = hi[i].max(pixel[i]);
+            }
+        };
+        match id.0 {
+            Kind::Actor => {
+                let clip = &map.animations[id.1];
+                let scale = f32::from(clip.scale) * cam.zoom / 1000.;
+                let w = f32::from(clip.width) * scale * 0.5;
+                let h = f32::from(clip.height) * scale;
+                include(cam.project(clip.anchor));
+                for cel in &clip.frames {
+                    let [x, y] = cam.project(clip.anchor + cel.offset);
+                    include([x - w, y - h]);
+                    include([x + w, y]);
+                }
+            }
+            Kind::Flow => {
+                for &p in &map.currents[id.1].path {
+                    include(cam.project(p));
+                }
+            }
+            Kind::Portal => {
+                let portal = &map.portals[id.1];
+                b.faces(cam).into_iter().for_each(&mut include);
+                for &exit in &portal.exits {
+                    include(cam.project(map.portals[usize::from(exit)].landing));
+                }
+            }
+            Kind::Pipe => {
+                let pipe = &map.pipes[id.1];
+                b.faces(cam).into_iter().for_each(&mut include);
+                include(cam.project(map.pipes[usize::from(pipe.outlet)].exit));
+            }
+            Kind::Sentry => {
+                for lane in &map.sentries[id.1].lanes {
+                    let v = |p: bulanci_core::arena::Point| [p.x as f32, p.y as f32, p.z as f32];
+                    let mut bounds = Bounds::point(v(lane.min));
+                    bounds.hi = v(lane.max);
+                    bounds.faces(cam).into_iter().for_each(&mut include);
+                    include(cam.project(lane.muzzle));
+                }
+            }
+            _ => {}
+        }
+        if lo[0].is_finite() {
+            let at = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5];
+            let [x, y] = cam.unproject(at, b.lo[2]);
+            let zoom = cam.zoom * (426. / (hi[0] - lo[0])).min(333. / (hi[1] - lo[1]));
+            self.focus([x, y, b.lo[2]], zoom.min(2.4));
+            return;
+        }
         let dim = (0..3).map(|i| b.hi[i] - b.lo[i]).fold(180f32, f32::max);
         self.focus(b.center(), (300. / dim).min(1.7));
     }
@@ -310,14 +370,14 @@ impl View {
     }
 
     pub fn marker(&self, id: Id) -> bool {
-        if self.logic && (id.0.marker() || id.0.logic()) {
+        if self.logic && (id.0.logic() || self.pins == Some(id.0)) {
             return true;
         }
         self.markers
             && match id.0 {
                 Kind::Site | Kind::Flag => true,
                 Kind::Light => self.camera.zoom >= 0.18,
-                Kind::Blue | Kind::Red => self.camera.zoom >= 0.34,
+                Kind::Blue | Kind::Red => self.logic || self.camera.zoom >= 0.34,
                 Kind::Drop | Kind::Loot => self.camera.zoom > 0.65,
                 _ => false,
             }
@@ -349,7 +409,17 @@ impl View {
                 hits.push((id, depth, 0.));
             }
         }
-        hits.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| b.2.total_cmp(&a.2)));
+        let rank = |id: Id| match id.0 {
+            Kind::Zone => 1,
+            kind if self.logic && (kind.logic() || kind.marker()) => 2,
+            _ => 0,
+        };
+        hits.sort_by(|a, b| {
+            rank(b.0)
+                .cmp(&rank(a.0))
+                .then_with(|| b.1.total_cmp(&a.1))
+                .then_with(|| b.2.total_cmp(&a.2))
+        });
         hits.into_iter().map(|(id, _, _)| id).collect()
     }
 

@@ -108,7 +108,7 @@ impl Button {
             FRAME
         } else if self.active {
             Color::new(29, 78, 78, 255)
-        } else if matches!(self.cmd, Cmd::Tool(_)) {
+        } else if self.label.is_empty() && matches!(self.cmd, Cmd::Tool(_)) {
             BACK
         } else if matches!(self.cmd, Cmd::Property(_, 0)) {
             INK
@@ -585,10 +585,11 @@ impl Editor {
                     ("Ctrl + Z   /   Ctrl + Y", "Undo or redo"),
                     ("Ctrl + N O S", "New, open and save JSON"),
                     ("Ctrl + B   /   F5", "Compile a .pack or playtest"),
+                    ("I    V", "Gameplay tools and walkable floors"),
                     ("K    J    [  ]", "Play effects, rewind or step one tick"),
                 ];
                 for (i, (key, label)) in rows.into_iter().enumerate() {
-                    let y = 110 + i as i32 * 23;
+                    let y = 106 + i as i32 * 22;
                     f.text(c, 130, y, key, BLUE);
                     f.text(c, 323, y, &trim(f, label, 353), PAPER);
                 }

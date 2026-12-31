@@ -39,10 +39,10 @@ fn button(label: &'static str, text: &str, action: Press) -> Row {
 
 impl Editor {
     pub(super) fn damage_rows(&self, rows: &mut Vec<Row>, id: Id) {
-        let Some(part) = self.doc.map.parts.get(id.1) else {
+        let Some(part) = self.doc.full.parts.get(id.1) else {
             return;
         };
-        let hp = part.hit_points(&self.doc.map);
+        let hp = part.hit_points(&self.doc.full);
         let text = if !self.logic.preview || self.logic.damage == 0 {
             "Intact".into()
         } else if self.logic.damage >= hp {
@@ -284,7 +284,7 @@ impl Editor {
                 if id.0 == Kind::Actor {
                     let a = self
                         .doc
-                        .map
+                        .full
                         .interactions
                         .animations
                         .get(id.1)
@@ -300,7 +300,8 @@ impl Editor {
                 }
             }
             Control::Damage => {
-                let map = &self.doc.map;
+                ensure!(!self.doc.sliced, "Switch to all floors for damage previews");
+                let map = &self.doc.full;
                 let hp = map
                     .parts
                     .get(id.1)
@@ -381,7 +382,7 @@ impl Editor {
                     .filter(|p| x >= p.min[0] && x < p.max[0] && y >= p.min[1] && y < p.max[1])
                     .min_by_key(|p| {
                         (p.solid
-                            .and_then(|i| self.doc.map.solids.get(i as usize))
+                            .and_then(|i| self.doc.full.solids.get(i as usize))
                             .map_or(0, |s| s.top(x, y))
                             - z)
                             .abs()
@@ -397,16 +398,18 @@ impl Editor {
                 })?;
             }
             Control::Button(press) => {
-                self.doc
-                    .edit("Interaction", |src, _| change(src, id, key, press))?;
-                self.logic.key = 0;
+                let mut selected = key;
+                self.doc.edit("Interaction", |src, _| {
+                    change(src, id, &mut selected, press)
+                })?;
+                self.logic.key = selected;
             }
         }
         Ok(())
     }
 }
 
-fn change(src: &mut Value, id: Id, key: usize, action: Press) -> Result<()> {
+fn change(src: &mut Value, id: Id, key: &mut usize, action: Press) -> Result<()> {
     let count = id.0.list(src).len();
     let v = &mut id.0.items(src)?[id.1];
 
@@ -439,11 +442,12 @@ fn change(src: &mut Value, id: Id, key: usize, action: Press) -> Result<()> {
             };
             let seq = v[field].as_array_mut().context("Missing keys")?;
             let n = seq.len();
-            let at = key % n.max(1);
+            let at = *key % n.max(1);
             if matches!(action, Press::Remove) {
                 let min = if id.0 == Kind::Flow { 2 } else { 1 };
                 ensure!(n > min, "Keep at least {min} entries");
                 seq.remove(at);
+                *key = at.min(seq.len() - 1);
                 if id.0 == Kind::Sentry {
                     Kind::Actor.items(src)?.retain_mut(|clip| {
                         if index(&clip["trigger"][0]) != Some(id.1) {
@@ -465,6 +469,7 @@ fn change(src: &mut Value, id: Id, key: usize, action: Press) -> Result<()> {
                             .find(|&n| n != id.1 && !seq.iter().any(|v| index(v) == Some(n)))
                             .context("All other portals already linked")?;
                         seq.push(json!(next));
+                        *key = n;
                     }
 
                     Kind::Flow => {
@@ -473,10 +478,12 @@ fn change(src: &mut Value, id: Id, key: usize, action: Press) -> Result<()> {
                         let mid: [i32; 3] =
                             std::array::from_fn(|i| ((p[i] + q[i]) * 0.5).round() as i32);
                         seq.insert(a + 1, json!(mid));
+                        *key = a + 1;
                     }
                     Kind::Actor => {
                         let frame = seq[at].clone();
                         seq.insert(at + 1, frame);
+                        *key = at + 1;
                         for cel in &mut seq[at + 1..] {
                             let t = if cel.is_array() {
                                 &mut cel[0]

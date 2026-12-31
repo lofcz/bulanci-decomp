@@ -90,6 +90,11 @@ impl Editor {
         self.tool = tool;
         self.drag = None;
         self.view.logic = matches!(tool, Tool::Logic(_));
+        self.view.pins = if let Tool::Logic(kind) = tool {
+            Some(kind)
+        } else {
+            None
+        };
         if tool == Tool::Mesh {
             self.tab = Tab::Assets;
             self.browse_images = false;

@@ -109,6 +109,7 @@ impl Editor {
             }
         }
 
+        let mut labels: Vec<([f32; 2], f32, String, Color)> = Vec::new();
         for &(id, b) in &doc.marks {
             if !id.0.logic() {
                 continue;
@@ -160,7 +161,20 @@ impl Editor {
                         }
                     }
                     if selected || (bound.hi[0] - bound.lo[0]) * cam.zoom > 69. {
-                        caption(c, f, project(bound.center()), &id.name(source), ink);
+                        let mut center = bound.center();
+                        center[2] = bound.lo[2];
+                        let point = project(center);
+                        let text = trim(f, &id.name(source), 126);
+                        let w = f.width(&text) as f32 * 0.5 + 6.;
+                        let overlaps = |(p, width, _, _): &([f32; 2], f32, String, Color)| {
+                            (p[0] - point[0]).abs() < w + width && (p[1] - point[1]).abs() < 21.
+                        };
+                        if selected {
+                            labels.retain(|label| !overlaps(label));
+                        }
+                        if !labels.iter().any(overlaps) {
+                            labels.push((point, w, text, ink));
+                        }
                     }
                 }
 
@@ -236,7 +250,7 @@ impl Editor {
                         let muzzle = at(&lane["muzzle"]);
                         if active {
                             let timing = &doc.full.interactions.sentries[id.1];
-                            let tick = self.timeline as u32;
+                            let tick = self.timeline as u32 % timing.interval.max(1);
                             let text = if !self.logic.preview {
                                 "Trigger"
                             } else if tick < timing.windup {
@@ -244,7 +258,7 @@ impl Editor {
                             } else if tick < timing.duration {
                                 "Fired"
                             } else {
-                                "Ready"
+                                "Cooldown"
                             };
                             caption(c, f, [muzzle[0], muzzle[1] - 22.], text, GOLD);
                         }
@@ -271,6 +285,9 @@ impl Editor {
                 }
                 _ => {}
             }
+        }
+        for (center, _, name, color) in labels {
+            caption(c, f, center, &name, color);
         }
         if let Some(Drag::Place { point, .. }) = self.drag {
             if let Tool::Logic(kind) = self.tool {

@@ -219,7 +219,11 @@ impl Editor {
 
     fn reset(&mut self) {
         self.stamp = None;
+        if self.logic.preview {
+            self.running = false;
+        }
         self.logic = logic::Controls::default();
+        self.view.pins = None;
         self.view.logic = self.doc.active().is_some_and(|id| id.0.logic());
         self.tab = Tab::Inspect;
         self.scroll = 0;
