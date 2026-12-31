@@ -193,10 +193,18 @@ impl Editor {
             Tool::Breakable => {
                 let mesh = self.meshes.get(self.asset).copied().unwrap_or_default();
                 let tag = if mesh.is_empty() { "breakable" } else { mesh };
-                (
-                    Kind::Part,
-                    json!({"min":int(b.lo),"max":int(b.hi),"material":material,"mesh":mesh,"tag":tag,"health":0}),
-                )
+                let mut value = json!({"material":material,"mesh":mesh,"tag":tag,"health":0});
+                if let Some(profile) = model::profile(src, mesh, self.doc.active(), b) {
+                    if !drag {
+                        b = profile.bounds(src);
+                        let [x, y, _] = b.center();
+                        b = b.translate([point[0] - x, point[1] - y, point[2] - b.lo[2]]);
+                    }
+                    model::apply_profile(src, profile, b, &mut value);
+                }
+                value["min"] = json!(int(b.lo));
+                value["max"] = json!(int(b.hi));
+                (Kind::Part, value)
             }
             Tool::Light => {
                 b = Bounds::point([point[0], point[1], point[2] + 96.]);
@@ -259,7 +267,8 @@ impl Editor {
             "Choose a solid or a breakable"
         );
         self.doc.edit("Fit collision", |level, selected| {
-            let (mut lo, mut hi) = id.bounds(level).envelope(1);
+            let bounds = id.bounds(level);
+            let (mut lo, mut hi) = bounds.envelope(1);
             for (i, key) in ["width", "height"].into_iter().enumerate() {
                 lo[i] = lo[i].max(0);
                 hi[i] = hi[i].min(level[key].as_i64().unwrap_or_default() as i32);
@@ -270,13 +279,13 @@ impl Editor {
                 let tag = id.value(level)["mesh"]
                     .as_str()
                     .unwrap_or_else(|| id.0.label());
-                let profile = Kind::Part
-                    .list(level)
-                    .iter()
-                    .find(|p| p["mesh"] == tag && id.0 == Kind::Mesh);
-                let material = profile.map_or(material, |p| &p["material"]);
-                let tag = profile.and_then(|p| p["tag"].as_str()).unwrap_or(tag);
-                json!({"min":lo,"max":hi,"material":material,"mesh":"","tag":tag})
+                let mut value = json!({"min":lo,"max":hi,"material":material,"mesh":"","tag":tag});
+                if id.0 == Kind::Mesh {
+                    if let Some(profile) = model::profile(level, tag, None, bounds) {
+                        model::apply_profile(level, profile, bounds, &mut value);
+                    }
+                }
+                value
             } else {
                 json!([lo, hi, "Flat", material])
             };

@@ -15,6 +15,45 @@ fn shape(name: &str) -> Result<Bounds> {
     })
 }
 
+pub(super) fn profile(
+    source: &Value,
+    mesh: &str,
+    active: Option<Id>,
+    bounds: Bounds,
+) -> Option<Id> {
+    if mesh.is_empty() {
+        return None;
+    }
+    let size = span(bounds);
+    Kind::Part
+        .list(source)
+        .iter()
+        .enumerate()
+        .filter(|(_, part)| part["mesh"] == mesh)
+        .map(|(i, _)| Id(Kind::Part, i))
+        .min_by_key(|&id| {
+            let native = span(id.bounds(source));
+            let error: f32 = (0..3).map(|i| (size[i] - native[i]).abs()).sum();
+            (Some(id) != active, error.round() as i32)
+        })
+}
+
+pub(super) fn apply_profile(source: &Value, id: Id, bounds: Bounds, value: &mut Value) {
+    let template = id.value(source);
+    for key in ["tag", "material", "health"] {
+        if let Some(field) = template.get(key) {
+            value[key] = field.clone();
+        }
+    }
+    let native = span(id.bounds(source));
+    let size = span(bounds);
+    if (0..3).all(|i| (native[i] - size[i]).abs() < 0.001) {
+        if let Some(mass) = template.get("mass_grams") {
+            value["mass_grams"] = mass.clone();
+        }
+    }
+}
+
 fn fitted(raw: Vec3, target: Vec3) -> Vec3 {
     std::array::from_fn(|i| {
         if raw[i] > f32::EPSILON && target[i] > f32::EPSILON {

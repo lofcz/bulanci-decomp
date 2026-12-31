@@ -54,6 +54,8 @@ fn models_keep_authored_dimensions_and_part_profiles_when_placed_or_replaced() -
     let owner = &e.doc.full.parts[id.1];
     assert_eq!(owner.material, part.material);
     assert_eq!(owner.tag, part.tag);
+    assert_eq!(owner.mass_grams, part.mass_grams);
+    assert_eq!(owner.health, part.health);
     e.select(placed, false);
     e.modify(field(&e, "Yaw"), 0, Some("37"))?;
     let prior = placed.bounds(&e.doc.source);
@@ -65,6 +67,16 @@ fn models_keep_authored_dimensions_and_part_profiles_when_placed_or_replaced() -
     assert_eq!(placed.owner(&e.doc.source), Some(id));
     e.doc.undo(false)?;
     assert_eq!(e.doc.full.scenery[placed.1].mesh, part.mesh);
+    e.select(reference, false);
+    e.tool = Tool::Breakable;
+    let direct = e.draft(point, e.cursor)?;
+    close(extent(direct.bounds), expected);
+    e.doc.put(direct.kind, direct.value, false)?;
+    let owner = &e.doc.full.parts[e.doc.active().unwrap().1];
+    assert_eq!(owner.mesh, part.mesh);
+    assert_eq!(owner.material, part.material);
+    assert_eq!(owner.tag, part.tag);
+    assert_eq!(owner.mass_grams, part.mass_grams);
     Ok(())
 }
 
