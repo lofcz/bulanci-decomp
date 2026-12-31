@@ -89,7 +89,7 @@ Live inference can vary. Check the four silhouettes, face registration and grip 
 
 ## Runtime layout
 
-`atlas.json` records row names, scale, facing order, both hand sockets and the flag pedestal ring. Each row has eight 128 px cells. Headings start at east and advance clockwise. Feet are at (64, 96). Standalone projectiles are centered at (64, 64). Held items use the idle right hand as their origin in each column. The client aligns that origin with the near glove for each motion and places the flagpole base at the projected center of the ring.
+`atlas.json` records row names, scale, facing order, both hand sockets and the flag pedestal ring. Each row has eight 256 px cells baked at twice the reference scale for close cameras. Headings start at east and advance clockwise. Feet are at (128, 192). Standalone projectiles are centered at (128, 128). The client trims the transparent space for upload and uses the same placement for color, normals and depth. Held items use the idle right hand as their origin in each column. The client aligns that origin with the near glove for each motion and places the flagpole base at the projected center of the ring.
 
 | Pass | RGB | Alpha |
 | --- | --- | --- |

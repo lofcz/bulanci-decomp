@@ -15,7 +15,7 @@ import objectives
 from rig import animate, animate_player, bind
 import scenery
 from shape import sculta
-from sprites import CELL, ELEVATION, FOOT, UNIT, VIEWS, actor_frame, atlas, camera, load, project
+from sprites import CELL, ELEVATION, FOOT, TEXELS_PER_PIXEL, UNIT, VIEWS, actor_frame, atlas, camera, load, project
 from texturing import Turnaround
 
 
@@ -29,7 +29,7 @@ PAYLOAD = ("explosive", "smoke", "flash", "missile", "mine")
 MOTION = {"idle": ("Idle", 0), "walk_a": ("Walk", 1), "walk_b": ("Walk", 3), "dash": ("Dash", 1)}
 JUMP = {"rise": ("Jump", 1), "tuck": ("Jump", 2), "brace": ("Jump", 3)}
 SOCKET = [0, 0.015, 0.045]
-FLIGHT_SCALE = 218
+FLIGHT_SCALE = 218 * TEXELS_PER_PIXEL
 
 
 def compile_meshes(tool, inputs, destination, work):

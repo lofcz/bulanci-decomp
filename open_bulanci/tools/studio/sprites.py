@@ -14,9 +14,11 @@ from shape import unit
 from texturing import sample
 
 
-CELL = 128
-FOOT = np.array([64, 96])
-UNIT = 68
+FRAME = 128
+TEXELS_PER_PIXEL = 2
+CELL = FRAME * TEXELS_PER_PIXEL
+FOOT = np.array([CELL // 2, 3 * CELL // 4])
+UNIT = 68 * TEXELS_PER_PIXEL
 VIEWS = 8
 ELEVATION = 29
 PASSES = ("", "_normals", "_depth", "_regions")
@@ -96,7 +98,7 @@ def project(points, basis, size=UNIT, origin=FOOT):
     return points @ basis.T * [size, -size, 1] + [*origin, 0]
 
 
-def bake(pose, index, quality=3, size=UNIT, origin=FOOT):
+def bake(pose, index, quality=2, size=UNIT, origin=FOOT):
     side = CELL * quality
     basis = camera(index)
     positions = project(pose.vertices, basis, size, origin) * [quality, quality, 1]
@@ -120,7 +122,7 @@ def bake(pose, index, quality=3, size=UNIT, origin=FOOT):
     specular = np.maximum(0, n @ [-0.29, 0.346, 0.892]) ** 16
     gain = 0.72 + 0.34 * diffuse + 0.44 * metal * specular
     edge = ndimage.distance_transform_edt(covered)[covered]
-    outline = np.clip(edge / quality - 0.38, 0, 1)
+    outline = np.clip(edge / (TEXELS_PER_PIXEL * quality) - 0.38, 0, 1)
     gain *= 0.31 + 0.69 * outline
     image = rgb * gain[:, None]
     rel_depth = np.clip((depth[covered] - 0.2) / 2 + 0.5, 0, 1)
