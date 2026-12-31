@@ -617,8 +617,7 @@ fn tumbling_debris_rotates_around_its_center_without_piercing_cover() -> anyhow:
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
-fn falling_fabric_and_wood_have_frayed_edges_and_snapped_ends() -> anyhow::Result<()> {
-    use bulanci_core::arena::map::Material;
+fn falling_fragments_have_material_silhouettes_instead_of_collision_boxes() -> anyhow::Result<()> {
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
     let mut canvas = Canvas::new();
     let frame = Frame::default();
@@ -629,7 +628,7 @@ fn falling_fabric_and_wood_have_frayed_edges_and_snapped_ends() -> anyhow::Resul
         ..Default::default()
     };
     let floor = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
-    for material in [Material::Canvas, Material::Timber] {
+    for material in frame.map().surfaces.iter().map(|s| s.material) {
         let mut scene = Scene::new(camera, &frame);
         scene.fragment(Fragment {
             id: 8,

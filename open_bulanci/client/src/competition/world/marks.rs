@@ -14,6 +14,8 @@ pub(in super::super) enum Finish {
     Scuff,
     Rip,
     Target,
+    Leaves,
+    Ceramic,
 }
 
 impl Finish {
@@ -21,10 +23,10 @@ impl Finish {
         match material {
             Material::Brick => (Self::Crater, [191, 96, 63]),
             Material::Timber => (Self::Splinter, [198, 129, 75]),
-            Material::Tile => (Self::Crater, [211, 204, 182]),
+            Material::Tile => (Self::Ceramic, [201, 140, 99]),
             Material::Steel => (Self::Dent, [156, 171, 192]),
             Material::Canvas => (Self::Rip, [235, 220, 170]),
-            Material::Grass => (Self::Scuff, [103, 132, 48]),
+            Material::Grass => (Self::Leaves, [83, 145, 47]),
             Material::Stone => (Self::Crater, [148, 139, 145]),
             Material::Glass => (Self::Fracture, [142, 222, 247]),
             Material::Sand => (Self::Scuff, [196, 150, 90]),

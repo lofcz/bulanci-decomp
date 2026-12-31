@@ -618,3 +618,83 @@ fn recoil_and_landing_recover_while_the_muzzle_flash_stays_at_the_barrel() -> Re
     assert!(difference(&compressed, &recovered) > 360);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn broken_foliage_panels_and_masonry_leave_separate_debris_and_rewind() -> Result<()> {
+    use bulanci_core::arena::{
+        destruction::Impact,
+        map::{Map, Material},
+    };
+
+    let mut preview = Preview::new(Point::default(), 1.0)?;
+    for (slug, material) in [
+        ("retail_bedtime_story", Material::Grass),
+        ("retail_bedtime_story", Material::Tile),
+        ("retail_bedtime_story", Material::Stone),
+        ("retail_steel_works", Material::Steel),
+    ] {
+        let map = (0..Map::count())
+            .map(Map::get)
+            .find(|m| m.slug == slug)
+            .unwrap();
+        let (index, part) = map
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.material == material)
+            .max_by_key(|(_, p)| p.max.distance_squared(p.min))
+            .unwrap();
+        let mut frame = Frame {
+            map: map.id,
+            ..Default::default()
+        };
+        preview.fx.reset();
+        preview.camera.center = center(part.center());
+        let size = part.max - part.min;
+        preview.camera.zoom = (460. / size.x.max(size.y) as f32).min(3.6);
+        preview.camera.pitch = 1.0;
+        preview.camera.yaw = 0.19;
+        let loaded = preview.draw(&frame, None, &format!("{material:?}_loaded"))?;
+        let amount = part.hit_points(map);
+        frame.destruction = serde_json::from_value(
+            serde_json::json!({"parts":[{"index":index,"amount":amount,"broken":true}]}),
+        )?;
+        frame.tick = 1;
+        frame.events.push(Event::Impact(Impact {
+            pos: Point {
+                y: part.max.y,
+                ..part.center()
+            },
+            normal: Point::new(0, 1, 0),
+            material,
+            energy: amount,
+            part: Some(index as u16),
+            broken: true,
+        }));
+        preview.fx.observe(&frame);
+        frame.events.clear();
+        frame.tick += 9;
+        preview.fx.observe(&frame);
+        assert!(preview.fx.history.fragments(&frame).len() > 1);
+        let sample = frame.clone();
+        let cloud = preview.draw(&sample, None, &format!("{material:?}_cloud"))?;
+        frame.tick += HZ / 3;
+        preview.fx.observe(&frame);
+        let rest = preview.draw(&frame, None, &format!("{material:?}_rest"))?;
+        let replay = preview.draw(&sample, None, "")?;
+        assert_eq!(difference(&cloud, &replay), 0);
+        preview.fx.reset();
+        let bare = preview.draw(&frame, None, "")?;
+        assert!(
+            difference(&loaded, &bare) > 250,
+            "intact {material:?} invisible"
+        );
+        assert!(difference(&rest, &bare) > 50, "missing {material:?} debris");
+        assert!(
+            difference(&cloud, &rest) > 200,
+            "static {material:?} debris"
+        );
+    }
+    Ok(())
+}

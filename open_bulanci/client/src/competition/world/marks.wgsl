@@ -34,6 +34,8 @@ const blood=5u;
 const scuff=6u;
 const rip=7u;
 const landing_mark=8u;
+const leaves=9u;
+const ceramic=10u;
 
 fn landing(xy:vec2f, d:f32, tint:vec4f, edge:f32) -> vec4f {
     let a=abs(xy);
@@ -98,7 +100,7 @@ fn stain(v:Stamp) -> @location(0) vec4f {
         pigment*=0.69+0.50*rim+0.3*rays*smoothstep(0.06,0.46,d);
         pigment+=vec3f(0.53,0.33,0.31)*shine;
         gloss=0.28;
-    } else if v.style==scuff {
+    } else if v.style==scuff || v.style==leaves {
         let crumb=saturate(graininess*1.4);
         alpha=(1.-smoothstep(0.05,0.91,r))*crumb;
         pigment*=0.65+0.86*graininess;
