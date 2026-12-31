@@ -1,4 +1,7 @@
-use super::{ArenaAudio, Clip, Cue, Event, Listener, Point, SoundKind, Weapon, SNAPSHOT_INTERVAL};
+use super::{
+    sample, ArenaAudio, Clip, Cue, Event, Listener, Point, Sample, SoundKind, Weapon,
+    SNAPSHOT_INTERVAL,
+};
 use bulanci_core::arena::{
     interactions::{self, Cues},
     MAX_PLAYERS,
@@ -77,12 +80,52 @@ impl Listener<'_> {
         None
     }
 
+    fn mine_latch(&self, from: u32) -> Option<Cue> {
+        const REACH: i32 = bulanci_core::arena::combat::MINE_PROXIMITY * 5;
+        let frame = self.frame;
+        let priming = frame
+            .interactions
+            .minefield_arm_tick()
+            .filter(|t| (from..=frame.tick).contains(t))
+            .into_iter()
+            .flat_map(|_| frame.mines_near(self.ear, REACH));
+        let device = frame.ordnance.iter().copied().filter(|p| {
+            p.weapon == Weapon::Mine
+                && p.mine_arm_ticks_left(from.saturating_sub(1)) > 0
+                && p.mine_arm_ticks_left(frame.tick) == 0
+                && self.ear.distance_squared(p.pos) < i64::from(REACH).pow(2)
+        });
+        let mine = device
+            .chain(priming)
+            .min_by_key(|p| self.ear.distance_squared(p.pos))?;
+        let mut latch = sample(Sample::PistolEmpty).tune(182, 91).bright();
+        latch.gain *= 0.59;
+        self.spatial(latch, mine.pos, REACH)
+    }
+
     pub(super) fn landmarks(&self, audio: &mut ArenaAudio, last: Option<u32>) {
         let frame = self.frame;
         let layout = &frame.map().interactions;
         let from = last
             .map_or(0, |t| t.saturating_add(1))
             .max(frame.tick.saturating_sub(SNAPSHOT_INTERVAL * 2));
+        if frame.phase == super::Phase::Live {
+            if let Some(latch) = self.mine_latch(from) {
+                audio.queue(latch);
+            }
+            for watch in &frame.interactions.watches {
+                let Some((lane, range)) = watch.warning(frame.map(), &frame.destruction) else {
+                    continue;
+                };
+                if (from..=frame.tick).contains(&range.start) && range.contains(&frame.tick) {
+                    let mut slide = sample(Sample::Reload).tune(143, 148).bright();
+                    slide.gain *= 0.72;
+                    if let Some(cue) = self.spatial(slide, lane.muzzle, super::CLOSE_RANGE * 2) {
+                        audio.queue(cue);
+                    }
+                }
+            }
+        }
         for shot in &frame.interactions.shots {
             let Some(pipe) = layout.pipes.get(usize::from(shot.inlet)) else {
                 continue;

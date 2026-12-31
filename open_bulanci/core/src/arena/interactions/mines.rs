@@ -121,6 +121,10 @@ impl Minefield {
 }
 
 impl super::State {
+    pub fn minefield_arm_tick(&self) -> Option<u32> {
+        self.minefield.as_ref()?.start.checked_add(MINE_ARM_TICKS)
+    }
+
     pub(in crate::arena) fn restrict_mines(&mut self, frame: &Frame, viewer: Option<&Actor>) {
         if !frame.map().interactions.mines.is_empty() {
             self.minefield

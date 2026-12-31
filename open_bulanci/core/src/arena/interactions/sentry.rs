@@ -35,9 +35,28 @@ pub struct Watch {
     pub start: u32,
 }
 
+impl Watch {
+    pub fn warning<'a>(
+        &self,
+        map: &'a Map,
+        damage: &crate::arena::destruction::State,
+    ) -> Option<(&'a Lane, std::ops::Range<u32>)> {
+        let sentry = map.interactions.sentries.get(usize::from(self.index))?;
+        if !sentry.enabled(damage) {
+            return None;
+        }
+        let lane = sentry.lanes.get(usize::from(self.lane))?;
+        let fire = self.start.saturating_add(sentry.windup);
+        let lock = self
+            .start
+            .saturating_add(sentry.windup.saturating_sub(HZ / 5));
+        Some((lane, lock..fire))
+    }
+}
+
 impl Sentry {
     pub(in crate::arena) fn covers(&self, frame: &Frame, pos: Point) -> bool {
-        self.active(frame) && self.lanes.iter().any(|lane| lane.sees(frame, pos))
+        self.enabled(&frame.destruction) && self.lanes.iter().any(|lane| lane.sees(frame, pos))
     }
 
     pub(super) fn validate(&self, map: &Map) -> Result<()> {
@@ -73,11 +92,8 @@ impl Sentry {
         Ok(())
     }
 
-    fn active(&self, frame: &Frame) -> bool {
-        !frame.destruction.broken(self.body.into())
-            && self
-                .shield
-                .is_none_or(|id| frame.destruction.broken(id.into()))
+    fn enabled(&self, damage: &crate::arena::destruction::State) -> bool {
+        !damage.broken(self.body.into()) && self.shield.is_none_or(|id| damage.broken(id.into()))
     }
 
     fn populated(&self, frame: &Frame, lane: &Lane) -> bool {
@@ -133,7 +149,7 @@ pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {
             return false;
         };
         let age = now.saturating_sub(watch.start);
-        if !sentry.active(frame) || age >= sentry.duration {
+        if !sentry.enabled(&frame.destruction) || age >= sentry.duration {
             return false;
         }
         if age == sentry.windup {
@@ -150,7 +166,7 @@ pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {
     for (i, sentry) in sentries.iter().enumerate() {
         if now == 0
             || !now.is_multiple_of(sentry.interval)
-            || !sentry.active(frame)
+            || !sentry.enabled(&frame.destruction)
             || watches.iter().any(|w| usize::from(w.index) == i)
         {
             continue;
