@@ -79,6 +79,23 @@ fn the_nest_lands_even_if_the_bird_was_hit_before_its_branch_gave_way() {
         let before = frame.clone();
         frame.tick += HZ / 2;
         assert!((1..fall.anchor.z).contains(&altitude(&frame)));
+        if !prior {
+            let damage =
+                crate::arena::destruction::State::preview(&map, [(branch as u16, u16::MAX)]);
+            let mut preview = State::default();
+            preview.preview_collapses(&map, &damage);
+            assert_eq!(damage, frame.destruction);
+            assert_eq!(
+                fall.placement(&map, HZ / 2, 0, &preview, &damage),
+                fall.placement(
+                    &map,
+                    frame.tick,
+                    frame.seed,
+                    &frame.interactions,
+                    &frame.destruction
+                )
+            );
+        }
         let after = frame.clone();
         let mut view = frame.clone();
         crate::arena::net::interpolate(&mut view, &before, &after, 0.5, None);

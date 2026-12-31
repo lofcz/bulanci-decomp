@@ -307,6 +307,8 @@ impl Editor {
                 }
             }
         }
-        (state, destruction::State::preview(map, impacts))
+        let damage = destruction::State::preview(map, impacts);
+        state.preview_collapses(map, &damage);
+        (state, damage)
     }
 }

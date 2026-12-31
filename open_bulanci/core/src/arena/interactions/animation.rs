@@ -41,48 +41,56 @@ fn unsupported(map: &super::Map, damage: &destruction::State, part: u16) -> bool
 
 pub fn on_break(frame: &mut super::Frame, part: u16) {
     let map = frame.level();
-    let Some(body) = map.parts.get(usize::from(part)) else {
-        return;
-    };
-    for &load in body.loads() {
-        if unsupported(&map, &frame.destruction, load) {
-            if let Some(record) = frame
-                .interactions
-                .reactions
-                .iter_mut()
-                .find(|r| r.part == load)
-            {
-                record.detached.get_or_insert(frame.tick);
+    frame
+        .interactions
+        .react(&map, &frame.destruction, part, frame.tick);
+}
+
+impl State {
+    pub fn preview_collapses(&mut self, map: &super::Map, damage: &destruction::State) {
+        for clip in &map.interactions.animations {
+            if let Some(part) = clip.part.filter(|_| clip.on_break) {
+                if damage.broken(usize::from(part)) && unsupported(map, damage, part) {
+                    self.react(map, damage, part, 0);
+                }
             }
         }
     }
-    for animation in &map.interactions.animations {
-        if !animation.on_break || animation.part != Some(part) {
-            continue;
-        }
-        if let Some([id, lane]) = animation.trigger {
-            if !frame
-                .interactions
-                .watches
-                .iter()
-                .any(|w| w.index == id && w.lane == lane)
-            {
-                continue;
+
+    fn react(&mut self, map: &super::Map, damage: &destruction::State, part: u16, tick: u32) {
+        let Some(body) = map.parts.get(usize::from(part)) else {
+            return;
+        };
+        for &load in body.loads() {
+            if unsupported(map, damage, load) {
+                if let Some(record) = self.reactions.iter_mut().find(|r| r.part == load) {
+                    record.detached.get_or_insert(tick);
+                }
             }
         }
-        let records = &mut frame.interactions.reactions;
-        if let Err(at) = records.binary_search_by_key(&part, |r| r.part) {
-            records.insert(
-                at,
-                Reaction {
-                    part,
-                    trigger: animation.trigger,
-                    start: frame.tick,
-                    detached: unsupported(&map, &frame.destruction, part).then_some(frame.tick),
-                },
-            );
+        for animation in &map.interactions.animations {
+            if !animation.on_break || animation.part != Some(part) {
+                continue;
+            }
+            if let Some([id, lane]) = animation.trigger {
+                if !self.watches.iter().any(|w| w.index == id && w.lane == lane) {
+                    continue;
+                }
+            }
+            let records = &mut self.reactions;
+            if let Err(at) = records.binary_search_by_key(&part, |r| r.part) {
+                records.insert(
+                    at,
+                    Reaction {
+                        part,
+                        trigger: animation.trigger,
+                        start: tick,
+                        detached: unsupported(map, damage, part).then_some(tick),
+                    },
+                );
+            }
+            return;
         }
-        return;
     }
 }
 

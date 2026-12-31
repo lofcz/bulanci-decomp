@@ -46,11 +46,11 @@ impl Scene {
             self.vampires(state);
         }
         for i in 0..self.scenery.level().interactions.animations.len() {
-            let clip = &self.scenery.level().interactions.animations[i];
-            let Some(frame) = clip.sample(self.tick, seed, state, damage) else {
+            let map = self.scenery.level();
+            let clip = &map.interactions.animations[i];
+            let Some((feet, frame)) = clip.placement(map, self.tick, seed, state, damage) else {
                 continue;
             };
-            let feet = clip.anchor + frame.offset;
             let [x, y] = self.camera.project(feet);
             let scale = f32::from(clip.scale) * self.camera.zoom * 0.001;
             let src = Rect::new(
@@ -67,6 +67,21 @@ impl Scene {
             }
             if let Some(texture) = SHEETS.with_borrow_mut(|s| s.get(&clip.texture)) {
                 let dst = Rect::new(x - w * 0.5, y - h, w, h);
+                if let Some(id) = clip.part.filter(|id| {
+                    clip.on_break
+                        && state
+                            .reactions
+                            .iter()
+                            .any(|r| r.part == *id && r.detached.is_some())
+                }) {
+                    let part = &map.parts[usize::from(id)];
+                    let size = part.max - part.min;
+                    let mut contact = feet;
+                    contact.z = self.scenery.terrain().floor(feet);
+                    let height = (feet.z - contact.z).max(0) as f32;
+                    let radius = size.x.min(size.y) as f32 * 0.5;
+                    self.shadow(contact, radius / (1. + height / radius));
+                }
                 self.billboard(&texture, Some(src), dst, Color::WHITE, feet);
             }
         }

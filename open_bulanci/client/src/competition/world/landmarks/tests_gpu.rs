@@ -8,21 +8,37 @@ use bulanci_core::arena::{
 };
 use serde_json::json;
 
+struct Gallery {
+    capture: Option<std::path::PathBuf>,
+    canvas: Canvas,
+    renderer: Renderer,
+}
+
+impl Gallery {
+    fn new() -> anyhow::Result<Self> {
+        let capture = std::env::var_os("BULANCI_CAPTURE_LANDMARKS").map(std::path::PathBuf::from);
+        if let Some(dir) = &capture {
+            std::fs::create_dir_all(dir)?;
+        }
+        Ok(Self {
+            capture,
+            canvas: Canvas::new(),
+            renderer: futures_lite::future::block_on(Renderer::new(None))?,
+        })
+    }
+
+    fn draw(&mut self, scene: Scene) -> anyhow::Result<image::RgbaImage> {
+        self.canvas.clear();
+        self.canvas.world = Some(scene);
+        self.renderer.draw(&self.canvas)?;
+        self.renderer.capture()
+    }
+}
+
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
-    let capture = std::env::var_os("BULANCI_CAPTURE_LANDMARKS").map(std::path::PathBuf::from);
-    if let Some(dir) = &capture {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
-    let mut canvas = Canvas::new();
-    let mut draw = |scene: Scene| -> anyhow::Result<image::RgbaImage> {
-        canvas.clear();
-        canvas.world = Some(scene);
-        renderer.draw(&canvas)?;
-        renderer.capture()
-    };
+    let mut gallery = Gallery::new()?;
     let mut tracks = 0;
     for id in 0..Map::count() {
         let map = Map::get(id);
@@ -96,9 +112,9 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
             let old = background.sprites.len();
             background.sprites.retain(|s| s.feet != feet);
             assert_eq!(background.sprites.len() + 1, old, "{}", clip.texture);
-            let before = draw(background)?;
-            let during = draw(Scene::new(camera, &frame))?;
-            if let Some(dir) = &capture {
+            let before = gallery.draw(background)?;
+            let during = gallery.draw(Scene::new(camera, &frame))?;
+            if let Some(dir) = &gallery.capture {
                 let name = std::path::Path::new(&clip.texture).file_name().unwrap();
                 during.save(dir.join(name))?;
             }
@@ -120,11 +136,11 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
                     let retract = sentry.exposure.unwrap()[1];
                     empty.tick += (sentry.duration - retract) / 3;
                     frame.tick = empty.tick;
-                    let shot = draw(Scene::new(camera, &frame))?;
-                    let empty_lane = draw(Scene::new(camera, &empty))?;
+                    let shot = gallery.draw(Scene::new(camera, &frame))?;
+                    let empty_lane = gallery.draw(Scene::new(camera, &empty))?;
                     empty.interactions.watches.clear();
-                    let hidden = draw(Scene::new(camera, &empty))?;
-                    if let Some(dir) = &capture {
+                    let hidden = gallery.draw(Scene::new(camera, &empty))?;
+                    if let Some(dir) = &gallery.capture {
                         let name = std::path::Path::new(&clip.texture).file_name().unwrap();
                         empty_lane.save(dir.join(format!("retreat-{}", name.to_string_lossy())))?;
                     }
@@ -137,7 +153,7 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
                         assert!(changed > 100, "missing retraction for {}", clip.texture);
                     }
                 } else {
-                    let empty_lane = draw(Scene::new(camera, &empty))?;
+                    let empty_lane = gallery.draw(Scene::new(camera, &empty))?;
                     assert!(during == empty_lane, "interrupted {}", clip.texture);
                 }
             }
@@ -150,21 +166,107 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn the_nest_drops_to_the_grass_when_the_support_is_shot_away() -> anyhow::Result<()> {
+    use bulanci_core::arena::{map_id, Actor, Command, Point, SOLO};
+    use std::sync::Arc;
+    let mut gallery = Gallery::new()?;
+    let id = map_id("retail_bedtime_story").unwrap();
+    let mut frame = Frame {
+        map: id,
+        phase: Phase::Live,
+        tick: 1,
+        ..Default::default()
+    };
+    let map = frame.level();
+    let preview = Arc::new(Map::preview(&Map::source(id))?);
+    let bird = map.parts.iter().position(|p| p.tag == "nestling").unwrap();
+    let bush = usize::from(map.parts[bird].supports()[0]);
+    let mut actor = Actor {
+        connected: true,
+        team: SOLO,
+        ..Actor::default()
+    };
+    actor.spawn(Point::new(514, 1250, 0), 0);
+    frame.players.push(actor);
+    let camera = Camera {
+        center: [540., 1030., 48.],
+        zoom: 2.,
+        pitch: 55f32.to_radians(),
+        ..Camera::default()
+    };
+    let mut capture_state = |tag: &str, frame: &Frame| -> anyhow::Result<u64> {
+        let live = gallery.draw(Scene::new(camera, frame))?;
+        let edited = gallery.draw(Scene::preview_state(
+            camera,
+            preview.clone(),
+            1,
+            frame.tick,
+            &frame.interactions,
+            &frame.destruction,
+        ))?;
+        if let Some(dir) = &gallery.capture {
+            live.save(dir.join(format!("nest-{tag}.png")))?;
+        }
+        assert!(live == edited, "{tag} differs in preview");
+        let mut hidden = Scene::new(camera, frame);
+        let x = map
+            .interactions
+            .animations
+            .iter()
+            .find(|c| c.part == Some(bird as u16))
+            .unwrap()
+            .anchor
+            .x;
+        hidden.sprites.retain(|s| s.feet.x != x);
+        let background = gallery.draw(hidden)?;
+        let mut moment = 0u64;
+        let mut area = 0u64;
+        for (x, y, pixel) in live.enumerate_pixels() {
+            if background.get_pixel(x, y) != pixel {
+                moment += u64::from(y);
+                area += 1;
+            }
+        }
+        assert!(area > 500, "{tag} has only {area} visible pixels");
+        Ok(moment / area)
+    };
+    capture_state("perch", &frame)?;
+    let mut combat = Combat::default();
+    for _ in 0..3 * HZ {
+        frame.tick += 1;
+        frame.events.clear();
+        combat.step(
+            &mut frame,
+            &[Command {
+                aim: Point::new(514, 1000, 16),
+                fire: true,
+                ..Default::default()
+            }],
+        );
+        if frame.destruction.broken(bush) {
+            break;
+        }
+    }
+    assert!(frame.destruction.broken(bush));
+    assert!(frame.destruction.broken(bird));
+    let high = capture_state("break", &frame)?;
+    frame.tick += HZ / 3;
+    let falling = capture_state("fall", &frame)?;
+    frame.tick += HZ;
+    let low = capture_state("rest", &frame)?;
+    assert!(
+        falling > high && low > falling && low > high + 70,
+        "{high} {falling} {low}"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<()> {
     use bulanci_core::arena::{interactions::vampire::Action, map_id, Actor, Command, Point, SOLO};
     use std::sync::Arc;
-    let capture = std::env::var_os("BULANCI_CAPTURE_LANDMARKS").map(std::path::PathBuf::from);
-    if let Some(dir) = &capture {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
-    let mut canvas = Canvas::new();
-    let mut draw = |scene: Scene| -> anyhow::Result<image::RgbaImage> {
-        canvas.clear();
-        canvas.world = Some(scene);
-        renderer.draw(&canvas)?;
-        renderer.capture()
-    };
+    let mut gallery = Gallery::new()?;
     let id = map_id("retail_exitus").unwrap();
     let mut frame = Frame {
         map: id,
@@ -194,8 +296,8 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
             yaw,
             ..Camera::default()
         };
-        let live = draw(Scene::new(camera, frame))?;
-        let edited = draw(Scene::preview_state(
+        let live = gallery.draw(Scene::new(camera, frame))?;
+        let edited = gallery.draw(Scene::preview_state(
             camera,
             preview.clone(),
             1,
@@ -205,8 +307,8 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
         ))?;
         let mut hidden = frame.clone();
         hidden.interactions.vampires.clear();
-        let base = draw(Scene::new(camera, &hidden))?;
-        if let Some(dir) = &capture {
+        let base = gallery.draw(Scene::new(camera, &hidden))?;
+        if let Some(dir) = &gallery.capture {
             live.save(dir.join(format!("vampire-{tag}.png")))?;
         }
         assert!(live == edited, "{tag} differs in preview");
