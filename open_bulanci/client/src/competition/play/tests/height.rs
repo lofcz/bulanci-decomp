@@ -49,17 +49,24 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
         }
         Ok(image)
     };
-    for (slug, a, b) in [
+    for (slug, a, b, crossing) in [
         (
             "castle",
             Point::new(1664, 1314, 0),
             Point::new(1664, 1056, 64),
+            Some(Point::new(1664, 1278, 0)),
         ),
-        ("mill", Point::new(192, 800, 0), Point::new(96, 704, 63)),
+        (
+            "mill",
+            Point::new(192, 800, 0),
+            Point::new(96, 704, 63),
+            None,
+        ),
         (
             "rooftops",
             Point::new(1996, 1560, 106),
             Point::new(1996, 1302, 0),
+            None,
         ),
     ] {
         let mut frame = scene(slug, a, b)?;
@@ -115,6 +122,32 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
             "{slug} only {exposed_pixels} visible player pixels"
         );
         let (x, y) = input.mouse;
+        if let Some(pos) = crossing {
+            let mut lane = frame.clone();
+            lane.mode = Mode::Tdm;
+            lane.players[0].team = 0;
+            lane.players[1].team = 1;
+            let mut mate = lane.players[0].clone();
+            mate.id = 2;
+            mate.name = "Leaf".to_owned();
+            mate.spawn(pos, 0);
+            lane.players.push(mate);
+            feed.from_game(SILENT, &lane, Some(0));
+            let warning = render(&feed, "friendly")?;
+            let red = warning
+                .enumerate_pixels()
+                .filter(|(px, py, p)| {
+                    let [r, g, b, _] = p.0;
+                    (482..505).contains(py)
+                        && r > 224
+                        && g < 164
+                        && b < 164
+                        && **p != scoped[(*px, *py)]
+                })
+                .count();
+            assert!(red > 50, "{red} warning pixels");
+            feed.from_game(SILENT, &frame, Some(0));
+        }
         assert!(
             (0.0..800.).contains(&x) && (0.0..600.).contains(&y),
             "{slug} {x} {y}"

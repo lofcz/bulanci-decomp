@@ -26,6 +26,9 @@ pub(super) fn exposure(controls: &Controls, frame: &Frame, actor: &Actor) -> Opt
             continue;
         }
         if let Some(target) = combat::body_target(frame, eye, center) {
+            if combat::friendly_blocker(frame, actor, target) {
+                continue;
+            }
             best = distance;
             opening = Some((target, radius));
         }
@@ -61,9 +64,10 @@ pub(super) fn sight(
     let length = from.distance_squared(to).isqrt();
     let range = combat::SNIPER_RANGE as i64;
     let blocked = cover.is_some() || length > range || !combat::visible(frame, from, to);
+    let friendly = !blocked && combat::friendly_blocker(frame, actor, to);
     let ready = actor.fire_ready <= frame.tick;
     let steady = combat::accuracy(frame, actor).spread == 0;
-    let color = if blocked {
+    let color = if blocked || friendly {
         RED
     } else if ready && steady {
         AQUA
@@ -87,6 +91,8 @@ pub(super) fn sight(
         "Out of range"
     } else if blocked {
         "Blocked"
+    } else if friendly {
+        "Ally in line"
     } else if !ready {
         "Cycling"
     } else if actor.motion.airborne() {
