@@ -95,6 +95,7 @@ impl Billboard {
 struct Layers {
     marks: Range<u32>,
     debris: Range<u32>,
+    shadows: u32,
     strokes: u32,
 }
 
@@ -666,8 +667,14 @@ impl Renderer {
             if height > 90. {
                 continue;
             }
-            let radius = fragment.half[0].max(fragment.half[1]) * (1.7 + height * 0.012);
-            let alpha = 158. * (1. - height / 90.) * (fragment.life * 6.).min(1.);
+            let radius = fragment.half.into_iter().fold(0., f32::max) * (1.3 + height * 0.009);
+            let density = match Finish::for_material(fragment.material).0 {
+                Finish::Rip => 57.,
+                Finish::Splinter => 94.,
+                Finish::Fracture => 43.,
+                _ => 146.,
+            };
+            let alpha = density * (1. - height / 90.) * (fragment.life * 6.).min(1.);
             self.sprites.push(Billboard {
                 area: [radius, radius * 0.87, 0., 0.],
                 slope: floor_gradient(map, foot),
@@ -677,6 +684,11 @@ impl Renderer {
                 kind: CONTACT,
             });
         }
+        let shadows = if scene.fragments.is_empty() {
+            0
+        } else {
+            self.sprites.len() as u32
+        };
         for (index, lamp) in map.lights.iter().enumerate() {
             if scene.broken_lights & (1u64 << index) != 0 {
                 continue;
@@ -785,6 +797,7 @@ impl Renderer {
         Layers {
             marks: mark_start..fragment_start as u32,
             debris: fragment_start as u32..self.sprites.len() as u32,
+            shadows,
             strokes: count,
         }
     }
@@ -960,6 +973,13 @@ impl Renderer {
         if !load_terrain {
             self.terrain(&mut pass, level, scene.camera);
         }
+        if layers.shadows > 0 {
+            pass.set_pipeline(&self.pipelines.sprites);
+            pass.set_bind_group(0, &level.actors, &[]);
+            pass.set_bind_group(1, &self.sheets.blank, &[]);
+            pass.set_vertex_buffer(0, self.stream.slice(..));
+            pass.draw(0..4, 0..layers.shadows);
+        }
         if !layers.debris.is_empty() {
             pass.set_pipeline(&self.pipelines.debris);
             pass.set_bind_group(0, &level.debris, &[]);
@@ -969,9 +989,9 @@ impl Renderer {
         pass.set_pipeline(&self.pipelines.sprites);
         pass.set_bind_group(0, &level.actors, &[]);
         pass.set_vertex_buffer(0, self.stream.slice(..));
-        if layers.strokes > 0 {
+        if layers.strokes > layers.shadows {
             pass.set_bind_group(1, &self.sheets.blank, &[]);
-            pass.draw(0..4, 0..layers.strokes);
+            pass.draw(0..4, layers.shadows..layers.strokes);
         }
         for (key, range) in &self.batches {
             pass.set_bind_group(1, self.sheets.get(*key), &[]);

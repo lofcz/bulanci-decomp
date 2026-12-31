@@ -445,6 +445,46 @@ fn uphill_sprite_and_contact_shadow_clear_the_same_inclined_surface() -> anyhow:
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn falling_fabric_and_wood_have_frayed_edges_and_snapped_ends() -> anyhow::Result<()> {
+    use bulanci_core::arena::map::Material;
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let camera = Camera {
+        center: [415., 394., 112.],
+        zoom: 4.,
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    let floor = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+    for material in [Material::Canvas, Material::Timber] {
+        let mut scene = Scene::new(camera, &frame);
+        scene.fragment(Fragment {
+            id: 8,
+            pos: camera.center,
+            rotation: [0., 0., 0., 1.],
+            half: [13., 9., 1.],
+            material,
+            life: 1.,
+        });
+        let chips = draw(scene, &mut canvas, &mut renderer)?;
+        let rows = (264..336).map(|y| {
+            (348..452)
+                .filter(|&x| floor.get_pixel(x, y) != chips.get_pixel(x, y))
+                .count()
+        });
+        let coverage = rows.clone().sum::<usize>();
+        assert!(
+            (1200..6200).contains(&coverage),
+            "{material:?} covers {coverage} pixels"
+        );
+        assert!(rows.filter(|&width| (1..102).contains(&width)).count() > 12);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn scars_follow_terrain_depth_and_rotating_debris_leaves_no_retained_pixels() -> anyhow::Result<()>
 {
     use bulanci_core::arena::map::Material;
