@@ -10,7 +10,22 @@ use bulanci_core::arena::{Command, Event, Phase, SOLO};
 fn release_guide_and_live_detonation_share_the_same_scene() -> anyhow::Result<()> {
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
     let cast = Cast::load()?;
+    let warehouse = bulanci_core::arena::map::Map::get(bulanci_core::arena::map_id("mill")?);
+    let board = warehouse
+        .parts
+        .iter()
+        .find(|p| p.tag == "warehouse shelf")
+        .unwrap();
+    let shelf = board.center();
     for (name, map, weapon, start, aim, zoom) in [
+        (
+            "rack",
+            "mill",
+            Weapon::Smoke,
+            [shelf.x, shelf.y, 0],
+            [shelf.x, shelf.y + 150, 0],
+            2.2,
+        ),
         (
             "flash",
             "mill",
@@ -68,7 +83,7 @@ fn release_guide_and_live_detonation_share_the_same_scene() -> anyhow::Result<()
             2.4,
         ),
     ] {
-        let start = Point::new(start[0], start[1], start[2]);
+        let mut start = Point::new(start[0], start[1], start[2]);
         let aim = Point::new(aim[0], aim[1], aim[2]);
         let mut actor = Actor {
             connected: true,
@@ -86,6 +101,17 @@ fn release_guide_and_live_detonation_share_the_same_scene() -> anyhow::Result<()
             players: vec![actor],
             ..Default::default()
         };
+        if name == "rack" {
+            use bulanci_core::arena::destruction::State;
+            frame.tick = 18;
+            let impacts = board.supports().iter().map(|&id| (id, u16::MAX));
+            frame.destruction = State::preview_at(warehouse, impacts, frame.tick);
+            start.z = frame.terrain().floor(Point::new(shelf.x, shelf.y, 256));
+            assert!(start.z > board.max.z);
+            frame.players[0].pos = start;
+            frame.players[0].dash_until = frame.tick + 1;
+            frame.players[0].velocity.y = 4 * bulanci_core::arena::combat::SUBPIXEL;
+        }
         assert!(frame.terrain().fits(start));
         let mut controls = Controls::new(Some(zoom));
         controls.camera.center = [
@@ -100,7 +126,7 @@ fn release_guide_and_live_detonation_share_the_same_scene() -> anyhow::Result<()
             assert_eq!(aim.z, start.z);
             assert_eq!(aim.y, start.y);
         }
-        let guide = throw_preview(&frame, &frame.players[0], aim).unwrap();
+        let guide = controls.throw_guide(&frame, &frame.players[0]).unwrap();
         let mut effects = Effects::new()?;
         let mut render =
             |frame: &Frame, effects: &Effects, cursor: bool, stage: &str| -> anyhow::Result<_> {

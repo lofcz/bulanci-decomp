@@ -1,7 +1,7 @@
 use super::{Actor, Camera, Controls, Frame, Point, Weapon};
 use crate::competition::world::{Decal, Finish, Scene};
 use crate::gfx::{Canvas, Color};
-use bulanci_core::arena::combat::{throw_preview, Combat, HEIGHT};
+use bulanci_core::arena::combat::{throw_preview, Combat, ThrowPreview, HEIGHT};
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod render;
@@ -39,6 +39,17 @@ fn arc(scene: &mut Scene, camera: Camera, path: &[Point], tint: Color) {
 }
 
 impl Controls {
+    fn throw_guide(&self, frame: &Frame, actor: &Actor) -> Option<ThrowPreview> {
+        let mut next = frame.clone();
+        next.tick += 1;
+        let mut release = actor.clone();
+        let mut cmd = self.pending();
+        cmd.fire = false;
+        cmd.aim = self.target(frame, actor);
+        Combat::predict(&next, &mut release, cmd);
+        throw_preview(frame, &release, release.aim)
+    }
+
     pub(super) fn trajectory(&self, canvas: &mut Canvas, frame: &Frame, actor: &Actor) {
         let Some(scene) = &mut canvas.world else {
             return;
@@ -52,13 +63,7 @@ impl Controls {
         if actor.flash_until > frame.tick || actor.fire_ready > frame.tick + 1 {
             return;
         }
-        let aim = self.target(frame, actor);
-        let mut release = actor.clone();
-        let mut cmd = self.pending();
-        cmd.fire = false;
-        cmd.aim = aim;
-        Combat::predict(frame, &mut release, cmd);
-        let Some(guide) = throw_preview(frame, &release, release.aim) else {
+        let Some(guide) = self.throw_guide(frame, actor) else {
             return;
         };
         arc(scene, self.camera, &guide.path, tint);
