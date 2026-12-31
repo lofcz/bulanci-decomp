@@ -332,13 +332,15 @@ impl View<'_> {
             }
         };
         let mut heading = bearing(self.camera, p.velocity);
+        let terrain = frame.terrain();
         let floor = Point {
-            z: frame.terrain().floor(p.pos),
+            z: terrain.floor(p.pos),
             ..p.pos
         };
-        let ground = frame.terrain().clear(p.pos, floor + Point::new(0, 0, 1));
+        let ground = terrain.clear(p.pos, floor + Point::new(0, 0, 1));
+        let radius = side * 0.24;
         if ground {
-            self.scene.raised_shadow(p.pos, floor, side * 0.24);
+            self.scene.raised_shadow(p.pos, floor, radius);
         }
         let mut anchor = p.pos;
         match p.weapon {
@@ -371,6 +373,11 @@ impl View<'_> {
                     heading = (heading + frame.tick as usize / 3) % 8;
                 }
                 anchor.z += 4;
+                let top = anchor + Point::new(0, 0, radius.ceil() as i32);
+                if let Some(cover) = terrain.trace(p.pos, top) {
+                    let clearance = (cover.pos.z - floor.z) / 2;
+                    anchor.z = cover.pos.z - clearance.min(radius.ceil() as i32);
+                }
             }
         }
         let payload = &self.art.payload;

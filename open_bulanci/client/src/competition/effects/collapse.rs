@@ -2,6 +2,168 @@ use super::*;
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn a_corner_throw_breaks_the_pane_while_banking_off_the_frame() -> Result<()> {
+    use bulanci_core::arena::{
+        content,
+        map::{Map, Material},
+    };
+    use serde_json::json;
+    let mut source = Map::source(0);
+    let parts = source["parts"].as_array_mut().unwrap();
+    let beam = parts.len();
+    let pane = beam + 1;
+    parts.extend([
+        json!({"min":[1076,102,0],"max":[1154,110,72],"material":"Steel","tag":"frame","mass_grams":42000}),
+        json!({"min":[1154,110,0],"max":[1158,188,72],"material":"Glass","tag":"window","mass_grams":8200}),
+    ]);
+    let mut frame = match_at(&[Point::new(1076, 188, 0)]);
+    frame.playtest = Some(content::playtest(&source)?);
+    frame.players[0].weapon = Weapon::Smoke;
+    let mut camera = Preview::new(Point::new(1132, 149, 32), 3.8)?;
+    camera.camera.pitch = 38_f32.to_radians();
+    camera.camera.yaw = 32_f32.to_radians();
+    let intact = camera.draw(&frame, None, "bank_intact")?;
+    let mut combat = combat::Combat::default();
+    let aim = Point::new(1236, 28, 16);
+    let launch = Command {
+        aim,
+        mx: 1,
+        my: -1,
+        weapon: Some(Weapon::Smoke),
+        fire: true,
+        ..Default::default()
+    };
+    let mut runner = frame.players[0].clone();
+    let mut next = frame.clone();
+    next.tick += 1;
+    combat::Combat::predict(
+        &next,
+        &mut runner,
+        Command {
+            fire: false,
+            ..launch
+        },
+    );
+    let guide = combat::throw_preview(&frame, &runner, aim).unwrap();
+    ticks(&mut combat, &mut camera.fx, &mut frame, launch);
+    for _ in 0..HZ {
+        if frame.destruction.broken(pane) {
+            break;
+        }
+        ticks(&mut combat, &mut camera.fx, &mut frame, Command::default());
+    }
+    let wall = frame
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Impact(hit) => Some(hit),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(wall.len(), 2, "{:?}", frame.events);
+    assert_eq!(wall[0].material, Material::Glass);
+    assert!(wall[0].broken);
+    assert_eq!(wall[1].material, Material::Steel);
+    assert_eq!(wall[0].energy, wall[1].energy);
+    assert!(frame.destruction.damage(beam) > 0 && !frame.destruction.broken(beam));
+    let bank = frame.clone();
+    let hit = camera.draw(&frame, None, "bank_contact")?;
+    assert!(difference(&intact, &hit) > 500);
+    for _ in 0..8 {
+        ticks(&mut combat, &mut camera.fx, &mut frame, Command::default());
+    }
+    let p = frame.ordnance[0].pos;
+    assert!(p.x > 1158 && p.y > 110 && guide.path.contains(&p), "{p:?}");
+    let exit = camera.draw(&frame, None, "bank_exit")?;
+    assert!(difference(&hit, &exit) > 500);
+    assert_eq!(hit, camera.draw(&bank, None, "")?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn a_dropping_worktop_drives_a_thrown_grenade_back_to_the_ground() -> Result<()> {
+    use bulanci_core::arena::{
+        content,
+        destruction::State,
+        map::{Map, Material},
+    };
+    use serde_json::json;
+    let mut source = Map::source(0);
+    let parts = source["parts"].as_array_mut().unwrap();
+    let leg = parts.len();
+    parts.extend([
+        json!({"min":[1138,163,0],"max":[1146,179,100],"material":"Glass","tag":"support","mass_grams":11000}),
+        json!({"min":[1138,104,100],"max":[1190,179,104],"material":"Timber","tag":"shelf","mass_grams":42000}),
+    ]);
+    let mut frame = match_at(&[Point::new(1060, 132, 0)]);
+    frame.playtest = Some(content::playtest(&source)?);
+    frame.players[0].weapon = Weapon::Explosive;
+    frame.tick = 18;
+    frame.destruction = State::preview_at(frame.map(), [(leg as u16, u16::MAX)], frame.tick);
+    let mut camera = Preview::new(Point::new(1130, 136, 35), 3.7)?;
+    camera.camera.pitch = 24_f32.to_radians();
+    let mut combat = combat::Combat::default();
+    let aim = Point::new(1468, 132, 16);
+    let guide = combat::throw_preview(&frame, &frame.players[0], aim).unwrap();
+    let launch = Command {
+        aim,
+        weapon: Some(Weapon::Explosive),
+        fire: true,
+        ..Default::default()
+    };
+    ticks(&mut combat, &mut camera.fx, &mut frame, launch);
+    for _ in 0..6 {
+        ticks(&mut combat, &mut camera.fx, &mut frame, Command::default());
+    }
+    let before = camera.draw(&frame, None, "canopy_flight")?;
+    for _ in 0..HZ / 3 {
+        ticks(&mut combat, &mut camera.fx, &mut frame, Command::default());
+        if frame.events.iter().any(|e| {
+            matches!(e, Event::Impact(hit) if hit.material == Material::Timber && hit.normal.z < 0)
+        }) {
+            break;
+        }
+    }
+    let flight = frame.ordnance[0];
+    assert!(
+        flight.velocity.z < 0 && guide.path.contains(&flight.pos),
+        "{flight:?}"
+    );
+    assert!(frame.destruction.descending((leg + 1) as u16));
+    let bank = frame.clone();
+    let hit = camera.draw(&frame, None, "canopy_contact")?;
+    assert!(difference(&before, &hit) > 500);
+    let mut hidden = frame.clone();
+    hidden.ordnance.clear();
+    let cover = camera.draw(&hidden, None, "")?;
+    let pixels = |angle: Camera, image: &RgbaImage, empty: &RgbaImage| {
+        let [x, y] = angle.project(flight.pos).map(|p| p as u32);
+        let face = |i: &RgbaImage| image::imageops::crop_imm(i, x - 20, y - 33, 40, 80).to_image();
+        difference(&face(image), &face(empty))
+    };
+    let overhead = pixels(camera.camera, &hit, &cover);
+    let overhead_angle = camera.camera;
+    camera.camera.yaw = -110_f32.to_radians();
+    camera.camera.pitch = 12_f32.to_radians();
+    let side = camera.draw(&frame, None, "canopy_underside")?;
+    let empty = camera.draw(&hidden, None, "")?;
+    let visible = pixels(camera.camera, &side, &empty);
+    camera.camera = overhead_angle;
+    assert_eq!(overhead, 0, "grenade appears through wood");
+    assert!(visible > 50, "missing grenade under shelf {visible}");
+    for _ in 0..4 {
+        ticks(&mut combat, &mut camera.fx, &mut frame, Command::default());
+    }
+    assert!(frame.ordnance[0].pos.z < flight.pos.z);
+    let next = camera.draw(&frame, None, "canopy_down")?;
+    assert!(difference(&hit, &next) > 500);
+    assert_eq!(hit, camera.draw(&bank, None, "")?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn dropping_a_shipping_crate_breaks_the_lower_glass_counter_and_releases_the_spool() -> Result<()> {
     use bulanci_core::arena::{content, map::Map};
     use serde_json::json;
