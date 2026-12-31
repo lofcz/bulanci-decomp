@@ -201,17 +201,13 @@ fn custom_light_windows_go_dark_on_the_assigned_break_bit() -> anyhow::Result<()
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn roofs_reveal_players_without_fading_the_rest_of_the_building() -> anyhow::Result<()> {
-    use bulanci_core::arena::Point;
+    use bulanci_core::arena::{content, Actor, Point};
     let map = (0..Map::count())
         .map(Map::get)
         .find(|m| !m.ground_texture.is_empty())
         .unwrap();
     let mut source = Map::source(map.id);
     let center = Point::new(map.width / 2, map.height / 2, 0);
-    for field in ["scenery", "parts", "solids", "brushes", "lights"] {
-        source[field] = json!([]);
-    }
-    source["interactions"] = json!({});
     source["atlas"] = json!(map.ground_texture);
     source["cutouts"] = json!([{
         "origin":[center.x,center.y+200,90], "size":[690,400], "tilt":std::f32::consts::FRAC_PI_2,
@@ -223,12 +219,25 @@ fn roofs_reveal_players_without_fading_the_rest_of_the_building() -> anyhow::Res
         yaw: 0.,
         pitch: std::f32::consts::FRAC_PI_2,
     };
-    let map = Arc::new(Map::preview(&source)?);
+    let mut frame = Frame {
+        map: map.id,
+        phase: Phase::Live,
+        playtest: Some(content::playtest(&source)?),
+        players: vec![Actor {
+            connected: true,
+            hp: 100,
+            pos: center,
+            ..Actor::default()
+        }],
+        ..Frame::default()
+    };
     let mut draw = capture()?;
-    let closed = draw(Scene::preview(camera, map.clone(), 4), "roof")?;
-    let mut scene = Scene::preview(camera, map, 4);
-    scene.clearings.push(center);
-    let open = draw(scene, "roof-clearing")?;
+    let closed = draw(Scene::new(camera, &frame), "roof")?;
+    frame.players[0].visible = true;
+    let open = draw(Scene::new(camera, &frame), "roof-clearing")?;
+    frame.players[0].hp = 0;
+    let restored = draw(Scene::new(camera, &frame), "roof-restored")?;
+    assert_eq!(closed, restored);
     let mut center_pixels = 0;
     for (x, y, color) in closed.enumerate_pixels() {
         let delta = color

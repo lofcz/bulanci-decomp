@@ -156,6 +156,10 @@ impl Default for Cutout {
 }
 
 impl Cutout {
+    pub fn overhead(&self) -> bool {
+        self.roof || self.canopy || self.fx == CutoutFx::Wind
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
             valid_position(self.origin)

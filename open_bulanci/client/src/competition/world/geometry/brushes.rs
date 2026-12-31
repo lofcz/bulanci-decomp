@@ -96,7 +96,7 @@ impl Builder {
         let [r, g, b] = image.tint;
         let cover = if image.roof {
             ROOF
-        } else if image.canopy || image.fx == CutoutFx::Wind {
+        } else if image.overhead() {
             CANOPY
         } else {
             0

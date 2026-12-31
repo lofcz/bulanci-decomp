@@ -3,7 +3,7 @@ use bulanci_core::arena::{
     destruction::{Fragment, State, Terrain},
     map::Map,
     rules::Zone,
-    scenery::MeshInstance,
+    scenery::{Cutout, MeshInstance},
     Frame, Mode, Point,
 };
 
@@ -213,12 +213,7 @@ impl Scene {
         scene.broken_lights = frame.broken_lights;
         scene.tick = frame.tick;
         scene.landmarks(frame.seed, &frame.interactions, &frame.destruction);
-        if frame
-            .map()
-            .cutouts
-            .iter()
-            .any(|c| c.canopy || c.fx == bulanci_core::arena::scenery::CutoutFx::Wind)
-        {
+        if frame.map().cutouts.iter().any(Cutout::overhead) {
             scene.clearings.extend(
                 frame
                     .players
