@@ -26,6 +26,80 @@ fn attached(scene: &Scene, painted: usize) -> bool {
     })
 }
 
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn a_flank_keeps_the_hatch_clear_in_the_live_frame() -> anyhow::Result<()> {
+    let mut gallery = Gallery::new()?;
+    let cast = Cast::load()?;
+    let map = bulanci_core::arena::map::Map::get(map_id("retail_eight_bit")?);
+    let guard = &map.interactions.sentries[0];
+    let camera = Camera {
+        center: vector(guard.lanes[0].muzzle),
+        zoom: 1.75,
+        ..Camera::default()
+    };
+    let mut run = |flank: Option<Point>, label: &str| -> anyhow::Result<image::RgbaImage> {
+        let mut frame = Frame {
+            tick: guard.interval,
+            phase: Phase::Live,
+            map: map.id,
+            destruction: destruction::State::preview(
+                map,
+                guard.shield.into_iter().map(|id| (id, u16::MAX)),
+            ),
+            ..Frame::default()
+        };
+        let target = guard.lanes[0].muzzle + Point::new(159, 0, -guard.lanes[0].muzzle.z);
+        for pos in std::iter::once(target).chain(flank) {
+            assert!(frame.terrain().fits(pos));
+            let mut player = Actor {
+                id: frame.players.len() as u8,
+                connected: true,
+                visible: true,
+                team: SOLO,
+                ..Actor::default()
+            };
+            player.spawn(pos, 0);
+            frame.players.push(player);
+        }
+        let mut combat = Combat::default();
+        combat.step(&mut frame, &[Command::default(); 2]);
+        frame.players.truncate(1);
+        for _ in 0..guard.windup {
+            frame.events.clear();
+            frame.tick += 1;
+            combat.step(&mut frame, &[Command::default()]);
+        }
+        let shot = frame.events.iter().any(|e| matches!(e, Event::Shot { .. }));
+        assert_eq!(shot, flank.is_none());
+        let mut fx = Effects::new()?;
+        fx.observe(&frame);
+        let mut scene = Scene::new(camera, &frame);
+        cast.scene(&mut scene, camera, &frame, None);
+        fx.scene(&mut scene, &frame, camera, &cast);
+        let image = gallery.draw(scene)?;
+        if let Some(dir) = &gallery.capture {
+            image.save(dir.join(format!("held-{label}.png")))?;
+        }
+        Ok(image)
+    };
+    let clear = run(None, "clear")?;
+    let rear = run(Some(Point::new(495, 82, 0)), "rear")?;
+    let side = run(Some(Point::new(495, 531, 0)), "crossfire")?;
+    let hatch = run(Some(Point::new(454, 265, 0)), "hatch")?;
+    assert!(rear == side && rear == hatch);
+    let changed = rear
+        .pixels()
+        .zip(clear.pixels())
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(
+        changed > 800,
+        "the active sentry only changed {changed} pixels"
+    );
+    Ok(())
+}
+
 fn draw_shot(
     gallery: &mut Gallery,
     frame: &Frame,
