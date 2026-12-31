@@ -91,11 +91,11 @@ pub(super) fn sampler(device: &gpu::Device) -> gpu::Sampler {
     })
 }
 
-pub(super) fn materials(
+pub(super) fn materials<const N: usize>(
     device: &gpu::Device,
     queue: &gpu::Queue,
-    pipelines: [&gpu::RenderPipeline; 2],
-) -> Result<[gpu::BindGroup; 2]> {
+    pipelines: [&gpu::RenderPipeline; N],
+) -> Result<[gpu::BindGroup; N]> {
     let albedo = tiles(device, queue, "studio/materials.png")?;
     let normals = tiles(device, queue, "studio/materials_normals.png")?;
     let sampler = sampler(device);

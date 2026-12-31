@@ -3,6 +3,11 @@ struct Light {
     color: vec4f,
 }
 
+struct Deck {
+    lo:vec4f,
+    hi:vec4f,
+}
+
 struct Scene {
     center: vec4f,
     right: vec4f,
@@ -23,6 +28,8 @@ struct Scene {
     tiles: array<vec4u, 160>,
     coverage:array<vec4u,160>,
     clearings:array<vec4f,100>,
+    lens:vec4f,
+    decks:array<Deck,24>,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -57,6 +64,19 @@ fn project(p: vec3f) -> vec2f {
 
 fn clip(p: vec3f) -> vec4f {
     return vec4f(to_clip(project(p)/(midpoint*2.)),depth(p),1.);
+}
+
+fn suspended(p:vec3f)->bool {
+    if p.z<scene.focus.z+28. {
+        return false;
+    }
+    for (var i=0u;i<u32(scene.lens.w);i++) {
+        let deck=scene.decks[i];
+        if all(p>=deck.lo.xyz) && all(p.xy<=deck.hi.xy) {
+            return true;
+        }
+    }
+    return false;
 }
 
 fn sun_uv(p: vec3f) -> vec2f {
@@ -224,7 +244,12 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         }
     }
     let mip=max(0.,log2(max(1.,source.z/max(0.001,abs(area.z))))-0.58);
-    return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw),mip,vec4f(feet,slope.y),scatter);
+    var paint=color;
+    if scene.lens.w>0. && suspended(feet) {
+        let edge=distance(project(feet),scene.lens.xy)-scene.lens.z;
+        paint.a*=mix(0.13,1.,smoothstep(-30.*scene.center.w,0.,edge));
+    }
+    return Sprite(clip(p),p,source.xy+source.zw*c,disc,paint,kind,sign(area.zw),mip,vec4f(feet,slope.y),scatter);
 }
 
 const flare_stroke=1u;
@@ -688,6 +713,20 @@ fn canopy(v:Surface)->@location(0) vec4f {
 
 @fragment
 fn surface(v:Surface) -> @location(0) vec4f {
+    return paint_surface(v,false);
+}
+
+@fragment
+fn bridge(v:Surface) -> @location(0) vec4f {
+    let c=paint_surface(v,true);
+    let edge=distance(v.pixel.xy,scene.lens.xy)-scene.lens.z;
+    let feather=max(1.,min(scene.lens.z*0.33,46.*scene.center.w));
+    let mask=smoothstep(-feather,0.,edge);
+    let alpha=mix(0.115,1.,mask);
+    return vec4f(c.rgb,c.a*alpha);
+}
+
+fn paint_surface(v:Surface, overlay:bool) -> vec4f {
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
     let px = dpdx(v.pos);
@@ -701,10 +740,12 @@ fn surface(v:Surface) -> @location(0) vec4f {
     let sight = v.pos-scene.focus.xyz;
     let focus = v.pixel.xy-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
     let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
-    if !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
+    let in_passage=scene.lens.w>0. && distance(v.pixel.xy,scene.lens.xy)<scene.lens.z && suspended(v.pos);
+    if overlay!=in_passage {discard;}
+    if !overlay && !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
        dot(focus,focus)<scene.focus.w*scene.focus.w {
         let border = dot(focus,focus)/(scene.focus.w*scene.focus.w);
-        if smoothstep(0.7,1.,border)<grain(v.pixel.xy) {
+        if smoothstep(0.93,1.,border)<grain(v.pixel.xy) {
             discard;
         }
     }

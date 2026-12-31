@@ -8,6 +8,7 @@ use bytemuck::{Pod, Zeroable};
 
 pub(super) mod contact;
 mod occlusion;
+mod passage;
 mod redraw;
 pub(super) use occlusion::Occlusion;
 
@@ -52,6 +53,7 @@ pub(super) struct Uniforms {
     tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
     coverage: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
     clearings: [Vector; bulanci_core::arena::MAX_PLAYERS],
+    passage: passage::Passage,
 }
 
 fn extend([x, y, z]: Vec3, w: f32) -> Vector {
@@ -210,6 +212,7 @@ impl Uniforms {
         }
         self.clearings(scene);
         self.focus = scene.cutaway();
+        self.crossings(scene, map);
         self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);
         let mut tiles = Tiles::default();

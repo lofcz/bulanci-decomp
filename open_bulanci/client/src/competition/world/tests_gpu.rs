@@ -930,3 +930,86 @@ fn current_follows_a_bent_stream_and_replays_at_the_same_tick() -> anyhow::Resul
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn crossing_opens_an_entire_engagement_only_from_the_lower_floor() -> anyhow::Result<()> {
+    use crate::competition::studio::Cast;
+    use bulanci_core::arena::{Actor, Phase};
+
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let cast = Cast::load()?;
+    let mut frame = Frame {
+        mode: Mode::Tdm,
+        phase: Phase::Live,
+        ..Frame::default()
+    };
+    let floor = Point::new(1024, 768, 0);
+    let deck = Point { z: 96, ..floor };
+    for (i, (dx, dy)) in [(0, 0), (93, -15), (-100, -14), (-10, -90), (13, 102)]
+        .into_iter()
+        .enumerate()
+    {
+        let feet = floor + Point::new(dx, dy, 0);
+        let mut actor = Actor {
+            id: i as u8,
+            connected: true,
+            team: (i % 2) as u8,
+            ..Actor::default()
+        };
+        actor.spawn(feet, 0);
+        actor.aim = if i == 0 {
+            feet + Point::new(68, 0, 16)
+        } else {
+            floor + Point::new(0, 0, 16)
+        };
+        assert!(frame.terrain().fits(feet));
+        frame.players.push(actor);
+    }
+    for (name, zoom, pitch, yaw) in [
+        ("touch", 1., 55_f32, 0_f32),
+        ("shoulder", 1.35, 55., 90.),
+        ("macro", 3.25, 41., 0.),
+        ("turn", 2., 47., -126.),
+        ("overhead", 1.65, 90., 180.),
+    ] {
+        let camera = Camera {
+            center: vector(floor + Point::new(0, 0, 16)),
+            zoom,
+            pitch: pitch.to_radians(),
+            yaw: yaw.to_radians(),
+        };
+        let mut render = |frame: &Frame, focus| {
+            let mut scene = Scene::new(camera, frame);
+            scene.focus(focus);
+            cast.scene(&mut scene, camera, frame, None);
+            draw(scene, &mut canvas, &mut renderer)
+        };
+        let fight = render(&frame, floor)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            fight.save(std::path::PathBuf::from(dir).join(format!("crossing_{name}.png")))?;
+        }
+        let count = |a: &image::RgbaImage, b: &image::RgbaImage| {
+            a.pixels()
+                .zip(b.pixels())
+                .filter(|(l, r)| (0..3).any(|i| l[i].abs_diff(r[i]) > 30))
+                .count() as f32
+                / (zoom * zoom)
+        };
+        for id in 0..frame.players.len() {
+            let mut filtered = frame.clone();
+            filtered.players[id].visible = false;
+            let alone = render(&filtered, floor)?;
+            let changed = count(&fight, &alone);
+            assert!(
+                changed > 270.,
+                "{name} player {id} reduced to {changed:.0} pixels"
+            );
+        }
+        let bridge = render(&frame, deck)?;
+        assert!(count(&bridge, &fight) > 4500.);
+        assert!(render(&frame, floor)? == fight);
+    }
+    Ok(())
+}

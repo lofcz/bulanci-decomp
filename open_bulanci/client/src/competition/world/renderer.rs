@@ -118,6 +118,7 @@ fn floor_gradient(map: Terrain<'_>, foot: Point) -> [f32; 2] {
 
 struct Pipelines {
     terrain: gpu::RenderPipeline,
+    bridge: gpu::RenderPipeline,
     canopy: gpu::RenderPipeline,
     ground: gpu::RenderPipeline,
     shadow: gpu::RenderPipeline,
@@ -205,6 +206,14 @@ impl Pipelines {
                 COLOR,
                 None,
                 depth(true),
+            ),
+            bridge: build(
+                "mesh",
+                "bridge",
+                &[Some(Vertex::format()), Some(Instance::format())],
+                COLOR,
+                Some(gpu::BlendState::ALPHA_BLENDING),
+                depth(false),
             ),
             canopy: build(
                 "mesh",
@@ -300,6 +309,7 @@ struct Level {
     models: Vec<Batch>,
     instances: gpu::Buffer,
     surface: gpu::BindGroup,
+    bridge: gpu::BindGroup,
     canopy: gpu::BindGroup,
     floor: gpu::BindGroup,
     actors: gpu::BindGroup,
@@ -371,6 +381,12 @@ impl Level {
             surface: bind(
                 device,
                 &pipelines.terrain,
+                uniforms,
+                &masks(artwork.cutouts()),
+            ),
+            bridge: bind(
+                device,
+                &pipelines.bridge,
                 uniforms,
                 &masks(artwork.cutouts()),
             ),
@@ -556,7 +572,7 @@ pub(crate) struct Renderer {
     uniforms: gpu::Buffer,
     sky: gpu::BindGroup,
     level: Option<Level>,
-    materials: [gpu::BindGroup; 2],
+    materials: [gpu::BindGroup; 3],
     leaves: gpu::BindGroup,
     sheets: Sheets,
     sprites: Vec<Billboard>,
@@ -569,8 +585,11 @@ pub(crate) struct Renderer {
 impl Renderer {
     pub fn new(device: &gpu::Device, queue: &gpu::Queue) -> Result<Self> {
         let pipelines = Pipelines::new(device);
-        let materials =
-            textures::materials(device, queue, [&pipelines.terrain, &pipelines.ground])?;
+        let materials = textures::materials(
+            device,
+            queue,
+            [&pipelines.terrain, &pipelines.ground, &pipelines.bridge],
+        )?;
         let leaves = device.create_bind_group(&gpu::BindGroupDescriptor {
             label: Some("Overhead foliage"),
             layout: &pipelines.canopy.get_bind_group_layout(1),
@@ -843,10 +862,7 @@ impl Renderer {
         })
     }
 
-    fn terrain(&self, pass: &mut gpu::RenderPass<'_>, level: &Level, camera: super::Camera) {
-        pass.set_pipeline(&self.pipelines.terrain);
-        pass.set_bind_group(0, &level.surface, &[]);
-        pass.set_bind_group(1, &self.materials[0], &[]);
+    fn geometry(&self, pass: &mut gpu::RenderPass<'_>, level: &Level, camera: super::Camera) {
         pass.set_vertex_buffer(0, level.vertex.slice(..));
         pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
         for model in &level.models {
@@ -863,6 +879,13 @@ impl Renderer {
         Chunk::visible(&level.chunks, camera, &level.scenery, |range| {
             pass.draw_indexed(range, 0, 0..1);
         });
+    }
+
+    fn terrain(&self, pass: &mut gpu::RenderPass<'_>, level: &Level, camera: super::Camera) {
+        pass.set_pipeline(&self.pipelines.terrain);
+        pass.set_bind_group(0, &level.surface, &[]);
+        pass.set_bind_group(1, &self.materials[0], &[]);
+        self.geometry(pass, level, camera);
         pass.set_pipeline(&self.pipelines.ground);
         pass.set_bind_group(0, &level.floor, &[]);
         pass.set_bind_group(1, &self.materials[1], &[]);
@@ -870,6 +893,12 @@ impl Renderer {
         pass.set_pipeline(&self.pipelines.sky);
         pass.set_bind_group(0, &self.sky, &[]);
         pass.draw(0..3, 0..1);
+        if let Some(view) = level.uniforms.passage_view(camera) {
+            pass.set_pipeline(&self.pipelines.bridge);
+            pass.set_bind_group(0, &level.bridge, &[]);
+            pass.set_bind_group(1, &self.materials[2], &[]);
+            self.geometry(pass, level, view);
+        }
         if level.uniforms.show_canopy() {
             pass.set_pipeline(&self.pipelines.canopy);
             pass.set_bind_group(0, &level.canopy, &[]);
