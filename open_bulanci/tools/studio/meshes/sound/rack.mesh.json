@@ -1,0 +1,8 @@
+{
+  "pivot": "source",
+  "materials": {
+    "Vinyl": {"surface": "Canvas", "color": [30, 38, 55]},
+    "Deck": {"surface": "Steel", "color": [67, 81, 98]},
+    "Nickel": {"surface": "Steel", "color": [158, 162, 165]}
+  }
+}

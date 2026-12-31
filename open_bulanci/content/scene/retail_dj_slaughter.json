@@ -24,5 +24,11 @@
   {"mesh":"sound/woofer","origin":[1364,333,300],"size":[0.85,0.55,0.55],"solid":0},
   {"mesh":"sound/woofer","origin":[1579,443,160],"size":[2.06,1.31,1.31],"solid":0},
   {"mesh":"sound/woofer","origin":[1525,473,77],"size":[1.03,0.6,0.6],"solid":0},
-  {"mesh":"sound/woofer","origin":[1680,381,333],"size":[0.81,0.55,0.55],"solid":0}
+  {"mesh":"sound/woofer","origin":[1680,381,333],"size":[0.81,0.55,0.55],"solid":0},
+  {"mesh":"sound/rack","origin":[149,230,0],"size":[1,1,0.8],"solid":0},
+  {"mesh":"sound/rack","origin":[448,230,0],"size":[1,1,0.8],"solid":0},
+  {"mesh":"sound/rack","origin":[747,230,0],"size":[1,1,0.8],"solid":0},
+  {"mesh":"sound/rack","origin":[1045,230,0],"size":[1,1,0.8],"solid":0},
+  {"mesh":"sound/rack","origin":[1344,230,0],"size":[1,1,0.8],"solid":0},
+  {"mesh":"sound/rack","origin":[1643,230,0],"size":[1,1,0.8],"solid":0}
 ]

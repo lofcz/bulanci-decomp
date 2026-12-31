@@ -9,6 +9,10 @@ class ProjectedScenery(unittest.TestCase):
         stage = next(p for p in dj_slaughter().cutouts if p.get("solids"))
         points, indices = stage["vertices"], stage["indices"]
         edges = Counter()
+        floor = {(x, y) for x, y, z, _, _ in points if not z}
+        for x, y, z, _, _ in points:
+            if z and abs(y - TILT * z) < 0.001:
+                self.assertIn((x, y), floor)
         for i in range(0, len(indices), 3):
             a, b, c = (tuple(points[k][:3]) for k in indices[i:i + 3])
             self.assertEqual(len({a, b, c}), 3)

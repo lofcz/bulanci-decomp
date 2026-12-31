@@ -155,8 +155,8 @@ class Retail(Arena):
                     continue
                 first = len(vertices)
                 vertices.extend((p, q))
-                for px, py, z, u, v in (p, q):
-                    vertices.append([px, round(py - TILT * z, 4), 0,
+                for px, py, _, u, v in (p, q):
+                    vertices.append([px, py, 0,
                                      round(u + du / self.sheet["width"], 8),
                                      round(v + dv / self.sheet["height"], 8)])
                 if p[2]:
@@ -258,6 +258,9 @@ def dj_slaughter():
         return max(0, min(330, (bottom - v) * 470))
 
     club.relief("stage", 0, 0, 330, stage, speakers, (64, 12))
+    backstage = round(speakers(0, 0) * TILT, 4)
+    club.brushes.append(dict(shape="block", lo=[0, 0.5, 0], hi=[WIDTH * UNIT, backstage, 0.5],
+                             edge=0, tint=[55, 62, 78], solid=stage[0]))
     club.animation("turntable", 448, 81, 208)
     club.animation("disc_jockey", 463, 63, 237)
     for section in club.span(16, 16, 24, "Steel"):
