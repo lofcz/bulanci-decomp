@@ -1,12 +1,12 @@
 use super::super::document::{index, vector, Id};
 use super::*;
-use bulanci_core::arena::HZ;
 
 pub(super) enum Control {
     Button(Press),
     Index(usize),
     Link(String, Kind, bool),
     Facing(String),
+    Pause(usize),
     Damage,
     Trigger,
 }
@@ -20,6 +20,8 @@ pub(super) enum Press {
     InsertLane,
     FitArea,
     FitMine,
+    Pause(bool),
+    Stage(bool),
 }
 
 const DIRECTIONS: [[i32; 3]; 4] = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
@@ -250,7 +252,16 @@ impl Editor {
                 } else {
                     ["end_ms", "left", "top", "offset"]
                 };
-                for (field, label) in [(time, "End ms"), (left, "Left"), (top, "Top")] {
+                let time_path = path(&format!("{cel}/{time}"));
+                rows.push(Row::new(
+                    "End ms",
+                    src.pointer(&time_path)
+                        .and_then(index)
+                        .unwrap_or_default()
+                        .to_string(),
+                    Field::Time(time_path),
+                ));
+                for (field, label) in [(left, "Left"), (top, "Top")] {
                     rows.push(num(&format!("{cel}/{field}"), label, 1.));
                 }
                 rows.extend(triple(
@@ -282,6 +293,35 @@ impl Editor {
                         _ => "None".to_owned(),
                     };
                     rows.push(row("Guard", text, Control::Trigger));
+                }
+                let clip = &self.doc.full.interactions.animations[id.1];
+                if clip.trigger.is_none() && clip.on_break {
+                    rows.push(Row::title("Damage poses"));
+                    if i > 0 && i < clip.stages.len() {
+                        rows.push(num(&format!("stages/{i}"), "At damage", 1.));
+                    }
+                    rows.push(button("Stage", "Add pose", Press::Stage(true)));
+                    if !clip.stages.is_empty() {
+                        rows.push(button("Reduce", "Cut pose", Press::Stage(false)));
+                    }
+                } else if clip.trigger.is_none() {
+                    rows.push(Row::title("Idle delays"));
+                    let count = clip.pauses_ms.len();
+                    if count > 0 {
+                        let i = self.logic.pause % count;
+                        rows.push(row(
+                            "Delay",
+                            format!("{} / {count}", i + 1),
+                            Control::Pause(count),
+                        ));
+                        rows.push(Row::new(
+                            "Pause ms",
+                            clip.pauses_ms[i].to_string(),
+                            Field::Time(path(&format!("pauses_ms/{i}"))),
+                        ));
+                        rows.push(button("Reduce", "Cut delay", Press::Pause(false)));
+                    }
+                    rows.push(button("Wait", "Add delay", Press::Pause(true)));
                 }
                 rows.push(Row::title("Source image"));
                 let fits = super::super::interactions::actor_atlas(
@@ -317,9 +357,7 @@ impl Editor {
                 self.timeline = 0.;
                 if id.0 == Kind::Actor && self.logic.preview {
                     self.logic.damage = u16::MAX;
-                    let clip = &self.doc.full.interactions.animations[id.1];
-                    let pause = clip.pauses_ms.first().copied().unwrap_or_default();
-                    self.timeline = f64::from((pause * HZ).div_ceil(1000));
+                    self.timeline = self.actor_tick(id.1, 0);
                     self.sync_actor();
                 }
             }
@@ -334,6 +372,58 @@ impl Editor {
                     );
                     self.seek_actor(id.1);
                 }
+            }
+            Control::Pause(count) => {
+                self.logic.pause = (self.logic.pause as i32 + by).rem_euclid(count as i32) as usize;
+                self.seek_actor(id.1);
+            }
+            Control::Button(Press::Pause(add)) => {
+                let mut delays = self.doc.full.interactions.animations[id.1]
+                    .pauses_ms
+                    .clone();
+                let mut pause = self.logic.pause % delays.len().max(1);
+                if add {
+                    ensure!(delays.len() < 64, "At most 64 delays");
+                    pause = delays.len();
+                    delays.push(1000);
+                } else {
+                    ensure!(!delays.is_empty(), "No idle delay");
+                    delays.remove(pause);
+                    pause = pause.min(delays.len().saturating_sub(1));
+                }
+                self.doc.edit("Idle delay", |src, _| {
+                    id.0.items(src)?[id.1]["pauses_ms"] = json!(delays);
+                    Ok(())
+                })?;
+                self.logic.pause = pause;
+                self.seek_actor(id.1);
+            }
+            Control::Button(Press::Stage(add)) => {
+                let clip = &self.doc.full.interactions.animations[id.1];
+                let part = clip.part.context("Bind a breakable first")?;
+                let hp = self.doc.full.parts[usize::from(part)].hit_points(&self.doc.full);
+                let mut stages = clip.stages.clone();
+                if add {
+                    ensure!(
+                        stages.len() + 1 < clip.frames.len(),
+                        "Keep one frame for the break"
+                    );
+                    let next = if let Some(&prev) = stages.last() {
+                        ensure!(hp - prev > 1, "Reduce the previous threshold first");
+                        prev + (hp - prev) / 2
+                    } else {
+                        0
+                    };
+                    stages.push(next);
+                } else {
+                    stages.pop();
+                }
+                self.doc.edit("Damage pose", |src, _| {
+                    id.0.items(src)?[id.1]["stages"] = json!(stages);
+                    Ok(())
+                })?;
+                self.logic.key = stages.len().saturating_sub(1);
+                self.seek_actor(id.1);
             }
             Control::Damage => {
                 ensure!(!self.doc.sliced, "Switch to all floors for damage previews");

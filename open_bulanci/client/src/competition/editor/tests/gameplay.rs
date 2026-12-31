@@ -332,3 +332,101 @@ fn one_way_arrivals_stay_inert_after_adding_and_removing_another_pair() -> Resul
     assert_eq!(e.doc.full.interactions.portals[1].exits, [0]);
     Ok(())
 }
+
+#[test]
+fn roster_and_material_controls_preserve_geometry_and_survive_a_pack_roundtrip() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    let pristine = e.doc.source.clone();
+    let ground = e.doc.full.ground;
+    let title = e.doc.full.name.clone();
+    e.modify(field(&e, "Profile"), 1, None)?;
+    let i = e.logic.surface.expect("selected surface");
+    assert_ne!(e.doc.full.surfaces[i].material, ground);
+    assert_eq!(e.doc.source, pristine);
+    let penetration = e.doc.full.surfaces[i].penetration;
+    e.modify(field(&e, "Penetration"), 1, None)?;
+    e.modify(field(&e, "Tag"), 0, Some("siding"))?;
+    e.open_roster();
+    for _ in 0..4 {
+        e.modify(field(&e, "Rival"), 0, None)?;
+    }
+    assert!(e.rows().iter().all(|r| r.label != "Rival"));
+    e.modify(field(&e, "Opponent"), 1, None)?;
+    e.modify(field(&e, "Weapon"), -1, None)?;
+    e.modify(field(&e, "Color"), 1, None)?;
+    e.modify(field(&e, "Speed %"), 0, Some("155"))?;
+    e.modify(field(&e, "Hits"), 0, Some("4"))?;
+    assert!(e.modify(field(&e, "Speed %"), 0, Some("300")).is_err());
+    let arena = game(&e)?;
+    let loaded = arena.frame().map();
+    let rivals = &loaded.interactions.opponents;
+    assert_eq!(rivals.len(), 4);
+    assert_eq!(rivals[0].weapon, Some(bulanci_core::arena::Weapon::Rocket));
+    assert_eq!(rivals[0].hits, 4);
+    assert_eq!(rivals[0].color, Some(0));
+    assert_eq!(rivals[0].speed_percent, 155);
+    assert_eq!(loaded.ground, ground);
+    assert_eq!(loaded.name, title);
+    assert_eq!(loaded.surfaces[i].penetration, penetration + 5);
+    assert_eq!(loaded.surfaces[i].tag, "siding");
+    assert_eq!(e.doc.source["solids"], pristine["solids"]);
+    assert_eq!(e.doc.source["drops"], pristine["drops"]);
+    e.modify(field(&e, "Remove"), 0, None)?;
+    assert_eq!(e.doc.full.interactions.opponents.len(), 3);
+    e.doc.undo(false)?;
+    assert_eq!(&e.doc.full.interactions.opponents, rivals);
+    Ok(())
+}
+#[test]
+fn ambient_delays_and_damage_pose_thresholds_drive_the_same_samples_as_the_game() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "retail_bedtime_story")?;
+    let i = e
+        .doc
+        .full
+        .interactions
+        .animations
+        .iter()
+        .position(|a| a.part.is_none() && a.trigger.is_none())
+        .expect("ambient");
+    e.select(Id(Kind::Actor, i), false);
+    e.modify(field(&e, "Wait"), 0, None)?;
+    e.modify(field(&e, "Pause ms"), 0, Some("115000"))?;
+    e.modify(field(&e, "Wait"), 0, None)?;
+    e.modify(field(&e, "Delay"), -1, None)?;
+    e.modify(field(&e, "Frame"), 1, None)?;
+    assert!(e.timeline > 6000.);
+    let clip = &e.doc.full.interactions.animations[i];
+    let actual = clip.sample(
+        e.timeline as u32,
+        0,
+        &Default::default(),
+        &Default::default(),
+    );
+    assert_eq!(actual, Some(&clip.frames[1]));
+    e.modify(field(&e, "Reduce"), 0, None)?;
+    let mut e = template(&dir, "retail_eight_bit")?;
+    let i = e
+        .doc
+        .full
+        .interactions
+        .animations
+        .iter()
+        .position(|a| a.stages.len() >= 2)
+        .expect("damage stages");
+    e.select(Id(Kind::Actor, i), false);
+    let count = e.doc.full.interactions.animations[i].stages.len();
+    e.modify(field(&e, "Reduce"), 0, None)?;
+    e.modify(field(&e, "Stage"), 0, None)?;
+    assert_eq!(e.logic.key, count - 1);
+    let upper = e.logic.damage;
+    e.modify(field(&e, "At damage"), -1, None)?;
+    let now = game(&e)?;
+    assert_eq!(
+        now.frame().map().interactions.animations[i].stages[count - 1],
+        upper - 1
+    );
+    assert_eq!(e.logic.damage, upper - 1);
+    Ok(())
+}

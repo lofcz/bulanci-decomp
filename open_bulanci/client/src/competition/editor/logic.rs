@@ -16,6 +16,9 @@ use serde_json::json;
 #[derive(Default)]
 pub(super) struct Controls {
     pub key: usize,
+    pub pause: usize,
+    pub opponent: usize,
+    pub surface: Option<usize>,
     pub preview: bool,
     pub damage: u16,
 }
@@ -255,13 +258,25 @@ impl Editor {
         }
     }
 
+    pub(super) fn actor_tick(&self, index: usize, local_ms: u32) -> f64 {
+        let clip = &self.doc.full.interactions.animations[index];
+        let count = self.logic.pause % clip.pauses_ms.len().max(1);
+        let sequence = clip
+            .pauses_ms
+            .iter()
+            .take(count + 1)
+            .map(|&ms| u64::from(ms))
+            .sum::<u64>();
+        let elapsed = sequence + count as u64 * u64::from(clip.duration()) + u64::from(local_ms);
+        (elapsed * u64::from(HZ)).div_ceil(1000) as f64
+    }
+
     pub(super) fn seek_actor(&mut self, index: usize) {
         let clip = &self.doc.full.interactions.animations[index];
         self.logic.key %= clip.frames.len();
         let start = |i: usize| i.checked_sub(1).map_or(0, |p| clip.frames[p].end_ms);
-        let pause = clip.pauses_ms.first().copied().unwrap_or_default();
-        let ms = start(self.logic.key).saturating_sub(start(clip.stages.len())) + pause;
-        self.timeline = f64::from((ms * HZ).div_ceil(1000));
+        let ms = start(self.logic.key).saturating_sub(start(clip.stages.len()));
+        self.timeline = self.actor_tick(index, ms);
         self.running = false;
         self.logic.preview = true;
         self.logic.damage = clip.stages.get(self.logic.key).copied().unwrap_or(u16::MAX);

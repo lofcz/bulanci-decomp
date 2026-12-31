@@ -270,7 +270,26 @@ impl View {
                 hi[i] = hi[i].max(pixel[i]);
             }
         };
+        if doc.selected.len() > 1 {
+            for selected in &doc.selected {
+                selected
+                    .bounds(&doc.source)
+                    .faces(cam)
+                    .into_iter()
+                    .for_each(&mut include);
+            }
+        }
         match id.0 {
+            Kind::Mine => {
+                let radius = bulanci_core::arena::combat::MINE_PROXIMITY as f32 * cam.zoom;
+                for &Id(kind, i) in &doc.selected {
+                    if kind == Kind::Mine {
+                        let [x, y] = cam.project(map.mines[i]);
+                        include([x - radius, y - radius]);
+                        include([x + radius, y + radius]);
+                    }
+                }
+            }
             Kind::Actor => {
                 let clip = &map.animations[id.1];
                 let scale = f32::from(clip.scale) * cam.zoom / 1000.;
@@ -413,7 +432,7 @@ impl View {
                 if let Some(depth) = hit {
                     hits.push((id, depth, 0.))
                 }
-            } else if b.lo == b.hi {
+            } else if b.lo == b.hi || (id.0 == Kind::Portal && b.lo[..2] == b.hi[..2]) {
                 let d = if id.0 == Kind::Flow {
                     doc.full.interactions.currents[id.1]
                         .path

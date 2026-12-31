@@ -157,6 +157,7 @@ impl Editor {
             }
             Cmd::Tool(Tool::Logic(kind)) => self.logic_tool(kind)?,
             Cmd::Tool(tool) => self.choose_tool(tool),
+            Cmd::Opponents => self.open_roster(),
             Cmd::Planes => {
                 if !self.view.planes {
                     self.doc.planes()?;

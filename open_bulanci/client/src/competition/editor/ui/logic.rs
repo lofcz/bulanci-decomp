@@ -48,6 +48,13 @@ impl Editor {
                     .active(self.tool == tool),
             );
         }
+        let count = self.doc.full.interactions.opponents.len();
+        b.push(Button::new(
+            [596, 549, 193, 21],
+            format!("Training opponents   {count}"),
+            Cmd::Opponents,
+            "Configure roaming rivals at free landing points",
+        ));
         let has_blocked = self.doc.issues.iter().any(|issue| issue.target.0.marker());
         b.push(
             Button::new(

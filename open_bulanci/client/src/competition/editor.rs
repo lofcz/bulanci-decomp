@@ -108,6 +108,7 @@ enum Cmd {
     LogicList(document::Kind),
     Planes,
     FitPins,
+    Opponents,
     Property(usize, i32),
     Scroll(i32),
     Unlink,

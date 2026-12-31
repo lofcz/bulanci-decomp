@@ -1,4 +1,5 @@
 mod gameplay;
+mod roster;
 use super::document::{list, resize, Kind};
 use super::Editor;
 use anyhow::{ensure, Context, Result};
@@ -11,6 +12,7 @@ enum Field {
     Position(usize),
     Size(usize),
     Number(String, f32),
+    Time(String),
     Mass(String),
     Angle(String),
     Text(String),
@@ -18,6 +20,8 @@ enum Field {
     Toggle(String),
     Walkable,
     Play,
+    Surface(usize),
+    Rival(roster::Edit),
     Pulse(usize),
     SetView,
     RecallView,
@@ -88,6 +92,7 @@ impl Row {
                 | Field::Walkable
                 | Field::Toggle(_)
                 | Field::Pulse(_)
+                | Field::Rival(roster::Edit::Add | roster::Edit::Remove)
                 | Field::SetView
                 | Field::RecallView
                 | Field::Control(Control::Button(_))
@@ -101,6 +106,7 @@ impl Row {
                 | Field::Size(_)
                 | Field::Text(_)
                 | Field::Number(_, _)
+                | Field::Time(_)
                 | Field::Mass(_)
                 | Field::Angle(_)
         )
@@ -372,8 +378,24 @@ impl Editor {
                 ));
             }
         }
-        if let Some(i) = surfaces.iter().position(|s| s["material"] == *material) {
+        let current = surfaces.iter().position(|s| s["material"] == *material);
+        let editable = if self.doc.active().is_none() {
+            self.logic
+                .surface
+                .filter(|i| *i < surfaces.len())
+                .or(current)
+        } else {
+            current
+        };
+        if let Some(i) = editable {
             rows.push(Row::title("Shared surface"));
+            if self.doc.active().is_none() {
+                rows.push(Row::new(
+                    "Profile",
+                    surfaces[i]["material"].as_str().unwrap_or_default(),
+                    Field::Surface(i),
+                ));
+            }
             rows.push(Row::text("Tag", format!("/surfaces/{i}/tag"), src));
             for (key, label, step) in [
                 ("density", "Density", 25.),
@@ -386,6 +408,9 @@ impl Editor {
                 let path = format!("/surfaces/{i}/{key}");
                 rows.push(Row::numeric(label, num(&path, 0.), path, step));
             }
+        }
+        if self.doc.active().is_none() {
+            self.roster_rows(&mut rows);
         }
         rows
     }
@@ -494,11 +519,26 @@ impl Editor {
                     .to_owned();
                 (path, json!(step(&choices, &current, by)?))
             }
+            Field::Rival(edit) => return self.edit_rival(edit, by),
+            Field::Surface(i) => {
+                let count = self.doc.full.surfaces.len();
+                ensure!(count > 0, "No surface profiles");
+                self.logic.surface = Some((i as i32 + by).rem_euclid(count as i32) as usize);
+                return Ok(());
+            }
             Field::Play => {
                 self.mode = step(&Mode::ALL, &self.mode, by)?;
                 return Ok(());
             }
             Field::Text(path) => (path, json!(typed.unwrap_or_default().trim())),
+            Field::Time(path) => {
+                let ms = if let Some(value) = typed {
+                    value.trim().parse::<u32>()?
+                } else {
+                    row.value.parse::<u32>()?.saturating_add_signed(by)
+                };
+                (path, json!(ms))
+            }
             Field::Mass(path) => {
                 let grams = if let Some(value) = typed {
                     value.trim().parse::<u32>()?
@@ -527,6 +567,12 @@ impl Editor {
             } else {
                 write(src, &path, value)
             }
-        })
+        })?;
+        if let Some(super::Id(Kind::Actor, i)) = self.doc.active() {
+            if !self.doc.sliced {
+                self.seek_actor(i);
+            }
+        }
+        Ok(())
     }
 }

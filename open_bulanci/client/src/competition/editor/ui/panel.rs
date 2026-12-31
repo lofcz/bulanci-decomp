@@ -350,7 +350,7 @@ impl Editor {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
-                Tab::Logic => "Click a name to browse".into(),
+                Tab::Logic => return,
                 Tab::Scene => "Shift adds to selection".into(),
                 Tab::Assets if self.browse_images && self.stamp.is_none() => {
                     "Click an image to preview".into()
