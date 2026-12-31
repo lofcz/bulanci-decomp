@@ -25,6 +25,7 @@ enum Field {
     Pulse(usize),
     SetView,
     RecallView,
+    NativeSize,
     Heading,
 }
 
@@ -97,6 +98,7 @@ impl Row {
                 | Field::Rival(roster::Edit::Add | roster::Edit::Remove)
                 | Field::SetView
                 | Field::RecallView
+                | Field::NativeSize
                 | Field::Control(Control::Button(_))
                 | Field::Heading
         )
@@ -284,6 +286,9 @@ impl Editor {
                                     v[key].as_bool().unwrap_or_default(),
                                     Field::Toggle(path(key)),
                                 ));
+                            }
+                            if id.owner(src).is_none() {
+                                rows.push(Row::new("Scale", "Actual size", Field::NativeSize));
                             }
                         } else {
                             rows.push(Row::choice(
@@ -517,6 +522,7 @@ impl Editor {
                 self.view.focus(v.center, v.zoom);
                 return Ok(());
             }
+            Field::NativeSize => return self.replace_model(active()?, None),
             Field::Choice(path, choices) => {
                 let current = self
                     .doc
@@ -525,7 +531,13 @@ impl Editor {
                     .and_then(Value::as_str)
                     .unwrap_or_else(|| if path.ends_with("/fx") { "None" } else { "" })
                     .to_owned();
-                (path, json!(step(&choices, &current, by)?))
+                let choice = step(&choices, &current, by)?;
+                if let Some(id @ super::Id(Kind::Mesh, _)) = self.doc.active() {
+                    if path.ends_with("/mesh") {
+                        return self.replace_model(id, Some(choice));
+                    }
+                }
+                (path, json!(choice))
             }
             Field::Rival(edit) => return self.edit_rival(edit, by),
             Field::Surface(i) => {

@@ -1,3 +1,4 @@
+mod model;
 use super::audit::CELL;
 use super::document::{insert, list, unbind, Id, Kind};
 use super::view::{dist, snap, Bounds, Pixel, Vec3};
@@ -86,17 +87,6 @@ pub(super) struct Draft {
     pub value: Value,
     pub bounds: Bounds,
     pub walkable: bool,
-}
-
-fn mesh_box(name: &str, mut b: Bounds) -> Result<Value> {
-    let (lo, hi) = scenery::bounds(name).context("Asset is missing")?;
-    let size: Vec3 = std::array::from_fn(|i| (b.hi[i] - b.lo[i]) / (hi[i] - lo[i]).max(0.001));
-    for i in 0..3 {
-        b.lo[i] -= lo[i] * size[i];
-    }
-    Ok(serde_json::to_value(scenery::MeshInstance::new(
-        name, b.lo, size,
-    ))?)
 }
 
 impl Editor {
@@ -244,28 +234,9 @@ impl Editor {
                 (Kind::Cutout, value)
             }
             Tool::Mesh => {
-                let name = *self
-                    .meshes
-                    .get(self.asset)
-                    .context("Pack contains no meshes")?;
-                let (lo, hi) = scenery::bounds(name).context("Missing mesh bounds")?;
-                let scale = if drag {
-                    (b.hi[0] - b.lo[0]).max(b.hi[1] - b.lo[1])
-                        / (hi[0] - lo[0]).max(hi[1] - lo[1]).max(0.001)
-                } else {
-                    96. / (0..3).map(|i| hi[i] - lo[i]).fold(0.001, f32::max)
-                };
-                for i in 0..3 {
-                    let span = (hi[i] - lo[i]) * scale;
-                    let origin = if i == 2 {
-                        point[2]
-                    } else {
-                        (b.lo[i] + b.hi[i] - span) * 0.5
-                    };
-                    b.lo[i] = origin;
-                    b.hi[i] = origin + span;
-                }
-                (Kind::Mesh, mesh_box(name, b)?)
+                let (asset, bounds) = self.model_draft(point, drag.then_some(end), size[0])?;
+                b = bounds;
+                (Kind::Mesh, asset)
             }
             _ => (Kind::Solid, json!([int(b.lo), int(b.hi), slope, material])),
         };
@@ -299,6 +270,12 @@ impl Editor {
                 let tag = id.value(level)["mesh"]
                     .as_str()
                     .unwrap_or_else(|| id.0.label());
+                let profile = Kind::Part
+                    .list(level)
+                    .iter()
+                    .find(|p| p["mesh"] == tag && id.0 == Kind::Mesh);
+                let material = profile.map_or(material, |p| &p["material"]);
+                let tag = profile.and_then(|p| p["tag"].as_str()).unwrap_or(tag);
                 json!({"min":lo,"max":hi,"material":material,"mesh":"","tag":tag})
             } else {
                 json!([lo, hi, "Flat", material])

@@ -20,6 +20,55 @@ fn paint(editor: &mut Editor, kind: Kind, a: [f32; 3], b: [f32; 3]) -> Result<()
 }
 
 #[test]
+fn models_keep_authored_dimensions_and_part_profiles_when_placed_or_replaced() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "rooftops")?;
+    let (i, part) = e
+        .doc
+        .full
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, p)| !p.mesh.is_empty())
+        .unwrap();
+    let part = part.clone();
+    let reference = Id(Kind::Part, i);
+    e.select(reference, false);
+    let extent = |b: view::Bounds| -> [f32; 3] { std::array::from_fn(|i| b.hi[i] - b.lo[i]) };
+    let close = |a: [f32; 3], b: [f32; 3]| {
+        for i in 0..3 {
+            assert!((a[i] - b[i]).abs() < 0.001, "{a:?} differs from {b:?}");
+        }
+    };
+    let expected = extent(reference.bounds(&e.doc.source));
+    e.tool = Tool::Mesh;
+    e.asset = e.meshes.iter().position(|name| *name == part.mesh).unwrap();
+    let point = [1024., 1024., 0.];
+    let draft = e.draft(point, e.cursor)?;
+    close(extent(draft.bounds), expected);
+    e.doc.put(draft.kind, draft.value, false)?;
+    let placed = e.doc.active().unwrap();
+    close(extent(placed.bounds(&e.doc.source)), expected);
+    e.collider(Kind::Part)?;
+    let id = e.doc.active().unwrap();
+    let owner = &e.doc.full.parts[id.1];
+    assert_eq!(owner.material, part.material);
+    assert_eq!(owner.tag, part.tag);
+    e.select(placed, false);
+    e.modify(field(&e, "Yaw"), 0, Some("37"))?;
+    let prior = placed.bounds(&e.doc.source);
+    e.modify(field(&e, "Mesh"), 1, None)?;
+    let replaced = placed.bounds(&e.doc.source);
+    close(replaced.center(), prior.center());
+    close(extent(replaced), extent(prior));
+    assert_ne!(e.doc.full.scenery[placed.1].mesh, part.mesh);
+    assert_eq!(placed.owner(&e.doc.source), Some(id));
+    e.doc.undo(false)?;
+    assert_eq!(e.doc.full.scenery[placed.1].mesh, part.mesh);
+    Ok(())
+}
+
+#[test]
 fn find_reaches_hidden_objects_and_pack_assets_without_mutating_the_map() -> Result<()> {
     use winit::keyboard::KeyCode::*;
     let dir = Sandbox::new()?;
