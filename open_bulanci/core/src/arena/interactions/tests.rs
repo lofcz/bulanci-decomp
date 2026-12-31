@@ -420,6 +420,74 @@ fn sentry_target(frame: &mut Frame, lane: &Lane) {
 }
 
 #[test]
+fn a_flanked_guard_waits_under_cover_then_commits_the_volley() {
+    let mut scene = scene("retail_eight_bit");
+    let map = scene.level();
+    let guard = &map.interactions.sentries[0];
+    assert!(scene
+        .destruction
+        .harm(&map, guard.shield.unwrap(), u16::MAX));
+    let lanes = &guard.lanes;
+    for (side, lane) in lanes.iter().enumerate() {
+        let other = &lanes[1 - side];
+        for flank in [
+            Point::new(495, 82, 0),
+            Point::new(454, 265, 0),
+            Point::new(496, 256, 45),
+            other.muzzle + Point::new(other.facing.x * 159, other.facing.y * 159, -other.muzzle.z),
+        ] {
+            let mut frame = scene.clone();
+            sentry_target(&mut frame, lane);
+            add_player(&mut frame, flank);
+            frame.tick = guard.interval;
+            tick(&mut frame);
+            assert!(
+                frame.interactions.watches.is_empty(),
+                "{flank:?} did not hold lane {side}"
+            );
+            assert!(frame.events.is_empty());
+            frame.players[1].hp = 0;
+            frame.tick += guard.interval;
+            tick(&mut frame);
+            assert_eq!(frame.interactions.watches[0].lane, side as u16);
+            frame.players[1].spawn(flank, frame.tick);
+            frame.tick += guard.windup;
+            tick(&mut frame);
+            assert!(frame
+                .events
+                .iter()
+                .any(|e| matches!(e,Event::Shot { from, .. } if *from==lane.muzzle)));
+        }
+    }
+}
+
+#[test]
+fn legacy_sentries_pick_an_occupied_lane_and_validate_opt_in_exclusions() {
+    let mut frame = scene("retail_eight_bit");
+    let map = frame.level();
+    let guard = &map.interactions.sentries[0];
+    let mut data = crate::arena::map::Map::source(frame.map);
+    let source = &mut data["interactions"]["sentries"][0];
+    source.as_object_mut().unwrap().remove("exclusions");
+    source.as_object_mut().unwrap().remove("crossfire_lockout");
+    frame.playtest = Some(crate::arena::content::playtest(&data).unwrap());
+    assert!(frame
+        .destruction
+        .harm(&map, guard.shield.unwrap(), u16::MAX));
+    for lane in &guard.lanes {
+        sentry_target(&mut frame, lane);
+    }
+    frame.tick = guard.interval;
+    tick(&mut frame);
+    assert_eq!(frame.interactions.watches.len(), 1);
+    let mut settings = guard.clone();
+    settings.exclusions[0].min.x = -1;
+    assert!(settings.validate(&map).is_err());
+    settings.exclusions = vec![guard.exclusions[0].clone(); Sentry::MAX_EXCLUSIONS + 1];
+    assert!(settings.validate(&map).is_err());
+}
+
+#[test]
 fn an_empty_lane_sends_the_mouse_back_under_cover_but_cannot_cancel_guard_buckshot() {
     for (slug, retreat) in [("retail_bedtime_story", true), ("retail_eight_bit", false)] {
         let start = scene(slug);

@@ -612,6 +612,8 @@ fn sentry_range() -> Frame {
         duration: 64,
         exposure: Some([24, 45]),
         retreat_if_empty: false,
+        exclusions: Vec::new(),
+        crossfire_lockout: false,
         lanes: vec![Lane {
             min: Point::default(),
             max: Point::new(32, 32, 32),

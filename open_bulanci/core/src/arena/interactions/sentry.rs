@@ -17,7 +17,17 @@ pub struct Sentry {
     pub exposure: Option<[u32; 2]>,
     #[serde(default)]
     pub retreat_if_empty: bool,
+    #[serde(default)]
+    pub exclusions: Vec<Exclusion>,
+    #[serde(default)]
+    pub crossfire_lockout: bool,
     pub lanes: Vec<Lane>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Exclusion {
+    pub min: Point,
+    pub max: Point,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +65,8 @@ impl Watch {
 }
 
 impl Sentry {
+    pub const MAX_EXCLUSIONS: usize = 16;
+
     pub(in crate::arena) fn covers(&self, frame: &Frame, pos: Point) -> bool {
         self.enabled(&frame.destruction) && self.lanes.iter().any(|lane| lane.sees(frame, pos))
     }
@@ -79,6 +91,14 @@ impl Sentry {
             "invalid sentry settings"
         );
         let corner = Point::new(map.width, map.height, 4096);
+        ensure!(
+            self.exclusions.len() <= Self::MAX_EXCLUSIONS
+                && self.exclusions.iter().all(|zone| {
+                    inside(zone.min, Point::default(), zone.max)
+                        && inside(zone.max, zone.min, corner)
+                }),
+            "invalid sentry exclusion"
+        );
         for lane in &self.lanes {
             let Point { x, y, z } = lane.facing;
             ensure!(
@@ -101,6 +121,25 @@ impl Sentry {
             .players
             .iter()
             .any(|actor| actor.alive() && lane.sees(frame, actor.pos))
+    }
+
+    fn held(&self, frame: &Frame) -> bool {
+        let occupied = |min, max| {
+            frame
+                .players
+                .iter()
+                .any(|actor| actor.alive() && inside(actor.pos, min, max))
+        };
+        self.exclusions
+            .iter()
+            .any(|zone| occupied(zone.min, zone.max))
+            || self.crossfire_lockout
+                && self
+                    .lanes
+                    .iter()
+                    .filter(|lane| occupied(lane.min, lane.max))
+                    .nth(1)
+                    .is_some()
     }
 }
 
@@ -168,6 +207,7 @@ pub(super) fn tick(frame: &mut Frame, map: &Map, slot: &mut u32) {
             || !now.is_multiple_of(sentry.interval)
             || !sentry.enabled(&frame.destruction)
             || watches.iter().any(|w| usize::from(w.index) == i)
+            || sentry.held(frame)
         {
             continue;
         }
