@@ -192,3 +192,84 @@ fn an_exposed_shoulder_takes_part_of_a_blast_behind_a_corner() {
     assert!(exposed > 0 && exposed < full / 4, "{exposed} of {full}");
     assert_eq!(injury(32), 0);
 }
+
+#[test]
+fn recorded_utility_reproduces_the_flight_contacts_and_detonation_across_seeks(
+) -> anyhow::Result<()> {
+    use crate::arena::{
+        tape::{IndexedPlayback, Recorder, Tape},
+        Arena, Settings,
+    };
+    for (level, weapon) in [
+        ("mill", Weapon::Smoke),
+        ("castle", Weapon::Flash),
+        ("grove", Weapon::Explosive),
+    ] {
+        let settings = Settings {
+            map: crate::arena::map_id(level)?,
+            seats: 4,
+            ..Settings::new(Mode::Lives)
+        };
+        let mut game = Arena::new(settings)?;
+        let mut recording = Recorder::new(settings);
+        let mut commands = vec![Command::default(); game.frame.players.len()];
+        game.step(&commands);
+        recording.append(&game.frame, &[], &commands)?;
+        let actor = &game.frame.players[0];
+        let dx = if actor.pos.x < game.frame.map().width / 2 {
+            276
+        } else {
+            -276
+        };
+        let aim = actor.pos + Point::new(dx, 80, 0);
+        commands[0] = Command {
+            aim,
+            weapon: Some(weapon),
+            mx: dx.signum() as i8,
+            jump: true,
+            ..Default::default()
+        };
+        let mut before = game.frame.clone();
+        before.tick += 1;
+        let mut release = actor.clone();
+        Combat::predict(&before, &mut release, commands[0]);
+        let guide = throw_preview(&before, &release, aim).unwrap();
+        commands[0].fire = true;
+        let mut frames = vec![game.frame.clone()];
+
+        for elapsed in 0..=guide.ticks {
+            game.step(&commands);
+            recording.append(&game.frame, &[], &commands)?;
+            commands.fill(Command::default());
+            if elapsed < guide.ticks {
+                let shot = game
+                    .frame
+                    .ordnance
+                    .iter()
+                    .find(|p| p.owner == 0 && p.weapon == weapon)
+                    .unwrap();
+                assert!(
+                    guide.path.contains(&shot.pos),
+                    "{level} tick {elapsed} missed {:?}",
+                    shot.pos
+                );
+            }
+            frames.push(game.frame.clone());
+        }
+        assert!(game
+            .frame
+            .events
+            .iter()
+            .any(|e| matches!(e,Event::Blast{pos,weapon:w} if *pos==guide.landing && *w==weapon)));
+        let tape = Tape::decode(&recording.finish()?.encode()?)?;
+        let mut replay = IndexedPlayback::new(tape)?;
+        for seek in [guide.ticks / 2, 1] {
+            replay.restore(seek)?;
+            while replay.frame().tick < replay.duration() {
+                let frame = replay.advance()?;
+                assert_eq!(*frame, frames[frame.tick as usize - 1]);
+            }
+        }
+    }
+    Ok(())
+}

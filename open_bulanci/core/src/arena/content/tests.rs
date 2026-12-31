@@ -194,6 +194,7 @@ fn malformed_tuning_fails_both_compilation_and_mount() -> Result<()> {
     fs::write(&output, b"preserve")?;
     for (name, field, value, reason) in [
         ("movement.json", "/gravity", json!(129), "gravity"),
+        ("weapons.json", "/grenade/gravity", json!(63), "gravity"),
         (
             "weapons.json",
             "/machine_gun/gun/recoil",
@@ -229,6 +230,15 @@ fn tuning_respects_the_limits_used_by_prediction_and_ballistics() -> Result<()> 
         ("weapons.json", "/pistol/fire_ticks", 0),
         ("weapons.json", "/machine_gun/gun/damage", 65),
         ("weapons.json", "/rocket/blast/radius", 0),
+        ("weapons.json", "/grenade/speed", 0),
+        ("weapons.json", "/grenade/sleep_speed", 3000),
+        ("weapons.json", "/grenade/elasticity", 91),
+        ("weapons.json", "/grenade/breakthrough_percent", 101),
+        ("weapons.json", "/grenade/carry_percent", 201),
+        ("weapons.json", "/grenade/max_flight_ticks", 100),
+        ("weapons.json", "/grenade/min_flight_ticks", 0),
+        ("weapons.json", "/grenade/smoke_fuse_ticks", 75),
+        ("weapons.json", "/grenade/body_damage", 101),
     ] {
         let mut files = active().assets.clone();
         let mut config: serde_json::Value = serde_json::from_slice(&files[name])?;
