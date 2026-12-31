@@ -1,6 +1,6 @@
 use super::super::textures::{descriptor, image};
 use super::super::Scenery;
-use bulanci_core::arena::Point;
+use bulanci_core::arena::{scenery::Shape, Point};
 
 struct Contacts {
     offset: [i32; 2],
@@ -49,8 +49,16 @@ impl Contacts {
             spacing: scale,
             pixels: vec![[0; 4]; width * height],
         };
-        for s in &map.solids {
-            if s.min.z == 0 {
+        let mut hidden = vec![false; map.solids.len()];
+        for brush in &map.brushes {
+            if brush.replace && matches!(brush.shape, Shape::Clip) {
+                if let Some(slot) = brush.solid.and_then(|id| hidden.get_mut(usize::from(id))) {
+                    *slot = true;
+                }
+            }
+        }
+        for (s, hidden) in map.solids.iter().zip(hidden) {
+            if !hidden && s.min.z == 0 {
                 let height = s.max.z - s.min.z;
                 contacts.stamp(s.min, s.max, 10 + height / 3, 0.84);
             }
@@ -170,6 +178,29 @@ pub(in super::super) fn refresh(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn painted_clip_walls_skip_contact_shadows_but_adjacent_visible_walls_keep_them() {
+        use bulanci_core::arena::map::Map;
+        use serde_json::json;
+        let mut source = Map::source(0);
+        for field in ["cutouts", "scenery", "parts", "lights"] {
+            source[field] = json!([]);
+        }
+        source["solids"] = json!([
+            [[128, 128, 0], [256, 256, 64], "Flat", "Brick"],
+            [[384, 128, 0], [512, 256, 64], "Flat", "Brick"]
+        ]);
+        source["brushes"] = json!([{"shape":"clip","solid":0,"replace":true}]);
+        let scene = Scenery {
+            preview: Some(std::sync::Arc::new(Map::preview(&source).unwrap())),
+            ..Scenery::default()
+        };
+        let c = Contacts::patch(&scene, None);
+        let at = |x| c.pixels[(192 / c.spacing) as usize * c.size[0] + (x / c.spacing) as usize][0];
+        assert_eq!(at(192), 0);
+        assert_ne!(at(448), 0);
+    }
 
     #[test]
     fn rooted_trunks_receive_ground_contact_without_a_floating_shadow_band() {
