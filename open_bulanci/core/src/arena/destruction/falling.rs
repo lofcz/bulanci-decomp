@@ -27,11 +27,15 @@ pub struct Falling {
 }
 
 impl Fall {
+    fn contact_after(height: i32) -> u32 {
+        let steps = 2 * i64::from(HZ).pow(2) * i64::from(height.max(1));
+        let last = (steps - 1) / i64::from(GRAVITY * UNITS_PER_METER);
+        RELEASE_TICKS + last.isqrt() as u32 + 1
+    }
+
     fn landing_tick(&self, map: &Map) -> u32 {
         let height = map.parts[usize::from(self.index)].min.z - i32::from(self.floor);
-        let steps = 2 * i64::from(HZ).pow(2) * i64::from(height);
-        let last = (steps - 1) / i64::from(GRAVITY * UNITS_PER_METER);
-        self.start + RELEASE_TICKS + last.isqrt() as u32 + 1
+        self.start + Self::contact_after(height)
     }
 
     fn advance(
@@ -65,7 +69,56 @@ impl Fall {
     }
 }
 
+pub(in crate::arena) struct Overhead<'a> {
+    pub ticks: u32,
+    pub point: Point,
+    part: &'a Part,
+    power: i32,
+}
+
+impl Overhead<'_> {
+    pub fn exposure(&self, pos: Point) -> (i64, i64) {
+        let (_, gap) = contact(self.part, pos);
+        let damage = direct_damage(self.power, gap);
+        (i64::from(damage), -i64::from(gap))
+    }
+}
+
 impl State {
+    pub(in crate::arena) fn overhead<'a>(
+        &'a self,
+        map: &'a Map,
+        tick: u32,
+        feet: Point,
+        reaction: u32,
+    ) -> impl Iterator<Item = Overhead<'a>> + 'a {
+        self.falls.iter().filter_map(move |body| {
+            let elapsed = tick.wrapping_sub(body.start);
+            let head = feet.z + HEIGHT;
+            if elapsed < reaction || head < i32::from(body.floor) {
+                return None;
+            }
+            let part = &map.parts[usize::from(body.index)];
+            let (mut point, gap) = contact(part, feet);
+            if gap >= RADIUS {
+                return None;
+            }
+            let after = Fall::contact_after(part.min.z - head);
+            let ticks = after.checked_sub(elapsed)?;
+            let power = strength(map, part, body.sample(map, tick.wrapping_add(ticks)).drop);
+            if ticks == 0 || direct_damage(power, gap) == 0 {
+                return None;
+            }
+            point.z = part.min.z - body.sample(map, tick).drop - 1;
+            Some(Overhead {
+                ticks,
+                point,
+                part,
+                power,
+            })
+        })
+    }
+
     pub fn preview_at(map: &Map, impacts: impl IntoIterator<Item = (u16, u16)>, tick: u32) -> Self {
         let mut state = Self::default();
         for (index, energy) in impacts {
@@ -240,6 +293,10 @@ fn contact(part: &Part, pos: Point) -> (Point, i32) {
     (point, gap)
 }
 
+fn direct_damage(power: i32, gap: i32) -> i32 {
+    power * (RADIUS - gap).max(0) / RADIUS
+}
+
 fn land(frame: &mut Frame, fall: Falling, part: &Part, loads: &mut [Compression]) -> bool {
     let z = part.min.z - fall.drop;
     let on_ground = z == fall.floor;
@@ -277,7 +334,7 @@ fn land(frame: &mut Frame, fall: Falling, part: &Part, loads: &mut [Compression]
         }
         let radial = if direct {
             collision = true;
-            load.damage += power * (RADIUS - gap) / RADIUS;
+            load.damage += direct_damage(power, gap);
             Point::new(feet.x - center.x, feet.y - center.y, 0)
         } else {
             feet - point

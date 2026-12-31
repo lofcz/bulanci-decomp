@@ -4,18 +4,14 @@ use super::super::combat::{
 use super::super::interactions::{can_damage_at, Lane, Sentry};
 use super::*;
 
-fn escape(frame: &Frame, actor: &Actor, point: Point, ticks: u32, cmd: &mut Command) {
-    let terrain = frame.terrain();
-    let harm = |player: &Actor| {
-        blast_damage(
-            terrain,
-            point,
-            Weapon::Explosive,
-            aim_at(player),
-            player.aim,
-        )
-    };
-    if cmd.interact && harm(actor) < i64::from(actor.hp) {
+fn escape(
+    frame: &Frame,
+    actor: &Actor,
+    ticks: u32,
+    cmd: &mut Command,
+    exposure: impl Fn(&Actor) -> (i64, i64),
+) {
+    if cmd.interact && exposure(actor).0 < i64::from(actor.hp) {
         return;
     }
     let mut world = travel::forecast(frame);
@@ -29,9 +25,7 @@ fn escape(frame: &Frame, actor: &Actor, point: Point, ticks: u32, cmd: &mut Comm
             world.tick = frame.tick + step;
             Combat::predict(&world, &mut runner, movement);
         }
-        let risk = harm(&runner);
-        let distance = point.distance_squared(aim_at(&runner));
-        (runner.pos, (risk, -distance))
+        (runner.pos, exposure(&runner))
     };
     let (_, mut best) = simulate(*cmd);
     if best.0 == 0 {
@@ -58,7 +52,7 @@ fn escape(frame: &Frame, actor: &Actor, point: Point, ticks: u32, cmd: &mut Comm
     }
 }
 
-pub(super) fn grenades(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Command) {
+pub(super) fn incoming(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Command) {
     let eye = aim_at(actor);
     let warning = HZ / 6 + HZ * style.utility / 400;
     let mut blast = None;
@@ -96,7 +90,23 @@ pub(super) fn grenades(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Com
         }
     }
     if let Some((ticks, point)) = blast {
-        escape(frame, actor, point, ticks.max(1), cmd);
+        let terrain = frame.terrain();
+        escape(frame, actor, ticks.max(1), cmd, |player| {
+            let target = aim_at(player);
+            let risk = blast_damage(terrain, point, Weapon::Explosive, target, player.aim);
+            (risk, -point.distance_squared(target))
+        });
+    } else if frame.destruction.has_falls() && actor.dash_until <= frame.tick {
+        let threat = frame
+            .destruction
+            .overhead(frame.map(), frame.tick, actor.pos, style.reaction)
+            .filter(|load| load.ticks <= warning && visible(frame, eye, load.point))
+            .min_by_key(|load| load.ticks);
+        if let Some(load) = threat {
+            escape(frame, actor, load.ticks, cmd, |player| {
+                load.exposure(player.pos)
+            });
+        }
     }
     if let Some((_, point)) = flash {
         cmd.aim = eye + (eye - point);
@@ -318,6 +328,84 @@ mod tests {
         combat::{Combat, SMOKE_TICKS},
         map_id, Event, Projectile, Smoke,
     };
+
+    #[test]
+    fn seeing_the_shelf_drop_in_time_saves_a_wounded_bot() {
+        use crate::arena::{destruction::State, map::Map, SOLO};
+
+        let map = Map::get(0);
+        let shelves: Vec<_> = map
+            .parts
+            .iter()
+            .filter(|p| p.tag == "warehouse shelf")
+            .collect();
+        assert_eq!(shelves.len(), 2);
+        let style = Style {
+            skill: 90,
+            utility: 90,
+            reaction: HZ / 6,
+            ..Style::default()
+        };
+        for shelf in shelves {
+            let center = shelf.center();
+            let mut bot = Actor {
+                connected: true,
+                team: SOLO,
+                ..Actor::default()
+            };
+            bot.spawn(Point::new(center.x + 3, center.y, 0), 0);
+            bot.hp = 10;
+            let supports = shelf.supports().iter().map(|&id| (id, u16::MAX));
+            let scene = Frame {
+                phase: Phase::Live,
+                mode: Mode::Lives,
+                players: vec![bot],
+                destruction: State::preview_at(map, supports, 0),
+                ..Frame::default()
+            };
+            for (flashed, smoke, cooldown) in [
+                (true, false, 0),
+                (false, true, 0),
+                (false, false, 0),
+                (false, false, HZ),
+            ] {
+                let mut frame = scene.clone();
+                frame.players[0].dash_ready = cooldown;
+                let mut combat = Combat::default();
+                let mut reaction = None;
+                let aim = center + Point::new(0, 170, 0);
+                if flashed {
+                    frame.players[0].flash_until = HZ;
+                }
+                if smoke {
+                    frame.smokes.push(Smoke {
+                        pos: aim_at(&frame.players[0]),
+                        expires: HZ,
+                    });
+                }
+                while frame.destruction.has_falls() && frame.tick < HZ && frame.players[0].alive() {
+                    let mut cmd = Command {
+                        aim,
+                        ..Command::default()
+                    };
+                    utility::avoid(&frame, &frame.players[0], style, &mut cmd);
+                    assert_eq!(cmd.aim, aim);
+                    if cmd.mx != 0 || cmd.my != 0 {
+                        reaction.get_or_insert(frame.tick);
+                    }
+                    frame.tick += 1;
+                    frame.events.clear();
+                    combat.step(&mut frame, &[cmd]);
+                }
+                let seen = !flashed && !smoke;
+                assert_eq!(reaction, seen.then_some(style.reaction));
+                assert_eq!(frame.players[0].hp, if seen { 10 } else { 0 });
+                if seen {
+                    assert!(frame.terrain().fits(frame.players[0].pos));
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_patrol_telegraph_prompts_a_delayed_sidestep_without_redirecting_fire() {

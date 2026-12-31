@@ -255,12 +255,10 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
     if style.skill < 50 || actor.flash_until > frame.tick {
         return;
     }
-    if cmd.interact {
-        hazards::grenades(frame, actor, style, cmd);
-        return;
+    if !cmd.interact {
+        hazards::sentries(frame, actor, style, cmd);
     }
-    hazards::sentries(frame, actor, style, cmd);
-    hazards::grenades(frame, actor, style, cmd);
+    hazards::incoming(frame, actor, style, cmd);
 }
 
 pub(super) fn mine_target(frame: &Frame, actor: &Actor, target: Contact) -> bool {
