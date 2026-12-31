@@ -14,6 +14,13 @@ fn around(axis: [f32; 3], angle: f32) -> [f32; 4] {
 
 impl View<'_> {
     pub(super) fn impact(&mut self, frame: &Frame, hit: Impact, seed: f32, age: u32) {
+        if hit.broken
+            && hit
+                .part
+                .is_some_and(|id| !frame.destruction.broken(usize::from(id)))
+        {
+            return;
+        }
         let spark = hit.pos + scaled(hit.normal, 2.);
         let (finish, pigment) = Finish::for_material(hit.material);
         let power = (f32::from(hit.energy) / 34.).sqrt().clamp(0.55, 2.);

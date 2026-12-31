@@ -14,7 +14,7 @@ const LONGEST: u32 = 2 * HZ;
 pub(super) enum Cue {
     Fired(Weapon, Point, Point),
     Dash(Point),
-    Shatter([u8; 3]),
+    Shatter(u8, [u8; 3]),
     Blast(Weapon, bool),
     Impact(Impact),
     Hurt(u8, u8, Point),
@@ -27,7 +27,7 @@ impl Cue {
             Self::Fired(Weapon::Sniper, ..) => HZ / 4,
             Self::Fired(..) => 11,
             Self::Dash(_) => 13,
-            Self::Shatter(_) => 35,
+            Self::Shatter(..) => 35,
             Self::Blast(Weapon::Flash, _) => 16,
             Self::Blast(Weapon::Smoke, _) => 0,
             Self::Impact(_) => 28,
@@ -143,7 +143,7 @@ impl History {
                 }
                 Event::Light { index } => {
                     if let Some(lamp) = frame.map().lights.get(usize::from(index)) {
-                        add(lamp.pos, Cue::Shatter(lamp.color));
+                        add(lamp.pos, Cue::Shatter(index, lamp.color));
                     }
                 }
                 Event::Blast { pos, weapon } => {

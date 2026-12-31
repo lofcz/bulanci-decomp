@@ -38,7 +38,10 @@ impl View<'_> {
                     tint([251, 235, 216], 0.69 * strength),
                 );
             }
-            Cue::Shatter(color) => {
+            Cue::Shatter(index, color) => {
+                if frame.broken_lights & (1u64 << index) == 0 {
+                    return;
+                }
                 let flash = 1. - unit(age, 10);
                 self.glow(pos, 53., color, flash);
                 self.scene.light(pos, color, 120., 1.5 * flash * flash);

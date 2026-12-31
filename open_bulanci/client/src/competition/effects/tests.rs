@@ -80,6 +80,29 @@ impl Preview {
         })
     }
 
+    fn delayed_break(&mut self, before: &Frame, after: &Frame, name: &str) -> Result<()> {
+        use bulanci_core::arena::net::interpolate;
+
+        let mut sample = after.clone();
+        sample.events.retain(|event| {
+            matches!(event, Event::Light { .. })
+                || matches!(event, Event::Impact(hit) if hit.broken)
+        });
+        let mut draw = sample.clone();
+        interpolate(&mut draw, before, &sample, 0.5, None);
+        let playback = std::mem::replace(&mut self.fx, Effects::new()?);
+        let intact = self.draw(&draw, None, "")?;
+        let bare = self.draw(&sample, None, "")?;
+        self.fx.observe(&sample);
+        let waiting = self.draw(&draw, None, &format!("{name}_waiting"))?;
+        assert_eq!(difference(&intact, &waiting), 0, "eager {name} particles");
+        interpolate(&mut draw, before, &sample, 1., None);
+        let now = self.draw(&draw, None, &format!("{name}_arrival"))?;
+        assert!(difference(&bare, &now) > 40, "missing {name} particles");
+        self.fx = playback;
+        Ok(())
+    }
+
     fn draw(&mut self, frame: &Frame, local: Option<u8>, name: &str) -> Result<RgbaImage> {
         let mut scene = Scene::new(self.camera, frame);
         self.cast.scene(&mut scene, self.camera, frame, None);
@@ -256,9 +279,12 @@ fn explosive_and_broken_lamp_light_and_fade_in_the_final_target() -> Result<()> 
     let mut frame = Frame::default();
     let lamp = frame.map().lights[0].pos;
     preview.camera.center = center(lamp);
+    let lit = frame.clone();
+    frame.tick += 4;
     frame.broken_lights = 1;
     let dark = preview.draw(&frame, None, "")?;
     frame.events.push(Event::Light { index: 0 });
+    preview.delayed_break(&lit, &frame, "lamp")?;
     preview.fx.observe(&frame);
     frame.tick += 4;
     let sparks = preview.draw(&frame, None, "shatter")?;
@@ -447,6 +473,7 @@ fn breaking_a_pane_leaves_lit_shards_and_replays_the_same_frame() -> Result<()> 
     let mut frame = match_at(&[feet + Point::new(0, 56, 0), feet - Point::new(0, 56, 0)]);
     let mut preview = Preview::new(center, 2.7)?;
     let mut combat = combat::Combat::default();
+    let intact = frame.clone();
     let before = preview.draw(&frame, None, "display_case")?;
     let shot = Command {
         aim: combat::aim_at(&frame.players[1]),
@@ -459,6 +486,7 @@ fn breaking_a_pane_leaves_lit_shards_and_replays_the_same_frame() -> Result<()> 
     }
     assert!(frame.destruction.broken(index));
     let broken = frame.clone();
+    preview.delayed_break(&intact, &broken, "glass")?;
     for _ in 0..8 {
         ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
     }

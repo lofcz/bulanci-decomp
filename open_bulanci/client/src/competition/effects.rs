@@ -169,6 +169,9 @@ impl Effects {
         };
         self.history.residue.draw(&mut view, frame);
         for piece in self.history.fragments(frame) {
+            if !frame.destruction.broken(piece.part()) {
+                continue;
+            }
             let [x, y, z] = piece.pos.map(|v| v.round() as i32);
             if view.near(
                 Point::new(x, y, z),
