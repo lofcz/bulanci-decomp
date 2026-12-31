@@ -122,10 +122,22 @@ pub(in crate::arena) struct Movement {
     pub max_knockback: i32,
     pub max_lift: i32,
     pub dash_speed: i32,
+    #[serde(default = "dash_mass")]
+    pub dash_mass_grams: u32,
+    #[serde(default = "dash_damage")]
+    pub dash_impact_damage: u16,
     #[serde(default)]
     pub dash_transfer_percent: i64,
     pub dash_ticks: u32,
     pub dash_cooldown_ticks: u32,
+}
+
+fn dash_mass() -> u32 {
+    48_000
+}
+
+fn dash_damage() -> u16 {
+    40
 }
 
 impl Tuning {
@@ -323,6 +335,10 @@ impl Movement {
         ensure!(
             (0..=100).contains(&self.dash_transfer_percent),
             "invalid dash momentum transfer"
+        );
+        ensure!(
+            self.dash_mass_grams > 0 && self.dash_impact_damage > 0,
+            "dash mass and impact damage must be positive"
         );
         for rate in [
             self.stop_acceleration,

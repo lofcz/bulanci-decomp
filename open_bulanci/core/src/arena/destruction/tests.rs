@@ -207,6 +207,45 @@ fn a_dash_breaks_only_the_pane_it_strikes_and_carries_momentum_through() {
 }
 
 #[test]
+fn shoulder_charge_spends_fracture_energy_then_carries_the_mass_it_breaks() {
+    let impact = |mass, health, seam| {
+        let mut parts = vec![serde_json::json!({
+            "min":[96,122,0],"max":[if seam {132} else {168},132,56],
+            "material":"Glass","tag":"screen","mass_grams":mass,"health":health
+        })];
+        if seam {
+            parts.push(serde_json::json!({
+                "min":[132,122,0],"max":[168,132,56],
+                "material":"Steel","tag":"column","mass_grams":82_000
+            }));
+        }
+        let mut frame = panel_range(serde_json::Value::Array(parts));
+        frame.players[0].spawn(Point::new(132, 132 + RADIUS, 0), 0);
+        let command = Command {
+            my: -1,
+            dash: true,
+            ..Default::default()
+        };
+        let mut predicted = frame.players[0].clone();
+        frame.tick += 1;
+        Combat::predict(&frame, &mut predicted, command);
+        Combat::default().step(&mut frame, &[command]);
+        assert_eq!(frame.players[0].velocity, predicted.velocity);
+        assert!(frame.destruction.broken(0));
+        if seam {
+            assert!(!frame.destruction.broken(1));
+            assert!(frame.destruction.damage(1) > 0);
+        }
+        -frame.players[0].velocity.y
+    };
+    let light = impact(4_000, 12, false);
+    let heavy = impact(48_000, 12, false);
+    assert!(heavy > 0 && light > heavy);
+    assert!(impact(4_000, 30, false) < light);
+    assert_eq!(impact(4_000, 12, true), 0);
+}
+
+#[test]
 fn brushing_along_glass_and_dashing_away_do_not_shatter_it() {
     for sign in [0, 1] {
         let (mut frame, index) = window();

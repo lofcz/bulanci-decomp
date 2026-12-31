@@ -242,6 +242,7 @@ pub(super) fn dash(
     }
     let map = &*frame.level();
     let eye = super::combat::aim_at(actor);
+    let physics = &super::content::tuning().movement;
     let extent = super::combat::RADIUS;
     for id in map.parts_near(eye) {
         let part = &map.parts[usize::from(id)];
@@ -265,12 +266,13 @@ pub(super) fn dash(
             0,
         );
         let perpendicular = if x { incoming.x } else { incoming.y };
-        let energy = 40 * i64::from(perpendicular).pow(2) / i64::from(speed).pow(2);
+        let energy = i64::from(physics.dash_impact_damage) * i64::from(perpendicular).pow(2)
+            / i64::from(speed).pow(2);
         hits.push(Impact {
             pos,
             normal,
             material: part.material,
-            energy: energy as u16,
+            energy: energy.min(i64::from(u16::MAX)) as u16,
             part: Some(id),
             broken: false,
         });
@@ -284,15 +286,24 @@ pub(super) fn dash(
         }
         let mut absorbed = 0;
         let mut total = 0;
+        let mut mass = 0;
+        let mut blocked = false;
         for hit in hits.iter_mut().filter(|hit| along(hit)) {
             let index = usize::from(hit.part.unwrap());
             hit.energy /= count;
+            let remaining = frame.destruction.remaining(map, index);
+            blocked |= hit.energy < remaining;
+            mass += i64::from(map.parts[index].mass(map));
             total += hit.energy;
-            absorbed += hit.energy.min(frame.destruction.remaining(map, index));
+            absorbed += hit.energy.min(remaining);
         }
-        if absorbed < total {
-            let retained = (total - absorbed) as i32;
-            let carry = |speed: i32| speed * retained / i32::from(total);
+        if !blocked && absorbed < total {
+            let runner = i64::from(physics.dash_mass_grams);
+            let carry = |speed: i32| {
+                let speed = i64::from(speed);
+                let residual = speed.pow(2) * i64::from(total - absorbed) / i64::from(total);
+                (speed.signum() * residual.isqrt() * runner / (runner + mass)) as i32
+            };
             if axis {
                 actor.velocity.x = carry(incoming.x);
             } else {

@@ -227,6 +227,8 @@ fn tuning_respects_the_limits_used_by_prediction_and_ballistics() -> Result<()> 
         ("movement.json", "/run_speed", 0),
         ("movement.json", "/dash_cooldown_ticks", 1),
         ("movement.json", "/dash_transfer_percent", 101),
+        ("movement.json", "/dash_mass_grams", 0),
+        ("movement.json", "/dash_impact_damage", 0),
         ("weapons.json", "/aim/movement_start_percent", 95),
         ("weapons.json", "/pistol/fire_ticks", 0),
         ("weapons.json", "/machine_gun/gun/damage", 65),
