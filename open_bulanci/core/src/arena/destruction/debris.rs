@@ -47,6 +47,14 @@ impl Piece {
 
     fn half_extents(self, material: Material, density: f32, mass: f32) -> Vector {
         let mut half = (self.hi - self.lo) * 0.46;
+        if material == Material::Grass {
+            let mut axes = [0, 1, 2];
+            axes.sort_unstable_by(|&a, &b| half[a].total_cmp(&half[b]));
+            let [thin, width, length] = axes;
+            half[length] = half[length].min(9. / UNITS_PER_METER);
+            half[width] = (half[width] * 0.38).min(half[length] * 0.44);
+            half[thin] = half[thin].min(0.75 / UNITS_PER_METER);
+        }
         if matches!(material, Material::Timber | Material::Canvas) {
             let axis = half.min_position();
             let area = 4. * half[(axis + 1) % 3] * half[(axis + 2) % 3];
@@ -374,10 +382,11 @@ impl World {
             impulse,
         } in launches.into_iter().rev()
         {
+            let foliage = material == Material::Grass;
             let body = RigidBodyBuilder::dynamic()
                 .translation(pos)
-                .angular_damping(0.9)
-                .linear_damping(0.24)
+                .angular_damping(if foliage { 1.7 } else { 0.9 })
+                .linear_damping(if foliage { 3.8 } else { 0.24 })
                 .ccd_enabled(true);
             let shape = ColliderBuilder::cuboid(half.x, half.y, half.z);
             let (handle, _) = self
@@ -515,6 +524,42 @@ mod tests {
         let steel = split("Steel");
         assert!(timber.0 < steel.0);
         assert!(timber.1 > steel.1);
+    }
+
+    #[test]
+    fn a_large_bush_sheds_leaves_and_preserves_its_authored_mass() {
+        let mut frame = Frame {
+            map: crate::arena::map_id("retail_bedtime_story").unwrap(),
+            ..Default::default()
+        };
+        let level = frame.level();
+        let (index, bush) = level
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(_, part)| part.material == Material::Grass)
+            .max_by_key(|(_, part)| part.mass_grams)
+            .unwrap();
+        let hit = Impact {
+            pos: bush.center(),
+            normal: Point::new(1, 0, 0),
+            material: bush.material,
+            energy: bush.hit_points(&level),
+            part: Some(index as u16),
+            broken: false,
+        };
+        record_impact(&mut frame, hit);
+        let mut debris = Debris::default();
+        debris.observe(&frame);
+        let world = debris.world.as_ref().unwrap();
+        let mut total = 0.;
+        for shard in &world.shards {
+            let body = &world.physics.bodies[shard.body];
+            assert!(shard.half.max_element() * UNITS_PER_METER <= 9.);
+            assert!(shard.half.min_element() * UNITS_PER_METER < 1.);
+            total += body.mass();
+        }
+        assert!((total * 1000. - bush.mass_grams as f32).abs() < 0.1);
     }
 
     #[test]
