@@ -4,6 +4,7 @@ use super::*;
 pub(super) struct Relay {
     returning: bool,
     leg: i32,
+    screen: Option<(Point, Point, u32)>,
 }
 
 impl Relay {
@@ -76,6 +77,75 @@ impl Relay {
     }
 }
 
+const CLOSE_ESCORT: usize = 3;
+
+fn nearby(frame: &Frame, actor: &Actor, carrier: &Actor) -> bool {
+    let order = |mate: &Actor| (mate.pos.distance_squared(carrier.pos), mate.id);
+    let distance = order(actor);
+    frame
+        .players
+        .iter()
+        .filter(|mate| {
+            mate.id != carrier.id && actor.allied(mate) && mate.alive() && order(mate) < distance
+        })
+        .nth(CLOSE_ESCORT - 1)
+        .is_none()
+}
+
+impl Relay {
+    fn screen(
+        &mut self,
+        frame: &Frame,
+        actor: &Actor,
+        carrier: &Actor,
+        home: Point,
+        style: Style,
+    ) -> Point {
+        if let Some((origin, goal, until)) = self.screen {
+            if frame.tick < until
+                && within(origin, carrier.pos, CLOSE_QUARTERS)
+                && !within(goal, carrier.pos, CLOSE_QUARTERS)
+                && frame.terrain().fits(goal)
+            {
+                return goal;
+            }
+        }
+        let start = carrier.pos;
+        let delta = actor.pos - start;
+        let toward = home - start;
+        let axis = flat_sq(home, start).isqrt().max(1) as i32;
+        let side = if toward.x * delta.y < toward.y * delta.x {
+            -1
+        } else {
+            1
+        };
+        let radius = side
+            * (CLOSE_QUARTERS + style.roll(carrier.spawned, (CLOSE_QUARTERS * 2) as u32) as i32);
+        let advance = style.roll(carrier.spawned + 1, 100) as i32;
+        let station = start
+            + Point::new(
+                toward.x * advance / 100 - toward.y * radius / axis,
+                toward.y * advance / 100 + toward.x * radius / axis,
+                0,
+            );
+        let close = within(start, actor.pos, CLOSE_QUARTERS);
+        let goal = frame
+            .map()
+            .drops
+            .iter()
+            .copied()
+            .filter(|&p| !within(start, p, CLOSE_QUARTERS) && !within(home, p, CLOSE_QUARTERS))
+            .min_by_key(|&p| {
+                let lane = p - start;
+                let crossing = delta.x * lane.x + delta.y * lane.y < 0;
+                (close && crossing, flat_sq(station, p))
+            })
+            .unwrap_or(actor.pos);
+        self.screen = Some((start, goal, frame.tick + HZ * 2));
+        goal
+    }
+}
+
 fn escort(frame: &Frame, actor: &Actor, carrier: &Actor, base: Point, style: Style) -> Point {
     let terrain = frame.terrain();
     if !within(actor.pos, carrier.pos, CLOSE_QUARTERS * 2) {
@@ -137,6 +207,9 @@ impl Mind {
             } else if own.home() {
                 if style.duty == tactics::Duty::Anchor {
                     return self.sweep.guard(frame, actor, home, style);
+                }
+                if style.duty != tactics::Duty::Scout && !nearby(frame, actor, carrier) {
+                    return self.relay.screen(frame, actor, carrier, home, style);
                 }
                 return escort(frame, actor, carrier, home, style);
             }
@@ -214,5 +287,63 @@ mod tests {
         frame.objectives.flags[0].carrier = None;
         frame.objectives.flags[0].pos = home;
         assert_eq!(mind.flag_goal(&frame, &frame.players[0], style), home);
+    }
+
+    #[test]
+    fn the_return_lane_remains_open_when_the_whole_team_comes_to_help() {
+        use crate::arena::{combat::Combat, map_id};
+        let mut frame = Frame {
+            phase: Phase::Live,
+            seed: 5,
+            mode: Mode::Ctf,
+            map: map_id("mill").unwrap(),
+            tick: 1642,
+            ..Frame::default()
+        };
+        let group = [
+            (1567, 941),
+            (1625, 967),
+            (1593, 941),
+            (1610, 891),
+            (1571, 1004),
+            (1581, 907),
+            (1547, 994),
+            (1525, 947),
+            (1605, 917),
+            (1523, 921),
+            (1539, 969),
+            (1592, 967),
+            (1608, 988),
+            (1523, 895),
+        ];
+        for (i, &(x, y)) in group.iter().enumerate() {
+            let mut mate = Actor {
+                id: i as u8,
+                team: 1,
+                connected: true,
+                bot: true,
+                ..Actor::default()
+            };
+            mate.spawn(Point::new(x, y, 0), 0);
+            assert!(frame.terrain().fits(mate.pos));
+            frame.players.push(mate);
+        }
+        let home = frame.map().flags[1];
+        frame.objectives.flags[1].pos = home;
+        frame.objectives.flags[0].carrier = Some(0);
+        let mut commands = vec![Command::default(); group.len()];
+        let mut combat = Combat::default();
+        let mut squad = Squad::default();
+        for _ in 0..HZ * 10 {
+            let carrier = frame.players[0].pos;
+            if at(carrier, home, 2 * RADIUS) {
+                return;
+            }
+            frame.objectives.flags[0].pos = carrier;
+            squad.command(&frame, &mut commands);
+            frame.tick += 1;
+            combat.step(&mut frame, &commands);
+        }
+        panic!("blocked by escorts at {:?}", frame.players[0].pos);
     }
 }
