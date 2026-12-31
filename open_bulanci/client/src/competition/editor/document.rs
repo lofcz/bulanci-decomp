@@ -717,9 +717,10 @@ fn next_revision() -> u64 {
 }
 
 impl Document {
-    pub fn open(source: Value) -> Result<Self> {
+    pub fn open(mut source: Value) -> Result<Self> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
+        source["surfaces"] = serde_json::to_value(&map.surfaces)?;
         super::interactions::validate(&map)?;
         let mut doc = Self {
             planes: std::cell::OnceCell::new(),

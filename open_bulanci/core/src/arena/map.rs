@@ -226,19 +226,25 @@ impl Map {
         super::content::map(id)
     }
     pub fn source(id: u8) -> serde_json::Value {
-        super::content::source(id)
+        let mut source = super::content::source(id);
+        source["surfaces"] = serde_json::json!(&Self::get(id).surfaces);
+        source
     }
     pub fn preview(source: &serde_json::Value) -> Result<Self> {
         let mut map: Self = serde_json::from_value(source.clone())?;
-        map.lighting = Lighting::load(&map.theme, super::content::read)?;
-        map.check_shape()?;
+        map.configure(super::content::read)?;
         map.prepare();
         Ok(map)
+    }
+    fn configure<'a>(&mut self, read: impl Fn(&str) -> Option<&'a [u8]>) -> Result<()> {
+        self.lighting = Lighting::load(&self.theme, &read)?;
+        self.resolve_surfaces(read)?;
+        self.check_shape()
     }
     pub(super) fn load<'a>(
         source: &[u8],
         routes: &[u8],
-        read: impl FnOnce(&str) -> Option<&'a [u8]>,
+        read: impl Fn(&str) -> Option<&'a [u8]>,
     ) -> Result<Self> {
         #[derive(Deserialize)]
         struct Navigation {
@@ -246,8 +252,7 @@ impl Map {
             portals: Vec<Portal>,
         }
         let mut map: Self = serde_json::from_slice(source)?;
-        map.lighting = Lighting::load(&map.theme, read)?;
-        map.check_shape()?;
+        map.configure(read)?;
         let bytes = routes
             .strip_prefix(super::content::bake::HEADER)
             .context("invalid arena navigation header")?;

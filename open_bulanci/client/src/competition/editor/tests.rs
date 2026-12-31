@@ -731,6 +731,38 @@ fn lighting_cycles_through_pack_profiles_and_survives_reopen() -> Result<()> {
 }
 
 #[test]
+fn saved_sources_keep_surface_inheritance_and_reopen_with_the_full_palette() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let profiles = editor.doc.source["surfaces"].clone();
+    let path = editor.project.path.clone();
+    let saved = || -> Result<serde_json::Value> { Ok(serde_json::from_slice(&fs::read(&path)?)?) };
+    editor.project.save(&mut editor.doc)?;
+    assert!(saved()?.get("surfaces").is_none());
+    editor.doc.edit("Harden timber", |level, _| {
+        level["surfaces"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|p| p["material"] == "Timber")
+            .unwrap()["toughness"] = json!(93);
+        Ok(())
+    })?;
+    editor.project.save(&mut editor.doc)?;
+    assert_eq!(saved()?["surfaces"].as_array().unwrap().len(), 1);
+    let reopened = Editor::open(&path, 0)?;
+    assert_eq!(reopened.doc.source, editor.doc.source);
+    assert_eq!(
+        reopened.doc.full.surfaces.len(),
+        profiles.as_array().unwrap().len()
+    );
+    editor.doc.undo(false)?;
+    editor.project.save(&mut editor.doc)?;
+    assert!(saved()?.get("surfaces").is_none());
+    Ok(())
+}
+
+#[test]
 fn editable_json_reopens_and_rejects_lost_updates() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;

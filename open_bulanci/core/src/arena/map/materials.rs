@@ -1,5 +1,7 @@
 use super::{Map, Material, Point, Ramp, Solid, SECTOR};
+use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 pub use super::terrain::Terrain;
 
@@ -13,6 +15,40 @@ pub struct Surface {
     pub penetration: u16,
     pub absorption: u16,
     pub toughness: u16,
+}
+
+impl Surface {
+    const PATH: &'static str = "materials/surfaces.json";
+
+    fn profiles<'a>(read: impl FnOnce(&str) -> Option<&'a [u8]>) -> Result<Vec<Self>> {
+        let bytes = read(Self::PATH).context(Self::PATH)?;
+        let profiles: Vec<Self> = serde_json::from_slice(bytes).context(Self::PATH)?;
+        Self::validate(&profiles).context(Self::PATH)?;
+        Ok(profiles)
+    }
+
+    fn validate(profiles: &[Self]) -> Result<()> {
+        let mut seen = std::collections::HashSet::new();
+        for p in profiles {
+            ensure!(
+                seen.insert(p.material),
+                "duplicate material {:?}",
+                p.material
+            );
+            ensure!(
+                !p.tag.trim().is_empty()
+                    && p.density > 0
+                    && p.friction <= 100
+                    && p.restitution <= 100
+                    && p.absorption <= 100
+                    && p.penetration <= 300
+                    && p.toughness > 0,
+                "invalid material {:?}",
+                p.material
+            );
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -89,6 +125,40 @@ impl Part {
 }
 
 impl Map {
+    pub(super) fn resolve_surfaces<'a>(
+        &mut self,
+        read: impl FnOnce(&str) -> Option<&'a [u8]>,
+    ) -> Result<()> {
+        let mut profiles = Surface::profiles(read)?;
+        Surface::validate(&self.surfaces)?;
+        for local in self.surfaces.drain(..) {
+            match profiles.iter_mut().find(|p| p.material == local.material) {
+                Some(shared) => *shared = local,
+                None => profiles.push(local),
+            }
+        }
+        self.surfaces = profiles;
+        Ok(())
+    }
+
+    pub fn source_for_export(mut source: Value) -> Result<Value> {
+        if let Some(local) = source.get_mut("surfaces") {
+            let shared = Surface::profiles(super::super::content::read)?;
+            let mut profiles: Vec<Surface> = serde_json::from_value(local.take())?;
+            Surface::validate(&profiles)?;
+            profiles.retain(|p| !shared.contains(p));
+            if profiles.is_empty() {
+                source
+                    .as_object_mut()
+                    .context("missing map source")?
+                    .remove("surfaces");
+            } else {
+                *local = serde_json::to_value(profiles)?;
+            }
+        }
+        Ok(source)
+    }
+
     pub(super) fn index_supports(&mut self) {
         let mut tops = std::collections::BTreeMap::<i32, Vec<u16>>::new();
         for (index, part) in self.parts.iter().enumerate() {

@@ -6,18 +6,6 @@
   "ground": "Grass",
   "width": 1792,
   "height": 1408,
-  "surfaces": [
-    {"material": "Brick", "tag": "masonry", "density": 1800, "friction": 75, "restitution": 11, "penetration": 45, "absorption": 57, "toughness": 195},
-    {"material": "Timber", "tag": "wood", "density": 650, "friction": 65, "restitution": 25, "penetration": 140, "absorption": 32, "toughness": 60},
-    {"material": "Tile", "tag": "ceramic", "density": 2250, "friction": 41, "restitution": 20, "penetration": 68, "absorption": 42, "toughness": 70},
-    {"material": "Steel", "tag": "metal", "density": 7850, "friction": 36, "restitution": 43, "penetration": 20, "absorption": 75, "toughness": 380},
-    {"material": "Canvas", "tag": "cloth", "density": 190, "friction": 87, "restitution": 9, "penetration": 270, "absorption": 14, "toughness": 34},
-    {"material": "Grass", "tag": "grass", "density": 300, "friction": 92, "restitution": 7, "penetration": 230, "absorption": 18, "toughness": 28},
-    {"material": "Stone", "tag": "rock", "density": 2550, "friction": 84, "restitution": 20, "penetration": 18, "absorption": 80, "toughness": 420},
-    {"material": "Glass", "tag": "glass", "density": 2500, "friction": 30, "restitution": 17, "penetration": 300, "absorption": 9, "toughness": 18},
-    {"material": "Sand", "tag": "sand", "density": 1600, "friction": 96, "restitution": 4, "penetration": 50, "absorption": 53, "toughness": 95},
-    {"material": "Carpet", "tag": "fabric", "density": 240, "friction": 91, "restitution": 5, "penetration": 210, "absorption": 19, "toughness": 40}
-  ],
   "solids": [
     [[992, 576, 0], [1312, 672, 162], "Flat", "Timber"],
     [[992, 800, 0], [1344, 896, 162], "Flat", "Timber"],

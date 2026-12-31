@@ -253,7 +253,6 @@ class Arena:
         source = dict(
             id=self.number, slug=self.slug, name=self.name, theme=self.theme, ground=self.ground,
             width=self.width * UNIT, height=self.height * UNIT,
-            surfaces=json.loads((CONTENT / "materials" / "surfaces.json").read_text()),
             solids=self.solids, walkable=sorted(self.layers), parts=self.parts,
             ground_texture=self.ground_texture, atlas=self.atlas, cutouts=self.cutouts, scenery=scenery,
             brushes=brushes, props=self.props, lights=self.lights, spawns=self.spawns, flags=self.flags,
@@ -267,6 +266,13 @@ class Arena:
 
     @classmethod
     def bake(cls, data):
+        defaults = json.loads((CONTENT / "materials" / "surfaces.json").read_text())
+        profiles = {profile["material"]: profile for profile in defaults}
+        overrides = data.get("surfaces", [])
+        assert len(profiles) == len(defaults)
+        assert len({profile["material"] for profile in overrides}) == len(overrides)
+        profiles.update((profile["material"], profile) for profile in overrides)
+        data = dict(data, surfaces=list(profiles.values()))
         self = cls(data["id"], data["name"], data["theme"], data["ground"],
                    data["width"] // UNIT, data["height"] // UNIT)
         self.layers = set(data["walkable"])

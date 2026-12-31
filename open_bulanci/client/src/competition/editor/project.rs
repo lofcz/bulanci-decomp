@@ -291,7 +291,8 @@ impl Project {
             (Err(e), None) if e.kind() == ErrorKind::NotFound => {}
             _ => bail!("Source changed on disk. Save a copy or open it again."),
         }
-        let mut bytes = serde_json::to_vec_pretty(&doc.source)?;
+        let source = Map::source_for_export(doc.source.clone())?;
+        let mut bytes = serde_json::to_vec_pretty(&source)?;
         bytes.push(b'\n');
         ensure!(
             bytes.len() as u64 <= MAX_SOURCE,

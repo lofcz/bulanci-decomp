@@ -254,6 +254,58 @@ fn tuning_respects_the_limits_used_by_prediction_and_ballistics() -> Result<()> 
 }
 
 #[test]
+fn shared_surfaces_follow_the_pack_and_only_edited_materials_stay_local() -> Result<()> {
+    use crate::arena::map::Material;
+    let mut files = active().assets.clone();
+    let path = "materials/surfaces.json";
+    let mut profiles: Vec<crate::arena::map::materials::Surface> =
+        serde_json::from_slice(&files[path])?;
+    let wood = profiles
+        .iter_mut()
+        .find(|s| s.material == Material::Timber)
+        .unwrap();
+    wood.penetration = 0;
+    wood.toughness = 211;
+    files.insert(path.into(), serde_json::to_vec(&profiles)?.into());
+    let mut source = copy();
+    let local = source["surfaces"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p["material"] == "Steel")
+        .unwrap();
+    local["penetration"] = json!(189);
+    let source = Map::source_for_export(source)?;
+    assert_eq!(source["surfaces"].as_array().unwrap().len(), 1);
+    compiler::replace(&mut files, &source)?;
+    for level in catalog::catalog(&files)? {
+        let map = level.level(&files)?;
+        let wood = map.surface(Material::Timber);
+        assert_eq!((wood.penetration, wood.toughness), (0, 211), "{}", map.slug);
+        assert_eq!(
+            map.surface(Material::Steel).penetration == 189,
+            map.slug == "workshop"
+        );
+    }
+    assert_ne!(Map::get(0).surface(Material::Timber).penetration, 0);
+    let mut invalid = source;
+    let profile = invalid["surfaces"][0].clone();
+    invalid["surfaces"].as_array_mut().unwrap().push(profile);
+    assert!(Map::preview(&invalid).is_err());
+    assert!(playtest(&invalid).is_err());
+    assert!(Map::source_for_export(invalid).is_err());
+    profiles
+        .iter_mut()
+        .find(|p| p.material == Material::Steel)
+        .unwrap()
+        .friction = 101;
+    files.insert(path.into(), serde_json::to_vec(&profiles)?.into());
+    let maps = catalog::catalog(&files)?;
+    assert!(maps.last().unwrap().level(&files).is_err());
+    Ok(())
+}
+
+#[test]
 fn lighting_comes_from_the_candidate_pack_before_mount() -> Result<()> {
     let mut files = active().assets.clone();
     let mut source = copy();

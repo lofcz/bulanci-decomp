@@ -174,7 +174,7 @@ pub(super) fn replace(assets: &mut Entries, source: &Value) -> Result<()> {
 
 pub fn compile(path: &Path, source: &Value) -> Result<()> {
     let mut entries = active().assets.clone();
-    replace(&mut entries, source)?;
+    replace(&mut entries, &Map::source_for_export(source.clone())?)?;
     write(path, entries)
 }
 

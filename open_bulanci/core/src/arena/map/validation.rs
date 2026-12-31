@@ -108,27 +108,12 @@ impl Map {
     }
 
     fn validate_artwork(&self) -> Result<()> {
-        let mut materials = HashSet::new();
-        for surface in &self.surfaces {
-            ensure!(
-                materials.insert(surface.material)
-                    && !surface.tag.trim().is_empty()
-                    && surface.density > 0
-                    && surface.friction <= 100
-                    && surface.restitution <= 100
-                    && surface.absorption <= 100
-                    && surface.penetration <= 300
-                    && surface.toughness > 0,
-                "invalid material {:?}",
-                surface.material
-            );
-        }
         for material in std::iter::once(self.ground)
             .chain(self.solids.iter().map(|m| m.material))
             .chain(self.parts.iter().map(|m| m.material))
         {
             ensure!(
-                materials.contains(&material),
+                self.surfaces.iter().any(|s| s.material == material),
                 "missing profile for {material:?}"
             );
         }
