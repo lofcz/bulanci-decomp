@@ -1,0 +1,12 @@
+{
+  "castle": {"short_name": "Castle", "preview": {"center": [1072, 862, 81], "yaw": -23.49, "pitch": 43, "zoom": 0.85, "orbit": 2.58}},
+  "fair": {"short_name": "Market", "preview": {"center": [1152, 896, 42], "yaw": -37.24, "pitch": 43, "zoom": 0.81, "orbit": 2.58}},
+  "grove": {"short_name": "Grove", "preview": {"center": [4096, 4096, 42], "yaw": -23.49, "pitch": 43, "zoom": 0.79, "orbit": 2.58}},
+  "mill": {"short_name": "Warehouse", "preview": {"center": [1024, 768, 42], "yaw": 29.79, "pitch": 43, "zoom": 0.81, "orbit": 2.58}},
+  "retail_bedtime_story": {"short_name": "Bedtime", "preview": {"center": [1180, 652, 60], "yaw": 0, "pitch": 55, "zoom": 0.66, "orbit": 0}},
+  "retail_dj_slaughter": {"short_name": "DJ Club", "preview": {"center": [1030, 459, 55], "yaw": 0, "pitch": 55, "zoom": 0.68, "orbit": 0}},
+  "retail_eight_bit": {"short_name": "8-bit", "preview": {"center": [745, 548, 37], "yaw": 0, "pitch": 55, "zoom": 0.53, "orbit": 0}},
+  "retail_exitus": {"short_name": "Exitus", "preview": {"center": [1356, 589, 62], "yaw": 0, "pitch": 55, "zoom": 0.56, "orbit": 0}},
+  "retail_malaria": {"short_name": "Malaria", "preview": {"center": [1250, 676, 75], "yaw": 0, "pitch": 55, "zoom": 0.55, "orbit": 0}},
+  "retail_steel_works": {"short_name": "Steelworks", "preview": {"center": [606, 704, 66], "yaw": 0, "pitch": 55, "zoom": 0.59, "orbit": 0}}
+}

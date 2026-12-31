@@ -50,7 +50,7 @@ def author_maps(selected):
         if selected and arena.slug not in selected:
             continue
         data = arena.source()
-        fixtures(arena, data["drops"])
+        data["parts"].extend(fixtures(arena.slug))
         for part in data["parts"]:
             part["mass_grams"] = masses[part["tag"]]
         if "preview" not in data:

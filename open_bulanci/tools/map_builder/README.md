@@ -71,6 +71,8 @@ python3 tools/map_builder/collection.py --repack ../build/rust/community-library
 
 ## Link cover, materials and animation
 
+The Warehouse, Grove, Market and Castle templates read [part placements](layouts) from `<slug>.parts.json`. Each row pairs a profile tag with the minimum corner `[x, y, z]` in world units. [Profiles](layouts/profiles.json) define the size, material and optional mesh. For a new tag, add its [mass in grams](../../content/materials/object_mass_grams.json). Run `python3 tools/map_builder/build.py --author grove` to regenerate Grove after a template edit. Lamp settings and [preview cameras](layouts/previews.json) can change independently of cover.
+
 - `solids` describe permanent geometry. `walkable` lists the solid indices for ramps and decks. A prop, brush or cutout can supply the visible geometry for a solid.
 - `parts` describe destructible bounds, material, tag, health and mass in grams. A zero health value inherits surface toughness. The [surface profiles](../../content/materials/surfaces.json) give density in kg/m³, friction, restitution, penetration and absorption. For penetration, 100 is the baseline and zero blocks passage.
 - A pack shares `materials/surfaces.json` across its maps. To change one material on one map, put its complete profile in that map's `surfaces` array. The compiler matches profiles by `material` and rejects duplicate entries in either table. Studio displays the combined list and saves only the profiles that differ from the pack. Restoring a profile's original values restores inheritance.

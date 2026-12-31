@@ -1,0 +1,11 @@
+{
+  "display pane": {"mesh": "window", "material": "Glass", "size": [32, 6, 48]},
+  "feather cushion": {"mesh": "pillow", "material": "Canvas", "size": [32, 28, 19]},
+  "firewood": {"mesh": "logs", "material": "Timber", "size": [32, 26, 23]},
+  "flour sack": {"mesh": "sack", "material": "Canvas", "size": [28, 26, 34]},
+  "flowerpot": {"mesh": "planter", "material": "Tile", "size": [28, 28, 35]},
+  "shipping crate": {"mesh": "crate", "material": "Timber", "size": [32, 32, 32]},
+  "signboard": {"mesh": "sign", "material": "Timber", "size": [32, 10, 52]},
+  "warehouse shelf": {"mesh": "", "material": "Timber", "size": [160, 32, 6]},
+  "yarn spool": {"mesh": "spool", "material": "Timber", "size": [28, 28, 41]}
+}
