@@ -86,6 +86,7 @@ pub struct Collection {
     pub total: usize,
     pub changed: usize,
     pub issue: Option<String>,
+    pub failure: Option<String>,
     loading: Option<Receiver<Item>>,
 }
 
@@ -135,6 +136,7 @@ impl Collection {
             total: 0,
             changed: 0,
             issue: None,
+            failure: None,
             loading: Some(rx),
         };
         pack.plan();
@@ -156,6 +158,10 @@ impl Collection {
         if let Some(rx) = self.loading.take() {
             self.items.extend(rx);
         }
+    }
+
+    pub fn includes_draft(&self) -> bool {
+        self.items.iter().any(|item| item.current() && item.picked)
     }
 
     pub fn loading(&self) -> bool {
@@ -227,6 +233,7 @@ impl Collection {
     pub fn apply(&mut self, edit: Edit, now: u64) {
         self.typing = false;
         self.replace = false;
+        self.failure = None;
         match edit {
             Edit::Name => {
                 self.line.focus(self.stem.len(), now, true);
@@ -261,6 +268,7 @@ impl Collection {
             "Finish selecting maps and enter a filename first"
         );
         self.typing = false;
+        self.failure = None;
         let path = project.folder().join(format!("{}.pack", self.stem));
         if path.try_exists()? && !self.replace {
             self.replace = true;

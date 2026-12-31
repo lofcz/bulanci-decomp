@@ -277,7 +277,11 @@ impl Editor {
             Ok(action) => action,
             Err(e) => {
                 self.drag = None;
-                self.announce(format!("{e:#}"), true);
+                if let Some(Modal::Pack(pack)) = &mut self.modal {
+                    pack.failure = Some(format!("{e:#}"));
+                } else {
+                    self.announce(format!("{e:#}"), true);
+                }
                 Action::None
             }
         }

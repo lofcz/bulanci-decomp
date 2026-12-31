@@ -71,6 +71,7 @@ impl Editor {
                 self.prompt(None, "Save a copy", name);
             }
             Cmd::Pack => {
+                self.notice = None;
                 self.modal = Some(Modal::Pack(Collection::open(&self.project, &self.doc)?));
             }
             Cmd::PackEdit(edit) => {
@@ -269,10 +270,15 @@ impl Editor {
             Cmd::Property(i, d) => self.modify(i, d, None)?,
             Cmd::Locate => {
                 let issues = &self.doc.issues;
-                let index = issues
-                    .iter()
-                    .position(|issue| Some(issue.target) == self.doc.active())
-                    .map_or(0, |i| (i + 1) % issues.len());
+                let index = if matches!(self.modal, Some(Modal::Pack(_))) {
+                    self.modal = None;
+                    0
+                } else {
+                    issues
+                        .iter()
+                        .position(|issue| Some(issue.target) == self.doc.active())
+                        .map_or(0, |i| (i + 1) % issues.len())
+                };
                 if let Some(issue) = issues.get(index).cloned() {
                     if self.doc.sliced {
                         self.doc.change_layer(0, true)?;

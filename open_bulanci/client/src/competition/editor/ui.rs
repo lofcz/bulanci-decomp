@@ -221,7 +221,7 @@ impl Editor {
             let mut b = Vec::with_capacity(FILE_ROWS + 4);
             match modal {
                 Modal::Image(sheet) => sheet.buttons(self, &mut b),
-                Modal::Pack(pack) => pack.buttons(&mut b),
+                Modal::Pack(pack) => pack.buttons(self, &mut b),
                 Modal::Help => b.push(Button::new([337, 491, 126, 30], "Close", Cmd::Cancel, "")),
                 Modal::Confirm(_) => {
                     b.push(Button::new([261, 326, 130, 30], "Cancel", Cmd::Cancel, ""));

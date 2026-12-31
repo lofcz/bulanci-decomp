@@ -202,3 +202,53 @@ fn compile_and_playtest_follow_the_slug_after_the_pack_has_been_reordered() -> R
     assert!(!editor.doc.dirty);
     Ok(())
 }
+
+#[test]
+fn locate_the_invalid_draft_from_a_failed_export() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    renamed(&dir, "side", "Side", Map::count())?;
+    let spawn = editor.doc.map.spawns[0][0];
+    let x = spawn.x.div_euclid(32) * 32;
+    let y = spawn.y.div_euclid(32) * 32;
+    editor.doc.put(
+        Kind::Solid,
+        json!([[x, y, 0], [x + 32, y + 32, 64], "Flat", "Brick"]),
+        false,
+    )?;
+    let target = editor.doc.issues[0].target;
+    assert_eq!(target, Id(Kind::Blue, 0));
+    show(&mut editor)?;
+    let button = [466., 478.];
+    assert_eq!(editor.button_at(button), Some(Cmd::Locate));
+    press(&mut editor, &[Space])?;
+    assert_eq!(editor.button_at(button), None);
+    press(&mut editor, &[Space])?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    sender
+        .send(Err(anyhow::anyhow!("A spawn is blocked")))
+        .unwrap();
+    editor.job = Some(Worker {
+        receiver,
+        output: Some(dir.0.join("demo.pack")),
+    });
+    editor.update(&Input::default(), Duration::ZERO);
+    editor.update(&Input::default(), Duration::from_secs(30));
+    assert_eq!(
+        dialog(&mut editor).failure.as_deref(),
+        Some("A spawn is blocked")
+    );
+    let mut input = Input::default();
+    input.mouse = button.into();
+    input.inside = true;
+    input.left_pressed = true;
+    editor.refresh(&input, Duration::ZERO)?;
+    assert!(editor.modal.is_none());
+    assert_eq!(editor.doc.active(), Some(target));
+    assert!(editor.doc.dirty);
+    assert_eq!(
+        editor.notice.as_ref().unwrap().0,
+        editor.doc.issues[0].message
+    );
+    Ok(())
+}

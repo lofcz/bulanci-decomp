@@ -9,7 +9,7 @@ fn row(i: usize) -> [i32; 4] {
 }
 
 impl Collection {
-    pub(super) fn buttons(&self, buttons: &mut Vec<Button>) {
+    pub(super) fn buttons(&self, editor: &Editor, buttons: &mut Vec<Button>) {
         let command = |rect, label: &str, edit, enabled| {
             Button::new(rect, label, Cmd::PackEdit(edit), "").on(enabled)
         };
@@ -20,6 +20,14 @@ impl Collection {
                 "",
                 Edit::Toggle(i),
                 item.valid(),
+            ));
+        }
+        if self.includes_draft() && !editor.doc.issues.is_empty() {
+            buttons.push(Button::new(
+                [390, 464, 143, 28],
+                "Locate issue",
+                Cmd::Locate,
+                "Show the first issue in this draft",
             ));
         }
         let count = self.items.len();
@@ -166,6 +174,10 @@ impl Collection {
                 "Use up to 80 letters, digits, hyphens or underscores".into(),
                 GOLD,
             )
+        } else if let Some(error) = &self.failure {
+            (error.clone(), RED)
+        } else if let Some(issue) = editor.doc.issues.first().filter(|_| self.includes_draft()) {
+            (format!("Draft    /    {}", issue.message), RED)
         } else if self.typing {
             (
                 editor
