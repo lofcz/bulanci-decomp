@@ -684,6 +684,8 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     var shade=0.;
     if v.kind==painted_ground {
         shade=ground_light(receiver);
+    } else if v.kind==cutout && v.pos.z<8. {
+        shade=mix(ground_light(receiver),sunshine(receiver),smoothstep(0.,8.,v.pos.z));
     } else {
         shade=sunshine(receiver);
     }

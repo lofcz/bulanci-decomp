@@ -183,8 +183,9 @@ impl Builder {
                 self.indices.push(base as u32 + i);
             }
         }
+        let grounded = image.fx == CutoutFx::None && !image.cast_shadow && lo == 0.;
         for v in vertices {
-            v.normal = if v.normal == [0.; 3] {
+            v.normal = if (grounded && v.pos[2] == 0.) || v.normal == [0.; 3] {
                 super::UP
             } else {
                 unit(v.normal)
