@@ -298,7 +298,19 @@ impl LevelState {
         name: &str,
         args: &[i32],
     ) -> mlua::Result<i32> {
+        self.invoke_with_spawns(vm, simulation, name, args, None)
+    }
+
+    fn invoke_with_spawns(
+        &mut self,
+        vm: &Program,
+        simulation: &mut EngineSimulation,
+        name: &str,
+        args: &[i32],
+        spawns: Option<&mut SpawnRequests>,
+    ) -> mlua::Result<i32> {
         let mut host = Host::new(self, simulation);
+        host.spawns = spawns;
         match name {
             "Start" | "EnterZone" | "LeaveZone" => host.linked = true,
             "Shutdown" => host.linked = false,
@@ -311,6 +323,20 @@ impl LevelState {
 pub struct LevelRuntime {
     program: Program,
     source: LevelSource,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SpawnRequests {
+    pub vampires: bool,
+    pub opponents: Vec<OpponentRequest>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct OpponentRequest {
+    pub color: i32,
+    pub hits: i32,
+    pub speed_percent: i32,
+    pub weapon: i32,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -343,12 +369,23 @@ impl LevelRuntime {
         name: &str,
         arguments: &[i32],
     ) -> Result<i32> {
+        self.call_with_spawns(state, simulation, name, arguments, None)
+    }
+
+    fn call_with_spawns(
+        &self,
+        state: &mut LevelState,
+        simulation: &mut EngineSimulation,
+        name: &str,
+        arguments: &[i32],
+        spawns: Option<&mut SpawnRequests>,
+    ) -> Result<i32> {
         ensure!(
             state.source == self.source,
             "level state belongs to another program"
         );
         state
-            .invoke(&self.program, simulation, name, arguments)
+            .invoke_with_spawns(&self.program, simulation, name, arguments, spawns)
             .map_err(script_error)
             .with_context(|| format!("level {} {name}", self.source.map_key()))
     }
@@ -418,18 +455,52 @@ impl LevelRuntime {
         role: LevelRole,
         intro: LevelIntro,
     ) -> Result<(Self, LevelState)> {
+        Self::start(source, seed, simulation, role, intro, None)
+    }
+
+    pub fn load_for_editor(
+        source: LevelSource,
+        seed: u32,
+        simulation: &mut EngineSimulation,
+    ) -> Result<(Self, LevelState, SpawnRequests)> {
+        let mut spawns = SpawnRequests::default();
+        let (runtime, state) = Self::start(
+            source,
+            seed,
+            simulation,
+            LevelRole::Offline,
+            LevelIntro::default(),
+            Some(&mut spawns),
+        )?;
+        Ok((runtime, state, spawns))
+    }
+
+    fn start(
+        source: LevelSource,
+        seed: u32,
+        simulation: &mut EngineSimulation,
+        role: LevelRole,
+        intro: LevelIntro,
+        mut spawns: Option<&mut SpawnRequests>,
+    ) -> Result<(Self, LevelState)> {
         let runtime = Self::open(&source)?;
         let mut state = LevelState::new(source, role);
         state.stopped = true;
         runtime.describe_into(&mut state, 0)?;
         simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
-        runtime.call(&mut state, simulation, "Initialize", &[])?;
+        runtime.call_with_spawns(
+            &mut state,
+            simulation,
+            "Initialize",
+            &[],
+            spawns.as_deref_mut(),
+        )?;
         let mut depth = simulation.depth_sequence();
         simulation.prepare_level_start(intro.cursor_track_ended);
         state.sync_item_layer(simulation, &mut depth);
         runtime.advance_intro(&mut state, simulation, intro)?;
-        runtime.call(&mut state, simulation, "Start", &[])?;
+        runtime.call_with_spawns(&mut state, simulation, "Start", &[], spawns)?;
         runtime.update_zones(&mut state, simulation)?;
         simulation.finish_level_setup();
         state.stopped = false;

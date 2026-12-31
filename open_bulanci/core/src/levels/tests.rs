@@ -1,5 +1,50 @@
 use super::*;
 
+#[test]
+fn editor_records_requested_opponents_before_randomization_and_spawn_checks() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            engine.insert_vampires()
+            engine.insert_opponent(-1, 501, 200, -1)
+        end
+        function Start()
+            engine.insert_opponent(3, 5, 65, 4)
+        end
+    "#;
+    let (runtime, mut level) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.set_seed(51);
+    let mut reference = sim.clone();
+    let mut expected = level.clone();
+    let mut spawns = SpawnRequests::default();
+    for callback in ["Initialize", "Start"] {
+        runtime.call_with_spawns(&mut level, &mut sim, callback, &[], Some(&mut spawns))?;
+        runtime.call(&mut expected, &mut reference, callback, &[])?;
+    }
+    assert_eq!(sim, reference);
+    assert_eq!(level, expected);
+    assert!(spawns.vampires);
+    assert_eq!(
+        spawns.opponents,
+        [
+            OpponentRequest {
+                color: -1,
+                hits: 501,
+                speed_percent: 200,
+                weapon: -1
+            },
+            OpponentRequest {
+                color: 3,
+                hits: 5,
+                speed_percent: 65,
+                weapon: 4
+            },
+        ]
+    );
+    assert!((0..8).contains(&sim.player(36).unwrap().color));
+    Ok(())
+}
+
 fn scripted_runtime(script: &str, role: LevelRole) -> Result<(LevelRuntime, LevelState)> {
     let source = LevelSource::stock(STOCK_LEVELS[0])?;
     let state = LevelState::new(source.clone(), role);

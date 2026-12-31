@@ -30,6 +30,7 @@ pub(crate) enum HostNotification {
 pub(crate) struct Host<'a> {
     state: &'a mut LevelState,
     sim: &'a mut EngineSimulation,
+    pub(super) spawns: Option<&'a mut SpawnRequests>,
     pub(super) linked: bool,
     pub notifications: Vec<HostNotification>,
 }
@@ -85,6 +86,7 @@ impl<'a> Host<'a> {
     pub fn new(state: &'a mut LevelState, sim: &'a mut EngineSimulation) -> Self {
         Self {
             linked: !state.stopped,
+            spawns: None,
             state,
             sim,
             notifications: Vec::new(),
@@ -706,11 +708,23 @@ impl<'a> Host<'a> {
                 0
             }
             "insert_vampires" => {
+                if let Some(spawns) = self.spawns.as_deref_mut() {
+                    spawns.vampires = true;
+                }
                 self.sim.add_vampires();
                 0
             }
             "insert_opponent" => {
-                if let Some(slot) = self.sim.add_opponent(int(0)?, int(1)?, int(2)?, int(3)?) {
+                let (color, hits, speed_percent, weapon) = (int(0)?, int(1)?, int(2)?, int(3)?);
+                if let Some(spawns) = self.spawns.as_deref_mut() {
+                    spawns.opponents.push(OpponentRequest {
+                        color,
+                        hits,
+                        speed_percent,
+                        weapon,
+                    });
+                }
+                if let Some(slot) = self.sim.add_opponent(color, hits, speed_percent, weapon) {
                     self.state.layer = layer::BY_DEPTH;
                     if self.linked && !self.state.zones.is_empty() {
                         if let Some(actor) = ZoneActor::at_slot(self.sim, slot) {
