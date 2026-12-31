@@ -356,7 +356,17 @@ impl Hud {
         if self.panel == Panel::Play {
             callouts(&mut d, frame, camera, Some(local));
         }
-        d.header(frame, self.panel == Panel::Play);
+        let clear_of_scope = |left: f32, right: f32, bottom: f32| {
+            if self.panel != Panel::Play || !controls.scoped || player.weapon != Weapon::Sniper {
+                return true;
+            }
+            let [x, y] = controls.reticle;
+            let margin = controls.gap(frame, player) as f32 + 58.;
+            x < left - margin || x > right + margin || y > bottom + margin
+        };
+        if clear_of_scope(236., 564., 70.) {
+            d.header(frame, self.panel == Panel::Play);
+        }
         for (x, w, panel, label) in [
             (170, 54, Panel::Help, "Help"),
             (576, 63, Panel::Vote, "Vote"),
@@ -390,7 +400,9 @@ impl Hud {
                     d.center(DROP_X + 6 + width / 2, center, label, INK);
                     d.center(DROP_X + 70 + width / 2, center, "Drop bomb", GOLD);
                 }
-                self.radar.draw(&mut d, frame, player, camera);
+                if clear_of_scope(12., 160., 158.) {
+                    self.radar.draw(&mut d, frame, player, camera);
+                }
                 self.feedback(&mut d, frame, player, camera);
                 if let Some(vote) = frame.objectives.vote {
                     ballot::prompt(&mut d, frame, local, vote);
