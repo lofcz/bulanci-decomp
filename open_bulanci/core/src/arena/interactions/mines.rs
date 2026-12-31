@@ -1,6 +1,6 @@
 use super::{Frame, Map, Point, Projectile};
 use crate::arena::{
-    combat::{armed, view_range, Combat, MINE_ARM_TICKS},
+    combat::{aim_at, armed, obscured, view_range, Combat, MINE_ARM_TICKS},
     Actor, Weapon,
 };
 use serde::{Deserialize, Serialize};
@@ -65,22 +65,30 @@ impl Minefield {
         Projectile::map_mine(id as u32, map.interactions.mines[id], self.start)
     }
 
-    pub(in crate::arena) fn restrict(
-        &mut self,
-        frame: &Frame,
-        viewer: Option<&Actor>,
-        sees: impl Fn(Point) -> bool,
-    ) {
-        self.active.fill(0);
+    fn restrict(&mut self, frame: &Frame, viewer: Option<&Actor>) {
         self.primed.fill(0);
-        if let Some(viewer) = viewer {
-            for p in frame.mines_near(
-                crate::arena::combat::aim_at(viewer),
-                view_range(viewer.weapon),
-            ) {
-                if sees(p.pos) {
-                    let i = p.id as usize;
-                    self.active[i / 64] |= flag(i);
+        let Some(viewer) = viewer else {
+            self.active.fill(0);
+            return;
+        };
+        let eye = aim_at(viewer);
+        let reach = i64::from(view_range(viewer.weapon)).pow(2);
+        let terrain = frame.terrain();
+        let cluster = terrain.cluster(eye);
+        for (block, active) in self.active.iter_mut().enumerate() {
+            let mut candidates = *active;
+            while candidates != 0 {
+                let i = block * 64 + candidates.trailing_zeros() as usize;
+                candidates &= candidates - 1;
+                let target =
+                    Projectile::map_mine(i as u32, terrain.interactions.mines[i], self.start).pos;
+                let distance = eye.distance_squared(target);
+                if distance > reach
+                    || !terrain.visible_clusters(cluster, terrain.mine_clusters[i], distance)
+                    || !terrain.clear(eye, target)
+                    || !frame.smokes.is_empty() && obscured(frame, eye, target)
+                {
+                    *active &= !flag(i);
                 }
             }
         }
@@ -110,6 +118,14 @@ impl Minefield {
 }
 
 impl super::State {
+    pub(in crate::arena) fn restrict_mines(&mut self, frame: &Frame, viewer: Option<&Actor>) {
+        if !frame.map().interactions.mines.is_empty() {
+            self.minefield
+                .get_or_insert_with(|| Minefield::new(frame.map(), frame.tick))
+                .restrict(frame, viewer);
+        }
+    }
+
     pub fn mines<'a>(&'a self, map: &'a Map) -> impl Iterator<Item = Projectile> + 'a {
         let field = self.minefield.as_ref();
         map.interactions

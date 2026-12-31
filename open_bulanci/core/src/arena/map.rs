@@ -189,6 +189,8 @@ pub struct Map {
     #[serde(skip)]
     sectors: Vec<Sector>,
     #[serde(skip)]
+    pub(super) mine_clusters: Vec<Option<usize>>,
+    #[serde(skip)]
     visibility: visibility::Visibility,
 }
 
@@ -307,6 +309,12 @@ impl Map {
                 }
             }
         }
+        self.mine_clusters = self
+            .interactions
+            .mines
+            .iter()
+            .map(|&point| self.cluster(super::Projectile::map_mine(0, point, 0).pos))
+            .collect();
     }
 
     pub(super) fn mine_indices(&self, pos: Point, radius: i32) -> impl Iterator<Item = usize> + '_ {

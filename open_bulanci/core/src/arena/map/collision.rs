@@ -283,6 +283,13 @@ impl Terrain<'_> {
     }
 
     pub fn clear(&self, from: Point, to: Point) -> bool {
+        if self.solids.is_empty() && self.parts.is_empty() {
+            let inside =
+                |p: Point| p.x > 0 && p.x < self.width && p.y > 0 && p.y < self.height && p.z > 0;
+            if inside(from) && inside(to) {
+                return true;
+            }
+        }
         self.cast::<true, 0, false>(Ray { from, to }).is_none()
     }
 

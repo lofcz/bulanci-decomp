@@ -202,9 +202,14 @@ fn the_viewer_only_receives_known_live_mines() {
     actor.spawn(Point::new(608, 672, 0), 0);
     frame.players.push(actor);
     world_step(&mut Combat::default(), &mut frame);
-    let mut scoped = frame.clone();
-    let field = scoped.interactions.minefield.as_mut().unwrap();
-    field.restrict(&frame, frame.player(0), |pos| pos.x < 900);
-    assert_eq!(scoped.mines().count(), 1);
+    let seen = |frame: &Frame| crate::arena::net::perspective(frame, 0).0.mines().count();
+    assert_eq!(seen(&frame), 2);
+    frame.smokes.push(crate::arena::Smoke {
+        pos: Point::new(1008, 672, 0),
+        expires: frame.tick + crate::arena::combat::SMOKE_TICKS,
+    });
+    assert_eq!(seen(&frame), 1);
+    frame.players[0].flash_until = frame.tick + 1;
+    assert_eq!(seen(&frame), 0);
     assert_eq!(frame.mines().count(), 2);
 }
