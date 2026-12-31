@@ -79,6 +79,9 @@ impl Controls {
     }
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tuning;
+
 #[cfg(test)]
 mod tests {
     use super::*;
