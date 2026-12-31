@@ -134,6 +134,56 @@ fn packed_arena_gallery() -> anyhow::Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn speaker_cabinet_backs_stay_behind_the_stage_until_the_camera_turns() -> anyhow::Result<()> {
+    let map = map_by_slug("retail_dj_slaughter");
+    let mut source = Map::source(map.id);
+    let complete = Arc::new(Map::preview(&source)?);
+    source["scenery"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|placement| placement["mesh"] != "sound/rack");
+    let bare = Arc::new(Map::preview(&source)?);
+    let frame = Frame {
+        map: map.id,
+        phase: Phase::Live,
+        ..Frame::default()
+    };
+    let front = Camera {
+        center: [map.width as f32 * 0.5, map.height as f32 * 0.5, 0.],
+        zoom: WIDTH as f32 / map.width as f32,
+        ..Camera::default()
+    };
+    let back = Camera {
+        center: [372., 330., 160.],
+        zoom: 0.8,
+        yaw: 121_f32.to_radians(),
+        pitch: 29_f32.to_radians(),
+    };
+    let mut draw = capture()?;
+    let mut compare = |camera, label: &str| -> anyhow::Result<usize> {
+        let live = draw(Scene::new(camera, &frame), label)?;
+        let saved = draw(
+            Scene::preview(camera, complete.clone(), 1),
+            &format!("{label}-editor"),
+        )?;
+        assert!(live == saved, "{label} changed in the editor");
+        let removed = draw(
+            Scene::preview(camera, bare.clone(), 2),
+            &format!("{label}-bare"),
+        )?;
+        Ok(live
+            .pixels()
+            .zip(removed.pixels())
+            .filter(|(a, b)| a != b)
+            .count())
+    };
+    assert_eq!(compare(front, "stage")?, 0, "back panels poke through");
+    assert!(compare(back, "backstage")? > 40_000, "back panels missing");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn custom_light_windows_go_dark_on_the_assigned_break_bit() -> anyhow::Result<()> {
     let mut draw = capture()?;
     let mut count = 0;
