@@ -90,6 +90,7 @@ pub struct Report {
     pub full: u32,
     pub actor_checks: u64,
     pub spoke: u128,
+    pub inherited: u128,
 }
 
 impl Report {
@@ -102,7 +103,8 @@ impl Report {
             |bytes: u64, count: u64| bytes as f64 * frequency / count.max(1) as f64 / 1024.;
         println!("{ticks} ticks, {seconds:.3} s game time in {:.3} s wall time excluding lobby, {:.1} ticks/s",
             wall.as_secs_f64(), f64::from(ticks) / wall.as_secs_f64());
-        println!("{} ticks with all seats and observer, {} controls, {} shots and {} hits, {over} host ticks over budget",self.full,self.spoke.count_ones(),self.shots,self.hits);
+        println!("{} ticks with all seats and observer, {} controls, inherited eliminations {}, {} shots and {} hits, {over} host ticks over budget",
+            self.full, self.spoke.count_ones(), self.inherited.count_ones(), self.shots, self.hits);
         println!(
             "{} world datagrams, {} snapshots, {} skipped, {} cues, {} replicated actors checked",
             self.datagrams, self.frames, self.skipped, self.sounds, self.actor_checks

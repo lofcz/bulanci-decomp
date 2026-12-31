@@ -33,6 +33,24 @@ fn elapsed(tick: u32) -> Duration {
     Duration::from_secs_f64(f64::from(tick) / f64::from(HZ))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Profile {
+    Lan,
+    Wan,
+    Late,
+}
+
+impl Profile {
+    fn join(self, index: u32) -> u32 {
+        match (self, MAX_PLAYERS as u32 - index) {
+            (Self::Late, 2) => LOBBY + HZ,
+            (Self::Late, 1) => LOBBY + 4 * HZ,
+            (Self::Late, 0) => LOBBY + 6 * HZ,
+            _ => 0,
+        }
+    }
+}
+
 struct Prediction {
     tick: u32,
     sent: Duration,
@@ -65,28 +83,23 @@ impl Seat {
         seed: u32,
         addr: SocketAddr,
         hotspot: Option<Point>,
-        lan: bool,
+        profile: Profile,
     ) -> Result<Self> {
         let socket = bind_udp(BIND)?;
         socket.connect(addr)?;
         let watch = index == MAX_PLAYERS as u32;
         let name = format!("Pilot {index}");
-        let join = if lan {
-            0
-        } else {
-            match (MAX_PLAYERS as u32) - index {
-                2 => LOBBY + HZ,
-                1 => LOBBY + 4 * HZ,
-                0 => LOBBY + 6 * HZ,
-                _ => 0,
-            }
-        };
+        let join = profile.join(index);
         let seed = seed.wrapping_add(index.wrapping_mul(0x9e3779b9));
         Ok(Self {
             socket,
             link: Link::new([index as u8; 16], &name, watch),
             clock: CommandClock::default(),
-            route: if lan { Route::lan() } else { Route::wan(index) },
+            route: if profile == Profile::Lan {
+                Route::lan()
+            } else {
+                Route::wan(index)
+            },
             phase: Duration::from_nanos(u64::from(seed % (1_000_000_000 / HZ))),
             join,
             retry: Duration::ZERO,
@@ -151,6 +164,22 @@ impl Seat {
         ensure!(prev < live && live <= tick);
         if prev == 0 && self.join > LOBBY {
             report.late.time(now - elapsed(self.join));
+            if let Some(id) = self.link.seat {
+                let inherited = history
+                    .iter()
+                    .rev()
+                    .filter_map(|f| f.player(id))
+                    .find(|actor| actor.bot);
+                if inherited.is_some_and(|actor| !actor.alive() && actor.lives == 0) {
+                    ensure!(
+                        sample
+                            .player(id)
+                            .is_some_and(|p| !p.alive() && p.lives == 0),
+                        "eliminated bot respawned at handoff"
+                    );
+                    report.inherited |= 1u128 << id;
+                }
+            }
         }
         if prev != 0 {
             report.skipped += u64::from((live - prev) / SNAPSHOT_INTERVAL - 1);
@@ -359,22 +388,29 @@ impl Seat {
 }
 
 fn main() -> Result<()> {
-    let mut args = std::env::args().skip(1);
+    run(std::env::args().skip(1))
+}
+
+fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
     let mut settings = Settings::new(Mode::BattleRoyale);
     settings.map = map_id(args.next().as_deref().unwrap_or("grove"))?;
     let scenario = args.next().unwrap_or_else(|| "normal".into());
     let limit = args.next().as_deref().unwrap_or("36000").parse::<u32>()?;
     settings.seed = args.next().as_deref().unwrap_or("1").parse()?;
     let pace = args.next().unwrap_or_else(|| "fast".into());
-    let profile = args.next().unwrap_or_else(|| "wan".into());
-    let lan = profile == "lan";
+    let network = args.next().unwrap_or_else(|| "wan".into());
+    let profile = match network.as_str() {
+        "lan" => Profile::Lan,
+        "wan" => Profile::Wan,
+        "late" => Profile::Late,
+        _ => bail!("expected lan, wan or late"),
+    };
     ensure!(
         matches!(scenario.as_str(), "normal" | "crowd")
             && matches!(pace.as_str(), "fast" | "realtime")
-            && matches!(profile.as_str(), "lan" | "wan")
             && (8 * HZ + 1..=u32::MAX - LOBBY - TAIL).contains(&limit)
             && args.next().is_none(),
-        "usage: arena_udp [map] [normal|crowd] [ticks] [seed] [fast|realtime] [wan|lan]"
+        "usage: arena_udp [map] [normal|crowd] [ticks] [seed] [fast|realtime] [wan|lan|late]"
     );
     let mut host = Host::bind(BIND, settings, None, true)?;
     let map = host.frame().map();
@@ -390,7 +426,7 @@ fn main() -> Result<()> {
         None
     };
     println!(
-        "{} {scenario} seed {} at {HZ} Hz, {pace}, {profile} loopback, {limit} ticks max",
+        "{} {scenario} seed {} at {HZ} Hz, {pace}, {network} loopback, {limit} ticks max",
         map.name, settings.seed
     );
     let mut seats = (0..=MAX_PLAYERS as u32)
@@ -400,7 +436,7 @@ fn main() -> Result<()> {
                 settings.seed as u32,
                 host.local_addr()?,
                 hotspot,
-                lan,
+                profile,
             )
         })
         .collect::<Result<Vec<_>>>()?;
@@ -467,6 +503,12 @@ fn main() -> Result<()> {
         if step > LOBBY {
             report.clients.time(whole.elapsed());
         } else if step == LOBBY {
+            if profile != Profile::Late {
+                ensure!(
+                    host.active() == MAX_PLAYERS && host.observers() == 1,
+                    "lobby closed before every remote client joined"
+                );
+            }
             game_start = Instant::now();
         }
         let frame = host.frame();
@@ -493,17 +535,24 @@ fn main() -> Result<()> {
         "UDP delivery mismatch before path simulation: {sent} sent, {failed} failed, {} received",
         report.datagrams
     );
-    if lan {
+    if profile != Profile::Late {
+        ensure!(
+            report.full == frame.tick,
+            "a client dropped during the match"
+        );
+    }
+    if profile == Profile::Lan {
         let expected = u64::from(frame.tick / SNAPSHOT_INTERVAL) * seats.len() as u64;
         ensure!(
-            report.frames == expected && report.skipped == 0 && report.full == frame.tick,
+            report.frames == expected && report.skipped == 0,
             "clean loopback must deliver all {expected} snapshots with every seat active"
         );
     }
     ensure!(
         host.active() == MAX_PLAYERS
             && host.observers() == 1
-            && report.spoke.count_ones() == MAX_PLAYERS as u32
+            && report.spoke & report.inherited == 0
+            && (report.spoke | report.inherited).count_ones() == MAX_PLAYERS as u32
     );
     ensure!(seats
         .iter()
@@ -540,5 +589,15 @@ fn main() -> Result<()> {
         tape.ticks,
         bytes.len()
     );
+    Ok(())
+}
+
+#[test]
+#[ignore]
+fn full_rosters_and_late_handoffs_survive_early_eliminations() -> Result<()> {
+    for profile in ["wan", "late"] {
+        let args = ["retail_eight_bit", "normal", "600", "2", "fast", profile];
+        run(args.into_iter().map(str::to_owned))?;
+    }
     Ok(())
 }
