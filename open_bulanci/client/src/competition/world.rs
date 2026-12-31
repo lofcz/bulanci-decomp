@@ -180,8 +180,8 @@ enum Trail {
 }
 
 struct Streak {
-    from: Point,
-    to: Point,
+    from: Vec3,
+    to: Vec3,
     width: f32,
     tint: Color,
     style: Trail,
@@ -411,22 +411,26 @@ impl Scene {
     }
 
     pub fn streak(&mut self, from: Point, to: Point, width: f32, tint: Color) {
+        self.streak_f32(vector(from), vector(to), width, tint)
+    }
+
+    pub fn streak_f32(&mut self, from: Vec3, to: Vec3, width: f32, tint: Color) {
         self.trail(from, to, width, tint, Trail::Beam)
     }
 
     pub fn flare(&mut self, from: Point, to: Point, width: f32, tint: Color) {
-        self.trail(from, to, width, tint, Trail::Flare)
+        self.trail(vector(from), vector(to), width, tint, Trail::Flare)
     }
 
     pub fn tracer(&mut self, from: Point, to: Point, width: f32, tint: Color) {
-        self.trail(from, to, width, tint, Trail::Tracer)
+        self.trail(vector(from), vector(to), width, tint, Trail::Tracer)
     }
 
     pub fn droplet(&mut self, from: Point, to: Point, width: f32, tint: Color) {
-        self.trail(from, to, width, tint, Trail::Drop)
+        self.trail(vector(from), vector(to), width, tint, Trail::Drop)
     }
 
-    fn trail(&mut self, from: Point, to: Point, width: f32, tint: Color, style: Trail) {
+    fn trail(&mut self, from: Vec3, to: Vec3, width: f32, tint: Color, style: Trail) {
         if width > 0. && tint.a > 0 && from != to {
             self.streaks.push(Streak {
                 from,

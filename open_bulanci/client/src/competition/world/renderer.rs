@@ -722,11 +722,11 @@ impl Renderer {
             });
         }
         for beam in &scene.streaks {
-            let [x, y, z] = vector(beam.to);
+            let [x, y, z] = beam.to;
             self.sprites.push(Billboard {
                 area: [x, y, z, beam.width],
                 source: [0.; 4],
-                feet: vector(beam.from),
+                feet: beam.from,
                 tint: beam.tint,
                 kind: STREAK,
                 slope: [0., f32::from(beam.style as u8)],

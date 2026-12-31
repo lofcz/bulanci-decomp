@@ -1,7 +1,7 @@
 use super::*;
 use anyhow::{Context, Result};
 use bulanci_core::arena::{
-    combat::{fire_interval, Combat},
+    combat::{fire_interval, throw_preview, Combat},
     content, map_id,
     tape::Tape,
     Command, Event, Match, Mode, Pilot, Point, Settings,
@@ -32,6 +32,9 @@ fn build_and_test(dir: &Path, key: &str) -> Result<()> {
     weapons["machine_gun"]["ammo"] = json!(7);
     weapons["machine_gun"]["fire_ticks"] = json!(4);
     weapons["aim"]["burst_spread"] = json!(0);
+    weapons["grenade"]["speed"] = json!(1280);
+    weapons["grenade"]["gravity"] = json!(48);
+    weapons["grenade"]["fuse_ticks"] = json!(64);
     fs::write(source.join("weapons.json"), serde_json::to_vec(&weapons)?)?;
     let mut movement: Value = serde_json::from_slice(content::read("movement.json").unwrap())?;
     movement["jump_speed"] = json!(1536);
@@ -111,6 +114,38 @@ fn play(pack: &Path) -> Result<()> {
     }
     assert_eq!(headings, [(1, 0), (5, -150), (9, 100)]);
     assert_eq!(game.frame().players[0].velocity.z, 1536 - 128);
+    game.set(0, Command::default())?;
+    for _ in 0..40 {
+        game.step()?;
+    }
+    let weapon = Weapon::Flash;
+    let mut actor = game.frame().players[0].clone();
+    actor.weapon = weapon;
+    let aim = aim_at(&actor) + Point::new(120, 0, 0);
+    let guide = throw_preview(game.frame(), &actor, aim).unwrap();
+    assert_eq!(guide.ticks, 64);
+    game.set(
+        0,
+        Command {
+            weapon: Some(weapon),
+            aim,
+            fire: true,
+            ..Default::default()
+        },
+    )?;
+    let frame = game.step()?;
+    let grenade = frame.ordnance.iter().find(|p| p.weapon == weapon).unwrap();
+    assert_eq!(grenade.velocity, Point::new(1280, 0, 528));
+    assert_eq!(grenade.expires, frame.tick + guide.ticks);
+    game.set(0, Command::default())?;
+    for _ in 0..guide.ticks {
+        game.step()?;
+    }
+    assert!(game
+        .frame()
+        .events
+        .iter()
+        .any(|e| matches!(e,Event::Blast{pos,weapon:w} if *pos==guide.landing && *w==weapon)));
     let bytes = game.finish()?.context("recording missing")?.encode()?;
     let replay = Tape::decode(&bytes)?.verify()?;
     assert_eq!(&replay, game.frame());

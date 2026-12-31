@@ -1,16 +1,16 @@
 use super::{Actor, Camera, Controls, Frame, Point, Weapon};
 use crate::competition::world::{Decal, Finish, Scene};
 use crate::gfx::{Canvas, Color};
-use bulanci_core::arena::combat::{throw_preview, Combat};
+use bulanci_core::arena::combat::{throw_preview, Combat, HEIGHT};
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod render;
 
 fn arc(scene: &mut Scene, camera: Camera, path: &[Point], tint: Color) {
     let zoom = camera.zoom;
-    let width = (1.9 / zoom).clamp(0.7, 3.8);
-    let mut distance = 0.;
-    let spacing = 12.;
+    let width = (2.3 / zoom).clamp(0.7, 3.8);
+    let mut remaining = 7.;
+    let mut visible = true;
     for span in path.windows(2) {
         let [a, b] = [span[0], span[1]];
         let [x, y] = camera.project(a);
@@ -19,19 +19,22 @@ fn arc(scene: &mut Scene, camera: Camera, path: &[Point], tint: Color) {
         if length < 0.1 {
             continue;
         }
-        let axis = |p: i32, q: i32, t: f32| p + ((q - p) as f32 * t / length).round() as i32;
-        let at = |t: f32| Point::new(axis(a.x, b.x, t), axis(a.y, b.y, t), axis(a.z, b.z, t));
+        let axis = |p: i32, q: i32, t: f32| p as f32 + (q - p) as f32 * t / length;
+        let at = |t: f32| [axis(a.x, b.x, t), axis(a.y, b.y, t), axis(a.z, b.z, t)];
         let mut start = 0.;
         while start < length {
-            let phase = (distance + start) % spacing;
-            let visible = phase < 7.;
-            let end = (start + if visible { 7. - phase } else { spacing - phase }).min(length);
-            if visible && end > start {
-                scene.streak(at(start), at(end), width, tint);
+            let end = (start + remaining).min(length);
+            if visible {
+                scene.streak_f32(at(start), at(end), width, tint);
             }
-            start = end.max(start + 0.01);
+            if length - start >= remaining {
+                visible = !visible;
+                remaining = if visible { 7. } else { 5. };
+            } else {
+                remaining -= length - start;
+            }
+            start = end;
         }
-        distance += length;
     }
 }
 
@@ -55,7 +58,7 @@ impl Controls {
         cmd.fire = false;
         cmd.aim = aim;
         Combat::predict(frame, &mut release, cmd);
-        let Some(guide) = throw_preview(frame, &release, aim) else {
+        let Some(guide) = throw_preview(frame, &release, release.aim) else {
             return;
         };
         arc(scene, self.camera, &guide.path, tint);
@@ -71,17 +74,26 @@ impl Controls {
             }
         }
         if guide.normal.z > 0 {
-            let normal = guide.normal;
-            let surface =
-                guide.landing - Point::new(normal.x.signum() * 2, normal.y.signum() * 2, 2);
+            let radius = 20.;
             scene.decal(Decal {
-                pos: surface,
-                normal,
-                radius: 20.,
+                pos: guide.surface(),
+                normal: guide.normal,
+                radius,
                 rotation: 0.,
                 finish: Finish::Target,
                 tint,
             });
+            let top = guide.landing + Point::new(0, 0, HEIGHT);
+            let mut edge = self.camera.project(guide.landing);
+            edge[1] += radius * self.camera.zoom;
+            let [x, y] = self.camera.unproject(edge, top.z as f32);
+            let near = Point::new(x.round() as i32, y.round() as i32, top.z);
+            let terrain = frame.terrain();
+            if !terrain.clear(guide.landing, near) && terrain.clear(guide.landing, top) {
+                let pin = top - Point::new(0, 0, 4);
+                scene.streak(guide.landing, pin, width * 0.4, Color { a: 145, ..tint });
+                scene.streak(pin, top, width * 1.25, tint);
+            }
         } else {
             let at = guide.landing;
             let cross = Point::new(0, 0, 5);
