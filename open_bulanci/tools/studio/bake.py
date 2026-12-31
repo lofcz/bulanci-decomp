@@ -93,6 +93,7 @@ def write_layout(directory, poses):
         "views": ["east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east"],
         "actors": [*MOTION, *SPECIAL], "jump": [*JUMP], "gear": SPECIAL, "weapons": CLASSIC, "payload": PAYLOAD,
         "actor_scale": UNIT, "payload_scale": FLIGHT_SCALE,
+        "motions": [*MOTION, *JUMP],
         "right_hand": sockets("RightHand"), "left_hand": sockets("LeftHand"),
         "objectives": objectives.ROWS, "flag_socket": ring[:2].round(2).tolist()
     }

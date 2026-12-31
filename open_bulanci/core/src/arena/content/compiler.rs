@@ -66,6 +66,7 @@ fn write(path: &Path, entries: Entries) -> Result<()> {
     super::rotation(&entries, &maps)?;
     let tuning = super::super::combat::Tuning::load(&entries)?;
     super::art::validate(&entries)?;
+    super::atlas::Atlas::load(&entries)?;
     catalog::validate_assets(&entries, &maps, &tuning)?;
     ensure!(
         path.extension().is_some_and(|ext| ext == "pack"),

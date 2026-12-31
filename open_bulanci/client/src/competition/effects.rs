@@ -7,21 +7,18 @@ mod residue;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
 
-use super::studio::{sheet_texture, Cast};
+use super::studio::{sheet_texture, Cast, ACTOR_SIDE};
 use super::world::{Camera, Scene};
 use crate::arena::RetailAssets;
 use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT, WIDTH};
 use anyhow::Result;
 use brushes::Brush;
+use bulanci_core::arena::content::{self, atlas::Sheet};
 use bulanci_core::arena::{combat, Frame, Phase, Point, Projectile, Weapon, HZ};
 use history::{Cue, History, Mark};
 
-const CELL: f32 = 128.;
 const PIVOT: f32 = 0.5;
-const FEET: f32 = 0.75;
-const ACTOR_SIDE: f32 = 78.;
 const DASH_POSE: usize = 3;
-const PAYLOAD_ROWS: u32 = 5;
 const EXPLOSION_TRACK: u32 = 0x100b2;
 const FRAY_TRACK: u32 = 0x100cc;
 const DEBRIS_START_FRAME: usize = 3;
@@ -49,18 +46,21 @@ fn center(p: Point) -> [f32; 3] {
 }
 
 fn atlas(row: usize, view: usize) -> Rect {
-    Rect::new(view as f32 * CELL, row as f32 * CELL, CELL, CELL)
+    let layout = content::atlas();
+    let cell = layout.cell as f32;
+    Rect::new(view as f32 * cell, row as f32 * cell, cell, cell)
 }
 
 fn dash_strip() -> Result<Texture> {
-    let actors = sheet_texture("studio/actors.png", 8)?;
-    let row = actors.width() as usize * CELL as usize * 4;
+    let actors = sheet_texture(Sheet::Actors, "")?;
+    let layout = content::atlas();
+    let row = actors.width() as usize * layout.cell as usize * 4;
     let pixels = actors
         .0
         .rgba
         .get(DASH_POSE * row..(DASH_POSE + 1) * row)
         .ok_or_else(|| anyhow::anyhow!("missing dash pose in actor sheet"))?;
-    Texture::from_rgba(actors.width(), CELL as u32, pixels.to_vec())
+    Texture::from_rgba(actors.width(), layout.cell, pixels.to_vec())
 }
 
 fn bearing(camera: Camera, dir: Point) -> usize {
@@ -84,9 +84,9 @@ impl Effects {
         Ok(Self {
             atlas: brushes::brushes()?,
             ghost: dash_strip()?,
-            payload: sheet_texture("studio/payload.png", PAYLOAD_ROWS)?,
-            normals: sheet_texture("studio/payload_normals.png", PAYLOAD_ROWS)?,
-            relief: sheet_texture("studio/payload_depth.png", PAYLOAD_ROWS)?,
+            payload: sheet_texture(Sheet::Payload, "")?,
+            normals: sheet_texture(Sheet::Payload, "_normals")?,
+            relief: sheet_texture(Sheet::Payload, "_depth")?,
             flames: Vec::new(),
             fray: Vec::new(),
             history: History::default(),

@@ -2,15 +2,27 @@ use super::world::{Camera, Scene};
 use crate::gfx::{Color, Rect, Texture};
 use anyhow::{ensure, Context, Result};
 use bulanci_core::arena::combat::{HEIGHT, RADIUS, SUBPIXEL};
-use bulanci_core::arena::content;
+use bulanci_core::arena::content::{
+    self,
+    atlas::{HandSockets, Sheet as Layer, VIEWS},
+};
 use bulanci_core::arena::{Actor, Frame, Mode, Point, Weapon, HZ};
 
-const CELL: f32 = 128.;
-const VIEWS: usize = 8;
+pub(super) const ACTOR_SIDE: f32 = 78.;
 const VIEW_STEP: f32 = std::f32::consts::TAU / VIEWS as f32;
-const ANCHOR: [f32; 2] = [64., 96.];
-const ACTOR_SCALE: f32 = 78. / CELL;
 const WALK_FRAME: u32 = HZ / 7;
+
+fn cell() -> f32 {
+    content::atlas().cell as f32
+}
+
+fn scale() -> f32 {
+    ACTOR_SIDE / cell()
+}
+
+fn anchor() -> [f32; 2] {
+    content::atlas().feet
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Motion {
@@ -58,9 +70,6 @@ impl Motion {
     }
 }
 
-type HandSockets = [[[f32; 2]; VIEWS]; Motion::Brace as usize + 1];
-
-#[derive(serde::Deserialize)]
 struct Sockets {
     right_hand: HandSockets,
     left_hand: HandSockets,
@@ -68,9 +77,13 @@ struct Sockets {
 }
 
 impl Sockets {
-    fn load() -> Result<Self> {
-        let sockets = content::read("studio/atlas.json").context("missing studio/atlas.json")?;
-        serde_json::from_slice(sockets).context("invalid studio/atlas.json")
+    fn load() -> Self {
+        let atlas = content::atlas();
+        Self {
+            right_hand: atlas.right_hand,
+            left_hand: atlas.left_hand,
+            flag_socket: atlas.flag_socket,
+        }
     }
 
     fn grip(&self, pose: Pose, motion: usize) -> Pose {
@@ -110,30 +123,52 @@ struct Sheet {
     depth: Texture,
 }
 
-pub(super) fn sheet_texture(path: &str, rows: u32) -> Result<Texture> {
-    let bytes = content::read(path).with_context(|| format!("missing {path}"))?;
-    let texture = Texture::decode(bytes).with_context(|| format!("decode {path}"))?;
+pub(super) fn sheet_texture(layer: Layer, suffix: &str) -> Result<Texture> {
+    let path = format!("studio/{}{suffix}.png", layer.name());
+    let bytes = content::read(&path).with_context(|| format!("missing {path}"))?;
+    let image = Texture::decode(bytes).with_context(|| format!("decode {path}"))?;
+    let atlas = content::atlas();
+    let [width, height] = atlas.size(layer);
     ensure!(
-        texture.width() == VIEWS as u32 * CELL as u32 && texture.height() == rows * CELL as u32,
-        "bad studio sheet dimensions in {path}"
+        [image.width(), image.height()] == [width, height],
+        "bad sprite sheet {path}"
     );
-    Ok(texture)
+    if atlas.in_order(layer) {
+        return Ok(image);
+    }
+    let stride = width as usize * 4;
+    let side = atlas.cell as usize;
+    let rows = atlas.order(layer);
+    let mut pixels = Vec::with_capacity(rows.len() * side * stride);
+    for &pose in rows {
+        let start = pose as usize * side * stride;
+        for y in 0..side {
+            for heading in 0..VIEWS {
+                let left = start + y * stride + atlas.column(heading) as usize * side * 4;
+                pixels.extend_from_slice(&image.0.rgba[left..left + side * 4]);
+            }
+        }
+    }
+    Texture::from_rgba(width, rows.len() as u32 * atlas.cell, pixels)
 }
 
 impl Sheet {
-    fn load(name: &str, rows: u32) -> Result<Self> {
-        let load = |suffix: &str| sheet_texture(&format!("studio/{name}{suffix}.png"), rows);
+    fn load(layer: Layer) -> Result<Self> {
         Ok(Self {
-            color: load("")?,
-            normals: load("_normals")?,
-            depth: load("_depth")?,
+            color: sheet_texture(layer, "")?,
+            normals: sheet_texture(layer, "_normals")?,
+            depth: sheet_texture(layer, "_depth")?,
         })
     }
 
+    fn tile(&self, row: usize, column: usize) -> Rect {
+        let size = cell();
+        Rect::new(column as f32 * size, row as f32 * size, size, size)
+    }
+
     fn silhouette(&self, row: usize, column: usize) -> Rect {
-        let side = CELL as usize;
-        let x = column * side;
-        let y = row * side;
+        let tile = self.tile(row, column);
+        let (x, y, side) = (tile.x as usize, tile.y as usize, tile.width as usize);
         let mut left = x + side;
         let mut top = y + side;
         let mut right = x;
@@ -161,7 +196,7 @@ impl Sheet {
     }
 
     fn emit(&self, scene: &mut Scene, pose: Pose, row: usize, tint: Color) {
-        let source = Rect::new(pose.column as f32 * CELL, row as f32 * CELL, CELL, CELL);
+        let source = self.tile(row, pose.column);
         scene.relief(
             &self.color,
             &self.normals,
@@ -208,12 +243,12 @@ impl Pose {
         let unit = camera.zoom * scale;
         Self {
             feet,
-            side: CELL * unit,
+            side: cell() * unit,
             area: Rect::new(
-                x - ANCHOR[0] * unit,
-                y - ANCHOR[1] * unit,
-                CELL * unit,
-                CELL * unit,
+                x - anchor()[0] * unit,
+                y - anchor()[1] * unit,
+                cell() * unit,
+                cell() * unit,
             ),
             column,
         }
@@ -228,8 +263,8 @@ impl Pose {
         let (w, h) = (self.side * force * 0.092, self.side * force * 0.205);
         self.area.width += w;
         self.area.height -= h;
-        self.area.x -= w * ANCHOR[0] / CELL;
-        self.area.y += h * ANCHOR[1] / CELL;
+        self.area.x -= w * anchor()[0] / cell();
+        self.area.y += h * anchor()[1] / cell();
         self
     }
 
@@ -253,8 +288,8 @@ impl Pose {
 
     fn align(self, from: [f32; 2], to: [f32; 2]) -> Self {
         let mut shifted = self;
-        shifted.area.x += (to[0] * self.area.width - from[0] * self.side) / CELL;
-        shifted.area.y += (to[1] * self.area.height - from[1] * self.side) / CELL;
+        shifted.area.x += (to[0] * self.area.width - from[0] * self.side) / cell();
+        shifted.area.y += (to[1] * self.area.height - from[1] * self.side) / cell();
         shifted.area.width = self.side;
         shifted.area.height = self.side;
         shifted
@@ -306,7 +341,7 @@ fn gear_row(weapon: Weapon) -> Option<usize> {
 impl Cast {
     pub(super) fn barrel(&self, weapon: Weapon) -> f32 {
         let icon = self.icons[weapon as usize];
-        (icon.x + icon.width - ANCHOR[0]) * ACTOR_SCALE
+        (icon.x + icon.width - anchor()[0]) * scale()
     }
 
     pub fn weapon_icon(&self, weapon: Weapon) -> (&Texture, Rect) {
@@ -319,8 +354,8 @@ impl Cast {
     }
 
     pub fn load() -> Result<Self> {
-        let weapons = Sheet::load("weapons", 6)?;
-        let gear = Sheet::load("gear", 4)?;
+        let weapons = Sheet::load(Layer::Weapons)?;
+        let gear = Sheet::load(Layer::Gear)?;
         let icons = Weapon::ALL.map(|weapon| {
             let (sheet, row) =
                 gear_row(weapon).map_or((&weapons, weapon as usize), |row| (&gear, row));
@@ -335,19 +370,19 @@ impl Cast {
             "empty weapon sprite"
         );
         Ok(Self {
-            sockets: Sockets::load()?,
-            body: Sheet::load("actors", 8)?,
-            jump: Sheet::load("jump", 3)?,
+            sockets: Sockets::load(),
+            body: Sheet::load(Layer::Actors)?,
+            jump: Sheet::load(Layer::Jump)?,
             weapons,
             gear,
             icons,
-            objectives: Sheet::load("objectives", 9)?,
+            objectives: Sheet::load(Layer::Objectives)?,
         })
     }
 
     fn objectives(&self, scene: &mut Scene, camera: Camera, frame: &Frame) {
         use std::f32::consts::FRAC_PI_2;
-        let pose = |at| Pose::new(camera, at, FRAC_PI_2, ACTOR_SCALE);
+        let pose = |at| Pose::new(camera, at, FRAC_PI_2, scale());
         let art = &self.objectives;
         let goals = &frame.objectives;
         match frame.mode {
@@ -364,7 +399,7 @@ impl Cast {
                         }
                         pose(flag.pos + Point::new(0, 0, 20))
                     } else if flag.home() {
-                        pedestal.align(ANCHOR, self.sockets.flag_socket)
+                        pedestal.align(anchor(), self.sockets.flag_socket)
                     } else {
                         pose(flag.pos)
                     };
@@ -411,12 +446,7 @@ impl Cast {
 
     fn actor(&self, scene: &mut Scene, camera: Camera, frame: &Frame, actor: &Actor, local: bool) {
         let v = actor.aim - actor.pos;
-        let pose = Pose::new(
-            camera,
-            actor.pos,
-            (v.y as f32).atan2(v.x as f32),
-            ACTOR_SCALE,
-        );
+        let pose = Pose::new(camera, actor.pos, (v.y as f32).atan2(v.x as f32), scale());
         let mut floor = actor.pos;
         floor.z = frame.terrain().support(floor);
         let motion = Motion::select(frame, actor, floor);
@@ -481,8 +511,8 @@ mod tests {
 
     fn screen(pose: Pose, [x, y]: [f32; 2]) -> [f32; 2] {
         [
-            pose.area.x + x * pose.area.width / CELL,
-            pose.area.y + y * pose.area.height / CELL,
+            pose.area.x + x * pose.area.width / cell(),
+            pose.area.y + y * pose.area.height / cell(),
         ]
     }
 
@@ -623,7 +653,7 @@ mod tests {
 
     #[test]
     fn weapons_follow_the_near_glove_across_motion_and_camera_rotation() {
-        let sockets = Sockets::load().unwrap();
+        let sockets = Sockets::load();
         let camera = Camera {
             yaw: 1.7,
             zoom: 2.45,
@@ -631,7 +661,7 @@ mod tests {
         };
         for column in 0..VIEWS {
             let heading = column as f32 * VIEW_STEP;
-            let pose = Pose::new(camera, Point::default(), camera.yaw + heading, ACTOR_SCALE);
+            let pose = Pose::new(camera, Point::default(), camera.yaw + heading, scale());
             assert_eq!(pose.column, column);
             for motion in 0..sockets.right_hand.len() {
                 let hand = if heading.cos() < -0.5 {
@@ -657,22 +687,22 @@ mod tests {
 
     #[test]
     fn flagpole_stays_seated_at_each_camera_elevation() {
-        let sockets = Sockets::load().unwrap();
+        let sockets = Sockets::load();
         for pitch in [0.42, 0.93, 1.46] {
             let camera = Camera {
                 pitch,
                 zoom: 3.2,
                 ..Camera::default()
             };
-            let base = Pose::new(camera, Point::new(23, 50, 16), 0., ACTOR_SCALE);
-            let flag = base.align(ANCHOR, sockets.flag_socket);
-            check_socket(screen(base, sockets.flag_socket), screen(flag, ANCHOR));
+            let base = Pose::new(camera, Point::new(23, 50, 16), 0., scale());
+            let flag = base.align(anchor(), sockets.flag_socket);
+            check_socket(screen(base, sockets.flag_socket), screen(flag, anchor()));
         }
     }
 
     #[test]
     fn a_landing_compresses_the_cloth_without_lifting_feet_or_bending_the_barrel() {
-        let sockets = Sockets::load().unwrap();
+        let sockets = Sockets::load();
         let camera = Camera {
             zoom: 2.,
             yaw: 0.31,
@@ -683,10 +713,10 @@ mod tests {
                 camera,
                 Point::new(54, 34, 11),
                 camera.yaw + i as f32 * VIEW_STEP,
-                ACTOR_SCALE,
+                scale(),
             );
             let landing = pose.compress(HZ / 4);
-            check_socket(screen(pose, ANCHOR), screen(landing, ANCHOR));
+            check_socket(screen(pose, anchor()), screen(landing, anchor()));
             assert!(landing.area.width > pose.area.width && landing.area.height < pose.area.height);
             let gun = sockets.grip(landing, Motion::Idle as usize);
             let hand = if landing.faces_left() {
@@ -698,8 +728,8 @@ mod tests {
             assert_eq!(gun.area.height, pose.area.height);
             assert_eq!(gun.area.width, pose.area.width);
             let back = landing.recoil(camera, 4.);
-            let [x, y] = screen(landing, ANCHOR);
-            let [u, v] = screen(back, ANCHOR);
+            let [x, y] = screen(landing, anchor());
+            let [u, v] = screen(back, anchor());
             let target = camera.project_f32([
                 54. - 4. * (camera.yaw + i as f32 * VIEW_STEP).cos(),
                 34. - 4. * (camera.yaw + i as f32 * VIEW_STEP).sin(),

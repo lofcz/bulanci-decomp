@@ -1,7 +1,7 @@
 use super::format::Entries;
 use anyhow::{ensure, Context, Result};
 
-const MAX_EDGE: u32 = 8192;
+pub(super) const MAX_EDGE: u32 = 8192;
 
 fn check_image(data: &[u8]) -> Result<()> {
     let mut decoder = png::Decoder::new(data);
@@ -14,7 +14,10 @@ fn check_image(data: &[u8]) -> Result<()> {
         info.width <= MAX_EDGE && info.height <= MAX_EDGE,
         "arena texture exceeds {MAX_EDGE} pixels on an axis"
     );
-    ensure!(info.animation_control.is_none(), "expected a static texture");
+    ensure!(
+        info.animation_control.is_none(),
+        "expected a static texture"
+    );
     while reader.next_interlaced_row()?.is_some() {}
     reader.finish()?;
     Ok(())

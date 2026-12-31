@@ -1,6 +1,6 @@
 use super::super::studio::kickback;
 use super::{
-    atlas, bearing, offset, scaled, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, FEET, PIVOT,
+    atlas, bearing, offset, scaled, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, PIVOT,
 };
 use crate::gfx::Color;
 use bulanci_core::arena::{Frame, Point, Weapon, HZ};
@@ -24,7 +24,12 @@ impl View<'_> {
                 self.scene.billboard(
                     &self.art.ghost,
                     Some(atlas(0, heading)),
-                    self.area(pos, ACTOR_SIDE, ACTOR_SIDE, FEET),
+                    self.area(
+                        pos,
+                        ACTOR_SIDE,
+                        ACTOR_SIDE,
+                        super::content::atlas().feet[1] / super::content::atlas().cell as f32,
+                    ),
                     tint([178, 228, 255], 0.42 * strength),
                     pos,
                 );

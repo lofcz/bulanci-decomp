@@ -1,7 +1,10 @@
 use super::Sprite;
 use crate::gfx::{Image, Rect, Texture};
 use anyhow::{ensure, Context, Result};
-use bulanci_core::arena::content;
+use bulanci_core::arena::content::{
+    self,
+    atlas::{MATERIAL_COLUMNS as COLUMNS, MATERIAL_COUNT as MATERIALS, MATERIAL_SIZE as TILE_SIDE},
+};
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 use wgpu::{self as gpu, util::DeviceExt};
@@ -9,10 +12,6 @@ use wgpu::{self as gpu, util::DeviceExt};
 mod atlas;
 pub(super) mod current;
 pub(super) mod paint;
-
-const TILE_SIDE: usize = 256;
-const MATERIALS: usize = 20;
-const COLUMNS: usize = 5;
 
 pub(super) fn descriptor(
     label: &'static str,

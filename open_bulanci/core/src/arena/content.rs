@@ -5,6 +5,7 @@ use format::{Entries, HEADER, MAGIC, MAX_BYTES, MAX_FILES};
 use std::sync::OnceLock;
 
 mod art;
+pub mod atlas;
 pub(super) mod bake;
 pub use bake::{LayoutIssue, CELL as NAVIGATION_CELL};
 mod catalog;
@@ -76,6 +77,7 @@ fn active() -> &'static Library {
 }
 
 struct Library {
+    atlas: atlas::Atlas,
     tuning: super::combat::Tuning,
     maps: Vec<catalog::Entry>,
     rotation: [u8; Mode::ALL.len()],
@@ -146,6 +148,7 @@ impl Library {
         let maps = catalog::catalog(&assets)?;
         let rotation = rotation(&assets, &maps)?;
         let tuning = super::combat::Tuning::load(&assets)?;
+        let atlas = atlas::Atlas::load(&assets)?;
         if verify {
             art::validate(&assets)?;
             catalog::validate_assets(&assets, &maps, &tuning)?;
@@ -158,6 +161,7 @@ impl Library {
             key.finalize().into()
         };
         Ok(Self {
+            atlas,
             wire: bind(include_bytes!(concat!(env!("OUT_DIR"), "/wire.id"))),
             simulation: bind(include_bytes!(concat!(env!("OUT_DIR"), "/arena.id"))),
             assets,
@@ -187,6 +191,10 @@ fn rotation(assets: &Entries, maps: &[catalog::Entry]) -> Result<[u8; Mode::ALL.
         }
     }
     Ok(defaults.map(|slot| slot.unwrap_or_default()))
+}
+
+pub fn atlas() -> &'static atlas::Atlas {
+    &active().atlas
 }
 
 pub(super) fn tuning() -> &'static super::combat::Tuning {
