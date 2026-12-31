@@ -1,5 +1,5 @@
 use super::super::{
-    combat::{Combat, HEIGHT, RADIUS},
+    combat::{self, Combat, HEIGHT, RADIUS},
     destruction::{State, Terrain},
     Actor, Command, Frame, Phase, Point, HZ,
 };
@@ -438,6 +438,17 @@ struct Prediction {
     damage: Option<State>,
 }
 
+fn known_exit(frame: &Frame, actor: &Actor, baseline: u32, landing: Point) -> bool {
+    if !frame.players.iter().any(|p| !p.visible && p.alive()) {
+        return true;
+    }
+    let eye = combat::aim_at(actor);
+    let target = landing + Point::new(0, 0, HEIGHT / 2);
+    actor.flash_until <= baseline
+        && eye.distance_squared(target) <= i64::from(combat::view_range(actor.weapon)).pow(2)
+        && combat::visible(frame, eye, target)
+}
+
 fn predict(
     frame: &mut Frame,
     id: u8,
@@ -465,11 +476,19 @@ fn predict(
             peer::hold(held, inputs.peek().map(|(_, cmd)| cmd))
         };
         frame.tick = tick;
-        for hit in Combat::predict_contacts(frame, &mut actor, cmd) {
+        let movement = Combat::predict_contacts(frame, &mut actor, cmd);
+        for hit in movement.impacts {
             if let Some(part) = hit.part {
                 baseline.get_or_insert_with(|| frame.destruction.clone());
                 let map = frame.level();
                 frame.destruction.harm(&map, part, hit.energy);
+            }
+        }
+        if let Some(entry) = movement.portal_entry {
+            if !known_exit(frame, &frame.players[usize::from(id)], start, actor.pos) {
+                actor.aim = actor.aim + (entry - actor.pos);
+                actor.pos = entry;
+                break;
             }
         }
     }

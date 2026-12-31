@@ -201,10 +201,11 @@ fn equip(actor: &mut Actor, selected: Option<Weapon>) {
     }
 }
 
-struct Movement {
+#[derive(Default)]
+pub(super) struct Movement {
     dashed: bool,
-    impacts: Vec<Impact>,
-    teleported: bool,
+    pub(super) impacts: Vec<Impact>,
+    pub(super) portal_entry: Option<Point>,
 }
 
 fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Movement {
@@ -239,7 +240,7 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Move
     Movement {
         dashed,
         impacts,
-        teleported,
+        portal_entry: teleported.then_some(entrance),
     }
 }
 
@@ -290,15 +291,15 @@ impl Combat {
         Self::predict_contacts(frame, actor, cmd);
     }
 
-    pub(super) fn predict_contacts(frame: &Frame, actor: &mut Actor, cmd: Command) -> Vec<Impact> {
+    pub(super) fn predict_contacts(frame: &Frame, actor: &mut Actor, cmd: Command) -> Movement {
         if !actor.alive() {
-            return Vec::new();
+            return Movement::default();
         }
         let movement = prepare(frame, actor, cmd, (1 << frame.players.len()) - 1);
         if trigger(frame, actor, cmd) {
             accuracy::fired(frame.tick, actor);
         }
-        movement.impacts
+        movement
     }
 
     fn record(&mut self, frame: &Frame) {
@@ -345,7 +346,7 @@ impl Combat {
             for hit in movement.impacts {
                 destruction::record_impact(frame, hit);
             }
-            if movement.teleported {
+            if movement.portal_entry.is_some() {
                 self.strides[i] = Stride::default();
                 self.bodies.add(&player);
             } else if let Some(step) = self.strides[i].advance(

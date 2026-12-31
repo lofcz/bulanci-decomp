@@ -456,6 +456,110 @@ fn parity_recovers_any_one_missing_slice_with_duplicates_and_reordering() -> Res
 }
 
 #[test]
+fn portal_prediction_waits_for_hidden_exits_and_reuses_confirmed_crossings() -> Result<()> {
+    let mut scene = Frame {
+        tick: 99,
+        seed: 414,
+        phase: Phase::Live,
+        map: super::super::map_id("retail_eight_bit")?,
+        ..Frame::default()
+    };
+    let map = scene.level();
+    let portals = &map.interactions.portals;
+    let source = &portals[2];
+    let start = Point::new(source.min.x - 1, source.landing.y, 0);
+    let mut runner = Actor {
+        connected: true,
+        ..Actor::default()
+    };
+    runner.spawn(start, 0);
+    runner.velocity.x = 4 * combat::SUBPIXEL;
+    scene.players.push(runner);
+    let movement = Command {
+        mx: 1,
+        aim: start + Point::new(240, 0, combat::HEIGHT / 2),
+        ..Command::default()
+    };
+    let mut free = scene.clone();
+    free.tick += 1;
+    let mut single = free.players[0].clone();
+    Combat::predict(&free, &mut single, movement);
+    let preferred = single.pos;
+    let alternate = source
+        .exits
+        .iter()
+        .map(|&id| portals[usize::from(id)].landing)
+        .find(|&p| p != preferred)
+        .unwrap();
+    let mut hidden = None;
+    for teammate in [false, true] {
+        for occupied in [false, true] {
+            let mut frame = scene.clone();
+            let mut other = Actor {
+                id: 1,
+                connected: true,
+                team: u8::from(!teammate),
+                ..Actor::default()
+            };
+            other.spawn(
+                if occupied {
+                    preferred
+                } else {
+                    preferred + Point::new(80, 0, 0)
+                },
+                0,
+            );
+            frame.players.push(other);
+            let mut publisher = Replicator::default();
+            let mut peer = Peer::new(Some(0));
+            let mut client = Client::new(Some(0));
+            let mut combat = Combat::default();
+            publisher.begin_tick(&frame);
+            let initial = publisher.try_packets(&mut peer)?;
+            if !teammate {
+                assert_eq!(&initial, hidden.get_or_insert_with(|| initial.clone()));
+            }
+            for packet in initial {
+                client.receive(&packet)?;
+            }
+            assert_eq!(client.latest().unwrap().players[1].visible, teammate);
+            let expected = if occupied { alternate } else { preferred };
+            for step in 1..=SNAPSHOT_INTERVAL {
+                let tick = frame.tick + 1;
+                let input = if step == 1 {
+                    movement
+                } else {
+                    Command::default()
+                };
+                let bytes = client.command(tick, input);
+                assert_eq!(bytes, client.command(tick, input));
+                peer.accept(&bytes, frame.tick)?;
+                peer.accept(&bytes, frame.tick)?;
+                let shown = client.view(f64::from(tick)).unwrap().players[0].pos;
+                if teammate {
+                    assert_eq!(shown, expected);
+                } else {
+                    assert!((source.min.x..=source.max.x).contains(&shown.x));
+                    assert_eq!(shown.y, start.y);
+                }
+                frame.tick = tick;
+                combat.step(&mut frame, &[peer.command(tick), Command::default()]);
+                publisher.begin_tick(&frame);
+            }
+            assert_eq!(frame.players[0].pos, expected);
+            for packet in publisher.try_packets(&mut peer)? {
+                client.receive(&packet)?;
+                assert!(!client.receive(&packet)?);
+            }
+            assert_eq!(client.server_tick(), frame.tick);
+            let corrected = client.view(f64::from(frame.tick)).unwrap();
+            assert_eq!(corrected.players[0], frame.players[0]);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn prediction_rewinds_outstanding_commands_and_only_smooths_the_display() -> Result<()> {
     let mut frame = mill();
     let mut host = Replicator::default();
@@ -656,7 +760,11 @@ fn shared_roster_preserves_each_seats_view_across_visibility_and_ack_changes() -
                 }
                 exchange(&host, peer, client)?;
                 let expected = perspective(&scene, *id).0;
-                assert_eq!(client.latest().unwrap(), &expected, "{mode:?} {id} {update}");
+                assert_eq!(
+                    client.latest().unwrap(),
+                    &expected,
+                    "{mode:?} {id} {update}"
+                );
             }
             if update == 3 {
                 assert_eq!(host.changes.lock().unwrap().len(), 2);
