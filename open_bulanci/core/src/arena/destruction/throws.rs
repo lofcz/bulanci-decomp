@@ -19,25 +19,50 @@ fn range(solids: Value) -> Frame {
 }
 
 fn throw(frame: &mut Frame, weapon: Weapon, aim: Point) -> ThrowPreview {
+    release(frame, weapon, aim, 0, 0)
+}
+
+fn release(frame: &mut Frame, weapon: Weapon, aim: Point, mx: i8, my: i8) -> ThrowPreview {
     frame.players[0].weapon = weapon;
     let before = frame.clone();
-    let preview = throw_preview(frame, &frame.players[0], aim).unwrap();
-    let from = aim_at(&frame.players[0]);
-    if frame.players.len() == 1 {
-        assert_eq!(
-            preview.landing,
-            predict_throw(frame.terrain(), weapon, from, aim)
-        );
-    }
-    assert_eq!(frame.destruction, before.destruction);
-    assert_eq!(frame.broken_lights, before.broken_lights);
-    let mut combat = Combat::default();
     let launch = Command {
         aim,
+        mx,
+        my,
         fire: true,
         weapon: Some(weapon),
         ..Default::default()
     };
+    let mut runner = frame.players[0].clone();
+    let mut next = frame.clone();
+    next.tick += 1;
+    Combat::predict(
+        &next,
+        &mut runner,
+        Command {
+            fire: false,
+            ..launch
+        },
+    );
+    let preview = throw_preview(frame, &runner, aim).unwrap();
+    let from = aim_at(&runner);
+    if frame.players.len() == 1 {
+        let expected = if runner.velocity == Point::default() {
+            predict_throw(frame.terrain(), weapon, from, aim)
+        } else {
+            crate::arena::combat::predict_throw_moving(
+                frame.terrain(),
+                weapon,
+                from,
+                aim,
+                runner.velocity,
+            )
+        };
+        assert_eq!(preview.landing, expected);
+    }
+    assert_eq!(frame.destruction, before.destruction);
+    assert_eq!(frame.broken_lights, before.broken_lights);
+    let mut combat = Combat::default();
     tick(&mut combat, frame, &[launch]);
     let first = frame.tick;
     while let Some(p) = frame.ordnance.first() {
@@ -65,6 +90,191 @@ fn throw(frame: &mut Frame, weapon: Weapon, aim: Point) -> ThrowPreview {
         .iter()
         .any(|e| matches!(e,Event::Blast{pos,weapon:w} if *pos==preview.landing && *w==weapon)));
     preview
+}
+
+fn joint(reverse: bool) -> Frame {
+    let mut parts = json!([
+        {"min":[270,192,0],"max":[274,270,120],"material":"Glass","tag":"window"},
+        {"min":[192,270,0],"max":[270,278,120],"material":"Steel","tag":"frame"}
+    ]);
+    if reverse {
+        parts.as_array_mut().unwrap().reverse();
+    }
+    let mut frame = panel_range(parts);
+    frame.players = vec![participant(0, Point::new(192, 192, 0))];
+    frame
+}
+
+#[test]
+fn the_same_corner_takes_the_same_hits_in_both_authoring_orders() {
+    let mut paths = Vec::new();
+    for reverse in [false, true] {
+        let mut frame = joint(reverse);
+        let mut shot = frame.clone();
+        let start = aim_at(&shot.players[0]);
+        shot.players.push(participant(1, Point::new(320, 320, 0)));
+        let trace =
+            preview_shot(shot.map(), start, aim_at(&shot.players[1]), Weapon::Pistol).unwrap();
+        assert_eq!(trace.remaining, 0);
+        assert_eq!(trace.impacts[0].material, Material::Steel);
+        let hits = pistol_contacts(&mut shot);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].material, Material::Steel);
+        assert_eq!(shot.players[1].hp, MAX_HEALTH);
+
+        let aim = Point::new(544, 544, 16);
+        let mut still = frame.clone();
+        let glancing = throw(&mut still, Weapon::Smoke, aim);
+        assert!(glancing.landing.x < 268 && glancing.landing.y < 268);
+        let glass = usize::from(reverse);
+        let steel = usize::from(!reverse);
+        assert!(!still.destruction.broken(glass));
+        assert_eq!(
+            still.destruction.damage(glass),
+            still.destruction.damage(steel)
+        );
+        let path = release(&mut frame, Weapon::Smoke, aim, 1, 1);
+        assert_eq!(path.contacts[0].x, 268);
+        assert_eq!(path.contacts[0].y, 268);
+        assert!(path.landing.x > 270 && path.landing.y < 268);
+        assert!(frame.destruction.broken(glass));
+        assert!(frame.destruction.damage(steel) > still.destruction.damage(steel));
+        paths.push(path.path);
+    }
+    assert_eq!(paths[0], paths[1]);
+}
+
+#[test]
+fn reaching_the_corner_exactly_at_the_end_of_a_tick_still_stops_the_round() {
+    let scene = joint(false);
+    for origin in 186..=202 {
+        let mut frame = scene.clone();
+        frame.players[0].spawn(Point::new(origin, origin, 0), 0);
+        frame.players.push(participant(1, Point::new(320, 320, 0)));
+        let hits = pistol_contacts(&mut frame);
+        assert_eq!(hits.len(), 1, "origin {origin}");
+        assert_eq!(hits[0].material, Material::Steel);
+        assert_eq!(frame.players[1].hp, MAX_HEALTH);
+    }
+}
+
+fn moving_shelf(elapsed: u32) -> Frame {
+    let mut frame = panel_range(json!([
+        {"min":[270,223,0],"max":[278,239,100],"material":"Glass","tag":"support"},
+        {"min":[270,164,100],"max":[322,239,104],"material":"Timber","tag":"shelf","mass_grams":42000}
+    ]));
+    frame.players = vec![participant(0, Point::new(192, 192, 0))];
+    frame.destruction = State::preview_at(frame.map(), [(0, u16::MAX)], elapsed);
+    frame.tick = elapsed;
+    frame
+}
+
+#[test]
+fn moving_cover_uses_release_time_in_the_guide_live_flight_and_bot_forecast() {
+    let aim = Point::new(600, 192, 16);
+    for elapsed in [15, 16, 19, 25, 27, 30] {
+        let map = moving_shelf(elapsed);
+        for weapon in [Weapon::Explosive, Weapon::Smoke, Weapon::Flash] {
+            let path = throw(&mut map.clone(), weapon, aim);
+            if elapsed == 25 {
+                assert!(path.contacts[0].x <= 322);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_descending_shelf_sweeps_into_grenades_even_between_subpixel_steps() {
+    let frame = moving_shelf(30);
+    let at = |tick| {
+        100 - frame
+            .destruction
+            .falling(frame.map(), tick)
+            .next()
+            .unwrap()
+            .drop
+    };
+    let speed = at(30) - at(31);
+    assert!(speed > 0);
+    for velocity in [
+        Point::default(),
+        Point::new(0, 0, 320),
+        Point::new(1024, 0, 320),
+    ] {
+        let mut scene = frame.clone();
+        let start = Point::new(296, 192, at(30) - 3);
+        scene.ordnance.push(crate::arena::Projectile {
+            owner: 0,
+            weapon: Weapon::Smoke,
+            pos: start,
+            velocity,
+            expires: scene.tick + 3 * HZ,
+            ..Default::default()
+        });
+        tick(&mut Combat::default(), &mut scene, &[]);
+        let grenade = &scene.ordnance[0];
+        assert!(grenade.velocity.z < -speed * crate::arena::combat::SUBPIXEL);
+        assert!(grenade.pos.z <= at(31) - 2);
+        let mut hits = scene.events.iter().filter_map(|e| {
+            if let Event::Impact(hit) = e {
+                Some(hit)
+            } else {
+                None
+            }
+        });
+        let hit = hits.next().unwrap();
+        assert_eq!(hit.material, Material::Timber);
+        assert_eq!(hit.normal, Point::new(0, 0, -1));
+        assert!(hit.energy > 0);
+        assert!(hits.next().is_none());
+    }
+}
+
+#[test]
+fn the_crease_of_a_steep_ramp_and_wall_resolves_both_faces_once() {
+    use crate::arena::{combat::SUBPIXEL, Projectile};
+    let mut exits = Vec::new();
+    for (ramp, left, wall, direction) in [("East", 200, 216, 1), ("West", 248, 284, -1)] {
+        let mut frame = range(json!([
+            [[left, 130, 0], [left + 64, 260, 128], ramp, "Timber"],
+            [[wall, 130, 0], [wall + 12, 260, 128], "Flat", "Steel"]
+        ]));
+        frame.players[0].spawn(Point::new(96, 192, 0), 0);
+        let velocity = Point::new(-4 * direction * SUBPIXEL, 0, -12 * SUBPIXEL);
+        frame.ordnance.push(Projectile {
+            owner: 0,
+            weapon: Weapon::Smoke,
+            pos: Point::new(256 - 24 * direction, 192, 72),
+            velocity,
+            expires: 3 * HZ,
+            ..Default::default()
+        });
+        tick(&mut Combat::default(), &mut frame, &[]);
+        let after = frame.ordnance[0].velocity;
+        let x = direction * after.x;
+        assert!(
+            x > 0 && after.z > 2 * x,
+            "bounce {after:?}, {:?}",
+            frame.events
+        );
+        assert!(
+            after.distance_squared(Point::default()) < velocity.distance_squared(Point::default())
+        );
+        let impacts = frame
+            .events
+            .iter()
+            .filter_map(|e| {
+                if let Event::Impact(hit) = e {
+                    Some(hit.material)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(impacts, [Material::Steel, Material::Timber]);
+        exits.push((x, after.z));
+    }
+    assert_eq!(exits[0], exits[1]);
 }
 
 #[test]

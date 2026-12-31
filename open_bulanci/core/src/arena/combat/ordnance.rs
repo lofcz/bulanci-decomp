@@ -58,6 +58,18 @@ impl super::Tuning {
 }
 
 impl Projectile {
+    fn enters_next_step(&self, terrain: Terrain<'_>, from: Point) -> bool {
+        let mut remainder = self.remainder;
+        let next = self.pos + integrate(self.velocity, &mut remainder);
+        let Some(ahead) = terrain.contact(self.pos, next) else {
+            return false;
+        };
+        ahead.hit.pos == self.pos
+            && terrain
+                .contact(from, self.pos)
+                .is_some_and(|entry| entry.solid == ahead.solid && entry.part == ahead.part)
+    }
+
     pub fn mine_age_ticks(&self, tick: u32) -> u32 {
         tick.saturating_sub(self.expires.saturating_sub(MINE_LIFETIME))
     }
@@ -251,7 +263,10 @@ impl Combat {
             if crate::arena::interactions::pipe(frame, p.owner, origin, contact.pos) {
                 return false;
             }
-            if p.weapon != Weapon::Sniper && contact.pos == to {
+            if p.weapon != Weapon::Sniper
+                && contact.pos == to
+                && p.enters_next_step(frame.terrain(), origin)
+            {
                 return true;
             }
             let continuing = crossing == 0 && layers > 0;

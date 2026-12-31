@@ -126,7 +126,6 @@ impl State {
                 state.harm_at(map, index, energy, 0);
             }
         }
-        let mut contacts = Vec::new();
         while let Some(at) = state
             .falls
             .iter()
@@ -134,18 +133,29 @@ impl State {
             .min()
             .filter(|&at| at <= tick)
         {
-            let mut bodies = std::mem::take(&mut state.falls);
-            bodies.retain_mut(|body| {
-                let part = &map.parts[usize::from(body.index)];
-                let fall = body.advance(map, &state, at, &mut contacts);
-                fall.drop + fall.floor < part.min.z
-            });
-            state.falls = bodies;
-            for hit in contacts.drain(..) {
-                state.harm_at(map, hit.part.unwrap(), hit.energy, at);
-            }
+            state.settle_unoccupied(map, at);
         }
         state
+    }
+
+    pub(in crate::arena) fn settle_unoccupied(&mut self, map: &Map, tick: u32) {
+        if !self.falls.iter().any(|b| {
+            let fall = b.sample(map, tick);
+            fall.drop + fall.floor == map.parts[usize::from(b.index)].min.z
+        }) {
+            return;
+        }
+        let mut contacts = Vec::new();
+        let mut bodies = std::mem::take(&mut self.falls);
+        bodies.retain_mut(|body| {
+            let part = &map.parts[usize::from(body.index)];
+            let fall = body.advance(map, self, tick, &mut contacts);
+            fall.drop + fall.floor < part.min.z
+        });
+        self.falls = bodies;
+        for hit in contacts {
+            self.harm_at(map, hit.part.unwrap(), hit.energy, tick);
+        }
     }
 
     pub fn has_falls(&self) -> bool {

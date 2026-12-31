@@ -182,10 +182,87 @@ pub(in crate::arena) struct Contact {
     pub hit: Hit,
     pub solid: Option<Solid>,
     pub part: Option<u16>,
+    pub descent: i32,
     at: Fraction,
 }
 
+struct Planes {
+    time: i64,
+    tick: i64,
+    contacts: [Option<Contact>; 3],
+}
+
 impl Contact {
+    fn preferred(self, other: Self, terrain: &Terrain<'_>) -> bool {
+        let (Some(a), Some(b)) = (self.solid, other.solid) else {
+            return self.solid.is_none() && other.solid.is_some();
+        };
+        if a == b && self.part == other.part {
+            return false;
+        }
+        let resistance = |solid: Solid, part: Option<u16>| {
+            let surface = terrain.surface(solid.material);
+            (
+                part.is_some_and(|id| !terrain.damageable(id)),
+                std::cmp::Reverse(surface.penetration),
+                surface.absorption,
+                surface.toughness,
+                part.is_none(),
+                solid.material as u8,
+                [
+                    solid.min.x,
+                    solid.min.y,
+                    solid.min.z,
+                    solid.max.x,
+                    solid.max.y,
+                    solid.max.z,
+                ],
+            )
+        };
+        resistance(a, self.part) > resistance(b, other.part)
+    }
+
+    fn consider(self, terrain: &Terrain<'_>, closest: &mut Self, planes: Option<&mut Planes>) {
+        if closest.at.before(self.at) {
+            return;
+        }
+        let earlier = self.at.before(closest.at);
+        if earlier || self.preferred(*closest, terrain) {
+            *closest = self;
+        }
+        if let Some(planes) = planes {
+            if earlier {
+                planes.contacts.fill(None);
+            }
+            let n = self.hit.normal;
+            let axis = if n.z != 0 {
+                2
+            } else if n.y != 0 {
+                1
+            } else {
+                0
+            };
+            let slot = &mut planes.contacts[axis];
+            if slot.is_none_or(|other| self.preferred(other, terrain)) {
+                *slot = Some(self);
+            }
+        }
+    }
+
+    fn place<const HULL: i32>(mut self, ray: Ray) -> Self {
+        let normal = self.hit.normal;
+        let mut pos = self.at.along(ray);
+        if HULL > 0 && normal.z > 0 && (normal.x != 0 || normal.y != 0) {
+            let solid = self.solid.unwrap();
+            let (origin, _) = solid.top_plane();
+            let offset = HULL * (normal.x.abs() + normal.y.abs() + normal.z)
+                - (pos.x - origin.x) * normal.x
+                - (pos.y - origin.y) * normal.y;
+            pos.z = (origin.z - (-offset).div_euclid(normal.z)).min(solid.max.z + HULL);
+        }
+        self.hit.pos = pos;
+        self
+    }
     pub fn elapsed(&self, duration: i64) -> i64 {
         duration * self.at.numerator / self.at.denominator
     }
@@ -306,17 +383,50 @@ impl Terrain<'_> {
             .map(|collision| collision.hit)
     }
 
+    pub(in crate::arena) fn projectile_contacts<const HULL: i32>(
+        &self,
+        from: Point,
+        to: Point,
+        time: i64,
+        tick: i64,
+    ) -> [Option<Contact>; 3] {
+        const { assert!(HULL > 0 && HULL <= NAV_INSET) }
+        let ray = Ray { from, to };
+        let mut planes = Planes {
+            time,
+            tick,
+            contacts: [None; 3],
+        };
+        self.scan::<false, HULL, false>(ray, Some(&mut planes));
+        planes.contacts.map(|c| c.map(|c| c.place::<HULL>(ray)))
+    }
+
     fn cast<const ANY: bool, const HULL: i32, const PLAYER: bool>(
         &self,
         ray: Ray,
     ) -> Option<Contact> {
+        self.scan::<ANY, HULL, PLAYER>(ray, None)
+            .map(|contact| contact.place::<HULL>(ray))
+    }
+
+    fn scan<const ANY: bool, const HULL: i32, const PLAYER: bool>(
+        &self,
+        ray: Ray,
+        mut planes: Option<&mut Planes>,
+    ) -> Option<Contact> {
         const { assert!(!ANY || HULL == 0 || PLAYER) }
-        let mut surface = None;
-        let mut object = None;
         let a = ray.from;
         let b = ray.to;
-        let mut nearest = Fraction::NEVER;
-        let mut normal = Point::default();
+        let mut nearest = Contact {
+            hit: Hit {
+                pos: a,
+                normal: Point::default(),
+            },
+            solid: None,
+            part: None,
+            descent: 0,
+            at: Fraction::NEVER,
+        };
         if !PLAYER {
             for (start, end, axis) in [
                 (a.x, b.x, Point::new(1, 0, 0)),
@@ -327,95 +437,98 @@ impl Terrain<'_> {
             ] {
                 let start = start - HULL;
                 let end = end - HULL;
-                if start < 0 {
-                    return Some(Contact {
-                        hit: Hit {
-                            pos: a,
-                            normal: axis,
-                        },
-                        solid: None,
-                        part: None,
-                        at: Fraction::ZERO,
-                    });
+                let at = if start < 0 {
+                    Fraction::ZERO
+                } else if end <= 0 && end < start {
+                    Fraction::new(start, start - end)
+                } else {
+                    continue;
+                };
+                Contact {
+                    hit: Hit {
+                        pos: a,
+                        normal: axis,
+                    },
+                    solid: None,
+                    part: None,
+                    descent: 0,
+                    at,
                 }
-                if end <= 0 && end < start {
-                    let t = Fraction::new(start, start - end);
-                    if t.before(nearest) {
-                        nearest = t;
-                        normal = axis;
-                    }
+                .consider(self, &mut nearest, planes.as_deref_mut());
+                if start < 0 {
+                    return Some(nearest);
                 }
             }
         }
         let mut col = Crossing::new(a.x, b.x, self.width);
         let mut row = Crossing::new(a.y, b.y, self.height);
+        let moving = self.state.filter(|s| s.has_falls());
+        let projectiles = planes.is_some();
         loop {
             let index = col.index + row.index * (self.width / SECTOR);
             let sector = &self.sectors[index as usize];
             let static_solids = sector.solids.iter().filter_map(|&id| {
                 let solid = &self.solids[usize::from(id)];
-                (!ANY || PLAYER || ray.overlaps(solid.min, solid.max)).then_some((*solid, None))
+                (!ANY || PLAYER || ray.overlaps(solid.min, solid.max)).then_some((*solid, None, 0))
             });
             let parts = sector.parts.iter().filter_map(|&id| {
-                if self.state.is_some_and(|s| s.has_falls()) {
+                if let Some(state) = moving {
                     let (solid, part) = self.body(id)?;
+                    let descent = if projectiles && part.is_none() {
+                        let drop = self.parts[usize::from(id)].min.z - solid.min.z;
+                        let prev = self.tick.wrapping_sub(1);
+                        state
+                            .fall_at(self, id, prev)
+                            .map_or(0, |p| (drop - p.drop).max(0))
+                    } else {
+                        0
+                    };
                     return (!ANY || PLAYER || ray.overlaps(solid.min, solid.max))
-                        .then_some((solid, part));
+                        .then_some((solid, part, descent));
                 }
                 let part = &self.parts[usize::from(id)];
                 ((!ANY || PLAYER || ray.overlaps(part.min, part.max)) && self.intact(id))
-                    .then(|| (part.solid(), Some(id)))
+                    .then(|| (part.solid(), Some(id), 0))
             });
-            for (solid, part) in static_solids.chain(parts) {
-                let Some(clip) = solid.intersect::<HULL, PLAYER>(ray, nearest) else {
+            for (solid, part, descent) in static_solids.chain(parts) {
+                let mut relative = ray;
+                if descent > 0 {
+                    let step = planes.as_deref().unwrap();
+                    relative.from.z -=
+                        ((i64::from(descent) * step.time + step.tick - 1) / step.tick) as i32;
+                }
+                let Some(clip) = solid.intersect::<HULL, PLAYER>(relative, nearest.at) else {
                     continue;
                 };
                 if PLAYER && (!clip.enter.before(Fraction::END) || !clip.enter.before(clip.leave)) {
                     continue;
                 }
-                if clip.enter.before(nearest) {
-                    nearest = clip.enter;
-                    normal = clip.normal;
-                    surface = Some(solid);
-                    object = part;
-                    if ANY {
-                        return Some(Contact {
-                            hit: Hit { pos: a, normal },
-                            solid: surface,
-                            part: object,
-                            at: nearest,
-                        });
-                    }
+                let contact = Contact {
+                    hit: Hit {
+                        pos: a,
+                        normal: clip.normal,
+                    },
+                    solid: Some(solid),
+                    part,
+                    descent,
+                    at: clip.enter,
+                };
+                if ANY {
+                    return Some(contact);
                 }
+                contact.consider(self, &mut nearest, planes.as_deref_mut());
             }
             let crossing = if row.next.before(col.next) {
                 &mut row
             } else {
                 &mut col
             };
-            if !crossing.next.before(Fraction::END) || !crossing.next.before(nearest) {
+            if !crossing.next.before(Fraction::END) || !crossing.next.before(nearest.at) {
                 break;
             }
             crossing.advance();
         }
-        if nearest.denominator == 0 {
-            return None;
-        }
-        let mut pos = nearest.along(ray);
-        if HULL > 0 && normal.z > 0 && (normal.x != 0 || normal.y != 0) {
-            let solid = surface.unwrap();
-            let (origin, _) = solid.top_plane();
-            let offset = HULL * (normal.x.abs() + normal.y.abs() + normal.z)
-                - (pos.x - origin.x) * normal.x
-                - (pos.y - origin.y) * normal.y;
-            pos.z = (origin.z - (-offset).div_euclid(normal.z)).min(solid.max.z + HULL);
-        }
-        Some(Contact {
-            hit: Hit { pos, normal },
-            solid: surface,
-            part: object,
-            at: nearest,
-        })
+        (nearest.at.denominator != 0).then_some(nearest)
     }
 }
 
