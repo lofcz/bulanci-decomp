@@ -117,6 +117,21 @@ class Retail(Arena):
         self.cutouts.append(item)
         return item
 
+    def facets(self, name, x, y, solids, corners, faces):
+        rise = max(p[2] for p in corners)
+        item = self.sprite(name, x, y, rise, 0, solids)
+        left, top, _, _ = self.sheet["sprites"][name]
+        points, triangles = [], []
+        for face in faces:
+            start = len(points)
+            for corner in face:
+                dx, dy, height = corners[corner]
+                u, v = (left + dx) / self.sheet["width"], (top + dy) / self.sheet["height"]
+                points.append([*vertex(x + dx, y + dy, height), round(u, 8), round(v, 8)])
+            for i in range(2, len(face)):
+                triangles.extend((start, start + i - 1, start + i))
+        item.update(vertices=points, indices=triangles)
+
     def relief(self, name, x, y, rise, solids, profile, grid):
         item = self.sprite(name, x, y, rise, 0, solids=solids, profile=profile, grid=grid, cast_shadow=False)
         vertices, indices = item["vertices"], item["indices"]
@@ -414,16 +429,23 @@ def eight_bit():
     Walkway(grid, grid.ramp(1, 29, "East", 3, "Glass", 64)).wire()
     Walkway(grid, grid.ramp(16, 29, "West", 3, "Glass", 64)).wire()
     grid.loot.append(center(12, 30, 64))
-    grid.sprite("crate", 58, 250, 64, solids=[box],
-                profile=lambda u, v: min(64, (1 - v) * 233), grid=(4, 8))
+    cuboid = [(0, 1, 2, 3), (3, 2, 5, 6), (1, 4, 5, 2)]
+    grid.facets("crate", 58, 250, [box], [
+        (23, 0, 64), (159, 13, 64), (142, 84, 64), (0, 73, 64),
+        (180, 86, 0), (167, 149, 0), (43, 142, 0),
+    ], cuboid)
     sphere = grid.footprint("Glass", 109, (577, 109, 702, 166))
     grid.sprite("dome", 576, 80, 107, solids=sphere,
                 profile=lambda u, v: 109 * dome(u, v), grid=(16, 10))
     pyramid = grid.footprint("Steel", 144, (303, 150, 422, 257))
-    grid.sprite("pyramid", 300, 106, 144, solids=pyramid,
-                profile=lambda u, v: 144 * max(0, 1 - max(abs(2 * u - 1), v)), grid=(8, 8))
+    grid.facets("pyramid", 300, 106, pyramid, [
+        (58, 0, 144), (120, 59, 8), (107, 148, 8), (0, 138, 8), (19, 47, 8),
+    ], [(0, 1, 2), (0, 2, 3), (0, 3, 4)])
     column = grid.footprint("Steel", 86, (126, 73, 174, 123))
-    grid.sprite("upright", 133, 55, 86, solids=column)
+    grid.facets("upright", 133, 55, column, [
+        (5, 0, 86), (33, 0, 86), (25, 43, 86), (0, 43, 86),
+        (36, 23, 8), (33, 68, 8), (7, 68, 8),
+    ], cuboid)
     for name, tag, x, y, bounds, height, hp, stages in (
         ("left_wall", "guard wall", 54, 49, (58, 73, 110, 123), 88, 306, [0, 102, 204]),
         ("upper_crate", "upper crate", 506, 256, (522, 262, 598, 305), 47, 136, [0, 68]),

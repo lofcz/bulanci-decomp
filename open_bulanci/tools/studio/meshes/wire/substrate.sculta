@@ -1,0 +1,11 @@
+def plate(m,n,c) = m | smooth(35) | unwrap() | mat(n,color=c) | group("Root")
+def signal(m) = plate(m,"Signal",(0.8,0.93,1))
+def line(m) = plate(m,"Trace",(0.23,0.32,0.44))
+def carbon(m) = plate(m,"Carbon",(0.037,0.041,0.067))
+def repeat(m) = [m | rot(0,0,i*90) for i in [0,1,2,3]]
+plinth = carbon(box(127,127,3) | bevel(vertical,6,segs=1) | move(0,0,1.5))
+sides = line(repeat(box(2,94,1.5,at=(61,0,3.8))))
+sockets = line(repeat(box(12,12,4,at=(57,57,4))))
+pins = signal(repeat(box(6,6,2,at=(57,57,6.1))))
+rows = line(box(1.4,93,0.8,at=[(-23,0,3.2),(0,0,3.2),(23,0,3.2)]))
+columns = line(box(93,1.4,0.9,at=[(0,-23,3.2),(0,0,3.2),(0,23,3.2)]))

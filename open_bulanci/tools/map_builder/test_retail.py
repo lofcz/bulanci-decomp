@@ -1,10 +1,23 @@
 from collections import Counter
 import unittest
 
-from retail import SCALE_X, SCALE_Y, TILT, exitus
+from retail import SCALE_X, SCALE_Y, TILT, eight_bit, exitus
 
 
 class ProjectedScenery(unittest.TestCase):
+    def test_wireframe_vertices_follow_the_original_projected_pixels(self):
+        grid = eight_bit()
+        for item in grid.cutouts:
+            if "solid" not in item:
+                continue
+            left, _, _, bottom = item["uv"]
+            x0, y0, z0 = item["origin"]
+            for x, y, z, u, v in item["vertices"]:
+                x_rel = x - x0 + item["size"][0] / 2
+                y_rel = y0 - y + TILT * (z - z0)
+                self.assertAlmostEqual(x_rel, (u - left) * grid.sheet["width"] * SCALE_X, places=3)
+                self.assertAlmostEqual(y_rel, (bottom - v) * grid.sheet["height"] * SCALE_Y, places=3)
+
     def test_painted_terrain_is_continuous_at_its_perimeter(self):
         yard = exitus()
         reliefs = [patch for patch in yard.cutouts if "vertices" in patch and not patch.get("cast_shadow", True)]

@@ -1,0 +1,9 @@
+def plate(m,n,c) = m | smooth(35) | unwrap() | mat(n,color=c) | group("Root")
+def signal(m) = plate(m,"Signal",(0.8,0.93,1))
+def line(m) = plate(m,"Trace",(0.23,0.32,0.44))
+def carbon(m) = plate(m,"Carbon",(0.037,0.041,0.067))
+def repeat(m) = [m | rot(0,0,i*90) for i in [0,1,2,3]]
+base = carbon(pipe(146,127,6,segs=24,at=(0,0,3)))
+outline = line(pipe(145,142,3,segs=24,at=(0,0,6.3)))
+markers = line([box(4,9,2,at=(0,134,6.4)) | rot(0,0,i*15) for i in [1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23]])
+lights = signal([box(9,14,4,at=(0,138,7.3)) | rot(0,0,i*45) for i in [0,1,2,3,4,5,6,7]])

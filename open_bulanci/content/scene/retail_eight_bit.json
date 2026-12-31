@@ -4,5 +4,15 @@
   {"mesh":"neon_cube","origin":[1648,1136,122],"size":[38,38,38],"yaw":0.53,"tint":[165,141,255],"light":2,"replace":true},
   {"mesh":"neon_cube","origin":[432,976,122],"size":[38,38,38],"yaw":0.53,"tint":[165,202,255],"light":3,"replace":true},
   {"mesh":"neon_cube","origin":[496,272,122],"size":[38,38,38],"yaw":0.53,"tint":[255,75,96],"light":4,"replace":true},
-  {"mesh":"neon_cube","origin":[1456,368,122],"size":[38,38,38],"yaw":0.53,"tint":[185,225,255],"light":5,"replace":true}
+  {"mesh":"neon_cube","origin":[1456,368,122],"size":[38,38,38],"yaw":0.53,"tint":[185,225,255],"light":5,"replace":true},
+  {"mesh":"wire/gate","origin":[150,586,0],"size":[1.21,1.22,1],"light":0,"tint":[91,233,255]},
+  {"mesh":"wire/gate","origin":[1072,271,0],"size":[1.1,1.12,1],"light":1,"tint":[254,121,177]},
+  {"mesh":"wire/gate","origin":[1636,1115,0],"size":[1.2,1.24,1],"light":2,"tint":[165,141,255]},
+  {"mesh":"wire/landing","origin":[368,976,0],"size":[2.37,1.81,1],"solid":0,"tint":[165,202,255]},
+  {"mesh":"wire/substrate","origin":[336,272,0],"size":[0.75,1.25,1],"solid":5,"tint":[156,217,255]},
+  {"mesh":"wire/substrate","origin":[192,272,0],"size":[1,1.25,1],"part":0,"tint":[156,217,255]},
+  {"mesh":"wire/substrate","origin":[1264,768,0],"size":[1.25,1,1],"part":1,"tint":[242,165,248]},
+  {"mesh":"wire/substrate","origin":[1280,1120,0],"size":[1.5,1,1],"part":2,"tint":[165,141,255]},
+  {"mesh":"wire/orbit","origin":[1434,363,0],"size":[1.06,0.86,1],"solid":3,"tint":[185,225,255]},
+  {"mesh":"wire/substrate","origin":[805,554,0],"size":[2.1,2.24,1],"solid":4,"tint":[188,209,255],"yaw":0.095}
 ]

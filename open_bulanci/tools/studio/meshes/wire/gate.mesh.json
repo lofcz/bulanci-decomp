@@ -1,0 +1,8 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Signal": {"surface": "Window", "color": [206, 210, 220], "tint": true},
+    "Trace": {"surface": "Paint", "color": [87, 98, 126], "tint": true},
+    "Carbon": {"surface": "Steel", "color": [23, 26, 38]}
+  }
+}
