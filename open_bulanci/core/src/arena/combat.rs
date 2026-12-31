@@ -112,10 +112,20 @@ pub fn smoke_radius(cloud: &Smoke, tick: u32) -> i32 {
 }
 
 fn through_smoke(map: Terrain<'_>, clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
+    if clouds.is_empty() {
+        return false;
+    }
     let direction = to - from;
     let length2 = dot(direction, direction);
     let mut covered = 0;
     clouds.iter().any(|cloud| {
+        if cloud.pos.x < from.x.min(to.x) - SMOKE_RADIUS
+            || cloud.pos.x > from.x.max(to.x) + SMOKE_RADIUS
+            || cloud.pos.y < from.y.min(to.y) - SMOKE_RADIUS
+            || cloud.pos.y > from.y.max(to.y) + SMOKE_RADIUS
+        {
+            return false;
+        }
         let radius = smoke_radius(cloud, tick);
         if radius == 0 {
             return false;
@@ -183,11 +193,11 @@ fn body_sample(
 ) -> Option<Point> {
     const INSET: i32 = 2;
     let span = Point::new(0, 0, HEIGHT / 2 - INSET);
-    let clear =
-        |&at: &Point| terrain.clear(eye, at) && !through_smoke(terrain, smoke, tick, eye, at);
+    let mut visible = terrain.sight(eye);
+    let mut clear = |&at: &Point| visible(at) && !through_smoke(terrain, smoke, tick, eye, at);
     if let Some(point) = [center, center + span, center - span]
         .into_iter()
-        .find(clear)
+        .find(&mut clear)
     {
         return Some(point);
     }

@@ -288,6 +288,12 @@ impl Sample {
     pub fn event_scope(&self, seat: Option<u8>, recipient: Option<u8>) -> Scope<'_> {
         let viewer = seat.and_then(|id| self.frame.player(id));
         let can_see = viewer.is_some_and(|p| p.alive() && p.flash_until <= self.frame.tick);
+        let in_smoke = can_see
+            && !self.frame.smokes.is_empty()
+            && viewer.is_some_and(|p| {
+                let eye = combat::aim_at(p);
+                combat::obscured(&self.frame, eye, eye)
+            });
         let cached = viewer.and_then(|p| self.visibility[usize::from(p.id)].get());
         let mask = cached.copied().unwrap_or_else(|| {
             viewer.map_or(u128::MAX, |p| {
@@ -306,7 +312,8 @@ impl Sample {
             mask,
             killed: self.killed,
             can_see,
-            check_contacts: can_see && cached.is_none(),
+            in_smoke,
+            check_contacts: can_see && !in_smoke && cached.is_none(),
         }
     }
 
@@ -340,6 +347,7 @@ pub(super) struct Scope<'a> {
     pub mask: u128,
     killed: u128,
     can_see: bool,
+    in_smoke: bool,
     check_contacts: bool,
 }
 
@@ -375,7 +383,7 @@ impl Scope<'_> {
         let Some(viewer) = self.viewer else {
             return false;
         };
-        if !self.can_see {
+        if !self.can_see || self.in_smoke {
             return false;
         }
         let eye = combat::aim_at(viewer);
@@ -736,6 +744,30 @@ mod tests {
             actor.spawn(Point::new(80, 260 + 2 * i32::from(actor.id), 0), 0);
         }
         frame
+    }
+
+    #[test]
+    fn smoke_at_the_eye_hides_contacts_without_suppressing_the_owners_effects() {
+        let mut frame = crowd();
+        frame.players.truncate(2);
+        frame.players[1].pos.y += combat::SMOKE_RADIUS * 2;
+        let active = Sample::new(frame.clone());
+        assert!(active.scope(Some(0), Some(0)).has(1));
+        frame.smokes.push(crate::arena::Smoke {
+            pos: frame.players[0].pos,
+            expires: frame.tick + combat::SMOKE_TICKS / 2,
+        });
+        let sample = Sample::new(frame);
+        for scope in [
+            sample.event_scope(Some(0), Some(0)),
+            sample.scope(Some(0), Some(0)),
+        ] {
+            assert!(!scope.has(1));
+            assert!(scope.owns(0));
+            assert!(!scope.owns(1));
+            assert_eq!(scope.state().smokes, sample.frame.smokes);
+        }
+        assert!(sample.scope(None, None).has(1));
     }
 
     #[test]

@@ -297,7 +297,7 @@ impl Map {
 
 impl Terrain<'_> {
     pub(in crate::arena) fn contact(&self, from: Point, to: Point) -> Option<Contact> {
-        self.cast::<false, 0, false>(Ray { from, to })
+        self.contact_box::<0>(from, to)
     }
 
     pub(in crate::arena) fn contact_box<const HULL: i32>(
@@ -306,7 +306,9 @@ impl Terrain<'_> {
         to: Point,
     ) -> Option<Contact> {
         const { assert!(HULL >= 0 && HULL <= NAV_INSET) }
-        self.cast::<false, HULL, false>(Ray { from, to })
+        let ray = Ray { from, to };
+        self.scan::<false, HULL, false>(ray, None)
+            .map(|contact| contact.place::<HULL>(ray))
     }
 
     pub fn breach(&self, from: Point, to: Point) -> Option<usize> {
@@ -356,18 +358,43 @@ impl Terrain<'_> {
     }
 
     pub(in crate::arena) fn clear_pose(&self, from: Point, to: Point) -> bool {
-        self.fits(to) && self.cast::<true, RADIUS, true>(Ray { from, to }).is_none()
+        self.fits(to)
+            && self
+                .scan::<true, RADIUS, true>(Ray { from, to }, None)
+                .is_none()
     }
 
     pub fn clear(&self, from: Point, to: Point) -> bool {
+        self.obstruction(Ray { from, to }).is_none()
+    }
+
+    pub(in crate::arena) fn sight(&self, from: Point) -> impl FnMut(Point) -> bool + '_ {
+        let mut blocker: Option<Solid> = None;
+        move |to| {
+            let ray = Ray { from, to };
+            if blocker.as_ref().is_some_and(|solid| {
+                ray.overlaps(solid.min, solid.max)
+                    && solid.intersect::<0, false>(ray, Fraction::NEVER).is_some()
+            }) {
+                return false;
+            }
+            if let Some(hit) = self.obstruction(ray) {
+                blocker = hit.solid;
+                return false;
+            }
+            true
+        }
+    }
+
+    fn obstruction(&self, ray: Ray) -> Option<Contact> {
         if self.solids.is_empty() && self.parts.is_empty() {
             let inside =
                 |p: Point| p.x > 0 && p.x < self.width && p.y > 0 && p.y < self.height && p.z > 0;
-            if inside(from) && inside(to) {
-                return true;
+            if inside(ray.from) && inside(ray.to) {
+                return None;
             }
         }
-        self.cast::<true, 0, false>(Ray { from, to }).is_none()
+        self.scan::<true, 0, false>(ray, None)
     }
 
     pub fn trace(&self, from: Point, to: Point) -> Option<Hit> {
@@ -399,14 +426,6 @@ impl Terrain<'_> {
         };
         self.scan::<false, HULL, false>(ray, Some(&mut planes));
         planes.contacts.map(|c| c.map(|c| c.place::<HULL>(ray)))
-    }
-
-    fn cast<const ANY: bool, const HULL: i32, const PLAYER: bool>(
-        &self,
-        ray: Ray,
-    ) -> Option<Contact> {
-        self.scan::<ANY, HULL, PLAYER>(ray, None)
-            .map(|contact| contact.place::<HULL>(ray))
     }
 
     fn scan<const ANY: bool, const HULL: i32, const PLAYER: bool>(
@@ -557,6 +576,20 @@ fn sight_agrees_with_first_contact_on_layered_and_fractured_maps() {
                         "{} {from:?} -> {to:?}",
                         map.name
                     );
+                    let mut visible = terrain.sight(from);
+                    for target in [
+                        to,
+                        to + Point::new(0, 0, HEIGHT / 2),
+                        to - Point::new(RADIUS, 0, 0),
+                        to + Point::new(0, RADIUS, 0),
+                    ] {
+                        assert_eq!(
+                            visible(target),
+                            terrain.clear(from, target),
+                            "{} {from:?} -> {target:?}",
+                            map.name
+                        );
+                    }
                 }
             }
         };
