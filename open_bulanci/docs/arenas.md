@@ -142,3 +142,5 @@ cargo run --locked --release -p bulanci_core --example arena_profile -- royale 3
 ```
 
 After editing JSON, rebuild the pack and use it on all clients and the server. Use `--author` only to replace map JSON from the Python layouts. The profile includes bot simulation, in-process replication and replay verification. Use the [platform checks](platforms.md#cross-play-checks) to compare native and browser playback.
+
+The [weapon and movement guide](weapon-tuning.md) shows how to change recoil, accuracy, jump speed and cooldowns in a custom pack and verify the resulting replay.
