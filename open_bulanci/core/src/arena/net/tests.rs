@@ -620,6 +620,53 @@ fn run_royale(ticks: u32) -> Result<()> {
 }
 
 #[test]
+fn shared_roster_preserves_each_seats_view_across_visibility_and_ack_changes() -> Result<()> {
+    for mode in [Mode::Tdm, Mode::BattleRoyale] {
+        let mut settings = Settings::new(mode);
+        settings.seats = MAX_PLAYERS as u8;
+        let mut scene = Arena::new(settings)?.frame;
+        scene.phase = Phase::Live;
+        let center = scene.players[0].pos;
+        for player in &mut scene.players[..10] {
+            player.spawn(center, 0);
+        }
+        let mut host = Replicator::default();
+        let mut viewers = (0..6)
+            .map(|id| (id, Peer::new(Some(id)), Client::new(Some(id))))
+            .collect::<Vec<_>>();
+        for update in 1..=7 {
+            scene.tick = SNAPSHOT_INTERVAL * update;
+            scene.players[0].flash_until = if update == 3 { scene.tick + 1 } else { 0 };
+            scene.players[9].visible = !(3..=4).contains(&update);
+            scene.players[9].pos.x += 1;
+            scene.players[9].cash += 25;
+            scene.players[9].aim.y += 15;
+            scene.players[9].fire_ready += 2;
+            scene.players[99].damage += 3;
+            scene.players[99].kills += 1;
+            scene.players[99].name = format!("Score {update}");
+            if let Some(first) = scene.objectives.supplies.first_mut() {
+                first.ready_at = scene.tick + HZ;
+            }
+            host.begin_tick(&scene);
+            for (id, peer, client) in &mut viewers {
+                if update == 2 && *id % 2 == 0 {
+                    host.try_packets(peer)?;
+                    continue;
+                }
+                exchange(&host, peer, client)?;
+                let expected = perspective(&scene, *id).0;
+                assert_eq!(client.latest().unwrap(), &expected, "{mode:?} {id} {update}");
+            }
+            if update == 3 {
+                assert_eq!(host.changes.lock().unwrap().len(), 2);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn one_hundred_seats_recover_from_bidirectional_packet_loss() -> Result<()> {
     run_royale(HZ * 2)
 }

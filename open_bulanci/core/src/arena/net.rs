@@ -1,6 +1,6 @@
 use super::{Actor, Frame, HZ};
 use anyhow::{ensure, Context, Result};
-use delta::Snapshot;
+use delta::{SharedPlayers, Snapshot};
 use interest::Sample;
 use packet::{Payload, Stamp};
 use std::collections::{HashMap, VecDeque};
@@ -23,6 +23,7 @@ pub const SPECTATOR_DELAY: u32 = 3 * HZ;
 pub const SNAPSHOT_INTERVAL: u32 = HZ / 20;
 const INTERPOLATION: u8 = (2 * SNAPSHOT_INTERVAL) as u8;
 const HISTORY: u32 = 2 * HZ;
+const SHARED_ROSTER: usize = 16;
 const EVENT_HISTORY: u32 = HZ / 2;
 const MAX_LEAD: u8 = HZ as u8;
 pub(crate) const INPUT_BACKUPS: usize = 2;
@@ -66,6 +67,7 @@ pub struct Replicator {
     frames: VecDeque<Sample>,
     standby: Option<Sample>,
     broadcasts: Mutex<HashMap<(u8, bool), Broadcast>>,
+    changes: Mutex<HashMap<u8, Arc<SharedPlayers>>>,
 }
 
 impl Replicator {
@@ -80,6 +82,7 @@ impl Replicator {
             }
         }
         self.broadcasts.get_mut().unwrap().clear();
+        self.changes.get_mut().unwrap().clear();
         let first = frame.tick.saturating_sub(SPECTATOR_DELAY + HISTORY);
         while self.frames.front().is_some_and(|s| s.frame.tick < first) {
             self.frames.pop_front();
@@ -109,7 +112,11 @@ impl Replicator {
                 ..Frame::default()
             }));
         }
-        self.frames.push_back(Sample::new(frame.clone()));
+        let mut sample = Sample::new(frame.clone());
+        if frame.players.len() >= SHARED_ROSTER && frame.tick.is_multiple_of(SNAPSHOT_INTERVAL) {
+            sample.index_sight();
+        }
+        self.frames.push_back(sample);
     }
 
     fn at(&self, tick: u32) -> Option<&Sample> {
@@ -240,7 +247,24 @@ impl Replicator {
             .zip(sent)
             .map(|(s, base)| (s.frame.players.as_slice(), base));
         let recipient = if observer { None } else { peer.seat };
-        let data = snapshot.encode(&current.frame.players, recipient, view.mask, old)?;
+        let players = &current.frame.players;
+        let shared_players = old
+            .filter(|_| recipient.is_some() && players.len() >= SHARED_ROSTER)
+            .map(|(baseline, _)| {
+                self.changes
+                    .lock()
+                    .unwrap()
+                    .entry(stamp.baseline_age)
+                    .or_insert_with(|| Arc::new(SharedPlayers::new(players, baseline)))
+                    .clone()
+            });
+        let data = snapshot.encode(
+            players,
+            recipient,
+            view.mask,
+            old,
+            shared_players.as_deref(),
+        )?;
         let payload = Payload::new(data, shared)?;
         let packets = payload.packets(stamp);
         let state = Arc::new(snapshot.state);

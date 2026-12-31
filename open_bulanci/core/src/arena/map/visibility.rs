@@ -66,7 +66,7 @@ impl Visibility {
 }
 
 impl Map {
-    fn cluster(&self, p: Point) -> Option<usize> {
+    pub(in crate::arena) fn cluster(&self, p: Point) -> Option<usize> {
         self.bin(p.x, p.y)
             .areas
             .iter()
@@ -78,7 +78,20 @@ impl Map {
         if a.distance_squared(b) > i64::from(MAX_SPAN).pow(2) {
             return true;
         }
-        match (self.cluster(a), self.cluster(b)) {
+        self.reachable(self.cluster(a), self.cluster(b), sound)
+    }
+
+    pub(in crate::arena) fn visible_clusters(
+        &self,
+        from: Option<usize>,
+        to: Option<usize>,
+        distance_squared: i64,
+    ) -> bool {
+        distance_squared > i64::from(MAX_SPAN).pow(2) || self.reachable(from, to, false)
+    }
+
+    fn reachable(&self, from: Option<usize>, to: Option<usize>, sound: bool) -> bool {
+        match (from, to) {
             (Some(source), Some(listener)) => self.visibility.includes(source, listener, sound),
             _ => true,
         }

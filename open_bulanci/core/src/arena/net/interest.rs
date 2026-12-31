@@ -189,6 +189,7 @@ pub(super) struct Sample {
     columns: usize,
     teams: [u128; 2],
     visibility: Vec<OnceLock<u128>>,
+    clusters: Vec<Option<usize>>,
 }
 
 impl Sample {
@@ -213,7 +214,15 @@ impl Sample {
             columns,
             teams,
             visibility,
+            clusters: Vec::new(),
         }
+    }
+
+    pub fn index_sight(&mut self) {
+        let map = self.frame.map();
+        let eyes = self.frame.players.iter().map(combat::aim_at);
+        let supplies = self.frame.objectives.supplies.iter().map(|s| s.pos + EAR);
+        self.clusters = eyes.chain(supplies).map(|pos| map.cluster(pos)).collect();
     }
 
     fn nearby(&self, pos: Point, range: i32) -> u128 {
@@ -244,6 +253,7 @@ impl Sample {
         });
         Scope {
             frame: &self.frame,
+            clusters: &self.clusters,
             viewer,
             recipient,
             mask,
@@ -276,6 +286,7 @@ impl Sample {
 
 pub(super) struct Scope<'a> {
     frame: &'a Frame,
+    clusters: &'a [Option<usize>],
     viewer: Option<&'a Actor>,
     recipient: Option<u8>,
     pub mask: u128,
@@ -287,10 +298,11 @@ impl Scope<'_> {
     fn has(&self, id: u8) -> bool {
         self.mask & bit(id) != 0
             || self.check_contacts
-                && self
-                    .frame
-                    .player(id)
-                    .is_some_and(|p| p.connected && p.visible && self.sees(combat::aim_at(p)))
+                && self.frame.player(id).is_some_and(|p| {
+                    p.connected
+                        && p.visible
+                        && self.sees_at(combat::aim_at(p), Some(usize::from(id)))
+                })
     }
 
     fn owns(&self, id: u8) -> bool {
@@ -300,6 +312,10 @@ impl Scope<'_> {
     }
 
     fn sees(&self, pos: Point) -> bool {
+        self.sees_at(pos, None)
+    }
+
+    fn sees_at(&self, pos: Point, slot: Option<usize>) -> bool {
         if self.mask == u128::MAX {
             return true;
         }
@@ -310,7 +326,17 @@ impl Scope<'_> {
             return false;
         }
         let eye = combat::aim_at(viewer);
-        within(eye, pos, combat::view_range(viewer.weapon)) && combat::visible(self.frame, eye, pos)
+        let distance = eye.distance_squared(pos);
+        if distance > i64::from(combat::view_range(viewer.weapon)).pow(2) {
+            return false;
+        }
+        if let Some(&target) = slot.and_then(|index| self.clusters.get(index)) {
+            let from = self.clusters[usize::from(viewer.id)];
+            self.frame.map().visible_clusters(from, target, distance)
+                && combat::unoccluded(self.frame, eye, pos)
+        } else {
+            combat::visible(self.frame, eye, pos)
+        }
     }
 
     fn bomb(&self, mut bomb: Bomb) -> Bomb {
@@ -429,10 +455,12 @@ impl Scope<'_> {
                     .is_some_and(|viewer| viewer.connected && viewer.team == call.team)
             });
         }
-        state
-            .objectives
-            .supplies
-            .retain(|supply| self.sees(supply.pos + EAR));
+        let mut slot = frame.players.len();
+        state.objectives.supplies.retain(|supply| {
+            let visible = self.sees_at(supply.pos + EAR, Some(slot));
+            slot += 1;
+            visible
+        });
         state.ordnance.extend(
             frame
                 .ordnance

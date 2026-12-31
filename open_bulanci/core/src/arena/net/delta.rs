@@ -8,6 +8,7 @@ use super::{
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
 const POS: u8 = 1;
 const AIM: u8 = 2;
@@ -137,6 +138,30 @@ impl<'a> Public<'a> {
 
 pub(super) fn redact(player: &Actor) -> Actor {
     Public::of(player).hide(player.id)
+}
+
+pub(super) struct SharedPlayers {
+    public_changes: u128,
+    updates: Vec<OnceLock<Vec<u8>>>,
+}
+
+impl SharedPlayers {
+    pub fn new(players: &[Actor], old: &[Actor]) -> Self {
+        let mut public_changes = 0;
+        for (index, player) in players.iter().enumerate() {
+            if usize::from(player.id) != index
+                || old
+                    .get(index)
+                    .is_none_or(|prev| Public::of(prev) != Public::of(player))
+            {
+                public_changes |= bit(index as u8);
+            }
+        }
+        Self {
+            public_changes,
+            updates: (0..players.len()).map(|_| OnceLock::new()).collect(),
+        }
+    }
 }
 
 struct Writer(Vec<u8>);
@@ -318,6 +343,7 @@ impl Snapshot {
         seat: Option<u8>,
         mask: u128,
         base: Option<(&[Actor], &Baseline)>,
+        shared: Option<&SharedPlayers>,
     ) -> Result<Vec<u8>> {
         ensure!(players.len() <= MAX_PLAYERS, "roster over capacity");
         let mut writer = Writer(Vec::with_capacity(256));
@@ -398,10 +424,27 @@ impl Snapshot {
         }
         writer.0.push(players.len() as u8);
         let viewer = seat.and_then(|id| players.get(usize::from(id)));
-        for (index, player) in players.iter().enumerate() {
+        let all = (1u128 << players.len()) - 1;
+        let mut changes =
+            shared.map_or(all, |cache| (cache.public_changes | mask | old_mask) & all);
+        while changes != 0 {
+            let index = changes.trailing_zeros() as usize;
+            changes &= changes - 1;
+            let player = &players[index];
             ensure!(usize::from(player.id) == index, "non-contiguous slot");
             let access = Access::to(viewer, player);
+            let reuse = shared
+                .filter(|_| access == Access::Opponent && mask & old_mask & bit(player.id) != 0);
+            let cache = reuse.map(|cache| &cache.updates[index]);
+            if let Some(bytes) = cache.and_then(OnceLock::get) {
+                writer.0.extend_from_slice(bytes);
+                continue;
+            }
+            let start = writer.0.len();
             writer.change(player, old.get(index), mask, old_mask, access)?;
+            if let Some(slot) = cache {
+                let _ = slot.set(writer.0[start..].to_vec());
+            }
         }
         Ok(writer.0)
     }
