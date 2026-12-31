@@ -17,7 +17,7 @@ impl View<'_> {
         if hit.broken
             && hit
                 .part
-                .is_some_and(|id| !frame.destruction.broken(usize::from(id)))
+                .is_some_and(|id| !frame.destruction.shattered(usize::from(id)))
         {
             return;
         }
@@ -83,7 +83,7 @@ impl View<'_> {
                 let [w, h, z] = center(part.max - part.min);
                 let radius = (a * 3.1).cos() * 0.16 + 0.29;
                 offset(
-                    part.center(),
+                    part.center() - Point::new(0, 0, (part.min.z - hit.pos.z).max(0)),
                     w * c * radius,
                     h * s * radius,
                     z * 0.4 * (a * 1.72).sin(),

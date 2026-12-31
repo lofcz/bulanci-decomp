@@ -81,3 +81,94 @@ fn warehouse_stack_collapses_after_the_second_shot_and_rewinds() -> Result<()> {
     assert!(difference(&gone, &rubble) > 80);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn warehouse_shelf_strikes_the_runner_but_can_be_dodged() -> Result<()> {
+    use bulanci_core::arena::{destruction::COLLAPSE, map::Map, MAX_HEALTH};
+    let level = Map::get(0);
+    let (index, board) = level
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.tag == "warehouse shelf")
+        .unwrap();
+    let center = board.center();
+    let mut preview = Preview::new(center - Point::new(0, 0, 20), 2.85)?;
+    preview.camera.pitch = 31_f32.to_radians();
+    preview.camera.yaw = (-12_f32).to_radians();
+    for escape in [false, true] {
+        let mut frame = match_at(&[
+            Point::new(center.x, center.y + 88, 0),
+            Point::new(center.x + 3, center.y, 0),
+        ]);
+        frame.players[0].team = 0;
+        frame.players[1].team = 1;
+        preview.fx.reset();
+        let mut combat = combat::Combat::default();
+        for &id in board.supports() {
+            while frame.tick + 1 < frame.players[0].fire_ready {
+                ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+            }
+            let shot = Command {
+                fire: true,
+                weapon: Some(Weapon::Sniper),
+                scoped: true,
+                aim: level.parts[usize::from(id)].center(),
+                ..Default::default()
+            };
+            ticks(&mut combat, &mut preview.fx, &mut frame, shot);
+            assert!(frame.destruction.broken(usize::from(id)));
+        }
+        assert!(frame.destruction.descending(index as u16));
+        let released = preview.draw(&frame, None, if escape { "" } else { "rack_release" })?;
+        let mut struck = None;
+        for elapsed in 1..HZ {
+            let dodge = Command {
+                my: if escape { -1 } else { 0 },
+                dash: escape,
+                ..Default::default()
+            };
+            frame.tick += 1;
+            frame.events.clear();
+            combat.step(&mut frame, &[Command::default(), dodge]);
+            preview.fx.observe(&frame);
+
+            if elapsed == HZ / 3 {
+                let flying = preview.draw(
+                    &frame,
+                    None,
+                    if escape { "rack_dodge" } else { "rack_flight" },
+                )?;
+                assert!(difference(&released, &flying) > 500);
+            }
+            if frame.events.iter().any(|e| {
+                matches!(
+                    e,
+                    Event::Hit {
+                        player: COLLAPSE,
+                        victim: 1,
+                        ..
+                    }
+                )
+            }) && struck.is_none()
+            {
+                let contact = preview.draw(&frame, None, "rack_contact")?;
+                assert!(difference(&released, &contact) > 500);
+                struck = Some((frame.clone(), contact));
+            }
+        }
+        let landed = preview.draw(
+            &frame,
+            None,
+            if escape { "rack_safe" } else { "rack_landed" },
+        )?;
+        assert!(difference(&released, &landed) > 500);
+        assert_eq!(frame.players[1].hp == MAX_HEALTH, escape);
+        assert_eq!(struck.is_none(), escape);
+        if let Some((record, contact)) = struck {
+            assert_eq!(contact, preview.draw(&record, None, "")?);
+        }
+    }
+    Ok(())
+}
