@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 mod animation;
 mod sentry;
+pub mod vampire;
 pub use animation::{on_break, Animation, Cel, Reaction};
 pub use sentry::{can_damage, can_damage_at, Lane, Sentry, Watch};
 

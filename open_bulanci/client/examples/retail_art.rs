@@ -9,6 +9,8 @@ use std::{env, fs};
 
 #[path = "art/atlas.rs"]
 mod atlas;
+#[path = "art/vampires.rs"]
+mod vampires;
 use atlas::{copy_sprite, GUTTER};
 
 #[derive(Deserialize)]
@@ -25,6 +27,8 @@ struct Recipe {
     sprites: BTreeMap<String, Source>,
     #[serde(default)]
     clips: BTreeMap<String, Vec<u32>>,
+    #[serde(default)]
+    vampires: bool,
 }
 
 #[derive(Deserialize)]
@@ -134,6 +138,9 @@ fn export(assets: &RetailAssets, dir: &Path) -> Result<()> {
         .texture(source.ground, 0)
         .context("missing ground texture")?;
     ground(dir, &floor)?;
+    if source.vampires {
+        vampires::export(assets, dir)?;
+    }
     let mut sprites = Vec::new();
     for (name, data) in source.sprites {
         let image = assets

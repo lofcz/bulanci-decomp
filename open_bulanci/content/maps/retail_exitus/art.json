@@ -1,5 +1,6 @@
 {
   "ground": 65638,
+  "vampires": true,
   "sprites": {
     "bridge": {"resource": 65638, "rect": [112, 33, 134, 87]},
     "rocks": {"resource": 65638, "rect": [330, 322, 281, 145]},
