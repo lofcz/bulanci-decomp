@@ -43,6 +43,7 @@ pub struct Input {
     pub(crate) command_time: Duration,
     pub(crate) changes: Vec<ButtonChange>,
     pub left_down: bool,
+    pub right_down: bool,
     pub left_pressed: bool,
     pub left_released: bool,
     pub wheel: f32,
@@ -118,7 +119,7 @@ impl Input {
                 self.key(key, true);
             }
         }
-        if let Some(text) = text {
+        if let Some(text) = text.filter(|_| !self.text_shortcut()) {
             self.text.extend(text.chars().filter(|c| !c.is_control()));
         }
     }
@@ -176,11 +177,10 @@ impl Input {
             }
             WindowEvent::MouseInput {
                 button: MouseButton::Right,
-                state: ElementState::Pressed,
+                state,
                 ..
             } if !self.touch.owns_pointer() => {
-                self.touch.physical_input();
-                self.right_pressed_at = Some(self.mouse);
+                self.right_button(*state == ElementState::Pressed);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 self.wheel += match delta {
@@ -239,6 +239,7 @@ impl Input {
         self.right_pressed_at = None;
         self.pointer_cancelled = true;
         self.left_down = false;
+        self.right_down = false;
         self.left_pressed = false;
         self.left_released = false;
     }
@@ -255,14 +256,37 @@ impl Input {
         self.left_down = down;
     }
 
+    fn right_button(&mut self, down: bool) {
+        self.touch.physical_input();
+        if down {
+            self.right_pressed_at = Some(self.mouse);
+        }
+        self.right_down = down;
+    }
+
     pub(crate) fn either_button_press(&self) -> Option<(f32, f32)> {
         self.left_pressed
             .then_some(self.pressed_at.unwrap_or(self.mouse))
             .or(self.right_pressed_at)
     }
 
+    fn text_shortcut(&self) -> bool {
+        use KeyCode::*;
+        self.down(SuperLeft)
+            || self.down(SuperRight)
+            || (self.down(ControlLeft) || self.down(ControlRight))
+                && !self.down(AltLeft)
+                && !self.down(AltRight)
+    }
+
     fn edit_key(&mut self, key: KeyCode) {
         use KeyCode::*;
+        if self.text_shortcut() {
+            if key == KeyA {
+                self.edit_keys.push(key);
+            }
+            return;
+        }
         if matches!(
             key,
             Backspace | Delete | ArrowLeft | ArrowRight | Home | End | Insert
@@ -374,6 +398,30 @@ mod tests {
                 keyboard_code(PhysicalKey::Code(physical), &Key::Named(logical)),
                 Some(expected)
             );
+        }
+    }
+
+    #[test]
+    fn select_all_applies_at_press_even_if_released_before_text_edit() {
+        use KeyCode::*;
+        for key in [ControlLeft, ControlRight, SuperLeft, SuperRight] {
+            let mut input = Input::default();
+            let mut line = crate::menus::LineEdit::default();
+            let mut text = String::from("starý název");
+            line.focus(text.len(), 0, false);
+            input.key(key, true);
+            input.keyboard_event(Some(KeyA), true, false, false, Some("a"));
+            input.key(KeyA, false);
+            input.key(key, false);
+            input.keyboard_event(Some(KeyZ), true, false, false, Some("Ž"));
+            line.edit(&mut text, &input, 32, |_| true, |_| true);
+            assert_eq!(text, "Ž");
+            input.reset();
+            input.key(ControlLeft, true);
+            input.key(AltRight, true);
+            input.keyboard_event(Some(KeyA), true, false, false, Some("ą"));
+            line.edit(&mut text, &input, 64, |_| true, |_| true);
+            assert_eq!(text, "Žą");
         }
     }
 
@@ -515,6 +563,31 @@ mod tests {
         input.cancel_all();
         input.keyboard_event(key, true, false, true, Some("c"));
         assert!(!input.down(KeyCode::KeyC) && input.text.is_empty());
+    }
+
+    #[test]
+    fn right_button_stays_held_until_release_or_pointer_cancellation() {
+        use winit::event::DeviceId;
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        let right = |state| WindowEvent::MouseInput {
+            device_id: DeviceId::dummy(),
+            state,
+            button: MouseButton::Right,
+        };
+        input.mouse = (340., 225.);
+        input.handle(&right(ElementState::Pressed), viewport);
+        assert!(input.right_down && input.right_pressed_at == Some(input.mouse));
+        input.reset();
+        assert!(input.right_down && input.right_pressed_at.is_none());
+        input.handle(&right(ElementState::Released), viewport);
+        assert!(!input.right_down);
+        input.handle(&right(ElementState::Pressed), viewport);
+        input.handle(&right(ElementState::Released), viewport);
+        assert!(!input.right_down && input.right_pressed_at == Some(input.mouse));
+        input.handle(&right(ElementState::Pressed), viewport);
+        input.handle(&WindowEvent::Focused(false), viewport);
+        assert!(!input.right_down && input.right_pressed_at.is_none());
     }
 
     #[test]

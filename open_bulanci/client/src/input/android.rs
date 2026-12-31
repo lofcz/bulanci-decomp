@@ -127,9 +127,8 @@ impl Controls {
             input.button(left);
             self.left = left;
         }
-        if right && !self.right {
-            input.touch.physical_input();
-            input.right_pressed_at = Some(input.mouse);
+        if self.right != right {
+            input.right_button(right);
         }
         self.right = right;
     }

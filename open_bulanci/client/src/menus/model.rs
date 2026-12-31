@@ -177,15 +177,13 @@ impl LineEdit {
         fits: impl Fn(&str) -> bool,
     ) {
         use KeyCode::*;
-        if input.down(ControlLeft) || input.down(ControlRight) {
-            if input.just_pressed(KeyA) {
-                self.selected = true;
-                self.cursor = text.len();
-            }
-            return;
-        }
         for key in &input.edit_keys {
             match key {
+                KeyA => {
+                    self.selected = true;
+                    self.cursor = text.len();
+                    continue;
+                }
                 Backspace | Delete if self.selected => {
                     text.clear();
                     self.cursor = 0;
