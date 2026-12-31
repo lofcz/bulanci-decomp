@@ -542,7 +542,16 @@ mod tests {
                 continue;
             }
             let data = std::fs::read(&path).unwrap();
-            if path.to_string_lossy().ends_with(".brushes.json") {
+            let filename = path.file_name().unwrap().to_string_lossy();
+            if let Some(slug) = filename.strip_suffix(".zones.json") {
+                let id = crate::arena::map_id(slug).unwrap();
+                let authored: serde_json::Value = serde_json::from_slice(&data).unwrap();
+                assert_eq!(
+                    crate::arena::map::Map::source(id)["zones"],
+                    authored,
+                    "{slug}"
+                );
+            } else if filename.ends_with(".brushes.json") {
                 for brush in serde_json::from_slice::<Vec<Brush>>(&data).unwrap() {
                     brush
                         .validate()
