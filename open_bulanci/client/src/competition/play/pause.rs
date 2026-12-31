@@ -1,3 +1,5 @@
+mod bindings;
+
 use super::*;
 
 const X: i32 = 234;
@@ -15,6 +17,7 @@ pub(super) enum Action {
 pub(super) struct Menu {
     actions: &'static [Action],
     selected: usize,
+    sheet: Option<bindings::Sheet>,
 }
 
 impl Menu {
@@ -28,6 +31,7 @@ impl Menu {
         Self {
             actions,
             selected: 0,
+            sheet: None,
         }
     }
 
@@ -48,7 +52,31 @@ impl Menu {
         (row < self.actions.len()).then_some(row)
     }
 
-    pub fn input(&mut self, input: &Input) -> Option<Action> {
+    pub fn configure(&mut self, bindings: Bindings) {
+        self.sheet = Some(bindings::Sheet::new(bindings));
+    }
+
+    pub fn assigning(&self) -> bool {
+        self.sheet.is_some()
+    }
+
+    pub fn input(&mut self, input: &Input, bindings: &mut Bindings) -> Option<Action> {
+        if let Some(sheet) = &mut self.sheet {
+            if sheet.edit(input, bindings) {
+                self.sheet = None;
+            }
+            return None;
+        }
+        let (x, y) = input.pressed_at.unwrap_or(input.mouse);
+        if input.just_pressed(F2)
+            || (input.left_pressed
+                && !input.pointer_cancelled
+                && (365.0..489.0).contains(&x)
+                && (7..40).contains(&(y as i32 - self.top())))
+        {
+            self.configure(*bindings);
+            return None;
+        }
         if input.just_pressed(Escape) {
             return Some(Action::Resume);
         }
@@ -91,7 +119,13 @@ impl Menu {
         let top = self.top();
         let mut d = Deck { canvas, font };
         d.fill(0, 0, 800, 600, Color::new(4, 9, 15, 134));
+        if let Some(sheet) = &self.sheet {
+            sheet.draw(&mut d, play.online());
+            return;
+        }
         d.panel(X, top, WIDTH, 600 - 2 * top, INK);
+        d.fill(365, top + 8, 124, 31, LINE);
+        d.center(427, top + 23, "F2    Controls", WHITE);
         let x = X + MARGIN;
         d.fill(
             x,

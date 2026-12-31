@@ -134,7 +134,7 @@ fn buying_requires_a_price_press_and_release_in_the_same_enabled_slot() {
 #[ignore = "requires a wgpu adapter"]
 fn touch_guides_and_armory_render_alongside_an_active_vote() -> anyhow::Result<()> {
     use crate::{
-        competition::{world::Camera, Font},
+        competition::{controls::Controls, Font},
         gfx::Canvas,
         gpu::Renderer,
     };
@@ -179,7 +179,7 @@ fn touch_guides_and_armory_render_alongside_an_active_vote() -> anyhow::Result<(
         hud.update(&frame, 0, &input);
         assert!(hud.touch && hud.panel == panel);
         let mut canvas = Canvas::new();
-        hud.draw(&mut canvas, &font, &frame, 0, Camera::default(), &cast);
+        hud.draw(&mut canvas, &font, &frame, 0, &Controls::new(None), &cast);
         renderer.draw(&canvas)?;
         let image = renderer.capture()?;
         if let Some(dir) = std::env::var_os("BULANCI_HUD_CAPTURE_DIR") {

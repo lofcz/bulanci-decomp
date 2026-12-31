@@ -4,6 +4,7 @@ use winit::keyboard::KeyCode;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod analog;
+mod bindings;
 
 const SILENT: Media<'static> = Media {
     audio: None,

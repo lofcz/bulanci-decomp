@@ -24,6 +24,7 @@ use crate::options::Options;
 use crate::settings::SettingsStore;
 use anyhow::{Context, Result};
 use bulanci_core::arena::{tape::Tape, HZ};
+use controls::bindings::Bindings;
 use lobby::{Action, Lobby};
 use play::{Media, Play, Source};
 use std::time::Duration;
@@ -32,6 +33,7 @@ use studio::Cast;
 pub(crate) const SAVED_GAME: &str = "LastArena";
 
 pub(crate) struct Competition {
+    bindings: Bindings,
     lobby: Lobby,
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     editor: Option<editor::Editor>,
@@ -53,6 +55,7 @@ impl Competition {
     fn new(options: &Options, media: Media<'_>, storage: &dyn SettingsStore) -> Result<Self> {
         let direct = options.arena.is_some();
         let cast = Cast::load()?;
+        let bindings = Bindings::load(storage);
         let current = if direct {
             let name = options.name.clone().unwrap_or_else(|| "Bulík".to_owned());
             #[cfg(not(target_arch = "wasm32"))]
@@ -73,7 +76,7 @@ impl Competition {
                     options.broker.as_deref().zip(options.room.as_deref()),
                 )?
             };
-            Some(Play::new(src, name, media, options.zoom, options.camera)?)
+            Some(Play::new(src, name, media, options.zoom, options.camera)?.with_bindings(bindings))
         } else {
             None
         };
@@ -88,6 +91,7 @@ impl Competition {
         lobby.last_replay = last.is_some();
         lobby.configure(options)?;
         Ok(Self {
+            bindings,
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             editor_direct: options.editor.is_some(),
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
@@ -222,7 +226,7 @@ impl Competition {
                 String::new(),
             ),
         };
-        Play::new(source, name, media, None, None)
+        Ok(Play::new(source, name, media, None, None)?.with_bindings(self.bindings))
     }
 
     fn update(
@@ -241,13 +245,10 @@ impl Competition {
                         let mut game = Match::playtest(settings, level)?;
                         let name = "Playtest";
                         game.assign(Pilot::human(0, name))?;
-                        self.current = Some(Play::new(
-                            Source::Local(game),
-                            name.to_owned(),
-                            media,
-                            None,
-                            None,
-                        )?);
+                        self.current = Some(
+                            Play::new(Source::Local(game), name.to_owned(), media, None, None)?
+                                .with_bindings(self.bindings),
+                        );
                     }
                     editor::Action::Exit => {
                         if self.editor_direct {
@@ -262,7 +263,12 @@ impl Competition {
             }
         }
         if let Some(game) = &mut self.current {
-            match game.update(media, input, dt, self.limit) {
+            let result = game.update(media, input, dt, self.limit);
+            if self.bindings != game.bindings() {
+                self.bindings = game.bindings();
+                self.bindings.save(storage);
+            }
+            match result {
                 Ok(false) => {
                     return Ok((self.limit.is_some() || self.headless) && game.at_limit(self.limit))
                 }

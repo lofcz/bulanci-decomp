@@ -8,7 +8,12 @@ mod tests;
 mod weapons;
 pub(super) mod widgets;
 
-use super::{studio::Cast, world::Camera, Font};
+use super::{
+    controls::{bindings::Action, Controls},
+    studio::Cast,
+    world::Camera,
+    Font,
+};
 use crate::gfx::Canvas;
 use crate::input::Input;
 use ballot::Ballot;
@@ -339,9 +344,11 @@ impl Hud {
         font: &Font,
         frame: &Frame,
         local: u8,
-        camera: Camera,
+        controls: &Controls,
         cast: &Cast,
     ) {
+        let camera = controls.camera;
+        let keys = &controls.bindings;
         let Some(player) = frame.player(self.pov(frame, local)) else {
             return;
         };
@@ -365,7 +372,7 @@ impl Hud {
         }
         match self.panel {
             Panel::Scores => d.scores(frame, self.page, scores::Viewer::Player(local)),
-            Panel::Help => d.player_help(self.touch, frame),
+            Panel::Help => d.player_help(self.touch, frame, keys),
             Panel::Weapons => {
                 self.picker.draw(&mut d, cast, player, frame, self.touch);
                 if let Some(vote) = frame.objectives.vote {
@@ -376,10 +383,12 @@ impl Hud {
             Panel::Play => {
                 if self.drop_button(frame, local) {
                     d.panel(DROP_X, DROP_Y, DROP_WIDTH, DROP_HEIGHT, INK);
-                    d.fill(DROP_X + 6, DROP_Y + 5, 23, 22, GOLD);
+                    let label = keys.name(Action::Drop);
+                    let width = (d.font.width(label) + 10).max(23);
+                    d.fill(DROP_X + 6, DROP_Y + 5, width, 22, GOLD);
                     let center = DROP_Y + DROP_HEIGHT / 2;
-                    d.center(DROP_X + 17, center, "G", INK);
-                    d.center(DROP_X + 81, center, "Drop bomb", GOLD);
+                    d.center(DROP_X + 6 + width / 2, center, label, INK);
+                    d.center(DROP_X + 70 + width / 2, center, "Drop bomb", GOLD);
                 }
                 self.radar.draw(&mut d, frame, player, camera);
                 self.feedback(&mut d, frame, player, camera);
@@ -391,7 +400,7 @@ impl Hud {
         d.vitals(
             frame,
             player,
-            camera,
+            controls,
             self.can_choose(frame, local) && matches!(self.panel, Panel::Play | Panel::Weapons),
             self.touch,
         );

@@ -7,7 +7,7 @@ mod waiting;
 mod watch;
 
 use super::connection::Connection;
-use super::controls::Controls;
+use super::controls::{bindings::Bindings, Controls};
 use super::effects::Effects;
 use super::hud::{widgets::*, Hud};
 use super::observer::Observer;
@@ -454,7 +454,7 @@ impl Feed {
                     self.controls.crosshair(canvas, frame, actor);
                 }
             }
-            self.hud.draw(canvas, font, frame, id, camera, cast);
+            self.hud.draw(canvas, font, frame, id, &self.controls, cast);
             if let Perspective::Following(target) = self.route {
                 if !self.hud.modal() && frame.phase == Phase::Live {
                     watch::ribbon(canvas, font, frame, target);
@@ -516,6 +516,15 @@ impl Play {
             stats: false,
             frame_time: 0.,
         })
+    }
+
+    pub fn with_bindings(mut self, bindings: Bindings) -> Self {
+        self.feed.controls.bindings = bindings;
+        self
+    }
+
+    pub fn bindings(&self) -> Bindings {
+        self.feed.controls.bindings
     }
 
     pub fn text_query(&self) -> Option<&str> {
@@ -652,7 +661,7 @@ impl Play {
     fn sample(&mut self, media: Media<'_>, input: &Input) -> Result<bool> {
         self.touch_pad = input.arena_touch().is_some();
         if let Some(menu) = &mut self.menu {
-            if let Some(action) = menu.input(input) {
+            if let Some(action) = menu.input(input, &mut self.feed.controls.bindings) {
                 self.menu = None;
                 self.capture_click = input.left_down;
                 match action {
@@ -686,7 +695,8 @@ impl Play {
             && click
             && (720.0..788.0).contains(&x)
             && (12.0..46.0).contains(&y);
-        if !button && !self.feed.sample(input) {
+        let configure = input.just_pressed(F2) && !self.feed.observing() && !self.ended();
+        if !button && !configure && !self.feed.sample(input) {
             return Ok(false);
         }
         if self.ended()
@@ -702,7 +712,11 @@ impl Play {
         for key in [KeyW, KeyA, KeyS, KeyD, KeyZ, KeyX] {
             self.feed.director.key(key, false);
         }
-        self.menu = Some(pause::Menu::new(&self.source));
+        let mut menu = pause::Menu::new(&self.source);
+        if configure {
+            menu.configure(self.bindings());
+        }
+        self.menu = Some(menu);
         if let Some(audio) = media.audio {
             audio.stop_arena();
         }
@@ -725,7 +739,7 @@ impl Play {
                 self.frame_time + (time - self.frame_time) * 0.1
             };
         }
-        if input.just_pressed(F3) {
+        if input.just_pressed(F3) && !self.menu.as_ref().is_some_and(pause::Menu::assigning) {
             self.stats = !self.stats;
         }
         if !self.ended() {

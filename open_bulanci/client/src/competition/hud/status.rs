@@ -1,4 +1,5 @@
-use super::{widgets::*, Camera, Hud};
+use super::{widgets::*, Action, Camera, Controls, Hud};
+use crate::competition::controls::bindings::{Bindings, Wheel};
 use crate::gfx::Color;
 use bulanci_core::arena::{
     combat::{dash_cooldown, pistol_reload},
@@ -102,7 +103,7 @@ impl Deck<'_> {
         &mut self,
         frame: &Frame,
         p: &Actor,
-        camera: Camera,
+        controls: &Controls,
         choose: bool,
         touch: bool,
     ) {
@@ -142,13 +143,22 @@ impl Deck<'_> {
             );
             self.center(244, 571, &format!("{seconds}s left"), WHITE);
         } else {
-            self.dash(frame, p);
+            self.dash(frame, p, controls.walking);
         }
         self.loadout(frame, p, choose, touch);
-        self.objective(frame, p, camera);
+        self.objective(
+            frame,
+            p,
+            controls.camera,
+            if touch {
+                "hand"
+            } else {
+                controls.bindings.name(Action::Interact)
+            },
+        );
     }
 
-    fn dash(&mut self, frame: &Frame, p: &Actor) {
+    fn dash(&mut self, frame: &Frame, p: &Actor, walking: bool) {
         let now = frame.tick;
         let dash = p.dash_ready.saturating_sub(now);
         let ready = dash == 0 && p.alive() && frame.phase == Phase::Live;
@@ -161,7 +171,12 @@ impl Deck<'_> {
         } else {
             format!("{:.1}s", dash as f32 / HZ as f32)
         };
-        self.center(244, 537, "Dash", WHITE);
+        self.center(
+            244,
+            537,
+            if walking { "Walk  /  Dash" } else { "Dash" },
+            if walking { AQUA } else { WHITE },
+        );
         self.fill(202, 550, 84, 7, LINE);
         let charge = dash_cooldown().saturating_sub(dash) * 84 / dash_cooldown();
         self.fill(202, 550, charge as i32, 7, if ready { GOLD } else { PALE });
@@ -216,7 +231,7 @@ impl Deck<'_> {
         }
     }
 
-    fn objective(&mut self, f: &Frame, p: &Actor, camera: Camera) {
+    fn objective(&mut self, f: &Frame, p: &Actor, camera: Camera, use_key: &str) {
         let map = f.map();
         let bomb = &f.objectives.bomb;
         let team_id = usize::from(p.team);
@@ -231,19 +246,19 @@ impl Deck<'_> {
                 let left = u32::from(bomb.duration.saturating_sub(bomb.progress));
                 (
                     action,
-                    format!("Hold E    {:.1}s", left as f32 / HZ as f32),
+                    format!("Hold {use_key}    {:.1}s", left as f32 / HZ as f32),
                     None,
                 )
             }
             Mode::Competitive if bomb.planted() => {
                 let action = if p.team == bomb.attackers {
-                    "Protect the bomb"
+                    "Protect the bomb".to_owned()
                 } else if bomb.kit == Some(p.id) {
-                    "Hold E to defuse with kit"
+                    format!("Hold {use_key} to defuse with kit")
                 } else {
-                    "Hold E to defuse"
+                    format!("Hold {use_key} to defuse")
                 };
-                ("Bomb planted", action.to_string(), Some(bomb.pos))
+                ("Bomb planted", action, Some(bomb.pos))
             }
             Mode::Competitive if bomb.carrier == Some(p.id) => {
                 let site = map
@@ -251,7 +266,7 @@ impl Deck<'_> {
                     .iter()
                     .min_by_key(|site| site.distance_squared(p.pos))
                     .copied();
-                ("Carry the bomb", "Hold E at A or B".to_string(), site)
+                ("Carry the bomb", format!("Hold {use_key} at A or B"), site)
             }
             Mode::Competitive if bomb.attackers == p.team => {
                 if bomb.carrier.is_some() {
@@ -371,31 +386,52 @@ impl Deck<'_> {
         }
     }
 
-    pub(super) fn player_help(&mut self, touch: bool, frame: &Frame) {
+    pub(super) fn player_help(&mut self, touch: bool, frame: &Frame, bindings: &Bindings) {
         let armory = economy::enabled(frame);
         if touch {
             self.touch_help(frame.mode, armory);
             return;
         }
+        use Action::*;
+        let key = |action| bindings.name(action);
+        let movement = format!(
+            "{} {} {} {}   or arrows",
+            key(Forward),
+            key(Left),
+            key(Back),
+            key(Right)
+        );
+        let actions = format!("{}   /   {}   /   {}", key(Walk), key(Dash), key(Jump));
+        let marks = format!("{}   /   {}", key(Mark), key(Danger));
+        let plant = format!("Hold {}", key(Interact));
+        let drop = format!("{}   or tap Drop bomb", key(Action::Drop));
+        let cycle = format!("I   /   {} or {}", key(Cycle), key(Alternate));
+        let zoom = if bindings.wheel == Wheel::Zoom {
+            "Right click   /   wheel"
+        } else {
+            "Right click  /  Alt + wheel"
+        };
+        let scope = if bindings.hold_scope {
+            "Hold scope or zoom"
+        } else {
+            "Toggle scope or zoom"
+        };
         self.panel(158, 82, 484, 432, INK);
         self.text(182, 108, "Arena controls", GOLD);
         self.fill(182, 126, 436, 1, LINE);
         for (i, (keys, action)) in [
-            ("W A S D   or arrows", "Move"),
+            (movement.as_str(), "Move"),
             ("Mouse   /   left click", "Aim and fire"),
-            ("Right click   /   wheel", "Toggle scope or zoom"),
+            (zoom, scope),
             ("Sniper scope", "Aim at the screen edge to pan"),
-            (
-                "Shift   /   Space   /   V",
-                "Quiet walk   /   Dash   /   Jump",
-            ),
-            ("F   /   X", "Team marker   /   Danger"),
-            ("Hold E", "Plant or defuse while still"),
-            ("G   or tap Drop bomb", "Drop the bomb for a teammate"),
+            (&actions, "Quiet walk   /   Dash   /   Jump"),
+            (&marks, "Team marker   /   Danger"),
+            (&plant, "Plant or defuse while still"),
+            (&drop, "Drop the bomb for a teammate"),
             if armory {
-                ("I   /   Q or C", "Armory while buying   /   Cycle")
+                (&cycle, "Armory while buying   /   Cycle")
             } else {
-                ("I   /   Q or C", "Weapon panel   /   Cycle weapons")
+                (&cycle, "Weapon panel   /   Cycle weapons")
             },
             ("1   2   3   4", "Pistol, shotgun, machine gun, rocket"),
             ("5   6   7", "Mine, detonator, sniper rifle"),
@@ -406,7 +442,7 @@ impl Deck<'_> {
                 "Scores, pages    /    Enter finds you",
             ),
             ("F3   F9", "Connection, observer offline"),
-            ("Esc", "Game menu"),
+            ("Esc   /   F2", "Game menu   /   Change controls"),
             ("H   or tap", "Close this guide"),
         ]
         .into_iter()
