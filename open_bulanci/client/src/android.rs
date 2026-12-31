@@ -183,6 +183,15 @@ fn run(app: AndroidApp) -> Result<()> {
     }
 
     let assets = app.asset_manager();
+    if let Some(mut file) = assets.open(c"arenas.pack") {
+        anyhow::ensure!(
+            file.length() <= bulanci_core::arena::content::MAX_PACK_BYTES,
+            "arena pack too large"
+        );
+        let mut bytes = Vec::with_capacity(file.length());
+        file.read_to_end(&mut bytes)?;
+        bulanci_core::arena::content::mount_bytes(bytes)?;
+    }
     let args: Vec<String> = match assets.open(c"launch.json") {
         Some(file) => serde_json::from_reader(file)?,
         None => Vec::new(),

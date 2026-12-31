@@ -84,10 +84,12 @@ def build_activity(tools, api, work):
     return work / "classes.dex"
 
 
-def write_package(apk, data, launch, dex, libs):
+def write_package(apk, data, launch, dex, libs, pack=None):
     with zipfile.ZipFile(apk, "a") as out:
         out.write(dex, "classes.dex")
         out.writestr("assets/bulanci.dat", data)
+        if pack:
+            out.write(pack, "assets/arenas.pack")
         if launch:
             out.writestr("assets/launch.json", json.dumps(launch))
         for lib in libs:
@@ -138,7 +140,7 @@ def build(args, work):
     libs = []
     for abi in dict.fromkeys(args.abi or TARGETS):
         libs.extend(build_native(llvm, target_dir, abi, work))
-    write_package(apk, data, args.launch, dex, libs)
+    write_package(apk, data, args.launch, dex, libs, args.pack)
     align = executable(tools, "zipalign")
     aligned = work / "aligned.apk"
     subprocess.run([align, "-P", "16", "4", apk, aligned], check=True)
@@ -153,6 +155,7 @@ def build(args, work):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build Open Bulánci for Android with a local debug signature")
     parser.add_argument("--data", required=True, type=Path, help="Original bulanci.exe")
+    parser.add_argument("--pack", type=Path, help="Include a custom arena pack for all local and network matches")
     parser.add_argument("--out", required=True, type=Path, help="Destination APK")
     parser.add_argument("--sdk", type=Path, default=os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT"))
     parser.add_argument("--ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME"))
@@ -160,6 +163,14 @@ def main(argv=None):
     parser.add_argument("--unsigned", action="store_true", help="Leave the package unsigned for separate signing")
     parser.add_argument("--launch", nargs=argparse.REMAINDER, help="Bake extra game arguments into this build")
     args = parser.parse_args(argv)
+    if args.pack:
+        if not args.pack.is_file() or args.pack.suffix != ".pack":
+            parser.error("Choose an existing .pack file")
+        if "--pack" in (args.launch or ()):
+            parser.error("Choose a bundled pack or a launch path for --pack")
+        with args.pack.open("rb") as pack:
+            if pack.read(8) != b"BLKP\x02\0\0\0":
+                parser.error("Use arena_pack to compile the arena sources")
     if not args.sdk:
         parser.error("Set ANDROID_HOME or pass --sdk")
     if args.out.suffix.lower() != ".apk" or args.out.resolve() == args.data.resolve():

@@ -48,6 +48,19 @@ class AndroidPackageTests(unittest.TestCase):
         sharing = by_action["android.intent.action.SEND"]
         self.assertEqual({d.get(ns + "mimeType") for d in sharing}, {"application/octet-stream", mime})
 
+    def test_custom_map_pack_is_bundled_separately_from_classic_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dex = root / "classes.dex"
+            dex.write_bytes(b"dex")
+            pack = root / "harbor.pack"
+            pack.write_bytes(b"BLKP\x02\0\0\0" + "Přístav".encode())
+            apk = root / "custom.apk"
+            android.write_package(apk, b"game", ["--arenas"], dex, [], pack)
+            with zipfile.ZipFile(apk) as archive:
+                self.assertEqual(archive.read("assets/arenas.pack"), pack.read_bytes())
+                self.assertEqual(archive.read("assets/bulanci.dat"), b"game")
+
     def test_packaged_arguments_are_optional_and_keep_unicode(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
