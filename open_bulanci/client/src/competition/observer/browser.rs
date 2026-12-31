@@ -2,7 +2,7 @@ mod display;
 mod input;
 
 use super::{Cue, Frame, Observer, Panel, Timeline};
-use bulanci_core::arena::{rules::ObjectiveEvent, Event, Mode, SOLO};
+use bulanci_core::arena::{rules::ObjectiveEvent, Event, Mode, MAX_PLAYERS, SOLO};
 use std::collections::{BTreeMap, BTreeSet};
 
 type Key = (u32, usize);
@@ -73,12 +73,16 @@ impl Entry {
             Event::Objective(FlagReturned { .. } | Detonated { .. } | ZoneClosed { .. }) => {
                 (Filter::Objectives, SOLO, None)
             }
+            Event::Objective(RoundEnded {
+                winner: Some(player),
+                ..
+            }) if !frame.mode.team_play() => (Filter::Rounds, player, None),
             Event::Objective(RoundStarted { .. } | RoundEnded { .. }) => {
                 (Filter::Rounds, SOLO, None)
             }
             _ => return None,
         };
-        let actor = if subject == SOLO {
+        let actor = if usize::from(subject) >= MAX_PLAYERS {
             None
         } else {
             Some(Player::at(frame, subject)?)
@@ -107,6 +111,37 @@ impl Entry {
     fn participants(&self) -> impl Iterator<Item = &Player> {
         self.actor.iter().chain(&self.victim)
     }
+}
+
+#[test]
+fn solo_winners_keep_their_identity_and_hidden_players_do_not_enter_event_filters() {
+    use crate::competition::hud::widgets::objective_text;
+    use bulanci_core::arena::{destruction::COLLAPSE, rules::EndReason, Arena, Settings, Weapon};
+    let mut settings = Settings::new(Mode::Lives);
+    settings.seats = 8;
+    let mut frame = Arena::new(settings).unwrap().frame;
+    for seat in [0, 1, 7] {
+        let result = ObjectiveEvent::RoundEnded {
+            winner: Some(seat),
+            reason: EndReason::Eliminated,
+        };
+        let event = Event::Objective(result);
+        let entry = Entry::new(&frame, event).unwrap();
+        assert_eq!(entry.actor.unwrap().id, seat);
+        assert_eq!(objective_text(frame.mode, result), "wins the match");
+        frame.players[usize::from(seat)].visible = false;
+        assert!(Entry::new(&frame, event).is_none());
+    }
+    let falling = Event::Kill {
+        killer: COLLAPSE,
+        victim: 3,
+        weapon: Weapon::Detonator,
+    };
+    let entry = Entry::new(&frame, falling).unwrap();
+    assert!(entry.actor.is_none());
+    assert_eq!(entry.participants().next().unwrap().id, 3);
+    frame.players[3].visible = false;
+    assert!(Entry::new(&frame, falling).is_none());
 }
 
 #[derive(Default)]

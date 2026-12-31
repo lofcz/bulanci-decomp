@@ -96,7 +96,8 @@ pub(super) fn deciding_event(f: &Frame) -> Option<Event> {
             | (Captures, Event::Objective(ObjectiveEvent::Captured { player })) => won(player),
             (Detonated, Event::Objective(ObjectiveEvent::Detonated { .. })) => true,
             (Kills | Eliminated, Event::Kill { killer, victim, .. }) => {
-                won(killer) && f.player(victim).is_some_and(|p| !winner(f, p))
+                (won(killer) || reason == Eliminated && hazard(f.mode, killer).is_some())
+                    && f.player(victim).is_some_and(|p| !winner(f, p))
             }
             _ => false,
         })
@@ -113,8 +114,13 @@ fn deciding_play(d: &mut Deck, f: &Frame, cast: &Cast) {
             victim,
             weapon,
         }) => {
-            let killer = f.player(killer).unwrap();
             let victim = f.player(victim).unwrap();
+            if let Some(cause) = hazard(f.mode, killer) {
+                let name = d.fit(&victim.name, 414 - d.font.width(cause));
+                d.center(482, y, &format!("{name} {cause}"), WHITE);
+                return;
+            }
+            let killer = f.player(killer).unwrap();
             let (texture, src) = cast.weapon_icon(weapon);
             let scale = (54. / src.width).min(26. / src.height);
             let (w, h) = (scale * src.width, scale * src.height);

@@ -1,15 +1,14 @@
 mod render;
 
 use super::*;
-use bulanci_core::arena::{content, rules, Arena};
+use bulanci_core::arena::{content, map::Map, rules, Arena};
 
 fn end_zone(editor: bool) -> Result<Play> {
     let mut settings = Settings::new(Mode::BattleRoyale);
     settings.seats = if editor { 2 } else { 100 };
     settings.limit = 1;
     let mut game = if editor {
-        let source =
-            serde_json::from_str(include_str!("../../../../../../content/maps/mill.json"))?;
+        let source = Map::source(map_id("mill")?);
         Match::playtest(settings, content::playtest(&source)?)?
     } else {
         Match::new(settings, true)?
@@ -72,6 +71,50 @@ fn a_hundred_player_draw_supports_touch_and_keyboard_standings() -> Result<()> {
         assert!(!update(&mut play, &input)?);
         assert_eq!(play.results.page, page);
     }
+    Ok(())
+}
+
+fn falling_cover() -> Result<Frame> {
+    let mut source = Map::source(map_id("mill")?);
+    source["parts"].as_array_mut().unwrap().extend([
+        serde_json::json!({"min":[266,768,0],"max":[282,800,86],"material":"Glass","tag":"support"}),
+        serde_json::json!({"min":[264,752,86],"max":[296,862,102],"material":"Steel","tag":"overhang"}),
+    ]);
+    let mut settings = Settings::new(Mode::Lives);
+    settings.seats = 2;
+    settings.limit = 1;
+    settings.map = map_id("mill")?;
+    let mut game = Arena::new(settings)?;
+    game.frame.playtest = Some(content::playtest(&source)?);
+    game.frame.players[0].pos = Point::new(240, 784, 0);
+    game.frame.players[1].pos = Point::new(280, 836, 0);
+    game.frame.players[0].weapon = Weapon::Sniper;
+    let mut shot = Command {
+        fire: true,
+        scoped: true,
+        aim: Point::new(274, 784, 23),
+        ..Command::default()
+    };
+    for _ in 0..2 * HZ {
+        game.step(&[shot, Command::default()]);
+        shot.fire = false;
+        if game.frame.phase == Phase::Finished {
+            break;
+        }
+    }
+    assert_eq!(game.frame.objectives.winner, Some(0));
+    assert_eq!(game.frame.players[0].kills, 0);
+    Ok(game.frame)
+}
+
+#[test]
+fn falling_cover_gets_its_own_cause_of_death() -> Result<()> {
+    let frame = falling_cover()?;
+    let cue = cues(&frame)
+        .find(|cue| matches!(cue.event, Event::Kill { .. }))
+        .unwrap();
+    assert_eq!(cue.subject, bulanci_core::arena::destruction::COLLAPSE);
+    assert_eq!(draw::deciding_event(&frame), Some(cue.event));
     Ok(())
 }
 

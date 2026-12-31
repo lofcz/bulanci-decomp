@@ -1,5 +1,5 @@
 use super::super::super::hud::widgets::{
-    objective_text, stamp, team, Deck, AQUA, GOLD, INK, LINE, PALE, WHITE,
+    hazard, objective_text, stamp, team, Deck, AQUA, GOLD, INK, LINE, PALE, WHITE,
 };
 use super::*;
 use crate::gfx::Color;
@@ -112,16 +112,15 @@ impl Observer {
                 x += d.font.width(&name) + 15;
             }
             match entry.cue.event {
-                Event::Kill { weapon, .. } => {
-                    let label = if entry.actor.is_none() {
-                        match entry.mode {
-                            Mode::BattleRoyale => "Zone",
-                            Mode::Competitive => "Bomb",
-                            _ => "Environment",
-                        }
-                    } else {
-                        weapon.name()
-                    };
+                Event::Kill { killer, weapon, .. } => {
+                    if let (Some(cause), Some(victim)) = (hazard(entry.mode, killer), &entry.victim)
+                    {
+                        let name = d.fit(&victim.name, RIGHT - x - 49 - d.font.width(cause));
+                        d.text(x, center, &name, team(victim.team));
+                        d.text(x + d.font.width(&name) + 8, center, cause, PALE);
+                        continue;
+                    }
+                    let label = weapon.name();
                     d.text(x, center, label, PALE);
                     x += d.font.width(label) + 15;
                     if let Some(victim) = &entry.victim {
@@ -136,7 +135,7 @@ impl Observer {
                 Event::Objective(event) => d.text(
                     x,
                     center,
-                    &d.fit(&objective_text(event), RIGHT - x - 34),
+                    &d.fit(&objective_text(entry.mode, event), RIGHT - x - 34),
                     if entry.category == Filter::Rounds {
                         GOLD
                     } else {

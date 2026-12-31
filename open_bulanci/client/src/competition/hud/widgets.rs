@@ -67,7 +67,21 @@ pub(crate) struct Cue {
     pub(crate) event: Event,
 }
 
-pub(crate) fn objective_text(event: ObjectiveEvent) -> String {
+pub(crate) fn hazard(mode: Mode, killer: u8) -> Option<&'static str> {
+    use bulanci_core::arena::{destruction::COLLAPSE, MAX_PLAYERS, SOLO};
+    match killer {
+        COLLAPSE => Some("was crushed by falling cover"),
+        SOLO => Some(match mode {
+            Mode::BattleRoyale => "was lost in the zone",
+            Mode::Competitive => "was caught in the blast",
+            _ => "was eliminated",
+        }),
+        id if usize::from(id) == MAX_PLAYERS => Some("was killed by a map hazard"),
+        _ => None,
+    }
+}
+
+pub(crate) fn objective_text(mode: Mode, event: ObjectiveEvent) -> String {
     use bulanci_core::arena::rules::EndReason;
     use ObjectiveEvent::*;
     let site = |id: u8| if id == 0 { "A" } else { "B" };
@@ -85,6 +99,13 @@ pub(crate) fn objective_text(event: ObjectiveEvent) -> String {
         Detonated { site: id } => format!("Bomb exploded at {}", site(id)),
         ZoneClosed { stage } => format!("Zone {stage} closed"),
         RoundStarted { round } => format!("Round {round} started"),
+        RoundEnded { winner, .. } if !mode.team_play() => {
+            if winner.is_some() {
+                "wins the match".into()
+            } else {
+                "Draw".into()
+            }
+        }
         RoundEnded { winner, reason } => {
             let result = match winner {
                 Some(0) => "Blue wins",
@@ -285,12 +306,7 @@ impl Deck<'_> {
                 victim,
                 weapon,
             } => {
-                if killer == bulanci_core::arena::SOLO {
-                    let cause = match frame.mode {
-                        Mode::BattleRoyale => "was lost in the zone",
-                        Mode::Competitive => "was caught in the blast",
-                        _ => "was eliminated",
-                    };
+                if let Some(cause) = hazard(frame.mode, killer) {
                     return format!("{} {cause}", name(victim));
                 }
                 format!(
@@ -301,7 +317,7 @@ impl Deck<'_> {
                 )
             }
             Event::Objective(event) => {
-                let label = objective_text(event);
+                let label = objective_text(frame.mode, event);
                 if cue.subject == bulanci_core::arena::SOLO {
                     label
                 } else {

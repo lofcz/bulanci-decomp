@@ -93,6 +93,32 @@ fn final_frames_review_and_editor_return() -> Result<()> {
         }
     }
 
+    let fall = falling_cover()?;
+    let mut feed = Feed::new(SILENT, None, None)?;
+    feed.from_game(SILENT, &fall, None);
+    feed.focus(SILENT, Duration::ZERO);
+    let mut canvas = Canvas::new();
+    let (frame, camera, seat) = feed.view().unwrap();
+    feed.scene(&mut canvas, &cast, frame, camera, seat);
+    let mut deck = Deck {
+        canvas: &mut canvas,
+        font: &font,
+    };
+    let death = cues(&fall)
+        .find(|cue| matches!(cue.event, Event::Kill { .. }))
+        .unwrap();
+    assert_eq!(
+        deck.message(&death, &fall),
+        "Feather was crushed by falling cover"
+    );
+    Summary::default().draw(&mut deck, &fall, None, false, &cast);
+    let recap = capture(&canvas, "falling_cover")?;
+    feed.director.key(KeyB, true);
+    let mut browser = Canvas::new();
+    feed.draw(&mut browser, &font, &cast);
+    let table = capture(&browser, "falling_events")?;
+    assert!(table != recap);
+
     #[cfg(not(target_os = "android"))]
     {
         use crate::competition::Competition;
