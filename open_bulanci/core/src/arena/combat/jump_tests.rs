@@ -112,3 +112,29 @@ fn a_jump_off_the_high_bridge_lands_on_the_middle_deck() {
     assert_eq!(player.pos.z, 64);
     assert_eq!(player.velocity.z, 0);
 }
+
+#[test]
+fn rooftop_shortcuts_reward_two_timed_running_jumps() {
+    let run = |first, second, walk| {
+        let mut frame = crossing(0);
+        frame.map = map_id("rooftops").unwrap();
+        frame.players[0].spawn(Point::new(48 * 32 - 80, 45 * 32 + 16, 0), 0);
+        let mut combat = Combat::default();
+        for tick in 1..=65 {
+            let cmd = Command {
+                mx: i8::from(tick < 24 || tick > 35),
+                jump: tick == first || tick == second,
+                walk,
+                ..Command::default()
+            };
+            advance(&mut combat, &mut frame, cmd);
+        }
+        frame.players[0].pos
+    };
+    assert_eq!(run(0, 0, false).z, 0);
+    assert_eq!(run(8, 39, true).z, 0);
+    assert_eq!(run(8, 0, false).z, 32);
+    let landed = run(8, 39, false);
+    assert_eq!(landed.z, 64, "{landed:?}");
+    assert!(landed.x > 50 * 32 + RADIUS);
+}

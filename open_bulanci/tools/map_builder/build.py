@@ -8,6 +8,7 @@ from fair import fair
 from fixtures import fixtures, preview
 from grove import grove
 from mill import mill
+from rooftops import rooftops
 from retail import dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus
 
 
@@ -43,7 +44,8 @@ def readable(data):
 def author_maps(selected):
     masses = json.loads((CONTENT / "materials" / "object_mass_grams.json").read_text())
     maps = {}
-    for author in (mill, grove, fair, castle, dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus):
+    authors = (mill, grove, fair, castle, dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus, rooftops)
+    for author in authors:
         arena = author()
         if selected and arena.slug not in selected:
             continue
@@ -51,7 +53,8 @@ def author_maps(selected):
         fixtures(arena, data["drops"])
         for part in data["parts"]:
             part["mass_grams"] = masses[part["tag"]]
-        preview(data)
+        if "preview" not in data:
+            preview(data)
         maps[MAPS / f"{arena.slug}.json"] = readable(data)
     return maps
 

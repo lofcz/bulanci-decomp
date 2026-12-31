@@ -2,6 +2,7 @@
   "audio case": 31000,
   "berry bush": 8500,
   "birch cross": 18500,
+  "ceramic flues": 21800,
   "chanterelle": 425,
   "cooling pipe": 59000,
   "display pane": 16400,
@@ -26,8 +27,11 @@
   "rabbit": 2600,
   "shipping crate": 44500,
   "signboard": 17600,
+  "skylight": 34000,
   "twin markers": 30200,
   "upper crate": 42000,
   "urn": 12300,
+  "washing line": 5600,
+  "washing machine": 64700,
   "yarn spool": 18400
 }

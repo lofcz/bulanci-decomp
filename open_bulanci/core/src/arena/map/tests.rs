@@ -2,6 +2,62 @@ use super::*;
 use std::collections::HashSet;
 
 #[test]
+fn authored_callouts_cover_landings_objectives_and_stacked_routes() -> Result<()> {
+    use crate::arena::content::NAVIGATION_CELL;
+    let mid = |tile| tile * NAVIGATION_CELL + NAVIGATION_CELL / 2;
+    for (slug, center, floors) in [
+        (
+            "mill",
+            (32, 24),
+            &[(0, "Under Bridge"), (96, "Steel Bridge")][..],
+        ),
+        (
+            "grove",
+            (128, 127),
+            &[(0, "Stone Tunnel"), (96, "Stone Bridge")][..],
+        ),
+        (
+            "fair",
+            (36, 28),
+            &[(0, "Under Bridge"), (96, "Stone Bridge")][..],
+        ),
+        (
+            "castle",
+            (45, 37),
+            &[(0, "Low Crossing"), (64, "Gallery"), (128, "High Bridge")][..],
+        ),
+        (
+            "rooftops",
+            (53, 37),
+            &[(0, "Underpass"), (64, "Catwalk"), (128, "High Bridge")][..],
+        ),
+    ] {
+        let map = Map::get(crate::arena::map_id(slug)?);
+        for &point in map
+            .spawns
+            .iter()
+            .flatten()
+            .chain(&map.flags)
+            .chain(&map.drops)
+            .chain(&map.loot)
+        {
+            assert!(map.callout(point).is_some(), "{slug} {point:?}");
+        }
+        for (site, &point) in ["A ", "B "].iter().zip(&map.sites) {
+            assert!(
+                map.callout(point).unwrap().starts_with(site),
+                "{slug} {point:?}"
+            );
+        }
+        for &(z, label) in floors {
+            let point = Point::new(mid(center.0), mid(center.1), z);
+            assert_eq!(map.callout(point), Some(label), "{slug} {point:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn callouts_follow_floors_and_prefer_the_smallest_containing_volume() -> Result<()> {
     let mut source = Map::source(0);
     source["zones"] = serde_json::json!([
@@ -320,6 +376,44 @@ fn cross_map_runs_do_not_detour_along_the_outer_walls() {
                     map.name,
                     map.route(start, goal)
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn rooftops_defenders_can_cover_both_sites_and_rotate_on_foot() {
+    let map = Map::get(super::super::map_id("rooftops").unwrap());
+    for site in map.sites {
+        let run = |&spawn| walk_route(map, spawn, site);
+        let first = map.spawns[0].iter().map(run).min().unwrap();
+        let last = map.spawns[1].iter().map(run).max().unwrap();
+        assert!(last < first, "{site:?} attack {first} defense {last}");
+    }
+    let [a, b] = map.sites;
+    assert!(a.z > b.z);
+    assert_eq!(map.callout(a), Some("A Air Dry"));
+    assert_eq!(map.callout(b), Some("B Laundry"));
+    for (from, to) in [(a, b), (b, a)] {
+        let distance = walk_route(map, from, to);
+        assert!(distance < 2 * from.distance_squared(to).isqrt());
+    }
+}
+
+#[test]
+fn rooftops_mid_has_separate_lanes_for_all_three_floors() {
+    let map = Map::get(super::super::map_id("rooftops").unwrap());
+    let at = |z| Point::new(53 * 32 + 16, 37 * 32 + 16, z);
+    let crossings = [(0, "Underpass"), (64, "Catwalk"), (128, "High Bridge")];
+    let eye = Point::new(0, 0, HEIGHT / 2);
+    for (z, name) in crossings {
+        let origin = at(z);
+        assert_eq!(map.floor(origin), z);
+        assert_eq!(map.callout(origin), Some(name));
+        for (height, _) in crossings {
+            if height != z {
+                walk_route(map, origin, at(height));
+                assert!(!map.clear(origin + eye, at(height) + eye));
             }
         }
     }
