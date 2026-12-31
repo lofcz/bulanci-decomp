@@ -4,5 +4,9 @@
   {"mesh":"wisp","origin":[1584,816,82],"size":[44,44,55],"yaw":1.08,"tint":[255,202,111],"light":2,"replace":true},
   {"mesh":"wisp","origin":[336,816,74],"size":[44,44,55],"yaw":-1.48,"tint":[183,197,250],"light":3,"replace":true},
   {"mesh":"wisp","origin":[848,1104,89],"size":[44,44,55],"yaw":1.07,"tint":[255,186,98],"light":4,"replace":true},
-  {"mesh":"wisp","origin":[1232,1136,57],"size":[44,44,55],"yaw":0.33,"tint":[132,225,233],"light":5,"replace":true}
+  {"mesh":"wisp","origin":[1232,1136,57],"size":[44,44,55],"yaw":0.33,"tint":[132,225,233],"light":5,"replace":true},
+  {"mesh":"churchyard/votive","origin":[1008,464,0],"light":1,"contact":14},
+  {"mesh":"churchyard/trestle","origin":[424,158,0],"yaw":0.177,"solid":8},
+  {"mesh":"churchyard/trestle","origin":[367,301,0],"yaw":0.2,"solid":8},
+  {"mesh":"churchyard/lashing","origin":[1581,574,124],"part":0}
 ]

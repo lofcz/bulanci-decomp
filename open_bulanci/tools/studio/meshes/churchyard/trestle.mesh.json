@@ -1,0 +1,9 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Iron": {"surface": "Steel", "color": [74, 102, 108]},
+    "Brass": {"surface": "Paint", "color": [224, 160, 79]},
+    "Timber": {"surface": "Timber", "color": [111, 79, 51]},
+    "Oak": {"surface": "Timber", "color": [170, 122, 82]}
+  }
+}

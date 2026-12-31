@@ -117,6 +117,17 @@ class Retail(Arena):
         self.cutouts.append(item)
         return item
 
+    def relief(self, name, x, y, rise, solids, profile, grid):
+        item = self.sprite(name, x, y, rise, 0, solids=solids, profile=profile, grid=grid, cast_shadow=False)
+        vertices, indices = item["vertices"], item["indices"]
+        raised = []
+        for offset in range(0, len(indices), 3):
+            face = indices[offset:offset + 3]
+            if any(vertices[i][2] > 0 for i in face):
+                raised.extend(face)
+        used = {vertex: i for i, vertex in enumerate(sorted(set(raised)))}
+        item.update(vertices=[vertices[i] for i in used], indices=[used[i] for i in raised])
+
     def footprint(self, material, height, *rectangles):
         covered = set()
         for rect in rectangles:
@@ -461,8 +472,14 @@ def exitus():
     stream = yard.footprint("Sand", 13, (0, 140, 140, 175), (140, 110, 180, 135),
                             (185, 0, 225, 50), (225, 0, 259, 17), (123, 129, 157, 150), (0, 175, 17, 200))
     walk = yard.span(11, 5, 4, "Timber", 32, depth=4)
-    yard.sprite("bridge", 112, 33, solids=stream + walk, cast_shadow=False,
-                profile=lambda u, v: min(32, min(u, 1 - u) * 112), grid=(8, 2))
+
+    def boardwalk(u, v):
+        across = u + (v - 0.5) * 0.28
+        banks = min(across - 0.06, 0.94 - across, u, 1 - u) * 158
+        edge = min(v - 0.03 - 0.17 * u, 0.83 + 0.17 * u - v) * 260
+        return max(0, min(32, banks, edge))
+
+    yard.relief("bridge", 112, 33, 32, stream + walk, boardwalk, (20, 16))
     rocks = yard.footprint("Stone", 65, (343, 421, 386, 456), (370, 399, 410, 430),
                            (385, 368, 441, 409), (427, 349, 541, 387), (541, 373, 583, 410))
 
@@ -471,11 +488,10 @@ def exitus():
             (0.13, 0.81, 0.09, 0.14), (0.20, 0.63, 0.08, 0.13), (0.32, 0.48, 0.13, 0.16),
             (0.46, 0.28, 0.13, 0.18), (0.67, 0.26, 0.1, 0.19), (0.83, 0.49, 0.1, 0.15)))
 
-    yard.sprite("rocks", 330, 322, 63, solids=rocks, profile=boulders, grid=(22, 14), cast_shadow=False)
+    yard.relief("rocks", 330, 322, 63, rocks, boulders, (22, 14))
     yard.sprite("upper_pine", 625, 0, 128, 104, fx="Wind")
     yard.sprite("lower_pine", 678, 250, 146, 132, fx="Wind")
     grave = yard.footprint("Stone", 73, (413, 93, 549, 138), (428, 134, 486, 167))
-    yard.sprite("grave_floor", 404, 56)
     yard.sprite("grave", 404, 56, 106, 1, solids=grave)
     for name, tag, material, x, y, bounds, height in (
         ("cross", "oak cross", "Timber", 664, 113, (667, 259, 713, 297), 188),
@@ -484,7 +500,6 @@ def exitus():
         ("shrub", "juniper", "Grass", 50, 71, (67, 114, 110, 140), 55),
     ):
         marker = yard.breakable(material, tag, height, bounds)
-        yard.sprite(name + "_floor", x, y, part=marker)
         yard.sprite(name, x, y, height, 1, part=marker)
     yard.clusters("urn", "planter", "Tile", 28,
                   [(29, 12), (39, 8), (13, 26), (24, 34), (46, 25), (49, 26)])

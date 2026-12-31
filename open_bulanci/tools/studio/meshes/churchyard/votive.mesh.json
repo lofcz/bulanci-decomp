@@ -1,0 +1,8 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Iron": {"surface": "Steel", "color": [74, 102, 108]},
+    "Brass": {"surface": "Paint", "color": [224, 160, 79]},
+    "Wax": {"surface": "Paint", "color": [243, 220, 176]}
+  }
+}
