@@ -94,9 +94,8 @@ impl Scene {
                     let size = part.max - part.min;
                     let mut contact = feet;
                     contact.z = self.scenery.terrain().floor(feet);
-                    let height = (feet.z - contact.z).max(0) as f32;
                     let radius = size.x.min(size.y) as f32 * 0.5;
-                    self.raised_shadow(feet, contact, radius / (1. + height / radius));
+                    self.raised_shadow(feet, contact, radius);
                 }
                 self.billboard(&texture, Some(src), dst, Color::WHITE, feet);
             }

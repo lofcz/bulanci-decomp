@@ -88,3 +88,51 @@ fn moving_bodies_block_lamps_and_flashes_at_their_actual_heights() -> anyhow::Re
     assert!(loss(&base, &burst, 2) > 20);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn contact_fades_while_the_suns_shadow_follows_the_jump_and_comes_back() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame {
+        broken_lights: u64::MAX,
+        ..Default::default()
+    };
+    let floor = Point::new(428, 253, 0);
+    let camera = Camera {
+        center: vector(floor),
+        pitch: std::f32::consts::FRAC_PI_2,
+        zoom: 3.,
+        ..Camera::default()
+    };
+    let mut shot = |label: &str, elevation: Option<i32>| {
+        let mut scene = Scene::new(camera, &frame);
+        scene.focus(floor);
+        if let Some(height) = elevation {
+            scene.raised_shadow(floor + Point::new(0, 0, height), floor, 21.);
+        }
+        let picture = draw(scene, &mut canvas, &mut renderer)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            picture.save(std::path::PathBuf::from(dir).join(format!("sun_{label}.png")))?;
+        }
+        Ok::<_, anyhow::Error>(picture)
+    };
+    let clear = shot("empty", None)?;
+    let planted = shot("contact", Some(0))?;
+    let apex = shot("apex", Some(52))?;
+    assert!(planted == shot("landed", Some(0))?);
+    let darkening = |picture: &RgbaImage, at: Point| {
+        let [x, y] = camera.project(at).map(|p| p.round() as u32);
+        let sample = |image: &RgbaImage| i32::from(image.get_pixel(x, y)[1]);
+        sample(&clear) - sample(picture)
+    };
+    let [x, y] = frame
+        .map()
+        .lighting
+        .sun
+        .map(|axis| (-axis * 70.).round() as i32);
+    let cast = floor + Point::new(x, y, 0);
+    assert!(darkening(&planted, floor) > darkening(&apex, floor) + 20);
+    assert!(darkening(&apex, cast) > darkening(&planted, cast) + 15);
+    Ok(())
+}

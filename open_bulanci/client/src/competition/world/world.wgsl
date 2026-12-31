@@ -209,9 +209,11 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         var plane = right*reach.x+vec2f(-right.y,right.x)*reach.y;
         if kind==5u {
             let cast_axis = -scene.sun.xy/scene.sun.z;
-            let axis = normalize(cast_axis);
-            plane = cast_axis * (18.+disc.x*16.) +
-                (axis*disc.x+vec2f(-axis.y,axis.x)*disc.y)*area.y*0.87;
+            let axis = select(vec2f(1.,0.),normalize(cast_axis),dot(cast_axis,cast_axis)>0.);
+            let radius = area.y * 0.87 + area.z;
+            let height = area.y * (0.86 + disc.x * 0.76);
+            plane = cast_axis * height + (axis*disc.x+vec2f(-axis.y,axis.x)*disc.y)*radius;
+            plane -= cast_axis * dot(plane,slope)/max(0.5,1.+dot(cast_axis,slope));
         }
         p = feet + vec3f(plane, 1.15+dot(plane,slope));
     } else if kind==3u {

@@ -116,6 +116,14 @@ fn floor_gradient(map: Terrain<'_>, foot: Point) -> [f32; 2] {
     [gradient(Point::new(6, 0, 0)), gradient(Point::new(0, 6, 0))]
 }
 
+fn sunlight_receiver(map: Terrain<'_>, foot: Point) -> Option<Point> {
+    let drop = foot.z as f32 + 1.;
+    let [x, y] = map.lighting.sun.map(|axis| (axis * drop).round() as i32);
+    let below = Point::new(foot.x - x, foot.y - y, -1);
+    let hit = map.trace(foot, below)?;
+    (hit.normal.z > 0).then_some(hit.pos)
+}
+
 struct Pipelines {
     terrain: gpu::RenderPipeline,
     bridge: gpu::RenderPipeline,
@@ -678,18 +686,38 @@ impl Renderer {
             if !intersects(foot, 64. + radius * 2.) {
                 continue;
             }
+            let height = (caster.foot.z - foot.z).max(0) as f32;
+            let contact = radius / (radius + height * 1.5);
+            let reach = radius + height.min(radius) * 0.3;
             let shadow = Billboard {
-                area: [radius * 1.35, radius, 0., 0.],
+                area: [reach * 1.35, reach, 0., 0.],
                 slope: floor_gradient(map, foot),
                 source: [0.; 4],
                 feet: vector(foot),
-                tint: Color::new(21, 13, 22, 187),
+                tint: Color::new(21, 13, 22, (187. * contact) as u8),
                 kind: CONTACT,
             };
             self.sprites.push(shadow);
+            let receiver = if height > 0. {
+                let Some(pos) = sunlight_receiver(map, caster.foot) else {
+                    continue;
+                };
+                pos
+            } else {
+                foot
+            };
+            let drop = (caster.foot.z - receiver.z).max(0) as f32;
+            let penumbra = (drop * 0.075).min(radius);
             self.sprites.push(Billboard {
                 kind: CAST_SHADOW,
-                tint: Color::new(23, 13, 31, 104),
+                feet: vector(receiver),
+                slope: if height > 0. {
+                    floor_gradient(map, receiver)
+                } else {
+                    shadow.slope
+                },
+                area: [radius, radius, penumbra, 0.],
+                tint: Color::new(23, 13, 31, (104. * radius / (radius + penumbra)) as u8),
                 ..shadow
             });
         }

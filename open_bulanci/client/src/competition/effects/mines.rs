@@ -47,9 +47,8 @@ impl Payload {
             z: terrain.floor(mine.pos),
             ..mine.pos
         };
-        let height = (mine.pos.z - floor.z) as f32;
         if terrain.clear(mine.pos, floor + Point::new(0, 0, 1)) {
-            scene.raised_shadow(mine.pos, floor, size * 0.24 / (1. + height * 0.02));
+            scene.raised_shadow(mine.pos, floor, size * 0.24);
         }
         let area = |at: Point, span: f32| {
             let [x, y] = camera.project(at);

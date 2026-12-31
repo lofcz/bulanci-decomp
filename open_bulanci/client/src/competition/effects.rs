@@ -326,11 +326,9 @@ impl View<'_> {
             z: frame.terrain().floor(p.pos),
             ..p.pos
         };
-        let height = (p.pos.z - floor.z) as f32;
         let ground = frame.terrain().clear(p.pos, floor + Point::new(0, 0, 1));
         if ground {
-            self.scene
-                .raised_shadow(p.pos, floor, side * 0.24 / (1. + height * 0.02));
+            self.scene.raised_shadow(p.pos, floor, side * 0.24);
         }
         let mut anchor = p.pos;
         match p.weapon {
