@@ -8,6 +8,8 @@ use bulanci_core::arena::{
 };
 use serde_json::json;
 
+mod sentries;
+
 struct Gallery {
     capture: Option<std::path::PathBuf>,
     canvas: Canvas,

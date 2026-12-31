@@ -17,7 +17,7 @@ impl View<'_> {
             return;
         }
         match mark.cue {
-            Cue::Fired(weapon, to, end) => self.fired(pos, to, end, weapon, age, seed),
+            Cue::Fired(..) => self.fired(frame, mark, age),
             Cue::Portal => self.portal(pos, age),
             Cue::Dash(direction) if (1..=12).contains(&age) => {
                 let strength = 1. - unit(age, 13);
@@ -99,18 +99,22 @@ impl View<'_> {
         }
     }
 
-    fn fired(
-        &mut self,
-        origin: Point,
-        to: Point,
-        stop: Point,
-        weapon: Weapon,
-        age: u32,
-        seed: f32,
-    ) {
+    fn fired(&mut self, frame: &Frame, mark: Mark, age: u32) {
+        let Cue::Fired(weapon, to, stop, player) = mark.cue else {
+            return;
+        };
+        let origin = mark.pos;
+        let seed = mark.seed();
+        let mount = if usize::from(player) == bulanci_core::arena::MAX_PLAYERS {
+            self.scene.sentry_muzzle(frame, mark.tick, origin)
+        } else {
+            None
+        };
         let barrel = self.cast.barrel(weapon);
         let distance = (origin.distance_squared(stop) as f32).sqrt();
-        let muzzle = if distance <= barrel {
+        let muzzle = if let Some(tip) = mount {
+            tip
+        } else if distance <= barrel {
             stop
         } else {
             origin + scaled(to - origin, barrel)
@@ -122,7 +126,9 @@ impl View<'_> {
             Weapon::Sniper => 26.,
             _ => 16.,
         };
-        let end = if distance <= barrel + jet {
+        let end = if mount.is_some() {
+            muzzle + scaled(to - origin, distance.min(jet))
+        } else if distance <= barrel + jet {
             stop
         } else {
             origin + scaled(to - origin, barrel + jet)
@@ -218,8 +224,7 @@ impl View<'_> {
             let end = at(t + 1.);
             let fade = 1. - unit(age, 11 + (i % 7) as u32);
             self.scene
-                .streak(at((t - 1.6).max(0.)), end, 1.8, tint(color, fade));
-            self.dab(Brush::Chip, end, 2.1, 2.1, tint(WHITE_HOT, fade));
+                .spark(at((t - 1.6).max(0.)), end, 5.6, tint(color, fade));
         }
     }
 

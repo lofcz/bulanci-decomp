@@ -12,7 +12,7 @@ const LONGEST: u32 = 2 * HZ;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Cue {
-    Fired(Weapon, Point, Point),
+    Fired(Weapon, Point, Point, u8),
     Dash(Point),
     Portal,
     Shatter(u8, [u8; 3]),
@@ -121,7 +121,7 @@ impl History {
         for &event in &frame.events {
             match event {
                 Event::Shot {
-                    player: _,
+                    player,
                     weapon,
                     from,
                     to,
@@ -142,7 +142,7 @@ impl History {
                         .terrain()
                         .trace(from, tip)
                         .map_or(tip, |hit| hit.pos + super::scaled(hit.normal, 1.));
-                    add(from, Cue::Fired(weapon, to, stop));
+                    add(from, Cue::Fired(weapon, to, stop, player));
                 }
                 Event::Impact(hit) => {
                     add(hit.pos + super::scaled(hit.normal, 1.), Cue::Impact(hit))

@@ -8,6 +8,8 @@ use bulanci_core::{DOWN, LEFT, RIGHT, UP};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
+mod barrel;
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests_gpu;
 
@@ -82,6 +84,14 @@ impl Scene {
                 continue;
             }
             if let Some(texture) = SHEETS.with_borrow_mut(|s| s.get(&clip.texture)) {
+                let mirror = clip.trigger.is_some_and(|[id, lane]| {
+                    map.interactions
+                        .sentries
+                        .get(usize::from(id))
+                        .and_then(|s| s.lanes.get(usize::from(lane)))
+                        .is_some_and(|l| barrel::flip(self.camera, l.facing))
+                });
+                let w = if mirror { -w } else { w };
                 let dst = Rect::new(x - w * 0.5, y - h, w, h);
                 if let Some(id) = clip.part.filter(|id| {
                     clip.on_break
@@ -99,6 +109,35 @@ impl Scene {
                 }
                 self.billboard(&texture, Some(src), dst, Color::WHITE, feet);
             }
+        }
+        for watch in &state.watches {
+            let map = self.scenery.level();
+            let Some((lane, warning)) = watch.warning(map, damage) else {
+                continue;
+            };
+            if !warning.contains(&self.tick) {
+                continue;
+            }
+            let pulse = (self.tick - warning.start + 1) as f32 / warning.len() as f32;
+            let muzzle = self
+                .barrel_tip(watch, seed, state, damage, self.tick)
+                .unwrap_or(lane.muzzle);
+            let lead = lane.facing;
+            let span = (12. + 24. * pulse) as i32;
+            let end = muzzle + Point::new(lead.x * span, lead.y * span, 0);
+            let end = destruction::Terrain::new(map, damage)
+                .trace(muzzle, end)
+                .map_or(end, |hit| hit.pos);
+            let heat = Color::new(255, 164, 47, (80. + pulse * 160.) as u8);
+            self.flare(muzzle, end, 2. + pulse * 2.5, heat);
+            let glint = (3. + pulse * 5.) as i32;
+            for axis in [
+                Point::new(-lead.y * glint, lead.x * glint, 0),
+                Point::new(0, 0, glint),
+            ] {
+                self.flare(muzzle - axis, muzzle + axis, 1.8, heat);
+            }
+            self.light(muzzle, [255, 152, 55], 56., pulse * pulse * 1.15);
         }
     }
 
