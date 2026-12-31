@@ -1,5 +1,9 @@
 use super::{Color, Rect, Scene, Texture, HEIGHT, WIDTH};
-use bulanci_core::arena::{content, destruction, interactions::State};
+use bulanci_core::arena::{
+    combat, content, destruction,
+    interactions::{vampire, State},
+};
+use bulanci_core::{DOWN, LEFT, RIGHT, UP};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
@@ -38,6 +42,9 @@ thread_local! {
 
 impl Scene {
     pub(super) fn landmarks(&mut self, seed: u64, state: &State, damage: &destruction::State) {
+        if !state.vampires.is_empty() {
+            self.vampires(state);
+        }
         for i in 0..self.scenery.level().interactions.animations.len() {
             let clip = &self.scenery.level().interactions.animations[i];
             let Some(frame) = clip.sample(self.tick, seed, state, damage) else {
@@ -62,6 +69,63 @@ impl Scene {
                 let dst = Rect::new(x - w * 0.5, y - h, w, h);
                 self.billboard(&texture, Some(src), dst, Color::WHITE, feet);
             }
+        }
+    }
+
+    fn vampires(&mut self, state: &State) {
+        let Some(nest) = self.scenery.level().interactions.vampires.as_ref() else {
+            return;
+        };
+        let Some(texture) = SHEETS.with_borrow_mut(|s| s.get(&nest.texture)) else {
+            return;
+        };
+        let (s, c) = self.camera.yaw.sin_cos();
+        let hitbox = bulanci_core::Player::default().hitbox();
+        let scale = self.camera.zoom * (2 * combat::RADIUS) as f32 / (hitbox.x2 - hitbox.x1) as f32;
+        let w = vampire::WIDTH as f32;
+        let h = vampire::HEIGHT as f32;
+        for actor in &state.vampires {
+            let opacity = actor.opacity(self.tick);
+            if opacity == 0 {
+                continue;
+            }
+            let (dx, dy) = match actor.facing {
+                LEFT => (-c, s),
+                RIGHT => (c, -s),
+                UP => (-s, -c),
+                _ => (s, c),
+            };
+            let facing = if dx.abs() > dy.abs() {
+                if dx < 0. {
+                    LEFT
+                } else {
+                    RIGHT
+                }
+            } else if dy < 0. {
+                UP
+            } else {
+                DOWN
+            };
+            let [u, v] = vampire::tile(facing, actor.frame(self.tick));
+            let source = Rect::new(u as f32, v as f32, w, h);
+            let [x, y] = self.camera.project(actor.pos);
+            let dst = Rect::new(
+                x - scale * w * 0.5,
+                y - scale * vampire::FOOT as f32,
+                scale * w,
+                scale * h,
+            );
+            if actor.alive() {
+                self.shadow(actor.pos, combat::RADIUS as f32);
+                self.clearings.push(actor.pos);
+            }
+            self.billboard(
+                &texture,
+                Some(source),
+                dst,
+                Color::new(255, 255, 255, opacity),
+                actor.pos,
+            );
         }
     }
 }
