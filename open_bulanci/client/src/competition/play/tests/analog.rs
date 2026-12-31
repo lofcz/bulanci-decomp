@@ -97,6 +97,67 @@ impl Pad {
 }
 
 #[test]
+fn a_touch_shot_at_a_crest_plays_back_identically_from_real_spawn_positions() -> Result<()> {
+    let settings = Settings {
+        map: bulanci_core::arena::map_id("castle")?,
+        seed: 4486,
+        seats: 2,
+        ..Settings::new(Mode::Lives)
+    };
+    let mut game = Match::new(settings, true)?;
+    game.assign(Pilot::human(0, "Iris"))?;
+    game.assign(Pilot::human(1, "Bell"))?;
+    for _ in 0..50 {
+        game.set(
+            0,
+            Command {
+                weapon: Some(Weapon::Sniper),
+                ..Default::default()
+            },
+        )?;
+        game.set(
+            1,
+            Command {
+                my: 1,
+                ..Default::default()
+            },
+        )?;
+        game.step()?;
+    }
+    let mut pad = Pad {
+        game: Play::new(Source::Local(game), "Iris".to_string(), SILENT, None, None)?,
+        input: Input::default(),
+    };
+    pad.input.set_touch_mode(pad.game.touch_mode());
+    let camera = pad.game.feed.controls.camera;
+    let eye = aim_at(pad.actor());
+    let center = aim_at(&pad.frame().players[1]);
+    let exposed = combat::body_target(pad.frame(), eye, center).unwrap();
+    assert!(exposed.z > center.z && center.z > eye.z);
+    let [x, y] = camera.project(eye);
+    let [a, b] = camera.project(exposed);
+    let scale = 67. / (a - x).hypot(b - y);
+    pad.tap(209., 401.);
+    pad.send(
+        2,
+        Started,
+        711. + ((a - x) * scale) as f64,
+        398. + ((b - y) * scale) as f64,
+    );
+    pad.step(Duration::ZERO)?;
+    let cmd = pad.game.feed.controls.pending();
+    assert!(cmd.scoped && cmd.fire);
+    assert_eq!(cmd.aim.z, exposed.z);
+    pad.tick(1)?;
+    assert!(
+        !pad.frame().players[1].alive(),
+        "{:?} {cmd:?}",
+        pad.frame().events
+    );
+    pad.verify()
+}
+
+#[test]
 fn both_sticks_follow_all_eight_screen_directions_without_changing_pace() -> Result<()> {
     let mut pad = Pad::new()?;
     let directions = [
