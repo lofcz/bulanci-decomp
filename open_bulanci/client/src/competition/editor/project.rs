@@ -71,10 +71,22 @@ pub(super) fn slug(source: &Value) -> &str {
         .unwrap_or("arena")
 }
 
-fn reserved(stem: &str) -> bool {
-    content::files("maps/")
-        .into_iter()
-        .any(|entry| entry.eq_ignore_ascii_case(&format!("maps/{stem}.json")))
+fn mounted(slug: &str) -> Option<&'static content::MapInfo> {
+    (0..Map::count())
+        .map(content::info)
+        .find(|m| m.slug.eq_ignore_ascii_case(slug))
+}
+
+fn mounted_slot(slug: &str) -> Result<Option<u8>> {
+    let Some(map) = mounted(slug) else {
+        return Ok(None);
+    };
+    ensure!(
+        map.slug == slug,
+        "{slug} conflicts with {}. Save a copy first.",
+        map.slug
+    );
+    Ok(Some(map.id))
 }
 
 fn copy_source(doc: &Document, stem: &str) -> Result<Value> {
@@ -83,7 +95,7 @@ fn copy_source(doc: &Document, stem: &str) -> Result<Value> {
         "Use up to 80 letters, digits, hyphens or underscores"
     );
     ensure!(
-        !reserved(stem),
+        mounted(stem).is_none(),
         "This filename already belongs to a map in the pack"
     );
     let count = Map::count();
@@ -91,11 +103,13 @@ fn copy_source(doc: &Document, stem: &str) -> Result<Value> {
     let mut source = doc.source.clone();
     source["id"] = json!(count);
     source["slug"] = json!(stem);
-    if doc.map.id < count && doc.map.name == Map::get(doc.map.id).name {
-        source["name"] = json!(stem.replace(['-', '_'], " "));
-    }
-    if doc.map.id < count && doc.map.short_name == Map::get(doc.map.id).short_name {
-        source["short_name"] = json!("");
+    if let Some(original) = mounted(&doc.full.slug) {
+        if doc.full.name == original.name {
+            source["name"] = json!(stem.replace(['-', '_'], " "));
+        }
+        if doc.full.short_name == original.short_name {
+            source["short_name"] = json!("");
+        }
     }
     Ok(source)
 }
@@ -181,7 +195,7 @@ impl Project {
                 format!("{}-{i}", &base[..base.len().min(68)])
             };
             let path = self.folder().join(format!("{stem}.json"));
-            if !reserved(&stem)
+            if mounted(&stem).is_none()
                 && path != self.path
                 && !path.exists()
                 && !path.with_extension("pack").exists()
@@ -305,7 +319,13 @@ impl Project {
     }
 
     pub fn start(&self, doc: &Document, settings: Option<Settings>) -> Result<Worker> {
-        let source = doc.source.clone();
+        let mut source = doc.source.clone();
+        let slot = mounted_slot(&doc.full.slug)?.unwrap_or_else(Map::count);
+        ensure!(
+            slot < u8::MAX || settings.is_some(),
+            "This pack has no free map slots"
+        );
+        source["id"] = json!(slot);
         let path = self.path.with_extension("pack");
         Worker::spawn(settings.is_none().then(|| path.clone()), move || {
             if let Some(settings) = settings {

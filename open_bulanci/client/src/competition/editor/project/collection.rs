@@ -1,6 +1,6 @@
 use super::*;
 use crate::menus::LineEdit;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::mpsc::TryRecvError;
 
@@ -87,7 +87,6 @@ pub struct Collection {
     pub changed: usize,
     pub issue: Option<String>,
     loading: Option<Receiver<Item>>,
-    slots: BTreeMap<String, u8>,
 }
 
 impl Collection {
@@ -109,7 +108,9 @@ impl Collection {
             .entries()
             .into_iter()
             .filter_map(|(location, name)| match location {
-                Location::File(path) if path != project.path => Some((name, path)),
+                Location::File(path) if path.file_name() != project.path.file_name() => {
+                    Some((name, path))
+                }
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -135,9 +136,6 @@ impl Collection {
             changed: 0,
             issue: None,
             loading: Some(rx),
-            slots: (0..Map::count())
-                .map(|slot| (content::info(slot).slug.clone(), slot))
-                .collect(),
         };
         pack.plan();
         Ok(pack)
@@ -173,15 +171,10 @@ impl Collection {
     }
 
     fn plan(&mut self) {
-        self.total = self.slots.len();
+        self.total = usize::from(Map::count());
         self.changed = 0;
         self.issue = None;
         let mut slugs = BTreeSet::new();
-        let mut names: BTreeSet<_> = self
-            .slots
-            .keys()
-            .map(|name| name.to_ascii_lowercase())
-            .collect();
         for row in &mut self.items {
             row.slot = None;
             if !row.picked {
@@ -191,17 +184,16 @@ impl Collection {
                 self.issue = Some(format!("Choose only one source for {}", row.slug));
                 continue;
             }
-            if let Some(&slot) = self.slots.get(&row.slug) {
-                row.slot = Some(usize::from(slot));
-                self.changed += 1;
-            } else if names.insert(row.slug.to_ascii_lowercase()) {
-                row.slot = Some(self.total);
-                self.total += 1;
-            } else {
-                self.issue = Some(format!(
-                    "{} conflicts with a pack map. Save a copy first.",
-                    row.slug
-                ));
+            match mounted_slot(&row.slug) {
+                Ok(Some(slot)) => {
+                    row.slot = Some(usize::from(slot));
+                    self.changed += 1;
+                }
+                Ok(None) => {
+                    row.slot = Some(self.total);
+                    self.total += 1;
+                }
+                Err(error) => self.issue = Some(error.to_string()),
             }
         }
         if slugs.is_empty() {

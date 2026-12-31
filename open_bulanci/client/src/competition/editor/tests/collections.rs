@@ -166,3 +166,39 @@ fn export_reindexes_reordered_sources_and_preserves_a_live_draft() -> Result<()>
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "builds and reopens a complete content pack"]
+fn compile_and_playtest_follow_the_slug_after_the_pack_has_been_reordered() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let slug = &content::info(0).slug;
+    let path = renamed(&dir, slug, "North yard", 1)?;
+    let saved = fs::read(&path)?;
+    let mut editor = Editor::open(&path, 0)?;
+    assert_eq!(editor.doc.full.id, 1);
+    press(&mut editor, &[ControlLeft, KeyB])?;
+    let worker = editor.job.take().context("single map export")?;
+    assert!(worker
+        .receiver
+        .recv_timeout(Duration::from_secs(180))??
+        .is_none());
+    let maps = content::inspect(&path.with_extension("pack"))?;
+    assert_eq!(maps.len(), usize::from(Map::count()));
+    assert_eq!(maps[0], (0, slug.clone(), "North yard".into()));
+    assert_eq!(maps[1].1, content::info(1).slug);
+    press(&mut editor, &[F5])?;
+    let (settings, playtest) = editor
+        .job
+        .take()
+        .context("playtest")?
+        .receiver
+        .recv_timeout(Duration::from_secs(30))??
+        .context("game")?;
+    let game = bulanci_core::arena::Match::playtest(settings, playtest)?;
+    assert_eq!(game.frame().map().id, 0);
+    assert_eq!(game.frame().map().name, "North yard");
+    assert_eq!(fs::read(path)?, saved);
+    assert_eq!(editor.doc.full.id, 1);
+    assert!(!editor.doc.dirty);
+    Ok(())
+}
