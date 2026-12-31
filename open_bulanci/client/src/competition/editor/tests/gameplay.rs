@@ -104,6 +104,42 @@ fn paint(editor: &mut Editor, kind: Kind, a: [f32; 3], b: [f32; 3]) -> Result<()
 }
 
 #[test]
+fn the_part_inspector_selects_the_artwork_that_replaces_its_model() -> Result<()> {
+    let dir = Sandbox::new()?;
+    for (slug, label, kind) in [
+        ("rooftops", "Linked mesh", Kind::Mesh),
+        ("retail_exitus", "Linked sprite", Kind::Cutout),
+        ("retail_eight_bit", "Linked clip", Kind::Actor),
+    ] {
+        let mut editor = template(&dir, slug)?;
+        let artwork = (0..kind.list(&editor.doc.source).len())
+            .map(|index| Id(kind, index))
+            .find(|id| {
+                id.owner(&editor.doc.source)
+                    .is_some_and(|p| p.0 == Kind::Part)
+            })
+            .unwrap();
+        let owner = artwork.owner(&editor.doc.source).unwrap();
+        editor.select(owner, false);
+        assert!(editor.rows().iter().all(|row| row.label != "Mesh"));
+        editor.modify(field(&editor, label), 0, None)?;
+        assert_eq!(editor.doc.active(), Some(artwork));
+        assert!(editor.rows().iter().all(|row| row.label != "Replace"));
+        if kind == Kind::Mesh {
+            let model = editor.doc.full.scenery[artwork.1].mesh.clone();
+            editor.modify(field(&editor, "Mesh"), 1, None)?;
+            assert_ne!(editor.doc.full.scenery[artwork.1].mesh, model);
+            assert_eq!(artwork.owner(&editor.doc.source), Some(owner));
+            editor.bind(false)?;
+            assert!(editor.rows().iter().all(|row| row.label != "Replace"));
+            editor.select(owner, false);
+            assert!(editor.rows().iter().any(|row| row.label == "Mesh"));
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn models_keep_authored_dimensions_and_part_profiles_when_placed_or_replaced() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut e = template(&dir, "rooftops")?;

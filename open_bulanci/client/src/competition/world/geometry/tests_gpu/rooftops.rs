@@ -37,7 +37,7 @@ fn rooftop_fixture_gallery_matches_playtest_at_native_scale() -> anyhow::Result<
     let mut draw = capture()?;
     let mut source = Map::source(0);
     for key in [
-        "cutouts", "parts", "lights", "solids", "brushes", "walkable", "props", "scenery",
+        "cutouts", "parts", "lights", "solids", "brushes", "walkable", "scenery",
     ] {
         source[key] = json!([]);
     }

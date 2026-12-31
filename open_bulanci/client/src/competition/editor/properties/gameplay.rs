@@ -52,6 +52,39 @@ fn button(label: &'static str, text: &str, action: Press) -> Row {
 }
 
 impl Editor {
+    pub(super) fn artwork_rows(&self, rows: &mut Vec<Row>, id: Id) -> bool {
+        let map = &self.doc.full;
+        let part = Some(id.1 as u16);
+        let mut covered = map.brushes.iter().any(|b| b.part == part && b.replace);
+        let mut link = |kind, index, label| {
+            let item = Id(kind, index);
+            rows.push(button(
+                label,
+                &item.name(&self.doc.source),
+                Press::GoTo(item),
+            ));
+        };
+        for (i, mesh) in map.scenery.iter().enumerate() {
+            if mesh.part == part {
+                link(Kind::Mesh, i, "Linked mesh");
+                covered = true;
+            }
+        }
+        for (i, sprite) in map.cutouts.iter().enumerate() {
+            if sprite.part == part {
+                link(Kind::Cutout, i, "Linked sprite");
+                covered = true;
+            }
+        }
+        for (i, clip) in map.interactions.animations.iter().enumerate() {
+            if clip.part == part {
+                link(Kind::Actor, i, "Linked clip");
+                covered |= !clip.on_break || !clip.stages.is_empty();
+            }
+        }
+        covered
+    }
+
     pub(super) fn damage_rows(&self, rows: &mut Vec<Row>, id: Id) {
         let Some(part) = self.doc.full.parts.get(id.1) else {
             return;

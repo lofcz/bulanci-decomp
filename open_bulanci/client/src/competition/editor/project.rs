@@ -243,13 +243,13 @@ impl Project {
         let mut source = copy_source(doc, &stem)?;
         source["name"] = json!("Untitled");
         for key in [
-            "solids", "walkable", "parts", "lights", "props", "cutouts", "scenery", "brushes",
-            "zones",
+            "solids", "walkable", "parts", "lights", "cutouts", "scenery", "brushes", "zones",
         ] {
             source[key] = json!([]);
         }
         for key in [
             "atlas",
+            "props",
             "ground_texture",
             "interactions",
             "short_name",

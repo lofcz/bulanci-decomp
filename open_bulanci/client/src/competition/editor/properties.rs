@@ -246,9 +246,13 @@ impl Editor {
                         v["anchored"].as_bool().unwrap_or_default(),
                         Field::Toggle(path("anchored")),
                     ));
-                    let mut choices = vec![String::new()];
-                    choices.extend(names(&self.meshes));
-                    rows.push(Row::choice("Mesh", path("mesh"), src, choices));
+                    let covered = self.artwork_rows(&mut rows, id);
+                    if !covered || !part.mesh.is_empty() {
+                        let label = if covered { "Fallback" } else { "Mesh" };
+                        let mut choices = vec![String::new()];
+                        choices.extend(names(&self.meshes));
+                        rows.push(Row::choice(label, path("mesh"), src, choices));
+                    }
                     self.damage_rows(&mut rows, id);
                 } else {
                     rows.push(Row::choice(
@@ -292,14 +296,20 @@ impl Editor {
                             ] {
                                 rows.push(Row::numeric(label, num(&path(key), 0.), path(key), 1.));
                             }
-                            for (key, label) in [("replace", "Replace"), ("banner", "Banner")] {
+                            let owner = id.owner(src);
+                            if matches!(owner, Some(super::Id(Kind::Solid | Kind::Light, _))) {
                                 rows.push(Row::toggle(
-                                    label,
-                                    v[key].as_bool().unwrap_or_default(),
-                                    Field::Toggle(path(key)),
+                                    "Replace",
+                                    v["replace"].as_bool().unwrap_or_default(),
+                                    Field::Toggle(path("replace")),
                                 ));
                             }
-                            if id.owner(src).is_none() {
+                            rows.push(Row::toggle(
+                                "Banner",
+                                v["banner"].as_bool().unwrap_or_default(),
+                                Field::Toggle(path("banner")),
+                            ));
+                            if owner.is_none() {
                                 rows.push(Row::new("Scale", "Actual size", Field::NativeSize));
                             }
                         } else {

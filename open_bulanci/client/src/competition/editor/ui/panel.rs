@@ -209,6 +209,10 @@ impl Editor {
                         "Mass in grams   0 computes weight from volume and density"
                     } else if row.label == "Anchored" {
                         "Stay in place when breakable supports collapse"
+                    } else if matches!(row.label, "Linked mesh" | "Linked sprite" | "Linked clip") {
+                        "Select this part's artwork to edit it"
+                    } else if row.label == "Fallback" {
+                        "Model used when the linked artwork is removed"
                     } else if row.label == "Resting on" {
                         "Select the support underneath this object"
                     } else if row.label == "Supports" {
@@ -256,7 +260,10 @@ impl Editor {
                     };
                     let value = if row.value.is_empty() {
                         "-"
-                    } else if matches!(row.label, "Floor art" | "Atlas" | "Sheet" | "Mesh") {
+                    } else if matches!(
+                        row.label,
+                        "Floor art" | "Atlas" | "Sheet" | "Mesh" | "Linked mesh" | "Fallback"
+                    ) {
                         row.value.rsplit('/').next().unwrap_or(&row.value)
                     } else {
                         &row.value
