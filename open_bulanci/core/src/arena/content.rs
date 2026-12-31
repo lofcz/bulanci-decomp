@@ -4,6 +4,7 @@ use bytes::Bytes;
 use format::{Entries, HEADER, MAGIC, MAX_BYTES, MAX_FILES};
 use std::sync::OnceLock;
 
+mod art;
 pub(super) mod bake;
 pub use bake::{LayoutIssue, CELL as NAVIGATION_CELL};
 mod catalog;
@@ -146,6 +147,7 @@ impl Library {
         let rotation = rotation(&assets, &maps)?;
         let tuning = super::combat::Tuning::load(&assets)?;
         if verify {
+            art::validate(&assets)?;
             catalog::validate_assets(&assets, &maps, &tuning)?;
         }
         let bind = |stamp: &[u8; 32]| {

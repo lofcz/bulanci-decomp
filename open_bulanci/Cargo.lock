@@ -411,6 +411,7 @@ dependencies = [
  "flate2",
  "getrandom 0.3.4",
  "mlua",
+ "png",
  "postcard",
  "rapier3d",
  "serde",
