@@ -94,6 +94,26 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
         }
         let scoped = render(&feed, &format!("{slug}_scope"))?;
         assert_ne!(normal, scoped);
+        feed.screen.as_mut().unwrap().players[1].visible = false;
+        let hidden = render(&feed, &format!("{slug}_hidden"))?;
+        feed.screen.as_mut().unwrap().players[1].visible = true;
+        let [cx, cy] = feed.controls.camera.project(target);
+        let radius = feed.controls.camera.zoom * combat::RADIUS as f32;
+        let exposed_pixels = scoped
+            .enumerate_pixels()
+            .filter(|(x, y, p)| {
+                let [r, g, b, _] = p.0;
+                (*x as f32 - cx).abs() < radius
+                    && (*y as f32 - cy).abs() < radius
+                    && r > g.saturating_add(32)
+                    && r > b.saturating_add(32)
+                    && **p != hidden[(*x, *y)]
+            })
+            .count();
+        assert!(
+            exposed_pixels > 100,
+            "{slug} only {exposed_pixels} visible player pixels"
+        );
         let (x, y) = input.mouse;
         assert!(
             (0.0..800.).contains(&x) && (0.0..600.).contains(&y),
