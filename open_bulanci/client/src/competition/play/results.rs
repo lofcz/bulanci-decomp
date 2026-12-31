@@ -12,6 +12,8 @@ use bulanci_core::arena::{
 const LAST_PLAY: u32 = 8 * HZ;
 const BUTTON_Y: i32 = 475;
 const BUTTON_HEIGHT: i32 = 50;
+const RETURN_X: std::ops::Range<i32> = 74..174;
+const RETURN_Y: std::ops::Range<i32> = 345..383;
 
 #[derive(Default)]
 pub(super) struct Summary {
@@ -87,7 +89,7 @@ impl Summary {
             } else if let scores::Action::Page(to) = press {
                 self.page = Some(to);
             } else if let Some(id) = click.and_then(|p| scores::inspect(frame, page, p)) {
-                self.inspect = Some(id);
+                self.inspect = Some(id).filter(|&id| local != Some(id));
                 self.page = None;
             } else if prev || next {
                 self.page = Some(scores::turn(page, count, prev));
@@ -100,6 +102,15 @@ impl Summary {
                     self.page = Some(scores::player_page(frame, id));
                 }
             }
+            return None;
+        }
+        if self.inspect.is_some()
+            && (key(Enter)
+                || key(Escape)
+                || key(Backspace)
+                || click.is_some_and(|(x, y)| RETURN_X.contains(&x) && RETURN_Y.contains(&y)))
+        {
+            self.inspect = None;
             return None;
         }
         let pick = |(x, y)| {
@@ -131,8 +142,6 @@ impl Summary {
                     .map_or(0, |id| scores::player_page(frame, id)),
             );
             self.hover = None;
-        } else if key(Enter) {
-            self.inspect = None;
         }
         action
     }

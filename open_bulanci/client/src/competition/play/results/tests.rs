@@ -194,6 +194,31 @@ fn match_events_and_frame_controls_work_after_the_finish() -> Result<()> {
 }
 
 #[test]
+fn returning_to_the_lobby_saves_the_complete_recording_once() -> Result<()> {
+    use crate::competition::{Competition, SAVED_GAME};
+    use crate::settings::{MemoryStore, SettingsStore};
+    let store = MemoryStore::default();
+    let mut arena = Competition::new(&crate::options::Options::default(), SILENT, &store)?;
+    let game = duel(true)?;
+    let end = game.frame().clone();
+    arena.current = Some(local(Source::Local(game))?);
+    for action in [touch(281., 493., false), key(Escape)] {
+        assert!(!arena.update(SILENT, &store, &action, Duration::ZERO)?);
+    }
+    assert!(arena.current.is_none());
+    assert_eq!(arena.last.as_ref().unwrap().verify()?, end);
+    let bytes = store.get_bytes(SAVED_GAME).unwrap();
+    assert_eq!(Tape::decode(&bytes)?.verify()?, end);
+    arena.current = Some(local(Source::replay(Tape::decode(&bytes)?)?)?);
+    assert!(!arena.update(SILENT, &store, &key(End), Duration::ZERO)?);
+    seek(arena.current.as_mut().unwrap())?;
+    assert!(!arena.update(SILENT, &store, &mouse(662., 502.), Duration::ZERO)?);
+    assert!(arena.current.is_none());
+    assert!(store.get_bytes(SAVED_GAME).as_deref() == Some(bytes.as_slice()));
+    Ok(())
+}
+
+#[test]
 fn unrecorded_matches_only_offer_standings_and_exit() -> Result<()> {
     let mut play = local(Source::Local(duel(false)?))?;
     assert!(!update(&mut play, &key(KeyR))?);

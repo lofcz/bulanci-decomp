@@ -77,19 +77,29 @@ fn cause(frame: &Frame) -> &'static str {
         Some(EndReason::Forfeit) => "Forfeit",
         Some(EndReason::Eliminated) if frame.mode.team_play() => "Team eliminated",
         Some(EndReason::Eliminated) => "Last survivor",
-        Some(EndReason::Draw) => "No winner",
+        Some(EndReason::Draw) if !frame.mode.team_play() => "All eliminated",
+        Some(EndReason::Draw) => "Even scores",
         None => "Match complete",
     }
 }
 
 pub(super) fn deciding_event(f: &Frame) -> Option<Event> {
-    f.events.iter().copied().rev().find(|e|match (f.objectives.reason,*e) {
-        (Some(EndReason::Defused),Event::Objective(ObjectiveEvent::Defused {player}))
-        | (Some(EndReason::Captures),Event::Objective(ObjectiveEvent::Captured {player}))=>f.player(player).is_some_and(|p|winner(f,p)),
-        (Some(EndReason::Detonated),Event::Objective(ObjectiveEvent::Detonated{..}))=>true,
-        (Some(EndReason::Kills|EndReason::Eliminated),Event::Kill{killer,victim,..})=> killer!=victim && f.player(killer).zip(f.player(victim)).is_some_and(|(a,b)|winner(f,a)&&!winner(f,b)),
-        _=>false,
-    })
+    use EndReason::*;
+    let reason = f.objectives.reason?;
+    let won = |id| f.player(id).is_some_and(|p| winner(f, p));
+    f.events
+        .iter()
+        .copied()
+        .rev()
+        .find(|&event| match (reason, event) {
+            (Defused, Event::Objective(ObjectiveEvent::Defused { player }))
+            | (Captures, Event::Objective(ObjectiveEvent::Captured { player })) => won(player),
+            (Detonated, Event::Objective(ObjectiveEvent::Detonated { .. })) => true,
+            (Kills | Eliminated, Event::Kill { killer, victim, .. }) => {
+                won(killer) && f.player(victim).is_some_and(|p| !winner(f, p))
+            }
+            _ => false,
+        })
 }
 
 fn deciding_play(d: &mut Deck, f: &Frame, cast: &Cast) {
@@ -132,7 +142,8 @@ fn deciding_play(d: &mut Deck, f: &Frame, cast: &Cast) {
                 _ if f.mode == Mode::Competitive => {
                     format!("Round {}    /    First to {}", f.round, f.limit)
                 }
-                _ if f.mode == Mode::Lives => format!("{} starting lives", f.limit),
+                _ if f.mode == Mode::Lives && f.limit == 1 => "One life per player".to_string(),
+                _ if f.mode == Mode::Lives => format!("{} lives per player", f.limit),
                 _ if f.mode == Mode::BattleRoyale => format!(
                     "{} survivors",
                     f.players.iter().filter(|p| p.alive()).count()
@@ -152,50 +163,80 @@ fn deciding_play(d: &mut Deck, f: &Frame, cast: &Cast) {
     }
 }
 
-fn card(d: &mut Deck, i: i32, label: &str, p: Option<&Actor>, line: String) {
-    let x = 74 + i * 220;
-    let color = p.map_or(PALE, |p| {
-        if p.team <= 1 {
-            team(p.team)
-        } else {
-            [GOLD, PALE, Color::new(236, 156, 111, 255)][i as usize]
-        }
-    });
-    d.panel(x, 241, 212, 98, SLATE);
-    d.fill(x + 2, 241, 208, 3, color);
-    d.center(x + 106, 262, label, color);
-    if let Some(p) = p {
-        d.center(x + 106, 289, &d.fit(&p.name, 188), WHITE);
-        d.center(x + 106, 315, &d.fit(&line, 190), PALE);
-    }
+fn count(n: i64, word: &str) -> String {
+    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+}
+fn card(d: &mut Deck, col: usize, columns: usize, ink: Color, label: &str, name: &str, stat: &str) {
+    let pitch = 660 / columns as i32;
+    let x = 74 + col as i32 * pitch;
+    let w = pitch - 8;
+    let center = x + w / 2;
+    d.panel(x, 241, w, 98, SLATE);
+    d.fill(x + 2, 241, w - 4, 3, ink);
+    d.center(center, 262, label, ink);
+    d.center(center, 289, &d.fit(name, w - 22), WHITE);
+    d.center(center, 315, &d.fit(stat, w - 22), PALE);
 }
 
 fn cards(d: &mut Deck, f: &Frame, board: &[&Actor]) -> Option<u8> {
     if !f.mode.team_play() {
-        for (i, p) in board.iter().take(3).enumerate() {
+        let podium = &board[..board.len().min(3)];
+        for (i, p) in podium.iter().enumerate() {
             let tag = if winner(f, p) {
                 "Winner".to_string()
+            } else if f.objectives.winner.is_none() {
+                let rank = 1 + board.iter().filter(|q| q.score > p.score).count();
+                format!("Score rank {rank}")
             } else {
                 format!("Rank {}", i + 1)
             };
-            card(
-                d,
-                i as i32,
-                &tag,
-                Some(*p),
-                format!("{} kills    {} points", p.kills, p.score),
+            let ink = if f.objectives.winner.is_none() {
+                PALE
+            } else {
+                [GOLD, PALE, Color::new(236, 156, 111, 255)][i]
+            };
+            let stats = format!(
+                "{}    {}",
+                count(p.kills.into(), "kill"),
+                count(p.score.into(), "point")
             );
+            card(d, i, podium.len(), ink, &tag, &p.name, &stats);
         }
         return board.first().map(|p| p.id);
     }
-    let top = |value: fn(&Actor) -> i64| {
+    for side in [0, 1] {
+        let mut kills = 0i64;
+        let mut assists = 0i64;
+        let mut damage = 0u64;
+        for p in board.iter().filter(|p| p.team == side) {
+            kills += i64::from(p.kills);
+            assists += i64::from(p.assists);
+            damage += u64::from(p.damage);
+        }
+        let name = if side == 0 {
+            "Blue totals"
+        } else {
+            "Red totals"
+        };
+        let tally = format!("{}    {}", count(kills, "kill"), count(assists, "assist"));
+        card(
+            d,
+            usize::from(side) * 2,
+            3,
+            team(side),
+            name,
+            &tally,
+            &format!("{damage} damage"),
+        );
+    }
+    let mvp = board.iter().copied().find(|p| p.round_mvp && winner(f, p));
+    let star = mvp.or_else(|| {
         board
             .iter()
             .copied()
-            .max_by_key(|p| (value(p), p.score, Reverse(p.id)))
-    };
-    let mvp = board.iter().copied().find(|p| p.round_mvp && winner(f, p));
-    let star = mvp.or_else(|| top(|p| p.score.into()));
+            .filter(|p| p.score > 0)
+            .max_by_key(|p| (p.score, p.kills, Reverse(p.id)))
+    });
     let label = if mvp.is_none() {
         "Top score"
     } else if f.mode == Mode::Competitive {
@@ -203,46 +244,60 @@ fn cards(d: &mut Deck, f: &Frame, board: &[&Actor]) -> Option<u8> {
     } else {
         "Match MVP"
     };
-    let kills = top(|p| p.kills.into());
-    let damage = top(|p| p.damage.into());
-    card(
-        d,
-        0,
-        label,
-        star,
-        star.map_or(String::new(), |p| format!("{} points", p.score)),
-    );
-    card(
-        d,
-        1,
-        "Most kills",
-        kills,
-        kills.map_or(String::new(), |p| {
-            format!("{} kills    {} assists", p.kills, p.assists)
-        }),
-    );
-    card(
-        d,
-        2,
-        "Most damage",
-        damage,
-        damage.map_or(String::new(), |p| format!("{} damage", p.damage)),
-    );
-    star.map(|p| p.id)
+    if let Some(p) = star {
+        card(
+            d,
+            1,
+            3,
+            GOLD,
+            label,
+            &p.name,
+            &count(p.score.into(), "point"),
+        );
+    } else {
+        card(
+            d,
+            1,
+            3,
+            PALE,
+            "Match complete",
+            "No MVP",
+            "No points scored",
+        );
+    }
+    star.or_else(|| board.first().copied()).map(|p| p.id)
 }
 
-fn individual(d: &mut Deck, f: &Frame, board: &[&Actor], p: &Actor, local: bool) {
+fn individual(d: &mut Deck, f: &Frame, board: &[&Actor], p: &Actor, local: bool, inspecting: bool) {
     let y = 366;
     let rank = board
         .iter()
         .filter(|q| q.team == p.team)
         .position(|q| q.id == p.id);
-    let prefix = if local { "Your match" } else { "Player stats" };
-    d.text(80, y, prefix, AQUA);
+    if inspecting {
+        d.panel(
+            RETURN_X.start,
+            RETURN_Y.start,
+            RETURN_X.end - RETURN_X.start,
+            RETURN_Y.end - RETURN_Y.start,
+            SLATE,
+        );
+        d.center((RETURN_X.start + RETURN_X.end) / 2, y, "<  Back", AQUA);
+    } else {
+        d.text(
+            80,
+            y,
+            if local { "Your match" } else { "Player stats" },
+            AQUA,
+        );
+    }
     d.text(186, y, &d.fit(&p.name, 316), WHITE);
     if let Some(i) = rank {
         let label = if f.mode.team_play() {
             format!("Team rank   #{}", i + 1)
+        } else if f.objectives.winner.is_none() {
+            let rank = 1 + board.iter().filter(|q| q.score > p.score).count();
+            format!("Score rank   #{rank} of {}", board.len())
         } else {
             format!("Rank   #{} of {}", i + 1, board.len())
         };
@@ -319,7 +374,9 @@ impl Summary {
                 d.center(x, 161, if i == 0 { "Blue team" } else { "Red team" }, WHITE);
             }
         } else {
-            cup(d, 230, 141, ink);
+            if f.objectives.winner.is_some() {
+                cup(d, 230, 141, GOLD);
+            }
             d.center(400, 119, heading, ink);
             let name = f
                 .objectives
@@ -327,7 +384,9 @@ impl Summary {
                 .and_then(|id| f.player(id))
                 .map_or("No winner", |p| p.name.as_str());
             large(d, 400, 155, &d.fit(name, 134), WHITE);
-            cup(d, 570, 141, ink);
+            if f.objectives.winner.is_some() {
+                cup(d, 570, 141, GOLD);
+            }
         }
         deciding_play(d, f, cast);
         let leader = cards(d, f, &board).and_then(|id| f.player(id));
@@ -343,6 +402,7 @@ impl Summary {
                 &board,
                 p,
                 local.is_some_and(|viewer| viewer.id == p.id),
+                self.inspect.is_some(),
             );
         }
         for b in buttons(recorded) {

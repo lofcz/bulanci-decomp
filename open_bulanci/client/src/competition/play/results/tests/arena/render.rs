@@ -34,6 +34,19 @@ fn final_frames_review_and_editor_return() -> Result<()> {
     seek(&mut play)?;
     let clip = capture(&gameplay(&play), "review")?;
     assert!(solo != clip && scores != clip);
+    assert!(!update(&mut play, &key(End))?);
+    seek(&mut play)?;
+    assert!(!update(&mut play, &touch(517., 494., false))?);
+    assert!(play.feed.director.browsing());
+    let browser = capture(&gameplay(&play), "events")?;
+    assert!(browser != clip);
+    assert!(!update(&mut play, &key(Escape))?);
+    assert!(play.show_results());
+    assert!(!update(&mut play, &touch(382., 494., false))?);
+    seek(&mut play)?;
+    assert!(!update(&mut play, &key(KeyB))?);
+    assert!(play.feed.director.browsing());
+    capture(&gameplay(&play), "restarted_events")?;
     assert!(play.close()?.is_some());
 
     let mut play = end_zone(false)?;
@@ -42,6 +55,13 @@ fn final_frames_review_and_editor_return() -> Result<()> {
     assert!(!update(&mut play, &key(End))?);
     let roster = capture(&gameplay(&play), "royale_board")?;
     assert!(draw != roster);
+    assert!(!update(&mut play, &touch(523., 440., false))?);
+    assert_eq!(play.results.inspect, Some(99));
+    let player = capture(&gameplay(&play), "royale_player")?;
+    assert!(player != draw);
+    assert!(!update(&mut play, &touch(127., 362., false))?);
+    assert_eq!(play.results.inspect, None);
+    assert!(capture(&gameplay(&play), "royale_back")? == draw);
     for (name, mode, defuse, local) in [
         ("detonation", Mode::Competitive, false, None),
         ("defusal", Mode::Competitive, true, Some(0)),
@@ -85,7 +105,16 @@ fn final_frames_review_and_editor_return() -> Result<()> {
             app.editor.as_ref().unwrap().draw(&mut canvas, &font);
             canvas
         };
+        let pristine = capture(&render(&app), "pristine")?;
+        let mut release = mouse(361., 338.);
+        release.left_pressed = false;
+        release.left_down = false;
+        release.left_released = true;
+        for action in [key(Digit4), mouse(322., 302.), release, key(ArrowRight)] {
+            assert!(!app.update(SILENT, &store, &action, Duration::from_millis(16))?);
+        }
         let before = capture(&render(&app), "editing")?;
+        assert!(pristine != before);
         app.current = Some(end_zone(true)?);
         let editor = capture(&gameplay(app.current.as_ref().unwrap()), "editor")?;
         assert!(editor != before);
