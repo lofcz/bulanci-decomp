@@ -13,6 +13,28 @@ pub struct RouteTrace {
     pub impacts: Vec<(u32, crate::arena::destruction::State)>,
     pub interactions: Vec<(u32, crate::arena::interactions::State)>,
     pub arrived: bool,
+    entries: Vec<(u32, Point)>,
+}
+
+impl RouteTrace {
+    pub fn portal_entry(&self, tick: u32) -> Option<Point> {
+        self.entries
+            .binary_search_by_key(&tick, |&(at, _)| at)
+            .ok()
+            .map(|index| self.entries[index].1)
+    }
+
+    pub fn distance(&self) -> i64 {
+        self.actors
+            .windows(2)
+            .enumerate()
+            .map(|(i, pair)| {
+                let to = self.portal_entry(i as u32 + 1).unwrap_or(pair[1].pos);
+                (pair[0].pos.distance_squared(to) as f64).sqrt()
+            })
+            .sum::<f64>()
+            .round() as i64
+    }
 }
 
 fn record_change<T: Clone + Default + Eq>(updates: &mut Vec<(u32, T)>, tick: u32, current: &T) {
@@ -71,6 +93,7 @@ pub fn trace_route(
     let mut actors = Vec::new();
     let mut impacts = Vec::new();
     let mut interactions = Vec::new();
+    let mut entries = Vec::new();
     loop {
         let actor = &frame.players[0];
         actors.push(actor.clone());
@@ -83,6 +106,7 @@ pub fn trace_route(
                 impacts,
                 interactions,
                 arrived,
+                entries,
             });
         }
         let mut cmd = Command::default();
@@ -92,6 +116,12 @@ pub fn trace_route(
         frame.tick += 1;
         frame.events.clear();
         combat.step(&mut frame, &[cmd]);
+        if let Some(entry) = frame.events.iter().find_map(|event| match event {
+            crate::arena::Event::Portal { pos } => Some(*pos),
+            _ => None,
+        }) {
+            entries.push((frame.tick, entry));
+        }
     }
 }
 
@@ -832,6 +862,27 @@ mod tests {
         let start = Point::new(step.min.x - APPROACH, y, 0);
         let goal = Point::new(deck.min.x + 4 * RADIUS, y, deck.max.z);
         (start, goal, step.max.z)
+    }
+
+    #[test]
+    fn studio_trace_measures_movement_to_the_portal_mouth_without_counting_transit() -> Result<()> {
+        use crate::arena::{content, map::Map, map_id};
+        let test = content::playtest(&Map::source(map_id("retail_eight_bit")?))?;
+        let map = test.map();
+        let trace = trace_route(&test, map.spawns[0][0], map.spawns[1][0], 2 * HZ)?;
+        let &(tick, entry) = trace.entries.first().expect("entered a portal");
+        let exit = trace.actors[tick as usize].pos;
+        assert!(map.interactions.portals.iter().any(|p| p.landing == exit));
+        assert_ne!(entry, exit);
+        assert_eq!(trace.portal_entry(tick), Some(entry));
+        assert_eq!(trace.portal_entry(tick - 1), None);
+        let all: f64 = trace
+            .actors
+            .windows(2)
+            .map(|p| (p[0].pos.distance_squared(p[1].pos) as f64).sqrt())
+            .sum();
+        assert!(trace.distance() < all.round() as i64);
+        Ok(())
     }
 
     #[test]
