@@ -8,6 +8,7 @@ pub use program::Program;
 use program::{Agent, Character};
 mod competitive;
 mod economy;
+mod flags;
 mod goals;
 mod hazards;
 mod mines;
@@ -94,7 +95,7 @@ struct Mind {
     sweep: competitive::Sweep,
     travel: travel::Travel,
     forage: goals::Forage,
-    relay: Relay,
+    relay: flags::Relay,
     lining_up: Option<utility::Throw>,
     next_throw: u32,
     next_trap: u32,
@@ -284,81 +285,6 @@ impl Mind {
     }
 }
 
-#[derive(Default)]
-struct Relay {
-    returning: bool,
-    leg: i32,
-}
-
-impl Relay {
-    fn goal(&mut self, frame: &Frame, actor: &Actor, style: Style) -> Point {
-        let map = frame.terrain();
-        let role = usize::from(actor.id) / 2;
-        let home = actor.team as usize;
-        let enemy = home ^ 1;
-        let guard = style.duty == tactics::Duty::Anchor;
-        let flags = frame.objectives.flags;
-        let carrying = flags[enemy].carrier == Some(actor.id);
-        if self.returning != carrying {
-            self.returning = carrying;
-            self.leg = 0;
-        }
-        let own = flags[home];
-        if !own.home() {
-            let recover = own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
-            let intercept = if carrying {
-                !frame
-                    .players
-                    .iter()
-                    .any(|p| p.id != actor.id && p.team == actor.team && p.alive())
-            } else {
-                guard || flags[enemy].carrier.is_some()
-            };
-            if recover || intercept {
-                return own.pos;
-            }
-        }
-        if !carrying && !flags[enemy].home() {
-            return flags[enemy].pos;
-        }
-        let start = map.flags[if carrying { enemy } else { home }];
-        let base = map.flags[if carrying { home } else { enemy }];
-        let span = base - start;
-        let forward = |point: Point| {
-            let v = point - start;
-            i64::from(v.x) * i64::from(span.x) + i64::from(v.y) * i64::from(span.y)
-        };
-        let attack = frame.seed >> (actor.team * 2);
-        let lane = (role + usize::from(actor.deaths) + (attack % 3) as usize) % 3;
-        let depth = forward(base);
-        let progress = forward(actor.pos) * 3;
-        let passed = if progress >= 2 * depth {
-            2
-        } else if progress >= depth {
-            1
-        } else {
-            0
-        };
-        self.leg = self.leg.max(passed);
-        if lane == 0 || self.leg == 2 {
-            return base;
-        }
-        let flank = if lane == 1 { -1 } else { 1 };
-        let leg = self.leg + 1;
-        let lane_goal = Point::new(
-            start.x + span.x * (leg * 2 + 1) / 6 - flank * span.y / 3,
-            start.y + span.y * (leg * 2 + 1) / 6 + flank * span.x / 3,
-            0,
-        );
-        map.drops
-            .iter()
-            .copied()
-            .filter(|&p| forward(p) * 3 > depth * i64::from(leg))
-            .min_by_key(|&p| flat_sq(p, lane_goal))
-            .unwrap_or(base)
-    }
-}
-
 fn should_use(frame: &Frame, actor: &Actor) -> bool {
     if frame.mode != Mode::Competitive {
         return false;
@@ -486,7 +412,7 @@ impl Mind {
             .filter(|(pos, tick)| frame.tick - *tick < 3 * HZ && !at(actor.pos, *pos, RADIUS));
         let goal = match frame.mode {
             Mode::Competitive => self.competitive_goal(frame, actor, style),
-            Mode::Ctf => self.relay.goal(frame, actor, style),
+            Mode::Ctf => self.flag_goal(frame, actor, style),
             Mode::BattleRoyale => self.royale_goal(frame, actor, style)?,
             Mode::Tdm | Mode::Lives => {
                 pursue.map_or_else(|| self.roam(frame, actor, style), |pair| pair.0)

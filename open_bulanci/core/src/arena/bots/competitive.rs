@@ -8,58 +8,127 @@ const POST_TIME: u32 = HZ * 4;
 const SUPPORT_RANGE: i32 = SITE_RADIUS * 4;
 const SEARCH_TIME: u32 = HZ * 13;
 
+#[derive(Clone, Copy)]
+struct Post {
+    spot: Point,
+    lane: Point,
+    until: u32,
+}
+
 #[derive(Default)]
 pub(super) struct Sweep {
     visited: [u32; 3],
     target: Option<(usize, u32)>,
-    hold: Option<(Point, u32)>,
-    post: Option<(Point, Point, u32)>,
+    hold: Option<Post>,
+    post: Option<(Point, Post)>,
 }
 
-fn post(frame: &Frame, actor: &Actor, anchor: Point, style: Style) -> Point {
+fn approach(frame: &Frame, actor: &Actor, anchor: Point) -> Point {
+    let map = frame.map();
+    let origin = if frame.mode == Mode::Ctf {
+        map.flags[1 - actor.team as usize]
+    } else {
+        map.spawns[usize::from(actor.team == frame.objectives.bomb.attackers)][0]
+    };
+    let next = map
+        .route(anchor, origin)
+        .into_iter()
+        .find(|&p| !within(anchor, p, CLOSE_QUARTERS))
+        .unwrap_or(origin);
+    let toward = next - anchor;
+    let distance = next.distance_squared(anchor).isqrt().max(1) as i32;
+    let range = distance.min(2 * CLOSE_QUARTERS);
+    anchor
+        + Point::new(
+            toward.x * range / distance,
+            toward.y * range / distance,
+            toward.z * range / distance,
+        )
+}
+
+fn post(frame: &Frame, actor: &Actor, anchor: Point, style: Style, until: u32) -> Post {
     let map = frame.terrain();
     let turn = style.roll(frame.tick / POST_TIME, 8) as usize;
+    let entry = approach(frame, actor, anchor);
+    let mobility = crate::arena::content::tuning().movement.run_speed;
+    let range = i64::from(until - frame.tick) * i64::from(mobility) / i64::from(SUBPIXEL);
+    let mut best = None;
     for i in 0..8 {
         let (x, y) = tactics::DIRECTIONS[(i + turn) % 8];
         let r = 9 + (i as i32 % 4) * 2;
         let mut p = anchor + Point::new(x * r, y * r, 0);
-        p.z = map.support(p);
-        if (p.z - anchor.z).abs() > HEIGHT || !map.fits(p) || !map.clear(anchor + EYES, p + EYES) {
-            continue;
-        }
-        let busy = frame
-            .players
-            .iter()
-            .any(|a| actor.allied(a) && a.id != actor.id && a.alive() && at(p, a.pos, 3 * RADIUS));
-        if !busy {
-            return p;
+        let floor = map.support(p);
+        let deck = map.support(p + Point::new(0, 0, 2 * HEIGHT));
+        for z in [Some(floor), (floor != deck).then_some(deck)]
+            .into_iter()
+            .flatten()
+        {
+            p.z = z;
+            if p.z < anchor.z - HEIGHT
+                || !map.fits(p)
+                || !map.clear(anchor + EYES, p + EYES)
+                || !travel::landing_safe(frame, actor, p)
+            {
+                continue;
+            }
+            let route = map.route(anchor, p);
+            let edge = route.iter().rev().nth(1).copied().unwrap_or(anchor);
+            if route.is_empty()
+                || travel::route_length(anchor, route) > range
+                || map.walk(edge, p.x - edge.x, p.y - edge.y) != p
+            {
+                continue;
+            }
+            let sees_entry = map.clear(p + EYES, entry + EYES);
+            let crowded = frame.players.iter().any(|a| {
+                actor.allied(a) && a.id != actor.id && a.alive() && at(p, a.pos, 5 * RADIUS)
+            });
+            let high = (p.z - anchor.z).max(0) * style.patience as i32 / HEIGHT;
+            let score = (sees_entry, !crowded, high);
+            if best.is_none_or(|(old, _)| score > old) {
+                best = Some((score, p));
+            }
         }
     }
-    anchor
+    let spot = best.map_or(anchor, |(_, p)| p);
+    let lane = if map.clear(spot + EYES, entry + EYES) {
+        entry
+    } else {
+        anchor
+    };
+    Post { spot, lane, until }
 }
 
 impl Sweep {
     pub(super) fn watch(&self, frame: &Frame, actor: &Actor, style: Style) -> Option<Point> {
-        let (spot, until) = self.hold?;
-        let bomb = frame.objectives.bomb;
-        if actor.team == bomb.attackers || bomb.planted() || style.roll(frame.tick / HZ, 100) >= 80
-        {
+        if style.roll(frame.tick / HZ, 100) >= 80 {
             return None;
         }
-        (frame.tick < until && at(actor.pos, spot, RADIUS))
-            .then_some(frame.map().spawns[0][0] + EYES)
+        [self.hold, self.post.map(|(_, position)| position)]
+            .into_iter()
+            .flatten()
+            .find(|p| frame.tick < p.until && at(actor.pos, p.spot, RADIUS))
+            .map(|p| p.lane + EYES)
     }
 
-    fn guard(&mut self, frame: &Frame, actor: &Actor, anchor: Point, style: Style) -> Point {
-        if let Some((_, pos, _)) = self
-            .post
-            .filter(|&(old, _, until)| frame.tick < until && at(anchor, old, 32))
-        {
-            return pos;
+    pub(super) fn guard(
+        &mut self,
+        frame: &Frame,
+        actor: &Actor,
+        anchor: Point,
+        style: Style,
+    ) -> Point {
+        if let Some((_, post)) = self.post.filter(|&(old, p)| {
+            frame.tick < p.until
+                && at(anchor, old, HEIGHT)
+                && frame.terrain().fits(p.spot)
+                && frame.terrain().support(p.spot) == p.spot.z
+        }) {
+            return post.spot;
         }
-        let pos = post(frame, actor, anchor, style);
-        self.post = Some((anchor, pos, frame.tick + POST_TIME));
-        pos
+        let post = post(frame, actor, anchor, style, frame.tick + POST_TIME);
+        self.post = Some((anchor, post));
+        post.spot
     }
 
     fn search(
@@ -70,8 +139,12 @@ impl Sweep {
         primary: usize,
         attacking: bool,
     ) -> Point {
-        if let Some((pos, _)) = self.hold.filter(|&(_, until)| frame.tick < until) {
-            return pos;
+        if let Some(post) = self.hold.filter(|p| {
+            frame.tick < p.until
+                && frame.terrain().fits(p.spot)
+                && frame.terrain().support(p.spot) == p.spot.z
+        }) {
+            return post.spot;
         }
         let map = frame.terrain();
         let sites = map.sites;
@@ -108,9 +181,9 @@ impl Sweep {
                     4 + style.patience / 20 + style.roll(frame.tick + 1, 3)
                 };
                 let until = frame.tick + seconds * HZ + style.roll(frame.tick, 2 * HZ);
-                let spot = post(frame, actor, destination, style);
-                self.hold = Some((spot, until));
-                return spot;
+                let position = post(frame, actor, destination, style, until);
+                self.hold = Some(position);
+                return position.spot;
             }
         }
         destination
