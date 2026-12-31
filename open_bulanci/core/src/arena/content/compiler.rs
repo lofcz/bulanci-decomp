@@ -178,6 +178,61 @@ pub fn compile(path: &Path, source: &Value) -> Result<()> {
     write(path, entries)
 }
 
+pub fn compile_maps(path: &Path, sources: impl IntoIterator<Item = Result<Value>>) -> Result<()> {
+    let mut files = Entries::new();
+    let mut bytes = 0;
+    for source in sources {
+        let source = Map::source_for_export(source?)?;
+        let slug = source["slug"].as_str().context("missing map slug")?;
+        let name = format!("maps/{slug}.json");
+        ensure!(catalog::is_map(&name), "invalid map slug {slug}");
+        let data = serde_json::to_vec(&source)?;
+        bytes += data.len();
+        ensure!(bytes <= MAX_BYTES, "map sources exceed pack size");
+        ensure!(
+            files.insert(name, data.into()).is_none(),
+            "duplicate map slug {slug}"
+        );
+        ensure!(files.len() <= usize::from(u8::MAX), "too many maps");
+    }
+    ensure!(!files.is_empty(), "choose at least one map");
+    let mut entries = active().assets.clone();
+    add_maps(&mut entries, files, false)?;
+    write(path, entries)
+}
+
+#[test]
+fn compiling_a_collection_preserves_the_base_and_rejects_duplicate_sources() -> Result<()> {
+    use serde_json::json;
+    let dir = std::env::temp_dir().join(format!("studio-maps-{}", std::process::id()));
+    fs::create_dir(&dir)?;
+    let path = dir.join("workshop.pack");
+    let mut updated = Map::source(0);
+    updated["name"] = json!("Blue Mill");
+    let mut extra = Map::source(1);
+    extra["slug"] = json!("west-yard");
+    extra["id"] = json!(Map::count());
+    compile_maps(&path, [Ok(updated.clone()), Ok(extra.clone())])?;
+    let library = open(&path)?;
+    assert_eq!(library.maps[0].name, updated["name"].as_str().unwrap());
+    assert_eq!(library.maps[1].slug, Map::get(1).slug);
+    assert_eq!(library.maps.len(), usize::from(Map::count()) + 1);
+    let map = library.maps.last().unwrap().level(&library.assets)?;
+    assert_eq!(map.slug, "west-yard");
+    assert_eq!(map.surfaces, Map::get(1).surfaces);
+    assert_eq!(
+        map.route(map.flags[0], map.flags[1]),
+        Map::get(1).route(map.flags[0], map.flags[1])
+    );
+    assert!(compile_maps(&path, []).is_err());
+    assert!(compile_maps(&path, [Ok(extra.clone()), Ok(extra.clone())]).is_err());
+    extra["id"] = json!(0);
+    assert!(compile_maps(&path, [Ok(updated), Ok(extra)]).is_err());
+    assert_eq!(open(&path)?.id, library.id);
+    fs::remove_dir_all(&dir)?;
+    Ok(())
+}
+
 fn assemble(input: &Path, standalone: bool) -> Result<Entries> {
     let mut entries = active().assets.clone();
     if standalone {

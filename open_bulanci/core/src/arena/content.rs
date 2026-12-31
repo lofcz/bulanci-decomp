@@ -14,7 +14,8 @@ mod compiler;
 #[cfg(test)]
 mod tests;
 pub use compiler::{
-    build, compile, export, inspect, mount, mount_bytes, playtest, standalone, Playtest,
+    build, compile, compile_maps, export, inspect, mount, mount_bytes, playtest, standalone,
+    Playtest,
 };
 pub use format::MAX_BYTES as MAX_PACK_BYTES;
 mod format;
