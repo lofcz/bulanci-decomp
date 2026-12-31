@@ -141,16 +141,16 @@ impl Competition {
 
     #[cfg(target_os = "android")]
     pub(crate) fn text_edit(&self) -> Option<(&'static str, String)> {
-        if self.current.is_some() {
-            None
+        if let Some(play) = &self.current {
+            play.text_query().map(|text| ("text", text.into()))
         } else {
             self.lobby.text_edit()
         }
     }
 
     pub(crate) fn text_input_mode(&self) -> Option<&'static str> {
-        if self.current.is_some() {
-            None
+        if let Some(play) = &self.current {
+            play.text_query().map(|_| "text")
         } else {
             self.lobby.text_input_mode()
         }

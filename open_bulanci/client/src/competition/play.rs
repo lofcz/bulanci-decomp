@@ -376,7 +376,7 @@ impl Feed {
         } else if let (Some(frame), Some(id)) = (&self.screen, self.local) {
             if back {
                 self.controls.clear();
-                return !self.hud.dismiss();
+                return !self.hud.back();
             }
             if let Some(player) = frame.player(id) {
                 let vote = self.hud.update(frame, id, input);
@@ -516,6 +516,13 @@ impl Play {
             stats: false,
             frame_time: 0.,
         })
+    }
+
+    pub fn text_query(&self) -> Option<&str> {
+        if self.show_results() || self.menu.is_some() || self.feed.observing() {
+            return None;
+        }
+        self.feed.hud.query()
     }
 
     pub fn touch_mode(&self) -> TouchMode {

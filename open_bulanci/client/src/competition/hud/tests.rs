@@ -90,6 +90,75 @@ fn single_tap_ballot_allows_yes_or_no_without_pausing_the_game() {
 }
 
 #[test]
+fn ballot_filters_the_pack_without_activating_match_shortcuts_or_voting_on_blur() {
+    let mut hud = Hud::default();
+    let f = match_frame(4);
+    let roofs = (0..bulanci_core::arena::map::Map::count())
+        .find(|&id| bulanci_core::arena::content::info(id).slug == "rooftops")
+        .unwrap();
+    key(&mut hud, &f, KeyB);
+    key(&mut hud, &f, KeyF);
+    assert_eq!(hud.query(), Some(""));
+    let mut input = Input::default();
+    for code in [KeyB, KeyH, KeyK, KeyM, KeyF] {
+        input.key(code, true);
+    }
+    input.text = "nad mestem".into();
+    assert_eq!(hud.update(&f, 0, &input), VoteCommand::None);
+    assert_eq!(hud.query(), Some("nad mestem"));
+    assert_eq!(key(&mut hud, &f, Enter), VoteCommand::None);
+    assert_eq!(hud.query(), None);
+    assert_eq!(key(&mut hud, &f, Enter), VoteCommand::Map(roofs));
+}
+
+#[test]
+fn ballot_text_queue_respects_the_current_map_and_keyboard_confirmation() {
+    use crate::input::keyboard::ob_text_edit;
+    let mut hud = Hud::default();
+    let f = match_frame(4);
+    key(&mut hud, &f, KeyB);
+    click(&mut hud, &f, 340., 103.);
+    ob_text_edit("insert", "#0");
+    ob_text_edit("Enter", "");
+    assert_eq!(hud.update(&f, 0, &Input::default()), VoteCommand::None);
+    assert_eq!(key(&mut hud, &f, Enter), VoteCommand::None);
+    assert!(hud.modal());
+    key(&mut hud, &f, Slash);
+    ob_text_edit("SelectAll", "");
+    ob_text_edit("insert", "#3");
+    ob_text_edit("Backspace", "");
+    ob_text_edit("insert", "2");
+    ob_text_edit("Enter", "");
+    assert_eq!(hud.update(&f, 0, &Input::default()), VoteCommand::None);
+    assert_eq!(hud.query(), None);
+    assert_eq!(click(&mut hud, &f, 480., 473.), VoteCommand::Map(2));
+}
+
+#[test]
+fn teammate_filter_ignores_enemies_and_bots_and_keeps_a_disconnected_target_vacant() {
+    let mut hud = Hud::default();
+    let mut f = match_frame(10);
+    for id in 1..=4 {
+        f.players[id].name = "Křemen".into();
+    }
+    f.players[2].bot = true;
+    key(&mut hud, &f, KeyB);
+    key(&mut hud, &f, KeyK);
+    key(&mut hud, &f, KeyF);
+    let mut input = Input::default();
+    input.text = "kremen".into();
+    hud.update(&f, 0, &input);
+    assert!(hud.back());
+    assert_eq!(hud.query(), None);
+    assert!(hud.modal());
+    f.players[4].connected = false;
+    assert_eq!(key(&mut hud, &f, Enter), VoteCommand::None);
+    f.players[4].connected = true;
+    key(&mut hud, &f, ArrowDown);
+    assert_eq!(key(&mut hud, &f, Enter), VoteCommand::Kick(4));
+}
+
+#[test]
 fn disconnected_kick_target_never_retargets_other_teammates() {
     let mut h = Hud::default();
     let mut frame = match_frame(10);

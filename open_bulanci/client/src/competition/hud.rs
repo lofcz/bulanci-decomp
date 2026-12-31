@@ -102,6 +102,14 @@ impl Hud {
             && frame.player(local).is_some_and(|p| p.alive() && p.visible)
     }
 
+    pub fn query(&self) -> Option<&str> {
+        self.ballot.query().filter(|_| self.panel == Panel::Vote)
+    }
+
+    pub fn back(&mut self) -> bool {
+        (self.panel == Panel::Vote && self.ballot.blur()) || self.dismiss()
+    }
+
     pub fn dismiss(&mut self) -> bool {
         self.drop_requested = false;
         self.weapon_requested = None;
@@ -241,7 +249,9 @@ impl Hud {
             Some((645..=713, 12..=46)) => Some(Panel::Scores),
             _ => None,
         };
-        let open = if key(Tab) {
+        let open = if self.query().is_some() {
+            pressed
+        } else if key(Tab) {
             Some(Panel::Scores)
         } else if key(KeyH) || key(F1) {
             Some(Panel::Help)

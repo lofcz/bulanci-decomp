@@ -1,3 +1,5 @@
+mod search;
+
 use super::{widgets::*, Radar};
 use crate::gfx::{Color, Rect};
 use crate::input::Input;
@@ -72,26 +74,9 @@ pub(crate) fn prompt(d: &mut Deck, f: &Frame, local: u8, v: Vote) {
 
 #[derive(Default)]
 pub(super) struct Ballot {
+    search: search::Search,
     kick: bool,
     selected: Option<VoteCommand>,
-}
-
-fn options(frame: &Frame, local: u8, kick: bool) -> Vec<VoteCommand> {
-    if !kick {
-        return (0..Map::count())
-            .filter(|id| *id != frame.map)
-            .map(VoteCommand::Map)
-            .collect();
-    }
-    let Some(caller) = frame.player(local) else {
-        return Vec::new();
-    };
-    frame
-        .players
-        .iter()
-        .filter(|p| p.id != local && p.connected && !p.bot && !p.kicked && p.team == caller.team)
-        .map(|p| VoteCommand::Kick(p.id))
-        .collect()
 }
 
 fn cooldown(f: &Frame, local: u8, proposal: VoteCommand) -> u32 {
@@ -124,7 +109,8 @@ impl Ballot {
 
     fn tab(&mut self, frame: &Frame, local: u8, kick: bool) {
         self.kick = kick;
-        self.selected = options(frame, local, kick).first().copied();
+        self.search = search::Search::default();
+        self.set_filter(frame, local);
     }
 
     fn index(&self, choices: &[VoteCommand]) -> Option<usize> {
@@ -140,22 +126,30 @@ impl Ballot {
         input: &Input,
         click: Option<(i32, i32)>,
     ) -> Option<VoteCommand> {
+        if self.filter_input(f, local, input, click) {
+            return None;
+        }
+        let editing = self.query().is_some();
         let key = |key| input.just_pressed(key);
-        if key(Backspace)
+        if (!editing && key(Backspace))
             || matches!(click, Some((580..=640, 85..=127)))
             || click.is_some_and(|(x, y)| !(154..646).contains(&x) || !(80..512).contains(&y))
         {
             return Some(VoteCommand::None);
         }
-        if key(ArrowLeft) || key(KeyM) || matches!(click, Some((170..=398, 132..=168))) {
+        if (!editing && (key(ArrowLeft) || key(KeyM)))
+            || matches!(click, Some((170..=398, 132..=168)))
+        {
             self.tab(f, local, false);
             return None;
         }
-        if key(ArrowRight) || key(KeyK) || matches!(click, Some((402..=630, 132..=168))) {
+        if (!editing && (key(ArrowRight) || key(KeyK)))
+            || matches!(click, Some((402..=630, 132..=168)))
+        {
             self.tab(f, local, true);
             return None;
         }
-        let choices = options(f, local, self.kick);
+        let choices = self.options(f, local);
         let index = self.index(&choices);
         if choices.is_empty() {
             self.selected = None;
@@ -193,6 +187,7 @@ impl Ballot {
     pub fn draw(&self, d: &mut Deck, f: &Frame, local: u8, radar: &Radar) {
         d.panel(154, 80, 492, 432, INK);
         d.text(170, 105, "Call a vote", WHITE);
+        self.draw_filter(d, f);
         d.center(606, 105, "Close", PALE);
         for (kick, x, label) in [
             (false, 170, "M   Change map"),
@@ -205,13 +200,20 @@ impl Ballot {
             }
             d.center(x + 114, 150, label, if selected { GOLD } else { PALE });
         }
-        let choices = options(f, local, self.kick);
+        let choices = self.options(f, local);
         let index = self.index(&choices);
         let page = index.unwrap_or(0) / ITEMS;
         let count = choices.len().div_ceil(ITEMS);
         if choices.is_empty() {
-            d.center(400, 278, "No eligible teammates", WHITE);
-            d.center(400, 304, "Bots cannot vote or be kicked.", PALE);
+            let (title, hint) = if self.filtered() {
+                ("No matches", "Try another name or clear the search.")
+            } else if self.kick {
+                ("No eligible teammates", "Bots cannot vote or be kicked.")
+            } else {
+                ("No other maps", "This pack contains one map.")
+            };
+            d.center(400, 278, title, WHITE);
+            d.center(400, 304, hint, PALE);
         }
         let row_height = self.row_height(choices.len());
         for (i, &item) in choices.iter().skip(page * ITEMS).take(ITEMS).enumerate() {
@@ -225,15 +227,21 @@ impl Ballot {
             match item {
                 VoteCommand::Map(id) => {
                     let map = Map::get(id);
-                    let h = (row_height - 18) as f32;
+                    let h = (row_height - 7) as f32;
                     let thumbnail = radar.chart(map);
                     let ratio = thumbnail.width() as f32 / thumbnail.height() as f32;
-                    let w = (h * ratio).min(100.);
+                    let w = (h * ratio).min(71.);
                     let h = w / ratio;
                     let area =
-                        Rect::new(243. - w * 0.5, (y + row_height / 2) as f32 - h * 0.5, w, h);
+                        Rect::new(253. - w * 0.5, (y + row_height / 2) as f32 - h * 0.5, w, h);
                     d.canvas.sprite(thumbnail, None, area, Color::WHITE);
                     let center = y + row_height / 2;
+                    d.text(
+                        179,
+                        center,
+                        &format!("#{id}"),
+                        if selected { GOLD } else { PALE },
+                    );
                     let details = format!(
                         "{} x {}    /    {} lights",
                         map.width,
@@ -271,7 +279,7 @@ impl Ballot {
             d.center(
                 400,
                 429,
-                &format!("Current map    /    {}", f.map().name),
+                &d.fit(&format!("Current map    /    {}", f.map().name), 442),
                 PALE,
             );
         } else if !choices.is_empty() {
@@ -305,7 +313,11 @@ impl Ballot {
         d.center(
             536,
             474,
-            "Enter   Call vote",
+            if self.query().is_some() {
+                "Call vote"
+            } else {
+                "Enter   Call vote"
+            },
             if proposal.is_some() { INK } else { PALE },
         );
     }
