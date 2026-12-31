@@ -237,7 +237,7 @@ fn roofs_reveal_players_without_fading_the_rest_of_the_building() -> anyhow::Res
     let open = draw(Scene::new(camera, &frame), "roof-clearing")?;
     frame.players[0].hp = 0;
     let restored = draw(Scene::new(camera, &frame), "roof-restored")?;
-    assert_eq!(closed, restored);
+    assert!(closed == restored, "the roof stayed open after death");
     let mut center_pixels = 0;
     for (x, y, color) in closed.enumerate_pixels() {
         let delta = color
@@ -256,5 +256,48 @@ fn roofs_reveal_players_without_fading_the_rest_of_the_building() -> anyhow::Res
         }
     }
     assert!(center_pixels > 1000, "the roof obscures the player");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn breeze_moves_linen_hems_but_holds_the_pins_and_rewinds() -> anyhow::Result<()> {
+    use bulanci_core::arena::HZ;
+    let mut source = Map::source(0);
+    for field in ["cutouts", "parts", "lights", "solids", "brushes"] {
+        source[field] = json!([]);
+    }
+    source["interactions"] = json!({});
+    source["scenery"] = json!([{"mesh":"rooftops/linen", "origin":[512,512,0]}]);
+    let map = Arc::new(Map::preview(&source)?);
+    let camera = Camera {
+        center: [512., 512., 44.],
+        zoom: 3.8,
+        yaw: 0.,
+        pitch: 0.3,
+    };
+    let mut draw = capture()?;
+    let mut sample = |tick, name| draw(Scene::preview_at(camera, map.clone(), 42, tick), name);
+    let quiet = sample(0, "linen")?;
+    let gust = sample(HZ / 2, "linen-gust")?;
+    let rewound = sample(0, "linen-rewind")?;
+    assert!(quiet == rewound, "rewinding changed the fabric");
+    let mut hem = 0;
+    let mut pins = 0;
+    for (x, y, color) in quiet.enumerate_pixels() {
+        let changed = color
+            .0
+            .iter()
+            .zip(gust.get_pixel(x, y).0)
+            .any(|(&a, b)| a.abs_diff(b) > 12);
+        if changed && y > 320 && y < 406 {
+            hem += 1;
+        }
+        if changed && (144..180).contains(&y) {
+            pins += 1;
+        }
+    }
+    assert!(hem > 800, "linen did not move ({hem} changed pixels)");
+    assert!(pins < 20, "pins came loose ({pins} changed pixels)");
     Ok(())
 }
