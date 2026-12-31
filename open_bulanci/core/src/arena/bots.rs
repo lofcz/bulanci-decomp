@@ -18,6 +18,7 @@ mod radio;
 mod shooting;
 mod tactics;
 mod travel;
+pub use travel::{trace_route, RouteTrace};
 mod utility;
 use perception::Contact;
 #[cfg(test)]
@@ -391,13 +392,17 @@ impl Mind {
         }
     }
 
+    fn evade(&mut self, frame: &Frame, actor: &Actor, style: Style, cmd: &mut Command) {
+        self.avoid_patrols(frame, actor, style, cmd);
+        self.avoid_mines(frame, actor, style, cmd);
+        utility::avoid(frame, actor, style, cmd);
+    }
+
     fn command(&mut self, frame: &Frame, actor: &Actor) -> mlua::Result<Command> {
         self.relocate(frame, actor);
         let style = self.agent.as_ref().unwrap().style;
         let mut cmd = self.intent(frame, actor, style)?;
-        self.avoid_patrols(frame, actor, style, &mut cmd);
-        self.avoid_mines(frame, actor, style, &mut cmd);
-        utility::avoid(frame, actor, style, &mut cmd);
+        self.evade(frame, actor, style, &mut cmd);
         if self.relay.returning()
             && actor.weapon == Weapon::Sniper
             && cmd.weapon.is_none()

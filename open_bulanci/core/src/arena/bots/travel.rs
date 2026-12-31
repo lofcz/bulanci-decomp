@@ -1,9 +1,88 @@
 use super::super::combat::{Combat, MINE_PROXIMITY};
+use super::super::content::Playtest;
 use super::*;
+use anyhow::{ensure, Result};
 
 const APPROACH: i32 = 6 * RADIUS;
 const PROBE_PERIOD: u32 = HZ / 15;
 const MAX_FLIGHT: u32 = HZ / 2;
+
+#[derive(Clone, Debug)]
+pub struct RouteTrace {
+    pub actors: Vec<Actor>,
+    pub impacts: Vec<(u32, crate::arena::destruction::State)>,
+    pub arrived: bool,
+}
+
+pub fn trace_route(
+    test: &Playtest,
+    start: Point,
+    end: Point,
+    max_ticks: u32,
+) -> Result<RouteTrace> {
+    let mut frame = Frame {
+        map: test.map().id,
+        playtest: Some(test.clone()),
+        phase: Phase::Live,
+        ..Frame::default()
+    };
+    let terrain = frame.terrain();
+    for (name, p) in [("start", start), ("destination", end)] {
+        ensure!(
+            p.x <= terrain.width
+                && p.y <= terrain.height
+                && p.z <= i32::from(i16::MAX)
+                && terrain.fits(p)
+                && terrain.support(p) == p.z,
+            "Route {name} needs a walkable surface"
+        );
+    }
+    let mut runner = Actor {
+        bot: true,
+        connected: true,
+        ..Actor::default()
+    };
+    runner.spawn(start, frame.tick);
+    frame.players.push(runner);
+    let profile = Character {
+        skill: 500,
+        ..Character::default()
+    };
+    let agent = Rc::new(Program::load()?)
+        .spawn(&frame, &frame.players[0], &profile)
+        .map_err(program::explain)?;
+    let style = agent.style;
+    let mut mind = Mind {
+        agent: Some(agent),
+        ..Mind::default()
+    };
+    let mut combat = Combat::default();
+    let mut actors = Vec::new();
+    let mut impacts = Vec::new();
+    let intact = crate::arena::destruction::State::default();
+    loop {
+        let actor = &frame.players[0];
+        actors.push(actor.clone());
+        if impacts.last().map_or(&intact, |(_, state)| state) != &frame.destruction {
+            impacts.push((frame.tick, frame.destruction.clone()));
+        }
+        let arrived = actor.alive() && !actor.motion.airborne() && at(actor.pos, end, WAYPOINT);
+        if arrived || !actor.alive() || frame.tick == max_ticks {
+            return Ok(RouteTrace {
+                actors,
+                impacts,
+                arrived,
+            });
+        }
+        let mut cmd = Command::default();
+        mind.relocate(&frame, actor);
+        mind.navigate(&frame, actor, end, &mut cmd);
+        mind.evade(&frame, actor, style, &mut cmd);
+        frame.tick += 1;
+        frame.events.clear();
+        combat.step(&mut frame, &[cmd]);
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Obstacle<'a> {
@@ -718,15 +797,7 @@ mod tests {
         panic!("no portal entered on route to {entrance:?}");
     }
 
-    #[test]
-    fn a_scout_recovers_on_a_low_step_before_jumping_to_a_higher_deck() {
-        let mut frame = encounter();
-        frame.players.truncate(1);
-        frame.mode = Mode::Ctf;
-        frame.map = crate::arena::map_id("rooftops").unwrap();
-        frame.tick = HZ;
-        frame.seed = 21;
-        let map = frame.level();
+    fn rooftop_climb(map: &crate::arena::map::Map) -> (Point, Point, i32) {
         let (step, deck) = map
             .solids
             .iter()
@@ -749,6 +820,86 @@ mod tests {
         let y = (step.min.y + step.max.y) / 2;
         let start = Point::new(step.min.x - APPROACH, y, 0);
         let goal = Point::new(deck.min.x + 4 * RADIUS, y, deck.max.z);
+        (start, goal, step.max.z)
+    }
+
+    #[test]
+    fn studio_trace_records_the_frame_a_dash_opens_a_passage() -> Result<()> {
+        use crate::arena::{content, map::Map};
+        let test = content::playtest(&Map::source(0))?;
+        let (index, pane) = test
+            .map()
+            .parts
+            .iter()
+            .enumerate()
+            .find(|(_, part)| part.tag == "display pane")
+            .unwrap();
+        let side = |y| Point::new(pane.center().x, pane.center().y + y, pane.min.z);
+        let preview = trace_route(&test, side(56), side(-56), 2 * HZ)?;
+        assert!(preview.arrived);
+        let [(tick, state)] = &preview.impacts[..] else {
+            panic!("expected a single pane impact: {:?}", preview.impacts);
+        };
+        assert!(state.broken(index));
+        let before = &preview.actors[*tick as usize - 1];
+        let contact = &preview.actors[*tick as usize];
+        let after = &preview.actors[*tick as usize + 1];
+        let mut frame = Frame {
+            map: test.map().id,
+            playtest: Some(test.clone()),
+            ..Frame::default()
+        };
+        assert!(contact.dash_until > *tick);
+        assert!(contact.velocity.y.abs() < before.velocity.y.abs());
+        assert!(frame.terrain().fits(before.pos));
+        assert!(!frame.terrain().fits(after.pos));
+        frame.destruction = state.clone();
+        assert!(frame.terrain().fits(after.pos));
+        Ok(())
+    }
+
+    #[test]
+    fn studio_trace_runs_the_working_geometry_with_timed_jumps() -> Result<()> {
+        use crate::arena::{content, map::Map, map_id};
+        let mut source = Map::source(map_id("rooftops")?);
+        source["id"] = serde_json::json!(Map::count());
+        let test = content::playtest(&source)?;
+        let (start, goal, step) = rooftop_climb(test.map());
+        let preview = trace_route(&test, start, goal, 3 * HZ)?;
+        let first = &preview.actors[0];
+        let last = preview.actors.last().unwrap();
+        assert_eq!(first.pos, start);
+        assert!(
+            preview.arrived && at(last.pos, goal, WAYPOINT),
+            "{:?}",
+            last.pos
+        );
+        assert!(!last.motion.airborne());
+        assert_eq!(last.pos.z, goal.z);
+        let launches: Vec<_> = preview
+            .actors
+            .windows(2)
+            .filter(|pair| !pair[0].motion.airborne() && pair[1].motion.airborne())
+            .map(|pair| pair[0].pos.z)
+            .collect();
+        assert_eq!(launches, [start.z, step]);
+        let short = trace_route(&test, start, goal, 3)?;
+        assert!(!short.arrived);
+        assert_eq!(short.actors, preview.actors[..4]);
+        assert!(trace_route(&test, start, goal + EYES, 2 * HZ).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_scout_recovers_on_a_low_step_before_jumping_to_a_higher_deck() {
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("rooftops").unwrap();
+        frame.tick = HZ;
+        frame.seed = 21;
+        let map = frame.level();
+        let (start, goal, step) = rooftop_climb(&map);
         frame.players[0].spawn(start, 0);
         frame.objectives.flags[0].pos = map.flags[0];
         frame.objectives.flags[1].pos = goal;
@@ -774,11 +925,11 @@ mod tests {
         }
         let arrived = frame.players[0].pos;
         assert_eq!(launches.len(), 2, "{launches:?} at {arrived:?}");
-        assert_eq!((launches[0].1, launches[1].1), (start.z, step.max.z));
+        assert_eq!((launches[0].1, launches[1].1), (start.z, step));
         let recovery = crate::arena::content::tuning().movement.jump_recovery_ticks;
         assert!(launches[1].0 - launches[0].0 >= recovery);
         assert!(at(arrived, goal, RADIUS), "{launches:?} at {arrived:?}");
-        assert_eq!(arrived.z, deck.max.z);
+        assert_eq!(arrived.z, goal.z);
     }
 
     #[test]
