@@ -391,7 +391,7 @@ impl View {
         [snap(x, self.grid), snap(y, self.grid), z]
     }
 
-    pub fn ground(&self, doc: &Document, p: Pixel) -> Vec3 {
+    pub fn height_at(&self, doc: &Document, p: Pixel) -> f32 {
         let ray = Ray::new(self.camera, p);
         let z = doc
             .marks
@@ -399,7 +399,11 @@ impl View {
             .filter(|(id, _)| matches!(id.0, Kind::Solid | Kind::Part))
             .filter_map(|(_, b)| b.hit(ray))
             .fold(doc.floor as f32, f32::max);
-        self.at(p, z.round())
+        z.round()
+    }
+
+    pub fn ground(&self, doc: &Document, p: Pixel) -> Vec3 {
+        self.at(p, self.height_at(doc, p))
     }
 
     pub fn marker(&self, id: Id) -> bool {
