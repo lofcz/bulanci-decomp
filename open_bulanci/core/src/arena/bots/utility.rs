@@ -8,6 +8,48 @@ const RECOVER: u32 = HZ * 4;
 const MAX_TOSS: i32 = 440;
 const SHORT_TOSS: i32 = 180;
 
+pub(super) fn flag_screen(frame: &Frame, actor: &Actor) -> Option<Point> {
+    if frame.mode != Mode::Ctf || actor.ammo[Weapon::Smoke as usize] == 0 {
+        return None;
+    }
+    let enemy = usize::from(actor.team) ^ 1;
+    let flag = frame.objectives.flags[enemy];
+    if !flag.home() || !within(flag.pos, actor.pos, MAX_TOSS + SMOKE_RADIUS) {
+        return None;
+    }
+    let map = frame.map();
+    let spawn = *map.spawns[enemy]
+        .iter()
+        .min_by_key(|&&p| flat_sq(p, flag.pos))?;
+    if !within(flag.pos, spawn, 2 * SMOKE_RADIUS) {
+        return None;
+    }
+    let delta = spawn - flag.pos;
+    let mark = flag.pos + Point::new(delta.x / 2, delta.y / 2, 0);
+    (within(actor.pos, mark, MAX_TOSS) && !within(actor.pos, mark, SHORT_TOSS)).then_some(mark)
+}
+
+pub(super) fn approach(frame: &Frame, actor: &Actor, cmd: &mut Command) {
+    let flag = frame.objectives.flags[usize::from(actor.team) ^ 1];
+    if !flag.home() || !within(actor.pos, flag.pos, MAX_TOSS + SMOKE_RADIUS) || cmd.jump {
+        return;
+    }
+    let Some(smoke) = frame
+        .ordnance
+        .iter()
+        .find(|p| p.owner == actor.id && p.weapon == Weapon::Smoke)
+    else {
+        return;
+    };
+    let ticks = smoke.expires.saturating_sub(frame.tick) + LOOK_INTERVAL;
+    let distance = flat_sq(actor.pos, flag.pos).isqrt() as i32;
+    let speed = crate::arena::combat::run_speed();
+    cmd.dash = false;
+    if (distance - SMOKE_RADIUS) * SUBPIXEL < speed * ticks as i32 {
+        cmd.walk = true;
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Throw {
     weapon: Weapon,
@@ -22,7 +64,9 @@ impl Throw {
         let attacking = actor.team == bomb.attackers;
         let role = usize::from(actor.id) / 2;
         let nearest = *map.sites.iter().min_by_key(|&&s| flat_sq(actor.pos, s))?;
-        let (weapon, mark) = if !attacking && bomb.planted() {
+        let (weapon, mark) = if frame.mode == Mode::Ctf {
+            (Weapon::Smoke, flag_screen(frame, actor)?)
+        } else if !attacking && bomb.planted() {
             if bomb.user.is_some()
                 || bomb.kit == Some(actor.id)
                 || bomb.explodes_at.saturating_sub(frame.tick) < 14 * HZ
@@ -295,6 +339,53 @@ mod tests {
         combat::{Combat, MINE_ARM_TICKS},
         Projectile,
     };
+
+    #[test]
+    fn a_grenadier_screens_the_spawn_lane_before_crossing_to_the_flag() {
+        let mut frame = encounter();
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("grove").unwrap();
+        frame.players.truncate(1);
+        frame.players[0].team = 1;
+        let target = frame.map().flags[0];
+        let start = target + Point::new(380, 0, 0);
+        frame.players[0].spawn(start, frame.tick);
+        frame.objectives.flags[0].pos = target;
+        frame.objectives.flags[1].pos = frame.map().flags[1];
+        let mut combat = Combat::default();
+        let mut squad = Squad::default();
+        squad.configure(&frame, 0, "grenadier", 500).unwrap();
+        let mut commands = [Command::default()];
+        let mut throws = 0;
+        let mut walked = false;
+        let mut screened = false;
+        assert!(visible(&frame, start + EYES, target + EYES));
+        for _ in 0..8 * HZ {
+            squad.command(&frame, &mut commands);
+            walked |= commands[0].walk;
+            frame.tick += 1;
+            frame.events.clear();
+            combat.step(&mut frame, &commands);
+            for event in &frame.events {
+                if matches!(
+                    event,
+                    crate::arena::Event::Shot {
+                        weapon: Weapon::Smoke,
+                        ..
+                    }
+                ) {
+                    throws += 1;
+                }
+            }
+            screened |= !visible(&frame, start + EYES, target + EYES);
+            if at(frame.players[0].pos, target, 2 * RADIUS) {
+                assert_eq!(throws, 1);
+                assert!(walked && screened);
+                return;
+            }
+        }
+        panic!("no crossing at {:?}", frame.players[0].pos);
+    }
 
     #[test]
     fn running_throws_compensate_for_the_players_momentum_and_reach_the_mark() {

@@ -439,6 +439,18 @@ impl Mind {
                 .map(|(_, seen)| frame.tick.saturating_sub(seen)),
         )?;
         let weapon = order.weapon;
+        if frame.mode == Mode::Ctf {
+            if target.is_none()
+                && order.action == program::Action::Screen
+                && !self.travel.committed(frame.tick)
+            {
+                if let Some(toss) = self.throw_grenade(frame, actor, target, style) {
+                    return Ok(toss);
+                }
+            } else {
+                self.lining_up = None;
+            }
+        }
         if order.action == program::Action::Peek && !tactics::urgent(frame, actor) {
             if let (Some(enemy), Some(gun)) = (target, weapon) {
                 if let Some(angle) = shooting::firing_lane(frame, actor, enemy, gun, order.left) {
@@ -530,6 +542,11 @@ impl Mind {
             }
             if frame.mode == Mode::Competitive {
                 self.guard_charge(frame, actor, style, &mut cmd);
+            } else if frame.mode == Mode::Ctf
+                && frame.tick < self.next_throw
+                && !self.travel.committed(frame.tick)
+            {
+                utility::approach(frame, actor, &mut cmd);
             }
         }
         if order.action == program::Action::Trap {

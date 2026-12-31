@@ -45,6 +45,10 @@ local function reset(bot, world, memory)
     if world.urgent then
         return nil, "advance"
     end
+    if world.flagApproach and not world.alert and world.duty ~= "anchor"
+        and not world.airborne and world.roll < bot.utility then
+        return weapon.Smoke, "screen"
+    end
     if world.lastSeen and world.lastSeen < hz * 2 and world.ammo[weapon.Mine] > 0
         and not world.airborne and world.roll < bot.utility and world.health < 80 then
         return nil, "trap"
