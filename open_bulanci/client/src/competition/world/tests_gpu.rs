@@ -253,7 +253,7 @@ fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyho
     behind.billboard(&tag, None, area, Color::WHITE, foot);
     let covered = draw(behind, &mut canvas, &mut renderer)?;
     assert_eq!(baseline.get_pixel(400, 288), covered.get_pixel(400, 288));
-    for (offset, zoom) in [(114, 2.7), (254, 1.35), (816, 0.22)] {
+    for (offset, zoom) in [(0, 1.35), (114, 2.7), (254, 1.35), (816, 0.22)] {
         let teammate = foot + Point::new(offset, 0, 0);
         let camera = Camera {
             center: vector(teammate),
@@ -264,7 +264,7 @@ fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyho
         let banner = Rect::new(x - 4., y - 8., 8., 8.);
         for selected in [false, true] {
             let mut scene = Scene::new(camera, &frame);
-            scene.shadow(teammate, 15.);
+            scene.raised_shadow(teammate + Point::new(0, 0, 32), teammate, 15.);
             scene.shadow(foot, 15.);
             if selected {
                 scene.focus(foot);
@@ -300,6 +300,7 @@ fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyho
             &frame,
         );
         scene.shadow(actor, 15.);
+        scene.focus(actor);
         scene.billboard(&tag, None, area, Color::WHITE, actor);
         let shown = draw(scene, &mut canvas, &mut renderer)?;
         let [r, g, b, _] = shown.get_pixel(400, 288).0;
@@ -434,6 +435,7 @@ fn uphill_sprite_and_contact_shadow_clear_the_same_inclined_surface() -> anyhow:
         );
         if focused {
             scene.shadow(foot, 11.);
+            scene.focus(foot);
         }
         let view = draw(scene, &mut canvas, &mut renderer)?;
         let [r, g, b, _] = view.get_pixel(400, 270).0;

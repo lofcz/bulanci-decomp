@@ -378,38 +378,19 @@ impl Scene {
     fn cutaway(&self) -> Vector {
         let map = self.scenery.terrain();
         let camera = self.camera;
-        let foot = if let Some(foot) = self.focus {
-            let [x, y] = camera.project(foot);
-            let width = 24. * camera.zoom;
-            let height = 46. * camera.zoom;
-            if x + width < 0.
-                || y + width < 0.
-                || x - width >= WIDTH as f32
-                || y - height >= HEIGHT as f32
-            {
-                return [0.; 4];
-            }
-            foot
-        } else {
-            if camera.zoom < 0.28 {
-                return [0.; 4];
-            }
-            let mut nearest = 88. * 88.;
-            let mut candidate = None;
-            for shadow in &self.shadows {
-                let foot = shadow.floor;
-                let d = delta(vector(foot), camera.center);
-                let separation = dot(d, d);
-                if separation < nearest {
-                    nearest = separation;
-                    candidate = Some(foot);
-                }
-            }
-            let Some(foot) = candidate else {
-                return [0.; 4];
-            };
-            foot
+        let Some(foot) = self.focus else {
+            return [0.; 4];
         };
+        let [x, y] = camera.project(foot);
+        let width = 24. * camera.zoom;
+        let height = 46. * camera.zoom;
+        if x + width < 0.
+            || y + width < 0.
+            || x - width >= WIDTH as f32
+            || y - height >= HEIGHT as f32
+        {
+            return [0.; 4];
+        }
         let [_, _, eye] = camera.axes();
         let [x, y, z] = eye.map(|c| (c * 768.) as i32);
         let blocked = [4, 18, 29].into_iter().any(|h| {
