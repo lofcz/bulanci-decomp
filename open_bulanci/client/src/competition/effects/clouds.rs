@@ -1,8 +1,22 @@
-use super::{offset, tint, unit, Brush, View};
+use super::{offset, tint, unit, Brush, Camera, Canvas, View};
+use crate::gfx::Color;
 use bulanci_core::arena::{
     combat::{smoke_radius, SMOKE_RADIUS, SMOKE_TICKS},
     Frame, Point, Smoke, HZ,
 };
+
+pub(super) fn footing(canvas: &mut Canvas, camera: Camera, feet: Point) {
+    let [x, y] = camera.project(feet);
+    let span = (7. * camera.zoom).clamp(6., 12.);
+    for (width, color) in [
+        (4., Color::new(8, 18, 30, 218)),
+        (2., Color::new(133, 255, 232, 248)),
+    ] {
+        for side in [-span, span] {
+            canvas.line(x, y + 4., side, span * 0.6, width, color);
+        }
+    }
+}
 
 impl View<'_> {
     pub(super) fn cloud(&mut self, frame: &Frame, cloud: &Smoke) {

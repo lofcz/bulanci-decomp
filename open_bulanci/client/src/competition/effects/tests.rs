@@ -142,6 +142,14 @@ fn smoke_hides_actors_at_depth_and_flash_only_whitens_the_players_view() -> Resu
     frame.smokes.push(cloud);
     frame.tick = 2 * HZ;
     let smoked = preview.draw(&frame, None, "smoked")?;
+    let marked = preview.draw(&frame, Some(0), "footing")?;
+    let marker = difference(&smoked, &marked);
+    assert!((20..225).contains(&marker), "{marker} locator pixels");
+    for (x, y, pixel) in marked.enumerate_pixels() {
+        if !(380..420).contains(&x) || !(300..316).contains(&y) {
+            assert_eq!(pixel, smoked.get_pixel(x, y));
+        }
+    }
     frame.players[0].visible = false;
     let cloud_alone = preview.draw(&frame, None, "")?;
     assert!(difference(&clear, &smoked) > 10_000);
@@ -160,6 +168,7 @@ fn smoke_hides_actors_at_depth_and_flash_only_whitens_the_players_view() -> Resu
         ..cloud
     });
     let under = preview.draw(&above, None, "underpass")?;
+    assert_eq!(difference(&under, &preview.draw(&above, Some(0), "")?), 0);
     for y in 230..350 {
         for x in 353..447 {
             assert_eq!(upper.get_pixel(x, y), under.get_pixel(x, y));

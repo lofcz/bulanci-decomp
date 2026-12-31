@@ -205,7 +205,7 @@ impl Effects {
         }
     }
 
-    pub fn overlay(&self, canvas: &mut Canvas, frame: &Frame, _camera: Camera, local: Option<u8>) {
+    pub fn overlay(&self, canvas: &mut Canvas, frame: &Frame, camera: Camera, local: Option<u8>) {
         let Some(player) = local.and_then(|id| frame.player(id)) else {
             return;
         };
@@ -221,6 +221,12 @@ impl Effects {
                 shade(canvas, tint([74, 12, 16], 0.7 * fade));
             }
             return;
+        }
+        if !frame.smokes.is_empty() {
+            let eye = combat::aim_at(player);
+            if combat::obscured(frame, eye, eye) {
+                clouds::footing(canvas, camera, player.pos);
+            }
         }
         let left = player.flash_until.saturating_sub(frame.tick);
         if left > 0 {
