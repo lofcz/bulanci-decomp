@@ -14,7 +14,7 @@ const LOUD_SHOT_RANGE: i32 = 1536;
 const DASH_RANGE: i32 = 360;
 const GLASS_RANGE: i32 = 448;
 const BLAST_RANGE: i32 = 1664;
-const NEAREST_STEPS: usize = 8;
+const NEAREST: usize = 8;
 const EAR: Point = Point::new(0, 0, combat::HEIGHT / 2);
 const _: () = assert!(MAX_PLAYERS <= u128::BITS as usize);
 
@@ -26,6 +26,7 @@ pub enum SoundKind {
     Light,
     Break(Material),
     Step,
+    Portal,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -56,7 +57,7 @@ impl SoundKind {
             Self::Shot(Weapon::Sniper | Weapon::Rocket) => LOUD_SHOT_RANGE,
             Self::Shot(_) => ORDINARY_SHOT_RANGE,
             Self::Blast(_) => BLAST_RANGE,
-            Self::Dash => DASH_RANGE,
+            Self::Dash | Self::Portal => DASH_RANGE,
             Self::Light => GLASS_RANGE,
             Self::Break(material) => match material {
                 Material::Glass | Material::Steel => 640,
@@ -64,6 +65,46 @@ impl SoundKind {
                 _ => 448,
             },
             Self::Step => steps::RANGE,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Nearby {
+    visible: [(i32, usize); NEAREST],
+    count: usize,
+    hidden: [u8; Sound::CENTER as usize + 1],
+}
+
+impl Nearby {
+    fn show(&mut self, out: &mut Vec<(u32, Event)>, event: (u32, Event), distance: i32) {
+        if self.count < NEAREST {
+            self.visible[self.count] = (distance, out.len());
+            out.push(event);
+            self.count += 1;
+        } else if let Some((far, index)) = self.visible.iter_mut().max_by_key(|s| s.0) {
+            if distance < *far {
+                *far = distance;
+                out[*index] = event;
+            }
+        }
+    }
+
+    fn hear(&mut self, cue: Sound) {
+        let amplitude = &mut self.hidden[usize::from(cue.bearing)];
+        *amplitude = (*amplitude).max(cue.strength);
+    }
+
+    fn finish(self, sounds: &mut Vec<Sound>, tick: u32, kind: SoundKind) {
+        for (bearing, strength) in self.hidden.into_iter().enumerate() {
+            if strength > 0 {
+                sounds.push(Sound {
+                    tick,
+                    kind,
+                    bearing: bearing as u8,
+                    strength,
+                });
+            }
         }
     }
 }
@@ -513,6 +554,9 @@ impl Scope<'_> {
     }
 
     pub fn events(&self, out: &mut Vec<(u32, Event)>, sounds: &mut Vec<Sound>) {
+        if self.frame.events.is_empty() {
+            return;
+        }
         let tick = self.frame.tick;
         if self.mask == u128::MAX {
             out.extend(self.frame.events.iter().map(|event| (tick, *event)));
@@ -520,9 +564,8 @@ impl Scope<'_> {
         }
         let Some(viewer) = self.viewer else { return };
         let ear = combat::aim_at(viewer);
-        let mut hidden_steps = [0; Sound::CENTER as usize + 1];
-        let mut visible_steps = [(0, 0); NEAREST_STEPS];
-        let mut count = 0;
+        let mut steps = Nearby::default();
+        let mut portals = Nearby::default();
         for &event in &self.frame.events {
             let sound = match event {
                 Event::Step { player, step } => {
@@ -537,20 +580,19 @@ impl Scope<'_> {
                         continue;
                     };
                     if !self.has(player) {
-                        let cue = Sound::from_path(tick, SoundKind::Step, pos - ear, path);
-                        let amplitude = &mut hidden_steps[cue.bearing as usize];
-                        *amplitude = (*amplitude).max(cue.strength);
-                    } else if count < NEAREST_STEPS {
-                        visible_steps[count] = (path.distance, out.len());
-                        out.push((tick, event));
-                        count += 1;
-                    } else if let Some((distance, index)) =
-                        visible_steps.iter_mut().max_by_key(|s| s.0)
-                    {
-                        if path.distance < *distance {
-                            *distance = path.distance;
-                            out[*index] = (tick, event);
-                        }
+                        steps.hear(Sound::from_path(tick, SoundKind::Step, pos - ear, path));
+                    } else {
+                        steps.show(out, (tick, event), path.distance);
+                    }
+                    continue;
+                }
+                Event::Portal { pos } => {
+                    let center = pos + EAR;
+                    if self.sees(center) {
+                        let distance = ear.distance_squared(center).isqrt() as i32;
+                        portals.show(out, (tick, event), distance);
+                    } else if let Some(cue) = self.audible(viewer, center, SoundKind::Portal) {
+                        portals.hear(cue);
                     }
                     continue;
                 }
@@ -620,16 +662,8 @@ impl Scope<'_> {
                 out.push((tick, event));
             }
         }
-        for (bearing, strength) in hidden_steps.into_iter().enumerate() {
-            if strength > 0 {
-                sounds.push(Sound {
-                    tick,
-                    kind: SoundKind::Step,
-                    bearing: bearing as u8,
-                    strength,
-                });
-            }
-        }
+        steps.finish(sounds, tick, SoundKind::Step);
+        portals.finish(sounds, tick, SoundKind::Portal);
     }
 
     fn audible(&self, listener: &Actor, pos: Point, kind: SoundKind) -> Option<Sound> {
@@ -859,6 +893,37 @@ mod tests {
     }
 
     #[test]
+    fn simultaneous_portals_are_bounded_anonymous_and_independent_at_each_end() {
+        let mut frame = crowd();
+        let event = |offset| Event::Portal {
+            pos: Point::new(80, 260 + offset, 0),
+        };
+        frame.events = (0..2 * MAX_PLAYERS as i32).rev().map(event).collect();
+        let (screen, _) = perspective(&frame, 0);
+        assert_eq!(screen.events.len(), NEAREST);
+        for i in 0..NEAREST as i32 {
+            assert!(screen.events.contains(&event(i)));
+        }
+        let sample = Sample::new(frame.clone());
+        let (mut out, mut sounds) = (Vec::new(), Vec::new());
+        sample.scope(None, None).events(&mut out, &mut sounds);
+        assert_eq!(out.len(), MAX_PLAYERS * 2);
+        assert!(sounds.is_empty());
+
+        frame.players[0].flash_until = frame.tick + 1;
+        let (screen, sounds) = perspective(&frame, 0);
+        assert!(screen.events.is_empty());
+        assert!(sounds.len() <= usize::from(Sound::CENTER) + 1);
+        assert!(sounds.iter().all(|s| s.kind == SoundKind::Portal));
+        assert!(sounds.iter().any(|s| s.bearing == Sound::CENTER));
+        frame.events = vec![event(60)];
+        let (_, one) = perspective(&frame, 0);
+        frame.events = vec![event(59), event(58)];
+        let (_, two) = perspective(&frame, 0);
+        assert_eq!(one, two);
+    }
+
+    #[test]
     fn dense_running_is_bounded_per_listener_and_unfiltered_for_broadcasts() {
         let mut frame = crowd();
         frame.events = frame
@@ -869,8 +934,8 @@ mod tests {
             .collect();
         let (screen, sounds) = perspective(&frame, 0);
         assert!(sounds.is_empty());
-        assert_eq!(screen.events.len(), NEAREST_STEPS);
-        for player in 0..NEAREST_STEPS as u8 {
+        assert_eq!(screen.events.len(), NEAREST);
+        for player in 0..NEAREST as u8 {
             assert!(screen.events.contains(&contact(player, Surface::Wood)));
         }
         frame.players[0].flash_until = frame.tick + 1;

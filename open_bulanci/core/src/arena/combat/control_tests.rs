@@ -44,6 +44,16 @@ fn dropping_into_a_portal_preserves_aim_and_blocks_an_immediate_exit_collision()
     };
     Combat::default().step(&mut frame, &[fire, dash]);
     let landed = &frame.players[0];
+    let mut effects = frame.events.iter().filter_map(|e| match e {
+        Event::Portal { pos } => Some(*pos),
+        _ => None,
+    });
+    let entering = effects.next().unwrap();
+    assert_eq!(entering.x, start.x);
+    assert_eq!(entering.y, start.y);
+    assert!(entering.z <= entrance.max.z);
+    assert_eq!(effects.next(), Some(landed.pos));
+    assert_eq!(effects.next(), None);
     assert_eq!(landed, &predicted);
     assert_eq!(landed.velocity, Point::default());
     assert_eq!(landed.aim - aim_at(landed), facing);

@@ -371,7 +371,9 @@ impl Combat {
             for hit in movement.impacts {
                 destruction::record_impact(frame, hit);
             }
-            if movement.portal_entry.is_some() {
+            if let Some(pos) = movement.portal_entry {
+                frame.events.push(Event::Portal { pos });
+                frame.events.push(Event::Portal { pos: player.pos });
                 self.strides[i] = Stride::default();
                 self.bodies.add(&player);
             } else if let Some(step) = self.strides[i].advance(

@@ -62,6 +62,12 @@ fn cue(frame: &Frame, actor: &Actor, event: Event) -> Option<Sound> {
             Step::origin(frame.player(player)?),
             step.range(),
         ),
+        Event::Portal { pos } => (
+            None,
+            SoundKind::Portal,
+            pos + Point::new(0, 0, crate::arena::combat::HEIGHT / 2),
+            SoundKind::Portal.range(),
+        ),
         Event::Dash { player } => (
             Some(player),
             SoundKind::Dash,

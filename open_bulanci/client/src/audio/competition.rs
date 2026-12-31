@@ -444,6 +444,7 @@ fn combat_cue(kind: SoundKind) -> Cue {
             .texture(sample(Sample::ShotgunDeath), 0.28, 24, 80)
             .scatter(109, 196),
         SoundKind::Blast(_) => effect(Effect::Explosion),
+        SoundKind::Portal => sample(Sample::Teleport),
         SoundKind::Dash => {
             sample(Sample::Teleport)
                 .tune(75, 165)
@@ -552,6 +553,7 @@ impl Listener<'_> {
                 cue.gain *= 0.21 + energy * 0.39;
                 return self.spatial(cue, hit.pos + hit.normal, kind.range() / 2);
             }
+            Event::Portal { pos } => (SoundKind::Portal, pos + EAR_HEIGHT),
             Event::Dash { player } => (SoundKind::Dash, self.actor(player)?),
             Event::Step { player, step } => {
                 let actor = self.frame.player(player).filter(|p| p.visible)?;

@@ -185,6 +185,9 @@ pub enum Event {
         player: u8,
         step: steps::Step,
     },
+    Portal {
+        pos: Point,
+    },
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
