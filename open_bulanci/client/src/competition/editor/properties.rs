@@ -33,6 +33,7 @@ pub(super) struct Row {
     pub label: &'static str,
     pub value: String,
     pub swatch: Option<[u8; 3]>,
+    pub automatic: bool,
     field: Field,
 }
 
@@ -53,8 +54,13 @@ impl Row {
             label,
             value: value.into(),
             swatch: None,
+            automatic: false,
             field,
         }
+    }
+    fn automatic(mut self, enabled: bool) -> Self {
+        self.automatic = enabled;
+        self
     }
     fn title(label: &'static str) -> Self {
         Self::new(label, "", Field::Heading)
@@ -216,19 +222,25 @@ impl Editor {
                 material = if id.0 == Kind::Solid { &v[3] } else { &v[key] };
                 rows.push(Row::choice("Material", path(key), src, materials()));
                 if id.0 == Kind::Part {
+                    let part = &self.doc.full.parts[id.1];
                     rows.push(Row::text("Tag", path("tag"), src));
-                    rows.push(Row::numeric(
-                        "Health",
-                        num(&path("health"), 0.),
-                        path("health"),
-                        5.,
-                    ));
-                    let grams = v["mass_grams"].as_u64().unwrap_or_default();
-                    rows.push(Row::new(
-                        "Mass (g)",
-                        grams.to_string(),
-                        Field::Mass(path("mass_grams")),
-                    ));
+                    rows.push(
+                        Row::numeric(
+                            "Health",
+                            f32::from(part.hit_points(&self.doc.full)),
+                            path("health"),
+                            5.,
+                        )
+                        .automatic(part.health == 0),
+                    );
+                    rows.push(
+                        Row::new(
+                            "Mass (g)",
+                            part.mass(&self.doc.full).to_string(),
+                            Field::Mass(path("mass_grams")),
+                        )
+                        .automatic(part.mass_grams == 0),
+                    );
                     rows.push(Row::toggle(
                         "Anchored",
                         v["anchored"].as_bool().unwrap_or_default(),
@@ -435,7 +447,15 @@ impl Editor {
             .nth(idx)
             .context("Select a property")?;
         if typed.is_none() && dir == 0 && row.editable() {
-            self.prompt(Some(idx), row.label, row.value);
+            if row.automatic {
+                let title = format!("{}   /   0 = Auto ({})", row.label, row.value);
+                self.prompt(Some(idx), &title, "0".into());
+            } else {
+                self.prompt(Some(idx), row.label, row.value);
+            }
+            return Ok(());
+        }
+        if row.automatic && typed.is_some_and(|s| s.trim() == "0") {
             return Ok(());
         }
         let by = if dir == 0 { 1 } else { dir };

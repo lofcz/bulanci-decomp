@@ -532,6 +532,58 @@ fn new_camera_light_links_and_manual_mass_survive_pack_preview() -> Result<()> {
 }
 
 #[test]
+fn inferred_mass_and_hit_points_track_the_material_until_overridden() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    editor.doc.put(Kind::Part,json!({"min":[288,704,0],"max":[320,736,32],"tag":"parcel","material":"Timber","mesh":editor.meshes[0]}),false)?;
+    let mass = field(&editor, "Mass (g)");
+    let health = field(&editor, "Health");
+    let check = |editor: &Editor, automatic: bool| {
+        let map = &editor.doc.full;
+        let part = &map.parts[0];
+        let rows = editor.rows();
+        assert_eq!(rows[mass].value, part.mass(map).to_string());
+        assert_eq!(rows[health].value, part.hit_points(map).to_string());
+        assert_eq!(rows[mass].automatic, automatic);
+        assert_eq!(rows[health].automatic, automatic);
+    };
+    check(&editor, true);
+    let initial_mass = editor.doc.full.parts[0].mass(&editor.doc.full);
+    let rev = editor.doc.revision;
+    editor.modify(mass, 0, None)?;
+    let Some(Modal::Edit { draft, title, .. }) = editor.modal.as_ref() else {
+        panic!("mass field")
+    };
+    assert_eq!(draft, "0");
+    assert!(title.contains(&initial_mass.to_string()));
+    key(&mut editor, KeyCode::Enter)?;
+    assert_eq!(editor.doc.revision, rev);
+    editor.modify(field(&editor, "Width"), 0, Some("64"))?;
+    editor.modify(field(&editor, "Strength"), 0, Some("86"))?;
+    check(&editor, true);
+    let heavier = editor.doc.full.parts[0].mass(&editor.doc.full);
+    assert!(heavier > initial_mass);
+    editor.modify(mass, 1, None)?;
+    editor.modify(health, -1, None)?;
+    check(&editor, false);
+    assert_eq!(editor.doc.full.parts[0].mass_grams, heavier + 100);
+    assert_eq!(editor.doc.full.parts[0].health, 81);
+    editor.modify(field(&editor, "Density"), 0, Some("900"))?;
+    editor.modify(field(&editor, "Strength"), 0, Some("70"))?;
+    check(&editor, false);
+    editor.modify(mass, 0, Some("0"))?;
+    editor.modify(health, 0, Some("0"))?;
+    check(&editor, true);
+    assert_eq!(editor.rows()[health].value, "70");
+    assert_ne!(editor.rows()[mass].value, heavier.to_string());
+    editor.project.save(&mut editor.doc)?;
+    let mut again = Editor::open(&editor.project.path, 0)?;
+    again.doc.selected = vec![Id(Kind::Part, 0)];
+    check(&again, true);
+    Ok(())
+}
+
+#[test]
 fn navigation_alignment_applies_only_to_walkable_platforms_and_slopes() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.blank()?;

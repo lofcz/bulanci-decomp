@@ -176,7 +176,11 @@ impl Editor {
                     if row.heading() {
                         continue;
                     }
-                    let tip = if row.label == "Mass (g)" {
+                    let tip = if row.automatic && row.label == "Mass (g)" {
+                        "Auto mass from volume and density    Enter grams to override"
+                    } else if row.automatic && row.label == "Health" {
+                        "Auto hit points from surface strength    Enter a value to override"
+                    } else if row.label == "Mass (g)" {
                         "Mass in grams   0 computes weight from volume and density"
                     } else if row.label == "Anchored" {
                         "Stay in place when breakable supports collapse"
@@ -248,7 +252,9 @@ impl Editor {
                             "Next value",
                         ));
                     }
-                    b.push(Button::new(area, value, Cmd::Property(i, 0), tip));
+                    b.push(
+                        Button::new(area, value, Cmd::Property(i, 0), tip).active(row.automatic),
+                    );
                 }
             }
         }
@@ -371,7 +377,10 @@ impl Editor {
                     fill(c, [596, top, 193, 23], PLATE);
                     f.center(c, 692, top + 4, row.label, BLUE);
                 } else {
-                    let width = if let Some([r, g, b]) = row.swatch {
+                    let width = if row.automatic {
+                        f.text(c, 657, top + 4, "A", ACCENT);
+                        60
+                    } else if let Some([r, g, b]) = row.swatch {
                         fill(c, [649, top + 4, 18, 16], RIM);
                         fill(c, [650, top + 5, 16, 14], Color::new(r, g, b, 255));
                         51
