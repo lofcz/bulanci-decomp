@@ -24,6 +24,7 @@ pub(super) fn cursor(
     weapon: Weapon,
 ) -> Point {
     let eye = aim_at(actor);
+    let range2 = i64::from(view_range(weapon)).pow(2);
     let mut height = eye.z;
     let mut vertical = cursor[1];
     let mut best = f32::MAX;
@@ -36,15 +37,18 @@ pub(super) fn cursor(
             };
             best = d;
             height = point.z;
-            let exposed_y = camera.project(point)[1];
-            vertical = cursor[1] + exposed_y - cursor[1].clamp(y.min(exposed_y), y.max(exposed_y));
+            vertical = cursor[1];
+            if point.z != p.z {
+                let exposed_y = camera.project(point)[1];
+                vertical += exposed_y - cursor[1].clamp(y.min(exposed_y), y.max(exposed_y));
+            }
         }
     };
     for other in &frame.players {
         if !actor.allied(other)
             && other.visible
             && other.alive()
-            && eye.distance_squared(aim_at(other)) <= i64::from(view_range(weapon)).pow(2)
+            && eye.distance_squared(aim_at(other)) <= range2
         {
             sample(
                 aim_at(other),
@@ -63,9 +67,23 @@ pub(super) fn cursor(
         sample(point, radius as f32, Target::Landmark(part))
     });
     if best == f32::MAX && matches!(weapon, Weapon::Explosive | Weapon::Flash | Weapon::Smoke) {
+        let terrain = frame.terrain();
         let start = plane(camera, cursor, actor.pos.z + 192);
         let end = plane(camera, cursor, 0);
-        return frame.terrain().trace(start, end).map_or(end, |hit| hit.pos);
+        let landing = |from| terrain.trace(from, end).map_or(end, |hit| hit.pos);
+        let top = landing(start);
+        let above = Point::new(0, 0, 1);
+        if top.z > eye.z
+            && terrain
+                .trace(eye, top + above)
+                .is_some_and(|hit| hit.normal.z < 0)
+        {
+            let below = landing(plane(camera, cursor, eye.z));
+            if terrain.clear(eye, below + above) {
+                return below;
+            }
+        }
+        return top;
     }
     plane(camera, [cursor[0], vertical], height)
 }
@@ -135,11 +153,20 @@ pub(super) fn along_view(
         return aim;
     }
     let mut nearest = i64::MAX;
+    let range = view_range(weapon);
+    let screen = camera.map(|view| (view, view.project(eye)));
     let shift = camera.map_or(0, |view| {
-        (HEIGHT as f32 * 0.5 / view.pitch.tan()).abs().ceil() as i32
+        (HEIGHT as f32 * 0.5 / view.pitch.tan())
+            .abs()
+            .ceil()
+            .min(range as f32) as i32
     });
+    let depth_margin = i64::from(shift) * (length2.isqrt() + 1);
     let project = |at: Point| {
-        let origin = camera.map_or(eye, |view| plane(view, view.project(eye), at.z));
+        let origin = match screen {
+            Some((view, cursor)) if at.z != eye.z => plane(view, cursor, at.z),
+            _ => eye,
+        };
         let vx = i64::from(at.x - origin.x);
         let vy = i64::from(at.y - origin.y);
         let ahead = vx * dx + vy * dy;
@@ -147,11 +174,15 @@ pub(super) fn along_view(
         (origin, ahead, sideways.abs())
     };
     let mut sample = |at: Point, radius: i32, target: Target| {
-        if eye.distance_squared(at) > i64::from(view_range(weapon)).pow(2) {
+        if eye.distance_squared(at) > i64::from(range).pow(2) {
             return;
         }
         let center = project(at);
-        if center.2.pow(2) > length2 * i64::from(radius + shift).pow(2) {
+        let (_, depth, offset) = center;
+        if depth <= -depth_margin
+            || depth >= nearest.saturating_add(depth_margin)
+            || offset.pow(2) > length2 * i64::from(radius + shift).pow(2)
+        {
             return;
         }
         let Some(point) = target.exposed(frame, eye, at) else {
@@ -159,7 +190,7 @@ pub(super) fn along_view(
         };
         let (origin, ahead, sideways) = if point.z != at.z && camera.is_some() {
             let exposed = project(point);
-            if exposed.2 < center.2 {
+            if exposed.2 < offset {
                 exposed
             } else {
                 center
@@ -189,169 +220,4 @@ pub(super) fn along_view(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::{aim, Camera};
-    use super::*;
-    use bulanci_core::arena::{
-        combat::{Combat, SMOKE_TICKS},
-        map_id, Command, Phase, Smoke, SOLO,
-    };
-
-    fn view(slug: &str, at: Point) -> Frame {
-        let mut frame = Frame {
-            map: map_id(slug).unwrap(),
-            phase: Phase::Live,
-            tick: 60,
-            ..Frame::default()
-        };
-        let mut player = Actor {
-            connected: true,
-            team: SOLO,
-            ..Default::default()
-        };
-        player.spawn(at, frame.tick);
-        frame.players.push(player);
-        frame
-    }
-
-    fn both(frame: &Frame, target: Point, height: i32) {
-        let player = &frame.players[0];
-        let camera = Camera {
-            center: [target.x as f32, target.y as f32, target.z as f32],
-            zoom: 2.,
-            ..Default::default()
-        };
-        let cursor = camera.project(target);
-        let direction = target - player.pos;
-        let flat = Point::new(direction.x, direction.y, 0);
-        let mouse = aim(frame, player, camera, cursor, Weapon::Pistol);
-        let stick = along(frame, player, flat, Weapon::Pistol);
-        assert_eq!((mouse.z, stick.z), (height, height), "{mouse:?} {stick:?}");
-    }
-
-    #[test]
-    fn mouse_and_stick_obey_the_screen_direction_across_oblique_exposed_targets() {
-        for (slug, a, b) in [
-            (
-                "castle",
-                Point::new(1664, 1314, 0),
-                Point::new(1664, 1056, 64),
-            ),
-            (
-                "castle",
-                Point::new(1392, 336, 48),
-                Point::new(1359, 303, 0),
-            ),
-            (
-                "rooftops",
-                Point::new(1996, 1560, 106),
-                Point::new(1996, 1302, 0),
-            ),
-            ("mill", Point::new(192, 800, 0), Point::new(96, 704, 63)),
-        ] {
-            let mut frame = view(slug, a);
-            let player = &mut frame.players[0];
-            player.weapon = Weapon::Sniper;
-            let mut other = player.clone();
-            other.id = 1;
-            other.spawn(b, 0);
-            frame.players.push(other);
-            let frame = bulanci_core::arena::net::perspective(&frame, 0).0;
-            let actor = &frame.players[0];
-            let eye = aim_at(actor);
-            let center = aim_at(&frame.players[1]);
-            let exposed = body_target(&frame, eye, center).unwrap();
-            let weapon = Weapon::Sniper;
-            assert_ne!(center.z, exposed.z);
-            for yaw in [0., 0.74, 2.1, 3.8, 5.5] {
-                let camera = Camera {
-                    center: [eye.x as f32, eye.y as f32, eye.z as f32],
-                    yaw,
-                    ..Camera::default()
-                };
-                let [x, y] = camera.project(eye);
-                for point in [center, exposed] {
-                    let at = camera.project(point);
-                    let mouse = cursor(&frame, actor, camera, at, weapon);
-                    let stick = super::super::sticks::target(
-                        &frame,
-                        actor,
-                        camera,
-                        weapon,
-                        (at[0] - x, at[1] - y),
-                        1.,
-                    );
-                    for aim in [mouse, stick] {
-                        assert_eq!(
-                            aim.z, exposed.z,
-                            "{slug} {point:?} yaw {yaw} mouse {mouse:?} stick {stick:?}"
-                        );
-                        let mut duel = frame.clone();
-                        Combat::default().step(
-                            &mut duel,
-                            &[Command {
-                                aim,
-                                scoped: true,
-                                fire: true,
-                                ..Default::default()
-                            }],
-                        );
-                        assert!(
-                            !duel.players[1].alive(),
-                            "{slug} {point:?} yaw {yaw} mouse {mouse:?} stick {stick:?} {:?}",
-                            duel.events
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn vampire_elevation_tracks_visible_patrols_without_leaking_hidden_or_fallen_bodies() {
-        let mut frame = view("retail_exitus", Point::new(768, 672, 58));
-        Combat::default().step(&mut frame, &[Command::default()]);
-        let v = &mut frame.interactions.patrols[0];
-        v.pos = Point::new(948, 672, 0);
-        let target = v.center();
-        let flat = aim_at(&frame.players[0]).z;
-        both(&frame, target, target.z);
-        frame.smokes.push(Smoke {
-            pos: Point::new(846, 672, 0),
-            expires: frame.tick + SMOKE_TICKS / 2,
-        });
-        both(&frame, target, flat);
-        frame.smokes.clear();
-        frame.interactions.patrols[0].action = interactions::patrol::Action::Fall;
-        both(&frame, target, flat);
-    }
-
-    #[test]
-    fn cursor_and_direction_reach_elevated_targets_until_the_hit_resolves() {
-        let mut frame = view("retail_bedtime_story", Point::new(600, 680, 0));
-        let map = frame.level();
-        let body = map.parts.iter().position(|p| p.tag == "nestling").unwrap();
-        let branch = usize::from(map.parts[body].supports()[0]);
-        let target = map.parts[body].center();
-        let flat = aim_at(&frame.players[0]).z;
-        both(&frame, target, target.z);
-        let mut combat = Combat::default();
-        for n in 0..45 {
-            frame.tick += 1;
-            combat.step(
-                &mut frame,
-                &[Command {
-                    aim: target,
-                    fire: n == 0,
-                    ..Default::default()
-                }],
-            );
-            if frame.destruction.broken(body) {
-                break;
-            }
-        }
-        assert!(frame.destruction.broken(body));
-        assert!(!frame.destruction.broken(branch));
-        both(&frame, target, flat);
-    }
-}
+mod tests;

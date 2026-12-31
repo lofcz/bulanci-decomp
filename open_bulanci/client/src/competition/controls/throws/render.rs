@@ -51,6 +51,22 @@ fn release_guide_and_live_detonation_share_the_same_scene() -> anyhow::Result<()
             [1232, 1216, 64],
             1.9,
         ),
+        (
+            "underpass",
+            "castle",
+            Weapon::Explosive,
+            [1456, 1200, 0],
+            [1536, 1200, 0],
+            2.4,
+        ),
+        (
+            "middle",
+            "castle",
+            Weapon::Smoke,
+            [1392, 1200, 64],
+            [1484, 1200, 64],
+            2.4,
+        ),
     ] {
         let start = Point::new(start[0], start[1], start[2]);
         let aim = Point::new(aim[0], aim[1], aim[2]);
@@ -80,6 +96,10 @@ fn release_guide_and_live_detonation_share_the_same_scene() -> anyhow::Result<()
         controls.reticle = controls.camera.project(aim);
         controls.pointing = true;
         let aim = controls.target(&frame, &frame.players[0]);
+        if matches!(name, "underpass" | "middle") {
+            assert_eq!(aim.z, start.z);
+            assert_eq!(aim.y, start.y);
+        }
         let guide = throw_preview(&frame, &frame.players[0], aim).unwrap();
         let mut effects = Effects::new()?;
         let mut render =
