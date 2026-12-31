@@ -11,6 +11,7 @@ mod occlusion;
 mod passage;
 mod redraw;
 pub(super) use occlusion::Occlusion;
+pub(super) use redraw::Region;
 
 const LAMPS: usize = 64;
 const FLASHES: usize = 32;

@@ -1,4 +1,4 @@
-use super::{extend, vector, Camera, Map, Scene, Uniforms, Vector};
+use super::{extend, vector, Camera, Map, Region, Scene, Uniforms, Vector};
 use bulanci_core::arena::combat::HEIGHT;
 use bulanci_core::arena::map::Ramp;
 use bytemuck::{Pod, Zeroable};
@@ -23,27 +23,40 @@ pub(super) struct Passage {
 }
 
 impl Uniforms {
-    pub(in super::super) fn passage_view(&self, camera: Camera) -> Option<Camera> {
-        let radius = self.passage.lens[2];
-        if self.exposure[3] > 0. {
-            if radius > 0. {
-                return Some(camera);
-            }
-            let [x, y, z, width] = self.exposure;
-            return Some(Camera {
-                center: [x, y, z],
-                zoom: super::HEIGHT as f32 * 0.5 * self.center[3] / width,
-                ..camera
-            });
-        }
-        if radius <= 0. {
+    pub(in super::super) fn passage_region(&self, camera: Camera, clip: &Region) -> Option<Region> {
+        let [x, y, radius, _] = self.passage.lens;
+        let [u, v, z, width] = self.exposure;
+        if radius <= 0. && width <= 0. {
             return None;
         }
-        let [x, y, z, _] = self.focus;
-        Some(Camera {
-            center: [x, y, z],
-            zoom: super::HEIGHT as f32 * 0.5 / (radius / self.center[3] + CENTER_LIFT),
-            ..camera
+        let mut left = clip.left + clip.width;
+        let mut top = clip.top + clip.height;
+        let mut right = clip.left;
+        let mut bottom = clip.top;
+        let mut include = |[x, y]: [f32; 2], r: f32| {
+            let r = r + 1.;
+            let x0 = clip.left.max((x - r).floor() as u32);
+            let y0 = clip.top.max((y - r).floor() as u32);
+            let x1 = (clip.left + clip.width).min((x + r).ceil() as u32);
+            let y1 = (clip.top + clip.height).min((y + r).ceil() as u32);
+            if x0 < x1 && y0 < y1 {
+                left = left.min(x0);
+                top = top.min(y0);
+                right = right.max(x1);
+                bottom = bottom.max(y1);
+            }
+        };
+        if radius > 0. {
+            include([x, y], radius);
+        }
+        if width > 0. {
+            include(camera.project_f32([u, v, z]), width);
+        }
+        (left < right && top < bottom).then(|| Region {
+            left,
+            top,
+            width: right - left,
+            height: bottom - top,
         })
     }
 
@@ -91,5 +104,33 @@ impl Uniforms {
             self.focus[3] = self.focus[3].min((HEIGHT as f32 + 8.) * zoom);
             self.passage.lens = [x, y - CENTER_LIFT * zoom, radius * zoom, count as f32];
         }
+    }
+}
+
+#[test]
+fn a_flash_between_the_bridge_and_scope_skips_both_overlays() {
+    let camera = Camera {
+        center: [1024., 768., 16.],
+        zoom: 1.5,
+        yaw: 0.6,
+        ..Default::default()
+    };
+    let [x, y] = camera.unproject([710., 210.], 0.);
+    let mut scene = Uniforms::zeroed();
+    scene.passage.lens = [135., 190., 100., 1.];
+    scene.exposure = [x, y, 0., 48.];
+    let mut tile = Region {
+        left: 320,
+        top: 150,
+        width: 80,
+        height: 75,
+    };
+    assert!(scene.passage_region(camera, &tile).is_none());
+    for (left, center) in [(80, 135), (640, 710)] {
+        tile.left = left;
+        let part = scene.passage_region(camera, &tile).unwrap();
+        assert!(part.left <= center && center < part.left + part.width);
+        assert!(part.left >= left && part.left + part.width <= left + tile.width);
+        assert!(part.top >= tile.top && part.top + part.height <= tile.top + tile.height);
     }
 }

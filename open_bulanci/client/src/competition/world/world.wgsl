@@ -137,6 +137,11 @@ fn backdrop(@builtin(vertex_index) n:u32) -> @builtin(position) vec4f {
     return vec4f(to_clip(p),1.,1.);
 }
 
+@fragment
+fn clear_tile() -> @location(0) vec4f {
+    return vec4f(0.);
+}
+
 fn grain(p:vec2f) -> f32 {
     return fract(52.982 * fract(dot(p,vec2f(0.06711056,0.00583715))));
 }

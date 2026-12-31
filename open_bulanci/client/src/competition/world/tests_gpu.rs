@@ -212,6 +212,64 @@ fn stationary_view_reuses_only_terrain_and_invalidates_changed_lighting() -> any
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn scoped_underpass_and_flash_redraw_match_a_fresh_frame() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let camera = Camera {
+        center: [1024., 768., 16.],
+        pitch: 70_f32.to_radians(),
+        ..Default::default()
+    };
+    let floor = Point::new(881, 768, 0);
+    let target = Point::new(1166, 768, 16);
+    for scale in [1., 1.8] {
+        renderer.set_arena_scale(Some(scale));
+        let mut render = |scoped: bool, flash: bool| {
+            let mut scene = Scene::new(camera, &frame);
+            scene.focus(floor);
+            scene.exposure = scoped.then_some((target, 43.));
+            if flash {
+                scene.light(target, [255, 75, 12], 70., 2.5);
+            }
+            draw(scene, &mut canvas, &mut renderer)
+        };
+        let covered = render(false, false)?;
+        let clear = render(true, false)?;
+        assert_eq!(
+            clear.dimensions(),
+            ((800. * scale) as u32, (600. * scale) as u32)
+        );
+        assert!(clear == render(true, false)?);
+        let flash = render(true, true)?;
+        assert!(clear == render(true, false)?);
+        assert!(covered == render(false, false)?);
+        assert!(flash == render(true, true)?);
+        let [x, y] = camera.project(target);
+        let changed = |other: &image::RgbaImage| {
+            clear
+                .enumerate_pixels()
+                .filter(|(u, v, p)| {
+                    let dx = *u as f32 / scale - x;
+                    let dy = *v as f32 / scale - y;
+                    dx * dx + dy * dy < 30. * 30. && **p != other[(*u, *v)]
+                })
+                .count()
+        };
+        assert!(changed(&covered) > 400, "scope at {scale}x");
+        assert!(changed(&flash) > 400, "muzzle flash at {scale}x");
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            let dir = std::path::PathBuf::from(dir);
+            for (name, image) in [("floor", covered), ("sight", clear), ("flash", flash)] {
+                image.save(dir.join(format!("underpass_{name}_{scale}x.png")))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyhow::Result<()> {
     let frame = Frame::default();
     let map = frame.map();

@@ -181,6 +181,7 @@ struct Pipelines {
     ground: gpu::RenderPipeline,
     shadow: gpu::RenderPipeline,
     sky: gpu::RenderPipeline,
+    clear_tile: gpu::RenderPipeline,
     sprites: gpu::RenderPipeline,
     marks: gpu::RenderPipeline,
     debris: gpu::RenderPipeline,
@@ -301,6 +302,17 @@ impl Pipelines {
                 None,
             ),
             sky: build("backdrop", "sky", &[], COLOR, None, depth(false)),
+            clear_tile: build(
+                "backdrop",
+                "clear_tile",
+                &[],
+                COLOR,
+                None,
+                Some(gpu::DepthStencilState {
+                    depth_compare: Some(gpu::CompareFunction::Always),
+                    ..depth(true).unwrap()
+                }),
+            ),
             marks: build(
                 "stamp",
                 "stain",
@@ -953,11 +965,27 @@ impl Renderer {
         });
     }
 
-    fn terrain(&self, pass: &mut gpu::RenderPass<'_>, level: &Level, camera: super::Camera) {
+    fn scissor(&self, pass: &mut gpu::RenderPass<'_>, clip: &lighting::Region) {
+        let texture = self.depth.texture();
+        let [x, y, width, height] = crate::gpu::raster::region(
+            [clip.left, clip.top, clip.width, clip.height],
+            [texture.width(), texture.height()],
+        );
+        pass.set_scissor_rect(x, y, width, height);
+    }
+
+    fn terrain(
+        &self,
+        pass: &mut gpu::RenderPass<'_>,
+        level: &Level,
+        camera: super::Camera,
+        clip: &lighting::Region,
+    ) {
+        let view = clip.camera(camera);
         pass.set_pipeline(&self.pipelines.terrain);
         pass.set_bind_group(0, &level.surface, &[]);
         pass.set_bind_group(1, &self.materials[0], &[]);
-        self.geometry(pass, level, camera);
+        self.geometry(pass, level, view);
         pass.set_pipeline(&self.pipelines.ground);
         pass.set_bind_group(0, &level.floor, &[]);
         pass.set_bind_group(1, &self.materials[1], &[]);
@@ -965,11 +993,13 @@ impl Renderer {
         pass.set_pipeline(&self.pipelines.sky);
         pass.set_bind_group(0, &self.sky, &[]);
         pass.draw(0..3, 0..1);
-        if let Some(view) = level.uniforms.passage_view(camera) {
+        if let Some(area) = level.uniforms.passage_region(camera, clip) {
+            self.scissor(pass, &area);
             pass.set_pipeline(&self.pipelines.bridge);
             pass.set_bind_group(0, &level.bridge, &[]);
             pass.set_bind_group(1, &self.materials[2], &[]);
-            self.geometry(pass, level, view);
+            self.geometry(pass, level, area.camera(camera));
+            self.scissor(pass, clip);
         }
         if level.uniforms.show_canopy() {
             pass.set_pipeline(&self.pipelines.canopy);
@@ -977,7 +1007,7 @@ impl Renderer {
             pass.set_bind_group(1, &self.leaves, &[]);
             Chunk::overlays(
                 &level.chunks[..level.overlays],
-                camera,
+                view,
                 &level.scenery,
                 |range| pass.draw_indexed(range, 0, 0..1),
             );
@@ -1060,7 +1090,7 @@ impl Renderer {
             if store {
                 let mut pass =
                     self.world_pass(commands, background, Some(gpu::StoreOp::Store), clear);
-                self.terrain(&mut pass, level, scene.camera);
+                self.terrain(&mut pass, level, scene.camera, &lighting::Region::FULL);
             } else if region.width > 0 {
                 let mut pass = self.world_pass(
                     commands,
@@ -1068,12 +1098,10 @@ impl Renderer {
                     Some(gpu::StoreOp::Store),
                     gpu::LoadOp::Load,
                 );
-                let [x, y, width, height] = crate::gpu::raster::region(
-                    [region.left, region.top, region.width, region.height],
-                    size,
-                );
-                pass.set_scissor_rect(x, y, width, height);
-                self.terrain(&mut pass, level, region.camera(scene.camera));
+                self.scissor(&mut pass, &region);
+                pass.set_pipeline(&self.pipelines.clear_tile);
+                pass.draw(0..3, 0..1);
+                self.terrain(&mut pass, level, scene.camera, &region);
             }
             commands.copy_texture_to_texture(
                 background.texture().as_image_copy(),
@@ -1085,7 +1113,7 @@ impl Renderer {
         if stained {
             if !retain {
                 let mut pass = self.world_pass(commands, target, Some(gpu::StoreOp::Store), clear);
-                self.terrain(&mut pass, level, scene.camera);
+                self.terrain(&mut pass, level, scene.camera, &lighting::Region::FULL);
             }
             let mut color = attachment(target);
             color.ops.load = gpu::LoadOp::Load;
@@ -1112,7 +1140,7 @@ impl Renderer {
             },
         );
         if !load_terrain {
-            self.terrain(&mut pass, level, scene.camera);
+            self.terrain(&mut pass, level, scene.camera, &lighting::Region::FULL);
         }
         if layers.shadows > 0 {
             pass.set_pipeline(&self.pipelines.sprites);

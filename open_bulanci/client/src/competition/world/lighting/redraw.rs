@@ -2,6 +2,7 @@ use super::{Camera, Uniforms, COLUMNS, HEIGHT, LAMPS, ROWS, WIDTH};
 
 const TILE_W: u32 = WIDTH / COLUMNS as u32;
 const TILE_H: u32 = HEIGHT / ROWS as u32;
+const MAX_WIND_SWAY: f32 = 8.;
 
 pub(in super::super) struct Region {
     pub left: u32,
@@ -11,12 +12,23 @@ pub(in super::super) struct Region {
 }
 
 impl Region {
+    pub const FULL: Self = Self {
+        left: 0,
+        top: 0,
+        width: WIDTH,
+        height: HEIGHT,
+    };
+
     pub fn camera(&self, camera: Camera) -> Camera {
+        if self.width == WIDTH && self.height == HEIGHT {
+            return camera;
+        }
         let [right, down, _] = camera.axes();
         let x = (self.left as f32 + 0.5 * (self.width as f32 - WIDTH as f32)) / camera.zoom;
         let y = (self.top as f32 + 0.5 * (self.height as f32 - HEIGHT as f32)) / camera.zoom;
-        let scale =
-            ((self.width + 2) as f32 / WIDTH as f32).max((self.height + 2) as f32 / HEIGHT as f32);
+        let margin = 2. * (MAX_WIND_SWAY * camera.zoom + 1.);
+        let scale = ((self.width as f32 + margin) / WIDTH as f32)
+            .max((self.height as f32 + margin) / HEIGHT as f32);
         Camera {
             center: std::array::from_fn(|i| camera.center[i] + right[i] * x + down[i] * y),
             zoom: camera.zoom / scale,
