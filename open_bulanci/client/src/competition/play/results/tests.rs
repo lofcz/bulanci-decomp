@@ -232,3 +232,59 @@ fn unrecorded_matches_only_offer_standings_and_exit() -> Result<()> {
     assert!(play.close()?.is_none());
     Ok(())
 }
+
+#[test]
+fn the_host_player_and_delayed_spectator_each_finish_from_their_own_feed() -> Result<()> {
+    let mut settings = Settings::new(Mode::BattleRoyale);
+    settings.seats = 2;
+    settings.limit = 1;
+    let host = Host::bind("127.0.0.1:0".parse()?, settings, Some("Alpha"), true)?;
+    let address = host.local_addr()?.to_string();
+    let mut player = local(Source::Remote(Box::new(Connection::new(
+        &address, "Beta", false, None,
+    )?)))?;
+    let mut observer = local(Source::Remote(Box::new(Connection::new(
+        &address, "Camera", true, None,
+    )?)))?;
+    let mut host = local(Source::Host(Box::new(host)))?;
+    let dt = Duration::from_secs_f64(1. / f64::from(HZ));
+    for _ in 0..(2 * HZ + net::SPECTATOR_DELAY) {
+        for side in [&mut host, &mut player, &mut observer] {
+            assert!(!side.update(SILENT, &Input::default(), dt, None)?);
+        }
+        let tick = host.source.frame().unwrap().tick;
+        if tick < HZ + net::SPECTATOR_DELAY {
+            assert!(observer.feed.result.is_none());
+            assert!(!observer.show_results());
+        }
+        if host.show_results() && player.show_results() && observer.show_results() {
+            break;
+        }
+    }
+    assert_eq!(player.feed.local, Some(1));
+    assert_eq!(observer.feed.local, None);
+    for side in [&host, &player, &observer] {
+        assert!(side.show_results());
+        let recap = side.feed.result.as_ref().unwrap();
+        assert_eq!(recap.objectives.reason, Some(EndReason::Draw));
+        assert_eq!(end_tick(recap), HZ);
+    }
+    for mut side in [player, observer] {
+        assert!(!side.source.recorded());
+        assert!(!update(&mut side, &key(KeyF))?);
+        assert!(side.show_results());
+        assert!(!update(&mut side, &touch(213., 499., false))?);
+        assert_eq!(side.results.page, Some(0));
+        assert!(!update(&mut side, &key(Escape))?);
+        assert!(update(&mut side, &touch(523., 499., false))?);
+        assert!(side.close()?.is_none());
+    }
+    assert!(host.source.recorded());
+    assert!(!update(&mut host, &key(KeyF))?);
+    seek(&mut host)?;
+    assert_eq!(host.source.frame().unwrap().tick, 0);
+    let tape = host.close()?.unwrap();
+    assert!(tape.ticks >= HZ + net::SPECTATOR_DELAY);
+    assert_eq!(tape.verify()?.objectives.reason, Some(EndReason::Draw));
+    Ok(())
+}
