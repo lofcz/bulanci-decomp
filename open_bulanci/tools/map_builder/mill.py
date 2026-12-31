@@ -22,7 +22,6 @@ def loading_bay(hall, x, y):
     hall.wall(x + 4, y, 4, 1)
     hall.bedding(x + 2, y + 3, 2, 3)
     hall.wall(x + 7, y + 7, 2, 2, "Timber", 53)
-    hall.prop("Spool", x + 7, y + 7, 53, 45)
     hall.light(x + 6, y + 4, 66, 207, (149, 213, 255))
 
 

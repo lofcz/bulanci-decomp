@@ -19,7 +19,6 @@ def shop(market, x, y, color):
     market.solid(x, y, 6, 2, 108, "Canvas", 96)
     market.bedding(x + 1, y + 3, 2, 1)
     market.light(x + 3, y + 2, 66, 175, color)
-    market.prop("Banner", x + 5, y + 3, 96, 79)
 
 
 def fair():

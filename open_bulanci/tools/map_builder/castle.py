@@ -17,11 +17,10 @@ class Castle(Arena):
         self.bases(38, 5)
         self.sites = [center(68, 14, KEEP), center(66, 61)]
 
-    def tower(self, x, y, height=128, size=94):
+    def tower(self, x, y, height=128):
         self.wall(x - 1, y - 1, 3, 3, "Stone", height)
-        self.prop("Tower", x, y, height, size)
 
-    def gate(self, x, y, span=5, vertical=False, color=AMBER, royal=False):
+    def gate(self, x, y, span=5, vertical=False, color=AMBER):
         def segment(at, length, base, top, material):
             if vertical:
                 self.solid(x, y + at, 2, length, top, material, base)
@@ -31,10 +30,6 @@ class Castle(Arena):
         for pier in (-2, span):
             segment(pier, 2, 0, KEEP, "Brick")
         segment(0, span, GALLERY, 96, "Stone")
-        middle = span // 2
-        if royal:
-            cx, cy = (x, y + middle) if vertical else (x + middle, y + 1)
-            self.prop("Crown", cx, cy, 96, 57)
         if vertical:
             self.light(x + 2, y, 56, 205, color)
         else:
@@ -43,9 +38,6 @@ class Castle(Arena):
     def redoubt(self, x, y, width, depth, base=0):
         top = base + 34
         self.solid(x, y, width, depth, top, "Canvas", base)
-        self.prop("Pillow", x, y, top, 39)
-        if width + depth > 3:
-            self.prop("Pillow", x + width - 1, y + depth - 1, top, 37)
 
     def brazier(self, x, y, color=AMBER, base=0):
         self.solid(x, y, 1, 1, base + 29, "Steel", base)
@@ -68,7 +60,7 @@ def outer_bailey(fort):
     fort.wall(94, 2, 2, 72, "Stone", 112)
     fort.wall(0, 74, 96, 2, "Stone", 112)
     for x, y in ((4, 4), (91, 4), (4, 71), (91, 71)):
-        fort.tower(x, y, 160, 108)
+        fort.tower(x, y, 160)
     for x in (20, 38, 58, 78):
         fort.wall(x, 2, 3, 4, "Stone", 80)
         fort.wall(x - 4, 70, 3, 4, "Stone", 80)
@@ -122,9 +114,9 @@ def courtyard(fort):
     crossing(fort)
     for x, y in ((29, 30), (37, 30), (59, 31), (68, 31),
                  (29, 46), (52, 45), (67, 45)):
-        fort.tower(x, y, 112, 82)
-    fort.gate(31, 24, 5, royal=True)
-    fort.gate(61, 26, 5, color=ROSE, royal=True)
+        fort.tower(x, y, 112)
+    fort.gate(31, 24, 5)
+    fort.gate(61, 26, 5, color=ROSE)
     fort.gate(29, 52, 5, color=VIOLET)
     fort.gate(60, 48, 5, color=ICE)
     fort.wall(31, 29, 5, 1, "Brick", 79)
@@ -154,7 +146,6 @@ def throne_room(fort):
     fort.redoubt(72, 13, 2, 2, KEEP)
     fort.redoubt(66, 18, 3, 1, KEEP)
     fort.solid(66, 8, 5, 2, 196, "Timber", KEEP)
-    fort.prop("Crown", 68, 9, 196, 74)
     for x in (62, 75):
         fort.brazier(x, 9, AMBER, KEEP)
         fort.brazier(x, 19, ROSE, KEEP)
@@ -174,7 +165,7 @@ def watch_road(fort):
     fort.tower(81, 8, 144)
     fort.wall(18, 11, 9, 2, "Brick", 94)
     fort.wall(27, 11, 1, 8, "Brick", 94)
-    fort.gate(30, 14, 4, royal=True)
+    fort.gate(30, 14, 4)
     fort.redoubt(13, 8, 3, 2)
     fort.redoubt(25, 16, 2, 2)
     fort.redoubt(38, 8, 2, 2)
@@ -217,7 +208,7 @@ def undercroft(fort):
     fort.redoubt(69, 62, 2, 2)
     fort.wall(70, 57, 1, 3, "Stone", 78)
     fort.tower(74, 64, 144)
-    fort.gate(63, 66, 7, color=VIOLET, royal=True)
+    fort.gate(63, 66, 7, color=VIOLET)
     fort.gate(77, 60, 5, True, ICE)
     fort.brazier(64, 58, ICE)
     fort.brazier(68, 65, VIOLET)

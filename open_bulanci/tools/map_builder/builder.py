@@ -51,7 +51,6 @@ class Arena:
         self.solids = []
         self.layers = set()
         self.lights = []
-        self.props = []
         self.spawns = []
         self.flags = []
         self.sites = []
@@ -99,19 +98,12 @@ class Arena:
         assert len(self.lights) < MAX_LIGHTS
         self.lights.append((center(x, y, z), radius, color))
 
-    def prop(self, kind, x, y, z, size):
-        self.props.append((center(x, y, z), kind, size))
-
     def spool(self, x, y, tall=False):
         height = 48 if tall else 21
         self.wall(x, y, 1, 1, "Timber", height)
-        self.prop("Spool", x, y, height, 32)
 
     def bedding(self, x, y, width=2, depth=2, height=25):
         self.wall(x, y, width, depth, "Canvas", height)
-        self.prop("Pillow", x, y, height, 37)
-        if width > 1 and depth > 1:
-            self.prop("Pillow", x + width - 1, y + depth - 1, height, 42)
 
     def bases(self, y, inset=3):
         for side in (-1, 1):
@@ -124,7 +116,6 @@ class Arena:
                 for dx in (4, 2) for dy in (0, -2, 2, -4, 4)
             ])
             self.wall(column(inset), y - 2, 1, 1, "Timber", 63)
-            self.prop("Banner", column(inset), y - 2, 63, 84)
         assert len(self.spawns[0]) == TEAM_SIZE
 
     def bridge(self, x, y, vertical=False, material="Timber"):
@@ -255,7 +246,7 @@ class Arena:
             width=self.width * UNIT, height=self.height * UNIT,
             solids=self.solids, walkable=sorted(self.layers), parts=self.parts,
             ground_texture=self.ground_texture, atlas=self.atlas, cutouts=self.cutouts, scenery=scenery,
-            brushes=brushes, props=self.props, lights=self.lights, spawns=self.spawns, flags=self.flags,
+            brushes=brushes, lights=self.lights, spawns=self.spawns, flags=self.flags,
             interactions=self.interactions,
             sites=self.sites, drops=drops, loot=self.loot,
         )

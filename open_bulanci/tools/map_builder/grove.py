@@ -64,10 +64,9 @@ class Grove(Arena):
         return drops
 
 
-def tree(woods, x, y, height, mushroom=False):
+def tree(woods, x, y, mushroom=False):
     trunk = 45 if mushroom else 62
     woods.wall(x, y, 1, 1, "Sand" if mushroom else "Timber", trunk)
-    woods.prop("Mushroom" if mushroom else "Pine", x, y, trunk, height)
 
 
 def cottage(woods, x, y):
@@ -91,7 +90,7 @@ def ruin(woods, x, y):
     woods.wall(x - 2, y + 4, 5, 1, "Stone", 39)
     woods.wall(x + 5, y - 3, 2, 1, "Stone", 19)
     woods.wall(x - 6, y + 1, 2, 2, "Stone", 19)
-    tree(woods, x + 5, y + 5, 93)
+    tree(woods, x + 5, y + 5)
     woods.light(x, y, 43, 173, (152, 238, 204))
     woods.loot.append(center(x, y))
 
@@ -101,9 +100,8 @@ def camp(woods, x, y):
     woods.bedding(x + 3, y + 2, 3, 1)
     woods.bedding(x - 5, y + 3, 3, 1)
     woods.wall(x + 1, y - 4, 3, 1, "Timber", 24)
-    woods.prop("Banner", x + 2, y - 4, 24, 84)
-    tree(woods, x - 5, y, 96, True)
-    tree(woods, x + 5, y - 3, 118, True)
+    tree(woods, x - 5, y, mushroom=True)
+    tree(woods, x + 5, y - 3, mushroom=True)
     woods.light(x, y, 37, 202, (255, 178, 98))
     woods.loot.append(center(x - 1, y))
 
@@ -115,7 +113,6 @@ def tower(woods, x, y):
             woods.wall(x + dx, y + dy, 1, 1, "Timber", 80)
     woods.ramp(x - 2, y + 3, "North")
     woods.ramp(x + 3, y - 2, "West")
-    woods.prop("Banner", x + 2, y + 2, 96, 123)
     woods.light(x, y, 139, 227, (172, 221, 255))
     woods.loot.append(center(x, y, 96))
 
@@ -128,7 +125,7 @@ def footbridge(woods, x, y, vertical):
     else:
         trees = ((-10, -5), (-11, -7), (-5, -6), (11, 6), (7, 5), (10, 7))
     for i, (dx, dy) in enumerate(trees):
-        tree(woods, x + dx, y + dy, 102 + 7 * i, i == 2)
+        tree(woods, x + dx, y + dy, mushroom=i == 2)
 
 
 def district(woods, x, y, layout, ring, vertical=False):
@@ -140,9 +137,9 @@ def district(woods, x, y, layout, ring, vertical=False):
     for i, (dx, dy) in enumerate(ring):
         a = x + dx
         b = y + dy
-        tree(woods, a, b, 104 + 9 * (i % 5), i % 4 == 2)
+        tree(woods, a, b, mushroom=i % 4 == 2)
         if i % 3 == 0:
-            tree(woods, a + 1, b + 2, 79, True)
+            tree(woods, a + 1, b + 2, mushroom=True)
         elif i % 3 == 1:
             woods.wall(a + 1, b + 1, 2, 1, "Stone", 24)
 
@@ -181,11 +178,11 @@ def grove():
     woods.ramp(126, 111, "South", material="Stone")
     woods.ramp(126, 134, "North", material="Stone")
     for x, y in ((121, 119), (133, 119), (120, 134), (134, 135)):
-        tree(woods, x, y, 181, True)
+        tree(woods, x, y, mushroom=True)
     for x, y in ((31, 64), (64, 127), (124, 66), (182, 63), (64, 184), (122, 193),
                  (194, 125), (229, 191), (64, 37), (126, 29), (192, 34), (175, 202)):
         woods.wall(x, y, 3, 2, "Stone", 37)
         woods.wall(x + 2, y - 2, 1, 2, "Stone", 25)
-        tree(woods, x + 4, y - 1, 134)
-        tree(woods, x - 3, y + 1, 90, True)
+        tree(woods, x + 4, y - 1)
+        tree(woods, x - 3, y + 1, mushroom=True)
     return woods
