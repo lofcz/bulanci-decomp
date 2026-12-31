@@ -4,12 +4,40 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from collection import compare_maps, group_files, scenes_for, volumes
+from collection import compare_maps, copy_volume, group_files, scenes_for, volumes
 from community import Community, discover
 from retail import FRAME_HEIGHT, FRAME_WIDTH, SCALE_X, SCALE_Y, TILT
 
 
 class CommunityCollections(unittest.TestCase):
+    def test_repack_keeps_originals_and_only_inherits_unchanged_materials(self):
+        defaults = [dict(material="Timber", density=620), dict(material="Glass", density=2300)]
+        changes = dict(defaults[1], density=2180)
+        data = dict(id=0, slug="pier", name="Pier", solids=[], spawns=[[], []], drops=[],
+                    interactions=dict(mines=[[4, 8, 0]]))
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+            source, copy = folder / "old", folder / "new"
+            (source / "maps/pier").mkdir(parents=True)
+            image = source / "maps/pier/art.png"
+            image.write_bytes(b"boardwalk")
+            maps = [dict(data, surfaces=defaults),
+                    dict(data, slug="dock", id=1, surfaces=[defaults[0], changes]),
+                    dict(data, slug="wharf", id=2)]
+            for level in maps:
+                (source / "maps" / f'{level["slug"]}.json').write_text(json.dumps(level))
+            entries = copy_volume(source, copy, defaults)
+            self.assertEqual(len(entries), len(maps))
+            self.assertEqual(entries["dock"]["mines"], 1)
+            self.assertEqual(json.loads((copy / "maps/pier.json").read_bytes()), data)
+            self.assertEqual(json.loads((copy / "maps/dock.json").read_bytes())["surfaces"], [changes])
+            self.assertEqual((copy / "maps/wharf.json").read_bytes(), (source / "maps/wharf.json").read_bytes())
+            self.assertEqual(json.loads((source / "maps/pier.json").read_bytes()), maps[0])
+            cloned = copy / "maps/pier/art.png"
+            self.assertEqual(cloned.read_bytes(), image.read_bytes())
+            cloned.write_bytes(b"paint")
+            self.assertEqual(image.read_bytes(), b"boardwalk")
+
     def test_exact_duplicates_share_sources_but_matching_art_keeps_distinct_maps(self):
         with TemporaryDirectory() as work:
             folder = Path(work)

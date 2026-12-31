@@ -41,7 +41,15 @@ By default three workers convert up to 160 maps per volume. Adjust `--workers` a
 
 The importer exports each compiled pack, checks every map and texture against its source, then rebuilds the pack and compares SHA-256 digests. The verified collection includes `index.json` with volume hashes, map IDs, titles, slugs, original filenames, EAP hashes and conversion details. Byte-identical files share one entry. Different EAPs with identical startup scenes stay independently editable and link to each other through `same_scene_as`.
 
-Edit a map in `volume-01/maps/`, then rebuild that volume separately to keep the original collection intact.
+To update an existing collection after editing maps or changing shared assets, repack its source directories with the latest `arena_pack`. This preserves the original files and EAP references, refreshes the map counts and hashes, and repeats the export checks. Each map inherits the shared material profiles and keeps its own overrides. If the defaults changed since the last export, pass `--inherit-from path/to/previous/surfaces.json` to identify the inherited rows in older maps.
+
+```sh
+python3 tools/map_builder/collection.py --repack ../build/rust/community-library \
+  --bin-dir "${CARGO_TARGET_DIR:-target}/release" \
+  --out ../build/rust/community-rebuilt
+```
+
+To rebuild a single edited volume separately, run the pack compiler on its source directory.
 
 ```sh
 cargo run -p bulanci_core --bin arena_pack -- \

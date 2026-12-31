@@ -4,9 +4,11 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from build import readable
 from community import Community, ROOT, VAMPIRE_ATLAS, discover, identifier, save_source
 
 
@@ -110,23 +112,29 @@ def volumes(scenes, maximum):
         yield batch
 
 
+def details(level):
+    events = level.get("interactions", {})
+    portals = events.get("portals", [])
+    return dict(id=level["id"], title=level["name"],
+                triggers=sum(bool(p["exits"]) for p in portals),
+                destinations=sum(not p["exits"] for p in portals),
+                exits=sum(len(p["exits"]) for p in portals), mines=len(events.get("mines", [])),
+                vampires=(events.get("vampires") or {}).get("limit", 0),
+                opponents=events.get("opponents", []),
+                disabled=len(level.get("disabled_eap_obstacles", [])),
+                solids=len(level["solids"]), sprites=len(level.get("cutouts", [])),
+                starts=sum(map(len, level["spawns"])), drops=len(level["drops"]))
+
+
 def export_level(task):
     index, scene, folder = task
     try:
         arena = Community(index, scene.slug, scene.stage)
         level = arena.source()
         save_source(level, scene.stage, folder)
-        events = level["interactions"]
-        portals = events.get("portals", [])
-        return dict(id=index, slug=scene.slug, title=level["name"], files=scene.files, sha256=scene.sha256,
-                    key=scene.key, same_scene_as=scene.same_scene_as,
-                    triggers=sum(bool(p["exits"]) for p in portals),
-                    destinations=sum(not p["exits"] for p in portals),
-                    exits=sum(len(p["exits"]) for p in portals), mines=len(events.get("mines", [])),
-                    vampires=events.get("vampires", {}).get("limit", 0),
-                    opponents=events.get("opponents", []),
-                    scale=arena.scale, disabled=len(arena.disabled), solids=len(arena.solids),
-                    sprites=len(arena.cutouts), starts=sum(map(len, arena.spawns)), drops=len(level["drops"]))
+        return dict(slug=scene.slug, files=scene.files, sha256=scene.sha256,
+                    key=scene.key, same_scene_as=scene.same_scene_as, scale=arena.scale,
+                    **details(level))
     except Exception as err:
         raise RuntimeError(f"Unable to convert {scene.slug} from {scene.stage}") from err
 
@@ -176,7 +184,53 @@ def build_collection(scenes, maximum, output, packer, workers, decoder, data):
             volume["maps"] = entries
             result.append(volume)
             print(f'{volume["pack"]}  {volume["bytes"]:,} bytes verified', flush=True)
-    (output / "index.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_index(output, result)
+
+
+def copy_volume(source, folder, defaults):
+    if folder.resolve().is_relative_to(source.resolve()):
+        raise ValueError(f"Choose an output directory outside {source}")
+    shutil.copytree(source, folder, ignore=shutil.ignore_patterns(".*", "*.pack", "__pycache__"))
+    levels = {}
+    for path in sorted((folder / "maps").glob("*.json")):
+        level = json.loads(path.read_text(encoding="utf-8"))
+        if level["slug"] != path.stem:
+            raise ValueError(f"Map slug must match {path.name}")
+        if "surfaces" in level:
+            rows = level.pop("surfaces")
+            overrides = [row for row in rows if row not in defaults]
+            if overrides:
+                level["surfaces"] = overrides
+            if not rows or len(overrides) != len(rows):
+                path.write_text(readable(level), encoding="utf-8", newline="\n")
+        levels[level["slug"]] = details(level)
+    return levels
+
+
+def repack(source, output, packer, defaults):
+    volumes = json.loads((source / "index.json").read_text(encoding="utf-8"))
+    if not volumes:
+        raise ValueError(f"No volumes in {source}")
+    for i, volume in enumerate(volumes, 1):
+        name = f"volume-{i:02}"
+        if volume["pack"] != f"{name}.pack":
+            raise ValueError(f"Expected {name}.pack in the collection index")
+        entries = volume["maps"]
+        print(f"{name}  Repacking {len(entries)} maps", flush=True)
+        folder = output / name
+        stats = copy_volume(source / name, folder, defaults)
+        if sorted(stats) != sorted(entry["slug"] for entry in entries):
+            raise ValueError(f"Map slugs in {name} no longer match the source index")
+        for entry in entries:
+            entry.update(stats[entry["slug"]])
+        entries.sort(key=lambda entry: entry["id"])
+        volume.update(pack_and_check(packer, folder))
+        print(f'{volume["pack"]}  {volume["bytes"]:,} bytes verified', flush=True)
+    write_index(output, volumes)
+
+
+def write_index(output, volumes):
+    (output / "index.json").write_text(json.dumps(volumes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def assemble(args, cache):
@@ -203,21 +257,35 @@ def assemble(args, cache):
 
 def main():
     parser = argparse.ArgumentParser(description="Build and round-trip a collection of editable EAP maps")
-    parser.add_argument("inputs", nargs="+", type=Path)
+    parser.add_argument("inputs", nargs="*", type=Path)
+    parser.add_argument("--repack", type=Path, help="rebuild an editable collection without converting EAP files")
+    parser.add_argument("--inherit-from", type=Path, help="old surfaces.json to compare when converting material overrides")
     parser.add_argument("--data", type=Path, default=ROOT.parent / "orig/bulanci.exe")
-    parser.add_argument("--bin-dir", type=Path, required=True, help="directory with arena_pack and examples/eap_art")
+    parser.add_argument("--bin-dir", type=Path, required=True, help="directory with arena_pack and, for new EAP imports, examples/eap_art")
     parser.add_argument("--out", type=Path, required=True, help="new directory for verified packs and sources")
     parser.add_argument("--work", type=Path, help="cache decoded layouts and reference frames")
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--maps-per-pack", type=int, default=160)
     args = parser.parse_args()
+    if bool(args.inputs) == bool(args.repack):
+        parser.error("provide EAP inputs or --repack with an existing collection")
+    if args.inherit_from and not args.repack:
+        parser.error("--inherit-from requires --repack")
     if args.workers < 1 or not 1 <= args.maps_per_pack <= 255:
         parser.error("use at least one worker and 1 to 255 maps per pack")
     if args.out.exists():
         parser.error("choose a new output directory to preserve edited sources")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=args.out.parent) as temp:
-        assemble(args, args.work or Path(temp))
+        if args.repack:
+            path = args.inherit_from or ROOT / "content/materials/surfaces.json"
+            defaults = json.loads(path.read_text(encoding="utf-8"))
+            output = Path(temp) / "collection"
+            output.mkdir()
+            repack(args.repack, output, executable(args.bin_dir, "arena_pack"), defaults)
+            output.rename(args.out)
+        else:
+            assemble(args, args.work or Path(temp))
 
 
 if __name__ == "__main__":
