@@ -26,6 +26,7 @@ MATERIALS = {name: index for index, name in enumerate((
     "Ashlar", "Brickwork", "Shingles", "Canal", "Woodland", "Window"
 ))}
 MATERIALS["Spark"] = 88
+MATERIALS["Breeze"] = 89
 
 
 def scene_matrices(model):
@@ -107,7 +108,7 @@ def geometry(model, matrices, node_id, primitive):
     return xyz, normal, uv, faces
 
 
-def albedo(model, primitive, uv, styles):
+def albedo(model, primitive, uv, styles, heights):
     material = model.materials[primitive.material] if primitive.material is not None else gltf.Material()
     pbr = material.pbrMetallicRoughness or gltf.PbrMetallicRoughness()
     style = styles.get(material.name, {})
@@ -138,7 +139,18 @@ def albedo(model, primitive, uv, styles):
         rgb *= sample(pixels, coords * (np.asarray(pixels.shape[1::-1]) - 1))
     if not np.isfinite(rgb).all():
         raise ValueError("invalid base color")
-    return np.clip(np.round(rgb * 255), 0, 255), MATERIALS[name], bool(style.get("tint", False))
+    weight = 0 if style.get("tint") else 255
+    if name == "Breeze":
+        wind = np.asarray(style.get("wind"), dtype=float)
+        if wind.shape != (2,) or not np.isfinite(wind).all() or wind[0] == wind[1]:
+            raise ValueError(f"{material.name} requires wind heights [free, fixed]")
+        if style.get("tint"):
+            raise ValueError(f"{material.name} cannot combine wind weights with tint")
+        free, fixed = wind
+        weight = np.round(255 * np.clip((heights - fixed) / (free - fixed), 0, 1))
+    elif "wind" in style:
+        raise ValueError(f"{material.name} wind weights require the Breeze surface")
+    return np.clip(np.round(rgb * 255), 0, 255), MATERIALS[name], weight
 
 
 def encode(model, options=None):
@@ -151,7 +163,7 @@ def encode(model, options=None):
     if missing:
         raise ValueError(f"unmatched materials {sorted(missing)}")
     for material, settings in style.items():
-        if settings.keys() - {"surface", "tint", "color"}:
+        if settings.keys() - {"surface", "tint", "color", "wind"}:
             raise ValueError(f"unrecognized options on {material}")
     matrices = scene_matrices(model)
     batches = []
@@ -162,14 +174,14 @@ def encode(model, options=None):
             continue
         for primitive in model.meshes[node.mesh].primitives:
             positions, normal, uv, faces = geometry(model, matrices, i, primitive)
-            rgb, material, tint = albedo(model, primitive, uv, style)
+            rgb, material, weight = albedo(model, primitive, uv, style, positions[:, 2])
             vertices = np.zeros(len(positions), dtype=VERTEX)
             vertices["pos"] = positions
             vertices["normal"] = normal
             vertices["uv"] = uv
             vertices["surface"] = material
             vertices["color"][:, :3] = rgb
-            vertices["color"][:, 3] = 0 if tint else 255
+            vertices["color"][:, 3] = weight
             compact, remap = np.unique(vertices[faces].ravel(), return_inverse=True)
             batches.append(compact)
             triangles.append(remap.ravel() + count)

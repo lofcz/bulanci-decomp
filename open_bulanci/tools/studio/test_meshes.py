@@ -42,6 +42,29 @@ def unpack(data):
 
 
 class MeshImport(unittest.TestCase):
+    def test_cloth_weights_follow_source_heights_before_mesh_transform(self):
+        doc = model().model
+        cloth = {"surface": "Breeze", "wind": [4, 5]}
+        options = {"materials": {"bulb": cloth}, "scale": 3, "pivot": "bottom_center"}
+        for wind, low, high in (([4, 5], 255, 0), ([3, 5], 128, 0), ([4.25, 4.75], 255, 0),
+                                ([5, 4], 0, 255), ([4, 6], 255, 128)):
+            cloth["wind"] = wind
+            data, _ = unpack(meshes.encode(doc, options))
+            self.assertTrue((data["surface"] == 89).all())
+            expected = np.where(data["pos"][:, 2] == 0, low, high)
+            np.testing.assert_array_equal(data["color"][:, 3], expected)
+        for wind in (None, [5], [5, 5], [4, float("inf")]):
+            cloth["wind"] = wind
+            with self.assertRaisesRegex(ValueError, "wind heights"):
+                meshes.encode(doc, options)
+        cloth["wind"] = [4, 5]
+        cloth["tint"] = True
+        with self.assertRaisesRegex(ValueError, "tint"):
+            meshes.encode(doc, options)
+        cloth["surface"] = "Paint"
+        with self.assertRaisesRegex(ValueError, "Breeze"):
+            meshes.encode(doc, options)
+
     def test_ungrouped_mesh_receives_a_root_and_keeps_its_bind_pose(self):
         source = model()
         doc = source.model

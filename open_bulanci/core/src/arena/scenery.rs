@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 pub const VERTEX_BYTES: usize = 40;
 pub const SURFACE_COUNT: u32 = 24;
 pub const SPARK: u32 = 88;
+pub const BREEZE: u32 = 89;
 const HEADER_BYTES: usize = 12;
 const FOLDERS: [&str; 2] = ["studio/props/", "meshes/"];
 const MAX_VERTICES: usize = 1 << 20;
@@ -262,11 +263,13 @@ impl<'a> Mesh<'a> {
                 "invalid OBMS normal"
             );
             let surface = word(&v[36..40]);
-            ensure!(
-                surface < SURFACE_COUNT || surface == SPARK,
-                "unavailable OBMS surface"
-            );
-            animated |= surface == SPARK;
+            if surface >= SURFACE_COUNT {
+                ensure!(
+                    matches!(surface, SPARK | BREEZE),
+                    "unavailable OBMS surface"
+                );
+                animated = true;
+            }
             for i in 0..3 {
                 lo[i] = lo[i].min(channel(i));
                 hi[i] = hi[i].max(channel(i));
@@ -476,6 +479,7 @@ mod tests {
         }
         let decoded = Mesh::decode(&bytes).unwrap();
         assert_eq!(decoded.hi, [1., 1., 0.]);
+        assert!(!decoded.animated);
         for len in 0..bytes.len() {
             assert!(Mesh::decode(&bytes[..len]).is_err());
         }
@@ -483,10 +487,16 @@ mod tests {
         let start = bad_index.len() - 4;
         bad_index[start..].copy_from_slice(&3u32.to_le_bytes());
         assert!(Mesh::decode(&bad_index).is_err());
-        let mut bad_surface = bytes.clone();
+        let mut material = bytes.clone();
         let start = HEADER_BYTES + VERTEX_BYTES - 4;
-        bad_surface[start..start + 4].copy_from_slice(&SURFACE_COUNT.to_le_bytes());
-        assert!(Mesh::decode(&bad_surface).is_err());
+        for surface in [SURFACE_COUNT, SPARK - 1, BREEZE + 1] {
+            material[start..start + 4].copy_from_slice(&surface.to_le_bytes());
+            assert!(Mesh::decode(&material).is_err());
+        }
+        for surface in [SPARK, BREEZE] {
+            material[start..start + 4].copy_from_slice(&surface.to_le_bytes());
+            assert!(Mesh::decode(&material).unwrap().animated);
+        }
         bytes[HEADER_BYTES..HEADER_BYTES + 4].copy_from_slice(&f32::NAN.to_le_bytes());
         assert!(Mesh::decode(&bytes).is_err());
     }

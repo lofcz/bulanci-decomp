@@ -68,6 +68,8 @@ An optional `embers.mesh.json` beside the source can override materials by name.
 
 `Window` darkens when the linked light goes out. `Spark` moves in the hot air and disappears. `Paint` is the default. Set `color` to three bytes to override the base color or `tint` to true to multiply it by the placement tint. Top-level `pivot` accepts `source`, `center` or `bottom_center`. `scale` accepts one positive number or three axis factors.
 
+For hanging fabric, set the material to `{"surface":"Breeze","wind":[20,77]}`. The first height marks the free edge and the second pins the cloth. Motion falls off linearly between them. The heights use source units before `pivot` and `scale`. Reverse the heights for a plant fixed at the base. This surface uses the tint channel for motion weights, so leave `tint` off.
+
 The importer reads the active GLB scene, applies bind transforms and converts glTF coordinates to world coordinates as (X, −Z, Y). It samples embedded base color textures at the vertices and preserves UVs for the game's material shaders. Use atlas cutouts with indexed UV geometry for finely painted surfaces. For procedural models, add zero-argument functions returning `-> Prop` in `sculpts/*.py`, then use `bake.py`.
 
 ## Generate a new candidate
