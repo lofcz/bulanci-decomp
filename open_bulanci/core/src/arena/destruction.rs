@@ -37,6 +37,16 @@ pub struct State {
 }
 
 impl State {
+    pub fn preview(map: &Map, impacts: impl IntoIterator<Item = (u16, u16)>) -> Self {
+        let mut state = Self::default();
+        for (index, energy) in impacts {
+            if usize::from(index) < map.parts.len() {
+                state.harm(map, index, energy);
+            }
+        }
+        state
+    }
+
     fn locate(&self, index: usize) -> Result<usize, usize> {
         self.parts
             .binary_search_by_key(&index, |part| usize::from(part.index))
