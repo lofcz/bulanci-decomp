@@ -529,3 +529,85 @@ fn a_short_throw_and_dash_redirect_the_same_grenade_across_tape_seeks() -> anyho
     }
     Ok(())
 }
+
+#[test]
+fn the_thrower_releases_exactly_one_grenade_until_the_next_ready_tick() {
+    for weapon in [Weapon::Flash, Weapon::Smoke, Weapon::Explosive] {
+        let from = Point::new(442, 558, 0);
+        let mut frame = actors(from, Point::new(694, 466, 0));
+        let mut combat = Combat::default();
+        frame.players[0].weapon = weapon;
+        assert!(!frame.players[0].recovering_throw(&frame));
+        let launch = Command {
+            weapon: Some(weapon),
+            aim: from + Point::new(128, 0, 2),
+            fire: true,
+            ..Default::default()
+        };
+        tick(&mut combat, &mut frame, &[launch]);
+        let ready = frame.players[0].fire_ready;
+        while frame.tick <= ready {
+            let actor = &frame.players[0];
+            let mut enemy = actor.clone();
+            enemy.motion = Default::default();
+            enemy.ammo.fill(0);
+            enemy.fire_ready = 0;
+            assert_eq!(actor.recovering_throw(&frame), frame.tick < ready);
+            assert_eq!(enemy.recovering_throw(&frame), frame.tick < ready);
+            enemy.spawn(from, frame.tick + 1);
+            enemy.weapon = weapon;
+            assert!(!enemy.recovering_throw(&frame));
+            tick(&mut combat, &mut frame, &[]);
+        }
+    }
+}
+
+#[test]
+fn the_rendered_victim_cannot_lag_behind_the_rushing_players_shoulder() {
+    let a = actors(Point::new(80, 260, 0), Point::new(120, 260, 0));
+    let mut b = a.clone();
+    b.tick += 6;
+    b.players[0].pos.x = 106;
+    b.players[1].pos.x = 142;
+    for z in [0, HEIGHT] {
+        let mut a = a.clone();
+        let mut b = b.clone();
+        a.players[1].pos.z = z;
+        b.players[1].pos.z = z;
+        let mut draw = b.clone();
+        crate::arena::net::interpolate(&mut draw, &a, &b, 0.25, Some(0));
+        let p = &draw.players[1];
+        assert_eq!(draw.players[0].pos, b.players[0].pos);
+        if z == 0 {
+            assert!(p.pos.x >= draw.players[0].pos.x + RADIUS * 2);
+        } else {
+            assert!(p.pos.x > a.players[1].pos.x && p.pos.x < b.players[1].pos.x);
+        }
+    }
+}
+
+#[test]
+fn local_corrections_never_take_a_shortcut_through_another_player() -> anyhow::Result<()> {
+    use crate::arena::net::{Client, Peer, Replicator};
+    let mut scene = actors(Point::new(80, 260, 0), Point::new(111, 260, 0));
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&scene);
+    for packet in host.try_packets(&mut peer)? {
+        client.receive(&packet)?;
+    }
+    scene.tick += 1;
+    client.command(scene.tick, Command::default());
+    scene.players[0].pos.x = 142;
+    host.begin_tick(&scene);
+    for packet in host.try_packets(&mut peer)? {
+        client.receive(&packet)?;
+    }
+
+    for i in 0..=HZ / 10 {
+        let view = client.view(f64::from(scene.tick + i)).unwrap();
+        assert_eq!(view.players[0].pos, scene.players[0].pos);
+    }
+    Ok(())
+}

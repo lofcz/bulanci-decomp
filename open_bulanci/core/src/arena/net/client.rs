@@ -358,19 +358,41 @@ pub fn interpolate(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: O
     blend(frame, a, b, alpha, local, u128::MAX, &[]);
 }
 
+fn crosses_player(from: Point, to: Point, player: Point) -> bool {
+    let diameter = 2 * RADIUS;
+    if player.z + HEIGHT <= from.z.min(to.z)
+        || player.z - HEIGHT >= from.z.max(to.z)
+        || player.x + diameter <= from.x.min(to.x)
+        || player.x - diameter >= from.x.max(to.x)
+        || player.y + diameter <= from.y.min(to.y)
+        || player.y - diameter >= from.y.max(to.y)
+    {
+        return false;
+    }
+    let origin = from - player;
+    let path = to - from;
+    let [x, y, z] = [origin.x, origin.y, origin.z].map(i64::from);
+    let [dx, dy, dz] = [path.x, path.y, path.z].map(i64::from);
+    let mut span = (dx * dx + dy * dy).max(1);
+    let mut at = (-(x * dx + y * dy)).clamp(0, span);
+    let height = z * span + dz * at;
+    if height.abs() >= i64::from(HEIGHT) * span {
+        at = (i64::from(HEIGHT) * height.signum() - z) * dz.signum();
+        span = dz.abs();
+    }
+    let dx = x * span + dx * at;
+    let dy = y * span + dy * at;
+    dx * dx + dy * dy < (i64::from(diameter) * span).pow(2)
+}
+
 fn can_smooth(frame: &Frame, id: u8, pos: Point) -> bool {
     let origin = frame.players[usize::from(id)].pos;
     frame.terrain().clear_pose(origin, pos)
         && !frame.players.iter().any(|other| {
-            if other.id == id
-                || !other.visible
-                || !other.alive()
-                || (other.pos.z - pos.z).abs() >= HEIGHT
-            {
-                return false;
-            }
-            let delta = pos - other.pos;
-            delta.x.pow(2) + delta.y.pow(2) < (2 * RADIUS).pow(2)
+            other.id != id
+                && other.visible
+                && other.alive()
+                && crosses_player(origin, pos, other.pos)
         })
 }
 
@@ -424,9 +446,11 @@ fn blend(
     }
     let alpha = alpha.clamp(0.0, 1.0);
     let sample = if alpha < 1. { a } else { b };
-    let local_live = local
+    let local_pos = local
         .and_then(|id| frame.player(id))
-        .is_some_and(Actor::alive);
+        .filter(|player| player.alive())
+        .map(|player| player.pos);
+    let local_live = local_pos.is_some();
     if !local_live {
         let span = b.tick.saturating_sub(a.tick);
         let tick = a.tick + (f64::from(span) * alpha) as u32;
@@ -464,7 +488,9 @@ fn blend(
             } else {
                 left.pos
             };
-            if different_cover && !rendered.fits(pos) {
+            if (different_cover && !rendered.fits(pos))
+                || local_pos.is_some_and(|origin| crosses_player(pos, pos, origin))
+            {
                 continue;
             }
             player.pos = pos;
