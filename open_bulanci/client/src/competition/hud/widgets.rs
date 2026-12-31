@@ -156,6 +156,43 @@ impl Deck<'_> {
         self.text(x - self.font.width(label) / 2, y, label, color);
     }
 
+    pub(crate) fn edit_line(
+        &mut self,
+        draft: &str,
+        line: &crate::menus::LineEdit,
+        now_ms: u64,
+        [x, y, width]: [i32; 3],
+        centered: bool,
+    ) {
+        let mut start = 0;
+        let mut end = draft.len();
+        while start < line.cursor && self.font.width(&draft[start..line.cursor]) > width {
+            start += draft[start..].chars().next().unwrap().len_utf8();
+        }
+        while end > line.cursor && self.font.width(&draft[start..end]) > width {
+            end = draft[..end].char_indices().next_back().unwrap().0;
+        }
+        let display = &draft[start..end];
+        let tx = if centered {
+            x - self.font.width(display) / 2
+        } else {
+            x
+        };
+        if line.selected {
+            self.fill(
+                tx - 2,
+                y - 11,
+                self.font.width(display) + 4,
+                22,
+                Color::new(30, 100, 137, 255),
+            );
+        } else if let Some((caret, over)) = line.caret(now_ms) {
+            let cx = tx + self.font.width(&draft[start..caret]);
+            self.fill(cx, y - 9, if over { 6 } else { 1 }, 18, GOLD);
+        }
+        self.text(tx, y, display, WHITE);
+    }
+
     pub(crate) fn fit(&self, label: &str, width: i32) -> String {
         if self.font.width(label) <= width {
             return label.to_owned();

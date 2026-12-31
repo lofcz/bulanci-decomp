@@ -447,31 +447,13 @@ impl Lobby {
             }
         };
         if let Some(edit) = self.editing.as_ref().filter(|e| e.field == field) {
-            let mut start = 0;
-            let mut end = edit.draft.len();
-            while start < edit.line.cursor
-                && d.font.width(&edit.draft[start..edit.line.cursor]) > width
-            {
-                start += edit.draft[start..].chars().next().unwrap().len_utf8();
-            }
-            while end > edit.line.cursor && d.font.width(&edit.draft[start..end]) > width {
-                end = edit.draft[..end].char_indices().next_back().unwrap().0;
-            }
-            let display = &edit.draft[start..end];
-            let tx = x(display);
-            if edit.line.selected {
-                d.fill(
-                    tx - 2,
-                    a.cy() - 11,
-                    d.font.width(display) + 4,
-                    22,
-                    Color::new(30, 100, 137, 255),
-                );
-            } else if let Some((caret, over)) = edit.line.caret(self.clock.as_millis() as u64) {
-                let cx = tx + d.font.width(&edit.draft[start..caret]);
-                d.fill(cx, a.cy() - 9, if over { 6 } else { 1 }, 18, GOLD);
-            }
-            d.text(tx, a.cy(), display, WHITE);
+            d.edit_line(
+                &edit.draft,
+                &edit.line,
+                self.clock.as_millis() as u64,
+                [if numeric { a.cx() } else { left }, a.cy(), width],
+                numeric,
+            );
             d.fill(a.x + 2, a.y + a.h - 2, a.w - 4, 2, GOLD);
         } else {
             let display = if field == Field::Room && self.room.is_empty() {
