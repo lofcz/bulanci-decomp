@@ -1,6 +1,9 @@
 use super::{Frame, Map, Point, Projectile};
 use crate::arena::{
-    combat::{aim_at, armed, obscured, view_range, Combat, MINE_ARM_TICKS},
+    combat::{
+        aim_at, armed, blast_damage, blast_radius, obscured, view_range, Combat, HEIGHT,
+        MINE_ARM_TICKS, MINE_PROXIMITY,
+    },
     Actor, Weapon,
 };
 use serde::{Deserialize, Serialize};
@@ -140,6 +143,38 @@ impl super::State {
 }
 
 impl Frame {
+    pub(in crate::arena) fn mined(&self, pos: Point, until: u32) -> bool {
+        let terrain = self.terrain();
+        let center = pos + Point::new(0, 0, HEIGHT / 2);
+        let in_reach =
+            |point: Point| point.distance_squared(pos) < i64::from(MINE_PROXIMITY).pow(2);
+        let exposed = |point: Point| blast_damage(terrain, point, Weapon::Mine, center, center) > 0;
+        if self.ordnance.iter().any(|shot| {
+            shot.weapon == Weapon::Mine
+                && (shot.expires <= until && exposed(shot.pos)
+                    || armed(shot, until) && in_reach(shot.pos) && terrain.clear(shot.pos, center))
+        }) {
+            return true;
+        }
+        let Some(field) = self
+            .interactions
+            .minefield
+            .as_ref()
+            .filter(|f| f.armed(until))
+        else {
+            return false;
+        };
+        let radius = MINE_PROXIMITY.max(blast_radius(Weapon::Mine));
+        self.map().mine_indices(pos, radius).any(|i| {
+            if !field.contains(i) {
+                return false;
+            }
+            let point = field.projectile(&terrain, i).pos;
+            in_reach(point) && terrain.clear(center, point)
+                || field.primed[i / 64] & flag(i) != 0 && exposed(point)
+        })
+    }
+
     pub fn mines(&self) -> impl Iterator<Item = Projectile> + '_ {
         self.interactions.mines(self.map())
     }

@@ -1,6 +1,9 @@
 use super::super::combat::{HEIGHT, RADIUS};
 use super::*;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) fn start(frame: &mut Frame) {
     let map = &*frame.level();
     let economy = economy::enabled(frame);
@@ -57,12 +60,21 @@ pub(super) fn respawns(frame: &mut Frame) {
         }
         let team = p.team;
         let pos = if team == SOLO {
-            best_spawn(&frame.players, &map.drops, team)
+            best_spawn(frame, &map.drops, team)
         } else {
-            best_spawn(&frame.players, &map.spawns[team as usize], team)
-                .or_else(|| best_spawn(&frame.players, &map.drops, team))
+            let base = best_spawn(frame, &map.spawns[team as usize], team);
+            if base.is_some_and(|(_, safety)| safety == Safety::Clear) {
+                base
+            } else {
+                let fallback = best_spawn(frame, &map.drops, team);
+                if fallback.map(|(_, safety)| safety) > base.map(|(_, safety)| safety) {
+                    fallback
+                } else {
+                    base
+                }
+            }
         };
-        if let Some(pos) = pos {
+        if let Some((pos, _)) = pos {
             frame.players[slot].spawn(pos, frame.tick);
         } else {
             frame.players[slot].respawn_at = frame.tick + HZ / 4;
@@ -70,13 +82,20 @@ pub(super) fn respawns(frame: &mut Frame) {
     }
 }
 
-fn best_spawn(players: &[Actor], candidates: &[Point], team: u8) -> Option<Point> {
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum Safety {
+    Mined,
+    Guarded,
+    Clear,
+}
+
+fn best_spawn(frame: &Frame, candidates: &[Point], team: u8) -> Option<(Point, Safety)> {
     candidates
         .iter()
         .copied()
         .filter_map(|pos| {
             let mut nearest = i64::MAX;
-            for player in players.iter().filter(|player| player.alive()) {
+            for player in frame.players.iter().filter(|player| player.alive()) {
                 let d = distance(pos, player.pos);
                 if d < i64::from(2 * RADIUS).pow(2) && pos.z.abs_diff(player.pos.z) < HEIGHT as u32
                 {
@@ -86,8 +105,24 @@ fn best_spawn(players: &[Actor], candidates: &[Point], team: u8) -> Option<Point
                     nearest = nearest.min(d);
                 }
             }
-            Some((pos, nearest))
+            if !frame.terrain().fits(pos) {
+                return None;
+            }
+            let safety = if frame.mined(pos, frame.tick.saturating_add(HZ / 4)) {
+                Safety::Mined
+            } else if frame
+                .map()
+                .interactions
+                .sentries
+                .iter()
+                .any(|s| s.covers(frame, pos))
+            {
+                Safety::Guarded
+            } else {
+                Safety::Clear
+            };
+            Some((pos, safety, nearest))
         })
-        .max_by_key(|(_, nearest)| *nearest)
-        .map(|(pos, _)| pos)
+        .max_by_key(|&(_, safety, nearest)| (safety, nearest))
+        .map(|(pos, safety, _)| (pos, safety))
 }

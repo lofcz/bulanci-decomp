@@ -36,6 +36,10 @@ pub struct Watch {
 }
 
 impl Sentry {
+    pub(in crate::arena) fn covers(&self, frame: &Frame, pos: Point) -> bool {
+        self.active(frame) && self.lanes.iter().any(|lane| lane.sees(frame, pos))
+    }
+
     pub(super) fn validate(&self, map: &Map) -> Result<()> {
         ensure!(
             usize::from(self.body) < map.parts.len()
@@ -77,13 +81,19 @@ impl Sentry {
     }
 
     fn populated(&self, frame: &Frame, lane: &Lane) -> bool {
-        frame.players.iter().any(|actor| {
-            actor.alive()
-                && inside(actor.pos, lane.min, lane.max)
-                && frame
-                    .terrain()
-                    .clear(lane.muzzle, super::super::combat::aim_at(actor))
-        })
+        frame
+            .players
+            .iter()
+            .any(|actor| actor.alive() && lane.sees(frame, actor.pos))
+    }
+}
+
+impl Lane {
+    fn sees(&self, frame: &Frame, pos: Point) -> bool {
+        inside(pos, self.min, self.max)
+            && frame
+                .terrain()
+                .clear(self.muzzle, pos + Point::new(0, 0, super::HEIGHT / 2))
     }
 }
 
