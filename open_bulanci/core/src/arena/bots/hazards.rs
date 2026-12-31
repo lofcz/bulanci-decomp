@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn sidesteps_after_only_visible_sentry_warnings_and_denies_the_shot() {
+    fn sidesteps_visible_warnings_before_a_sentry_retracts_or_fires() {
         for name in ["retail_eight_bit", "retail_bedtime_story"] {
             for index in 0..2 {
                 let mut frame = guard_scenario(name, index);
@@ -153,6 +153,7 @@ mod tests {
                     reaction: 10,
                     ..Style::default()
                 };
+                let health = frame.players[0].hp;
                 let mut evaded = false;
                 while frame.tick < start + sentry.windup {
                     let mut cmd = Command::default();
@@ -176,8 +177,23 @@ mod tests {
                     combat.step(&mut frame, &[cmd]);
                 }
                 assert!(evaded, "{name} lane {index}");
-                assert!(frame.ordnance.is_empty());
-                assert!(!frame.events.iter().any(|e| matches!(e, Event::Shot { .. })));
+                let lane = &sentry.lanes[index];
+                let pos = frame.players[0].pos;
+                assert!(
+                    !(lane.min.x..=lane.max.x).contains(&pos.x)
+                        || !(lane.min.y..=lane.max.y).contains(&pos.y)
+                );
+                let fired = frame
+                    .events
+                    .iter()
+                    .any(|e| matches!(e, Event::Shot { from, .. } if *from == lane.muzzle));
+                assert_eq!(fired, !sentry.retreat_if_empty);
+                assert_eq!(frame.ordnance.is_empty(), sentry.retreat_if_empty);
+                while !frame.ordnance.is_empty() && frame.tick < start + sentry.duration {
+                    frame.tick += 1;
+                    combat.step(&mut frame, &[]);
+                }
+                assert_eq!(frame.players[0].hp, health, "{name} lane {index}");
             }
         }
     }
