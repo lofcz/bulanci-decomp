@@ -429,17 +429,22 @@ impl Feed {
         frame: &Frame,
         camera: Camera,
         seat: Option<u8>,
-    ) {
+    ) -> Option<Point> {
         let mut scene = Scene::new(camera, frame);
+        let mut impact = None;
         if let Some(actor) = seat.and_then(|id| frame.player(id)) {
             scene.focus(actor.pos);
             if self.local == seat {
-                scene.exposure = optics::exposure(&self.controls, frame, actor, &self.effects);
+                if let Some(view) = optics::exposure(&self.controls, frame, actor, &self.effects) {
+                    scene.exposure = Some((view.target, view.radius));
+                    impact = view.impact.then_some(view.target);
+                }
             }
         }
         cast.scene(&mut scene, camera, frame, seat);
         self.effects.scene(&mut scene, frame, camera, cast);
         canvas.world = Some(scene);
+        impact
     }
 
     fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
@@ -448,12 +453,12 @@ impl Feed {
             font.center(canvas, 400, 270, "Connecting to arena", WHITE);
             return;
         };
-        self.scene(canvas, cast, frame, camera, seat);
+        let impact = self.scene(canvas, cast, frame, camera, seat);
         self.effects.overlay(canvas, frame, camera, seat);
         if let Some(id) = self.local.filter(|_| seat.is_some()) {
             if self.alive && !self.hud.modal() {
                 if let Some(actor) = frame.player(id) {
-                    optics::sight(canvas, font, &self.controls, frame, actor);
+                    optics::sight(canvas, font, &self.controls, frame, actor, impact);
                     self.controls.crosshair(canvas, frame, actor);
                 }
             }

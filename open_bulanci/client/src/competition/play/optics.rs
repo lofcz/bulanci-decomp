@@ -1,12 +1,19 @@
 use super::*;
 use bulanci_core::arena::{combat, Actor, Weapon};
 
+#[derive(Debug, PartialEq)]
+pub(super) struct Exposure {
+    pub target: Point,
+    pub radius: f32,
+    pub impact: bool,
+}
+
 pub(super) fn exposure(
     controls: &Controls,
     frame: &Frame,
     actor: &Actor,
     effects: &Effects,
-) -> Option<(Point, f32)> {
+) -> Option<Exposure> {
     if !controls.scoped
         || actor.weapon != Weapon::Sniper
         || !actor.alive()
@@ -19,7 +26,7 @@ pub(super) fn exposure(
     let radius = (combat::HEIGHT / 2 + combat::RADIUS) as f32 * camera.zoom;
     let mut best = (radius * 1.5).powi(2);
     let mut opening = None;
-    let mut reveal = |center: Point, strength: f32| {
+    let mut reveal = |center: Point, strength: f32, impact: bool| {
         let [x, y] = camera.project(center);
         let distance = (x - controls.reticle[0]).powi(2) + (y - controls.reticle[1]).powi(2);
         if distance >= best || eye.distance_squared(center) > i64::from(combat::SNIPER_RANGE).pow(2)
@@ -31,16 +38,20 @@ pub(super) fn exposure(
                 return;
             }
             best = distance;
-            opening = Some((target, radius * strength));
+            opening = Some(Exposure {
+                target,
+                radius: radius * strength,
+                impact,
+            });
         }
     };
     for other in &frame.players {
         if other.visible && other.alive() && !actor.allied(other) {
-            reveal(aim_at(other), 1.);
+            reveal(aim_at(other), 1., false);
         }
     }
     if let Some((at, strength)) = effects.sniper_impact(frame, actor.id) {
-        reveal(at, strength);
+        reveal(at, strength, true);
     }
     opening
 }
@@ -63,18 +74,26 @@ pub(super) fn sight(
     controls: &Controls,
     frame: &Frame,
     actor: &Actor,
+    impact: Option<Point>,
 ) {
     if !controls.scoped || actor.weapon != Weapon::Sniper {
         return;
     }
     let from = aim_at(actor);
-    let cover = controls.scope_cover();
-    let to = cover.unwrap_or_else(|| controls.target(frame, actor));
+    let ready = actor.fire_ready <= frame.tick;
+    let impact = impact.filter(|&target| {
+        let [x, y] = controls.camera.project(target);
+        let [u, v] = controls.reticle;
+        !ready && (x - u).hypot(y - v) <= controls.camera.zoom * combat::RADIUS as f32
+    });
+    let cover = controls.scope_cover().filter(|_| impact.is_none());
+    let to = impact
+        .or(cover)
+        .unwrap_or_else(|| controls.target(frame, actor));
     let length = from.distance_squared(to).isqrt();
     let range = combat::SNIPER_RANGE as i64;
     let blocked = cover.is_some() || length > range || !combat::visible(frame, from, to);
     let friendly = !blocked && combat::friendly_blocker(frame, actor, to);
-    let ready = actor.fire_ready <= frame.tick;
     let steady = combat::accuracy(frame, actor).spread == 0;
     let color = if blocked || friendly {
         RED
@@ -171,7 +190,7 @@ fn scoped_foreground_only_opens_near_an_exposed_opponent() -> Result<()> {
     assert_eq!(opening(&scope, &scene), None);
     scope.scoped = true;
     assert_eq!(
-        opening(&scope, &scene).unwrap().0,
+        opening(&scope, &scene).unwrap().target,
         feet + Point::new(0, 0, 2)
     );
     scope.reticle = [40., 200.];

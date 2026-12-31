@@ -28,6 +28,20 @@ fn scene(slug: &str, a: Point, b: Point) -> Result<Frame> {
     Ok(frame)
 }
 
+fn cycling(frame: &image::RgbaImage) -> usize {
+    let scale = frame.width() as f32 / 800.;
+    frame
+        .enumerate_pixels()
+        .filter(|(_, row, pixel)| {
+            let [r, g, b, _] = pixel.0;
+            (482. ..505.).contains(&(*row as f32 / scale))
+                && r.abs_diff(GOLD.r) < 36
+                && g.abs_diff(GOLD.g) < 30
+                && b.abs_diff(GOLD.b) < 30
+        })
+        .count()
+}
+
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
@@ -39,7 +53,8 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
     )?;
     let font = Font(&large);
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
-    let mut render = |feed: &Feed, label: &str| -> Result<_> {
+    let mut render = |feed: &Feed, label: &str, scale: f32| -> Result<_> {
+        renderer.set_arena_scale(Some(scale));
         let mut canvas = Canvas::new();
         feed.draw(&mut canvas, &font, &cast);
         renderer.draw(&canvas)?;
@@ -83,7 +98,7 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
         input.inside = true;
         input.mouse = (x, y);
         feed.sample(&input);
-        let normal = render(&feed, slug)?;
+        let normal = render(&feed, slug, 1.)?;
         input.right_pressed_at = Some((x, y));
         input.right_down = true;
         feed.sample(&input);
@@ -99,28 +114,39 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
             input.mouse = (x, y);
             feed.sample(&input);
         }
-        let scoped = render(&feed, &format!("{slug}_scope"))?;
-        assert_ne!(normal, scoped);
-        feed.screen.as_mut().unwrap().players[1].visible = false;
-        let hidden = render(&feed, &format!("{slug}_hidden"))?;
-        feed.screen.as_mut().unwrap().players[1].visible = true;
         let [cx, cy] = feed.controls.camera.project(target);
         let radius = feed.controls.camera.zoom * combat::RADIUS as f32;
-        let exposed_pixels = scoped
-            .enumerate_pixels()
-            .filter(|(x, y, p)| {
-                let [r, g, b, _] = p.0;
-                (*x as f32 - cx).abs() < radius
-                    && (*y as f32 - cy).abs() < radius
-                    && r > g.saturating_add(32)
-                    && r > b.saturating_add(32)
-                    && **p != hidden[(*x, *y)]
-            })
-            .count();
-        assert!(
-            exposed_pixels > 100,
-            "{slug} only {exposed_pixels} visible player pixels"
-        );
+        let mut scope = |scale: f32, label: &str| -> Result<_> {
+            let scoped = render(&feed, &format!("{label}_scope"), scale)?;
+            assert_eq!(
+                scoped.dimensions(),
+                ((800. * scale) as u32, (600. * scale) as u32)
+            );
+            feed.screen.as_mut().unwrap().players[1].visible = false;
+            let hidden = render(&feed, &format!("{label}_hidden"), scale)?;
+            feed.screen.as_mut().unwrap().players[1].visible = true;
+            let exposed_pixels = scoped
+                .enumerate_pixels()
+                .filter(|(x, y, p)| {
+                    let [r, g, b, _] = p.0;
+                    (*x as f32 / scale - cx).abs() < radius
+                        && (*y as f32 / scale - cy).abs() < radius
+                        && r > g.saturating_add(32)
+                        && r > b.saturating_add(32)
+                        && **p != hidden[(*x, *y)]
+                })
+                .count();
+            assert!(
+                exposed_pixels as f32 > 100. * scale.powi(2),
+                "{label} only {exposed_pixels} visible player pixels"
+            );
+            Ok(scoped)
+        };
+        let scoped = scope(1., slug)?;
+        assert_ne!(normal, scoped);
+        if slug == "rooftops" {
+            scope(1.5, "rooftops_scaled")?;
+        }
         let (x, y) = input.mouse;
         if let Some(pos) = crossing {
             let mut lane = frame.clone();
@@ -133,7 +159,7 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
             mate.spawn(pos, 0);
             lane.players.push(mate);
             feed.from_game(SILENT, &lane, Some(0));
-            let warning = render(&feed, "friendly")?;
+            let warning = render(&feed, "friendly", 1.)?;
             let red = warning
                 .enumerate_pixels()
                 .filter(|(px, py, p)| {
@@ -164,8 +190,12 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
         assert!(!frame.players[1].alive(), "{slug} {:?}", frame.events);
         feed.from_game(SILENT, &frame, Some(0));
         feed.focus(SILENT, Duration::from_secs_f32(1. / 60.));
-        let impact = render(&feed, &format!("{slug}_impact"))?;
+        let impact = render(&feed, &format!("{slug}_impact"), 1.)?;
         assert_ne!(scoped, impact);
+        assert!(
+            cycling(&impact) > 100,
+            "{slug} missing the rifle cycling readout"
+        );
         assert_eq!(
             feed.effects.sniper_impact(&frame, 0),
             Some((target, 1.)),
@@ -173,16 +203,20 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
         );
         assert!(feed.effects.sniper_impact(&frame, 1).is_none());
         if slug == "rooftops" {
+            let scaled = render(&feed, "rooftops_scaled_impact", 1.5)?;
+            assert!(cycling(&scaled) > 100);
             frame.events.clear();
             frame.tick += HZ / 8;
             feed.from_game(SILENT, &frame, Some(0));
-            let burst = render(&feed, "rooftops_burst")?;
+            let burst = render(&feed, "rooftops_burst", 1.)?;
+            assert!(cycling(&burst) > 100);
             let (_, strength) = feed.effects.sniper_impact(&frame, 0).unwrap();
             assert!((0. ..1.).contains(&strength));
             frame.tick += HZ / 4;
             feed.from_game(SILENT, &frame, Some(0));
-            let settled = render(&feed, "rooftops_settled")?;
+            let settled = render(&feed, "rooftops_settled", 1.)?;
             assert!(feed.effects.sniper_impact(&frame, 0).is_none());
+            assert!(cycling(&settled) < 100);
             let changed = burst
                 .enumerate_pixels()
                 .filter(|(x, y, p)| {
