@@ -140,7 +140,7 @@ impl View<'_> {
             let (s, c) = turn.sin_cos();
             let speed = (1.34 + energy * 0.25) * (1. + 0.58 * (a * 1.67).cos());
             let life = 9 + i as u32 % 8;
-            let t = unit(age, life);
+            let t = unit(age + 1, life);
             if t >= 1. {
                 continue;
             }
@@ -155,8 +155,8 @@ impl View<'_> {
             }
             let size = 1.6 + 1.6 * c.abs() + 0.1 * energy;
             let ink = tint([171, 12, 22], 1. - t * t * 0.78);
-            self.scene.streak(at((t - 0.18).max(0.)), end, size, ink);
-            self.dab(Brush::Chip, end, size * 1.38, size * 1.25, ink);
+            self.scene
+                .droplet(at((t - 0.21).max(0.)), end, size * 1.35, ink);
         }
     }
 }

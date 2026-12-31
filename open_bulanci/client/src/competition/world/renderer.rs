@@ -704,7 +704,7 @@ impl Renderer {
                 feet: vector(beam.from),
                 tint: beam.tint,
                 kind: STREAK,
-                slope: [0., f32::from(beam.flare)],
+                slope: [0., f32::from(beam.style as u8)],
             });
         }
         let count = self.sprites.len() as u32;

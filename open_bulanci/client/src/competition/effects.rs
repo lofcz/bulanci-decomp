@@ -280,11 +280,16 @@ impl View<'_> {
                     _ => 14.,
                 };
                 let start = p.pos - scaled(p.velocity, clearance.min(length));
-                self.scene
-                    .streak(start, p.pos, 3.8, Color::new(255, 136, 35, 142));
-                self.scene
-                    .streak(start, p.pos, 1.8, Color::new(255, 237, 157, 240));
-                self.dab(Brush::Chip, p.pos, 4., 4., Color::new(255, 248, 203, 255));
+                self.scene.tracer(
+                    start,
+                    p.pos,
+                    if p.weapon == Weapon::Shotgun {
+                        3.8
+                    } else {
+                        5.4
+                    },
+                    Color::new(255, 126, 22, 255),
+                );
                 return;
             }
         };

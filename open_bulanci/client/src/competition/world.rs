@@ -164,12 +164,20 @@ struct Flash {
     intensity: f32,
 }
 
+#[derive(Clone, Copy)]
+enum Trail {
+    Beam,
+    Flare,
+    Tracer,
+    Drop,
+}
+
 struct Streak {
     from: Point,
     to: Point,
     width: f32,
     tint: Color,
-    flare: bool,
+    style: Trail,
 }
 
 pub struct Scene {
@@ -357,28 +365,30 @@ impl Scene {
     }
 
     pub fn streak(&mut self, from: Point, to: Point, width: f32, tint: Color) {
-        self.trail(Streak {
-            from,
-            to,
-            width,
-            tint,
-            flare: false,
-        })
+        self.trail(from, to, width, tint, Trail::Beam)
     }
 
     pub fn flare(&mut self, from: Point, to: Point, width: f32, tint: Color) {
-        self.trail(Streak {
-            from,
-            to,
-            width,
-            tint,
-            flare: true,
-        })
+        self.trail(from, to, width, tint, Trail::Flare)
     }
 
-    fn trail(&mut self, beam: Streak) {
-        if beam.width > 0. && beam.tint.a > 0 && beam.from != beam.to {
-            self.streaks.push(beam);
+    pub fn tracer(&mut self, from: Point, to: Point, width: f32, tint: Color) {
+        self.trail(from, to, width, tint, Trail::Tracer)
+    }
+
+    pub fn droplet(&mut self, from: Point, to: Point, width: f32, tint: Color) {
+        self.trail(from, to, width, tint, Trail::Drop)
+    }
+
+    fn trail(&mut self, from: Point, to: Point, width: f32, tint: Color, style: Trail) {
+        if width > 0. && tint.a > 0 && from != to {
+            self.streaks.push(Streak {
+                from,
+                to,
+                width,
+                tint,
+                style,
+            });
         }
     }
 

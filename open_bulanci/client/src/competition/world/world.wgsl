@@ -207,6 +207,10 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
     return Sprite(clip(p),p,source.xy+source.zw*c,disc,color,kind,sign(area.zw),mip,vec4f(feet,slope.y),scatter);
 }
 
+const flare_stroke=1u;
+const tracer_stroke=2u;
+const droplet_stroke=3u;
+
 struct Figure {
     @location(0) color:vec4f,
     @builtin(frag_depth) z:f32,
@@ -228,9 +232,26 @@ fn figure(v:Sprite) -> Figure {
         return Figure(vec4f(v.tint.rgb,v.tint.a*a*a*a),v.pixel.z);
     }
     if v.kind==4u {
-        if v.source.w>0. {
-            let along=v.disc.x*0.5+0.5;
-            let across=abs(v.disc.y);
+        let style=u32(v.source.w);
+        let along=saturate(v.disc.x*0.5+0.5);
+        let across=abs(v.disc.y);
+        if style==tracer_stroke {
+            let tip=1.-smoothstep(0.88,1.,along);
+            let radius=0.16+0.75*along*tip;
+            let heat=1.-smoothstep(0.08,radius,across);
+            let film=smoothstep(0.,0.76,along)*(1.-smoothstep(0.95,1.,along));
+            let light=mix(v.tint.rgb,vec3f(1.,1.,0.91),heat*along);
+            return Figure(vec4f(light,v.tint.a*film*heat),v.pixel.z);
+        }
+        if style==droplet_stroke {
+            let bulb=smoothstep(0.,0.74,along)*(1.-smoothstep(0.76,1.,along));
+            let radius=0.12+0.85*sqrt(bulb);
+            let dye=1.-smoothstep(radius*0.53,radius,across);
+            let shine=max(0.,1.-length(vec2f(along-0.73,v.disc.y+0.24)*vec2f(8.,3.)));
+            let rgb=v.tint.rgb*(0.62+0.38*dye)+vec3f(0.32,0.11,0.08)*shine*shine;
+            return Figure(vec4f(rgb,v.tint.a*dye*smoothstep(0.,0.27,along)),v.pixel.z);
+        }
+        if style==flare_stroke {
             let pressure=pow(1.-along,1.35);
             let skirt=pressure*(0.6+0.35*sin(5.2*along));
             let flare=1.-smoothstep(skirt*0.48,skirt+0.055,across);
