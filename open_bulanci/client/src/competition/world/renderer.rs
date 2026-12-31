@@ -21,6 +21,7 @@ const GLOW: u32 = 3;
 const STREAK: u32 = 4;
 const CAST_SHADOW: u32 = 5;
 const TUMBLE: u32 = 6;
+const SCATTER: u32 = 1 << 12;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -56,7 +57,7 @@ impl Billboard {
             Finish::Blood => 0.77,
             _ => 1.,
         };
-        let slot = if mark.finish == Finish::Scorch {
+        let slot = if mark.finish.clip_to_volume() {
             let origin = mark.pos + Point::new(0, 0, 1);
             volumes
                 .iter()
@@ -798,12 +799,12 @@ impl Renderer {
             };
             let area = |r: Rect| [r.x, r.y, r.width, r.height];
             let (feet, kind, slope) = match item.projection {
-                Projection::Volume(index) => {
+                Projection::Volume { index, scatter } => {
                     let source = vector(scene.volumes[index as usize]);
                     let offset = dot(delta(vector(item.feet), source), front);
                     (
                         source,
-                        lighting::FIRST_VOLUME + index,
+                        (lighting::FIRST_VOLUME + index) | if scatter { SCATTER } else { 0 },
                         [offset, VOLUME_RANGE],
                     )
                 }

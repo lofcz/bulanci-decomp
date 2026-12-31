@@ -151,7 +151,18 @@ impl Camera {
 enum Projection {
     Upright,
     Tumble(f32),
-    Volume(u32),
+    Volume { index: u32, scatter: bool },
+}
+
+pub(super) enum VolumePaint {
+    Image(Option<Rect>),
+    Cloud { flat: Rect, detail: Rect },
+}
+
+impl From<Option<Rect>> for VolumePaint {
+    fn from(rect: Option<Rect>) -> Self {
+        Self::Image(rect)
+    }
 }
 
 struct Sprite {
@@ -338,13 +349,17 @@ impl Scene {
     pub(super) fn plume(
         &mut self,
         texture: &Texture,
-        source: Option<Rect>,
+        paint: impl Into<VolumePaint>,
         screen: Rect,
         tint: Color,
         center: Point,
         origin: Point,
     ) {
         let next = self.volumes.len();
+        let (source, detail) = match paint.into() {
+            VolumePaint::Image(source) => (source, None),
+            VolumePaint::Cloud { flat, detail } => (Some(flat), Some(detail)),
+        };
         let slot = self
             .volumes
             .iter()
@@ -354,8 +369,13 @@ impl Scene {
             self.billboard(texture, source, screen, tint, center);
             return;
         }
-        if let Some(sprite) = self.push_sprite(texture, None, source, screen, tint, center) {
-            sprite.projection = Projection::Volume(slot as u32);
+        if let Some(sprite) =
+            self.push_sprite(texture, None, detail.or(source), screen, tint, center)
+        {
+            sprite.projection = Projection::Volume {
+                index: slot as u32,
+                scatter: detail.is_some(),
+            };
             if slot == next {
                 self.volumes.push(origin);
             }

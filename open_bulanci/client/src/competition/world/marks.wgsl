@@ -36,6 +36,7 @@ const rip=7u;
 const landing_mark=8u;
 const leaves=9u;
 const ceramic=10u;
+const cloud_shadow=11u;
 
 fn landing(xy:vec2f, d:f32, tint:vec4f, edge:f32) -> vec4f {
     let a=abs(xy);
@@ -73,6 +74,18 @@ fn stain(v:Stamp) -> @location(0) vec4f {
     let seed=v.bounds.w;
     let edge=clamp(0.65/(scene.center.w*v.bounds.x),0.012,0.28);
     if v.style==landing_mark {return landing(xy,d,v.pigment,edge);}
+    if v.style==cloud_shadow {
+        if v.shadow.x==0. {discard;}
+        let ray=v.bounds.x*(v.tangent*xy.x+cross(v.normal,v.tangent)*xy.y);
+        let open=visible(u32(v.shadow.x),ray,length(ray),v.shadow.y);
+        if open<0.92 {discard;}
+        let shift=scene.sun.xy*0.33;
+        let radial=length(ray.xy/v.bounds.x+shift);
+        let cover=1.-smoothstep(0.35,0.93,radial+0.12*(noise(p.xy*0.04)-0.5));
+        let skirt=1.-smoothstep(0.78,1.,d);
+        let sun=sunshine(p+v.normal*1.25);
+        return vec4f(v.pigment.rgb,v.pigment.a*cover*skirt*(0.25+sun*0.75));
+    }
     let graininess=noise(xy*7.+seed);
     let r=d+0.29*(graininess-0.5);
     let dir=xy/max(0.001,d);

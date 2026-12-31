@@ -180,6 +180,7 @@ fn ground_light(p:vec3f) -> f32 {
 }
 
 const tumble=6u;
+const scattering=4096u;
 
 struct Sprite {
     @builtin(position) pixel:vec4f,
@@ -263,6 +264,45 @@ struct Figure {
     @builtin(frag_depth) z:f32,
 }
 
+fn transport(n:vec3f,l:vec3f, thin:f32)->f32 {
+    let direct=saturate(dot(n,l)*0.63+0.38);
+    let through=saturate(-dot(l,scene.eye.xyz));
+    let forward=through*through;
+    return 0.13+0.88*direct+thin*(0.2+0.78*forward*forward);
+}
+
+fn smoke_color(v:Sprite,p:vec3f,field:vec3f)->vec3f {
+    let slope=field.xy*2.-1.;
+    let z=sqrt(saturate(1.-dot(slope,slope)));
+    let normal=scene.right.xyz*slope.x+scene.down.xyz*slope.y+scene.eye.xyz*z;
+    let thin=1.-field.z;
+    let pigment=v.tint.rgb*(0.69+field.z*0.35);
+    let sky=scene.ambient.rgb*(0.71+normal.z*0.16)+scene.haze.rgb*0.18;
+    let fill=mix(sky,vec3f(dot(sky,vec3f(0.3,0.58,0.12))),0.56);
+    let sun=scene.daylight.rgb*v.sunlight*transport(normal,scene.sun.xyz,thin);
+    var radiance=pigment*(fill+sun);
+    let cell=vec2u(v.pixel.xy/vec2f(80.,75.));
+    let tile=(cell.x+cell.y*10u)*2u;
+    for (var i=0u;i<8u;i++) {
+        let handle=scene.tiles[tile+i/4u][i%4u];
+        if handle==0u {break;}
+        let index=handle-1u;
+        let light=scene.lights[index];
+        let ray=light.origin.xyz-p;
+        let radius=light.origin.w;
+        let d2=max(0.001,dot(ray,ray));
+        if d2>=radius*radius { continue; }
+        let d=sqrt(d2);
+        let attenuation=1.-d/radius;
+        let incident=light.color.rgb*light.color.w*attenuation*attenuation;
+        let glow=transport(normal,ray/d,thin);
+        let scatter=mix(pigment,vec3f(1.),0.22)*glow;
+        radiance+=incident*scatter*visible(index,-ray,d,radius);
+    }
+    let bright=max(vec3f(0.),radiance-0.72);
+    return min(radiance,vec3f(0.72))+bright/(1.+bright*3.1);
+}
+
 @fragment
 fn figure(v:Sprite) -> Figure {
     let falloff=1.-dot(v.disc,v.disc);
@@ -313,7 +353,8 @@ fn figure(v:Sprite) -> Figure {
     let texel = vec2i(floor(v.uv));
     let uv=v.uv/vec2f(textureDimensions(base_sheet));
     var dye=vec4f(0.);
-    if v.kind==1u || v.kind==tumble {
+    let cloud=(v.kind&scattering)!=0u;
+    if v.kind==1u || v.kind==tumble || cloud {
         dye=textureSampleLevel(base_sheet,portrait,uv,v.mip);
     } else {
         dye=textureLoad(base_sheet,texel,0);
@@ -328,10 +369,14 @@ fn figure(v:Sprite) -> Figure {
     if v.kind>tumble {
         p+=scene.eye.xyz*max(0.,(v.source.z+0.65-p.z)/max(0.07,scene.eye.z));
         let ray=p-v.source.xyz;
-        let open=visible(v.kind,ray,length(ray),v.source.w);
+        let open=visible(v.kind&~scattering,ray,length(ray),v.source.w);
         diffuse.a*=smoothstep(0.35,0.82,open);
         if diffuse.a<=0. {
             discard;
+        }
+        if cloud {
+            let color=smoke_color(v,p,dye.rgb);
+            return Figure(vec4f(color,diffuse.a),depth(p));
         }
     }
     if v.kind==1u {

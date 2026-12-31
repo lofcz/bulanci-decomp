@@ -35,6 +35,15 @@ impl Brush {
     pub fn smoke(index: usize) -> Self {
         [Self::Plume, Self::Fold, Self::Billow, Self::Dust][index % 4]
     }
+
+    pub fn detail(self) -> Rect {
+        Rect::new(
+            self.rect().x + 0.5,
+            (ROWS * SIDE) as f32 + 0.5,
+            (SIDE - 1) as f32,
+            (SIDE - 1) as f32,
+        )
+    }
 }
 
 fn clamp(x: f32) -> f32 {
@@ -46,10 +55,10 @@ fn smooth(t: f32) -> f32 {
     v * v * (3. - 2. * v)
 }
 
-fn puff(mut x: f32, mut y: f32, phase: f32) -> (f32, f32) {
+fn puff(mut x: f32, mut y: f32, phase: f32) -> (f32, f32, [f32; 3]) {
     let rim = clamp((1. - x * x - y * y) * 5.);
     if rim == 0. {
-        return (0., 0.);
+        return (0., 0., [0.5, 0.5, 0.]);
     }
     let mut frequency = 5.;
     let mut detail = 0.;
@@ -65,6 +74,9 @@ fn puff(mut x: f32, mut y: f32, phase: f32) -> (f32, f32) {
     }
     let mut density = 0.0_f32;
     let mut highlight = 0.0_f32;
+    let mut slope = [0.; 2];
+    let mut weight = 0.;
+    let mut thickness = 0.0_f32;
     for lobe in 0..=11 {
         let (u, v) = (phase + lobe as f32 * 2.4).sin_cos();
         let offset = if lobe < 8 { 0.48 } else { 0.19 };
@@ -73,13 +85,27 @@ fn puff(mut x: f32, mut y: f32, phase: f32) -> (f32, f32) {
         let dy = (y - offset * v) / size;
         let radial = clamp(1. - dx * dx - dy * dy);
         density += radial;
+        let w = radial * radial;
+        weight += w;
+        slope[0] += dx * w;
+        slope[1] += dy * w;
+        thickness = thickness.max(radial.sqrt() * size * 2.2);
         highlight = highlight.max(radial.sqrt() * (0.66 - 0.27 * dx - 0.58 * dy));
     }
     let shade = 0.56 + 0.51 * highlight - 0.16 * y + detail * 0.43;
-    (shade, rim * smooth(density * 1.14))
+    let gain = 0.85 / (weight + 0.015);
+    let u = slope[0] * gain + 0.41 * x;
+    let v = slope[1] * gain + 0.41 * y;
+    let projected = 0.5 / (u * u + v * v).max(1.).sqrt();
+    let body = thickness * 0.83 + density * 0.068 + detail * 0.40;
+    (
+        shade,
+        rim * smooth(density * 1.14),
+        [0.5 + u * projected, 0.5 + v * projected, body],
+    )
 }
 
-fn sample(kind: Brush, x: f32, y: f32) -> (f32, f32) {
+fn sample(kind: Brush, x: f32, y: f32, volumes: &mut Vec<u8>) -> (f32, f32) {
     let r = (x * x + y * y).sqrt();
     let falloff = clamp(1. - r);
     match kind {
@@ -94,7 +120,10 @@ fn sample(kind: Brush, x: f32, y: f32) -> (f32, f32) {
             (1., smooth((1. - diamond) * 12.))
         }
         Brush::Plume | Brush::Fold | Brush::Billow | Brush::Dust => {
-            puff(x, y, kind as u8 as f32 * 1.71)
+            let (light, alpha, field) = puff(x, y, kind as u8 as f32 * 1.71);
+            volumes.extend(field.map(|v| (clamp(v) * 255.).round() as u8));
+            volumes.push((clamp(alpha) * 255.) as u8);
+            (light, alpha)
         }
         Brush::Feather => {
             let skew = x - y * 0.54 + 0.21 * (1. - y * y);
@@ -123,15 +152,17 @@ pub(super) fn brushes() -> Result<Texture> {
     ];
     let width = SIDE * COLUMNS;
     let height = SIDE * ROWS;
-    let mut pixels = Vec::with_capacity(width * height * 4);
+    let mut pixels = Vec::with_capacity(width * (height + SIDE) * 4);
+    let mut volumes = Vec::with_capacity(width * SIDE * 4);
     let uv = |n: usize| ((n % SIDE) as f32 + 0.5) * 2. / SIDE as f32 - 1.;
     for y in 0..height {
         for x in 0..width {
             let kind = kinds[y / SIDE * COLUMNS + x / SIDE];
-            let (light, alpha) = sample(kind, uv(x), uv(y));
+            let (light, alpha) = sample(kind, uv(x), uv(y), &mut volumes);
             let ink = (clamp(light) * 255.) as u8;
             pixels.extend_from_slice(&[ink, ink, ink, (clamp(alpha) * 255.) as u8]);
         }
     }
-    Texture::from_rgba(width as u32, height as u32, pixels)
+    pixels.extend(volumes);
+    Texture::from_rgba(width as u32, (height + SIDE) as u32, pixels)
 }

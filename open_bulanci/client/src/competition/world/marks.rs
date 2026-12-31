@@ -16,9 +16,14 @@ pub(in super::super) enum Finish {
     Target,
     Leaves,
     Ceramic,
+    Cloud,
 }
 
 impl Finish {
+    pub(super) fn clip_to_volume(self) -> bool {
+        matches!(self, Self::Scorch | Self::Cloud)
+    }
+
     pub fn for_material(material: Material) -> (Self, [u8; 3]) {
         match material {
             Material::Brick => (Self::Crater, [191, 96, 63]),
@@ -52,7 +57,7 @@ impl Scene {
         }
         let [_, _, eye] = self.camera.axes();
         if dot(eye, unit(vector(mark.normal))) > 0.04 {
-            if mark.finish == Finish::Scorch {
+            if mark.finish.clip_to_volume() {
                 let origin = mark.pos + Point::new(0, 0, 1);
                 if self.volumes.len() < super::VOLUMES && !self.volumes.contains(&origin) {
                     self.volumes.push(origin);
