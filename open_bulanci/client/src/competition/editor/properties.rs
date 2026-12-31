@@ -275,6 +275,11 @@ impl Editor {
                                 Field::Toggle(path("canopy")),
                             ));
                             rows.push(Row::toggle(
+                                "Roof",
+                                v["roof"].as_bool().unwrap_or_default(),
+                                Field::Toggle(path("roof")),
+                            ));
+                            rows.push(Row::toggle(
                                 "Shadow",
                                 v["cast_shadow"].as_bool().unwrap_or(true),
                                 Field::Toggle(path("cast_shadow")),
@@ -324,6 +329,14 @@ impl Editor {
                 Mode::Lives => "Lives",
             };
             rows.push(Row::new("Mode", mode, Field::Play));
+            if !self.lighting.is_empty() {
+                rows.push(Row::choice(
+                    "Lighting",
+                    "/theme".into(),
+                    src,
+                    names(&self.lighting),
+                ));
+            }
             rows.push(Row::choice("Ground", "/ground".into(), src, materials()));
             rows.push(Row::numeric(
                 "Width",

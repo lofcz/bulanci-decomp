@@ -360,6 +360,8 @@ fn textured_surfaces_follow_edits_and_reject_empty_space_in_their_bounds() -> Re
     assert_eq!(editor.doc.map.cutouts[0].fx, scenery::CutoutFx::Wind);
     editor.modify(field(&editor, "Canopy"), 0, None)?;
     assert!(editor.doc.map.cutouts[0].canopy);
+    editor.modify(field(&editor, "Roof"), 0, None)?;
+    assert!(editor.doc.map.cutouts[0].roof);
     assert_eq!(
         editor.button_at([605., 533.]),
         Some(Cmd::Collider(Kind::Solid))
@@ -557,6 +559,48 @@ fn navigation_alignment_applies_only_to_walkable_platforms_and_slopes() -> Resul
 }
 
 #[test]
+fn navigation_audit_locates_disconnected_platforms_and_markers() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    let doc = &mut editor.doc;
+    let deck = Id(Kind::Solid, 0);
+    doc.put(
+        Kind::Solid,
+        json!([[736, 256, 80], [928, 384, 96], "Flat", "Timber"]),
+        true,
+    )?;
+    assert!(doc
+        .issues
+        .iter()
+        .any(|issue| issue.target == deck && issue.message.contains("path")));
+    doc.put(
+        Kind::Solid,
+        json!([[448, 256, 0], [736, 384, 96], "East", "Timber"]),
+        true,
+    )?;
+    assert!(!doc.issues.iter().any(|issue| issue.target == deck));
+    doc.undo(false)?;
+    doc.undo(false)?;
+    let x = doc.map.width / 2;
+    let h = doc.map.height;
+    doc.put(
+        Kind::Solid,
+        json!([[x, 0, 0], [x + 32, h, 96], "Flat", "Brick"]),
+        false,
+    )?;
+    let red = Id(Kind::Flag, 1);
+    assert!(doc
+        .issues
+        .iter()
+        .any(|issue| issue.target == red && issue.message.contains("path")));
+    drag(&mut editor, [690., 584.], [690., 584.])?;
+    assert_eq!(editor.doc.active(), Some(red));
+    editor.doc.undo(false)?;
+    assert!(editor.doc.issues.is_empty());
+    Ok(())
+}
+
+#[test]
 fn keyboard_chords_survive_press_and_release_between_two_frames() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;
@@ -603,6 +647,34 @@ fn keyboard_chords_survive_press_and_release_between_two_frames() -> Result<()> 
 }
 
 #[test]
+fn lighting_cycles_through_pack_profiles_and_survives_reopen() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let base = editor.doc.source.clone();
+    let row = field(&editor, "Lighting");
+    let mut themes = std::collections::BTreeSet::new();
+    assert!(editor.lighting.len() > 1);
+    for _ in 0..editor.lighting.len() {
+        editor.modify(row, 1, None)?;
+        let map = &editor.doc.map;
+        assert!(themes.insert(map.theme.clone()));
+        assert_eq!(editor.doc.source["theme"], map.theme);
+        let path = format!("lighting/{}.json", map.theme);
+        let data = bulanci_core::arena::content::read(&path).unwrap();
+        let sky: bulanci_core::arena::map::Lighting = serde_json::from_slice(data)?;
+        assert_eq!(map.lighting, sky);
+    }
+    assert_eq!(editor.doc.source, base);
+    editor.doc.undo(false)?;
+    assert_ne!(editor.doc.source["theme"], base["theme"]);
+    editor.project.save(&mut editor.doc)?;
+    let reloaded = Editor::open(&editor.project.path, 0)?;
+    assert_eq!(reloaded.doc.source, editor.doc.source);
+    assert_eq!(reloaded.doc.map.lighting, editor.doc.map.lighting);
+    Ok(())
+}
+
+#[test]
 fn editable_json_reopens_and_rejects_lost_updates() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;
@@ -635,6 +707,7 @@ fn compile_and_playtest_do_not_commit_unsaved_changes() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;
     editor.modify(0, 0, Some("In progress"))?;
+    editor.modify(field(&editor, "Lighting"), 1, None)?;
     let worker = editor.project.start(&editor.doc, None)?;
     let result = worker.receiver.recv_timeout(Duration::from_secs(180))??;
     assert!(result.is_none());
@@ -654,6 +727,7 @@ fn compile_and_playtest_do_not_commit_unsaved_changes() -> Result<()> {
     assert_eq!(settings.mode, editor.mode);
     let game = bulanci_core::arena::Match::playtest(settings, _playtest)?;
     assert_eq!(game.frame().map().name, "In progress");
+    assert_eq!(game.frame().map().lighting, editor.doc.map.lighting);
     assert!(editor.doc.dirty);
     Ok(())
 }
@@ -703,6 +777,28 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     editor.doc.undo(false)?;
     let restored = draw(&editor, "restored")?;
     assert_eq!(changed(&before, &restored), 0);
+    let mut lighting = dir.editor()?;
+    let initial = lighting.doc.source.clone();
+    let revision = lighting.doc.revision;
+    lighting.clean_view = true;
+    let base = draw(&lighting, "lighting_original")?;
+    lighting.modify(field(&lighting, "Lighting"), 1, None)?;
+    assert_ne!(lighting.doc.source["theme"], initial["theme"]);
+    assert!(lighting.doc.revision > revision);
+    assert!(lighting
+        .lighting
+        .iter()
+        .any(|name| lighting.doc.source["theme"] == *name));
+    let adjusted = draw(&lighting, "lighting_adjusted")?;
+    assert!(changed(&base, &adjusted) > 4000);
+    lighting.clean_view = false;
+    draw(&lighting, "lighting_inspector")?;
+    lighting.doc.undo(false)?;
+    lighting.clean_view = true;
+    let restored = draw(&lighting, "lighting_restored")?;
+    assert_eq!(changed(&base, &restored), 0);
+    assert_eq!(lighting.doc.source, initial);
+    assert!(!lighting.doc.dirty);
     let (map, sprite) = (0..Map::count())
         .find_map(|index| {
             Map::get(index)

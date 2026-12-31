@@ -8,7 +8,7 @@ use bulanci_core::arena::{
 };
 use serde_json::Value;
 
-pub(super) const CELL: i32 = 32;
+pub(super) use bulanci_core::arena::content::NAVIGATION_CELL as CELL;
 
 #[derive(Clone)]
 pub(super) struct Issue {
@@ -38,33 +38,38 @@ fn occupied(b: &Bounds, other: &Bounds) -> bool {
     (0..3).all(|axis| b.lo[axis] < other.hi[axis] && other.lo[axis] < b.hi[axis])
 }
 
-pub(super) fn inspect(map: &Map, src: &Value) -> Vec<Issue> {
+pub(super) fn changed(old: &Value, next: &Value) -> bool {
+    [
+        "width", "height", "solids", "walkable", "spawns", "flags", "sites", "loot", "drops",
+    ]
+    .iter()
+    .any(|key| old[key] != next[key])
+}
+
+pub(super) fn inspect(map: &Map, src: &Value) -> Result<Vec<Issue>> {
+    use bulanci_core::arena::content::{validate_layout, LayoutIssue::*};
     let mut issues = Vec::new();
-    let mut sorted: Vec<_> = (0..map.solids.len())
-        .map(|i| {
-            let id = Id(Kind::Solid, i);
-            (id, id.bounds(src))
-        })
-        .collect();
-    sorted.sort_unstable_by_key(|(_, b)| b.lo[0] as i32);
-    for (i, &(target, b)) in sorted.iter().enumerate() {
-        if target.follows_grid(src)
-            && [b.lo[0], b.lo[1], b.hi[0], b.hi[1]]
-                .iter()
-                .any(|&v| v as i32 % CELL != 0)
-        {
+    let mut markers_by_pos = std::collections::HashMap::new();
+    let mut reported = std::collections::HashSet::new();
+    let name = |i| Id(Kind::Solid, i).name(src);
+    for issue in validate_layout(src)? {
+        let (i, message) = match issue {
+            OffGrid(i) => (i, format!("{} needs a {CELL} unit grid", name(i))),
+            Overlap(i, j) => (i, format!("{} overlaps {}", name(i), name(j))),
+            UnreachablePlatform(i) => (i, format!("{} needs a path to the blue flag", name(i))),
+            MissingFloor(p) => {
+                markers_by_pos.insert(p, "has no navigation floor");
+                continue;
+            }
+            UnreachableMarker(p) => {
+                markers_by_pos.insert(p, "needs a path to the blue flag");
+                continue;
+            }
+        };
+        if reported.insert(i) {
             issues.push(Issue {
-                target,
-                message: format!("{} needs a {CELL} unit grid", target.name(src)),
-            });
-        }
-        let next = sorted[i + 1..]
-            .iter()
-            .take_while(|(_, v)| v.lo[0] < b.hi[0]);
-        if let Some((other, _)) = next.into_iter().find(|(_, v)| occupied(&b, v)) {
-            issues.push(Issue {
-                target,
-                message: format!("{} overlaps {}", target.name(src), other.name(src)),
+                target: Id(Kind::Solid, i),
+                message,
             });
         }
     }
@@ -81,6 +86,8 @@ pub(super) fn inspect(map: &Map, src: &Value) -> Vec<Issue> {
             "needs clearance"
         } else if map.floor(p) != p.z {
             "has no floor"
+        } else if let Some(reason) = markers_by_pos.get(&[p.x, p.y, p.z]) {
+            *reason
         } else {
             continue;
         };
@@ -95,7 +102,7 @@ pub(super) fn inspect(map: &Map, src: &Value) -> Vec<Issue> {
             ),
         });
     }
-    issues
+    Ok(issues)
 }
 
 fn zone(point: Point) -> Bounds {

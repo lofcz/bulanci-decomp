@@ -172,6 +172,10 @@ impl Editor {
                         "Mass in grams   0 computes weight from volume and density"
                     } else if row.label == "Anchored" {
                         "Stay in place when breakable supports collapse"
+                    } else if row.label == "Roof" {
+                        "Fade foreground art when a player walks behind it"
+                    } else if row.label == "Lighting" {
+                        "Preview a lighting profile from the active pack"
                     } else if row.label == "Health" {
                         "Hit points   0 uses surface strength"
                     } else if row.label == "Mode" {

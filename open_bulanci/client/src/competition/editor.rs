@@ -119,6 +119,7 @@ pub(super) struct Editor {
     view: View,
     meshes: Vec<&'static str>,
     images: Vec<&'static str>,
+    lighting: Vec<&'static str>,
     browse_images: bool,
     stamp: Option<ui::images::Stamp>,
     asset: usize,
@@ -151,6 +152,11 @@ impl Editor {
             images: bulanci_core::arena::content::files("")
                 .into_iter()
                 .filter(|name| name.ends_with(".png"))
+                .collect(),
+            lighting: bulanci_core::arena::content::files("lighting/")
+                .into_iter()
+                .filter_map(|path| path.strip_prefix("lighting/")?.strip_suffix(".json"))
+                .filter(|name| !name.is_empty())
                 .collect(),
             browse_images: false,
             stamp: None,

@@ -616,7 +616,7 @@ impl Document {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
         let mut doc = Self {
-            issues: audit::inspect(&map, &source),
+            issues: audit::inspect(&map, &source)?,
             layers: heights(&source),
             saved: Some(serde_json::to_vec(&source)?),
             source,
@@ -712,7 +712,11 @@ impl Document {
     fn install(&mut self, source: Value, selected: Vec<Id>) -> Result<()> {
         check_source(&source)?;
         let map = Arc::new(Map::preview(&source)?);
-        let issues = audit::inspect(&map, &source);
+        let issues = if audit::changed(&self.source, &source) {
+            audit::inspect(&map, &source)?
+        } else {
+            self.issues.clone()
+        };
         let levels = heights(&source);
         let floor = levels
             .iter()
