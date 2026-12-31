@@ -166,6 +166,72 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn minefield_blinks_in_studio_and_play_and_clears_after_a_contact_blast() -> anyhow::Result<()> {
+    use bulanci_core::arena::{
+        combat::MINE_ARM_TICKS, content, map_id, Actor, Command, Event, Point, Weapon,
+    };
+    let mut gallery = Gallery::new()?;
+    let id = map_id("retail_exitus").unwrap();
+    let mut source = Map::source(id);
+    let point = Point::new(768, 672, 0);
+    source["interactions"] = json!({"mines":[point]});
+    let mut frame = Frame {
+        map: id,
+        playtest: Some(content::playtest(&source)?),
+        tick: 1,
+        phase: Phase::Live,
+        ..Default::default()
+    };
+    let mut combat = Combat::default();
+    let camera = Camera {
+        center: [768., 672., 4.],
+        zoom: 5.,
+        ..Camera::default()
+    };
+    let mut render =
+        |name: &str, frame: &Frame, preview: bool| -> anyhow::Result<image::RgbaImage> {
+            let live = gallery.draw(Scene::new(camera, frame))?;
+            if preview {
+                let edited =
+                    gallery.draw(Scene::preview_at(camera, frame.level(), 1, frame.tick))?;
+                assert!(edited == live, "{name} diverged in editor");
+            }
+            if let Some(dir) = &gallery.capture {
+                live.save(dir.join(format!("mine-{name}.png")))?;
+            }
+            Ok(live)
+        };
+    combat.step(&mut frame, &[]);
+    let cold = render("initial", &frame, true)?;
+    frame.tick = MINE_ARM_TICKS;
+    combat.step(&mut frame, &[]);
+    let armed = render("active", &frame, true)?;
+    let mut player = Actor {
+        connected: true,
+        ..Default::default()
+    };
+    player.spawn(point, 0);
+    frame.players.push(player);
+    frame.tick += 1;
+    combat.step(&mut frame, &[Command::default()]);
+    let empty = render("gone", &frame, false)?;
+    assert!(frame.events.iter().any(|e| matches!(
+        e,
+        Event::Blast {
+            weapon: Weapon::Mine,
+            ..
+        }
+    )));
+    let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        a.pixels().zip(b.pixels()).filter(|(p, q)| p != q).count()
+    };
+    assert!(changed(&cold, &armed) > 40);
+    assert!(changed(&armed, &empty) > 500);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn the_nest_drops_to_the_grass_when_the_support_is_shot_away() -> anyhow::Result<()> {
     use bulanci_core::arena::{map_id, Actor, Command, Point, SOLO};
     use std::sync::Arc;

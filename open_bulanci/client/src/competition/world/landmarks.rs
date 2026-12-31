@@ -42,6 +42,14 @@ thread_local! {
 
 impl Scene {
     pub(super) fn landmarks(&mut self, seed: u64, state: &State, damage: &destruction::State) {
+        if !self.scenery.level().interactions.mines.is_empty() {
+            let preview = self.scenery.preview.clone();
+            let map = preview
+                .as_deref()
+                .unwrap_or_else(|| super::Map::get(self.scenery.map));
+            let terrain = destruction::Terrain::new(map, damage);
+            super::super::effects::mines::field(self, self.camera, terrain, state, self.tick);
+        }
         if !state.vampires.is_empty() {
             self.vampires(state);
         }

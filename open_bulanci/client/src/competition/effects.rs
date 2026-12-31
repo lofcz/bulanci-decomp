@@ -2,6 +2,7 @@ mod brushes;
 mod clouds;
 mod history;
 mod impacts;
+pub(super) mod mines;
 mod particles;
 mod residue;
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -69,11 +70,8 @@ fn bearing(camera: Camera, dir: Point) -> usize {
 }
 
 pub(super) struct Effects {
-    atlas: Texture,
     ghost: Texture,
-    payload: Texture,
-    normals: Texture,
-    relief: Texture,
+    payload: mines::Payload,
     flames: Vec<Texture>,
     fray: Vec<Texture>,
     history: History,
@@ -82,11 +80,8 @@ pub(super) struct Effects {
 impl Effects {
     pub fn new() -> Result<Self> {
         Ok(Self {
-            atlas: brushes::brushes()?,
             ghost: dash_strip()?,
-            payload: sheet_texture(Sheet::Payload, "")?,
-            normals: sheet_texture(Sheet::Payload, "_normals")?,
-            relief: sheet_texture(Sheet::Payload, "_depth")?,
+            payload: mines::Payload::load()?,
             flames: Vec::new(),
             fray: Vec::new(),
             history: History::default(),
@@ -138,13 +133,24 @@ impl View<'_> {
 
     fn dab(&mut self, brush: Brush, pos: Point, w: f32, h: f32, color: Color) {
         let area = self.area(pos, w, h, PIVOT);
-        self.scene
-            .billboard(&self.art.atlas, Some(brush.rect()), area, color, pos);
+        self.scene.billboard(
+            &self.art.payload.atlas,
+            Some(brush.rect()),
+            area,
+            color,
+            pos,
+        );
     }
 
     fn tumble(&mut self, brush: Brush, pos: Point, size: [f32; 2], color: Color, roll: f32) {
-        self.scene
-            .tumble(&self.art.atlas, brush.rect(), size, color, pos, roll);
+        self.scene.tumble(
+            &self.art.payload.atlas,
+            brush.rect(),
+            size,
+            color,
+            pos,
+            roll,
+        );
     }
 
     fn glow(&mut self, pos: Point, reach: f32, color: [u8; 3], strength: f32) {
@@ -154,7 +160,7 @@ impl View<'_> {
     fn plume(&mut self, origin: Point, brush: Brush, pos: Point, w: f32, h: f32, color: Color) {
         let area = self.area(pos, w, h, PIVOT);
         self.scene.plume(
-            &self.art.atlas,
+            &self.art.payload.atlas,
             Some(brush.rect()),
             area,
             color,
@@ -211,7 +217,7 @@ impl Effects {
         };
         let screen = Rect::new(0., 0., WIDTH as f32, HEIGHT as f32);
         let shade = |canvas: &mut Canvas, ink| {
-            canvas.sprite(&self.atlas, Some(Brush::Edge.rect()), screen, ink)
+            canvas.sprite(&self.payload.atlas, Some(Brush::Edge.rect()), screen, ink)
         };
         if !player.alive() {
             if let Some((_, age)) = self.history.active(frame).find(|(mark, age)| {
@@ -286,7 +292,15 @@ impl View<'_> {
             Weapon::Smoke => (1, 26.),
             Weapon::Flash => (2, 26.),
             Weapon::Rocket => (3, 46.),
-            Weapon::Mine => (4, 48.),
+            Weapon::Mine => {
+                return self.art.payload.mine(
+                    self.scene,
+                    self.camera,
+                    frame.terrain(),
+                    p,
+                    frame.tick,
+                )
+            }
             _ => {
                 let length = match p.weapon {
                     Weapon::Shotgun => 9.,
@@ -343,10 +357,6 @@ impl View<'_> {
                     );
                 }
             }
-            Weapon::Mine => {
-                anchor.z += 3;
-                heading = 0;
-            }
             _ => {
                 if p.velocity != Point::default() {
                     heading = (heading + frame.tick as usize / 3) % 8;
@@ -355,18 +365,13 @@ impl View<'_> {
             }
         }
         self.scene.relief(
-            &self.art.payload,
-            &self.art.normals,
-            &self.art.relief,
+            &self.art.payload.color,
+            &self.art.payload.normals,
+            &self.art.payload.relief,
             Some(atlas(row, heading)),
             self.area(anchor, side, side, PIVOT),
             Color::WHITE,
             anchor,
         );
-        if p.weapon == Weapon::Mine && combat::armed(p, frame.tick) && frame.tick % HZ < HZ / 4 {
-            anchor.z += 4;
-            self.glow(anchor, 18., [255, 47, 18], 1.);
-            self.dab(Brush::Chip, anchor, 3., 3., Color::new(255, 210, 166, 255));
-        }
     }
 }
