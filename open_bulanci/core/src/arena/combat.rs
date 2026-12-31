@@ -189,6 +189,10 @@ pub(super) fn gravity() -> i32 {
     super::content::tuning().movement.gravity
 }
 
+pub(super) fn run_speed() -> i32 {
+    super::content::tuning().movement.run_speed
+}
+
 fn equip(actor: &mut Actor, selected: Option<Weapon>) {
     if let Some(weapon) = selected {
         if weapon == Weapon::Pistol || actor.ammo[weapon as usize] > 0 {

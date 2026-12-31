@@ -1,4 +1,6 @@
-use super::super::combat::{blast_radius, fire_interval, gravity, BULLET_LIFETIME, BULLET_SPEED};
+use super::super::combat::{
+    blast_radius, fire_interval, gravity, run_speed, BULLET_LIFETIME, BULLET_SPEED,
+};
 use super::*;
 
 fn have(actor: &Actor, weapon: Weapon) -> bool {
@@ -21,9 +23,8 @@ fn intercept(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, styl
         .unwrap_or_default()
         .min(BULLET_LIFETIME as i32);
     let elapsed = (frame.tick - target.refreshed) as i32 + flight;
-    let lead = |v: i32| {
-        v.clamp(-4 * SUBPIXEL, 4 * SUBPIXEL) * elapsed * style.lead as i32 / (100 * SUBPIXEL)
-    };
+    let cap = run_speed();
+    let lead = |v: i32| v.clamp(-cap, cap) * elapsed * style.lead as i32 / (100 * SUBPIXEL);
     let velocity = target.velocity;
     let mut point = target.pos + Point::new(lead(velocity.x), lead(velocity.y), 0);
     if target.airborne {
