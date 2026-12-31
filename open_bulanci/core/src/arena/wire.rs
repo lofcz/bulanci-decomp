@@ -1,7 +1,7 @@
 use super::net::Client;
 use super::{wire_id, Command, Pilot, Settings};
 use crate::transport::{Token, DATAGRAM_LIMIT};
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
 pub mod broker;
@@ -46,6 +46,10 @@ impl Refusal {
     }
 }
 
+fn payload<S: serde::Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_bytes(bytes)
+}
+
 #[derive(Serialize, Deserialize)]
 pub enum Packet<'a> {
     Hello {
@@ -76,10 +80,12 @@ pub enum Packet<'a> {
     },
     Input {
         key: Token,
+        #[serde(serialize_with = "payload")]
         data: &'a [u8],
     },
     World {
         key: Token,
+        #[serde(serialize_with = "payload")]
         data: &'a [u8],
     },
     Leave {
@@ -110,11 +116,15 @@ pub enum Packet<'a> {
 
 impl<'a> Packet<'a> {
     pub fn encode(&self) -> Result<Vec<u8>> {
-        let mut bytes = Vec::with_capacity(DATAGRAM_LIMIT);
-        bytes.extend_from_slice(PROTOCOL);
-        bytes = postcard::to_extend(self, bytes)?;
-        ensure!(bytes.len() <= DATAGRAM_LIMIT, "arena datagram too large");
-        Ok(bytes)
+        Ok(self.write_to(&mut [0; DATAGRAM_LIMIT])?.to_vec())
+    }
+
+    pub(super) fn write_to<'b>(&self, bytes: &'b mut [u8; DATAGRAM_LIMIT]) -> Result<&'b [u8]> {
+        bytes[..PROTOCOL.len()].copy_from_slice(PROTOCOL);
+        let size = postcard::to_slice(self, &mut bytes[PROTOCOL.len()..])
+            .context("arena datagram too large")?
+            .len();
+        Ok(&bytes[..PROTOCOL.len() + size])
     }
 
     pub fn decode(bytes: &'a [u8]) -> Option<Self> {
@@ -290,5 +300,43 @@ impl Link {
             _ => {}
         }
         Ok(Update::Ignore)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_payloads_match_the_input_and_snapshot_wire_format() -> Result<()> {
+        let key = [73; 16];
+        let payload = std::array::from_fn::<_, DATAGRAM_LIMIT, _>(|i| i as u8);
+        let mut buffer = [0; DATAGRAM_LIMIT];
+        for size in [0, 1, 127, 128, super::super::net::DATAGRAM_LIMIT] {
+            let data = &payload[..size];
+            for (tag, packet) in [
+                (5u8, Packet::Input { key, data }),
+                (6u8, Packet::World { key, data }),
+            ] {
+                let mut expected = PROTOCOL.to_vec();
+                expected = postcard::to_extend(&(tag, key, data), expected)?;
+                let bytes = packet.write_to(&mut buffer)?;
+                assert_eq!(bytes, expected);
+                assert_eq!(packet.encode()?, expected);
+                match Packet::decode(bytes) {
+                    Some(Packet::World { data: body, .. } | Packet::Input { data: body, .. }) => {
+                        assert_eq!(body, data);
+                    }
+                    _ => panic!("missing arena payload"),
+                }
+            }
+        }
+        let oversized = Packet::World {
+            key,
+            data: &payload,
+        };
+        assert!(oversized.write_to(&mut buffer).is_err());
+        assert!(oversized.encode().is_err());
+        Ok(())
     }
 }

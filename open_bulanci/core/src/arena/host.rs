@@ -88,11 +88,12 @@ fn transmit(
     endpoint: Endpoint,
     p: &Packet,
 ) -> Result<bool> {
-    let packet = p.encode()?;
+    let mut buffer = [0; DATAGRAM_LIMIT];
+    let packet = p.write_to(&mut buffer)?;
     match endpoint {
-        Endpoint::Direct(addr) => send_bytes(socket, addr, &packet),
+        Endpoint::Direct(addr) => send_bytes(socket, addr, packet),
         Endpoint::Guest(ticket) => {
-            registration.map_or(Ok(false), |r| r.send(socket, ticket, &packet))
+            registration.map_or(Ok(false), |r| r.send(socket, ticket, packet))
         }
     }
 }
