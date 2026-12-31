@@ -403,7 +403,7 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
     }
     frame.interactions.clone_from(&sample.interactions);
     let elapsed = frame.tick.saturating_sub(tick);
-    frame.destruction.delay_falls(elapsed);
+    frame.destruction.rebase_falls(tick, frame.tick);
     if let Some(field) = &mut frame.interactions.minefield {
         field.start = field.start.saturating_add(elapsed);
     }
@@ -641,6 +641,9 @@ fn predict(
                 break;
             }
         }
+    }
+    if baseline.is_some() {
+        frame.destruction.rebase_falls(frame.tick, start);
     }
     frame.tick = start;
     let damage = baseline.map(|original| std::mem::replace(&mut frame.destruction, original));

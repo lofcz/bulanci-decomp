@@ -400,6 +400,13 @@ fn missing_the_impact_packet_predicts_crush_and_reconciles_the_same_damage() -> 
             client.command(frame.tick + 1, cmd);
             tick(&mut combat, &mut frame, &[cmd]);
             let predicted = client.view(f64::from(frame.tick)).unwrap();
+            assert!(
+                predicted
+                    .destruction
+                    .falling(predicted.map(), predicted.tick)
+                    .eq(frame.destruction.falling(frame.map(), frame.tick)),
+                "cover phase lane {lane} delay {delay}"
+            );
             let player = &predicted.players[0];
             let truth = &frame.players[0];
             assert_eq!(player.hp, truth.hp, "lane {lane} delay {delay}");
@@ -414,4 +421,25 @@ fn missing_the_impact_packet_predicts_crush_and_reconciles_the_same_damage() -> 
         assert!(struck);
     }
     Ok(())
+}
+
+#[test]
+fn spectators_use_the_interpolated_tick_to_sample_overhead_cover() {
+    let (mut frame, index) = rack(0);
+    let mut combat = Combat::default();
+    shoot_rack(&mut frame, index, &mut combat);
+    let release = frame.tick;
+    while frame.tick < release + 20 {
+        tick(&mut combat, &mut frame, &[]);
+    }
+    let previous = frame.clone();
+    tick(&mut combat, &mut frame, &[]);
+    let sampled = frame.clone();
+    tick(&mut combat, &mut frame, &[]);
+    let mut draw = frame.clone();
+    crate::arena::net::interpolate(&mut draw, &previous, &frame, 0.5, None);
+    let positions = |f: &Frame| f.destruction.falling(f.map(), f.tick).collect::<Vec<_>>();
+    assert_ne!(positions(&previous), positions(&frame));
+    assert_ne!(positions(&sampled), positions(&frame));
+    assert_eq!(positions(&draw), positions(&sampled));
 }

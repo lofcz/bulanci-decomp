@@ -223,7 +223,8 @@ fn predicted_dash_releases_the_bridge_on_the_last_crate() -> anyhow::Result<()> 
         };
         client.command(frame.tick + 1, cmd);
         tick(&mut combat, &mut frame, &[cmd]);
-        let view = client.view(f64::from(frame.tick)).unwrap();
+        let mut view = client.view(f64::from(frame.tick)).unwrap();
+        view.destruction.rebase_falls(view.tick, frame.tick);
         assert_eq!(view.destruction, frame.destruction);
         assert_eq!(view.players[0].pos, frame.players[0].pos);
     }

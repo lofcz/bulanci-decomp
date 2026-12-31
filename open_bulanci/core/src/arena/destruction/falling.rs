@@ -29,9 +29,7 @@ pub struct Falling {
 impl Fall {
     fn sample(self, map: &Map, tick: u32) -> Falling {
         let part = &map.parts[usize::from(self.index)];
-        let elapsed = tick
-            .saturating_sub(self.start)
-            .saturating_sub(RELEASE_TICKS);
+        let elapsed = tick.wrapping_sub(self.start).saturating_sub(RELEASE_TICKS);
         let floor = i32::from(self.floor);
         Falling {
             index: self.index,
@@ -111,9 +109,10 @@ impl State {
         self.broken(index) && !self.descending(index as u16)
     }
 
-    pub(in crate::arena) fn delay_falls(&mut self, elapsed: u32) {
+    pub(in crate::arena) fn rebase_falls(&mut self, from: u32, to: u32) {
         for body in &mut self.falls {
-            body.start = body.start.saturating_add(elapsed);
+            let age = from.wrapping_sub(body.start);
+            body.start = to.wrapping_sub(age);
         }
     }
 
