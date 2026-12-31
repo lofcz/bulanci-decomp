@@ -289,24 +289,27 @@ impl Browser {
             }
             return Ok(Outcome::Load(self.files[self.selected].path.clone()));
         }
-        if key(Enter) || key(NumpadEnter) || clicked == Some(Button::Open) {
-            return self.open();
+        match clicked {
+            Some(Button::Open) => return self.open(),
+            Some(Button::Row(i)) => self.select(self.page() * ROWS + i),
+            Some(Button::Earlier) => self.select(self.selected.saturating_sub(ROWS)),
+            Some(Button::Later) => self.select(self.selected + ROWS),
+            _ if input.wheel > 0. => self.select(self.selected.saturating_sub(1)),
+            _ if input.wheel < 0. => self.select(self.selected + 1),
+            _ => {}
         }
-
-        if let Some(Button::Row(i)) = clicked {
-            self.select(self.page() * ROWS + i);
-        } else if key(Home) {
-            self.select(0);
-        } else if key(End) {
-            self.select(self.files.len() - 1);
-        } else if key(PageUp) || key(ArrowLeft) || clicked == Some(Button::Earlier) {
-            self.select(self.selected.saturating_sub(ROWS));
-        } else if key(PageDown) || key(ArrowRight) || clicked == Some(Button::Later) {
-            self.select(self.selected + ROWS);
-        } else if key(ArrowUp) || input.wheel > 0. {
-            self.select(self.selected.saturating_sub(1));
-        } else if key(ArrowDown) || input.wheel < 0. {
-            self.select(self.selected + 1);
+        for &press in &input.pressed {
+            match press {
+                Enter | NumpadEnter => return self.open(),
+                Home => self.select(0),
+                End => self.select(self.files.len() - 1),
+                PageUp | ArrowLeft => self.select(self.selected.saturating_sub(ROWS)),
+                PageDown | ArrowRight => self.select(self.selected + ROWS),
+                ArrowUp => self.select(self.selected.saturating_sub(1)),
+                ArrowDown => self.select(self.selected + 1),
+                _ => continue,
+            }
+            self.hover = None;
         }
         Ok(Outcome::Stay)
     }

@@ -2,6 +2,28 @@ use super::*;
 use std::fs;
 
 #[test]
+fn navigation_and_open_in_one_frame_follow_input_order() {
+    let mut browser = Browser::new(None);
+    browser.files.truncate(1);
+    browser.files.push(Entry {
+        path: Some("latest.pack".into()),
+        bytes: None,
+    });
+    browser.current = 1;
+    browser.selected = 1;
+    let mut input = Input::default();
+    input.key(Home, true);
+    input.key(Enter, true);
+    input.key(ArrowDown, true);
+    assert!(matches!(
+        browser.update(&input).unwrap(),
+        Outcome::Load(None)
+    ));
+    assert!(!browser.busy());
+    assert_eq!(browser.selected, 0);
+}
+
+#[test]
 fn keyboard_stays_in_the_pack_list_and_single_clicks_only_select_rows() {
     let mut browser = Browser::new(None);
     browser.files.extend((0..ROWS + 2).map(|id| Entry {
