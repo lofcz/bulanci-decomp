@@ -177,6 +177,9 @@ fn scoped_sticks_frame_the_near_boundary_and_the_player_at_each_zoom() -> anyhow
                 assert!(py - radius > 68. && py + radius < 520.);
                 assert_eq!(view.scope_cover(), Some(stop));
                 assert_eq!(view.reticle, view.camera.project(stop));
+                let [u, v] = view.reticle;
+                assert!(u - SCOPE_RADIUS > 238. && u + SCOPE_RADIUS < WIDTH as f32 - 238.);
+                assert!(v - SCOPE_RADIUS > 68. && v + SCOPE_RADIUS < 520.);
             }
         }
     }

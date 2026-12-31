@@ -21,6 +21,8 @@ const WEAPON_KEYS: [KeyCode; 10] = [
 ];
 const BASE_ZOOM: f32 = 1.35;
 const ZOOM_LIMITS: [f32; 2] = [0.6, 3.0];
+const TOUCH_INSET: [f32; 2] = [238., 80.];
+const SCOPE_RADIUS: f32 = 86.;
 
 pub(super) struct Controls {
     pub camera: Camera,
@@ -194,15 +196,15 @@ impl Controls {
         for (value, target) in self.camera.center.iter_mut().zip(center) {
             *value += (target - *value) * blend;
         }
-        self.keep_in_view(frame, origin);
+        self.keep_in_view(frame, origin, None);
     }
 
     fn touch_margins(zoom: f32) -> [f32; 2] {
         let body = (RADIUS as f32 + 7.) * zoom;
-        [238. + body, (80. + body).max(134.)]
+        [TOUCH_INSET[0] + body, (TOUCH_INSET[1] + body).max(134.)]
     }
 
-    fn keep_in_view(&mut self, frame: &Frame, origin: Point) {
+    fn keep_in_view(&mut self, frame: &Frame, origin: Point, sight: Option<Point>) {
         let camera = &mut self.camera;
         let map = frame.map();
         let w = WIDTH as f32;
@@ -210,6 +212,7 @@ impl Controls {
         let top = camera.unproject([0., 0.], 0.);
         let bottom = camera.unproject([w, h], 0.);
         let eye = camera.project(origin);
+        let sight = sight.map(|p| camera.project(p));
         let [sides, ends] = if self.touch_pad {
             Self::touch_margins(camera.zoom)
         } else {
@@ -220,11 +223,21 @@ impl Controls {
             (map.height, h, ends.min(h / 2.)),
         ];
         for (i, (limit, axis, pad)) in safe_area.into_iter().enumerate() {
+            let (mut low, mut high) = (pad, axis - pad);
+            if let Some(target) = sight {
+                let offset = target[i] - eye[i];
+                let margin = TOUCH_INSET[i] + SCOPE_RADIUS + 2.;
+                let near = low.max(margin - offset);
+                let far = high.min(axis - margin - offset);
+                if near <= far {
+                    (low, high) = (near, far);
+                }
+            }
             let span = bottom[i] - top[i];
             let edge = (limit as f32 - span).max(0.);
             let fit = top[i].clamp(0., edge) - top[i];
             let scale = span / axis;
-            camera.center[i] += fit.clamp((eye[i] + pad - axis) * scale, (eye[i] - pad) * scale);
+            camera.center[i] += fit.clamp((eye[i] - high) * scale, (eye[i] - low) * scale);
         }
     }
 

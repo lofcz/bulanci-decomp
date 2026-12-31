@@ -78,7 +78,7 @@ impl Controls {
         let aim = self.command.aim;
         self.camera.zoom += ((self.zoom * 2.35).min(4.5) - self.camera.zoom) * blend;
         if self.sight.pan_along(frame, &mut self.camera, eye, aim, dt) {
-            self.keep_in_view(frame, eye);
+            self.keep_in_view(frame, eye, Some(self.sight.cover.unwrap_or(aim)));
         }
     }
 
@@ -96,6 +96,6 @@ impl Controls {
         for (axis, target) in self.camera.center.iter_mut().zip(midpoint) {
             *axis += (target - *axis) * blend;
         }
-        self.keep_in_view(frame, eye);
+        self.keep_in_view(frame, eye, None);
     }
 }
