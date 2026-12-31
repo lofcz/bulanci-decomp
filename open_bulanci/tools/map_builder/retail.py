@@ -492,7 +492,11 @@ def eight_bit():
     guard = grid.part(15, 7, 1, 2, 45, "Steel", "guard post", health=272)
     grid.sprite("hatch", 199, 77, 0, part=guard)
     grid.interactions["sentries"] = [
-        dict(body=guard, shield=shield, weapon="Shotgun", interval=180, windup=35, duration=65, exposure=[24, 45], lanes=[
+        dict(body=guard, shield=shield, weapon="Shotgun", interval=180, windup=35, duration=65, exposure=[24, 45],
+             crossfire_lockout=True, exclusions=[
+            dict(min=[428, 200, 0], max=[562, 336, 76]),
+            dict(min=[448, 25, 0], max=[544, 137, 31]),
+        ], lanes=[
             dict(min=[576, 219, 0], max=[1758, 317, 31], muzzle=[582, 262, 16], facing=[1, 0, 0]),
             dict(min=[448, 350, 0], max=[544, 880, 31], muzzle=[495, 372, 16], facing=[0, 1, 0]),
         ])

@@ -277,6 +277,8 @@
         "windup": 35,
         "duration": 65,
         "exposure": [24, 45],
+        "crossfire_lockout": true,
+        "exclusions": [{"min": [428, 200, 0], "max": [562, 336, 76]}, {"min": [448, 25, 0], "max": [544, 137, 31]}],
         "lanes": [
           {"min": [576, 219, 0], "max": [1758, 317, 31], "muzzle": [582, 262, 16], "facing": [1, 0, 0]},
           {"min": [448, 350, 0], "max": [544, 880, 31], "muzzle": [495, 372, 16], "facing": [0, 1, 0]}
