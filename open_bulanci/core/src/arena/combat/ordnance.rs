@@ -58,11 +58,12 @@ impl super::Tuning {
 }
 
 impl Projectile {
+    pub fn mine_age_ticks(&self, tick: u32) -> u32 {
+        tick.saturating_sub(self.expires.saturating_sub(MINE_LIFETIME))
+    }
+
     pub fn mine_arm_ticks_left(&self, tick: u32) -> u32 {
-        self.expires
-            .saturating_sub(MINE_LIFETIME)
-            .saturating_add(MINE_ARM_TICKS)
-            .saturating_sub(tick)
+        MINE_ARM_TICKS.saturating_sub(self.mine_age_ticks(tick))
     }
 
     pub(in crate::arena) fn map_mine(id: u32, pos: Point, start: u32) -> Self {

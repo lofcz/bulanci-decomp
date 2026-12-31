@@ -49,6 +49,7 @@ impl Bullet {
 
 impl Mine {
     pub const TRACK: u32 = 0x100b1;
+    pub const BURIAL_FRAMES: u8 = 16;
     pub const DEPTH_OFFSET: i32 = -14;
     pub(crate) const WIDTH: i32 = 31;
     pub(crate) const HEIGHT: i32 = 18;
@@ -59,6 +60,10 @@ impl Mine {
 
     pub fn bounds(self) -> MapObstacle {
         self.pos.rect(Self::WIDTH, Self::HEIGHT)
+    }
+
+    pub fn burial_frame(elapsed_ms: u64) -> u8 {
+        (elapsed_ms / 71).min(u64::from(Self::BURIAL_FRAMES - 1)) as u8
     }
 }
 
@@ -377,7 +382,7 @@ impl EngineSimulation {
         let now = self.elapsed_ms();
         for m in &mut self.state.mines {
             let elapsed = now.saturating_sub(m.placed_ms);
-            m.frame = (elapsed / 71).min(15) as u8;
+            m.frame = Mine::burial_frame(elapsed);
             m.armed = elapsed >= 2000;
         }
         self.trigger_contact_mines(None);

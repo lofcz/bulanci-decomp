@@ -272,9 +272,16 @@ fn minefield_blinks_in_studio_and_play_and_clears_after_a_contact_blast() -> any
         };
     combat.step(&mut frame, &[]);
     let cold = render("initial", &frame, true)?;
+    frame.tick = HZ / 2;
+    let lower = render("settling", &frame, true)?;
+    frame.tick = MINE_ARM_TICKS - 1;
+    let ready = render("buried", &frame, true)?;
     frame.tick = MINE_ARM_TICKS;
     combat.step(&mut frame, &[]);
     let armed = render("active", &frame, true)?;
+    let mut previous = frame.clone();
+    previous.tick = HZ / 2;
+    assert!(lower == render("rewound", &previous, false)?);
     let mut player = Actor {
         connected: true,
         ..Default::default()
@@ -294,7 +301,9 @@ fn minefield_blinks_in_studio_and_play_and_clears_after_a_contact_blast() -> any
     let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
         a.pixels().zip(b.pixels()).filter(|(p, q)| p != q).count()
     };
-    assert!(changed(&cold, &armed) > 40);
+    assert!(changed(&cold, &lower) > 500);
+    assert!(changed(&lower, &ready) > 500);
+    assert!(changed(&ready, &armed) > 40);
     assert!(changed(&armed, &empty) > 500);
     Ok(())
 }

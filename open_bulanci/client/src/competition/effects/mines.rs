@@ -2,8 +2,11 @@ use super::{
     atlas, brushes, sheet_texture, Brush, Camera, Color, Point, Projectile, Rect, Result, Scene,
     Sheet, Texture, HEIGHT, HZ, WIDTH,
 };
-use bulanci_core::arena::{combat, destruction::Terrain, interactions::State};
+use bulanci_core::arena::{destruction::Terrain, interactions::State};
 use std::cell::OnceCell;
+
+mod burial;
+use burial::Burial;
 
 #[derive(Clone)]
 pub(super) struct Payload {
@@ -11,6 +14,7 @@ pub(super) struct Payload {
     pub(super) normals: Texture,
     pub(super) relief: Texture,
     pub(super) atlas: Texture,
+    burial: Burial,
 }
 
 thread_local! {
@@ -23,10 +27,14 @@ impl Payload {
             if let Some(sheets) = cache.get() {
                 return Ok(sheets.clone());
             }
+            let color = sheet_texture(Sheet::Payload, "")?;
+            let normals = sheet_texture(Sheet::Payload, "_normals")?;
+            let relief = sheet_texture(Sheet::Payload, "_depth")?;
             let sheets = Self {
-                color: sheet_texture(Sheet::Payload, "")?,
-                normals: sheet_texture(Sheet::Payload, "_normals")?,
-                relief: sheet_texture(Sheet::Payload, "_depth")?,
+                burial: Burial::from_payload(&color, &normals, &relief)?,
+                color,
+                normals,
+                relief,
                 atlas: brushes::brushes()?,
             };
             let _ = cache.set(sheets.clone());
@@ -42,44 +50,94 @@ impl Payload {
         mine: &Projectile,
         tick: u32,
     ) {
+        use super::super::world::{Decal, Finish};
+        use bulanci_core::arena::map::Material;
+        use bulanci_core::Mine;
+
         let size = 48.;
         let floor = Point {
             z: terrain.floor(mine.pos),
             ..mine.pos
         };
+        let age = mine.mine_age_ticks(tick);
+        let cel = Mine::burial_frame(u64::from(age) * 1000 / u64::from(HZ));
+        let progress = f32::from(cel) / f32::from(Mine::BURIAL_FRAMES - 1);
+        let surface = terrain.ground_material(floor).unwrap_or(terrain.ground);
+        let settled = mine.pos.z <= floor.z + 1;
+        let cover = if !settled {
+            0.
+        } else {
+            progress
+                * match surface {
+                    Material::Grass | Material::Sand => 1.,
+                    Material::Canvas | Material::Carpet => 0.6,
+                    _ => 0.3,
+                }
+        };
         if terrain.clear(mine.pos, floor + Point::new(0, 0, 1)) {
-            scene.raised_shadow(mine.pos, floor, size * 0.24);
+            scene.raised_shadow(mine.pos, floor, size * (0.24 - cover * 0.11));
+        }
+        let (finish, [r, g, b]) = Finish::for_material(surface);
+        if cover > 0. {
+            scene.decal(Decal {
+                pos: floor,
+                normal: Point::new(0, 0, 1),
+                radius: 11. + 8. * progress,
+                rotation: (mine.pos.x ^ mine.pos.y) as f32,
+                finish,
+                tint: Color::new(r, g, b, (cover * 212.) as u8),
+            });
         }
         let area = |at: Point, span: f32| {
             let [x, y] = camera.project(at);
             let side = span * camera.zoom;
             Rect::new(x - side * 0.5, y - side * 0.5, side, side)
         };
-        let anchor = mine.pos + Point::new(0, 0, 3);
+        let anchor = mine.pos + Point::new(0, 0, (3. * (1. - cover)).round() as i32);
+        let mut dst = area(anchor, size);
+        dst.y += size * camera.zoom * 0.06 * cover;
+        let cel = (cover * f32::from(Mine::BURIAL_FRAMES - 1)).round() as u8;
         scene.relief(
-            &self.color,
-            &self.normals,
-            &self.relief,
-            Some(atlas(4, 0)),
-            area(anchor, size),
-            Color::WHITE,
+            &self.burial.color,
+            &self.burial.normals,
+            &self.burial.relief,
+            Some(self.burial.cell(cel)),
+            dst,
+            Color::new(r, g, b, 255),
             anchor,
         );
-        if combat::armed(mine, tick) && tick % HZ < HZ / 4 {
-            let lamp = anchor + Point::new(0, 0, 4);
-            for (brush, side, color) in [
-                (Brush::Haze, 18., Color::new(255, 47, 18, 255)),
-                (Brush::Chip, 3., Color::new(255, 210, 166, 255)),
-            ] {
-                scene.billboard(
-                    &self.atlas,
-                    Some(brush.rect()),
-                    area(lamp, side),
-                    color,
-                    lamp,
-                );
-            }
+        let remaining = mine.mine_arm_ticks_left(tick);
+        let lamp = anchor + Point::new(0, 0, (7. - 4. * cover).round() as i32);
+        let (pin, glow) = if remaining == 0 {
+            let beat = (age % HZ + mine.id % HZ * 17) % HZ;
+            (
+                Color::new(255, 230, 177, 255),
+                (beat < HZ / 4).then_some(Color::new(255, 42, 18, 255)),
+            )
+        } else if remaining <= HZ {
+            (
+                Color::new(255, 180, 48, 255),
+                (remaining % (HZ / 3) < HZ / 7).then_some(Color::new(255, 167, 42, 200)),
+            )
+        } else {
+            (Color::new(102, 219, 245, 255), None)
+        };
+        if let Some(color) = glow {
+            scene.billboard(
+                &self.atlas,
+                Some(Brush::Haze.rect()),
+                area(lamp, 20.),
+                color,
+                lamp,
+            );
         }
+        scene.billboard(
+            &self.atlas,
+            Some(Brush::Chip.rect()),
+            area(lamp, 3.8),
+            pin,
+            lamp,
+        );
     }
 }
 
