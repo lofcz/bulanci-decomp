@@ -5,6 +5,8 @@ use bulanci_core::arena::{Frame, Phase};
 use serde_json::json;
 use std::sync::Arc;
 
+mod rooftops;
+
 fn capture() -> anyhow::Result<impl FnMut(Scene, &str) -> anyhow::Result<image::RgbaImage>> {
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
     let mut canvas = Canvas::new();

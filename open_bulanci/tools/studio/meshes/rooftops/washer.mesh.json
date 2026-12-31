@@ -1,0 +1,14 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Iron": {"surface": "Steel", "color": [84, 105, 117]},
+    "Brass": {"surface": "Paint", "color": [249, 180, 53]},
+    "Enamel": {"surface": "Paint", "color": [255, 242, 211]},
+    "Rubber": {"surface": "Paint", "color": [57, 48, 48]},
+    "Teal": {"surface": "Paint", "color": [44, 149, 158], "tint": true},
+    "Cherry": {"surface": "Paint", "color": [211, 59, 39]},
+    "Chrome": {"surface": "Steel", "color": [221, 229, 221]},
+    "Porthole": {"surface": "Glass", "color": [105, 195, 234]},
+    "Mist": {"surface": "Paint", "color": [211, 255, 249]}
+  }
+}

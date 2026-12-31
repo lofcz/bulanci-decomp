@@ -1,0 +1,13 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Lead": {"surface": "Steel", "color": [112, 132, 145]},
+    "Lime": {"surface": "Stone", "color": [255, 242, 211]},
+    "Brickwork": {"surface": "Brickwork", "color": [242, 166, 124]},
+    "Brick": {"surface": "Paint", "color": [193, 81, 51]},
+    "Rust": {"surface": "Paint", "color": [165, 68, 47]},
+    "Clay": {"surface": "Paint", "color": [218, 96, 52]},
+    "Rim": {"surface": "Paint", "color": [255, 158, 91]},
+    "Ash": {"surface": "Paint", "color": [48, 37, 39]}
+  }
+}

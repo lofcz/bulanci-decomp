@@ -1,0 +1,11 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Lead": {"surface": "Steel", "color": [83, 106, 122]},
+    "Patina": {"surface": "Steel", "color": [108, 183, 166]},
+    "Bronze": {"surface": "Paint", "color": [238, 164, 71]},
+    "Frost": {"surface": "Glass", "color": [126, 201, 230]},
+    "Clear": {"surface": "Glass", "color": [169, 226, 249]},
+    "Light": {"surface": "Paint", "color": [217, 252, 252]}
+  }
+}

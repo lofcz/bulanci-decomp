@@ -1,0 +1,15 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Iron": {"surface": "Steel", "color": [84, 105, 117]},
+    "Pewter": {"surface": "Steel", "color": [177, 195, 207]},
+    "Brass": {"surface": "Paint", "color": [249, 180, 53]},
+    "Cream": {"surface": "Paint", "color": [255, 242, 211]},
+    "Red": {"surface": "Paint", "color": [205, 59, 39], "tint": true},
+    "Flashing": {"surface": "Paint", "color": [247, 118, 63]},
+    "Walnut": {"surface": "Timber", "color": [158, 133, 119]},
+    "Larch": {"surface": "Timber", "color": [251, 220, 181]},
+    "Oak": {"surface": "Timber", "color": [255, 242, 211]},
+    "Pine": {"surface": "Timber", "color": [225, 194, 158]}
+  }
+}
