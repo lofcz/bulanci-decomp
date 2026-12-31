@@ -5,7 +5,7 @@ mod collapse;
 #[path = "multiplayer.rs"]
 mod multiplayer;
 use crate::arena::{
-    combat::{aim_at, Combat, DASH_TICKS, RADIUS},
+    combat::{aim_at, dash_ticks, Combat, RADIUS},
     Actor, Command, Event, Mode, Phase, Weapon, HZ, MAX_HEALTH, SOLO,
 };
 
@@ -145,6 +145,7 @@ fn timber_stops_a_pistol_and_reduces_damage_from_a_sniper() {
     assert!(end.y < rifle.map().parts[index].min.y);
     assert!((end.y - target.pos.y).abs() <= RADIUS + 1);
     assert!((1..MAX_HEALTH).contains(&rifle.players[1].hp));
+    assert_eq!(rifle.players[1].velocity, Point::default());
     assert!(!pistol.destruction.broken(index));
 }
 
@@ -188,7 +189,7 @@ fn a_dash_breaks_only_the_pane_it_strikes_and_carries_momentum_through() {
         dash: true,
         ..Command::default()
     };
-    for _ in 0..DASH_TICKS {
+    for _ in 0..dash_ticks() {
         let mut predicted = frame.players[0].clone();
         frame.tick += 1;
         Combat::predict(&frame, &mut predicted, cmd);
@@ -514,6 +515,7 @@ fn sentry_range() -> Frame {
         windup: 32,
         duration: 64,
         exposure: Some([24, 45]),
+        retreat_if_empty: false,
         lanes: vec![Lane {
             min: Point::default(),
             max: Point::new(32, 32, 32),
@@ -605,5 +607,54 @@ fn thin_pane_limit_is_shared_across_ticks_for_fast_and_slow_rounds() {
             sniper.players[1].hp < MAX_HEALTH,
             layers <= MAX_PENETRATIONS
         );
+    }
+}
+
+#[test]
+fn a_survivor_receives_impulse_only_from_explosive_weapons() {
+    use crate::arena::{
+        combat::{blast_radius, BULLET_SPEED},
+        Projectile,
+    };
+    for weapon in [Weapon::Pistol, Weapon::MachineGun, Weapon::Shotgun] {
+        let mut frame = panel_range(serde_json::json!([]));
+        frame.ordnance.push(Projectile {
+            owner: 0,
+            weapon,
+            pos: aim_at(&frame.players[1]) + Point::new(0, RADIUS + 2, 0),
+            velocity: Point::new(0, -BULLET_SPEED, 0),
+            expires: HZ,
+            ..Default::default()
+        });
+        tick(&mut Combat::default(), &mut frame, &[]);
+        let victim = &frame.players[1];
+        assert!((1..MAX_HEALTH).contains(&victim.hp), "{weapon:?}");
+        assert_eq!(victim.velocity, Point::default(), "{weapon:?}");
+    }
+    for weapon in [
+        Weapon::Rocket,
+        Weapon::Explosive,
+        Weapon::Mine,
+        Weapon::Smoke,
+        Weapon::Flash,
+    ] {
+        let mut frame = panel_range(serde_json::json!([]));
+        let offset = blast_radius(weapon) * 4 / 5;
+        frame.ordnance.push(Projectile {
+            owner: 0,
+            weapon,
+            pos: frame.players[1].pos + Point::new(0, offset, 8),
+            expires: 1,
+            ..Default::default()
+        });
+        tick(&mut Combat::default(), &mut frame, &[]);
+        let victim = &frame.players[1];
+        if matches!(weapon, Weapon::Smoke | Weapon::Flash) {
+            assert_eq!(victim.velocity, Point::default());
+            assert_eq!(victim.hp, MAX_HEALTH);
+        } else {
+            assert!((1..MAX_HEALTH).contains(&victim.hp), "{weapon:?}");
+            assert!(victim.velocity.y < 0 && victim.velocity.z > 0, "{weapon:?}");
+        }
     }
 }

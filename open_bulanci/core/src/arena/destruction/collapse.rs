@@ -194,7 +194,7 @@ fn predicted_dash_releases_the_bridge_on_the_last_crate() -> anyhow::Result<()> 
         client.receive(&packet)?;
     }
     let mut combat = Combat::default();
-    for _ in 0..DASH_TICKS {
+    for _ in 0..dash_ticks() {
         let cmd = Command {
             my: 1,
             dash: true,
@@ -210,4 +210,95 @@ fn predicted_dash_releases_the_bridge_on_the_last_crate() -> anyhow::Result<()> 
     assert!(frame.destruction.broken(usize::from(upper.loads()[0])));
     assert!(!client.latest().unwrap().destruction.broken(index));
     Ok(())
+}
+
+#[test]
+fn arena_tape_restores_the_market_stall_before_and_after_collapse() -> anyhow::Result<()> {
+    use crate::arena::{
+        tape::{IndexedPlayback, Recorder, Tape},
+        Arena, Settings, MAX_PLAYERS,
+    };
+    let settings = Settings {
+        map: crate::arena::map_id("fair")?,
+        seats: MAX_PLAYERS as u8,
+        ..Settings::new(Mode::Lives)
+    };
+    let mut game = Arena::new(settings)?;
+    let mut commands = vec![Command::default(); game.frame.players.len()];
+    let mut recorder = Recorder::new(settings);
+    let mut live = Debris::default();
+    game.step(&commands);
+    recorder.append(&game.frame, &[], &commands)?;
+    live.observe(&game.frame);
+    let terrain = game.frame.terrain();
+    let (base, part) = terrain
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, part)| !part.loads().is_empty())
+        .unwrap();
+    let load = usize::from(part.loads()[0]);
+    let target = part.center();
+    let shooter = game
+        .frame
+        .players
+        .iter()
+        .filter(|actor| terrain.breach(aim_at(actor), target) == Some(base))
+        .min_by_key(|actor| aim_at(actor).distance_squared(target))
+        .unwrap();
+    commands[usize::from(shooter.id)] = Command {
+        weapon: Some(Weapon::Sniper),
+        aim: target,
+        scoped: true,
+        fire: true,
+        ..Default::default()
+    };
+    for _ in 0..12 {
+        game.step(&commands);
+        recorder.append(&game.frame, &[], &commands)?;
+        live.observe(&game.frame);
+        commands.fill(Command::default());
+    }
+    assert!(game.frame.destruction.broken(base));
+    assert!(game.frame.destruction.broken(load));
+    assert!(live.fragments().any(|f| f.part() == load));
+    let tape = Tape::decode(&recorder.finish()?.encode()?)?;
+    let mut playback = IndexedPlayback::new(tape)?;
+    let mut debris = Debris::default();
+    for _ in 0..2 {
+        playback.restore(1)?;
+        while playback.frame().tick < playback.duration() {
+            let frame = playback.advance()?;
+            assert_eq!(frame.destruction.broken(load), frame.tick > 1);
+            debris.observe(frame);
+        }
+        assert_eq!(*playback.frame(), game.frame);
+        assert!(live.fragments().eq(debris.fragments()));
+    }
+    Ok(())
+}
+
+#[test]
+fn one_blast_releases_each_shared_load_once() {
+    let mut frame = bridge();
+    blast(&mut frame, Point::new(132, 128, 20), 160, 320);
+    let mut ids = broken(&frame);
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 1, 2, 3]);
+    assert_eq!(
+        frame
+            .events
+            .iter()
+            .filter(|e| matches!(e, Event::Impact(_)))
+            .count(),
+        ids.len()
+    );
+    assert!(frame.destruction.valid(frame.map()));
+    let mut debris = Debris::default();
+    debris.observe(&frame);
+    for id in ids {
+        assert!(debris
+            .fragments()
+            .any(|fragment| fragment.part() == usize::from(id)));
+    }
 }
