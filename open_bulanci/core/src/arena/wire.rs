@@ -37,7 +37,7 @@ pub enum Refusal {
 impl Refusal {
     pub fn message(self) -> &'static str {
         match self {
-            Self::Version => "Use the same Open Bulánci build as the arena server",
+            Self::Version => "Use the same Open Bulánci build and arena pack as the server",
             Self::Full => "All seats are occupied",
             Self::Kicked => "The vote removed you from this match",
             Self::Expired => "The connection expired",

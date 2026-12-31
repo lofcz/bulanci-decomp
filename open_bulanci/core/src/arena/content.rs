@@ -14,8 +14,8 @@ mod compiler;
 #[cfg(test)]
 mod tests;
 pub use compiler::{
-    build, compile, compile_maps, export, inspect, mount, mount_bytes, playtest, standalone,
-    Playtest,
+    build, compile, compile_maps, describe, export, inspect, mount, mount_bytes, playtest,
+    standalone, PackInfo, Playtest,
 };
 pub use format::MAX_BYTES as MAX_PACK_BYTES;
 mod format;
@@ -78,6 +78,7 @@ fn active() -> &'static Library {
 }
 
 struct Library {
+    path: Option<std::path::PathBuf>,
     atlas: atlas::Atlas,
     tuning: super::combat::Tuning,
     maps: Vec<catalog::Entry>,
@@ -162,6 +163,7 @@ impl Library {
             key.finalize().into()
         };
         Ok(Self {
+            path: None,
             atlas,
             wire: bind(include_bytes!(concat!(env!("OUT_DIR"), "/wire.id"))),
             simulation: bind(include_bytes!(concat!(env!("OUT_DIR"), "/arena.id"))),
@@ -245,6 +247,10 @@ pub(super) fn find(label: &str) -> Option<u8> {
 
 pub fn id() -> [u8; 32] {
     active().id
+}
+
+pub fn mounted_path() -> Option<&'static std::path::Path> {
+    active().path.as_deref()
 }
 
 pub(super) fn wire_id() -> [u8; 32] {

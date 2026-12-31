@@ -10,6 +10,12 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub struct Playtest(pub(in crate::arena) Arc<Map>);
 
+impl Playtest {
+    pub fn map(&self) -> &Map {
+        &self.0
+    }
+}
+
 impl PartialEq for Playtest {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -36,7 +42,9 @@ fn open(path: &Path) -> Result<Library> {
 }
 
 pub fn mount(path: &Path) -> Result<()> {
-    activate(open(path)?)
+    let mut library = open(path)?;
+    library.path = Some(path.to_owned());
+    activate(library)
 }
 
 pub fn mount_bytes(bytes: Vec<u8>) -> Result<()> {
@@ -53,12 +61,26 @@ fn activate(library: Library) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug)]
+pub struct PackInfo {
+    pub id: [u8; 32],
+    pub maps: Vec<(u8, String, String)>,
+}
+
+pub fn describe(path: &Path) -> Result<PackInfo> {
+    let library = open(path)?;
+    Ok(PackInfo {
+        id: library.id,
+        maps: library
+            .maps
+            .into_iter()
+            .map(|m| (m.id, m.slug, m.name))
+            .collect(),
+    })
+}
+
 pub fn inspect(path: &Path) -> Result<Vec<(u8, String, String)>> {
-    Ok(open(path)?
-        .maps
-        .into_iter()
-        .map(|m| (m.id, m.slug, m.name))
-        .collect())
+    Ok(describe(path)?.maps)
 }
 
 fn write(path: &Path, entries: Entries) -> Result<()> {

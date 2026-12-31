@@ -14,6 +14,7 @@ fn copy() -> serde_json::Value {
 fn playtest_uses_the_working_geometry_through_player_filtering_and_releases_it() -> Result<()> {
     let source = copy();
     let test = playtest(&source)?;
+    assert_eq!(test.map().name, "Paper Harbor");
     let handle = std::sync::Arc::downgrade(&test.0);
     let mut game = Match::playtest(Settings::new(Mode::Tdm), test)?;
     game.assign(Pilot::human(0, "Editor"))?;
@@ -147,10 +148,15 @@ fn standalone_sources_round_trip_without_stock_maps_or_navigation_sidecars() -> 
     value["id"] = json!(0);
     fs::write(&source, serde_json::to_vec_pretty(&value)?)?;
     standalone(&source, &first)?;
+    let before = id();
+    let preview = describe(&first)?;
     assert_eq!(
-        inspect(&first)?,
+        preview.maps,
         vec![(0, "workshop".into(), "Paper Harbor".into())]
     );
+    assert_ne!(preview.id, before);
+    assert_eq!(id(), before);
+    assert!(mounted_path().is_none());
     export(Some(&first), &unpacked)?;
     assert!(export(Some(&first), &unpacked).is_err());
     assert!(!unpacked.join("navigation").exists());

@@ -56,7 +56,7 @@ impl Tape {
         );
         ensure!(
             bytes[4..6] == VERSION.to_le_bytes() && bytes[6..DATA] == simulation_id(),
-            "use the matching Open Bulánci arena build"
+            "use the matching Open Bulánci arena build and pack"
         );
         ensure!(
             Blake2s256::digest(&bytes[BODY..])[..] == bytes[DATA..BODY],
