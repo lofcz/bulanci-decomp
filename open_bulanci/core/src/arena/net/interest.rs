@@ -894,7 +894,14 @@ mod tests {
 
     #[test]
     fn simultaneous_portals_are_bounded_anonymous_and_independent_at_each_end() {
+        use crate::arena::net::{Client, DATAGRAM_LIMIT};
+        let packets = |f: &Frame| {
+            let mut host = Replicator::default();
+            host.begin_tick(f);
+            host.try_packets(&mut Peer::new(Some(0))).unwrap()
+        };
         let mut frame = crowd();
+        let baseline = packets(&frame);
         let event = |offset| Event::Portal {
             pos: Point::new(80, 260 + offset, 0),
         };
@@ -904,6 +911,14 @@ mod tests {
         for i in 0..NEAREST as i32 {
             assert!(screen.events.contains(&event(i)));
         }
+        let published = packets(&frame);
+        assert!(published.len() <= baseline.len() + 1);
+        let mut client = Client::new(Some(0));
+        for part in published.iter().rev() {
+            assert!(part.len() <= DATAGRAM_LIMIT);
+            client.receive(part).unwrap();
+        }
+        assert_eq!(client.latest().unwrap().events, screen.events);
         let sample = Sample::new(frame.clone());
         let (mut out, mut sounds) = (Vec::new(), Vec::new());
         sample.scope(None, None).events(&mut out, &mut sounds);
@@ -918,9 +933,11 @@ mod tests {
         assert!(sounds.iter().any(|s| s.bearing == Sound::CENTER));
         frame.events = vec![event(60)];
         let (_, one) = perspective(&frame, 0);
+        let masked = packets(&frame);
         frame.events = vec![event(59), event(58)];
         let (_, two) = perspective(&frame, 0);
         assert_eq!(one, two);
+        assert_eq!(packets(&frame), masked);
     }
 
     #[test]
