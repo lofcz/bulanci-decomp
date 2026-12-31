@@ -276,3 +276,142 @@ fn collapse_budget() {
         }
     }
 }
+
+fn rack(scene: usize) -> (Frame, usize) {
+    let level = Map::get(0);
+    let (index, board) = level
+        .parts
+        .iter()
+        .enumerate()
+        .filter(|(_, part)| part.tag == "warehouse shelf")
+        .nth(scene)
+        .unwrap();
+    let center = board.center();
+    let mut frame = Frame {
+        phase: Phase::Live,
+        mode: Mode::Lives,
+        tick: 20,
+        players: vec![
+            participant(0, Point::new(center.x + 3, center.y, 0)),
+            participant(
+                1,
+                Point::new(center.x, center.y + if scene == 0 { 88 } else { -88 }, 0),
+            ),
+        ],
+        ..Default::default()
+    };
+    for player in &mut frame.players {
+        player.lives = 2;
+    }
+    for p in &frame.players {
+        assert!(frame.terrain().fits(p.pos));
+    }
+    (frame, index)
+}
+
+fn shoot_rack(frame: &mut Frame, index: usize, combat: &mut Combat) {
+    let map = &*frame.level();
+    let board = &map.parts[index];
+    for (n, &id) in board.supports().iter().enumerate() {
+        let shot = Command {
+            fire: true,
+            scoped: true,
+            weapon: Some(Weapon::Sniper),
+            aim: map.parts[usize::from(id)].center(),
+            ..Default::default()
+        };
+        while frame.tick + 1 < frame.players[1].fire_ready {
+            tick(combat, frame, &[]);
+        }
+        tick(combat, frame, &[Command::default(), shot]);
+        assert!(
+            frame.destruction.broken(usize::from(id)),
+            "support {id} {:?}",
+            frame.events
+        );
+        assert_eq!(frame.destruction.descending(index as u16), n == 1);
+    }
+    assert_eq!(frame.players[0].hp, MAX_HEALTH);
+}
+
+#[test]
+fn warehouse_shelf_can_be_dodged_on_either_route_and_preview_matches_flight() {
+    for lane in 0..2 {
+        let (mut frame, index) = rack(lane);
+        let mut combat = Combat::default();
+        shoot_rack(&mut frame, index, &mut combat);
+        let map = &*frame.level();
+        let hits = || map.parts[index].supports().iter().map(|&id| (id, u16::MAX));
+        let release = frame.tick;
+
+        let dash = Command {
+            my: if lane == 0 { -1 } else { 1 },
+            dash: true,
+            ..Default::default()
+        };
+        for _ in 0..HZ {
+            let time = frame.tick - release;
+            let preview = State::preview_at(map, hits(), time);
+            assert!(preview
+                .falling(map, time)
+                .eq(frame.destruction.falling(map, frame.tick)));
+            tick(&mut combat, &mut frame, &[dash]);
+        }
+        assert!(!frame.destruction.has_falls());
+        assert_eq!(frame.players[0].hp, MAX_HEALTH);
+    }
+}
+
+#[test]
+fn missing_the_impact_packet_predicts_crush_and_reconciles_the_same_damage() -> anyhow::Result<()> {
+    for lane in 0..2 {
+        let (mut frame, index) = rack(lane);
+        let mut combat = Combat::default();
+        shoot_rack(&mut frame, index, &mut combat);
+        let release = frame.tick;
+        let mut host = Replicator::default();
+        let mut peer = Peer::new(Some(0));
+        let mut client = Client::new(Some(0));
+        let mut struck = false;
+        for _ in 0..HZ {
+            host.begin_tick(&frame);
+            let delay = frame.tick - release;
+            let packets = host.try_packets(&mut peer)?;
+            if !(24..=31).contains(&delay) {
+                for packet in packets {
+                    assert!(packet.len() <= DATAGRAM_LIMIT);
+                    client.receive(&packet)?;
+                }
+            }
+            if delay == 32 {
+                let latest = client.latest().unwrap();
+                assert_eq!(latest.players[0].hp, frame.players[0].hp);
+                assert!(latest.events.iter().any(|e| matches!(
+                    e,
+                    Event::Hit {
+                        player: COLLAPSE,
+                        victim: 0,
+                        ..
+                    }
+                )));
+                break;
+            }
+            let cmd = Command::default();
+            client.command(frame.tick + 1, cmd);
+            tick(&mut combat, &mut frame, &[cmd]);
+            let predicted = client.view(f64::from(frame.tick)).unwrap();
+            let player = &predicted.players[0];
+            let truth = &frame.players[0];
+            assert_eq!(player.hp, truth.hp, "lane {lane} delay {delay}");
+
+            assert_eq!(player.velocity, truth.velocity, "lane {lane} delay {delay}");
+            assert_eq!(player.pos, truth.pos, "lane {lane} delay {delay}");
+            if truth.hp < MAX_HEALTH {
+                struck = true;
+                assert_eq!(client.latest().unwrap().players[0].hp, MAX_HEALTH);
+            }
+        }
+        assert!(struck);
+    }
+    Ok(())
+}

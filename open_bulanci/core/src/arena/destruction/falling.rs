@@ -42,6 +42,24 @@ impl Fall {
 }
 
 impl State {
+    pub fn preview_at(map: &Map, impacts: impl IntoIterator<Item = (u16, u16)>, tick: u32) -> Self {
+        let mut state = Self::default();
+        for (index, energy) in impacts {
+            if usize::from(index) < map.parts.len() {
+                state.harm_at(map, index, energy, 0);
+            }
+        }
+        let mut bodies = std::mem::take(&mut state.falls);
+        bodies.retain_mut(|body| {
+            let part = &map.parts[usize::from(body.index)];
+            body.floor = map.landing(&state, part) as u16;
+            let fall = body.sample(map, tick);
+            fall.drop + fall.floor < part.min.z
+        });
+        state.falls = bodies;
+        state
+    }
+
     pub fn has_falls(&self) -> bool {
         !self.falls.is_empty()
     }
@@ -87,6 +105,10 @@ impl State {
         self.falls
             .binary_search_by_key(&id, |body| body.index)
             .is_ok()
+    }
+
+    pub fn shattered(&self, index: usize) -> bool {
+        self.broken(index) && !self.descending(index as u16)
     }
 
     pub(in crate::arena) fn delay_falls(&mut self, elapsed: u32) {

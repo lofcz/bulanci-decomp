@@ -119,3 +119,15 @@ def fixtures(arena, drops):
             arena.part((left + right - w) / (UNIT * 2), (top + bottom - d) / (UNIT * 2),
                        w / UNIT, d / UNIT, h, material, tag, mesh, base=base)
             base += h
+
+    if arena.slug == "mill":
+        for x, y in ((18, 16), (41, 30)):
+            assert all((u, y) not in occupied for u in range(x, x + 5))
+            for u in (x, x + 4):
+                for base in (0, UNIT):
+                    arena.part(u, y, 1, 1, UNIT, "Timber", "shipping crate", "crate", base=base)
+            arena.part(x, y, 5, 1, 6, "Timber", "warehouse shelf", base=2 * UNIT)
+            for slot, mesh in enumerate(("spool", "crate", "sack"), 1):
+                material, tag, w, d, h = parts[mesh]
+                arena.part(x + slot + (UNIT - w) / (UNIT * 2), y + (UNIT - d) / (UNIT * 2),
+                           w / UNIT, d / UNIT, h, material, tag, mesh, base=2 * UNIT + 6)

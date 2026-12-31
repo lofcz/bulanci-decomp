@@ -444,7 +444,13 @@ impl Scope<'_> {
             return false;
         };
         let eye = combat::aim_at(viewer);
-        let near = part.closest(eye);
+        let drop = self
+            .frame
+            .destruction
+            .fall_at(self.frame.map(), id as u16, self.frame.tick)
+            .map_or(0, |fall| fall.drop);
+        let offset = Point::new(0, 0, drop);
+        let near = part.closest(eye + offset) - offset;
         if viewer.alive() && within(eye, near, 8 * combat::RADIUS) {
             return true;
         }
@@ -642,7 +648,10 @@ impl Scope<'_> {
                     };
                     (!self.sees(light.pos)).then_some((light.pos, SoundKind::Light))
                 }
-                Event::Hit { player, victim, .. } if !self.has(player) || !self.has(victim) => {
+                Event::Hit { player, victim, .. }
+                    if !self.has(victim)
+                        || (player != crate::arena::destruction::COLLAPSE && !self.has(player)) =>
+                {
                     continue
                 }
                 Event::Objective(

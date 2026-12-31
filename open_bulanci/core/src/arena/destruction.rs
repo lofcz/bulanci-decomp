@@ -81,20 +81,22 @@ impl State {
     }
 
     pub fn visible(&self, mut retain: impl FnMut(usize) -> bool) -> Self {
-        Self {
+        let mut visible = Self {
             parts: self
                 .parts
                 .iter()
                 .copied()
                 .filter(|p| retain(usize::from(p.index)))
                 .collect(),
-            falls: self
-                .falls
-                .iter()
-                .copied()
-                .filter(|f| retain(usize::from(f.index)))
-                .collect(),
-        }
+            falls: Vec::new(),
+        };
+        visible.falls = self
+            .falls
+            .iter()
+            .copied()
+            .filter(|f| visible.broken(usize::from(f.index)))
+            .collect();
+        visible
     }
 
     pub fn fractures(&self) -> Self {
