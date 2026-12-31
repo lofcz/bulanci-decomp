@@ -25,6 +25,11 @@ pub(in super::super) struct Instance {
 }
 
 impl Instance {
+    pub(super) fn lower(mut self, drop: i32) -> Self {
+        self.origin[2] -= drop as f32;
+        self
+    }
+
     pub(super) const IDENTITY: Self = Self {
         origin: [0.; 3],
         size: [1.; 3],

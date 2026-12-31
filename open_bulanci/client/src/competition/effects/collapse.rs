@@ -35,21 +35,41 @@ fn warehouse_stack_collapses_after_the_second_shot_and_rewinds() -> Result<()> {
     assert!(difference(&initial, &one_post) > 500);
     ticks(&mut combat, &mut preview.fx, &mut frame, fire(1));
     assert!(frame.destruction.broken(index) && frame.destruction.broken(top));
-    for _ in 0..8 {
+    let released = preview.draw(&frame, None, "stack_released")?;
+    for _ in 0..HZ / 3 {
         ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
     }
     let record = frame.clone();
     let falling = preview.draw(&record, None, "stack_falling")?;
+    let mut hidden = record.clone();
+    hidden.destruction = hidden.destruction.fractures();
+    let absent = preview.draw(&hidden, None, "")?;
+    assert!(difference(&falling, &absent) > 500);
+    assert!(difference(&falling, &released) > 500);
+    assert!(record
+        .destruction
+        .falling(level, record.tick)
+        .all(|p| p.drop > 8));
     for part in [index, top] {
-        assert!(preview
+        assert!(frame.destruction.descending(part as u16));
+        assert!(!preview
             .fx
             .history
             .fragments(&record)
             .iter()
             .any(|f| f.part() == part));
     }
-    for _ in 0..HZ / 2 {
+    for _ in 0..HZ / 3 {
         ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    assert!(!frame.destruction.has_falls());
+    for part in [index, top] {
+        assert!(preview
+            .fx
+            .history
+            .fragments(&frame)
+            .iter()
+            .any(|f| f.part() == part));
     }
     let rubble = preview.draw(&frame, None, "stack_rubble")?;
     let replay = preview.draw(&record, None, "")?;

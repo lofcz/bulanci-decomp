@@ -1,6 +1,6 @@
 use crate::gfx::{Color, Rect, Texture, HEIGHT, WIDTH};
 use bulanci_core::arena::{
-    destruction::{Fragment, State, Terrain},
+    destruction::{Falling, Fragment, State, Terrain},
     map::Map,
     rules::Zone,
     scenery::{Cutout, MeshInstance},
@@ -215,6 +215,7 @@ pub struct Scene {
     sprites: Vec<Sprite>,
     decals: Vec<Decal>,
     fragments: Vec<Fragment>,
+    falling: Vec<Falling>,
     shadows: Vec<Shadow>,
     streaks: Vec<Streak>,
     flashes: Vec<Flash>,
@@ -236,6 +237,7 @@ impl Scene {
         scene.zone = royale.then_some((zone, frame.tick));
         scene.broken_lights = frame.broken_lights;
         scene.tick = frame.tick;
+        scene.loads(&frame.destruction);
         scene.landmarks(frame.seed, &frame.interactions, &frame.destruction);
         if frame.map().cutouts.iter().any(Cutout::overhead) {
             scene.clearings.extend(
@@ -282,6 +284,7 @@ impl Scene {
         };
         let mut scene = Self::empty(camera, scenery);
         scene.tick = tick;
+        scene.loads(damage);
         scene.landmarks(0, state, damage);
         scene
     }
@@ -298,10 +301,25 @@ impl Scene {
             sprites: Vec::new(),
             decals: Vec::new(),
             fragments: Vec::new(),
+            falling: Vec::new(),
             shadows: Vec::new(),
             streaks: Vec::new(),
             flashes: Vec::new(),
             volumes: Vec::new(),
+        }
+    }
+
+    fn loads(&mut self, damage: &State) {
+        self.falling
+            .extend(damage.falling(self.scenery.level(), self.tick));
+        for i in 0..self.falling.len() {
+            let body = self.falling[i];
+            let part = &self.scenery.level().parts[usize::from(body.index)];
+            let size = part.max - part.min;
+            let center = part.center();
+            let feet = Point::new(center.x, center.y, part.min.z - body.drop);
+            let floor = Point::new(center.x, center.y, body.floor);
+            self.raised_shadow(feet, floor, size.x.min(size.y) as f32 * 0.5);
         }
     }
 

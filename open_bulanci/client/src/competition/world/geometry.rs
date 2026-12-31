@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 mod brushes;
+mod falling;
 mod lantern;
 mod models;
 mod runner;
@@ -19,6 +20,7 @@ fn map_by_slug(slug: &str) -> &'static Map {
         .find(|map| map.slug == slug)
         .unwrap()
 }
+pub(super) use falling::Loads;
 pub(super) use models::{Batch, Instance};
 
 const CELL: i32 = 256;

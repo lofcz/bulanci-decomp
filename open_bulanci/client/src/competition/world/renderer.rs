@@ -1,4 +1,4 @@
-use super::geometry::{Batch, Chunk, Geometry, Instance, Vertex};
+use super::geometry::{Batch, Chunk, Geometry, Instance, Loads, Vertex};
 use super::lighting::{self, Uniforms};
 use super::textures::{self, descriptor, paint::Artwork, Key, Sheets};
 use super::{
@@ -316,6 +316,7 @@ struct Level {
     overlays: usize,
     ground: Range<u32>,
     models: Vec<Batch>,
+    loads: Loads,
     instances: gpu::Buffer,
     surface: gpu::BindGroup,
     bridge: gpu::BindGroup,
@@ -382,6 +383,7 @@ impl Level {
             uniforms: Uniforms::new(map),
             vertex,
             index,
+            loads: Loads::new(device, &geometry, map),
             chunks: geometry.chunks,
             overlays: geometry.overlays,
             ground: geometry.ground,
@@ -481,7 +483,7 @@ impl Level {
     }
 }
 
-fn draw_model(
+pub(super) fn draw_model(
     pass: &mut gpu::RenderPass<'_>,
     buffer: &gpu::Buffer,
     indices: Range<u32>,
@@ -906,6 +908,7 @@ impl Renderer {
                 )
             });
         }
+        level.loads.draw(pass);
         pass.set_vertex_buffer(1, level.instances.slice(..));
         Chunk::visible(&level.chunks, camera, &level.scenery, |range| {
             pass.draw_indexed(range, 0, 0..1);
@@ -971,6 +974,9 @@ impl Renderer {
         let level = self.level.as_mut().unwrap();
         if level.scenery != scene.scenery {
             level.fracture(queue, commands, &scene.scenery, &self.pipelines.shadow);
+        }
+        if level.loads.update(queue, &scene.falling) {
+            level.retained = false;
         }
         let previous = level.uniforms;
         let flashes = level.uniforms.update(scene, &map);
