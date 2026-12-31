@@ -42,6 +42,33 @@ def unpack(data):
 
 
 class MeshImport(unittest.TestCase):
+    def test_sculpted_surfaces_keep_their_colors_winding_and_uvs(self):
+        art = meshes.ROOT / "content/meshes"
+        for key, path in meshes.sources(meshes.ROOT / "tools/studio/meshes").items():
+            with self.subTest(name=key):
+                vertices, triangles = unpack((art / f"{key}.obms").read_bytes())
+                descriptor = path.with_suffix(".mesh.json")
+                settings = json.loads(descriptor.read_text()) if descriptor.is_file() else {}
+                definitions = settings.get("materials", {})
+                mapped = np.zeros(len(vertices), dtype=bool)
+                for name, material in definitions.items():
+                    mask = vertices["surface"] == meshes.MATERIALS[material["surface"]]
+                    if "color" in material:
+                        mask &= (vertices["color"][:, :3] == material["color"]).all(axis=1)
+                    if material["surface"] != "Breeze":
+                        mask &= vertices["color"][:, 3] == (0 if material.get("tint") else 255)
+                    self.assertTrue(mask.any(), name)
+                    mapped |= mask
+                if definitions:
+                    self.assertTrue(mapped.all())
+                self.assertFalse(np.ptp(vertices["surface"][triangles], axis=1).any())
+                a, b, c = vertices["pos"][triangles].transpose(1, 0, 2)
+                normals = vertices["normal"][triangles].mean(axis=1)
+                self.assertTrue(((np.cross(b - a, c - a) * normals).sum(axis=1) > 0).all())
+                a, b, c = vertices["uv"][triangles].transpose(1, 0, 2)
+                area = np.linalg.det(np.stack([b - a, c - a], axis=-1))
+                self.assertTrue((abs(area) > 1e-10).all())
+
     def test_cloth_weights_follow_source_heights_before_mesh_transform(self):
         doc = model().model
         cloth = {"surface": "Breeze", "wind": [4, 5]}
