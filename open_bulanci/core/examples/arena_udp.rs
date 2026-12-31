@@ -26,6 +26,7 @@ use samples::Report;
 const BIND: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
 const LOBBY: u32 = 2 * HZ;
 const RETRY: Duration = Duration::from_millis(250);
+const TAIL: u32 = SPECTATOR_DELAY + HZ;
 const CROWD: u32 = 18 * HZ;
 
 fn elapsed(tick: u32) -> Duration {
@@ -168,7 +169,7 @@ impl Seat {
             return Ok(());
         }
         let source = &history[history.len() - 1 - (tick - sample.tick) as usize];
-        ensure!(source.tick == sample.tick);
+        ensure!(source.tick == sample.tick && sample.players.len() == source.players.len());
         if client.feed() == Feed::Delayed {
             ensure!(
                 sample.tick + SPECTATOR_DELAY == live && sample.players == source.players,
@@ -371,7 +372,7 @@ fn main() -> Result<()> {
         matches!(scenario.as_str(), "normal" | "crowd")
             && matches!(pace.as_str(), "fast" | "realtime")
             && matches!(profile.as_str(), "lan" | "wan")
-            && limit > 8 * HZ
+            && (8 * HZ + 1..=u32::MAX - LOBBY - TAIL).contains(&limit)
             && args.next().is_none(),
         "usage: arena_udp [map] [normal|crowd] [ticks] [seed] [fast|realtime] [wan|lan]"
     );
@@ -407,7 +408,8 @@ fn main() -> Result<()> {
     let mut history = VecDeque::new();
     let start = Instant::now();
     let mut game_start = start;
-    for step in 0..=LOBBY + limit {
+    let mut ended = None;
+    for step in 0..=LOBBY + limit + TAIL {
         let now = elapsed(step);
         if pace == "realtime" {
             std::thread::sleep(now.saturating_sub(start.elapsed()));
@@ -467,7 +469,13 @@ fn main() -> Result<()> {
         } else if step == LOBBY {
             game_start = Instant::now();
         }
-        if host.frame().phase == Phase::Finished {
+        let frame = host.frame();
+        if frame.phase == Phase::Finished {
+            let at = *ended.get_or_insert(frame.tick);
+            if frame.tick - at >= TAIL {
+                break;
+            }
+        } else if frame.tick >= limit {
             break;
         }
     }
@@ -500,6 +508,27 @@ fn main() -> Result<()> {
     ensure!(seats
         .iter()
         .all(|seat| frame.tick.saturating_sub(seat.link.client.server_tick()) < 2 * HZ));
+    if let Some(at) = ended {
+        for seat in &seats {
+            let sample = seat
+                .link
+                .client
+                .latest()
+                .context("missing final snapshot")?;
+            ensure!(
+                sample.phase == Phase::Finished
+                    && sample.objectives.winner == frame.objectives.winner
+                    && sample.objectives.reason == frame.objectives.reason
+                    && sample.scores == frame.scores,
+                "seat {:?} missed the final standings at {at}",
+                seat.link.seat
+            );
+        }
+        println!(
+            "Match ended at {at}, all {} clients received the final result",
+            seats.len()
+        );
+    }
     let bytes = host.finish()?.context("recording disabled")?.encode()?;
     let tape = Tape::decode(&bytes)?;
     ensure!(
