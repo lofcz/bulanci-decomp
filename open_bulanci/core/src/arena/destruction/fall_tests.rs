@@ -396,8 +396,9 @@ fn missing_the_impact_packet_predicts_crush_and_reconciles_the_same_damage() -> 
                 )));
                 break;
             }
-            let cmd = Command::default();
-            client.command(frame.tick + 1, cmd);
+            let input = client.command(frame.tick + 1, Command::default());
+            peer.accept(&input, frame.tick)?;
+            let cmd = peer.command(frame.tick + 1);
             tick(&mut combat, &mut frame, &[cmd]);
             let predicted = client.view(f64::from(frame.tick)).unwrap();
             assert!(
@@ -442,4 +443,62 @@ fn spectators_use_the_interpolated_tick_to_sample_overhead_cover() {
     assert_ne!(positions(&previous), positions(&frame));
     assert_ne!(positions(&sampled), positions(&frame));
     assert_eq!(positions(&draw), positions(&sampled));
+}
+
+#[test]
+fn the_dropping_beam_is_a_moving_ceiling_and_blocks_an_approach_at_height() {
+    let mut scene = shelf(34, Material::Timber, 42_000);
+    break_part(&mut scene, 0);
+    let leap = Command {
+        jump: true,
+        ..Default::default()
+    };
+    let mut combat = Combat::default();
+    tick(&mut combat, &mut scene, &[leap]);
+    assert!(scene.players[0].pos.z <= 34 - HEIGHT);
+    let runner = Point::new(132, 170, 34);
+    assert_eq!(scene.terrain().walk(runner, 0, -28).y, 144 + RADIUS);
+    assert!(!scene.terrain().fits(Point::new(132, 142, 34)));
+    assert!(!scene.terrain().clear_pose(runner, Point::new(132, 82, 34)));
+    while scene.tick < HZ && scene.destruction.has_falls() {
+        tick(&mut combat, &mut scene, &[]);
+        assert!(scene.terrain().fits(scene.players[0].pos));
+    }
+    assert!(scene.terrain().fits(Point::new(132, 142, 34)));
+    assert!(scene.terrain().clear_pose(runner, Point::new(132, 82, 34)));
+}
+
+#[test]
+fn suspended_loads_finish_after_a_round_without_changing_the_result() -> anyhow::Result<()> {
+    use crate::arena::{Arena, Settings};
+    for phase in [Phase::RoundOver, Phase::Finished] {
+        let (mut frame, index) = rack(0);
+        shoot_rack(&mut frame, index, &mut Combat::default());
+        let mut game = Arena::new(Settings {
+            seats: 2,
+            ..Settings::new(Mode::Lives)
+        })?;
+        frame.phase = phase;
+        frame.phase_end = frame.tick + HZ * 2;
+        game.frame = frame;
+        let mut hits = Vec::new();
+        for _ in 0..HZ {
+            game.step(&[Command::default(); 2]);
+            assert_eq!(game.frame.phase, phase);
+            assert!(game
+                .frame
+                .players
+                .iter()
+                .all(|actor| actor.hp == MAX_HEALTH));
+            assert!(!game
+                .frame
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::Hit { .. } | Event::Kill { .. })));
+            hits.extend(broken(&game.frame));
+        }
+        assert!(hits.contains(&(index as u16)));
+        assert!(!game.frame.destruction.has_falls());
+    }
+    Ok(())
 }

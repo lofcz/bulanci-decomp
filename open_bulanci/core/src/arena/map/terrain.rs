@@ -98,7 +98,7 @@ impl<'a> Terrain<'a> {
         Some((solid, None))
     }
 
-    fn supports(&self, pos: Point) -> impl Iterator<Item = Solid> + '_ {
+    pub(super) fn nearby(&self, pos: Point) -> impl Iterator<Item = Solid> + '_ {
         let parts = self
             .bin(pos.x, pos.y)
             .parts
@@ -107,21 +107,11 @@ impl<'a> Terrain<'a> {
         self.map.nearby(pos).copied().chain(parts)
     }
 
-    pub(super) fn nearby(&self, pos: Point) -> impl Iterator<Item = Solid> + '_ {
-        let parts = self
-            .bin(pos.x, pos.y)
-            .parts
-            .iter()
-            .filter(|&&id| self.intact(id))
-            .map(|&id| self.parts[usize::from(id)].solid());
-        self.map.nearby(pos).copied().chain(parts)
-    }
-
     pub fn ground_material(&self, pos: Point) -> Option<Material> {
         if pos.z == 0 {
             return Some(self.map.ground);
         }
-        self.supports(pos)
+        self.nearby(pos)
             .find(|s| s.overlaps(pos, RADIUS) && s.min.z <= pos.z && s.top(pos.x, pos.y) == pos.z)
             .map(|s| s.material)
     }
@@ -136,7 +126,7 @@ impl<'a> Terrain<'a> {
 
     fn ground_at(&self, pos: Point, radius: i32) -> i32 {
         let mut height = 0;
-        for solid in self.supports(pos) {
+        for solid in self.nearby(pos) {
             if solid.overlaps(pos, radius) && solid.min.z <= pos.z {
                 let z = solid.top(pos.x, pos.y);
                 if z <= pos.z {

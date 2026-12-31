@@ -357,9 +357,10 @@ impl Terrain<'_> {
                 (!ANY || PLAYER || ray.overlaps(solid.min, solid.max)).then_some((*solid, None))
             });
             let parts = sector.parts.iter().filter_map(|&id| {
-                if !PLAYER && self.state.is_some_and(|s| s.has_falls()) {
+                if self.state.is_some_and(|s| s.has_falls()) {
                     let (solid, part) = self.body(id)?;
-                    return (!ANY || ray.overlaps(solid.min, solid.max)).then_some((solid, part));
+                    return (!ANY || PLAYER || ray.overlaps(solid.min, solid.max))
+                        .then_some((solid, part));
                 }
                 let part = &self.parts[usize::from(id)];
                 ((!ANY || PLAYER || ray.overlaps(part.min, part.max)) && self.intact(id))

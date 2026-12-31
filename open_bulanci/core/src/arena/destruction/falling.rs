@@ -2,7 +2,7 @@ use super::{drop_distance, Frame, Impact, Map, Point, State, GRAVITY, UNITS_PER_
 use crate::arena::{
     combat::{self, HEIGHT, RADIUS, SUBPIXEL},
     map::materials::Part,
-    Event, HZ, MAX_PLAYERS,
+    Event, Phase, HZ, MAX_PLAYERS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -168,7 +168,7 @@ fn strength(map: &Map, part: &Part, distance: i32) -> i32 {
 fn contact(part: &Part, pos: Point) -> (Point, i32) {
     let mut point = part.closest(pos);
     point.z = pos.z;
-    let gap = point.distance_squared(pos).isqrt() as i32;
+    let gap = (point.x - pos.x).abs().max((point.y - pos.y).abs());
     (point, gap)
 }
 
@@ -259,6 +259,9 @@ pub(in crate::arena) fn settle(frame: &mut Frame, local: Option<u8>) {
     });
 
     frame.destruction.falls = bodies;
+    if matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
+        return;
+    }
     for (victim, load) in loads.into_iter().enumerate().take(frame.players.len()) {
         if local.is_some_and(|id| usize::from(id) != victim) {
             continue;
