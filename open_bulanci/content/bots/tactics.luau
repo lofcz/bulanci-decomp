@@ -73,6 +73,11 @@ return function(bot, world, memory, chooseWeapon)
     if world.distance < 0 then
         return reset(bot, world, memory)
     end
+    if world.guard then
+        memory.enemy = nil
+        local gun = if world.blocked then nil else chooseWeapon(bot, world)
+        return gun, "advance"
+    end
     if world.mineTarget then
         return weapon.Detonator, "advance"
     end

@@ -10,6 +10,7 @@ mod competitive;
 mod economy;
 mod flags;
 mod goals;
+mod guards;
 mod hazards;
 mod mines;
 mod perception;
@@ -75,6 +76,7 @@ struct Mind {
     path: VecDeque<Point>,
     destination: Option<Point>,
     target: Option<Contact>,
+    guard: Option<Contact>,
     noise: Option<super::net::Sound>,
     report: Option<radio::Report>,
     last_known: Option<(Point, u32)>,
@@ -378,7 +380,10 @@ impl Mind {
         cmd.dash = frame.tick >= actor.dash_ready
             && actor.flash_until <= frame.tick
             && !within(actor.pos, waypoint, CLOSE_QUARTERS)
-            && self.target.is_none_or(|t| frame.tick < t.ready)
+            && self
+                .target
+                .or(self.guard)
+                .is_none_or(|t| frame.tick < t.ready)
             && visible(frame, aim_at(actor), cmd.aim);
     }
 
@@ -393,7 +398,9 @@ impl Mind {
     }
 
     fn intent(&mut self, frame: &Frame, actor: &Actor, style: Style) -> mlua::Result<Command> {
-        let target = self.look(frame, actor, style);
+        let player = self.look(frame, actor, style);
+        let guard = self.watch_guard(frame, actor, style);
+        let target = player.or(guard);
         if should_use(frame, actor) {
             self.lining_up = None;
             return Ok(Command {
@@ -401,7 +408,7 @@ impl Mind {
                 ..Command::default()
             });
         }
-        if frame.mode == Mode::Competitive {
+        if frame.mode == Mode::Competitive && guard.is_none() {
             if let Some(toss) = self.throw_grenade(frame, actor, target, style) {
                 return Ok(toss);
             }

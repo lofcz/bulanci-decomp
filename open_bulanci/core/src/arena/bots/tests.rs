@@ -24,6 +24,22 @@ impl Mind {
     }
 }
 
+pub(super) fn patrolled_lane() -> Frame {
+    use crate::arena::interactions::patrol::{Action, Patrol};
+    let mut frame = encounter();
+    frame.players.truncate(1);
+    frame.map = crate::arena::map_id("retail_exitus").unwrap();
+    frame.mode = Mode::Lives;
+    frame.tick = HZ;
+    let mut patrol = Patrol::preview(Point::new(768, 672, 0), crate::RIGHT);
+    patrol.action = Action::Aim;
+    patrol.start = frame.tick;
+    frame.players[0].spawn(patrol.pos + Point::new(180, 0, 0), 0);
+    frame.players[0].aim = patrol.center();
+    frame.interactions.patrols.push(patrol);
+    frame
+}
+
 pub(super) fn encounter() -> Frame {
     let mut frame = Frame {
         phase: Phase::Live,

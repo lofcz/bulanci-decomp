@@ -24,6 +24,9 @@ local function priority(bot, world, gun, score)
     if score <= 0 then
         return 0
     end
+    if world.guard and gun ~= weapon.Pistol and gun ~= weapon.Shotgun and gun ~= weapon.MachineGun then
+        return 0
+    end
     if gun == weapon.Pistol then
         if world.royale and world.distance > 155 + bot.aggression * 2 + 36 * world.stage then
             return 0

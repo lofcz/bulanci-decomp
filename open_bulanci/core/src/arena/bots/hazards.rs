@@ -121,7 +121,6 @@ impl Mind {
         style: Style,
         cmd: &mut Command,
     ) {
-        use crate::arena::interactions::patrol::Action;
         let previous = self.warning.take();
         if frame.interactions.patrols.is_empty()
             || self.target.is_some()
@@ -148,16 +147,10 @@ impl Mind {
             .patrols
             .iter()
             .filter(|p| {
-                if !matches!(p.action, Action::Aim | Action::Burst) || p.opacity(frame.tick) == 0 {
-                    return false;
-                }
-                let d = eye - p.center();
-                let facing = p.facing_vector();
-                let range = view_range(actor.weapon).min(view_range(p.weapon));
-                d.z.abs() <= HEIGHT / 2
-                    && d.x * facing.x + d.y * facing.y > 0
-                    && (d.y * facing.x - d.x * facing.y).abs() <= RADIUS
-                    && eye.distance_squared(p.center()) <= i64::from(range).pow(2)
+                guards::aimed_at(p, eye)
+                    && p.opacity(frame.tick) != 0
+                    && eye.distance_squared(p.center())
+                        <= i64::from(view_range(actor.weapon)).pow(2)
                     && perception::in_cone(actor.aim - eye, p.center() - eye)
                     && visible(frame, eye, p.center())
             })
@@ -321,26 +314,10 @@ pub(super) fn sentries(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Com
 mod tests {
     use super::*;
     use crate::arena::{
-        bots::tests::encounter,
+        bots::tests::{encounter, patrolled_lane},
         combat::{Combat, SMOKE_TICKS},
         map_id, Event, Projectile, Smoke,
     };
-
-    fn patrolled_lane() -> Frame {
-        use crate::arena::interactions::patrol::{Action, Patrol};
-        let mut frame = encounter();
-        frame.players.truncate(1);
-        frame.map = map_id("retail_exitus").unwrap();
-        frame.mode = Mode::Lives;
-        frame.tick = HZ;
-        let mut patrol = Patrol::preview(Point::new(768, 672, 0), crate::RIGHT);
-        patrol.action = Action::Aim;
-        patrol.start = frame.tick;
-        frame.players[0].spawn(patrol.pos + Point::new(180, 0, 0), 0);
-        frame.players[0].aim = patrol.center();
-        frame.interactions.patrols.push(patrol);
-        frame
-    }
 
     #[test]
     fn a_patrol_telegraph_prompts_a_delayed_sidestep_without_redirecting_fire() {

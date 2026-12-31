@@ -278,7 +278,14 @@ fn rooftop_lookouts_hold_high_ground_and_break_exposure_from_below() {
             }
         }
         let brain = squad.minds[0].agent.as_ref().unwrap();
-        assert_eq!(brain.seen, Some(1));
+        assert_eq!(
+            brain.seen,
+            Some(perception::Subject {
+                id: 1,
+                life: frame.players[1].spawned,
+                guard: false
+            })
+        );
         assert_eq!(brain.order.action, action);
         let mut combat = crate::arena::combat::Combat::default();
         let mut fired = false;

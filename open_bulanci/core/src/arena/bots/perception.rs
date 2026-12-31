@@ -6,10 +6,16 @@ use super::super::{
 };
 use super::*;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Subject {
+    pub id: u8,
+    pub life: u32,
+    pub guard: bool,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Contact {
-    pub id: u8,
-    life: u32,
+    pub subject: Subject,
     pub pos: Point,
     pub velocity: Point,
     pub airborne: bool,
@@ -20,15 +26,38 @@ pub(super) struct Contact {
 
 impl Contact {
     fn new(frame: &Frame, actor: &Actor, enemy: &Actor, style: Style) -> Self {
-        let distance = actor.pos.distance_squared(enemy.pos).isqrt() as u32;
+        Self {
+            velocity: enemy.velocity,
+            airborne: enemy.motion.airborne(),
+            ..Self::acquire(
+                frame,
+                actor,
+                enemy.pos,
+                Subject {
+                    id: enemy.id,
+                    life: enemy.spawned,
+                    guard: false,
+                },
+                style,
+            )
+        }
+    }
+
+    pub(super) fn acquire(
+        frame: &Frame,
+        actor: &Actor,
+        pos: Point,
+        subject: Subject,
+        style: Style,
+    ) -> Self {
+        let distance = actor.pos.distance_squared(pos).isqrt() as u32;
         let surprise = style.roll(frame.tick, 11);
         let delay = style.reaction + distance / 55 + surprise;
         Self {
-            id: enemy.id,
-            life: enemy.spawned,
-            pos: enemy.pos,
-            velocity: enemy.velocity,
-            airborne: enemy.motion.airborne(),
+            subject,
+            pos,
+            velocity: Point::default(),
+            airborne: false,
             acquired: frame.tick,
             ready: frame.tick + delay,
             refreshed: frame.tick,
@@ -200,11 +229,14 @@ impl Mind {
             return None;
         }
         if let Some(track) = &mut self.target {
-            let subject = frame.player(track.id);
-            if subject.is_none_or(|e| e.spawned != track.life || actor.allied(e) || !e.alive()) {
+            let subject = frame.player(track.subject.id);
+            if subject
+                .is_none_or(|e| e.spawned != track.subject.life || actor.allied(e) || !e.alive())
+            {
                 self.last_known = None;
             }
-            let enemy = subject.filter(|e| e.spawned == track.life && perceivable(frame, actor, e));
+            let enemy =
+                subject.filter(|e| e.spawned == track.subject.life && perceivable(frame, actor, e));
             if let Some(enemy) = enemy {
                 let interval = style.tracking;
                 if frame.tick >= track.refreshed + interval {
@@ -225,7 +257,7 @@ impl Mind {
             if switch {
                 if let Some(contact) = self.scan(frame, actor, style) {
                     if self.target.is_none_or(|old| {
-                        old.id != contact.id && contact.gap(actor) * 2 < old.gap(actor)
+                        old.subject != contact.subject && contact.gap(actor) * 2 < old.gap(actor)
                     }) {
                         self.target = Some(contact);
                         self.steady_since = None;

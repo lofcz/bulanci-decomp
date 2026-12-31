@@ -422,7 +422,7 @@ impl Mind {
         };
         let style = agent.style;
         let waypoint = self.path.front().copied().unwrap_or(goal);
-        if self.target.is_some() && self.travel.jump.is_none() {
+        if (self.target.is_some() || self.guard.is_some()) && self.travel.jump.is_none() {
             return false;
         }
         if self

@@ -64,7 +64,7 @@ pub(super) struct Agent {
     ammo: Table,
     memory: Table,
     order: Order,
-    seen: Option<u8>,
+    seen: Option<perception::Subject>,
     health: i16,
     urgent: bool,
     request: bool,
@@ -390,7 +390,7 @@ impl Agent {
         request: bool,
         last_seen: Option<u32>,
     ) -> Result<Order> {
-        let enemy = target.map(|t| t.id);
+        let enemy = target.map(|t| t.subject);
         let urgent = tactics::urgent(frame, actor);
         let loaded = self
             .order
@@ -418,7 +418,8 @@ impl Agent {
                     && within(actor.pos, p.pos, CLOSE_QUARTERS * 2)
             });
         world.raw_set("tick", frame.tick)?;
-        world.raw_set("enemy", enemy)?;
+        world.raw_set("enemy", enemy.map(|t| t.id))?;
+        world.raw_set("guard", enemy.is_some_and(|t| t.guard))?;
         world.raw_set("distance", target.map_or(-1, |t| t.gap(actor)))?;
         world.raw_set("health", actor.hp)?;
         world.raw_set("holding", actor.weapon as u8)?;
@@ -435,7 +436,7 @@ impl Agent {
         world.raw_set("report", request)?;
         world.raw_set(
             "mineTarget",
-            target.is_some_and(|t| utility::mine_target(frame, actor, t)),
+            target.is_some_and(|t| !t.subject.guard && utility::mine_target(frame, actor, t)),
         )?;
         world.raw_set("lastSeen", last_seen)?;
         world.raw_set("alert", alert)?;
