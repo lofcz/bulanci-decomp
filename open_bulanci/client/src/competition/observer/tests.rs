@@ -477,6 +477,48 @@ fn recording_requests_absolute_seeks_outside_short_replay_history() {
 }
 
 #[test]
+fn macro_clicks_target_the_drawn_body_at_every_pitch() {
+    let frame = match_frame(2);
+    for mode in [Digit2, Digit5] {
+        let mut observer = Observer::default();
+        observer.push(&frame);
+        observer.key(mode, true);
+        settle(&mut observer);
+        let camera = observer.camera();
+        assert_eq!(subject(&observer), Some(0));
+        let [x, y] = camera.project(frame.players[1].pos);
+        observer.click(x.round() as i32, (y - 38. * camera.zoom).round() as i32);
+        assert_eq!(subject(&observer), Some(1));
+    }
+}
+
+#[test]
+fn cycling_a_manual_view_preserves_the_lens_and_orbit() {
+    for mode in [Digit2, Digit5] {
+        let mut observer = Observer::default();
+        let mut frame = match_frame(3);
+        frame.tick = HZ;
+        observer.push(&frame);
+        observer.key(mode, true);
+        observer.wheel(-2.);
+        observer.key(KeyX, true);
+        observer.update(Duration::from_millis(100));
+        observer.key(KeyX, false);
+        settle(&mut observer);
+        let prior = observer.camera();
+        for key in [KeyE, KeyE, KeyQ] {
+            let first = subject(&observer);
+            observer.key(key, true);
+            settle(&mut observer);
+            assert_ne!(first, subject(&observer));
+            let view = observer.camera();
+            assert!((view.zoom - prior.zoom).abs() < 0.001);
+            assert!((view.yaw - prior.yaw).abs() < 0.001);
+        }
+    }
+}
+
+#[test]
 fn tight_cameras_avoid_empty_ground_without_hiding_a_subject_near_the_edge() {
     let mut f = match_frame(1);
     let pos = Point::new(197, 81, 0);
@@ -890,4 +932,85 @@ fn browser_commits_the_same_touch_row_only_and_preserves_filters_by_player() {
     assert_eq!(highlighted.subject, 3);
     assert_eq!(highlighted.tick, u64::from(HZ));
     assert!(!observer.browsing());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn framing_leaves_room_for_the_entire_subject_between_round_awards_and_transport(
+) -> anyhow::Result<()> {
+    use crate::competition::{studio::Cast, world::Scene};
+    use crate::gpu::Renderer;
+    let cast = Cast::load()?;
+    let big = crate::font::load_bitmap_font_from_bytes(
+        include_bytes!("../../../../assets/fonts/bitmap/font_large.png"),
+        include_bytes!("../../../../assets/fonts/bitmap/font_large.json"),
+    )?;
+    let font = Font(&big);
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut frame = match_frame(3);
+    frame.mode = Mode::Competitive;
+    frame.phase = Phase::RoundOver;
+    frame.objectives.winner = Some(0);
+    frame.players[0].round_mvp = true;
+    for (actor, feet) in frame.players.iter_mut().zip([
+        Point::new(197, 72, 0),
+        Point::new(1720, 1480, 0),
+        Point::new(1040, 750, 96),
+    ]) {
+        actor.spawn(feet, 0);
+        actor.aim = feet + Point::new(105, 0, 15);
+    }
+    let mut observer = Observer::default();
+    observer.push(&frame);
+    observer.key(Digit2, true);
+    observer.update(Duration::ZERO);
+    let mut inspect = |observer: &Observer, label: &str| -> anyhow::Result<()> {
+        let frame = observer.frame().unwrap();
+        let id = subject(observer).unwrap();
+        let camera = observer.camera();
+        let mut compare = |visible: bool| -> anyhow::Result<_> {
+            let mut active = frame.clone();
+            active.players[id as usize].visible = visible;
+            let mut canvas = Canvas::new();
+            let mut scene = Scene::new(camera, &active);
+            cast.scene(&mut scene, camera, &active, None);
+            canvas.world = Some(scene);
+            observer.draw(&mut canvas, &font);
+            renderer.draw(&canvas)?;
+            renderer.capture()
+        };
+
+        let bare = compare(false)?;
+        let view = compare(true)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            view.save(std::path::PathBuf::from(dir).join(format!("camera_{label}.png")))?;
+        }
+        let mut pixels = 0;
+        for (x, y, px) in view.enumerate_pixels() {
+            let bg = bare.get_pixel(x, y);
+            if px[0] > bg[0].saturating_add(32) || px[2] > bg[2].saturating_add(32) {
+                pixels += 1;
+                assert!((121..482).contains(&y), "{label}: actor at {x},{y}");
+            }
+        }
+        assert!(
+            pixels as f32 > 85. * camera.zoom.powi(2),
+            "{label}: missing actor"
+        );
+        Ok(())
+    };
+    inspect(&observer, "award")?;
+    observer.key(Digit5, true);
+    settle(&mut observer);
+    inspect(&observer, "macro")?;
+    observer.wheel(4.);
+    settle(&mut observer);
+    inspect(&observer, "zoom")?;
+    for (name, key) in [("edge", KeyE), ("span", KeyE), ("return", KeyQ)] {
+        observer.key(key, true);
+        observer.update(Duration::from_millis(16));
+        inspect(&observer, name)?;
+    }
+    Ok(())
 }

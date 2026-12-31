@@ -1,6 +1,7 @@
+use super::super::studio::ACTOR_SIDE;
 use super::{Camera, Cue, Timeline};
 use bulanci_core::arena::{
-    rules::ObjectiveEvent, Actor, Event, Frame, Mode, Point, Projectile, Weapon, HZ,
+    rules::ObjectiveEvent, Actor, Event, Frame, Mode, Phase, Point, Projectile, Weapon, HZ,
 };
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::time::Duration;
@@ -304,14 +305,18 @@ impl Director {
     }
 
     pub fn focus(&mut self, id: u8) {
-        self.select(if self.rig.view == View::Macro {
-            View::Macro
+        let start = if matches!(self.rig.view, View::Macro | View::Follow) {
+            self.locked = false;
+            self.rig.armed = false;
+            self.rig.grenade = None;
+            self.rig.shot.start
         } else {
-            View::Follow
-        });
+            self.select(View::Follow);
+            self.last.unwrap_or_default()
+        };
         self.rig.shot = Shot {
             subject: Some(id),
-            start: self.last.unwrap_or_default(),
+            start,
             ..Shot::default()
         };
     }
@@ -338,15 +343,19 @@ impl Director {
             return;
         };
         let camera = self.camera();
-        let radius = (20. * camera.zoom).clamp(10., 70.);
+        let half_width = (20. * camera.zoom).max(10.);
+        let half_height = ((CROWN + HEEL) * 0.5 * camera.zoom).max(10.);
+        let lift = (CROWN - HEEL) * 0.5 * camera.zoom;
         let closest = frame
             .players
             .iter()
             .filter(|p| watchable(p))
             .filter_map(|p| {
-                let [px, py] = camera.project(p.pos + EYE);
-                let distance = (px - x as f32).hypot(py - y as f32);
-                (distance <= radius).then_some((p.id, distance))
+                let [px, py] = camera.project(p.pos);
+                let dx = (px - x as f32) / half_width;
+                let dy = (py - y as f32 - lift) / half_height;
+                let distance = dx * dx + dy * dy;
+                (distance <= 1.).then_some((p.id, distance))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((id, _)) = closest {
@@ -530,6 +539,18 @@ impl Director {
     }
 }
 
+const CROWN: f32 = ACTOR_SIDE * 2. / 3.;
+const HEEL: f32 = ACTOR_SIDE / 6.;
+const FOOTER: f32 = 476.;
+
+fn header(frame: &Frame) -> f32 {
+    if matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
+        126.
+    } else {
+        96.
+    }
+}
+
 fn keep_in_view(camera: &mut Camera, frame: &Frame, subject: Point, other: Option<Point>) {
     let map = frame.map();
     let mut lower = [f32::INFINITY; 2];
@@ -551,16 +572,26 @@ fn keep_in_view(camera: &mut Camera, frame: &Frame, subject: Point, other: Optio
             (lo + hi) * 0.5
         };
     }
-    if fit == camera.center {
-        return;
-    }
-    let [mut x, mut y] = camera.project_f32(fit);
+    let [x, y] = camera.project_f32(fit);
+    let top = header(frame) + CROWN * camera.zoom;
+    let bottom = FOOTER - HEEL * camera.zoom;
     let side = 100. + 20. * camera.zoom;
-    let top = 76. + 37. * camera.zoom;
-    for p in std::iter::once(subject).chain(other) {
-        let [u, v] = camera.project(p);
-        x = x.clamp(400. + (u + side - 800.).min(0.), 400. + (u - side).max(0.));
-        y = y.clamp(300. + (v - 460.).min(0.), 300. + (v - top).max(0.));
+    let a = camera.project(subject);
+    let b = camera.project(other.unwrap_or(subject));
+    let aim = |center: f32, offset: f32, p: f32, q: f32, low: f32, high: f32| {
+        let left = p.max(q) - high;
+        let right = p.min(q) - low;
+        center
+            + if left <= right {
+                (offset - center).clamp(left, right)
+            } else {
+                (offset - center).clamp(p - high, p - low)
+            }
+    };
+    let x = aim(400., x, a[0], b[0], side, 800. - side);
+    let y = aim(300., y, a[1], b[1], top, bottom);
+    if x == 400. && y == 300. {
+        return;
     }
     let [cx, cy] = camera.unproject([x, y], camera.center[2]);
     camera.center[0] = cx;
@@ -602,14 +633,25 @@ impl Rig {
         if self.view == View::Macro {
             let arc = (elapsed * 0.8).sin();
             pose.yaw += 0.30 * arc;
-            pose.pitch = (41. + 5. * arc).to_radians();
+            let edge = actor
+                .pos
+                .x
+                .min(map.width - actor.pos.x)
+                .min(actor.pos.y)
+                .min(map.height - actor.pos.y);
+            let weight = ((158. - edge as f32) / 96.).clamp(0., 1.);
+            let pitch = 41. + 5. * arc;
+            pose.pitch =
+                (pitch + (58. - pitch) * weight * weight * (3. - 2. * weight)).to_radians();
             pose.zoom = 3.25 + 0.35 * arc;
             pose.center[0] += 12. * dx / lead;
             pose.center[1] += 12. * dy / lead;
         } else if let Some(other) = other.filter(|_| self.view == View::Auto) {
             let target = coords(other.pos + EYE);
             let [x, y] = pose.project_f32(target);
-            let fit = (470. / (x - 400.).abs()).min(286. / (y - 300.).abs());
+            let space = FOOTER - header(frame);
+            let fit =
+                (600. / ((x - 400.).abs() + 40.)).min(space / ((y - 300.).abs() + CROWN + HEEL));
             for (p, q) in pose.center.iter_mut().zip(target) {
                 *p = (*p + q) * 0.5;
             }
