@@ -1,6 +1,6 @@
 use super::*;
-use crate::competition::editor::view::dist;
-use bulanci_core::arena::{combat::HEIGHT, Point};
+use crate::competition::editor::{routes::continuous, view::dist};
+use bulanci_core::arena::Point;
 
 impl Editor {
     pub(super) fn route_overlay(&self, c: &mut Canvas, f: &Font) {
@@ -58,7 +58,7 @@ impl Editor {
                     continue;
                 }
                 let ink = if b.motion.airborne() { GOLD } else { ACCENT };
-                if a.pos.distance_squared(b.pos) > i64::from(HEIGHT * 2).pow(2) {
+                if !continuous(a.pos, b.pos) {
                     for [x, y] in [start, end] {
                         c.draw_circle(x as i32, y as i32, 4., GOLD);
                     }
@@ -87,8 +87,13 @@ impl Editor {
                 }
             }
         }
-        for (i, [x, y]) in points.into_iter().enumerate() {
+        for (i, at) in points.into_iter().enumerate() {
             let color = if i == 0 { BLUE } else { GOLD };
+            let [x, y] = self.route_label(at);
+            if self.routes.replay.is_some() {
+                line(c, at, [x, y], 3.5, SHADE);
+                line(c, at, [x, y], 1.5, color);
+            }
             let [x, y] = [x as i32, y as i32];
             c.draw_circle(x, y, 11., INK);
             c.draw_circle(x, y, 9., color);

@@ -125,6 +125,18 @@ fn route_replay_exposes_ground_elevation_and_timeline_steps() -> Result<()> {
     assert!(editor.view.camera.zoom < zoom);
     let p = editor.routes.actor(editor.timeline as u32).unwrap();
     assert!(dist(editor.view.camera.project(p.pos), CENTER) < 1.);
+    editor.route_action(Route::Follow)?;
+    let ends = editor.routes.ends.unwrap();
+    let feet = editor.view.camera.project(ends[0].point(&editor.doc));
+    let label = editor.route_label(feet);
+    assert!(dist(feet, label) > 20.);
+    drag(&mut editor, label, label)?;
+    assert_eq!(editor.routes.ends, Some(ends));
+    assert!(editor.routes.replay.is_some());
+    let new_start = editor.view.camera.project(Point::new(416, 320, 0));
+    drag(&mut editor, label, new_start)?;
+    assert_eq!(editor.routes.ends.unwrap()[1], ends[1]);
+    assert!(editor.routes.replay.is_none());
     key(&mut editor, KeyCode::Escape)?;
     assert_eq!(editor.tab, Tab::Inspect);
     assert!(!editor.running);
@@ -282,6 +294,9 @@ pub(super) fn render(
     draw(&pane, "pane-fired")?;
     let mut tower = rooftops(&dir)?;
     let replay = tower.routes.replay.as_ref().unwrap();
+    assert!(
+        super::super::routes::travelled(replay) < super::super::routes::length(&tower.routes.plan)
+    );
     let mut launches = Vec::new();
     for (i, pair) in replay.actors.windows(2).enumerate() {
         if !pair[0].motion.airborne() && pair[1].motion.airborne() {
@@ -306,5 +321,40 @@ pub(super) fn render(
         tower.timeline = i as f64;
         draw(&tower, name)?;
     }
+    let mut graveyard = Editor::open(&dir.0, bulanci_core::arena::map_id("retail_exitus")?)?;
+    key(&mut graveyard, KeyCode::KeyR)?;
+    wait(&mut graveyard)?;
+    graveyard.route_action(Route::Run)?;
+    wait(&mut graveyard)?;
+    let tick = (bulanci_core::arena::HZ / 2).min(graveyard.routes.ticks());
+    let frame = graveyard.routes.frame(tick).unwrap();
+    let position = frame.interactions.patrols[0].pos;
+    assert!(graveyard
+        .routes
+        .frame(0)
+        .unwrap()
+        .interactions
+        .patrols
+        .is_empty());
+    graveyard.view.focus(
+        [position.x as f32, position.y as f32, position.z as f32],
+        2.,
+    );
+    graveyard.clean_view = true;
+    graveyard.running = false;
+    graveyard.timeline = f64::from(tick);
+    let with = draw(&graveyard, "route-patrol")?;
+    let updates = std::mem::take(&mut graveyard.routes.replay.as_mut().unwrap().interactions);
+    let without = draw(&graveyard, "route-no-patrol")?;
+    assert!(
+        with.pixels()
+            .zip(without.pixels())
+            .filter(|(a, b)| a != b)
+            .count()
+            > 350
+    );
+    graveyard.routes.replay.as_mut().unwrap().interactions = updates;
+    let restored = draw(&graveyard, "route-patrol-restored")?;
+    assert!(with == restored);
     Ok(())
 }

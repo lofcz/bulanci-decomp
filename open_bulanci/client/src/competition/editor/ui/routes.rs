@@ -1,4 +1,4 @@
-use super::super::routes::{length, Action, End};
+use super::super::routes::{length, travelled, Action, End};
 use super::*;
 use bulanci_core::arena::HZ;
 
@@ -190,7 +190,17 @@ impl Editor {
             }
             return;
         }
-        pair(c, 216, "Path", &format!("{} units", length(plan)), ACCENT);
+        if let Some(replay) = &routes.replay {
+            pair(
+                c,
+                216,
+                &format!("Nav  {}", length(plan)),
+                &format!("Bot  {}", travelled(replay)),
+                BLUE,
+            );
+        } else {
+            pair(c, 216, "Nav path", &format!("{} units", length(plan)), BLUE);
+        }
         pair(c, 236, "Elevation", &format!("{}  to  {}", a.z, b.z), MUTED);
         fill(c, [596, 257, 193, 1], RIM);
         f.text(c, 596, 260, "Spawn distance", MUTED);

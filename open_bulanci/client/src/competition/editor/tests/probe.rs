@@ -55,6 +55,9 @@ fn trace_through_cover_then_inspect_and_retest_the_same_line() -> Result<()> {
     editor.modify(field(&editor, "Height"), 0, Some("4"))?;
     key(&mut editor, KeyCode::KeyT)?;
     assert_eq!(editor.probe.ends, Some([a, b]));
+    for point in [a, b] {
+        assert!(editor.over_world(editor.view.camera.project(point)));
+    }
     assert_eq!(editor.probe.shot.as_ref().unwrap().impacts.len(), 1);
     assert!(editor.probe.shot.as_ref().unwrap().remaining > 0);
     editor.probe_action(Test::Reverse)?;

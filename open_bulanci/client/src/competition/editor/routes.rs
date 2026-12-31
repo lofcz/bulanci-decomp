@@ -111,8 +111,23 @@ pub(super) struct Flow {
 pub(super) fn length(points: &[Point]) -> i64 {
     points
         .windows(2)
-        .map(|p| p[0].distance_squared(p[1]).isqrt())
-        .sum()
+        .map(|p| (p[0].distance_squared(p[1]) as f64).sqrt())
+        .sum::<f64>()
+        .round() as i64
+}
+
+pub(super) fn continuous(a: Point, b: Point) -> bool {
+    a.distance_squared(b) <= i64::from(HEIGHT * 2).pow(2)
+}
+
+pub(super) fn travelled(replay: &RouteTrace) -> i64 {
+    replay
+        .actors
+        .windows(2)
+        .filter(|p| continuous(p[0].pos, p[1].pos))
+        .map(|p| (p[0].pos.distance_squared(p[1].pos) as f64).sqrt())
+        .sum::<f64>()
+        .round() as i64
 }
 
 fn path(map: &Map, start: Point, end: Point) -> Vec<Point> {
@@ -187,19 +202,23 @@ impl Routes {
     }
 
     pub fn frame(&self, tick: u32) -> Option<Frame> {
+        fn snapshot<T: Clone + Default>(updates: &[(u32, T)], tick: u32) -> T {
+            updates
+                .partition_point(|(at, _)| *at <= tick)
+                .checked_sub(1)
+                .map(|i| updates[i].1.clone())
+                .unwrap_or_default()
+        }
         let test = self.baked.as_ref()?;
-        let damage = &self.replay.as_ref()?.impacts;
-        let destruction = damage
-            .partition_point(|(at, _)| *at <= tick)
-            .checked_sub(1)
-            .map(|i| damage[i].1.clone())
-            .unwrap_or_default();
+        let replay = self.replay.as_ref()?;
+        let tick = tick.min(self.ticks());
         Some(Frame {
             playtest: Some(test.clone()),
             map: test.map().id,
             tick,
             phase: Phase::Live,
-            destruction,
+            destruction: snapshot(&replay.impacts, tick),
+            interactions: snapshot(&replay.interactions, tick),
             players: vec![self.actor(tick)?.clone()],
             ..Frame::default()
         })
@@ -326,19 +345,32 @@ impl Editor {
 
     fn frame_route(&mut self) {
         let camera = self.view.camera;
-        let points = self.routes.plan.iter().copied().chain(
-            self.routes
-                .replay
-                .iter()
-                .flat_map(|r| r.actors.iter().map(|a| a.pos)),
-        );
         let mut low = [f32::INFINITY; 2];
         let mut high = [f32::NEG_INFINITY; 2];
-        for point in points {
+        let mut include = |point| {
             let projected = camera.project(point);
             for i in 0..2 {
                 low[i] = low[i].min(projected[i]);
                 high[i] = high[i].max(projected[i]);
+            }
+        };
+        if let Some(team) = self.routes.team {
+            for &p in self.routes.teams[team].lines.iter().flatten() {
+                include(p)
+            }
+        }
+        if let Some(trace) = &self.routes.replay {
+            for actor in &trace.actors {
+                include(actor.pos);
+                include(actor.pos + Point::new(0, 0, HEIGHT));
+            }
+        } else {
+            for &p in &self.routes.plan {
+                include(p)
+            }
+            if let Some([a, b]) = self.routes.points(&self.doc) {
+                include(a);
+                include(b)
             }
         }
         if low[0].is_finite() {
@@ -359,6 +391,13 @@ impl Editor {
             self.tab = Tab::Routes;
             self.running = false;
             self.timeline = 0.;
+            if self.routes.points(&self.doc).is_some_and(|ends| {
+                ends.iter()
+                    .any(|&p| !self.over_world(self.view.camera.project(p)))
+            }) {
+                self.routes.follow = false;
+                self.frame_route()
+            }
             return Ok(());
         }
         let routes = &mut self.routes;
@@ -435,13 +474,29 @@ impl Editor {
         self.timeline = f64::from((t * self.routes.ticks() as f32).round());
     }
 
+    pub(super) fn route_label(&self, point: Pixel) -> Pixel {
+        if self.routes.replay.is_none() {
+            return point;
+        }
+        let [x, y] = point;
+        let gap = (self.view.camera.zoom * 16. + 13.).max(23.);
+        if y + gap < 510. {
+            [x, y + gap]
+        } else {
+            [x + if x > CENTER[0] { -gap } else { gap }, y]
+        }
+    }
+
     pub(super) fn start_route(&mut self, start: Pixel, floor_only: bool) {
         let camera = self.view.camera;
         let anchor = self.routes.points(&self.doc).and_then(|points| {
             points
                 .into_iter()
                 .enumerate()
-                .map(|(i, p)| (i, dist(start, camera.project(p))))
+                .map(|(i, p)| {
+                    let at = camera.project(p);
+                    (i, dist(start, at).min(dist(start, self.route_label(at))))
+                })
                 .filter(|&(_, d)| d <= 10.)
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(i, _)| i)
@@ -461,6 +516,9 @@ impl Editor {
         anchor: Option<usize>,
         floor_only: bool,
     ) -> Result<()> {
+        if anchor.is_some() && dist(start, self.cursor) <= 3. {
+            return Ok(());
+        }
         let map = &self.doc.full;
         let damage = State::default();
         let terrain = Terrain::new(map, &damage);

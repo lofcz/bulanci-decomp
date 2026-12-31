@@ -100,6 +100,16 @@ impl Editor {
                 if !ballistic(self.probe.weapon) {
                     self.probe.next_weapon(1)
                 }
+                if let Some(ends) = self.probe.ends {
+                    if ends.iter().any(|&p| !self.doc.full.contains_point(p)) {
+                        self.probe.ends = None;
+                    } else if ends
+                        .iter()
+                        .any(|&p| !self.over_world(self.view.camera.project(p)))
+                    {
+                        self.probe_action(Action::Frame)?;
+                    }
+                }
             }
             Action::Weapon(by) => probe.next_weapon(by),
             Action::Height(i, by) => {
