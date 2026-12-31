@@ -250,7 +250,7 @@ class Arena:
         scenery = json.loads(scene.read_text()) if scene.is_file() else self.scenery
         accents = CONTENT / "scene" / f"{self.slug}.brushes.json"
         brushes = json.loads(accents.read_text()) if accents.is_file() else self.brushes
-        return dict(
+        source = dict(
             id=self.number, slug=self.slug, name=self.name, theme=self.theme, ground=self.ground,
             width=self.width * UNIT, height=self.height * UNIT,
             surfaces=json.loads((CONTENT / "materials" / "surfaces.json").read_text()),
@@ -260,6 +260,10 @@ class Arena:
             interactions=self.interactions,
             sites=self.sites, drops=drops, loot=self.loot,
         )
+        zones = CONTENT / "scene" / f"{self.slug}.zones.json"
+        if zones.is_file():
+            source["zones"] = json.loads(zones.read_text(encoding="utf-8"))
+        return source
 
     @classmethod
     def bake(cls, data):
