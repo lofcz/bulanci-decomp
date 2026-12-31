@@ -6,6 +6,8 @@ use image::RgbaImage;
 
 #[path = "collapse.rs"]
 mod collapse;
+#[path = "push.rs"]
+mod push;
 
 fn match_at(players: &[Point]) -> Frame {
     let players = players
