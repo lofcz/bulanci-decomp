@@ -445,6 +445,83 @@ fn uphill_sprite_and_contact_shadow_clear_the_same_inclined_surface() -> anyhow:
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn landing_ring_tracks_the_ramp_and_stays_hidden_under_a_bridge() -> anyhow::Result<()> {
+    use bulanci_core::arena::map::Ramp;
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let ramp = frame
+        .map()
+        .solids
+        .iter()
+        .find(|s| s.ramp == Ramp::East)
+        .unwrap();
+    let span = ramp.max - ramp.min;
+    let x = ramp.min.x + span.x / 2;
+    let y = ramp.min.y + span.y / 2;
+    let incline = Point::new(x, y, ramp.top(x, y));
+    let bridge = Point::new(1024, 768, 96);
+    for (name, pos, normal, tint) in [
+        (
+            "incline",
+            incline,
+            Point::new(-span.z, 0, span.x),
+            Color::new(255, 73, 49, 220),
+        ),
+        (
+            "deck",
+            bridge,
+            Point::new(0, 0, 1),
+            Color::new(75, 193, 248, 220),
+        ),
+    ] {
+        let camera = Camera {
+            center: vector(pos),
+            zoom: 2.,
+            pitch: if pos == incline {
+                1.1
+            } else {
+                std::f32::consts::FRAC_PI_2
+            },
+            ..Default::default()
+        };
+        let clear = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        let mut mark = |contact| {
+            let mut scene = Scene::new(camera, &frame);
+            scene.decal(Decal {
+                pos: contact,
+                normal,
+                radius: 20.,
+                rotation: 0.,
+                finish: Finish::Target,
+                tint,
+            });
+            draw(scene, &mut canvas, &mut renderer)
+        };
+        let image = mark(pos)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            image.save(std::path::PathBuf::from(dir).join(format!("landing_{name}.png")))?;
+        }
+        let mut quarters = [0; 4];
+        for (x, y, pixel) in image.enumerate_pixels() {
+            if pixel != clear.get_pixel(x, y) {
+                let quadrant = usize::from(x < 400) + 2 * usize::from(y < 300);
+                quarters[quadrant] += 1;
+            }
+        }
+        assert!(
+            quarters.iter().all(|&n| n > 85),
+            "{name} lost a sector {quarters:?}"
+        );
+        if pos == bridge {
+            assert_eq!(clear, mark(Point { z: 0, ..pos })?);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn falling_fabric_and_wood_have_frayed_edges_and_snapped_ends() -> anyhow::Result<()> {
     use bulanci_core::arena::map::Material;
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;

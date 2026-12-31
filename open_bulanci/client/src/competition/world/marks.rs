@@ -13,6 +13,7 @@ pub(in super::super) enum Finish {
     Blood,
     Scuff,
     Rip,
+    Target,
 }
 
 impl Finish {

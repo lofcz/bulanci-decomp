@@ -33,6 +33,28 @@ const scorch=4u;
 const blood=5u;
 const scuff=6u;
 const rip=7u;
+const landing_mark=8u;
+
+fn landing(xy:vec2f, d:f32, tint:vec4f, edge:f32) -> vec4f {
+    let a=abs(xy);
+    let major=max(a.x,a.y);
+    let minor=min(a.x,a.y);
+    let diagonal=0.707107*(major-minor);
+    let width=max(0.026,edge);
+    let outer=max(abs(d-0.877)-width,0.128-minor);
+    let inner=max(abs(d-0.465)-width*0.72,0.152-diagonal);
+    let ticks=max(abs(major-0.57)-0.165,minor-width*0.86);
+    let dots=length(vec2f(major-0.878,minor))-width*1.52;
+    let dist=min(min(outer,inner),min(ticks,dots));
+    let ink=1.-smoothstep(-edge,edge,dist);
+    let outline=1.-smoothstep(edge*0.36,edge*2.35,dist);
+    let needle=d-max(width*1.64,0.06);
+    let hit=1.-smoothstep(-edge,edge,needle);
+    let opacity=max(max(outline*0.81,ink),hit);
+    let pigment=mix(tint.rgb,mix(tint.rgb,vec3f(1.),0.56),hit);
+    let color=mix(vec3f(0.027,0.025,0.043),pigment,max(ink,hit));
+    return vec4f(color,tint.a*opacity);
+}
 
 @fragment
 fn stain(v:Stamp) -> @location(0) vec4f {
@@ -48,6 +70,7 @@ fn stain(v:Stamp) -> @location(0) vec4f {
     }
     let seed=v.bounds.w;
     let edge=clamp(0.65/(scene.center.w*v.bounds.x),0.012,0.28);
+    if v.style==landing_mark {return landing(xy,d,v.pigment,edge);}
     let graininess=noise(xy*7.+seed);
     let r=d+0.29*(graininess-0.5);
     let dir=xy/max(0.001,d);
