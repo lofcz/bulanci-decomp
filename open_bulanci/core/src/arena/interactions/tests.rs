@@ -246,6 +246,51 @@ fn pipe_contacts_reemit_a_real_bullet_after_two_seconds_at_the_paired_outlet() {
 }
 
 #[test]
+fn wildlife_plays_each_track_in_sequence_and_shuffles_whole_takes_on_later_loops() {
+    let source = scene("retail_bedtime_story");
+    let mut animals = 0;
+    for clip in &source.map().interactions.animations {
+        if clip.variants.is_empty() {
+            continue;
+        }
+        animals += 1;
+        let sequence = |epoch: u32, seed| {
+            let at = |i: u32| (i * clip.duration() * HZ).div_ceil(1000);
+            let mut frames = (at(epoch)..at(epoch + 1))
+                .map(|tick| {
+                    clip.sample(tick, seed, &source.interactions, &source.destruction)
+                        .unwrap()
+                        .end_ms
+                })
+                .collect::<Vec<_>>();
+            frames.dedup();
+            frames
+        };
+        let original: Vec<_> = clip.frames.iter().map(|f| f.end_ms).collect();
+        assert_eq!(sequence(0, 0), original);
+        let mut orders = std::collections::BTreeSet::new();
+        for seed in 0..16 {
+            let order = sequence(17, seed);
+            orders.insert(order.clone());
+            assert_eq!(order, sequence(17, seed));
+            for &first in &clip.variants {
+                let from = usize::from(first);
+                let end = clip
+                    .variants
+                    .iter()
+                    .find(|&&i| i > first)
+                    .map_or(original.len(), |&i| usize::from(i));
+                let take = &original[from..end];
+                assert!(order.windows(take.len()).any(|w| w == take));
+            }
+            assert_eq!(order.len(), original.len());
+        }
+        assert!(orders.len() > 1);
+    }
+    assert_eq!(animals, 3);
+}
+
+#[test]
 fn foundry_crane_observes_the_seeded_delivery_delay_and_unload_pause_on_seek() {
     let source = scene("retail_steel_works");
     let crane = &source.map().interactions.animations[0];

@@ -14,6 +14,8 @@ pub struct Animation {
     #[serde(default)]
     pub pauses_ms: Vec<u32>,
     #[serde(default)]
+    pub variants: Vec<u16>,
+    #[serde(default)]
     pub part: Option<u16>,
     #[serde(default)]
     pub trigger: Option<[u16; 2]>,
@@ -103,6 +105,8 @@ pub struct Cel {
 }
 
 impl Animation {
+    pub const MAX_VARIANTS: usize = 16;
+
     pub fn duration(&self) -> u32 {
         self.frames.last().map_or(0, |f| f.end_ms)
     }
@@ -110,7 +114,11 @@ impl Animation {
     fn cycle(&self, elapsed: u64, seed: u64) -> Option<u64> {
         let duration = u64::from(self.duration());
         if self.pauses_ms.is_empty() {
-            return elapsed.checked_rem(duration);
+            let local = elapsed.checked_rem(duration)?;
+            if self.variants.is_empty() || elapsed < duration {
+                return Some(local);
+            }
+            return self.variant(local, seed.wrapping_add(elapsed / duration));
         }
         let count = self.pauses_ms.len() as u64;
         let span = duration * count + self.pauses_ms.iter().map(|&n| u64::from(n)).sum::<u64>();
@@ -123,6 +131,39 @@ impl Animation {
                 return Some(local);
             }
             local -= duration;
+        }
+        None
+    }
+
+    fn variant(&self, mut local: u64, mut seed: u64) -> Option<u64> {
+        let count = self.variants.len();
+        let mut order = std::array::from_fn::<_, { Self::MAX_VARIANTS }, _>(|i| i);
+        let order = order.get_mut(..count)?;
+        seed ^= u64::from(self.duration()) << 32;
+        for i in (1..count).rev() {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            order.swap(i, (seed >> 32) as usize % (i + 1));
+        }
+        let start = |i| {
+            let first = *self.variants.get(i)?;
+            Some(if first == 0 {
+                0
+            } else {
+                self.frames.get(usize::from(first) - 1)?.end_ms
+            })
+        };
+        for &i in order.iter() {
+            let first = start(i)?;
+            let end = if i + 1 == count {
+                self.duration()
+            } else {
+                start(i + 1)?
+            };
+            let span = u64::from(end.checked_sub(first)?);
+            if local < span {
+                return Some(u64::from(first) + local);
+            }
+            local -= span;
         }
         None
     }
@@ -234,6 +275,22 @@ impl Animation {
             "invalid animation {}",
             self.texture
         );
+        if !self.variants.is_empty() {
+            ensure!(
+                !self.on_break
+                    && self.trigger.is_none()
+                    && self.pauses_ms.is_empty()
+                    && (2..=Self::MAX_VARIANTS).contains(&self.variants.len())
+                    && self.variants[0] == 0
+                    && self.variants.windows(2).all(|s| s[0] < s[1])
+                    && self
+                        .variants
+                        .iter()
+                        .all(|&i| usize::from(i) < self.frames.len()),
+                "invalid animation variants {}",
+                self.texture
+            );
+        }
         if let Some([index, lane]) = self.trigger {
             ensure!(
                 layout

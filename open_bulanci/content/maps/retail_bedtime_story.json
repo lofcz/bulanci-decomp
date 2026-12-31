@@ -311,7 +311,8 @@
           [8154, 1127, 2, [0, 57, 0]],
           [8242, 1152, 2, [0, 38, 0]],
           [8330, 1177, 2, [-2, 16, 0]]
-        ]
+        ],
+        "variants": [0, 32, 63]
       },
       {
         "texture": "maps/retail_bedtime_story/rabbit.png",
@@ -373,7 +374,8 @@
           [3621, 2, 2, [0, 0, 0]],
           [3692, 2, 2, [0, 0, 0]]
         ],
-        "part": 0
+        "part": 0,
+        "variants": [0, 7, 12, 32]
       },
       {
         "texture": "maps/retail_bedtime_story/rabbit_fall.png",
@@ -453,7 +455,8 @@
           [2627, 2, 2, [0, 0, 0]],
           [2698, 2, 2, [0, 0, 0]]
         ],
-        "part": 2
+        "part": 2,
+        "variants": [0, 10, 19, 26]
       },
       {
         "texture": "maps/retail_bedtime_story/bird_fall.png",

@@ -44,7 +44,7 @@ class Retail(Arena):
         self.interactions["music"] = music
 
     def animation(self, name, x, y, z, *, part=None, trigger=None, pauses_ms=(), hold=None,
-                  on_break=False, stages=()):
+                  on_break=False, stages=(), shuffle=False):
         source = json.loads((MAPS / self.slug / "clips.json").read_text())[name]
         w, h = source["width"], source["height"]
         frames = []
@@ -65,6 +65,15 @@ class Retail(Arena):
             clip.update(on_break=True, hold_last=True)
         if stages:
             clip["stages"] = stages
+        if shuffle:
+            ids = json.loads((MAPS / self.slug / "art.json").read_text())["clips"][name]
+            stock = json.loads((MAPS.parents[1] / "core/src/levels/stock.json").read_text())
+            start = 0
+            clip["variants"] = []
+            for track in ids:
+                clip["variants"].append(start)
+                start += stock[str(track)]["frames"]
+            assert start == len(frames)
         self.interactions.setdefault("animations", []).append(clip)
 
     def sprite(self, name, x, y, rise=0, base=0.5, solids=(), part=None, profile=None, grid=(8, 8),
@@ -236,7 +245,7 @@ def bedtime_story():
 
     meadow.sprite("doorstep", 425, 254)
     meadow.sprite("toadstool", 417, 113, 250, solids=house, profile=mushroom, grid=(18, 18), canopy=True)
-    meadow.animation("butterfly", 467, 163, 297)
+    meadow.animation("butterfly", 467, 163, 297, shuffle=True)
     stones = meadow.footprint("Stone", 67, (232, 103, 263, 161), (263, 117, 286, 161))
     meadow.sprite("rocks", 227, 103, 54, solids=stones, profile=lambda u, v: 66 * dome(u, v))
     log = meadow.footprint("Timber", 55, (570, 418, 591, 468), (591, 404, 610, 468),
@@ -244,13 +253,13 @@ def bedtime_story():
     meadow.sprite("fallen_log", 568, 360, 63, solids=log,
                   profile=lambda u, v: 66 * dome(u + v, 0.5, 0.89, rx=0.36), grid=(12, 12))
     rabbit = meadow.part(46, 35, 2, 3, 44, "Canvas", "rabbit", health=34)
-    meadow.animation("rabbit", 617, 345, 20, part=rabbit)
+    meadow.animation("rabbit", 617, 345, 20, part=rabbit, shuffle=True)
     meadow.animation("rabbit_fall", 617, 345, 20, part=rabbit, on_break=True)
     branch = 73
     nest = meadow.breakable("Grass", "nest bush", branch, (161, 341, 288, 404), 69)
     meadow.sprite("nest_bush", 154, 306, branch, part=nest, profile=lambda u, v: 76 * dome(u, v))
     bird = meadow.part(18.25, 30.5, 1, 1, 64, "Canvas", "nestling", health=34, base=branch)
-    meadow.animation("bird", 236, 307, 83, part=bird)
+    meadow.animation("bird", 236, 307, 83, part=bird, shuffle=True)
     meadow.animation("bird_fall", 236, 307, 83, part=bird, on_break=True)
     mouse = meadow.part(18, 9, 1, 1, 42, "Stone", "mouse burrow", health=34)
     meadow.interactions["sentries"] = [
