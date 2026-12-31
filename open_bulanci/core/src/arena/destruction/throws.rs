@@ -273,3 +273,39 @@ fn recorded_utility_reproduces_the_flight_contacts_and_detonation_across_seeks(
     }
     Ok(())
 }
+
+#[test]
+fn a_direct_throw_rebounds_from_visible_bodies_and_never_chips_a_teammate() {
+    for allied in [false, true] {
+        let mut frame = range(json!([]));
+        frame.players.push(participant(1, Point::new(292, 192, 0)));
+        frame.players[1].visible = true;
+        if allied {
+            frame.players[0].team = 1;
+            frame.players[1].team = 1;
+        }
+        let preview = throw(&mut frame, Weapon::Smoke, Point::new(416, 192, 0));
+        assert!(preview.contacts[0].x < frame.players[1].pos.x);
+        assert!(preview.landing.x < preview.contacts[0].x);
+        let damage = MAX_HEALTH - frame.players[1].hp;
+        if allied {
+            assert_eq!(damage, 0);
+        } else {
+            assert!(damage > 0 && damage < 10);
+        }
+    }
+}
+
+#[test]
+fn aiming_does_not_disclose_a_hidden_player() {
+    let mut frame = range(json!([]));
+    frame.players[0].weapon = Weapon::Smoke;
+    let aim = Point::new(416, 192, 0);
+    let bare = throw_preview(&frame, &frame.players[0], aim).unwrap();
+    let mut hidden = participant(1, Point::new(292, 192, 0));
+    hidden.visible = false;
+    frame.players.push(hidden);
+    let forecast = throw_preview(&frame, &frame.players[0], aim).unwrap();
+    assert_eq!(forecast.path, bare.path);
+    assert_eq!(forecast.contacts, bare.contacts);
+}
