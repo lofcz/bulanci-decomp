@@ -108,25 +108,39 @@ impl Relay {
         let flags = frame.objectives.flags;
         let carrying = flags[enemy].carrier == Some(actor.id);
         let own = flags[home];
-        if !own.home() {
-            let recover = own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
-            let intercept = if carrying {
-                !frame
+        let recover =
+            !own.home() && own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
+        if recover {
+            return own.pos;
+        }
+        let start = map.flags[if carrying { enemy } else { home }];
+        let base = if carrying {
+            if !own.home()
+                && !frame
                     .players
                     .iter()
                     .any(|p| p.id != actor.id && p.team == actor.team && p.alive())
-            } else {
-                guard || flags[enemy].carrier.is_some()
-            };
-            if recover || intercept {
+            {
                 return own.pos;
             }
-        }
-        if !carrying && !flags[enemy].home() {
+            map.flags[home]
+        } else if !own.home() && (guard || flags[enemy].carrier.is_some()) {
+            if guard
+                || own.carrier.is_none()
+                || within(
+                    actor.pos,
+                    own.pos,
+                    crate::arena::combat::view_range(Weapon::Sniper),
+                )
+            {
+                return own.pos;
+            }
+            own.pos
+        } else if !flags[enemy].home() {
             return flags[enemy].pos;
-        }
-        let start = map.flags[if carrying { enemy } else { home }];
-        let base = map.flags[if carrying { home } else { enemy }];
+        } else {
+            map.flags[enemy]
+        };
         let span = base - start;
         let forward = |point: Point| {
             let v = point - start;
@@ -356,6 +370,42 @@ mod tests {
             assert!((goal.y - carrier.pos.y).abs() >= 2 * RADIUS);
             assert_eq!(goal.x < carrier.pos.x, duty == tactics::Duty::Scout);
         }
+    }
+
+    #[test]
+    fn distant_recovery_splits_runners_from_the_direct_interceptor() {
+        let mut frame = encounter();
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("grove").unwrap();
+        let [home, base] = frame.map().flags;
+        frame.players[0].spawn(home, 0);
+        frame.players[1].spawn(base, 0);
+        frame.players.push(Actor {
+            id: 2,
+            ..frame.players[0].clone()
+        });
+        frame.objectives.flags[0].pos = base;
+        frame.objectives.flags[0].carrier = Some(1);
+        frame.objectives.flags[1].pos = home;
+        frame.objectives.flags[1].carrier = Some(2);
+        let scout = Style {
+            duty: tactics::Duty::Scout,
+            ..Style::default()
+        };
+        let anchor = Style {
+            duty: tactics::Duty::Anchor,
+            ..Style::default()
+        };
+        let mut relay = Relay::default();
+        let flank = relay.goal(&frame, &frame.players[0], scout);
+        assert!(frame.map().drops.contains(&flank));
+        assert!((flank.y - home.y).abs() > crate::arena::combat::view_range(Weapon::Pistol));
+        assert_eq!(
+            Relay::default().goal(&frame, &frame.players[0], anchor),
+            base
+        );
+        frame.players[0].pos = base - Point::new(CLOSE_QUARTERS, 0, 0);
+        assert_eq!(relay.goal(&frame, &frame.players[0], scout), base);
     }
 
     #[test]
