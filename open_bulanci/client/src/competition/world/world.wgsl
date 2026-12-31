@@ -196,6 +196,17 @@ struct Sprite {
     @location(8) sunlight:f32,
 }
 
+fn footprint(disc:vec2f, rotation:vec4f, shape:vec4f, direction:vec2f) -> vec2f {
+    let inverse=vec4f(-rotation.xyz,rotation.w);
+    let x=spin(vec3f(1.,0.,direction.x),inverse)*shape.xyz;
+    let y=spin(vec3f(0.,1.,direction.y),inverse)*shape.xyz;
+    let blur=shape.w*shape.w;
+    let width=sqrt(dot(x,x)+blur);
+    let skew=dot(x,y)/width;
+    let height=sqrt(max(blur,dot(y,y)+blur-skew*skew));
+    return vec2f(width*disc.x,skew*disc.x+height*disc.y);
+}
+
 @vertex
 fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
              @location(1) source:vec4f, @location(2) feet:vec3f,
@@ -209,12 +220,16 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         let reach = disc*area.xy;
         let right = scene.right.xy;
         var plane = right*reach.x+vec2f(-right.y,right.x)*reach.y;
-        if kind==5u {
-            let cast_axis = -scene.sun.xy/scene.sun.z;
+        let cast_axis = -scene.sun.xy/scene.sun.z;
+        if source.w>0. {
+            plane=footprint(disc,area,source,select(vec2f(0.),cast_axis,kind==5u));
+        } else if kind==5u {
             let axis = select(vec2f(1.,0.),normalize(cast_axis),dot(cast_axis,cast_axis)>0.);
             let radius = area.y * 0.87 + area.z;
             let height = area.y * (0.86 + disc.x * 0.76);
             plane = cast_axis * height + (axis*disc.x+vec2f(-axis.y,axis.x)*disc.y)*radius;
+        }
+        if kind==5u {
             plane -= cast_axis * dot(plane,slope)/max(0.5,1.+dot(cast_axis,slope));
         }
         p = feet + vec3f(plane, 1.15+dot(plane,slope));

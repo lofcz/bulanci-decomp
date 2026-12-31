@@ -136,3 +136,65 @@ fn contact_fades_while_the_suns_shadow_follows_the_jump_and_comes_back() -> anyh
     assert!(darkening(&apex, cast) > darkening(&planted, cast) + 15);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn tumbling_planks_cast_turning_shadows_on_the_floor() -> anyhow::Result<()> {
+    use bulanci_core::arena::{destruction::Fragment, map::Material};
+    let frame = Frame {
+        broken_lights: u64::MAX,
+        ..Default::default()
+    };
+    let origin = Point::new(415, 394, 0);
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let camera = Camera {
+        center: vector(origin),
+        zoom: 3.5,
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Camera::default()
+    };
+    let mut shot = |label: &str, turn: Option<f32>| {
+        let mut scene = Scene::new(camera, &frame);
+        if let Some(angle) = turn {
+            let (s, c) = (angle * 0.5).sin_cos();
+            scene.fragment(Fragment {
+                id: 15,
+                pos: vector(origin + Point::new(0, 0, 55)),
+                half: [21., 3., 1.4],
+                rotation: [0., 0., s, c],
+                material: Material::Timber,
+                life: 1.,
+            });
+        }
+        let picture = draw(scene, &mut canvas, &mut renderer)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            picture.save(std::path::PathBuf::from(dir).join(format!("splinter_{label}.png")))?;
+        }
+        Ok::<_, anyhow::Error>(picture)
+    };
+    let clear = shot("empty", None)?;
+    let along = shot("along", Some(0.))?;
+    let across = shot("across", Some(std::f32::consts::FRAC_PI_2))?;
+
+    assert_eq!(along, shot("rewind", Some(0.))?);
+    let [x, y] = frame
+        .map()
+        .lighting
+        .sun
+        .map(|axis| (-axis * 55.).round() as i32);
+    let cast = origin + Point::new(x, y, 0);
+    let shadow = |view: &RgbaImage, dx, dy| {
+        let [u, v] = camera
+            .project(cast + Point::new(dx, dy, 0))
+            .map(|d| d.round() as u32);
+        let sample = |image: &RgbaImage| i32::from(image.get_pixel(u, v)[1]);
+        sample(&clear) - sample(view)
+    };
+    for (dx, dy, lit, shaded) in [(12, 0, &across, &along), (0, 12, &along, &across)] {
+        let a = shadow(shaded, dx, dy);
+        let b = shadow(lit, dx, dy);
+        assert!(a > b + 9, "shadow at {dx},{dy} changed from {b} to {a}");
+    }
+    Ok(())
+}

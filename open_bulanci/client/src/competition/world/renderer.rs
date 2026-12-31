@@ -125,6 +125,55 @@ fn sunlight_receiver(map: Terrain<'_>, foot: Point) -> Option<Point> {
     (hit.normal.z > 0).then_some(hit.pos)
 }
 
+fn debris_shadow(sprites: &mut Vec<Billboard>, map: Terrain<'_>, fragment: &Fragment) {
+    let [x, y, z] = fragment.pos.map(|v| v.round() as i32);
+    let at = Point::new(x, y, z);
+    let floor = Point {
+        z: map.floor(at),
+        ..at
+    };
+    let height = (fragment.pos[2] - floor.z as f32).max(0.);
+    let [a, b, c] = fragment.half;
+    let area = (a * b).max(b * c).max(c * a);
+    let radius = area.sqrt();
+    let style = Finish::for_material(fragment.material).0;
+    let density = match style {
+        Finish::Rip => 84.,
+        Finish::Leaves => 70.,
+        Finish::Splinter => 134.,
+        Finish::Fracture => 55.,
+        _ => 157.,
+    } * (fragment.life * 6.).min(1.);
+    let mut stamp = |surface: Point, kind, spread: f32, blur: f32, alpha: f32| {
+        if alpha < 6. {
+            return;
+        }
+        let [x, y, z] = fragment.half.map(|size| size * spread);
+        sprites.push(Billboard {
+            area: fragment.rotation,
+            source: [x, y, z, blur],
+            slope: floor_gradient(map, surface),
+            feet: vector(surface),
+            tint: Color::new(21, 13, 28, alpha as u8),
+            kind,
+        });
+    };
+    if height < 7. * radius {
+        let opacity = density * radius / (radius + height * 1.4);
+        stamp(floor, CONTACT, 1.52, 1.35 + height * 0.19, opacity);
+    }
+    let blur = 1. + height * 0.085;
+    if area * 2. < blur * blur {
+        return;
+    }
+    if let Some(receiver) = sunlight_receiver(map, at) {
+        let drop = (fragment.pos[2] - receiver.z as f32).max(0.);
+        let blur = 1. + drop * 0.085;
+        let opacity = density * 0.56 * area / (area + blur * blur);
+        stamp(receiver, CAST_SHADOW, 1.16, blur, opacity);
+    }
+}
+
 struct Pipelines {
     terrain: gpu::RenderPipeline,
     bridge: gpu::RenderPipeline,
@@ -725,29 +774,7 @@ impl Renderer {
             });
         }
         for fragment in &scene.fragments {
-            let [x, y, z] = fragment.pos.map(|v| v.round() as i32);
-            let mut foot = Point::new(x, y, z);
-            foot.z = map.floor(foot);
-            let height = (z - foot.z).max(0) as f32;
-            if height > 90. {
-                continue;
-            }
-            let radius = fragment.half.into_iter().fold(0., f32::max) * (1.3 + height * 0.009);
-            let density = match Finish::for_material(fragment.material).0 {
-                Finish::Rip => 57.,
-                Finish::Splinter => 94.,
-                Finish::Fracture => 43.,
-                _ => 146.,
-            };
-            let alpha = density * (1. - height / 90.) * (fragment.life * 6.).min(1.);
-            self.sprites.push(Billboard {
-                area: [radius, radius * 0.87, 0., 0.],
-                slope: floor_gradient(map, foot),
-                source: [0.; 4],
-                feet: vector(foot),
-                tint: Color::new(21, 13, 22, alpha as u8),
-                kind: CONTACT,
-            });
+            debris_shadow(&mut self.sprites, map, fragment);
         }
         let shadows = if scene.fragments.is_empty() {
             0
