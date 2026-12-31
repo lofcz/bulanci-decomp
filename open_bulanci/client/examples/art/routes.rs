@@ -90,7 +90,9 @@ pub fn portals(runtime: &mut LevelRuntime, state: &LevelState) -> Result<Vec<Por
                 }
             }
         }
-        portals.push(portal);
+        if !portal.destinations.is_empty() {
+            portals.push(portal);
+        }
     }
     Ok(portals)
 }
@@ -98,6 +100,25 @@ pub fn portals(runtime: &mut LevelRuntime, state: &LevelState) -> Result<Vec<Por
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portal_probes_ignore_guard_zones_and_leave_the_original_state_untouched() -> Result<()> {
+        let mut sim = EngineSimulation::new();
+        let (mut runtime, state) =
+            LevelRuntime::load(bulanci_core::levels::STOCK_LEVELS[4], 13, &mut sim)?;
+        let before = state.clone();
+        let routes = portals(&mut runtime, &state)?;
+        assert_eq!(state, before);
+        assert_eq!(routes.len(), 3);
+        assert!(routes.len() < state.zones.len());
+        let landings = [(30, 185), (442, 67), (694, 377)]
+            .map(|(x, y)| [x + 10 + PLAYER_WIDTH / 2, y + 10 + PLAYER_HEIGHT / 2]);
+        for route in routes {
+            assert_eq!(route.destinations.len(), 2);
+            assert!(route.destinations.iter().all(|p| landings.contains(p)));
+        }
+        Ok(())
+    }
 
     #[test]
     fn seeded_probes_visit_every_supported_random_destination_in_order() -> Result<()> {
