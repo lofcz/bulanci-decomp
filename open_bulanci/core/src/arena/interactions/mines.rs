@@ -12,7 +12,7 @@ const CHAIN_BUDGET: usize = 32;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(in crate::arena) struct Minefield {
-    start: u32,
+    pub(in crate::arena) start: u32,
     active: Vec<u64>,
     primed: Vec<u64>,
 }
@@ -130,12 +130,18 @@ impl Frame {
 
     pub fn mines_near(&self, pos: Point, radius: i32) -> impl Iterator<Item = Projectile> + '_ {
         let map = self.map();
-        self.interactions.minefield.iter().flat_map(move |field| {
-            map.mine_indices(pos, radius)
-                .filter(|&id| field.contains(id))
-                .map(move |id| field.projectile(map, id))
-                .filter(move |p| p.pos.distance_squared(pos) <= i64::from(radius).pow(2))
-        })
+        let field = self.interactions.minefield.as_ref();
+        let limit = i64::from(radius.max(0)).pow(2);
+        map.mine_indices(pos, radius)
+            .filter(move |&id| field.is_none_or(|m| m.contains(id)))
+            .map(move |id| {
+                Projectile::map_mine(
+                    id as u32,
+                    map.interactions.mines[id],
+                    field.map_or(0, |m| m.start),
+                )
+            })
+            .filter(move |p| p.pos.distance_squared(pos) <= limit)
     }
 }
 

@@ -311,7 +311,10 @@ impl Map {
                 ..=v.saturating_add(radius).min(limit - 1) / SECTOR
         };
         let cols = bins(pos.x, self.width);
-        let rows = bins(pos.y, self.height);
+        let rows = (!self.interactions.mines.is_empty())
+            .then(|| bins(pos.y, self.height))
+            .into_iter()
+            .flatten();
         rows.flat_map(move |y| {
             cols.clone().flat_map(move |x| {
                 self.sectors[(x + y * (self.width / SECTOR)) as usize]

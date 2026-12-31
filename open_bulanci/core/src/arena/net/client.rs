@@ -342,6 +342,9 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
     }
     frame.interactions.clone_from(&sample.interactions);
     let elapsed = frame.tick.saturating_sub(tick);
+    if let Some(field) = &mut frame.interactions.minefield {
+        field.start = field.start.saturating_add(elapsed);
+    }
     for watch in &mut frame.interactions.watches {
         watch.start = watch.start.saturating_add(elapsed);
     }

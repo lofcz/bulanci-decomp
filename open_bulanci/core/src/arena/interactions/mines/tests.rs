@@ -101,6 +101,29 @@ fn blast_chains_are_bounded_and_resume_at_the_same_detonation_after_seek() {
 }
 
 #[test]
+fn observers_see_the_arm_light_only_once_their_playhead_reaches_the_deadline() {
+    let ground = Point::new(768, 672, 0);
+    let mut before = map(vec![ground]);
+    assert_eq!(
+        before.mines_near(ground, 30).count(),
+        before.mines().count()
+    );
+    world_step(&mut Combat::default(), &mut before);
+    before.tick = MINE_ARM_TICKS - 2;
+    let mut after = before.clone();
+    after.tick = MINE_ARM_TICKS + 2;
+    let mut view = after.clone();
+    view.tick += 3 * crate::arena::HZ;
+    for (time, armed) in [(0.25, false), (0.5, true), (1., true)] {
+        crate::arena::net::interpolate(&mut view, &before, &after, time, None);
+        assert_eq!(
+            crate::arena::combat::armed(&view.mines().next().unwrap(), view.tick),
+            armed
+        );
+    }
+}
+
+#[test]
 fn the_viewer_only_receives_known_live_mines() {
     let mut frame = map(vec![Point::new(768, 672, 0), Point::new(1008, 672, 0)]);
     let mut actor = Actor {
