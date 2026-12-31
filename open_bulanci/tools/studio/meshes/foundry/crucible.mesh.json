@@ -1,0 +1,9 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Cast iron": {"surface": "Steel", "color": [70, 67, 78]},
+    "Rim": {"surface": "Steel", "color": [112, 105, 117]},
+    "Bronze": {"surface": "Paint", "color": [165, 97, 51]},
+    "Clay": {"surface": "Paint", "color": [179, 68, 31], "tint": true}
+  }
+}

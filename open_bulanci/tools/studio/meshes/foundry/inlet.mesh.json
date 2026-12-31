@@ -1,0 +1,9 @@
+{
+  "pivot": "source",
+  "materials": {
+    "Cast iron": {"surface": "Steel", "color": [93, 92, 99]},
+    "Machined face": {"surface": "Steel", "color": [176, 174, 169]},
+    "Soot": {"surface": "Paint", "color": [18, 15, 23]},
+    "Brass": {"surface": "Paint", "color": [197, 146, 69]}
+  }
+}
