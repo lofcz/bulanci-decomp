@@ -3,8 +3,100 @@ use super::*;
 #[derive(Default)]
 pub(super) struct Relay {
     returning: bool,
+    exit: Option<Exit>,
     leg: i32,
     screen: Option<(Point, Point, u32)>,
+}
+
+#[derive(Clone, Copy)]
+struct Exit {
+    flank: u32,
+    rally: Point,
+    until: u32,
+}
+
+fn leave_base(frame: &Frame, actor: &Actor, style: Style) -> Option<Exit> {
+    let terrain = frame.terrain();
+    let team = usize::from(actor.team);
+    let enemy = team ^ 1;
+    let start = terrain.flags[enemy];
+    let home = terrain.flags[team];
+    if !within(start, actor.pos, CLOSE_QUARTERS)
+        || within(
+            start,
+            home,
+            2 * crate::arena::combat::view_range(Weapon::Sniper),
+        )
+    {
+        return None;
+    }
+    let toward = home - start;
+    let length = flat_sq(home, start).isqrt().max(1) as i32;
+    let danger = terrain.spawns[enemy]
+        .iter()
+        .filter(|&&p| {
+            let v = p - start;
+            within(p, start, CLOSE_QUARTERS * 2) && v.x * toward.x + v.y * toward.y > 0
+        })
+        .min_by_key(|&&p| flat_sq(p, actor.pos))?;
+    let range = crate::arena::combat::view_range(Weapon::Pistol);
+    let preference = style.roll(actor.spawned, 2) + 1;
+    let mut best = None;
+    for flank in [1, 2] {
+        let side = if flank == 1 { -1 } else { 1 };
+        let station = start
+            + Point::new(
+                -side * toward.y * (range * 3 / 4) / length,
+                side * toward.x * (range * 3 / 4) / length,
+                0,
+            );
+        let point = terrain
+            .drops
+            .iter()
+            .copied()
+            .filter(|&p| {
+                let v = p - start;
+                let turn = side * (v.y * toward.x - v.x * toward.y);
+                turn / length >= range / 3 && within(start, p, range)
+            })
+            .min_by_key(|&p| flat_sq(p, station));
+        let Some(rally) = point else { continue };
+        if !terrain.fits(rally) {
+            continue;
+        }
+        let route = terrain.route(actor.pos, rally);
+        let Some(next) = route
+            .iter()
+            .copied()
+            .find(|&p| !within(actor.pos, p, WAYPOINT))
+        else {
+            continue;
+        };
+        let distance = travel::route_length(actor.pos, route);
+        if distance > 2 * i64::from(range) {
+            continue;
+        }
+        let v = next - actor.pos;
+        let scale = flat_sq(next, actor.pos).isqrt().max(1) as i32;
+        let ahead = actor.pos + Point::new(v.x * RADIUS * 3 / scale, v.y * RADIUS * 3 / scale, 0);
+        let opening = flat_sq(*danger, ahead) >= flat_sq(*danger, actor.pos);
+        let cover = !terrain.clear(*danger + EYES, rally + EYES);
+        let score = (opening, cover, flank == preference, -distance);
+        if best.is_none_or(|(old, _)| score > old) {
+            let stride = crate::arena::combat::run_speed();
+            let ticks = distance * 2 * i64::from(SUBPIXEL) / i64::from(stride);
+            let until = frame.tick + ticks as u32;
+            best = Some((
+                score,
+                Exit {
+                    flank,
+                    rally,
+                    until,
+                },
+            ));
+        }
+    }
+    best.map(|(_, exit)| exit)
 }
 
 impl Relay {
@@ -15,10 +107,6 @@ impl Relay {
         let guard = style.duty == tactics::Duty::Anchor;
         let flags = frame.objectives.flags;
         let carrying = flags[enemy].carrier == Some(actor.id);
-        if self.returning != carrying {
-            self.returning = carrying;
-            self.leg = 0;
-        }
         let own = flags[home];
         if !own.home() {
             let recover = own.carrier.is_none() && within(actor.pos, own.pos, CLOSE_QUARTERS);
@@ -44,10 +132,19 @@ impl Relay {
             let v = point - start;
             i64::from(v.x) * i64::from(span.x) + i64::from(v.y) * i64::from(span.y)
         };
-        let lane = match style.duty {
-            tactics::Duty::Scout => 1 + style.roll(actor.spawned, 2),
-            _ => style.roll(actor.spawned, 3),
-        };
+        if let Some(exit) = self.exit.as_mut() {
+            if frame.tick < exit.until && !within(actor.pos, exit.rally, CLOSE_QUARTERS / 2) {
+                return exit.rally;
+            }
+            exit.until = frame.tick;
+        }
+        let lane = self.exit.map_or_else(
+            || match style.duty {
+                tactics::Duty::Scout => 1 + style.roll(actor.spawned, 2),
+                _ => style.roll(actor.spawned, 3),
+            },
+            |exit| exit.flank,
+        );
         let depth = forward(base);
         let progress = forward(actor.pos) * 3;
         let passed = if progress >= 2 * depth {
@@ -191,6 +288,23 @@ impl Mind {
         let team = usize::from(actor.team);
         let flags = frame.objectives.flags;
         let own = flags[team];
+        let carrying = flags[team ^ 1].carrier == Some(actor.id);
+        if self.relay.returning != carrying {
+            self.relay = Relay {
+                returning: carrying,
+                exit: if carrying {
+                    leave_base(frame, actor, style)
+                } else {
+                    None
+                },
+                ..Relay::default()
+            };
+            self.stuck = 0;
+            self.let_pass = None;
+            self.path.clear();
+            self.destination = None;
+            self.next_route = frame.tick;
+        }
         if let Some(carrier) = flags[team ^ 1].carrier.and_then(|id| frame.player(id)) {
             let home = frame.map().flags[team];
             if carrier.id == actor.id {
@@ -345,5 +459,49 @@ mod tests {
             combat.step(&mut frame, &commands);
         }
         panic!("blocked by escorts at {:?}", frame.players[0].pos);
+    }
+
+    #[test]
+    fn grove_carriers_leave_the_enemy_spawn_line_on_both_sides() {
+        use crate::arena::{combat::Combat, map_id};
+        for team in 0..2 {
+            let enemy = team ^ 1;
+            let mut frame = Frame {
+                phase: Phase::Live,
+                seed: 2,
+                mode: Mode::Ctf,
+                map: map_id("grove").unwrap(),
+                tick: 125,
+                ..Frame::default()
+            };
+            let mut runner = Actor {
+                id: 0,
+                team: team as u8,
+                connected: true,
+                bot: true,
+                ..Actor::default()
+            };
+            let map = frame.level();
+            let start = map.flags[enemy];
+            runner.spawn(start, 0);
+            frame.players.push(runner);
+            frame.objectives.flags[team].pos = map.flags[team];
+            frame.objectives.flags[enemy].carrier = Some(0);
+            let mut commands = [Command::default()];
+            let mut combat = Combat::default();
+            let mut squad = Squad::default();
+            for _ in 0..3 * HZ {
+                let pos = frame.players[0].pos;
+                assert!(
+                    !map.spawns[enemy].iter().any(|&p| at(pos, p, 2 * RADIUS)),
+                    "team {team} passed through enemy spawn at {pos:?}"
+                );
+                frame.objectives.flags[enemy].pos = pos;
+                squad.command(&frame, &mut commands);
+                frame.tick += 1;
+                combat.step(&mut frame, &commands);
+            }
+            assert!(!within(start, frame.players[0].pos, CLOSE_QUARTERS * 2));
+        }
     }
 }

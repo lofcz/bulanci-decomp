@@ -385,6 +385,9 @@ impl Mind {
                 .or(self.guard)
                 .is_none_or(|t| frame.tick < t.ready)
             && visible(frame, aim_at(actor), cmd.aim);
+        if cmd.dash {
+            (cmd.mx, cmd.my) = Command::direction(v.x as i16, v.y as i16);
+        }
     }
 
     fn command(&mut self, frame: &Frame, actor: &Actor) -> mlua::Result<Command> {
