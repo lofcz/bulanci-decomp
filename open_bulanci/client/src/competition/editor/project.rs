@@ -167,8 +167,7 @@ impl Project {
         }
         files.sort_by(|a, b| a.1.cmp(&b.1));
         for n in 0..Map::count() {
-            let map = Map::get(n);
-            files.push((Location::Template(n), map.name.to_string()));
+            files.push((Location::Template(n), content::info(n).name.clone()));
         }
         files
     }

@@ -45,10 +45,10 @@ impl Editor {
             Cmd::Exit => return self.leave(Leave::Exit, false),
             Cmd::New => return self.leave(Leave::New, false),
             Cmd::Open => {
-                self.modal = Some(Modal::Open {
-                    entries: self.project.entries(),
-                    start: 0,
-                })
+                self.modal = Some(Modal::Open(super::browser::Browser::new(
+                    self.project.entries(),
+                    self.clock.as_millis() as u64,
+                )))
             }
             Cmd::Save => {
                 self.project.save(&mut self.doc)?;
@@ -82,8 +82,8 @@ impl Editor {
                 }
             }
             Cmd::Load(i) => {
-                if let Some(Modal::Open { entries, .. }) = &self.modal {
-                    let location = entries.get(i).context("No such map")?.0.clone();
+                if let Some(Modal::Open(browser)) = &self.modal {
+                    let location = browser.location(i).context("No such map")?.clone();
                     return self.leave(Leave::Load(location), false);
                 }
             }
@@ -333,6 +333,9 @@ impl Editor {
         if input.just_pressed(Escape) || input.right_pressed_at.is_some() {
             return self.perform(Cmd::Cancel, false);
         }
+        if let Some(Modal::Open(browser)) = &mut self.modal {
+            browser.type_search(input, self.clock.as_millis() as u64);
+        }
         if let Some(Modal::Edit { line, draft, .. }) = &mut self.modal {
             line.edit(
                 draft,
@@ -351,6 +354,9 @@ impl Editor {
         }
         if input.just_pressed(Enter) || input.just_pressed(NumpadEnter) {
             match self.modal {
+                Some(Modal::Open(ref browser)) if browser.len() > 0 => {
+                    return self.perform(Cmd::Load(browser.selected), false)
+                }
                 Some(Modal::Edit { .. }) => return self.perform(Cmd::Accept, false),
                 Some(Modal::Help) => self.modal = None,
                 _ => {}

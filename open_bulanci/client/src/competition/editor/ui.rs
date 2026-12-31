@@ -4,6 +4,7 @@ mod logic;
 mod overlay;
 mod panel;
 
+use super::browser::ROWS as FILE_ROWS;
 use super::document::Kind;
 use super::project::Location;
 use super::tools::Tool;
@@ -17,7 +18,6 @@ const BOTTOM: i32 = 572;
 const ROW: i32 = 26;
 const FIRST: i32 = 124;
 const VISIBLE: usize = 15;
-const FILE_ROWS: usize = 11;
 const INK: Color = Color::new(16, 23, 31, 255);
 const FRAME: Color = Color::new(24, 33, 44, 255);
 const PLATE: Color = Color::new(35, 47, 61, 255);
@@ -152,6 +152,35 @@ impl Button {
 }
 
 impl Editor {
+    fn draw_input(
+        &self,
+        c: &mut Canvas,
+        f: &Font,
+        [x, y, w, h]: [i32; 4],
+        line: &crate::menus::LineEdit,
+        draft: &str,
+    ) {
+        fill(c, [x, y, w, h], INK);
+        let caret = line.cursor.min(draft.len());
+        let start = draft
+            .char_indices()
+            .map(|(i, _)| i)
+            .find(|&i| i == caret || f.width(&draft[i..caret]) < w - 23)
+            .unwrap_or(caret);
+        let visible = trim(f, &draft[start..], w - 20);
+        if line.selected {
+            fill(c, [x + 8, y + 6, f.width(&visible) + 4, 22], OVER);
+        }
+        f.text(c, x + 10, y + 10, &visible, PAPER);
+        if line.caret(self.clock.as_millis() as u64).is_some() {
+            fill(
+                c,
+                [x + 10 + f.width(&draft[start..caret]), y + 8, 2, 19],
+                ACCENT,
+            );
+        }
+    }
+
     fn timeline_visible(&self) -> bool {
         let map = &self.doc.map;
         self.running
@@ -208,13 +237,13 @@ impl Editor {
                         "",
                     ));
                 }
-                Modal::Open { entries, start } => {
-                    for (i, (loc, name)) in entries.iter().enumerate().skip(*start).take(FILE_ROWS)
-                    {
+                Modal::Open(browser) => {
+                    let start = browser.start;
+                    for (i, _, name) in browser.visible() {
                         let y = 151 + (i - start) * 28;
                         b.push(
                             Button::new([303, y as i32, 300, 26], name, Cmd::Load(i), "")
-                                .active(matches!(loc,Location::File(p) if p==&self.project.path)),
+                                .active(i == browser.selected),
                         );
                     }
                     b.push(Button::new(
@@ -230,7 +259,7 @@ impl Editor {
                             Cmd::Scroll(-(FILE_ROWS as i32)),
                             "Previous page",
                         )
-                        .on(*start > 0),
+                        .on(start > 0),
                     );
                     b.push(
                         Button::new(
@@ -239,7 +268,7 @@ impl Editor {
                             Cmd::Scroll(FILE_ROWS as i32),
                             "Next page",
                         )
-                        .on(*start + FILE_ROWS < entries.len()),
+                        .on(start + FILE_ROWS < browser.len()),
                     );
                     b.push(Button::new([485, 473, 118, 30], "Close", Cmd::Cancel, ""));
                 }
@@ -531,39 +560,46 @@ impl Editor {
                     "Enter a number and press Enter to apply"
                 };
                 f.center(c, 400, 252, sub, MUTED);
-                fill(c, [195, 282, 410, 35], INK);
-                let caret = line.cursor.min(draft.len());
-                let start = draft
-                    .char_indices()
-                    .map(|(i, _)| i)
-                    .find(|&i| i == caret || f.width(&draft[i..caret]) < 387)
-                    .unwrap_or(caret);
-                let visible = trim(f, &draft[start..], 390);
-                if line.selected {
-                    fill(c, [203, 288, f.width(&visible) + 4, 22], OVER);
-                }
-                f.text(c, 205, 292, &visible, PAPER);
-                if line.caret(self.clock.as_millis() as u64).is_some() {
-                    fill(c, [205 + f.width(&draft[start..caret]), 290, 2, 19], ACCENT);
-                }
+                self.draw_input(c, f, [195, 282, 410, 35], line, draft);
             }
-            Modal::Open { entries, start } => {
-                panel(c, [174, 78, 452, 444]);
-                f.text(c, 197, 97, "Open map", ACCENT);
-                f.text(
-                    c,
-                    197,
-                    121,
-                    &trim(f, &self.project.folder().display().to_string(), 406),
-                    MUTED,
-                );
-                for (i, (loc, _)) in entries.iter().skip(*start).take(FILE_ROWS).enumerate() {
-                    let (name, color) = match loc {
-                        Location::Template(_) => ("Template", BLUE),
-                        Location::File(_) => ("Source", GOLD),
-                    };
-                    f.text(c, 197, 156 + i as i32 * 28, name, color);
+            Modal::Open(browser) => {
+                panel(c, [174, 59, 452, 482]);
+                f.text(c, 197, 75, "Open map", ACCENT);
+                let total = browser.len();
+                let range = if total > 0 {
+                    format!(
+                        "{} - {}  /  {}",
+                        browser.start + 1,
+                        (browser.start + FILE_ROWS).min(total),
+                        total
+                    )
+                } else {
+                    "0 matches".to_owned()
+                };
+                f.text(c, 603 - f.width(&range), 75, &range, MUTED);
+                self.draw_input(c, f, [195, 103, 410, 35], &browser.line, &browser.query);
+                if browser.query.is_empty() {
+                    f.text(c, 212, 113, "Filter by name, filename or #ID", MUTED);
                 }
+                if total == 0 {
+                    f.center(c, 400, 282, "No matching map", PAPER);
+                    f.center(c, 400, 311, "Try a shorter search", MUTED);
+                }
+                for (i, loc, _) in browser.visible() {
+                    let (name, color) = match loc {
+                        Location::Template(id) => (format!("Pack   #{id}"), BLUE),
+                        Location::File(_) => ("Source".to_owned(), GOLD),
+                    };
+                    f.text(c, 197, 156 + (i - browser.start) as i32 * 28, &name, color);
+                }
+                let detail = match browser.location(browser.selected) {
+                    Some(Location::File(path)) => path.display().to_string(),
+                    Some(Location::Template(id)) => {
+                        format!("maps/{}.json", bulanci_core::arena::content::info(*id).slug)
+                    }
+                    None => self.project.folder().display().to_string(),
+                };
+                f.text(c, 197, 512, &trim(f, &detail, 408), MUTED);
             }
             Modal::Help => {
                 panel(c, [107, 56, 586, 487]);

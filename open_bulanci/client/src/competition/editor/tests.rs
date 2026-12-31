@@ -940,3 +940,70 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     assert!(!editor.doc.dirty);
     Ok(())
 }
+
+#[test]
+fn map_browser_filters_diacritics_ids_and_large_source_lists_before_enter() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let paths = (0..220)
+        .map(|id| {
+            let path = dir.0.join(format!("project-{id:03}.json"));
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            (Location::File(path), name)
+        })
+        .collect();
+    let mut catalog = browser::Browser::new(paths, 0);
+    catalog.scroll(250);
+    assert_eq!(catalog.start, 220 - browser::ROWS);
+    assert_eq!(catalog.visible().last().unwrap().2, "project-219.json");
+    let mut input = Input::default();
+    input.text = "project_202".into();
+    catalog.type_search(&input, 0);
+    assert_eq!(catalog.start, 0);
+    assert_eq!(catalog.len(), 1);
+    assert_eq!(catalog.visible().next().unwrap().2, "project-202.json");
+    let original = editor.doc.full.slug.clone();
+    editor.modal = Some(Modal::Open(browser::Browser::new(
+        editor.project.entries(),
+        0,
+    )));
+    input.text = "no such map".into();
+    input.pressed = vec![KeyCode::Enter];
+    editor.refresh(&input, Duration::ZERO)?;
+    assert_eq!(original, editor.doc.full.slug);
+    assert!(matches!(editor.modal, Some(Modal::Open(_))));
+    for query in ["pradelna nad mestem", "rooftops", "#10"] {
+        editor.modal = Some(Modal::Open(browser::Browser::new(
+            editor.project.entries(),
+            0,
+        )));
+        input.text = query.into();
+        editor.refresh(&input, Duration::ZERO)?;
+        assert_eq!(editor.doc.full.slug, "rooftops");
+        assert!(editor.modal.is_none());
+    }
+    Ok(())
+}
+#[test]
+fn every_mode_uses_the_edited_scene_on_playtest() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.blank()?;
+    editor.modify(0, 0, Some("Paper Court"))?;
+    for &mode in &Mode::ALL {
+        editor.mode = mode;
+        key(&mut editor, KeyCode::F5)?;
+        let (settings, source) = editor
+            .job
+            .take()
+            .unwrap()
+            .receiver
+            .recv_timeout(Duration::from_secs(60))??
+            .unwrap();
+        assert_eq!(settings.mode, mode);
+        let game = bulanci_core::arena::Match::playtest(settings, source)?;
+        assert_eq!(game.frame().map().name, "Paper Court");
+        assert!(editor.doc.dirty);
+        assert!(!editor.project.path.exists());
+    }
+    Ok(())
+}

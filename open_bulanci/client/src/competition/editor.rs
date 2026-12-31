@@ -1,4 +1,5 @@
 mod audit;
+mod browser;
 mod cutout;
 mod document;
 mod handles;
@@ -53,10 +54,7 @@ enum Leave {
 enum Modal {
     Image(ui::images::Sheet),
     Help,
-    Open {
-        entries: Vec<(Location, String)>,
-        start: usize,
-    },
+    Open(browser::Browser),
     Confirm(Leave),
     Edit {
         field: Option<usize>,

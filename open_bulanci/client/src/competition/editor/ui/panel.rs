@@ -26,9 +26,8 @@ impl Editor {
     }
 
     pub(in crate::competition::editor) fn scroll_panel(&mut self, by: i32) {
-        if let Some(Modal::Open { entries, start }) = &mut self.modal {
-            *start = (*start as i32 + by).clamp(0, entries.len().saturating_sub(FILE_ROWS) as i32)
-                as usize;
+        if let Some(Modal::Open(browser)) = &mut self.modal {
+            browser.scroll(by);
         } else {
             self.scroll = (self.scroll as i32 + by)
                 .clamp(0, self.panel_len().saturating_sub(VISIBLE) as i32)
