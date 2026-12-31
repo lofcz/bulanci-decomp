@@ -79,12 +79,11 @@ pub(super) fn incoming(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Com
                     blast = Some((ticks, point));
                 }
             }
-            Weapon::Flash => {
+            Weapon::Flash
                 if eye.distance_squared(point) < i64::from(radius).pow(2)
-                    && flash.is_none_or(|(left, _)| ticks < left)
-                {
-                    flash = Some((ticks, point));
-                }
+                    && flash.is_none_or(|(left, _)| ticks < left) =>
+            {
+                flash = Some((ticks, point));
             }
             _ => {}
         }
