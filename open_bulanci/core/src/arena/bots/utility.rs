@@ -216,27 +216,6 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
         return;
     }
     hazards::sentries(frame, actor, style, cmd);
-    let eye = aim_at(actor);
-    for p in &frame.ordnance {
-        if p.weapon == Weapon::Mine
-            && (cmd.mx != 0 || cmd.my != 0)
-            && crate::arena::combat::armed(p, frame.tick + HZ / 3)
-            && within(actor.pos, p.pos, blast_radius(Weapon::Mine))
-        {
-            let from = actor.pos - p.pos;
-            let approach = from.x * i32::from(cmd.mx) + from.y * i32::from(cmd.my);
-            if approach < 0 && visible(frame, eye, p.pos) {
-                let turn = if from.y * i32::from(cmd.mx) < from.x * i32::from(cmd.my) {
-                    1
-                } else {
-                    -1
-                };
-                cmd.mx = (-turn * from.y.signum()) as i8;
-                cmd.my = (turn * from.x.signum()) as i8;
-                cmd.dash = false;
-            }
-        }
-    }
     hazards::grenades(frame, actor, style, cmd);
 }
 

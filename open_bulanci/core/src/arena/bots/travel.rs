@@ -491,6 +491,7 @@ impl Mind {
         self.path.clear();
         self.destination = None;
         self.let_pass = None;
+        self.mine_turn = None;
         self.retreat = None;
         self.target = None;
         self.noise = None;

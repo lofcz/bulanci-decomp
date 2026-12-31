@@ -10,6 +10,7 @@ mod competitive;
 mod economy;
 mod goals;
 mod hazards;
+mod mines;
 mod perception;
 mod radio;
 mod shooting;
@@ -84,6 +85,7 @@ struct Mind {
     next_route: u32,
     checkpoint: Point,
     stuck: u8,
+    mine_turn: Option<(Point, u32)>,
     let_pass: Option<(Point, Point, u32)>,
     sweep: competitive::Sweep,
     travel: travel::Travel,
@@ -445,6 +447,7 @@ impl Mind {
         self.relocate(frame, actor);
         let style = self.agent.as_ref().unwrap().style;
         let mut cmd = self.intent(frame, actor, style)?;
+        self.avoid_mines(frame, actor, style, &mut cmd);
         utility::avoid(frame, actor, style, &mut cmd);
         Ok(cmd)
     }
