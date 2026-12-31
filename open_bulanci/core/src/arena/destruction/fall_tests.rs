@@ -469,6 +469,40 @@ fn the_dropping_beam_is_a_moving_ceiling_and_blocks_an_approach_at_height() {
 }
 
 #[test]
+fn shelf_contacts_split_by_overlap_and_can_drop_a_second_stack() {
+    for (mass, expected) in [(26_000, true), (5_000, false)] {
+        let mut frame = panel_range(json!([
+            {"min":[80,100,0],"max":[96,140,106],"material":"Glass","tag":"tower"},
+            {"min":[80,100,106],"max":[160,140,128],"material":"Steel","mass_grams":mass,"tag":"falling case"},
+            {"min":[96,68,36],"max":[144,140,42],"material":"Glass","tag":"lower deck"},
+            {"min":[144,100,36],"max":[160,140,42],"material":"Steel","tag":"beam"},
+            {"min":[100,70,42],"max":[128,96,66],"material":"Timber","mass_grams":18_000,"tag":"spool"}
+        ]));
+        frame.players.clear();
+        let map = frame.level();
+        let mut combat = Combat::default();
+        break_part(&mut frame, 0);
+        assert!(frame.destruction.descending(1));
+        let mut second = false;
+        for _ in 0..2 * HZ {
+            tick(&mut combat, &mut frame, &[]);
+            let preview = State::preview_at(&map, [(0, u16::MAX)], frame.tick);
+            assert_eq!(frame.destruction, preview);
+            second |= frame.destruction.descending(4);
+            if !frame.destruction.has_falls() {
+                break;
+            }
+        }
+        assert_eq!(second, expected);
+        assert_eq!(frame.destruction.shattered(2), expected);
+        assert_eq!(frame.destruction.shattered(4), expected);
+        assert!(!frame.destruction.broken(3));
+        assert!(frame.destruction.damage(3) > 0);
+        assert!(frame.destruction.damage(2) > frame.destruction.damage(3));
+    }
+}
+
+#[test]
 fn suspended_loads_finish_after_a_round_without_changing_the_result() -> anyhow::Result<()> {
     use crate::arena::{Arena, Settings};
     for phase in [Phase::RoundOver, Phase::Finished] {

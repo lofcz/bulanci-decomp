@@ -27,6 +27,32 @@ pub struct Falling {
 }
 
 impl Fall {
+    fn landing_tick(&self, map: &Map) -> u32 {
+        let height = map.parts[usize::from(self.index)].min.z - i32::from(self.floor);
+        let steps = 2 * i64::from(HZ).pow(2) * i64::from(height);
+        let last = (steps - 1) / i64::from(GRAVITY * UNITS_PER_METER);
+        self.start + RELEASE_TICKS + last.isqrt() as u32 + 1
+    }
+
+    fn advance(
+        &mut self,
+        map: &Map,
+        state: &State,
+        tick: u32,
+        contacts: &mut Vec<Impact>,
+    ) -> Falling {
+        let part = &map.parts[usize::from(self.index)];
+        let mut motion = self.sample(map, tick);
+        if motion.drop + motion.floor == part.min.z {
+            self.floor = map.landing(state, part) as u16;
+            motion = self.sample(map, tick);
+            if motion.drop + motion.floor == part.min.z && motion.floor > 0 {
+                transfer(map, state, motion, part, contacts);
+            }
+        }
+        motion
+    }
+
     fn sample(self, map: &Map, tick: u32) -> Falling {
         let part = &map.parts[usize::from(self.index)];
         let elapsed = tick.wrapping_sub(self.start).saturating_sub(RELEASE_TICKS);
@@ -47,14 +73,25 @@ impl State {
                 state.harm_at(map, index, energy, 0);
             }
         }
-        let mut bodies = std::mem::take(&mut state.falls);
-        bodies.retain_mut(|body| {
-            let part = &map.parts[usize::from(body.index)];
-            body.floor = map.landing(&state, part) as u16;
-            let fall = body.sample(map, tick);
-            fall.drop + fall.floor < part.min.z
-        });
-        state.falls = bodies;
+        let mut contacts = Vec::new();
+        while let Some(at) = state
+            .falls
+            .iter()
+            .map(|b| b.landing_tick(map))
+            .min()
+            .filter(|&at| at <= tick)
+        {
+            let mut bodies = std::mem::take(&mut state.falls);
+            bodies.retain_mut(|body| {
+                let part = &map.parts[usize::from(body.index)];
+                let fall = body.advance(map, &state, at, &mut contacts);
+                fall.drop + fall.floor < part.min.z
+            });
+            state.falls = bodies;
+            for hit in contacts.drain(..) {
+                state.harm_at(map, hit.part.unwrap(), hit.energy, at);
+            }
+        }
         state
     }
 
@@ -165,6 +202,37 @@ fn strength(map: &Map, part: &Part, distance: i32) -> i32 {
     (joules * transmission / (100 * JOULES_PER_DAMAGE)).min(i64::from(u16::MAX)) as i32
 }
 
+fn transfer(map: &Map, state: &State, fall: Falling, part: &Part, contacts: &mut Vec<Impact>) {
+    let span = part.max - part.min;
+    let power = i64::from(strength(map, part, fall.drop));
+    let footprint = i64::from(span.x) * i64::from(span.y);
+    for id in map.parts_within(part.center(), (span.x.max(span.y) + 1) / 2) {
+        let target = &map.parts[usize::from(id)];
+        if target.max.z != fall.floor || state.broken(usize::from(id)) {
+            continue;
+        }
+        let left = target.min.x.max(part.min.x);
+        let front = target.min.y.max(part.min.y);
+        let right = target.max.x.min(part.max.x);
+        let back = target.max.y.min(part.max.y);
+        if right <= left || back <= front {
+            continue;
+        }
+        let area = i64::from(right - left) * i64::from(back - front);
+        let energy = (power * area / footprint) as u16;
+        if energy != 0 {
+            contacts.push(Impact {
+                pos: Point::new((left + right) / 2, (front + back) / 2, fall.floor),
+                normal: Point::new(0, 0, 1),
+                material: target.material,
+                energy,
+                part: Some(id),
+                broken: false,
+            });
+        }
+    }
+}
+
 fn contact(part: &Part, pos: Point) -> (Point, i32) {
     let mut point = part.closest(pos);
     point.z = pos.z;
@@ -244,16 +312,13 @@ pub(in crate::arena) fn settle(frame: &mut Frame, local: Option<u8>) {
     }
     let map = &*frame.level();
     let mut loads = [Compression::default(); MAX_PLAYERS];
+    let mut contacts = Vec::new();
     let mut bodies = std::mem::take(&mut frame.destruction.falls);
     bodies.retain_mut(|body| {
         let part = &map.parts[usize::from(body.index)];
-        let mut fall = body.sample(map, frame.tick);
+        let fall = body.advance(map, &frame.destruction, frame.tick, &mut contacts);
         if fall.drop == 0 {
             return true;
-        }
-        if fall.drop + fall.floor == part.min.z {
-            body.floor = map.landing(&frame.destruction, part) as u16;
-            fall = body.sample(map, frame.tick);
         }
         !land(frame, fall, part, &mut loads)
     });
@@ -261,6 +326,13 @@ pub(in crate::arena) fn settle(frame: &mut Frame, local: Option<u8>) {
     frame.destruction.falls = bodies;
     if matches!(frame.phase, Phase::RoundOver | Phase::Finished) {
         return;
+    }
+    for hit in contacts {
+        if local.is_none() {
+            super::record_impact(frame, hit);
+        } else if let Some(id) = hit.part.filter(|&id| frame.terrain().damageable(id)) {
+            frame.destruction.harm_at(map, id, hit.energy, frame.tick);
+        }
     }
     for (victim, load) in loads.into_iter().enumerate().take(frame.players.len()) {
         if local.is_some_and(|id| usize::from(id) != victim) {
