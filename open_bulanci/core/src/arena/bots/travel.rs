@@ -7,7 +7,9 @@ const MAX_FLIGHT: u32 = HZ / 2;
 
 #[derive(Clone, Copy)]
 struct Jump {
+    approach: u32,
     launch: u32,
+    climb: bool,
     arrival: u32,
     landing: Point,
     mx: i8,
@@ -17,6 +19,7 @@ struct Jump {
 #[derive(Default)]
 pub(super) struct Travel {
     jump: Option<Jump>,
+    recovered: u32,
     avoid: Option<(Point, u32)>,
     breach: Option<usize>,
     next_probe: u32,
@@ -59,20 +62,36 @@ pub(super) fn forecast(frame: &Frame) -> Frame {
 
 impl Jump {
     fn apply(self, tick: u32, cmd: &mut Command) {
-        cmd.mx = self.mx;
-        cmd.my = self.my;
+        if tick >= self.approach {
+            cmd.mx = self.mx;
+            cmd.my = self.my;
+        } else {
+            cmd.mx = 0;
+            cmd.my = 0;
+        }
         cmd.walk = false;
         cmd.dash = false;
         cmd.jump = tick == self.launch;
     }
 
-    fn predict(frame: &Frame, actor: &Actor, goal: Point, delay: u32) -> Option<Self> {
-        let (mx, my) = approach(actor, goal);
+    fn predict(
+        frame: &Frame,
+        actor: &Actor,
+        goal: Point,
+        obstacle: crate::arena::map::Solid,
+        recovered: u32,
+        delay: u32,
+    ) -> Option<Self> {
+        let v = goal - actor.pos;
+        let (mx, my) = Command::direction(v.x as i16, v.y as i16);
         let mut world = forecast(frame);
         let mut traveler = actor.clone();
-        let launch = frame.tick + delay;
+        let launch = (frame.tick + delay).max(recovered);
+        let mut crossed = false;
         let mut jump = Self {
+            approach: launch - delay,
             launch,
+            climb: false,
             arrival: 0,
             landing: Point::default(),
             mx,
@@ -87,14 +106,28 @@ impl Jump {
             if !within(previous, traveler.pos, 2 * RADIUS) {
                 return None;
             }
+            let pos = traveler.pos;
+            crossed |= pos.z >= obstacle.max.z
+                && pos.x + RADIUS > obstacle.min.x
+                && pos.x - RADIUS < obstacle.max.x
+                && pos.y + RADIUS > obstacle.min.y
+                && pos.y - RADIUS < obstacle.max.y;
             let in_air = traveler.motion.airborne();
             if tick < launch {
                 if in_air {
                     return None;
                 }
             } else if !in_air {
-                if tick == launch {
+                if tick == launch || !crossed {
                     return None;
+                }
+                jump.climb = pos.z >= obstacle.max.z;
+                if !jump.climb {
+                    let step = pos - actor.pos;
+                    let walked = world.terrain().walk(actor.pos, step.x, step.y);
+                    if at(walked, pos, WAYPOINT) {
+                        return None;
+                    }
                 }
                 jump.landing = traveler.pos;
                 jump.arrival = world.tick;
@@ -135,13 +168,18 @@ impl Travel {
             return None;
         }
         let terrain = frame.terrain();
-        let (mx, my) = approach(actor, goal);
+        let v = goal - actor.pos;
+        let length = flat_sq(goal, actor.pos).isqrt() as i32;
+        let ahead = length.min(APPROACH);
         let eye = aim_at(actor);
-        let look = eye + Point::new(i32::from(mx) * APPROACH, i32::from(my) * APPROACH, 0);
+        let look = eye + Point::new(v.x * ahead / length, v.y * ahead / length, 0);
         let contact = terrain.contact_box::<RADIUS>(eye, look)?;
         let solid = contact.solid?;
         let height = solid.top(contact.hit.pos.x, contact.hit.pos.y) - actor.pos.z;
-        if !(1..=HEIGHT + 2).contains(&height)
+        let physics = &crate::arena::content::tuning().movement;
+        let lift = physics.running_jump_speed;
+        let peak = lift * lift / (2 * physics.gravity * SUBPIXEL);
+        if !(RADIUS / 2 + 1..=peak).contains(&height)
             || !matches!(solid.ramp, crate::arena::map::Ramp::Flat)
         {
             return None;
@@ -155,17 +193,24 @@ impl Travel {
         {
             return None;
         }
-        if style.roll(frame.tick / HZ, 100) >= style.jump {
+        if self.recovered > frame.tick + MAX_FLIGHT
+            || style.jump == 0
+            || self.recovered <= frame.tick && style.roll(frame.tick / HZ, 100) >= style.jump
+        {
             self.avoid = Some((edge, frame.tick + HZ));
             return None;
         }
-        let delay = ((distance - i64::from(RADIUS * 3)).max(0) / 4) as u32;
-        let jump = Jump::predict(frame, actor, goal, delay);
-        if let Some(plan) = jump {
-            let reaches_top = plan.landing.z >= actor.pos.z + height;
-            let crossed =
-                flat_sq(plan.landing, actor.pos) > (distance + i64::from(RADIUS * 2)).pow(2);
-            if reaches_top || crossed {
+        let apex = (lift + physics.gravity / 2) / physics.gravity;
+        let stride = physics.run_speed;
+        let delay = (distance as i32 * SUBPIXEL / stride - apex).max(0) as u32;
+        if delay > MAX_FLIGHT {
+            return None;
+        }
+        let adjustment = (apex / 4).max(1) as u32;
+        let timings = [delay, delay + adjustment, delay.saturating_sub(adjustment)];
+        let tries = if style.jump > 60 { 3 } else { 1 };
+        for delay in timings.into_iter().take(tries) {
+            if let Some(plan) = Jump::predict(frame, actor, goal, solid, self.recovered, delay) {
                 return Some(plan);
             }
         }
@@ -182,6 +227,7 @@ impl Travel {
         style: Style,
         cmd: &mut Command,
     ) -> bool {
+        let mut chain = false;
         if let Some(jump) = self.jump {
             if frame.tick < jump.arrival {
                 jump.apply(frame.tick, cmd);
@@ -189,18 +235,21 @@ impl Travel {
             }
             if !at(actor.pos, jump.landing, WAYPOINT) {
                 self.avoid = Some((jump.landing, frame.tick + HZ * 2));
+            } else if jump.climb && goal.z > actor.pos.z + WAYPOINT {
+                chain = true;
             }
+            self.recovered =
+                jump.launch + crate::arena::content::tuning().movement.jump_recovery_ticks;
             self.next_probe = frame.tick + HZ / 3;
             self.jump = None;
         }
-        if frame.tick < self.next_probe
-            || !staggered(frame, actor, PROBE_PERIOD)
+        if !chain && (frame.tick < self.next_probe || !staggered(frame, actor, PROBE_PERIOD))
             || actor.flash_until > frame.tick
         {
             return false;
         }
         let mut candidate = goal;
-        if let Some(&next) = route.get(1) {
+        if let Some(&next) = route.get(1).filter(|_| goal.z <= actor.pos.z) {
             let detour = route_length(actor.pos, route.iter().take(2).copied())
                 - actor.pos.distance_squared(next).isqrt();
             if detour > i64::from(RADIUS) && !within(actor.pos, next, APPROACH) {
@@ -588,6 +637,69 @@ mod tests {
             }
         }
         panic!("no portal entered on route to {entrance:?}");
+    }
+
+    #[test]
+    fn a_scout_recovers_on_a_low_step_before_jumping_to_a_higher_deck() {
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("rooftops").unwrap();
+        frame.tick = HZ;
+        frame.seed = 21;
+        let map = frame.level();
+        let (step, deck) = map
+            .solids
+            .iter()
+            .find_map(|step| {
+                if step.min.z != 0 || step.max.z != HEIGHT {
+                    return None;
+                }
+                map.solids
+                    .iter()
+                    .find(|deck| {
+                        step.max.x == deck.min.x
+                            && step.min.y >= deck.min.y
+                            && step.max.y <= deck.max.y
+                            && deck.min.z > step.max.z
+                            && deck.max.z == 2 * HEIGHT
+                    })
+                    .map(|deck| (step, deck))
+            })
+            .unwrap();
+        let y = (step.min.y + step.max.y) / 2;
+        let start = Point::new(step.min.x - APPROACH, y, 0);
+        let goal = Point::new(deck.min.x + 4 * RADIUS, y, deck.max.z);
+        frame.players[0].spawn(start, 0);
+        frame.objectives.flags[0].pos = map.flags[0];
+        frame.objectives.flags[1].pos = goal;
+        frame.objectives.flags[1].return_at = frame.tick + 30 * HZ;
+        let mut squad = Squad::default();
+        squad.configure(&frame, 0, "scout", 500).unwrap();
+        let mut moves = [Command::default()];
+        let mut combat = Combat::default();
+        let mut launches = Vec::new();
+        for _ in 0..2 * HZ {
+            squad.command(&frame, &mut moves);
+            if moves[0].jump {
+                let player = &frame.players[0];
+                assert!(!player.motion.airborne());
+                launches.push((frame.tick, player.pos.z));
+            }
+            frame.tick += 1;
+            frame.events.clear();
+            combat.step(&mut frame, &moves);
+            if at(frame.players[0].pos, goal, RADIUS) {
+                break;
+            }
+        }
+        let arrived = frame.players[0].pos;
+        assert_eq!(launches.len(), 2, "{launches:?} at {arrived:?}");
+        assert_eq!((launches[0].1, launches[1].1), (start.z, step.max.z));
+        let recovery = crate::arena::content::tuning().movement.jump_recovery_ticks;
+        assert!(launches[1].0 - launches[0].0 >= recovery);
+        assert!(at(arrived, goal, RADIUS), "{launches:?} at {arrived:?}");
+        assert_eq!(arrived.z, deck.max.z);
     }
 
     #[test]

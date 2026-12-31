@@ -7,7 +7,7 @@ pub(in crate::arena) struct Tuning {
     pub(in crate::arena) ammo: [u8; 10],
     pub(super) weapons: [Settings; 10],
     pub(super) aim: Aim,
-    pub(super) movement: Movement,
+    pub(in crate::arena) movement: Movement,
     pub(super) grenade: Grenade,
 }
 
@@ -99,7 +99,7 @@ pub(super) struct Aim {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Movement {
+pub(in crate::arena) struct Movement {
     pub walk_speed: i32,
     pub run_speed: i32,
     pub sniper_speed: i32,
