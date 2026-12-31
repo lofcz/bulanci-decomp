@@ -9,6 +9,8 @@ mod launcher;
 mod lobby;
 mod observer;
 mod play;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod portal_tests;
 mod rendezvous;
 mod studio;
 pub(crate) mod world;
