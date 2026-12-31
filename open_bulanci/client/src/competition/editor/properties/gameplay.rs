@@ -20,6 +20,7 @@ pub(super) enum Press {
     Remove,
     Expose,
     GoTo(Id),
+    SelectSupports,
     ToggleBreak,
     InsertLane,
     FitArea,
@@ -53,14 +54,45 @@ impl Editor {
             return;
         };
         let hp = part.hit_points(&self.doc.full);
+        let count = self
+            .doc
+            .selected
+            .iter()
+            .filter(|id| id.0 == Kind::Part)
+            .count();
         let text = if !self.logic.preview || self.logic.damage == 0 {
-            "Intact".into()
+            if count > 1 {
+                format!("{count} intact")
+            } else {
+                "Intact".into()
+            }
         } else if self.logic.damage >= hp {
-            "Broken".into()
+            if count > 1 {
+                format!("{count} broken")
+            } else {
+                "Broken".into()
+            }
         } else {
             format!("{} / {hp}", self.logic.damage)
         };
         rows.push(row("Preview", text, Control::Damage));
+        if part.supports().len() > 1 {
+            rows.push(button(
+                "Supports",
+                &format!("Select all ({})", part.supports().len()),
+                Press::SelectSupports,
+            ));
+        }
+        for (relation, linked) in [("Resting on", part.supports()), ("Carries", part.loads())] {
+            for &index in linked {
+                let other = Id(Kind::Part, usize::from(index));
+                rows.push(button(
+                    relation,
+                    &other.name(&self.doc.source),
+                    Press::GoTo(other),
+                ));
+            }
+        }
         rows.push(button("Guard", "Add lane", Press::InsertLane));
         if let Some(i) = Kind::Sentry
             .list(&self.doc.source)
@@ -355,7 +387,19 @@ impl Editor {
         let v = id.value(&self.doc.source);
         match action {
             Control::Sound(field) => self.change_sound(id, field, by)?,
-            Control::Button(Press::GoTo(target)) => self.select(target, false),
+            Control::Button(Press::GoTo(target)) => self.reveal(target)?,
+            Control::Button(Press::SelectSupports) => {
+                if self.doc.sliced {
+                    self.doc.change_layer(0, true)?;
+                }
+                self.doc.selected = self.doc.full.parts[id.1]
+                    .supports()
+                    .iter()
+                    .map(|&i| Id(Kind::Part, usize::from(i)))
+                    .collect();
+                self.reset();
+                self.view.frame_selection(&self.doc);
+            }
             Control::Button(Press::InsertLane) => self.logic_tool(Kind::Sentry)?,
             Control::Button(Press::Preview) => {
                 ensure!(

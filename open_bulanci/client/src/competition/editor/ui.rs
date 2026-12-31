@@ -184,6 +184,7 @@ impl Editor {
     fn timeline_visible(&self) -> bool {
         let map = &self.doc.map;
         self.running
+            || self.logic.preview
             || self.timeline > 0.
             || !map.interactions.animations.is_empty()
             || !map.interactions.currents.is_empty()

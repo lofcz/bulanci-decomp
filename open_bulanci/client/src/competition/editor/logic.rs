@@ -282,7 +282,7 @@ impl Editor {
         self.logic.damage = clip.stages.get(self.logic.key).copied().unwrap_or(u16::MAX);
     }
 
-    fn preview_inputs(&self, tick: u32) -> (State, destruction::State) {
+    pub(super) fn preview_inputs(&self, tick: u32) -> (State, destruction::State) {
         let map = &self.doc.map;
         let mut state = State::default();
         let mut impacts = Vec::new();
@@ -324,21 +324,34 @@ impl Editor {
                 }
             }
             Some(Id(Kind::Part, i)) => {
-                let part = i as u16;
-                impacts.push((part, self.logic.damage));
-                if let Some(a) = map
-                    .interactions
-                    .animations
-                    .iter()
-                    .find(|a| a.part == Some(part) && a.on_break)
-                {
-                    state.reactions.push(Reaction {
-                        part,
-                        trigger: a.trigger,
-                        start: 0,
-                        detached: None,
-                    });
-                    watch = a.trigger;
+                let breaking = self.logic.damage >= map.parts[i].hit_points(map);
+                for &Id(kind, index) in &self.doc.selected {
+                    if kind != Kind::Part || (i != index && !breaking) {
+                        continue;
+                    }
+                    let part = index as u16;
+                    let energy = if breaking {
+                        u16::MAX
+                    } else {
+                        self.logic.damage
+                    };
+                    impacts.push((part, energy));
+                    if let Some(a) = map
+                        .interactions
+                        .animations
+                        .iter()
+                        .find(|a| a.part == Some(part) && a.on_break)
+                    {
+                        state.reactions.push(Reaction {
+                            part,
+                            trigger: a.trigger,
+                            start: 0,
+                            detached: None,
+                        });
+                        if i == index {
+                            watch = a.trigger;
+                        }
+                    }
                 }
             }
             _ => {}
@@ -358,7 +371,7 @@ impl Editor {
                 }
             }
         }
-        let damage = destruction::State::preview(map, impacts);
+        let damage = destruction::State::preview_at(map, impacts, tick);
         state.preview_collapses(map, &damage);
         (state, damage)
     }

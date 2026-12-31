@@ -942,6 +942,28 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     editor.clean_view = true;
     let start = draw(&editor, "timeline_zero")?;
     assert!(changed(&start, &moving) > 100);
+    let (mut stack, a, b, _) = gameplay::supported_load(&dir)?;
+    stack.select(a, false);
+    stack.select(b, true);
+    stack.view.frame_selection(&stack.doc);
+    let initial = stack.doc.source.clone();
+    stack.modify(field(&stack, "Preview"), -1, None)?;
+    stack.running = false;
+    draw(&stack, "fall-inspector")?;
+    stack.clean_view = true;
+    let lifted = draw(&stack, "fall-start")?;
+    stack.timeline = 20.;
+    let dropping = draw(&stack, "fall-moving")?;
+    stack.timeline = 600.;
+    let landed = draw(&stack, "fall-finished")?;
+    assert!(changed(&lifted, &dropping) > 200);
+    assert!(changed(&dropping, &landed) > 200);
+    stack.clean_view = false;
+    key(&mut stack, KeyCode::KeyJ)?;
+    stack.clean_view = true;
+    let rewind = draw(&stack, "fall-rewind")?;
+    assert_eq!(changed(&lifted, &rewind), 0);
+    assert_eq!(stack.doc.source, initial);
     for (name, template, id, tick) in [
         ("guard", "retail_bedtime_story", Id(Kind::Sentry, 0), 26),
         ("shield", "retail_eight_bit", Id(Kind::Part, 3), 30),

@@ -463,6 +463,14 @@ impl Editor {
         Ok(())
     }
 
+    pub(super) fn reveal(&mut self, id: Id) -> Result<()> {
+        if self.doc.sliced && !self.doc.marks.iter().any(|&(other, _)| id == other) {
+            self.doc.change_layer(0, true)?;
+        }
+        self.select(id, false);
+        Ok(())
+    }
+
     pub(super) fn select(&mut self, id: Id, append: bool) {
         if !append {
             self.doc.selected.clear();

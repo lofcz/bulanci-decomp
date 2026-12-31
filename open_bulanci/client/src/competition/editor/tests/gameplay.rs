@@ -13,6 +13,90 @@ pub(super) fn template(dir: &Sandbox, slug: &str) -> Result<Editor> {
     Editor::open(&dir.0, id)
 }
 
+pub(super) fn supported_load(dir: &Sandbox) -> Result<(Editor, Id, Id, Id)> {
+    let editor = template(dir, "mill")?;
+    let (index, load) = editor
+        .doc
+        .full
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.supports().len() == 2 && !p.mesh.is_empty())
+        .context("Missing supported model")?;
+    let first = Id(Kind::Part, usize::from(load.supports()[0]));
+    let second = Id(Kind::Part, usize::from(load.supports()[1]));
+    Ok((editor, first, second, Id(Kind::Part, index)))
+}
+
+#[test]
+fn following_a_load_reveals_it_above_the_current_slice() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let (mut editor, a, _, load) = supported_load(&dir)?;
+    let level = editor.doc.full.parts[load.1].min.z;
+    editor.doc.put(
+        Kind::Solid,
+        json!([[384, 320, 0], [448, 384, level], "Flat", "Brick"]),
+        true,
+    )?;
+    editor.doc.change_layer(0, true)?;
+    assert!(editor.doc.marks.iter().any(|&(id, _)| id == a));
+    assert!(!editor.doc.marks.iter().any(|&(id, _)| id == load));
+    editor.select(a, false);
+    editor.modify(field(&editor, "Carries"), 0, None)?;
+    assert!(!editor.doc.sliced);
+    assert_eq!(editor.doc.active(), Some(load));
+    assert!(editor.doc.marks.iter().any(|&(id, _)| id == load));
+    Ok(())
+}
+
+#[test]
+fn previews_follow_the_support_graph_and_scrub_falling_cover() -> Result<()> {
+    use winit::keyboard::KeyCode::*;
+    let dir = Sandbox::new()?;
+    let (mut editor, a, b, load) = supported_load(&dir)?;
+    let original = editor.doc.source.clone();
+    editor.select(load, false);
+    editor.modify(field(&editor, "Resting on"), 0, None)?;
+    assert_eq!(editor.doc.active(), Some(a));
+    editor.modify(field(&editor, "Carries"), 0, None)?;
+    assert_eq!(editor.doc.active(), Some(load));
+    editor.select(a, false);
+    editor.modify(field(&editor, "Preview"), -1, None)?;
+    let (_, one) = editor.preview_inputs(0);
+    assert!(one.broken(a.1) && !one.broken(load.1));
+    editor.select(load, false);
+    editor.modify(field(&editor, "Supports"), 0, None)?;
+    assert_eq!(editor.doc.selected, [a, b]);
+    editor.modify(field(&editor, "Preview"), -1, None)?;
+    let (_, pair) = editor.preview_inputs(0);
+    assert!(pair.broken(a.1) && pair.broken(b.1));
+    assert!(pair.descending(load.1 as u16));
+    let drop_at = |tick| {
+        editor
+            .preview_inputs(tick)
+            .1
+            .falling(&editor.doc.map, tick)
+            .find(|p| usize::from(p.index) == load.1)
+            .map(|p| p.drop)
+    };
+    assert_eq!(drop_at(0), Some(0));
+    assert!(drop_at(20).is_some_and(|d| d > 0));
+    assert_eq!(drop_at(600), None);
+    key(&mut editor, KeyJ)?;
+    assert!(!editor.running);
+    assert_eq!(editor.timeline, 0.);
+    assert_eq!(editor.doc.source, original);
+    editor.select(load, false);
+    editor.modify(field(&editor, "Anchored"), 0, None)?;
+    assert!(editor.doc.full.parts[load.1].supports().is_empty());
+    assert!(!editor.rows().iter().any(|r| r.label == "Resting on"));
+    editor.select(a, false);
+    editor.select(b, true);
+    editor.modify(field(&editor, "Preview"), -1, None)?;
+    assert!(!editor.preview_inputs(0).1.broken(load.1));
+    Ok(())
+}
+
 fn paint(editor: &mut Editor, kind: Kind, a: [f32; 3], b: [f32; 3]) -> Result<()> {
     editor.choose_tool(Tool::Logic(kind));
     let cam = editor.view.camera;

@@ -180,6 +180,16 @@ impl Editor {
                         "Mass in grams   0 computes weight from volume and density"
                     } else if row.label == "Anchored" {
                         "Stay in place when breakable supports collapse"
+                    } else if row.label == "Resting on" {
+                        "Select the support underneath this object"
+                    } else if row.label == "Supports" {
+                        "Select the supports together to preview a collapse"
+                    } else if row.label == "Carries" {
+                        "Select the object above this support"
+                    } else if row.label == "Preview"
+                        && self.doc.active().is_some_and(|id| id.0 == Kind::Part)
+                    {
+                        "Shift-select supports to break them together   J rewinds"
                     } else if row.label == "Roof" {
                         "Fade foreground art when a player walks behind it"
                     } else if row.label == "Lighting" {

@@ -96,13 +96,8 @@ impl Editor {
                     match target {
                         Target::Map(location) => return self.leave(Leave::Load(location), false),
                         Target::Object(id) => {
-                            if self.doc.sliced
-                                && !self.doc.marks.iter().any(|&(other, _)| id == other)
-                            {
-                                self.doc.change_layer(0, true)?;
-                            }
+                            self.reveal(id)?;
                             self.modal = None;
-                            self.select(id, false);
                         }
                         Target::Image(i) | Target::Mesh(i) => {
                             let image = matches!(target, Target::Image(_));
@@ -291,7 +286,7 @@ impl Editor {
             Cmd::Unlink => self.bind(false)?,
             Cmd::Owner => {
                 if let Some(owner) = self.doc.active().and_then(|id| id.owner(&self.doc.source)) {
-                    self.select(owner, false);
+                    self.reveal(owner)?;
                 }
             }
         }
