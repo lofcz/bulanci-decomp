@@ -12,6 +12,8 @@ mod play;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod portal_tests;
 mod rendezvous;
+mod search;
+use search::fold_map_name;
 mod studio;
 pub(crate) mod world;
 
