@@ -66,7 +66,8 @@ class CommunityImport(unittest.TestCase):
         sprite = dict(name="oak", layer=1, x=343, y=191, depth=229)
         data = dict(title="Landing", frame=[FRAME_WIDTH, FRAME_HEIGHT],
                     walls=[dict(x1=372, x2=429, y1=208, y2=232)],
-                    layers=[sprite], obstacles=[], spawns=starts)
+                    layers=[sprite, dict(sprite, layer=0), dict(sprite, layer=2)],
+                    obstacles=[], spawns=starts)
         sheet = dict(width=1024, height=48, sprites=dict(oak=[2, 2, 110, 44]))
         with TemporaryDirectory() as work:
             folder = Path(work)
@@ -81,6 +82,7 @@ class CommunityImport(unittest.TestCase):
         self.assertEqual(len(level["brushes"]), 1)
         self.assertEqual(level["brushes"][0], dict(shape="clip", solid=0, replace=True))
         self.assertNotEqual(level["solids"][0][0][0] % UNIT, 0)
+        self.assertEqual([bool(v.get("roof")) for v in level["cutouts"]], [True, False, True])
         x, y, z = level["cutouts"][0]["origin"]
         self.assertAlmostEqual(x / SCALE_X, 398, places=3)
         self.assertAlmostEqual((y - z*TILT) / SCALE_Y, 235, places=3)

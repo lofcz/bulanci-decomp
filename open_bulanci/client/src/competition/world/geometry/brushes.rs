@@ -92,6 +92,24 @@ impl Builder {
         );
     }
 
+    pub(super) fn image(&mut self, image: &Cutout) {
+        let shadows = image.cast_shadow && image.tilt.cos().abs() > 0.05;
+        if !image.overhead() {
+            self.add(image.origin, image.part, shadows, |m| m.cutout(image));
+            return;
+        }
+        let first = self.vertices.len();
+        self.cutout(image);
+        let mut bounds = super::Bounds::default();
+        for v in &self.vertices[first..] {
+            bounds.include(v.pos);
+        }
+        let start = self.overlay_indices.len() as u32;
+        self.overlay_indices.append(&mut self.indices);
+        let range = start..self.overlay_indices.len() as u32;
+        self.overlays.push(bounds.chunk(range, image.part, shadows));
+    }
+
     pub(super) fn cutout(&mut self, image: &Cutout) {
         let [r, g, b] = image.tint;
         let cover = if image.roof {

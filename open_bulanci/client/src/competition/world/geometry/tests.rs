@@ -241,6 +241,40 @@ fn atlas_cutouts_keep_shared_normals_uvs_and_weighted_wind_edges() {
 }
 
 #[test]
+fn translucent_images_keep_painted_order_across_cells_and_culled_gaps() {
+    use bulanci_core::arena::scenery::Cutout;
+    let mut scene = Builder::default();
+    for (layer, x) in [315., 0., 980., -290., -261.].into_iter().enumerate() {
+        scene.image(&Cutout {
+            roof: layer != 1,
+            origin: [x, 0., 42.],
+            size: [45., 32.],
+            tint: [layer as u8, 0, 0],
+            ..Cutout::default()
+        });
+    }
+    let geometry = scene.finish();
+    let mut ranges = Vec::new();
+    Chunk::overlays(
+        &geometry.chunks[..geometry.overlays],
+        Camera::default(),
+        &Scenery::default(),
+        |r| ranges.push(r),
+    );
+    assert_eq!(ranges.len(), 2);
+    let order = ranges
+        .into_iter()
+        .flatten()
+        .step_by(6)
+        .map(|index| {
+            let vertex = geometry.indices[index as usize];
+            geometry.vertices[vertex as usize].tint[0]
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(order, [0, 3, 4]);
+}
+
+#[test]
 fn projected_images_can_skip_shadows_without_disappearing_from_the_color_pass() {
     let chunks = [true, false, true]
         .into_iter()

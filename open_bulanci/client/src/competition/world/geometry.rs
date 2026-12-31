@@ -71,7 +71,12 @@ impl Chunk {
     }
 
     pub fn intact(chunks: &[Self], scenery: &Scenery, submit: impl FnMut(Range<u32>)) {
-        Self::ranges(chunks, scenery, |chunk| chunk.cast_shadow, submit)
+        Self::ranges(
+            chunks.iter().rev(),
+            scenery,
+            |chunk| chunk.cast_shadow,
+            submit,
+        )
     }
 
     pub fn visible(
@@ -80,38 +85,50 @@ impl Chunk {
         scenery: &Scenery,
         submit: impl FnMut(Range<u32>),
     ) {
+        Self::ranges(chunks.iter().rev(), scenery, Self::in_view(camera), submit)
+    }
+
+    pub fn overlays(
+        chunks: &[Self],
+        camera: Camera,
+        scenery: &Scenery,
+        submit: impl FnMut(Range<u32>),
+    ) {
+        Self::ranges(chunks.iter(), scenery, Self::in_view(camera), submit)
+    }
+
+    fn in_view(camera: Camera) -> impl Fn(&Self) -> bool {
         let [right, down, _] = camera.axes();
         let radius = [right.map(f32::abs), down.map(f32::abs)];
         let limits = [
             WIDTH as f32 / (2. * camera.zoom),
             HEIGHT as f32 / (2. * camera.zoom),
         ];
-        Self::ranges(
-            chunks,
-            scenery,
-            |chunk| {
-                let d = delta(chunk.center, camera.center);
-                dot(d, right).abs() <= limits[0] + dot(chunk.half, radius[0])
-                    && dot(d, down).abs() <= limits[1] + dot(chunk.half, radius[1])
-            },
-            submit,
-        );
+        move |chunk| {
+            let d = delta(chunk.center, camera.center);
+            dot(d, right).abs() <= limits[0] + dot(chunk.half, radius[0])
+                && dot(d, down).abs() <= limits[1] + dot(chunk.half, radius[1])
+        }
     }
 
-    fn ranges(
-        chunks: &[Self],
+    fn ranges<'a>(
+        chunks: impl Iterator<Item = &'a Self>,
         scenery: &Scenery,
         include: impl Fn(&Self) -> bool,
         mut submit: impl FnMut(Range<u32>),
     ) {
         let mut batch: Option<Range<u32>> = None;
-        for chunk in chunks.iter().rev() {
+        for chunk in chunks {
             if chunk.part.is_some_and(|p| scenery.broken(p as usize)) || !include(chunk) {
                 continue;
             }
             if let Some(active) = &mut batch {
                 if active.start == chunk.range.end {
                     active.start = chunk.range.start;
+                    continue;
+                }
+                if active.end == chunk.range.start {
+                    active.end = chunk.range.end;
                     continue;
                 }
                 submit(active.clone());
@@ -129,6 +146,7 @@ pub(super) struct Geometry {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub chunks: Vec<Chunk>,
+    pub overlays: usize,
     #[cfg(test)]
     pub terrain: Range<u32>,
     pub ground: Range<u32>,
@@ -188,12 +206,7 @@ impl Geometry {
                 for &solid in &cutout.solids {
                     cover(Some(solid), None);
                 }
-                mesh.add(
-                    cutout.origin,
-                    cutout.part,
-                    cutout.cast_shadow && cutout.tilt.cos().abs() > 0.05,
-                    |builder| builder.cutout(cutout),
-                );
+                mesh.image(cutout);
             }
         }
         for (index, solid) in map.solids.iter().enumerate() {
@@ -329,6 +342,8 @@ struct Builder {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     ground: Vec<u32>,
+    overlays: Vec<Chunk>,
+    overlay_indices: Vec<u32>,
     cells: BTreeMap<(Option<u16>, bool, i32, i32), Cell>,
     groups: BTreeMap<&'static str, models::Group>,
 }
@@ -368,7 +383,9 @@ impl Builder {
     }
 
     fn finish(mut self) -> Geometry {
-        let mut chunks = Vec::new();
+        let mut chunks = self.overlays;
+        let overlays = chunks.len();
+        self.indices.append(&mut self.overlay_indices);
         for ((part, cast_shadow, _, _), mut cell) in self.cells {
             let start = self.indices.len() as u32;
             self.indices.append(&mut cell.indices);
@@ -386,6 +403,7 @@ impl Builder {
             vertices: self.vertices,
             indices: self.indices,
             chunks,
+            overlays,
             models: Vec::new(),
             instances: vec![Instance::IDENTITY],
         };

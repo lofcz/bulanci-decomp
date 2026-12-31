@@ -177,7 +177,7 @@ class Community(Retail):
             tile = self.sprite(name, x, y, rise=rise, base=base, cast_shadow=False)
             if layer == BY_DEPTH:
                 project_depth(tile, view, *self.sheet["sprites"][name][2:], base)
-            if layer == FOREGROUND:
+            if layer == FOREGROUND or rise > 0:
                 tile["roof"] = True
 
     def barriers(self, layout):

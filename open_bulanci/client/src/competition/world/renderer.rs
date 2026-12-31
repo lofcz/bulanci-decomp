@@ -292,6 +292,7 @@ struct Level {
     vertex: gpu::Buffer,
     index: gpu::Buffer,
     chunks: Vec<Chunk>,
+    overlays: usize,
     ground: Range<u32>,
     models: Vec<Batch>,
     instances: gpu::Buffer,
@@ -360,6 +361,7 @@ impl Level {
             vertex,
             index,
             chunks: geometry.chunks,
+            overlays: geometry.overlays,
             ground: geometry.ground,
             models: geometry.models,
             instances,
@@ -856,9 +858,12 @@ impl Renderer {
             pass.set_pipeline(&self.pipelines.canopy);
             pass.set_bind_group(0, &level.canopy, &[]);
             pass.set_bind_group(1, &self.leaves, &[]);
-            Chunk::visible(&level.chunks, camera, &level.scenery, |range| {
-                pass.draw_indexed(range, 0, 0..1)
-            });
+            Chunk::overlays(
+                &level.chunks[..level.overlays],
+                camera,
+                &level.scenery,
+                |range| pass.draw_indexed(range, 0, 0..1),
+            );
         }
     }
 
