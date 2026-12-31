@@ -252,6 +252,7 @@ fn warehouse_collapse() -> Frame {
         players.push(participant(seat as u8, Point::new(x, y, 0)));
         parts.push(json!({"min":[x-16,y-16,80],"max":[x+16,y+16,112],"material":"Timber","mass_grams":42000,"tag":"crate"}));
     }
+    parts.push(json!({"min":[64,80,80],"max":[80,96,96],"material":"Timber","mass_grams":6000,"tag":"parcel"}));
     let mut scene = panel_range(serde_json::Value::Array(parts));
     scene.players = players;
     scene
@@ -262,7 +263,8 @@ fn collapse_size_is_bounded_and_filtering_never_exposes_unseen_parts() {
     let mut scene = warehouse_collapse();
     break_part(&mut scene, 0);
     let count = scene.destruction.falling(scene.map(), scene.tick).len();
-    assert!(count < crate::arena::MAX_PLAYERS);
+    assert_eq!(count, scene.players.len());
+    assert!(scene.destruction.shattered(count + 1));
     assert_eq!(count + broken(&scene).len(), scene.map().parts.len());
     let limited = scene.destruction.visible(|p| p == 1);
     assert!(limited.valid(scene.map()));

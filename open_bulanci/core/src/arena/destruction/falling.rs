@@ -6,7 +6,7 @@ use crate::arena::{
 };
 use serde::{Deserialize, Serialize};
 
-const MAX_FALLING: usize = 96;
+const MAX_FALLING: usize = MAX_PLAYERS;
 const MIN_MASS_GRAMS: u32 = 2_000;
 const RELEASE_TICKS: u32 = HZ / 8;
 const JOULES_PER_DAMAGE: i64 = 12;
