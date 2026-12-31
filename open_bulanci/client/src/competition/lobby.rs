@@ -1,7 +1,7 @@
 mod draw;
 mod input;
 mod layout;
-const MAPS_PER_PAGE: u8 = 10;
+const MAPS_PER_PAGE: u8 = 12;
 #[cfg(test)]
 use bulanci_core::arena::map::MAP_COUNT;
 #[cfg(test)]

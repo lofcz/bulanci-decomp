@@ -173,10 +173,10 @@ impl Lobby {
         }
         self.actions(&mut d);
         if let Some(message) = &self.error {
-            d.panel(24, 277, 372, 70, PAPER);
-            d.fill(24, 279, 3, 66, RED);
-            d.text(40, 297, "Unable to continue", RED);
-            d.text(40, 324, &d.fit(message, 337), WHITE);
+            d.panel(24, 171, 372, 70, PAPER);
+            d.fill(24, 173, 3, 66, RED);
+            d.text(40, 191, "Unable to continue", RED);
+            d.text(40, 218, &d.fit(message, 337), WHITE);
         }
     }
 
@@ -230,10 +230,15 @@ impl Lobby {
         d.text(297, 47, "A R E N A S", GOLD);
         let map = Map::get(self.settings().map);
         let color = map_color(map.id);
-        d.fill(24, 356, 4, 58, color);
+        let title_y = if self.route.setup() {
+            Gallery::new(Map::count()).top - 66
+        } else {
+            356
+        };
+        d.fill(24, title_y, 4, 58, color);
         let title = d.fit(&map.name, 172);
-        label(d, 41, 356, &title, DARK);
-        label(d, 40, 354, &title, WHITE);
+        label(d, 41, title_y, &title, DARK);
+        label(d, 40, title_y - 2, &title, WHITE);
         let sub = if self.route == Route::Join {
             "Preview    /    The host chooses the map".to_owned()
         } else {
@@ -244,7 +249,7 @@ impl Lobby {
                 map.lights.len()
             )
         };
-        d.text(40, 403, &sub, PALE);
+        d.text(40, title_y + 47, &sub, PALE);
         if self.route == Route::Lan {
             if let Some(game) = self.lan.current() {
                 d.panel(24, 440, 372, 64, PAPER);
@@ -283,6 +288,9 @@ impl Lobby {
             d.text(button.x + 70, button.cy(), &bots, ink);
             d.text(button.x + button.w - 21, button.cy(), ">", MUTED);
             if Map::count() > MAPS_PER_PAGE {
+                let page = 1 + map.id / MAPS_PER_PAGE;
+                let total = Map::count().div_ceil(MAPS_PER_PAGE);
+                d.center(250, button.cy(), &format!("{page} / {total}"), WHITE);
                 for (dir, key) in [(-1, "<"), (1, ">")] {
                     let (a, tint) = self.button(d, Target::MapPage(dir), false);
                     d.center(a.cx(), a.cy(), key, tint);

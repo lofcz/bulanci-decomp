@@ -152,9 +152,14 @@ fn castle_has_a_distinct_lobby_target_and_keeps_the_selected_rules() {
     let mut lobby = Lobby::default();
     let id = map_id("castle").unwrap();
     assert_eq!(Map::get(id).theme, "Castle");
-    for map in 0..MAP_COUNT {
-        let target = Target::Map(map);
-        assert_eq!(lobby.hit(point(target)), Some(target));
+    for _ in 0..MAP_COUNT.div_ceil(MAPS_PER_PAGE) {
+        for map in lobby.maps() {
+            let target = Target::Map(map);
+            assert_eq!(lobby.hit(point(target)), Some(target));
+        }
+        if MAP_COUNT > MAPS_PER_PAGE {
+            click(&mut lobby, Target::MapPage(1));
+        }
     }
     click(&mut lobby, Target::Mode(Mode::Competitive));
     click(&mut lobby, Target::Map(id));
@@ -171,6 +176,24 @@ fn castle_has_a_distinct_lobby_target_and_keeps_the_selected_rules() {
     settings.validate().unwrap();
     key(&mut lobby, KeyM);
     assert_eq!(lobby.settings().map, (id + 1) % MAP_COUNT);
+}
+
+#[test]
+fn gallery_keeps_every_pack_size_between_the_header_and_actions() {
+    use super::layout::Gallery;
+    for count in 1..=u8::MAX {
+        let grid = Gallery::new(count);
+        assert!(grid.filters() >= 245);
+        for id in 0..count {
+            let tile = grid.card(id);
+            assert!(tile.x >= 24 && tile.x + tile.w <= 396);
+            assert!(tile.y >= grid.top && tile.y + tile.h <= 517);
+            for other in (id - id % MAPS_PER_PAGE)..id {
+                let prev = grid.card(other);
+                assert!(tile.x > prev.x + prev.w || tile.y > prev.y + prev.h);
+            }
+        }
+    }
 }
 
 #[test]

@@ -32,6 +32,49 @@ impl Area {
     }
 }
 
+const GRID_WIDTH: i32 = 372;
+const GAP: i32 = 3;
+const ROW_HEIGHT: i32 = 49;
+const GRID_BOTTOM: i32 = 517;
+
+pub(super) struct Gallery {
+    columns: i32,
+    pub top: i32,
+}
+
+impl Gallery {
+    pub fn new(count: u8) -> Self {
+        let (columns, rows) = match count {
+            0..=4 => (4, 1),
+            5 => (5, 1),
+            6..=8 => (4, 2),
+            9..=10 => (5, 2),
+            _ => (4, 3),
+        };
+        Self {
+            columns,
+            top: GRID_BOTTOM + GAP - ROW_HEIGHT * rows,
+        }
+    }
+
+    pub fn card(&self, id: u8) -> Area {
+        let index = i32::from(id % MAPS_PER_PAGE);
+        let row = index / self.columns;
+        let col = index % self.columns;
+        let edge = |n| n * (GRID_WIDTH + GAP) / self.columns;
+        Area::new(
+            24 + edge(col),
+            self.top + row * ROW_HEIGHT,
+            edge(col + 1) - edge(col) - GAP,
+            ROW_HEIGHT - GAP,
+        )
+    }
+
+    pub fn filters(&self) -> i32 {
+        self.top - 124
+    }
+}
+
 impl Target {
     pub(super) fn area(self) -> Area {
         use Target::*;
@@ -73,13 +116,14 @@ impl Target {
             Play => Area::new(436, 512, 156, 50),
             Economy => Area::new(436, 446, 156, 44),
             Broadcast => Area::new(604, 512, 156, 50),
-            Map(id) => {
-                let col = i32::from(id % 5);
-                let row = i32::from(id % MAPS_PER_PAGE) / 5;
-                Area::new(24 + 75 * col, 422 + 49 * row, 72, 46)
-            }
-            MapPage(dir) => Area::new(if dir < 0 { 304 } else { 352 }, 371, 44, 44),
-            Skill => Area::new(24, 298, 173, 40),
+            Map(id) => Gallery::new(Level::count()).card(id),
+            MapPage(dir) => Area::new(
+                if dir < 0 { 304 } else { 352 },
+                Gallery::new(Level::count()).filters() - 2,
+                44,
+                44,
+            ),
+            Skill => Area::new(24, Gallery::new(Level::count()).filters(), 173, 40),
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             EditMap => Area::new(338, 534, 64, 44),
             Back => Area::new(24, 534, 110, 44),
