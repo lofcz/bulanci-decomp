@@ -1,0 +1,14 @@
+{
+  "pivot": "bottom_center",
+  "materials": {
+    "Iron": {"surface": "Steel", "color": [84, 105, 117]},
+    "Gold": {"surface": "Paint", "color": [249, 180, 53]},
+    "Timber": {"surface": "Timber", "color": [255, 242, 211]},
+    "Peg": {"surface": "Paint", "color": [255, 204, 128]},
+    "Twine": {"surface": "Paint", "color": [137, 97, 49]},
+    "Cherry": {"surface": "Breeze", "color": [224, 67, 55], "wind": [20, 77]},
+    "Marigold": {"surface": "Breeze", "color": [255, 201, 54], "wind": [20, 77]},
+    "Azure": {"surface": "Breeze", "color": [82, 182, 232], "wind": [20, 77]},
+    "Cotton": {"surface": "Breeze", "color": [255, 249, 223], "wind": [20, 77]}
+  }
+}
