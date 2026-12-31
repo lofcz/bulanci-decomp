@@ -44,7 +44,7 @@ class Retail(Arena):
         self.interactions["music"] = music
 
     def animation(self, name, x, y, z, *, part=None, trigger=None, pauses_ms=(), hold=None,
-                  on_break=False, stages=(), shuffle=False):
+                  on_break=False, stages=(), shuffle=False, cues=None):
         source = json.loads((MAPS / self.slug / "clips.json").read_text())[name]
         w, h = source["width"], source["height"]
         frames = []
@@ -74,6 +74,8 @@ class Retail(Arena):
                 clip["variants"].append(start)
                 start += stock[str(track)]["frames"]
             assert start == len(frames)
+        if cues:
+            clip["cues"] = cues
         self.interactions.setdefault("animations", []).append(clip)
 
     def sprite(self, name, x, y, rise=0, base=0.5, solids=(), part=None, profile=None, grid=(8, 8),
@@ -254,13 +256,16 @@ def bedtime_story():
                   profile=lambda u, v: 66 * dome(u + v, 0.5, 0.89, rx=0.36), grid=(12, 12))
     rabbit = meadow.part(46, 35, 2, 3, 44, "Canvas", "rabbit", health=34)
     meadow.animation("rabbit", 617, 345, 20, part=rabbit, shuffle=True)
-    meadow.animation("rabbit_fall", 617, 345, 20, part=rabbit, on_break=True)
+    meadow.animation("rabbit_fall", 617, 345, 20, part=rabbit, on_break=True,
+                     cues=dict(bank=65537, broken=1))
     branch = 73
     nest = meadow.breakable("Grass", "nest bush", branch, (161, 341, 288, 404), 69)
     meadow.sprite("nest_bush", 154, 306, branch, part=nest, profile=lambda u, v: 76 * dome(u, v))
     bird = meadow.part(18.25, 30.5, 1, 1, 64, "Canvas", "nestling", health=34, base=branch)
-    meadow.animation("bird", 236, 307, 83, part=bird, shuffle=True)
-    meadow.animation("bird_fall", 236, 307, 83, part=bird, on_break=True)
+    meadow.animation("bird", 236, 307, 83, part=bird, shuffle=True,
+                     cues=dict(bank=65537, markers=[[10, 0]]))
+    meadow.animation("bird_fall", 236, 307, 83, part=bird, on_break=True,
+                     cues=dict(bank=65537, broken=2))
     mouse = meadow.part(18, 9, 1, 1, 42, "Stone", "mouse burrow", health=34)
     meadow.interactions["sentries"] = [
         dict(body=mouse, weapon="Pistol", interval=180, windup=26, duration=90, exposure=[26, 64],
@@ -270,7 +275,8 @@ def bedtime_story():
         ])
     ]
     for lane, (name, y) in enumerate((("mouse_right", 78), ("mouse_left", 73))):
-        meadow.animation(name, 240, y, 73, part=mouse, trigger=[0, lane])
+        meadow.animation(name, 240, y, 73, part=mouse, trigger=[0, lane],
+                         cues=dict(bank=65537, shot=4, broken=3))
         meadow.animation(name + "_fall", 240, y, 73, part=mouse, trigger=[0, lane], on_break=True)
     berry = meadow.breakable("Grass", "berry bush", 53, (70, 150, 151, 187), 57)
     meadow.sprite("berry_bush", 61, 127, 53, part=berry, profile=lambda u, v: 61 * dome(u, v))
@@ -316,8 +322,11 @@ def steel_works():
         dict(min=[1106, 1213, 0], max=[1184, 1219, 41], exit=[1120, 1203, 16], facing=[0, -1, 0], outlet=0, delay=120),
         dict(min=[93, 1056, 0], max=[99, 1184, 41], exit=[106, 1118, 16], facing=[1, 0, 0], outlet=1, delay=120),
     ]
+    for pipe in mill.interactions["pipes"]:
+        pipe["cues"] = dict(bank=65538, hit=1, shot=2)
     mill.sprite("truss", 0, 0, 57, 198, canopy=True)
     mill.animation("crane", 538, -347, 220, hold=(60, 10000),
+                   cues=dict(bank=65538, centered=True, markers=[[0, 0]]),
                    pauses_ms=[30000, 50000, 35000, 55000, 40000, 60000, 45000])
     mill.sprite("lamp", 713, 0, 174, 114)
     mill.sprite("support", 736, 323, 226)
@@ -410,9 +419,11 @@ def eight_bit():
         ("lower_crate", "lower crate", 507, 376, (533, 390, 609, 429), 47, 136, [0, 68]),
     ):
         part = grid.breakable("Glass", tag, height, bounds, hp)
-        grid.animation(name + "_fall", x, y, 4, part=part, on_break=True, stages=stages)
+        grid.animation(name + "_fall", x, y, 4, part=part, on_break=True, stages=stages,
+                       cues=dict(bank=65536, hit=3, broken=4))
     shield = grid.breakable("Glass", "guard screen", 91, (191, 116, 251, 127), 68)
-    grid.animation("screen_fall", 175, 55, 6, part=shield, on_break=True, stages=[0, 34])
+    grid.animation("screen_fall", 175, 55, 6, part=shield, on_break=True, stages=[0, 34],
+                   cues=dict(bank=65536, hit=3, broken=4))
     guard = grid.part(15, 7, 1, 2, 45, "Steel", "guard post", health=272)
     grid.sprite("hatch", 199, 77, 0, part=guard)
     grid.interactions["sentries"] = [
@@ -421,9 +432,12 @@ def eight_bit():
             dict(min=[448, 350, 0], max=[544, 880, 31], muzzle=[495, 372, 16], facing=[0, 1, 0]),
         ])
     ]
-    grid.animation("guard_right", 199, 77, 54, part=guard, trigger=[0, 0])
-    grid.animation("guard_down", 199, 77, 54, part=guard, trigger=[0, 1])
-    grid.animation("guard_fall", 175, 22, 8, part=guard, on_break=True)
+    grid.animation("guard_right", 199, 77, 54, part=guard, trigger=[0, 0],
+                   cues=dict(bank=65536, shot=0))
+    grid.animation("guard_down", 199, 77, 54, part=guard, trigger=[0, 1],
+                   cues=dict(bank=65536, shot=0))
+    grid.animation("guard_fall", 175, 22, 8, part=guard, on_break=True,
+                   cues=dict(bank=65536, hit=1, broken=2))
     for x, y, color in ((4, 18, (91, 233, 255)), (33, 8, (254, 121, 177)),
                         (51, 35, (165, 141, 255)), (13, 30, (165, 202, 255)),
                         (15, 8, (255, 75, 96)), (45, 11, (185, 225, 255))):
