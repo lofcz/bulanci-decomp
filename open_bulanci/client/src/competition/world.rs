@@ -194,6 +194,7 @@ enum Trail {
     Flare,
     Tracer,
     Drop,
+    Spark,
 }
 
 struct Streak {
@@ -474,8 +475,18 @@ impl Scene {
         self.trail(vector(from), vector(to), width, tint, Trail::Drop)
     }
 
+    pub fn spark(&mut self, from: Point, to: Point, width: f32, tint: Color) {
+        self.trail(
+            vector(from),
+            vector(to),
+            width.max(3.6 / self.camera.zoom),
+            tint,
+            Trail::Spark,
+        )
+    }
+
     fn trail(&mut self, from: Vec3, to: Vec3, width: f32, tint: Color, style: Trail) {
-        if width > 0. && tint.a > 0 && from != to {
+        if width > 0. && tint.a > 0 && (from != to || matches!(style, Trail::Spark)) {
             self.streaks.push(Streak {
                 from,
                 to,

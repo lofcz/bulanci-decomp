@@ -753,6 +753,16 @@ fn broken_foliage_panels_and_masonry_leave_separate_debris_and_rewind() -> Resul
         assert!(preview.fx.history.fragments(&frame).len() > 1);
         let sample = frame.clone();
         let cloud = preview.draw(&sample, None, &format!("{material:?}_cloud"))?;
+        if material == Material::Steel {
+            let incandescent = cloud
+                .pixels()
+                .filter(|pixel| pixel[0] > 193 && pixel[0] > pixel[2].saturating_add(35))
+                .count();
+            assert!(
+                incandescent > 20,
+                "dull impact with {incandescent} hot pixels"
+            );
+        }
         frame.tick += HZ / 3;
         preview.fx.observe(&frame);
         let rest = preview.draw(&frame, None, &format!("{material:?}_rest"))?;

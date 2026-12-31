@@ -215,6 +215,7 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
     let c = vec2f(f32(n&1u),f32(n>>1u));
     let disc = c*2.-1.;
     var p = feet;
+    var flip=sign(area.zw);
     var scatter = 0.;
     if kind==2u || kind==5u {
         let reach = disc*area.xy;
@@ -238,10 +239,16 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         p = feet + scene.right.xyz*reach.x + scene.down.xyz*reach.y + scene.eye.xyz*12.;
     } else if kind==4u {
         let line = project(area.xyz)-project(feet);
-        let left = vec2f(-line.y,line.x)/max(0.001,length(line));
+        let span=length(line);
+        let tangent=select(vec2f(1.,0.),line/max(0.001,span),span>0.001);
+        let left = vec2f(-tangent.y,tangent.x);
         let width = max(area.w,1.5/scene.center.w);
         let side = (scene.right.xyz*left.x+scene.down.xyz*left.y)*(disc.y*width*0.5);
         p = mix(feet,area.xyz,c.x) + side;
+        if u32(slope.y)==spark_stroke {
+            p+=(scene.right.xyz*tangent.x+scene.down.xyz*tangent.y)*(disc.x*width*0.5);
+            flip.x=span/(scene.center.w*width);
+        }
     } else if kind==tumble {
         let reach=area.zw*disc*0.5/scene.center.w;
         let r=vec2f(slope.y,slope.x)*reach.x+vec2f(-slope.x,slope.y)*reach.y;
@@ -268,12 +275,13 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         let edge=distance(project(feet),scene.lens.xy)-scene.lens.z;
         paint.a*=mix(0.13,1.,smoothstep(-30.*scene.center.w,0.,edge));
     }
-    return Sprite(clip(p),p,source.xy+source.zw*c,disc,paint,kind,sign(area.zw),mip,vec4f(feet,slope.y),scatter);
+    return Sprite(clip(p),p,source.xy+source.zw*c,disc,paint,kind,flip,mip,vec4f(feet,slope.y),scatter);
 }
 
 const flare_stroke=1u;
 const tracer_stroke=2u;
 const droplet_stroke=3u;
+const spark_stroke=4u;
 
 struct Figure {
     @location(0) color:vec4f,
@@ -345,6 +353,18 @@ fn figure(v:Sprite) -> Figure {
             let film=smoothstep(0.,0.76,along)*(1.-smoothstep(0.95,1.,along));
             let light=mix(v.tint.rgb,vec3f(1.,1.,0.91),heat*along);
             return Figure(vec4f(light,v.tint.a*film*heat),v.pixel.z);
+        }
+        if style==spark_stroke {
+            let span=v.flip.x;
+            let offset=(1.-along)*(span+1.)-0.5;
+            let distance=length(vec2f(offset,0.5*across));
+            let hot=1.-smoothstep(0.055,0.21,distance);
+            let skirt=1.-smoothstep(0.04,0.50,distance);
+            let tail=saturate(1.-offset/max(0.01,span));
+            let taper=tail*(1.-smoothstep(0.02,0.08+0.29*tail,across))*smoothstep(-0.02,0.12,offset);
+            let rgb=mix(v.tint.rgb,vec3f(1.,1.,0.93),0.94*hot+0.32*taper);
+            let coverage=0.46*skirt*skirt+2.55*hot+1.24*taper;
+            return Figure(vec4f(rgb,saturate(v.tint.a*coverage)),v.pixel.z);
         }
         if style==droplet_stroke {
             let bulb=smoothstep(0.,0.74,along)*(1.-smoothstep(0.76,1.,along));

@@ -113,8 +113,7 @@ impl View<'_> {
                     [255, 128, 33]
                 };
                 self.scene
-                    .streak(at((t - 1.42).max(0.)), pos, 1.48, tint(color, fade));
-                self.dab(Brush::Chip, pos, 2.1, 2.1, tint(INCANDESCENT, fade));
+                    .spark(at((t - 1.42).max(0.)), pos, 5.1, tint(color, fade));
             } else if finish == Finish::Rip {
                 self.tumble(
                     Brush::Feather,
