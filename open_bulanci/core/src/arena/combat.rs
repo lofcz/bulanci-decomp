@@ -18,8 +18,6 @@ mod tuning;
 pub(super) use tuning::Tuning;
 
 pub use accuracy::{accuracy, compensate, Accuracy, SLOPE_UNIT};
-#[cfg(test)]
-pub(super) use ordnance::blast_exposure;
 pub use ordnance::{
     armed, blast_radius, detonate_charge, throw_preview, ThrowPreview, CHARGE_RADIUS,
 };

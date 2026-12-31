@@ -1,6 +1,6 @@
 use super::*;
 use crate::arena::{
-    combat::{blast_exposure, predict_detonation, predict_throw, throw_preview, ThrowPreview},
+    combat::{blast_damage, predict_detonation, predict_throw, throw_preview, ThrowPreview},
     content::Playtest,
 };
 use serde_json::{json, Value};
@@ -85,11 +85,12 @@ fn an_airburst_uses_only_the_ticks_remaining_before_the_fuse() {
     let p = &frame.ordnance[0];
     assert_eq!(p.pos, expected);
     assert_eq!(predict_detonation(&frame, p), expected);
-    assert_eq!(
-        blast_exposure(frame.terrain(), p.pos, aim_at(&frame.players[0]), p.pos),
-        1000
-    );
+    let player = &frame.players[0];
+    let damage = blast_damage(frame.terrain(), p.pos, p.weapon, aim_at(player), player.aim);
+    assert!(damage > 0);
+    let surviving_hp = (i64::from(player.hp) - damage).max(0);
     tick(&mut combat, &mut frame, &[]);
+    assert_eq!(i64::from(frame.players[0].hp), surviving_hp);
     assert!(frame
         .events
         .iter()
