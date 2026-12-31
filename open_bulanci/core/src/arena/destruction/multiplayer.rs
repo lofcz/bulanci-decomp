@@ -1,8 +1,37 @@
 use super::*;
 use crate::arena::{
     combat::HEIGHT,
-    net::{Client, Peer, Replicator, DATAGRAM_LIMIT},
+    net::{interpolate, Client, Peer, Replicator, DATAGRAM_LIMIT},
 };
+
+#[test]
+fn remote_knockback_cannot_cut_across_a_corner_or_a_low_barricade() {
+    let mut before = panel_range(serde_json::json!([
+        {"min":[100,100,0],"max":[120,120,40],"material":"Glass","tag":"corner"},
+        {"min":[100,180,0],"max":[106,220,10],"material":"Timber","tag":"low sill"},
+        {"min":[100,260,28],"max":[106,290,64],"material":"Timber","tag":"lintel"}
+    ]));
+    for (from, to, blocked) in [
+        (Point::new(85, 93, 0), Point::new(97, 81, 0), true),
+        (Point::new(85, 89, 0), Point::new(97, 77, 0), false),
+        (Point::new(85, 189, 0), Point::new(155, 189, 0), true),
+        (Point::new(85, 189, 10), Point::new(155, 189, 10), false),
+        (Point::new(85, 275, 0), Point::new(155, 275, 0), true),
+    ] {
+        let half = Point::new((from.x + to.x) / 2, (from.y + to.y) / 2, from.z);
+        for pos in [from, to, half] {
+            assert!(before.terrain().fits(pos), "{pos:?}");
+        }
+        before.players[0].pos = from;
+        let mut after = before.clone();
+        after.players[0].pos = to;
+        let mut draw = after.clone();
+        interpolate(&mut draw, &before, &after, 0.5, None);
+        assert_eq!(draw.players[0].pos, if blocked { from } else { half });
+        interpolate(&mut draw, &before, &after, 1.0, None);
+        assert_eq!(draw.players[0].pos, to);
+    }
+}
 
 #[test]
 fn players_restack_and_land_after_a_shared_floor_breaks() {

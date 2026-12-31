@@ -319,20 +319,9 @@ pub fn interpolate(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: O
     blend(frame, a, b, alpha, local, u128::MAX);
 }
 
-fn clear_pose(terrain: Terrain<'_>, from: Point, to: Point) -> bool {
-    if !terrain.fits(to) {
-        return false;
-    }
-    if from.distance_squared(to) <= i64::from(RADIUS).pow(2) {
-        return true;
-    }
-    let body = Point::new(0, 0, HEIGHT / 2);
-    terrain.clear(from + body, to + body)
-}
-
 fn can_smooth(frame: &Frame, id: u8, pos: Point) -> bool {
     let origin = frame.players[usize::from(id)].pos;
-    clear_pose(frame.terrain(), origin, pos)
+    frame.terrain().clear_pose(origin, pos)
         && !frame.players.iter().any(|other| {
             if other.id == id
                 || !other.visible
@@ -411,13 +400,14 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
             && left.pos.distance_squared(right.pos) <= MAX_INTERPOLATION.pow(2)
         {
             let candidate = lerp(left.pos, right.pos, alpha);
-            let pos =
-                if alpha >= 1. || left.pos == candidate || clear_pose(history, left.pos, candidate)
-                {
-                    candidate
-                } else {
-                    left.pos
-                };
+            let pos = if alpha >= 1.
+                || left.pos == candidate
+                || history.clear_pose(left.pos, candidate)
+            {
+                candidate
+            } else {
+                left.pos
+            };
             if different_cover && !rendered.fits(pos) {
                 continue;
             }
@@ -447,7 +437,7 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
             continue;
         }
         let next = lerp(left.pos, right.pos, alpha);
-        if (alpha >= 1. || left.pos == next || clear_pose(history, left.pos, next))
+        if (alpha >= 1. || left.pos == next || history.clear_pose(left.pos, next))
             && (!different_cover || rendered.fits(next))
         {
             actor.pos = next;

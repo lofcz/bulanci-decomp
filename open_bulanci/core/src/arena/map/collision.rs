@@ -103,12 +103,15 @@ impl Solid {
         (origin, normal)
     }
 
-    fn intersect<const HULL: i32>(&self, ray: Ray, closest: Fraction) -> Option<Clip> {
+    fn intersect<const HULL: i32, const PLAYER: bool>(
+        &self,
+        ray: Ray,
+        closest: Fraction,
+    ) -> Option<Clip> {
         let a = ray.from;
         let b = ray.to;
-        let extent = Point::new(HULL, HULL, HULL);
-        let lo = self.min - extent;
-        let hi = self.max + extent;
+        let lo = self.min - Point::new(HULL, HULL, if PLAYER { HEIGHT } else { HULL });
+        let hi = self.max + Point::new(HULL, HULL, if PLAYER { 0 } else { HULL });
         let mut clip = Clip {
             enter: Fraction::ZERO,
             leave: closest,
@@ -129,7 +132,11 @@ impl Solid {
             return None;
         }
         let (origin, normal) = self.top_plane();
-        let support = HULL * (normal.x.abs() + normal.y.abs() + normal.z);
+        let support = if PLAYER {
+            1 - normal.z
+        } else {
+            HULL * (normal.x.abs() + normal.y.abs() + normal.z)
+        };
         let distance = |pos: Point| {
             (pos.x - origin.x) * normal.x
                 + (pos.y - origin.y) * normal.y
@@ -185,7 +192,7 @@ impl Contact {
 
     pub fn exit(&self, from: Point, to: Point) -> Option<Point> {
         let ray = Ray { from, to };
-        let clip = self.solid?.intersect::<0>(ray, Fraction::END)?;
+        let clip = self.solid?.intersect::<0, false>(ray, Fraction::END)?;
         clip.leave
             .before(Fraction::END)
             .then(|| clip.leave.along(ray))
@@ -213,7 +220,7 @@ impl Map {
 
 impl Terrain<'_> {
     pub(in crate::arena) fn contact(&self, from: Point, to: Point) -> Option<Contact> {
-        self.cast::<false, 0>(Ray { from, to })
+        self.cast::<false, 0, false>(Ray { from, to })
     }
 
     pub(in crate::arena) fn contact_box<const HULL: i32>(
@@ -222,7 +229,7 @@ impl Terrain<'_> {
         to: Point,
     ) -> Option<Contact> {
         const { assert!(HULL >= 0 && HULL <= NAV_INSET) }
-        self.cast::<false, HULL>(Ray { from, to })
+        self.cast::<false, HULL, false>(Ray { from, to })
     }
 
     pub fn breach(&self, from: Point, to: Point) -> Option<usize> {
@@ -271,8 +278,12 @@ impl Terrain<'_> {
         next
     }
 
+    pub(in crate::arena) fn clear_pose(&self, from: Point, to: Point) -> bool {
+        self.fits(to) && self.cast::<true, RADIUS, true>(Ray { from, to }).is_none()
+    }
+
     pub fn clear(&self, from: Point, to: Point) -> bool {
-        self.cast::<true, 0>(Ray { from, to }).is_none()
+        self.cast::<true, 0, false>(Ray { from, to }).is_none()
     }
 
     pub fn trace(&self, from: Point, to: Point) -> Option<Hit> {
@@ -288,39 +299,44 @@ impl Terrain<'_> {
             .map(|collision| collision.hit)
     }
 
-    fn cast<const ANY: bool, const HULL: i32>(&self, ray: Ray) -> Option<Contact> {
-        const { assert!(!ANY || HULL == 0) }
+    fn cast<const ANY: bool, const HULL: i32, const PLAYER: bool>(
+        &self,
+        ray: Ray,
+    ) -> Option<Contact> {
+        const { assert!(!ANY || HULL == 0 || PLAYER) }
         let mut surface = None;
         let mut object = None;
         let a = ray.from;
         let b = ray.to;
         let mut nearest = Fraction::NEVER;
         let mut normal = Point::default();
-        for (start, end, axis) in [
-            (a.x, b.x, Point::new(1, 0, 0)),
-            (self.width - a.x, self.width - b.x, Point::new(-1, 0, 0)),
-            (a.y, b.y, Point::new(0, 1, 0)),
-            (self.height - a.y, self.height - b.y, Point::new(0, -1, 0)),
-            (a.z, b.z, Point::new(0, 0, 1)),
-        ] {
-            let start = start - HULL;
-            let end = end - HULL;
-            if start < 0 {
-                return Some(Contact {
-                    hit: Hit {
-                        pos: a,
-                        normal: axis,
-                    },
-                    solid: None,
-                    part: None,
-                    at: Fraction::ZERO,
-                });
-            }
-            if end <= 0 && end < start {
-                let t = Fraction::new(start, start - end);
-                if t.before(nearest) {
-                    nearest = t;
-                    normal = axis;
+        if !PLAYER {
+            for (start, end, axis) in [
+                (a.x, b.x, Point::new(1, 0, 0)),
+                (self.width - a.x, self.width - b.x, Point::new(-1, 0, 0)),
+                (a.y, b.y, Point::new(0, 1, 0)),
+                (self.height - a.y, self.height - b.y, Point::new(0, -1, 0)),
+                (a.z, b.z, Point::new(0, 0, 1)),
+            ] {
+                let start = start - HULL;
+                let end = end - HULL;
+                if start < 0 {
+                    return Some(Contact {
+                        hit: Hit {
+                            pos: a,
+                            normal: axis,
+                        },
+                        solid: None,
+                        part: None,
+                        at: Fraction::ZERO,
+                    });
+                }
+                if end <= 0 && end < start {
+                    let t = Fraction::new(start, start - end);
+                    if t.before(nearest) {
+                        nearest = t;
+                        normal = axis;
+                    }
                 }
             }
         }
@@ -331,17 +347,20 @@ impl Terrain<'_> {
             let sector = &self.sectors[index as usize];
             let static_solids = sector.solids.iter().filter_map(|&id| {
                 let solid = &self.solids[usize::from(id)];
-                (!ANY || ray.overlaps(solid.min, solid.max)).then_some((*solid, None))
+                (!ANY || PLAYER || ray.overlaps(solid.min, solid.max)).then_some((*solid, None))
             });
             let parts = sector.parts.iter().filter_map(|&id| {
                 let part = &self.parts[usize::from(id)];
-                ((!ANY || ray.overlaps(part.min, part.max)) && self.intact(id))
+                ((!ANY || PLAYER || ray.overlaps(part.min, part.max)) && self.intact(id))
                     .then(|| (part.solid(), Some(id)))
             });
             for (solid, part) in static_solids.chain(parts) {
-                let Some(clip) = solid.intersect::<HULL>(ray, nearest) else {
+                let Some(clip) = solid.intersect::<HULL, PLAYER>(ray, nearest) else {
                     continue;
                 };
+                if PLAYER && (!clip.enter.before(Fraction::END) || !clip.enter.before(clip.leave)) {
+                    continue;
+                }
                 if clip.enter.before(nearest) {
                     nearest = clip.enter;
                     normal = clip.normal;
