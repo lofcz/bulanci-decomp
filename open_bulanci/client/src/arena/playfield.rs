@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 const PREFACE_OFF: u32 = 0x10022;
 const PREFACE_READY: u32 = 0x10023;
 const PREFACE_START: u32 = 0x10024;
-const PORTAL: u32 = 0x10130;
+pub(crate) const PORTAL: u32 = 0x10130;
 pub(crate) type PlayerFrames = [Option<PlayerFrame>; MAX_PLAYERS as usize];
 const NO_FRAMES: PlayerFrames = [None; MAX_PLAYERS as usize];
 

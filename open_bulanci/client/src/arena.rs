@@ -20,7 +20,7 @@ use std::sync::Arc;
 pub use cursor::Cursor;
 pub use hud::Hud;
 pub use playfield::{draw, draw_loading, draw_with_offsets};
-pub(crate) use playfield::{draw_with_frames, Loading, PlayerFrame, PlayerFrames};
+pub(crate) use playfield::{draw_with_frames, Loading, PlayerFrame, PlayerFrames, PORTAL};
 pub use sprite::player_color;
 
 pub(crate) fn decode_jpeg(bytes: &[u8]) -> Result<Texture> {

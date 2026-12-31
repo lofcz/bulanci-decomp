@@ -169,6 +169,36 @@ fn the_chirp_and_crane_follow_the_rendered_marker_across_slow_snapshots() {
 
 #[test]
 #[ignore = "requires the supplied executable in orig"]
+fn portal_positions_and_masked_bearings_play_the_same_effect() {
+    use bulanci_core::arena::net::{perspective, SoundKind};
+    let assets = samples();
+    let mut frame = scene("retail_eight_bit");
+    let pos = frame.map().interactions.portals[0].landing;
+    let mut actor = Actor {
+        connected: true,
+        ..Actor::default()
+    };
+    actor.spawn(pos, 0);
+    frame.players.push(actor);
+    frame.events.push(Event::Portal { pos });
+    let ear = pos + Point::new(0, 0, HEIGHT / 2);
+    let (screen, sounds) = perspective(&frame, 0);
+    assert!(sounds.is_empty());
+    mix(&assets, &screen, ear, 65540, 36);
+    frame.players[0].flash_until = frame.tick + 1;
+    let (hidden, sounds) = perspective(&frame, 0);
+    assert!(hidden.events.is_empty());
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(sounds[0].kind, SoundKind::Portal);
+    let audio = AudioManager::idle_arena();
+    audio.arena_frame(&assets, &hidden, &sounds, ear, 0.);
+    let clip = audio.competition.borrow().voices[0].1.clip;
+    assert_eq!((clip.bank, clip.index), (65540, 36));
+    assert!(audio.arena_mix().1.iter().any(|&b| b != 0));
+}
+
+#[test]
+#[ignore = "requires the supplied executable in orig"]
 fn sentry_muzzles_and_each_damage_stage_reach_the_device_mix() {
     let assets = samples();
     for (slug, bank, shot) in [

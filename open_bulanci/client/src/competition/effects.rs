@@ -4,6 +4,7 @@ mod history;
 mod impacts;
 pub(super) mod mines;
 mod particles;
+mod portal;
 mod residue;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
@@ -72,6 +73,7 @@ fn bearing(camera: Camera, dir: Point) -> usize {
 pub(super) struct Effects {
     ghost: Texture,
     payload: mines::Payload,
+    portal: [Option<Texture>; portal::FRAMES],
     flames: Vec<Texture>,
     fray: Vec<Texture>,
     history: History,
@@ -82,6 +84,7 @@ impl Effects {
         Ok(Self {
             ghost: dash_strip()?,
             payload: mines::Payload::load()?,
+            portal: Default::default(),
             flames: Vec::new(),
             fray: Vec::new(),
             history: History::default(),
@@ -98,6 +101,7 @@ impl Effects {
                 .collect()
         };
         self.flames = clip(EXPLOSION_TRACK, 0);
+        self.portal = std::array::from_fn(|i| assets.texture(crate::arena::PORTAL, i));
         self.fray = clip(FRAY_TRACK, DEBRIS_START_FRAME);
     }
 

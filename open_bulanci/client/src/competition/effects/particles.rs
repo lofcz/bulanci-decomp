@@ -18,6 +18,7 @@ impl View<'_> {
         }
         match mark.cue {
             Cue::Fired(weapon, to, end) => self.fired(pos, to, end, weapon, age, seed),
+            Cue::Portal => self.portal(pos, age),
             Cue::Dash(direction) if (1..=12).contains(&age) => {
                 let strength = 1. - unit(age, 13);
                 let heading = bearing(self.camera, direction);

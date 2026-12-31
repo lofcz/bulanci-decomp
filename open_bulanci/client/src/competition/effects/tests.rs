@@ -38,6 +38,69 @@ fn ticks(combat: &mut combat::Combat, fx: &mut Effects, frame: &mut Frame, comma
 }
 
 #[test]
+#[ignore = "requires a wgpu adapter and the supplied executable in orig"]
+fn teleport_entry_and_exit_render_all_six_frames_then_clear_on_both_timelines() -> Result<()> {
+    use super::portal::{FRAMES, FRAME_MS, TICKS};
+    let assets = RetailAssets::load(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe"),
+    )?;
+    let map = bulanci_core::arena::map_id("retail_eight_bit").unwrap();
+    let entrance = &bulanci_core::arena::map::Map::get(map).interactions.portals[0];
+    let start = Point {
+        z: entrance.max.z + 1,
+        ..entrance.landing
+    };
+    let mut frame = match_at(&[start]);
+    frame.map = map;
+    frame.phase = Phase::Live;
+    frame.players[0].velocity.z = -4 * combat::SUBPIXEL;
+    let mut preview = Preview::new(start, 3.8)?;
+    ticks(
+        &mut combat::Combat::default(),
+        &mut preview.fx,
+        &mut frame,
+        Command::default(),
+    );
+    let [Event::Portal { pos: entry }, Event::Portal { pos: exit }] = frame.events[..] else {
+        panic!("no crossing {:?}", frame.events)
+    };
+    let tick = frame.tick;
+    assert_ne!(entry, exit);
+    preview.fx.attach(&assets);
+    assert!(preview.fx.portal.iter().all(Option::is_some));
+    for (name, point) in [("entry", entry), ("exit", exit)] {
+        preview.camera.center = center(point + Point::new(0, 0, combat::HEIGHT / 2));
+        frame.tick = tick + TICKS;
+        let done = preview.draw(&frame, None, &format!("portal-{name}-done"))?;
+        assert_eq!(preview.fx.history.active(&frame).count(), 0);
+        let mut visible = 0;
+        let mut moments = vec![];
+        for i in 0..FRAMES {
+            frame.tick = tick + (i as u32 * FRAME_MS * HZ).div_ceil(1000);
+            let live = preview.draw(&frame, None, &format!("portal-{name}-{i}"))?;
+            let art = std::mem::take(&mut preview.fx.portal);
+            let fallback = preview.draw(&frame, None, &format!("warp-{name}-{i}"))?;
+            preview.fx.portal = art;
+            assert!(
+                difference(&done, &fallback) > 25,
+                "fallback {name} frame {i}"
+            );
+            assert!(difference(&live, &fallback) > 25, "{name} frame {i}");
+            if difference(&live, &done) > 25 {
+                visible += 1;
+            }
+            moments.push((frame.tick, live));
+        }
+        assert!(visible >= FRAMES - 1);
+        for (now, sample) in moments.into_iter().rev() {
+            frame.tick = now;
+            assert_eq!(difference(&sample, &preview.draw(&frame, None, "")?), 0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn observed_effects_are_single_shots_with_bounded_replay_history() {
     let mut history = History::default();
     let mut frame = Frame::default();
