@@ -185,7 +185,12 @@ impl Builder {
         }
         let grounded = image.fx == CutoutFx::None && !image.cast_shadow && lo == 0.;
         for v in vertices {
-            v.normal = if (grounded && v.pos[2] == 0.) || v.normal == [0.; 3] {
+            if grounded && v.pos[2] == 0. {
+                v.tint[3] = 0;
+                v.normal = super::UP;
+                continue;
+            }
+            v.normal = if v.normal == [0.; 3] {
                 super::UP
             } else {
                 unit(v.normal)

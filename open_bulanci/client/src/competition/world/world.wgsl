@@ -682,10 +682,11 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     let incident=scene.ambient.rgb*(0.78+0.22*v.normal.z)+scene.daylight.rgb*max(0.,dot(v.normal,scene.sun.xyz));
     let pigment=tint*relief_shade/mix(vec3f(1.),incident,0.84);
     let receiver=v.pos+1.25*n;
+    let bank=v.kind==cutout && v.tint.a<0.999 && v.pos.z<8.;
     var shade=0.;
     if v.kind==painted_ground {
         shade=ground_light(receiver);
-    } else if v.kind==cutout && v.pos.z<8. {
+    } else if bank {
         shade=mix(ground_light(receiver),sunshine(receiver),smoothstep(0.,8.,v.pos.z));
     } else {
         shade=sunshine(receiver);
@@ -705,7 +706,11 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
         let shimmer=smoothstep(0.66,1.,sin(phase+noise(v.pos.xy/17.)*4.));
         rgb+=vec3f(0.14,0.19,0.22)*shimmer;
     }
-    return shaded(v.pos,rgb);
+    let lit=shaded(v.pos,rgb);
+    if bank {
+        return mix(stream(v.pos.xy,lit),lit,smoothstep(0.,8.,v.pos.z));
+    }
+    return lit;
 }
 
 fn stream(point:vec2f, lit:vec4f) -> vec4f {

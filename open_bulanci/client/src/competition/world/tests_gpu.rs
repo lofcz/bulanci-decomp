@@ -939,6 +939,60 @@ fn current_follows_a_bent_stream_and_replays_at_the_same_tick() -> anyhow::Resul
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn current_reaches_a_projected_bank_but_stops_below_the_deck() -> anyhow::Result<()> {
+    use serde_json::json;
+    let mut source = Map::source(0);
+    for field in [
+        "parts", "lights", "solids", "walkable", "scenery", "brushes",
+    ] {
+        source[field] = json!([]);
+    }
+    let paint = &Map::get(bulanci_core::arena::map_id("retail_exitus")?).ground_texture;
+    source["atlas"] = json!(paint);
+    source["ground_texture"] = json!(paint);
+    source["cutouts"] = json!([{
+        "origin":[256,352,0],
+        "cast_shadow":false,
+        "vertices":[
+            [192,288,0,0.12,0.18], [320,288,16,0.2,0.18],
+            [320,416,16,0.2,0.26], [192,416,0,0.12,0.26]],
+        "indices":[0,1,2,0,2,3]
+    }]);
+    source["interactions"] = json!({"currents":[{"path":[[128,352,0],[384,352,0]],"radius":64}]});
+    let map = Arc::new(Map::preview(&source)?);
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let camera = Camera {
+        center: [256., 352., 0.],
+        zoom: 2.,
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    let mut render = |tick| {
+        draw(
+            Scene::preview_at(camera, map.clone(), 1, tick),
+            &mut canvas,
+            &mut renderer,
+        )
+    };
+    let a = render(0)?;
+    let b = render(bulanci_core::arena::HZ / 2)?;
+    let moving = |left: i32| {
+        let [x, y] = camera.project(Point::new(left, 332, 0));
+        let x = x as u32;
+        let y = y as u32;
+        (x..x + 40)
+            .flat_map(|u| (y..y + 80).map(move |v| (u, v)))
+            .filter(|&p| a[p] != b[p])
+            .count()
+    };
+    assert!(moving(198) > 500);
+    assert_eq!(moving(270), 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn crossing_opens_an_entire_engagement_only_from_the_lower_floor() -> anyhow::Result<()> {
     use crate::competition::studio::Cast;
     use bulanci_core::arena::{Actor, Phase};
