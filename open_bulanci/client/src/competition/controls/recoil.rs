@@ -60,6 +60,7 @@ impl Controls {
     }
 
     pub fn crosshair(&self, canvas: &mut Canvas, frame: &Frame, actor: &Actor) {
+        self.trajectory(canvas, frame, actor);
         let [x, y] = self.reticle.map(|v| v.round() as i32);
         let gap = self.gap(frame, actor);
         let length = if self.scoped { 17 } else { 8 };

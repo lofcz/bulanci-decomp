@@ -1,6 +1,7 @@
 mod elevation;
 mod recoil;
 mod scope;
+mod throws;
 #[cfg(test)]
 mod tests;
 
