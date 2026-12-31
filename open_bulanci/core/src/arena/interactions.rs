@@ -5,13 +5,14 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
 mod animation;
+pub mod cues;
 pub(in crate::arena) mod mines;
 pub mod opponents;
 pub use opponents::Opponent;
 pub mod patrol;
 mod sentry;
 pub mod vampire;
-pub use animation::{on_break, Animation, Cel, Reaction};
+pub use animation::{on_break, Animation, Cel, Cues, Reaction};
 pub use sentry::{can_damage, can_damage_at, Lane, Sentry, Watch};
 
 #[cfg(test)]
@@ -63,6 +64,8 @@ pub struct Pipe {
     pub facing: Point,
     pub outlet: u16,
     pub delay: u32,
+    #[serde(default)]
+    pub cues: Option<Cues>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,7 +106,7 @@ impl State {
             return false;
         }
         if self.shots.iter().any(|shot| {
-            usize::from(shot.outlet) >= layout.pipes.len()
+            usize::from(shot.inlet) >= layout.pipes.len()
                 || (usize::from(shot.owner) >= roster && usize::from(shot.owner) != MAX_PLAYERS)
         }) {
             return false;
@@ -130,7 +133,7 @@ impl State {
 pub struct Delivery {
     pub due: u32,
     pub owner: u8,
-    pub outlet: u16,
+    pub inlet: u16,
 }
 
 fn inside(p: Point, low: Point, high: Point) -> bool {
@@ -208,6 +211,10 @@ impl Layout {
                     && bounds(pipe.exit, pipe.exit)
                     && matches!((x, y, z), (0, 1 | -1, 0) | (1 | -1, 0, 0))
                     && (1..=HZ * 10).contains(&pipe.delay)
+                    && pipe
+                        .cues
+                        .as_ref()
+                        .is_none_or(|c| c.bank != 0 && c.markers.is_empty() && c.broken.is_none())
                     && usize::from(pipe.outlet) < self.pipes.len(),
                 "invalid pipe {i}"
             );
@@ -247,16 +254,23 @@ pub fn teleport(frame: &Frame, actor: &mut Actor, start: Point) -> bool {
 }
 
 pub fn pipe(frame: &mut Frame, owner: u8, from: Point, hit: Point) -> bool {
-    let Some(pipe) = frame.map().interactions.pipes.iter().find(|p| {
-        let delta = hit - from;
-        inside(hit, p.min, p.max) && delta.x * p.facing.x + delta.y * p.facing.y < 0
-    }) else {
+    let Some((inlet, pipe)) = frame
+        .map()
+        .interactions
+        .pipes
+        .iter()
+        .enumerate()
+        .find(|(_, p)| {
+            let delta = hit - from;
+            inside(hit, p.min, p.max) && delta.x * p.facing.x + delta.y * p.facing.y < 0
+        })
+    else {
         return false;
     };
     frame.interactions.shots.push(Delivery {
         due: frame.tick + pipe.delay,
         owner,
-        outlet: pipe.outlet,
+        inlet: inlet as u16,
     });
     true
 }
@@ -331,7 +345,11 @@ pub(super) fn tick(frame: &mut Frame) {
         if shot.due > frame.tick || slot >= PROJECTILE_SLOTS {
             return true;
         }
-        let Some(pipe) = map.interactions.pipes.get(usize::from(shot.outlet)) else {
+        let pipes = &map.interactions.pipes;
+        let Some(pipe) = pipes
+            .get(usize::from(shot.inlet))
+            .and_then(|inlet| pipes.get(usize::from(inlet.outlet)))
+        else {
             return false;
         };
         launch(

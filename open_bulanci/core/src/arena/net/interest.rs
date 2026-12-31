@@ -767,7 +767,7 @@ mod tests {
         frame.events.clear();
         frame.interactions.shots.push(Delivery {
             owner: 0,
-            outlet: 1,
+            inlet: 1,
             due: frame.tick + 120,
         });
         let sample = Sample::new(frame);

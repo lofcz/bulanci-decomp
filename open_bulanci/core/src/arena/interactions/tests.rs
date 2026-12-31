@@ -191,7 +191,7 @@ fn pipe_contacts_reemit_a_real_bullet_after_two_seconds_at_the_paired_outlet() {
     let source = scene("retail_steel_works");
     let pipes = &source.map().interactions.pipes;
     assert_eq!(pipes.len(), 5);
-    for pipe in pipes {
+    for (inlet, pipe) in pipes.iter().enumerate() {
         let mut frame = source.clone();
         let muzzle = pipe.exit + Point::new(pipe.facing.x * 64, pipe.facing.y * 64, 0);
         add_player(&mut frame, muzzle - Point::new(0, 0, HEIGHT / 2));
@@ -217,7 +217,7 @@ fn pipe_contacts_reemit_a_real_bullet_after_two_seconds_at_the_paired_outlet() {
         };
         let due = shot.due;
         assert_eq!(due, frame.tick + 2 * HZ);
-        assert_eq!(shot.outlet, pipe.outlet);
+        assert_eq!(usize::from(shot.inlet), inlet);
         let output = &pipes[usize::from(pipe.outlet)];
         let checkpoint = postcard::to_allocvec(&frame).unwrap();
         frame = postcard::from_bytes(&checkpoint).unwrap();

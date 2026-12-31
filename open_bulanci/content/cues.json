@@ -1,0 +1,64 @@
+{
+  "65536": {
+    "name": "Eight Bit",
+    "samples": {
+      "0": "Guard shot",
+      "1": "Guard hurt",
+      "2": "Guard falls",
+      "3": "Cover cracks",
+      "4": "Cover breaks"
+    }
+  },
+  "65537": {
+    "name": "Bedtime Story",
+    "samples": {
+      "0": "Nestling chirps",
+      "1": "Rabbit hit",
+      "2": "Nestling hit",
+      "3": "Mouse hit",
+      "4": "Mouse shot"
+    }
+  },
+  "65538": {
+    "name": "Steel Works",
+    "samples": {
+      "0": "Crane moves",
+      "1": "Pipe intake",
+      "2": "Pipe outlet"
+    }
+  },
+  "65539": {
+    "name": "Weapons",
+    "samples": {
+      "0": "Mine pickup",
+      "1": "Explosion",
+      "2": "Machine gun pickup",
+      "3": "Machine gun volley",
+      "4": "Machine gun stops",
+      "5": "Rocket pickup",
+      "7": "Rocket launch"
+    }
+  },
+  "65540": {
+    "name": "Game effects",
+    "samples": {
+      "13": "Shotgun blast",
+      "14": "Radio click",
+      "15": "Shotgun pickup",
+      "16": "Reload",
+      "17": "Start and stop",
+      "18": "Countdown",
+      "19": "Pistol empty",
+      "20": "Icon click",
+      "21": "Pistol shot",
+      "22": "Shotgun death",
+      "23": "Death",
+      "31": "Time bonus",
+      "32": "Invisibility",
+      "33": "Unlimited ammo",
+      "34": "Opponent bonus",
+      "35": "Invulnerability",
+      "36": "Teleport"
+    }
+  }
+}

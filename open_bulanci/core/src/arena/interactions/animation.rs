@@ -3,6 +3,17 @@ use crate::arena::{destruction, Point, HZ};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Cues {
+    pub bank: u32,
+    pub hit: Option<u16>,
+    pub broken: Option<u16>,
+    pub shot: Option<u16>,
+    pub centered: bool,
+    pub markers: Vec<[u16; 2]>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Animation {
     pub texture: String,
@@ -15,6 +26,8 @@ pub struct Animation {
     pub pauses_ms: Vec<u32>,
     #[serde(default)]
     pub variants: Vec<u16>,
+    #[serde(default)]
+    pub cues: Option<Cues>,
     #[serde(default)]
     pub part: Option<u16>,
     #[serde(default)]
@@ -288,6 +301,20 @@ impl Animation {
                         .iter()
                         .all(|&i| usize::from(i) < self.frames.len()),
                 "invalid animation variants {}",
+                self.texture
+            );
+        }
+        if let Some(cues) = &self.cues {
+            ensure!(
+                cues.bank != 0
+                    && (cues.shot.is_none() || self.trigger.is_some())
+                    && (cues.hit.is_none() && cues.broken.is_none() || self.part.is_some())
+                    && cues.markers.len() <= 64
+                    && cues
+                        .markers
+                        .iter()
+                        .all(|&[index, _]| usize::from(index) < self.frames.len()),
+                "invalid animation sounds {}",
                 self.texture
             );
         }
