@@ -1,4 +1,5 @@
 use super::*;
+use crate::arena::combat::view_range;
 
 #[derive(Default)]
 pub(super) struct Relay {
@@ -15,6 +16,44 @@ struct Exit {
     until: u32,
 }
 
+fn staging_post(
+    map: &crate::arena::map::Map,
+    flag: Point,
+    axis: Point,
+    side: i32,
+) -> Option<Point> {
+    let length = flat_sq(Point::default(), axis).isqrt().max(1) as i32;
+    let range = view_range(Weapon::Pistol);
+    let station = flag
+        + Point::new(
+            -side * axis.y * (range * 3 / 4) / length,
+            side * axis.x * (range * 3 / 4) / length,
+            0,
+        );
+    map.drops
+        .iter()
+        .copied()
+        .filter(|&p| {
+            let v = p - flag;
+            let turn = side * (v.y * axis.x - v.x * axis.y);
+            turn / length >= range / 3 && within(flag, p, range)
+        })
+        .min_by_key(|&p| flat_sq(p, station))
+}
+
+fn assault_lane(actor: &Actor, style: Style, lanes: i32) -> i32 {
+    let width = match style.duty {
+        tactics::Duty::Scout => lanes,
+        tactics::Duty::Anchor => 0,
+        tactics::Duty::Support => style.roll(actor.spawned, lanes as u32 + 1) as i32,
+    };
+    if style.roll(actor.spawned.wrapping_add(1), 100) < style.teamwork {
+        width
+    } else {
+        -width
+    }
+}
+
 fn leave_base(frame: &Frame, actor: &Actor, style: Style) -> Option<Exit> {
     let terrain = frame.terrain();
     let team = usize::from(actor.team);
@@ -22,16 +61,11 @@ fn leave_base(frame: &Frame, actor: &Actor, style: Style) -> Option<Exit> {
     let start = terrain.flags[enemy];
     let home = terrain.flags[team];
     if !within(start, actor.pos, CLOSE_QUARTERS)
-        || within(
-            start,
-            home,
-            2 * crate::arena::combat::view_range(Weapon::Sniper),
-        )
+        || within(start, home, 2 * view_range(Weapon::Sniper))
     {
         return None;
     }
     let toward = home - start;
-    let length = flat_sq(home, start).isqrt().max(1) as i32;
     let danger = terrain.spawns[enemy]
         .iter()
         .filter(|&&p| {
@@ -39,28 +73,14 @@ fn leave_base(frame: &Frame, actor: &Actor, style: Style) -> Option<Exit> {
             within(p, start, CLOSE_QUARTERS * 2) && v.x * toward.x + v.y * toward.y > 0
         })
         .min_by_key(|&&p| flat_sq(p, actor.pos))?;
-    let range = crate::arena::combat::view_range(Weapon::Pistol);
+    let range = view_range(Weapon::Pistol);
     let preference = style.roll(actor.spawned, 2) + 1;
     let mut best = None;
     for flank in [1, 2] {
         let side = if flank == 1 { -1 } else { 1 };
-        let station = start
-            + Point::new(
-                -side * toward.y * (range * 3 / 4) / length,
-                side * toward.x * (range * 3 / 4) / length,
-                0,
-            );
-        let point = terrain
-            .drops
-            .iter()
-            .copied()
-            .filter(|&p| {
-                let v = p - start;
-                let turn = side * (v.y * toward.x - v.x * toward.y);
-                turn / length >= range / 3 && within(start, p, range)
-            })
-            .min_by_key(|&p| flat_sq(p, station));
-        let Some(rally) = point else { continue };
+        let Some(rally) = staging_post(&terrain, start, toward, side) else {
+            continue;
+        };
         if !terrain.fits(rally) {
             continue;
         }
@@ -156,13 +176,6 @@ impl Relay {
             }
             exit.until = frame.tick;
         }
-        let lane = self.exit.map_or_else(
-            || match style.duty {
-                tactics::Duty::Scout => 1 + style.roll(actor.spawned, 2),
-                _ => style.roll(actor.spawned, 3),
-            },
-            |exit| exit.flank,
-        );
         let depth = forward(base);
         let progress = forward(actor.pos) * 3;
         let passed = if progress >= 2 * depth {
@@ -173,14 +186,46 @@ impl Relay {
             0
         };
         self.leg = self.leg.max(passed);
-        if lane == 0 || self.leg == 2 {
-            return base;
-        }
-        let flank = if lane == 1 { -1 } else { 1 };
+        let sight = view_range(Weapon::Pistol);
+        let length = depth.isqrt() as i32;
+        let lanes = length / (2 * sight);
+        let offset = if !carrying && own.home() && flags[enemy].home() && lanes >= 2 {
+            let lane = assault_lane(actor, style, lanes);
+            if lane == 0 {
+                return base;
+            }
+            if self.leg == 2 {
+                let v = actor.pos - base;
+                let side = lane.signum();
+                let width = side * (span.x * v.y - span.y * v.x) / length;
+                if width <= sight + WAYPOINT {
+                    return base;
+                }
+                return staging_post(&map, base, span, side).unwrap_or(base);
+            }
+            Point::new(
+                -span.y * lane * sight / length,
+                span.x * lane * sight / length,
+                0,
+            )
+        } else {
+            let lane = self.exit.map_or_else(
+                || match style.duty {
+                    tactics::Duty::Scout => 1 + style.roll(actor.spawned, 2),
+                    _ => style.roll(actor.spawned, 3),
+                },
+                |exit| exit.flank,
+            );
+            if lane == 0 || self.leg == 2 {
+                return base;
+            }
+            let side = if lane == 1 { -1 } else { 1 };
+            Point::new(-side * span.y / 3, side * span.x / 3, 0)
+        };
         let leg = self.leg + 1;
         let lane_goal = Point::new(
-            start.x + span.x * (leg * 2 + 1) / 6 - flank * span.y / 3,
-            start.y + span.y * (leg * 2 + 1) / 6 + flank * span.x / 3,
+            start.x + span.x * (leg * 2 + 1) / 6 + offset.x,
+            start.y + span.y * (leg * 2 + 1) / 6 + offset.y,
             0,
         );
         map.drops
@@ -408,6 +453,58 @@ mod tests {
             frame.tick += 1;
         }
         panic!("no shot opportunity");
+    }
+
+    #[test]
+    fn attackers_spread_beyond_the_rifle_lane_and_stage_on_the_flank() {
+        let mut frame = encounter();
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("grove").unwrap();
+        let map = frame.level();
+        let sight = crate::arena::combat::view_range(Weapon::Pistol);
+        for (flag, point) in frame.objectives.flags.iter_mut().zip(map.flags) {
+            flag.pos = point;
+        }
+        for team in 0..2 {
+            let home = map.flags[team];
+            let enemy = map.flags[team ^ 1];
+            let span = enemy - home;
+            let width = |p: Point| {
+                let delta = p - home;
+                (span.x * delta.y - span.y * delta.x) / flat_sq(home, enemy).isqrt() as i32
+            };
+            let mut runner = frame.players[team].clone();
+            runner.team = team as u8;
+            runner.spawn(home, 0);
+            let mut routes = std::collections::HashSet::new();
+            for seed in 0..32 {
+                let support = Style {
+                    seed,
+                    duty: tactics::Duty::Support,
+                    teamwork: 100,
+                    ..Style::default()
+                };
+                let goal = Relay::default().goal(&frame, &runner, support);
+                assert!(goal == enemy || width(goal) > 0);
+                routes.insert(goal);
+            }
+            assert!(routes.len() > 3, "{routes:?}");
+            let scout = Style {
+                duty: tactics::Duty::Scout,
+                teamwork: 100,
+                ..Style::default()
+            };
+            let mut relay = Relay::default();
+            let crossing = relay.goal(&frame, &runner, scout);
+            assert!(width(crossing) >= 2 * sight);
+            runner.pos = crossing;
+            runner.pos = relay.goal(&frame, &runner, scout);
+            let approach = relay.goal(&frame, &runner, scout);
+            assert!(within(approach, enemy, sight));
+            assert!(width(approach) > sight / 3);
+            runner.pos = approach;
+            assert_eq!(relay.goal(&frame, &runner, scout), enemy);
+        }
     }
 
     #[test]
