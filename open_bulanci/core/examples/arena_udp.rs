@@ -54,6 +54,7 @@ impl Profile {
 
 struct Prediction {
     tick: u32,
+    baseline: u32,
     sent: Duration,
     fire: bool,
     position: Point,
@@ -73,6 +74,7 @@ struct Seat {
     ai: Squad,
     input: [Command; MAX_PLAYERS],
     pending: VecDeque<Prediction>,
+    last_warp: u32,
     path: VecDeque<Point>,
     thought: u32,
     hotspot: Option<Point>,
@@ -110,6 +112,7 @@ impl Seat {
             ai: Squad::default(),
             input: [Command::default(); MAX_PLAYERS],
             pending: VecDeque::new(),
+            last_warp: 0,
             path: VecDeque::new(),
             thought: 0,
             hotspot,
@@ -383,6 +386,7 @@ impl Seat {
                     let position = display.player(id).unwrap().pos;
                     self.pending.push_back(Prediction {
                         tick: t,
+                        baseline: client.latest().unwrap().tick,
                         sent: now,
                         fire: input.fire,
                         position,
@@ -395,12 +399,19 @@ impl Seat {
 
     fn compare(&mut self, frame: &Frame, now: Duration, report: &mut Report) {
         let Some(id) = self.link.seat else { return };
+        let actual = frame.player(id).unwrap();
+        if !frame.map().interactions.portals.is_empty()
+            && frame
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::Portal { pos } if *pos == actual.pos))
+        {
+            self.last_warp = frame.tick;
+        }
         if let Some(prediction) = self.pending.pop_front_if(|p| p.tick == frame.tick) {
-            let actual = frame.player(id).unwrap();
             if actual.alive() && frame.phase == Phase::Live {
-                report
-                    .error
-                    .push(actual.pos.distance_squared(prediction.position).isqrt() as u32);
+                let error = actual.pos.distance_squared(prediction.position).isqrt() as u32;
+                report.prediction(error, self.last_warp > prediction.baseline);
             }
             if prediction.fire
                 && frame

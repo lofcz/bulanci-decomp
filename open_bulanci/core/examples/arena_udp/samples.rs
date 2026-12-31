@@ -86,7 +86,8 @@ pub struct Report {
     pub recovery: Samples,
     pub fire: Samples,
     pub feedback: Samples,
-    pub error: Samples,
+    error: Samples,
+    warped: Samples,
     pub full: u32,
     pub actor_checks: u64,
     pub spoke: u128,
@@ -94,6 +95,14 @@ pub struct Report {
 }
 
 impl Report {
+    pub fn prediction(&mut self, distance: u32, warped: bool) {
+        if warped {
+            self.warped.push(distance);
+        } else {
+            self.error.push(distance);
+        }
+    }
+
     pub fn print(&mut self, ticks: u32, wall: Duration) {
         let seconds = f64::from(ticks) / f64::from(HZ);
         let online = self.client_ticks as f64 / f64::from(HZ);
@@ -132,6 +141,11 @@ impl Report {
         self.recovery.report("Post-outage recovery (us)");
         self.fire.report("Input to shot (us)");
         self.feedback.report("Hit to shooter HUD (us)");
+        if !self.warped.0.is_empty() {
+            self.error.report("No server warp (px)");
+            self.warped.report("Server warp (px)");
+            self.error.0.append(&mut self.warped.0);
+        }
         self.error.report("Prediction error (px)");
     }
 }
