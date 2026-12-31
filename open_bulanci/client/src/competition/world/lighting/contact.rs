@@ -57,6 +57,13 @@ impl Contacts {
                 }
             }
         }
+        for image in map.cutouts.iter().filter(|image| !image.cast_shadow) {
+            for id in image.solid.iter().chain(&image.solids) {
+                if let Some(slot) = hidden.get_mut(usize::from(*id)) {
+                    *slot = true;
+                }
+            }
+        }
         for (s, hidden) in map.solids.iter().zip(hidden) {
             if !hidden && s.min.z == 0 {
                 let height = s.max.z - s.min.z;
@@ -184,12 +191,20 @@ mod tests {
         use bulanci_core::arena::map::Map;
         use serde_json::json;
         let mut source = Map::source(0);
-        for field in ["cutouts", "scenery", "parts", "lights"] {
+        for field in ["scenery", "parts", "lights"] {
             source[field] = json!([]);
         }
         source["solids"] = json!([
             [[128, 128, 0], [256, 256, 64], "Flat", "Brick"],
-            [[384, 128, 0], [512, 256, 64], "Flat", "Brick"]
+            [[384, 128, 0], [512, 256, 64], "Flat", "Brick"],
+            [[640, 128, 0], [768, 256, 64], "Flat", "Brick"],
+            [[896, 128, 0], [1024, 256, 64], "Flat", "Brick"],
+            [[1152, 128, 0], [1280, 256, 64], "Flat", "Brick"]
+        ]);
+        source["cutouts"] = json!([
+            {"solid":1},
+            {"solid":2,"cast_shadow":false},
+            {"solids":[3,4],"cast_shadow":false}
         ]);
         source["brushes"] = json!([{"shape":"clip","solid":0,"replace":true}]);
         let scene = Scenery {
@@ -200,6 +215,9 @@ mod tests {
         let at = |x| c.pixels[(192 / c.spacing) as usize * c.size[0] + (x / c.spacing) as usize][0];
         assert_eq!(at(192), 0);
         assert_ne!(at(448), 0);
+        assert_eq!(at(704), 0);
+        assert_eq!(at(960), 0);
+        assert_eq!(at(1216), 0);
     }
 
     #[test]
