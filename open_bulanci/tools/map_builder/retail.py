@@ -140,6 +140,29 @@ class Retail(Arena):
             face = indices[offset:offset + 3]
             if any(vertices[i][2] > 0 for i in face):
                 raised.extend(face)
+        columns, rows = grid
+        stride = columns + 1
+        boundary = (
+            (range(stride), 0, 1),
+            (range(columns, len(vertices), stride), -1, 0),
+            (range(rows * stride + columns, rows * stride - 1, -1), 0, -1),
+            (range(rows * stride, -1, -stride), 1, 0),
+        )
+        for side, du, dv in boundary:
+            for a, b in zip(side, side[1:]):
+                p, q = vertices[a], vertices[b]
+                if not (p[2] or q[2]):
+                    continue
+                first = len(vertices)
+                vertices.extend((p, q))
+                for px, py, z, u, v in (p, q):
+                    vertices.append([px, round(py - TILT * z, 4), 0,
+                                     round(u + du / self.sheet["width"], 8),
+                                     round(v + dv / self.sheet["height"], 8)])
+                if p[2]:
+                    raised.extend((first, first + 2, first + 1))
+                if q[2]:
+                    raised.extend((first + 1, first + 2, first + 3))
         used = {vertex: i for i, vertex in enumerate(sorted(set(raised)))}
         item.update(vertices=[vertices[i] for i in used], indices=[used[i] for i in raised])
 
@@ -234,7 +257,7 @@ def dj_slaughter():
         bottom = 0.99 if u > 0.81 else 0.87
         return max(0, min(330, (bottom - v) * 470))
 
-    club.sprite("stage", 0, 0, 330, solids=stage, profile=speakers, grid=(64, 12), cast_shadow=False)
+    club.relief("stage", 0, 0, 330, stage, speakers, (64, 12))
     club.animation("turntable", 448, 81, 208)
     club.animation("disc_jockey", 463, 63, 237)
     for section in club.span(16, 16, 24, "Steel"):

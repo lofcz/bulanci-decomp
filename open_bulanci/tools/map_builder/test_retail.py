@@ -1,10 +1,23 @@
 from collections import Counter
 import unittest
 
-from retail import SCALE_X, SCALE_Y, TILT, bedtime_story, eight_bit, exitus, malaria
+from retail import SCALE_X, SCALE_Y, TILT, bedtime_story, dj_slaughter, eight_bit, exitus, malaria
 
 
 class ProjectedScenery(unittest.TestCase):
+    def test_stage_faces_close_at_the_floor_even_when_rotated(self):
+        stage = next(p for p in dj_slaughter().cutouts if p.get("solids"))
+        points, indices = stage["vertices"], stage["indices"]
+        edges = Counter()
+        for i in range(0, len(indices), 3):
+            a, b, c = (tuple(points[k][:3]) for k in indices[i:i + 3])
+            self.assertEqual(len({a, b, c}), 3)
+            for edge in ((a, b), (b, c), (c, a)):
+                edges[tuple(sorted(edge))] += 1
+        for (a, b), count in edges.items():
+            if a[2] > 0 or b[2] > 0:
+                self.assertEqual(count, 2, (a, b))
+
     def test_plank_bindings_touch_their_posts_on_both_ramps(self):
         for level in (bedtime_story(), malaria()):
             blocks = [b for b in level.brushes if b["shape"] == "block"]
