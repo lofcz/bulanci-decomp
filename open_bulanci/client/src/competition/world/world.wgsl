@@ -369,12 +369,28 @@ fn foliage(p:vec3f, weight:f32) -> vec3f {
     return p+vec3f(4.4*sway,1.9*sway,0.82*weight*flutter);
 }
 
+fn billow(pos:vec3f, normal:vec3f, uv:vec2f, color:vec4f) -> Surface {
+    let wind=scene.motion.x;
+    let axis=vec3f(0.82,0.57,0.13);
+    let wave=vec3f(0.047,-0.032,0.064);
+    let phase=dot(wave,pos)-wind*9.;
+    let ripple=2.3*dot(wave,pos)+wind*15.;
+    let gust=0.93+0.36*sin(4.*wind+dot(pos.xy,vec2f(0.0092,-0.0061)));
+    let weight=color.a*color.a*gust;
+    let sweep=weight*(2.1+3.1*sin(phase)+0.79*sin(ripple));
+    let hem=pos+axis*sweep;
+    let slope=wave*(weight*(3.1*cos(phase)+1.817*cos(ripple)));
+    let drape=normalize(normal-slope*dot(axis,normal)/(1.+dot(axis,slope)));
+    return Surface(clip(hem),hem,drape,uv,vec4f(color.rgb,1.),breeze);
+}
+
 @vertex
 fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
         @location(3) color:vec4f,@location(4) kind:u32,item:Placement) -> Surface {
     var pos=transform(p,item);
     if (kind & 255u)==wind_cutout {pos=foliage(pos,color.a);}
     let normal=normalize(rotate(n/item.size,item.angle));
+    if kind==breeze {return billow(pos,normal,uv,color);}
     let paint=select(color.rgb*item.tint.rgb,color.rgb,color.a>0.);
     let slot=u32(round(item.tint.a*255.));
     if kind==spark {
@@ -393,6 +409,7 @@ fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
     return Surface(clip(pos),pos,normal,uv,vec4f(paint,color.a),surface_kind);
 }
 
+const canvas = 4u;
 const mushroom_cap = 11u;
 const mushroom_stem = 14u;
 const flagstones = 15u;
@@ -402,6 +419,7 @@ const woodland = 22u;
 const window = 23u;
 const lantern = 24u;
 const spark = 88u;
+const breeze = 89u;
 const painted_ground = 128u;
 const foreground_flag = 256u;
 const roof_flag = 512u;
@@ -478,7 +496,8 @@ fn cloth(v:Surface, dx:vec2f, dy:vec2f) -> Material {
     let span = max(dot(dx,dx),dot(dy,dy));
     let mip = 0.5 * log2(max(1.e-10,span)) + log2(f32(textureDimensions(materials).x));
     var base = v.tint.rgb;
-    let tile = i32(v.kind)-select(0,1,v.kind>=flagstones);
+    let weave=select(v.kind,canvas,v.kind==breeze);
+    let tile = i32(weave)-select(0,1,weave>=flagstones);
     let soil = v.kind==5u || v.kind==8u;
     var uv = v.uv;
     let patchwork = noise(v.pos.xy/287.);
@@ -668,7 +687,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
     var n = normalize(v.normal);
     var base = v.tint.rgb;
     var gloss = 0.065;
-    if v.kind<10u || (v.kind>=flagstones && v.kind<=shingles) {
+    if v.kind<10u || (v.kind>=flagstones && v.kind<=shingles) || v.kind==breeze {
         let material = cloth(v,dx,dy);
         let detail = material.detail;
         base = material.base;
@@ -681,6 +700,14 @@ fn surface(v:Surface) -> @location(0) vec4f {
         let tangent = normalize(cross(n,axis));
         let bitangent = cross(tangent,n);
         n = normalize(n*detail.z + (detail.x*tangent+detail.y*bitangent)*0.82);
+        if v.kind==breeze {
+            let spun=mix(v.tint.rgb,base,0.42);
+            let exposure=sunshine(v.pos+scene.sun.xyz*9.);
+            let wrap=0.26+0.83*max(0.,dot(-n,scene.sun.xyz));
+            let transmitted=spun*(scene.ambient.rgb*0.15+scene.daylight.rgb*exposure*wrap);
+            let reflected=illuminate(v.pos,n,v.pixel.xy,spun,gloss,exposure);
+            return shaded(v.pos,reflected+transmitted);
+        }
         if v.kind==2u || v.kind==3u || v.kind==7u {
             gloss=0.32;
         }
