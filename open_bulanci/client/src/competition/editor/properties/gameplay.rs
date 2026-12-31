@@ -271,21 +271,21 @@ impl Editor {
 
                 rows.push(button("Insert", "Add frame", Press::Add));
                 rows.push(button("Remove", "Cut frame", Press::Remove));
-                rows.push(link("part", "Bound to", Kind::Part, true));
+                let clip = &self.doc.full.interactions.animations[id.1];
+                rows.push(link("part", "Bound to", Kind::Part, !clip.on_break));
                 if v["part"].is_number() && list(v, "/stages").is_empty() {
-                    let broken = v["on_break"] == true;
                     rows.push(button(
                         "On break",
-                        if broken { "Yes" } else { "No" },
+                        if clip.on_break { "Yes" } else { "No" },
                         Press::ToggleBreak,
                     ));
-                    if broken {
-                        rows.push(Row::toggle(
-                            "Hold last",
-                            v["hold_last"] == true,
-                            Field::Toggle(path("hold_last")),
-                        ));
-                    }
+                }
+                if clip.on_break {
+                    rows.push(Row::toggle(
+                        "Hold last",
+                        clip.hold_last,
+                        Field::Toggle(path("hold_last")),
+                    ));
                 }
                 if list(v, "/stages").is_empty() {
                     let text = match (index(&v["trigger"][0]), index(&v["trigger"][1])) {
@@ -294,7 +294,6 @@ impl Editor {
                     };
                     rows.push(row("Guard", text, Control::Trigger));
                 }
-                let clip = &self.doc.full.interactions.animations[id.1];
                 if clip.trigger.is_none() && clip.on_break {
                     rows.push(Row::title("Damage poses"));
                     if i > 0 && i < clip.stages.len() {
@@ -454,9 +453,17 @@ impl Editor {
                 if optional {
                     options.push(Value::Null);
                 }
+                let map = &self.doc.full;
+                let threshold = if id.0 == Kind::Actor {
+                    map.interactions.animations[id.1].stages.last()
+                } else {
+                    None
+                };
                 for i in 0..kind.list(&self.doc.source).len() {
                     if kind == Kind::Portal && i == id.1
                         || path.ends_with("shield") && v["body"] == i
+                        || path.ends_with("body") && v["shield"] == i
+                        || threshold.is_some_and(|&amount| map.parts[i].hit_points(map) <= amount)
                     {
                         continue;
                     }
@@ -465,6 +472,9 @@ impl Editor {
                 let current = self.doc.source.pointer(&path).unwrap_or(&Value::Null);
                 let target = step(&options, current, by)?;
                 self.doc.edit("Link", |src, _| write(src, &path, target))?;
+                if id.0 == Kind::Actor && !self.doc.sliced {
+                    self.seek_actor(id.1);
+                }
             }
             Control::Facing(path) => {
                 let dir = direction(
@@ -494,6 +504,9 @@ impl Editor {
                     actor["trigger"] = target;
                     Ok(())
                 })?;
+                if !self.doc.sliced {
+                    self.seek_actor(id.1);
+                }
             }
             Control::Button(Press::FitMine) => {
                 let origin = id.position(&self.doc.source);

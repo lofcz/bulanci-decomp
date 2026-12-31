@@ -176,6 +176,12 @@ impl Editor {
                         "Fade foreground art when a player walks behind it"
                     } else if row.label == "Lighting" {
                         "Preview a lighting profile from the active pack"
+                    } else if row.label == "Color" {
+                        "Auto picks a tint when the opponent spawns"
+                    } else if row.label == "Opponent" {
+                        "Opponents spawn at free landing points"
+                    } else if row.label == "Hits" {
+                        "Hits required to defeat this opponent"
                     } else if row.label == "Health" {
                         "Hit points   0 uses surface strength"
                     } else if row.label == "Mode" {
@@ -337,7 +343,14 @@ impl Editor {
                     fill(c, [596, top, 193, 23], PLATE);
                     f.center(c, 692, top + 4, row.label, BLUE);
                 } else {
-                    f.text(c, 596, top + 4, &trim(f, row.label, 76), MUTED);
+                    let width = if let Some([r, g, b]) = row.swatch {
+                        fill(c, [649, top + 4, 18, 16], RIM);
+                        fill(c, [650, top + 5, 16, 14], Color::new(r, g, b, 255));
+                        51
+                    } else {
+                        76
+                    };
+                    f.text(c, 596, top + 4, &trim(f, row.label, width), MUTED);
                 }
             }
         }

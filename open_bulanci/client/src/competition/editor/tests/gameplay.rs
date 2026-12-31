@@ -335,6 +335,7 @@ fn one_way_arrivals_stay_inert_after_adding_and_removing_another_pair() -> Resul
 
 #[test]
 fn roster_and_material_controls_preserve_geometry_and_survive_a_pack_roundtrip() -> Result<()> {
+    use bulanci_core::arena::{combat::Combat, interactions::Opponent, Phase};
     let dir = Sandbox::new()?;
     let mut e = dir.blank()?;
     let pristine = e.doc.source.clone();
@@ -348,24 +349,50 @@ fn roster_and_material_controls_preserve_geometry_and_survive_a_pack_roundtrip()
     e.modify(field(&e, "Penetration"), 1, None)?;
     e.modify(field(&e, "Tag"), 0, Some("siding"))?;
     e.open_roster();
-    for _ in 0..4 {
+    for _ in 0..Opponent::LIMIT {
         e.modify(field(&e, "Rival"), 0, None)?;
     }
     assert!(e.rows().iter().all(|r| r.label != "Rival"));
     e.modify(field(&e, "Opponent"), 1, None)?;
-    e.modify(field(&e, "Weapon"), -1, None)?;
+    for weapon in Opponent::WEAPONS {
+        e.modify(field(&e, "Weapon"), 1, None)?;
+        assert_eq!(e.doc.full.interactions.opponents[0].weapon, Some(weapon));
+    }
+    let tint = |e: &Editor| e.rows()[field(e, "Color")].swatch;
+    assert_eq!(tint(&e), None);
+    for id in 0..Opponent::COLORS {
+        e.modify(field(&e, "Color"), 1, None)?;
+        assert_eq!(tint(&e), Some(crate::arena::player_color(id)));
+    }
     e.modify(field(&e, "Color"), 1, None)?;
+    assert_eq!(tint(&e), None);
+    e.modify(field(&e, "Color"), 1, None)?;
+    for limit in [Opponent::SPEED.start(), Opponent::SPEED.end()] {
+        e.modify(field(&e, "Speed %"), 0, Some(&limit.to_string()))?;
+    }
     e.modify(field(&e, "Speed %"), 0, Some("155"))?;
     e.modify(field(&e, "Hits"), 0, Some("4"))?;
     assert!(e.modify(field(&e, "Speed %"), 0, Some("300")).is_err());
     let arena = game(&e)?;
     let loaded = arena.frame().map();
     let rivals = &loaded.interactions.opponents;
-    assert_eq!(rivals.len(), 4);
+    assert_eq!(rivals.len(), Opponent::LIMIT);
     assert_eq!(rivals[0].weapon, Some(bulanci_core::arena::Weapon::Rocket));
     assert_eq!(rivals[0].hits, 4);
     assert_eq!(rivals[0].color, Some(0));
     assert_eq!(rivals[0].speed_percent, 155);
+    let mut frame = arena.frame().clone();
+    frame.phase = Phase::Live;
+    Combat::default().step(&mut frame, &[]);
+    let actors = &frame.interactions.patrols;
+    assert_eq!(actors.len(), Opponent::LIMIT);
+    for (actor, profile) in actors.iter().zip(rivals) {
+        assert_eq!(actor.opponent(loaded), Some(profile));
+        assert_eq!(actor.hits, profile.hits);
+        assert!(profile.color.is_none_or(|value| value == actor.color));
+        assert!(profile.weapon.is_none_or(|value| value == actor.weapon));
+        assert!(loaded.drops.contains(&actor.pos));
+    }
     assert_eq!(loaded.ground, ground);
     assert_eq!(loaded.name, title);
     assert_eq!(loaded.surfaces[i].penetration, penetration + 5);
@@ -373,9 +400,61 @@ fn roster_and_material_controls_preserve_geometry_and_survive_a_pack_roundtrip()
     assert_eq!(e.doc.source["solids"], pristine["solids"]);
     assert_eq!(e.doc.source["drops"], pristine["drops"]);
     e.modify(field(&e, "Remove"), 0, None)?;
-    assert_eq!(e.doc.full.interactions.opponents.len(), 3);
+    assert_eq!(e.doc.full.interactions.opponents.len(), Opponent::LIMIT - 1);
     e.doc.undo(false)?;
     assert_eq!(&e.doc.full.interactions.opponents, rivals);
+    Ok(())
+}
+#[test]
+fn guarded_animations_only_offer_compatible_owners() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "retail_eight_bit")?;
+    let (clip, track) = e
+        .doc
+        .full
+        .interactions
+        .animations
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, a)| a.stages.len())
+        .unwrap();
+    let threshold = *track.stages.last().expect("damage poses");
+    let owner = usize::from(track.part.unwrap());
+    let hold = track.hold_last;
+    let eligible = e
+        .doc
+        .full
+        .parts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, part)| (part.hit_points(&e.doc.full) > threshold).then_some(i))
+        .collect::<Vec<_>>();
+    assert!(eligible.len() > 1 && eligible.len() < e.doc.full.parts.len());
+    let at = eligible.iter().position(|&i| i == owner).unwrap();
+    e.select(Id(Kind::Actor, clip), false);
+    e.modify(field(&e, "Bound to"), 1, None)?;
+    let next = eligible[(at + 1) % eligible.len()];
+    assert_eq!(
+        e.doc.full.interactions.animations[clip].part,
+        Some(next as u16)
+    );
+    e.modify(field(&e, "Bound to"), -1, None)?;
+    e.modify(field(&e, "Hold last"), 0, None)?;
+    let sentry = &e.doc.full.interactions.sentries[0];
+    let body = sentry.body;
+    let shield = sentry.shield.unwrap();
+    let dir = i32::from(shield) - i32::from(body);
+    assert_eq!(dir.abs(), 1);
+    e.select(Id(Kind::Sentry, 0), false);
+    e.modify(field(&e, "Body"), dir, None)?;
+    let game = game(&e)?;
+    let layout = &game.frame().map().interactions;
+    let clip = &layout.animations[clip];
+    assert_eq!(clip.part, Some(owner as u16));
+    assert_eq!(clip.hold_last, !hold);
+    assert_eq!(clip.stages.last(), Some(&threshold));
+    assert_eq!(layout.sentries[0].shield, Some(shield));
+    assert_eq!(i32::from(layout.sentries[0].body), i32::from(shield) + dir);
     Ok(())
 }
 #[test]

@@ -35,7 +35,9 @@ impl Editor {
                 .color
                 .map_or("Auto".to_string(), |i| format!("Tint {}", i + 1));
             rows.push(Row::new("Opponent", slot, Field::Rival(Edit::Select)));
-            rows.push(Row::new("Color", tint, Field::Rival(Edit::Color)));
+            let mut color = Row::new("Color", tint, Field::Rival(Edit::Color));
+            color.swatch = rival.color.map(crate::arena::player_color);
+            rows.push(color);
             rows.push(Row::new(
                 "Weapon",
                 rival.weapon.map_or("Auto", Weapon::name),
@@ -55,7 +57,7 @@ impl Editor {
             ));
             rows.push(Row::new("Remove", "Drop rival", Field::Rival(Edit::Remove)));
         }
-        if n < 4 {
+        if n < Opponent::LIMIT {
             rows.push(Row::new("Rival", "Add rival", Field::Rival(Edit::Add)));
         }
     }
@@ -82,18 +84,14 @@ impl Editor {
                 slot = slot.min(rivals.len().saturating_sub(1));
             }
             Edit::Weapon => {
-                let weapons = [
-                    None,
-                    Some(Weapon::Pistol),
-                    Some(Weapon::Shotgun),
-                    Some(Weapon::MachineGun),
-                    Some(Weapon::Rocket),
-                ];
+                let weapons = std::iter::once(None)
+                    .chain(Opponent::WEAPONS.into_iter().map(Some))
+                    .collect::<Vec<_>>();
                 rivals[slot].weapon = step(&weapons, &rivals[slot].weapon, by)?;
             }
             Edit::Color => {
                 let options = std::iter::once(None)
-                    .chain((0..8).map(Some))
+                    .chain((0..Opponent::COLORS).map(Some))
                     .collect::<Vec<_>>();
                 rivals[slot].color = step(&options, &rivals[slot].color, by)?;
             }

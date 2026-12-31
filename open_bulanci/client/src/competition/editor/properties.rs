@@ -31,6 +31,7 @@ enum Field {
 pub(super) struct Row {
     pub label: &'static str,
     pub value: String,
+    pub swatch: Option<[u8; 3]>,
     field: Field,
 }
 
@@ -50,6 +51,7 @@ impl Row {
         Self {
             label,
             value: value.into(),
+            swatch: None,
             field,
         }
     }
@@ -176,12 +178,18 @@ impl Editor {
             let base = format!("{}/{}", id.0.path(), id.1);
             let path = |key: &str| format!("{base}/{key}");
             let color = |key: &str| {
+                let channels: [u8; 3] =
+                    std::array::from_fn(|i| num(&path(&format!("{key}/{i}")), 255.) as u8);
                 ["Red", "Green", "Blue"]
                     .into_iter()
                     .enumerate()
-                    .map(|(i, label)| {
+                    .map(move |(i, label)| {
                         let target = path(&format!("{key}/{i}"));
-                        Row::numeric(label, num(&target, 255.), target, 5.)
+                        let mut row = Row::numeric(label, f32::from(channels[i]), target, 5.);
+                        if i == 0 {
+                            row.swatch = Some(channels);
+                        }
+                        row
                     })
                     .collect::<Vec<_>>()
             };
