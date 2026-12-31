@@ -61,6 +61,14 @@ impl Editor {
                 .active(self.tab == tab),
             );
         }
+        if matches!(self.tab, Tab::Scene | Tab::Assets) {
+            b.push(Button::new(
+                [596, 549, 193, 21],
+                "Find   Ctrl+F",
+                Cmd::Find,
+                "Find objects, tags, models and images",
+            ));
+        }
         let count = self.panel_len();
         let scroll = self.offset(count);
         let y = |i: usize| FIRST + (i - scroll) as i32 * ROW;
@@ -373,12 +381,7 @@ impl Editor {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
-                Tab::Logic => return,
-                Tab::Scene => "Shift adds to selection".into(),
-                Tab::Assets if self.browse_images && self.stamp.is_none() => {
-                    "Click an image to preview".into()
-                }
-                Tab::Assets => "Click the map to place".into(),
+                Tab::Logic | Tab::Scene | Tab::Assets => return,
             };
             f.center(c, 692, 551, &trim(f, &status, 193), MUTED);
         }

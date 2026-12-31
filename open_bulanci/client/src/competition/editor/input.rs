@@ -1,3 +1,4 @@
+use super::browser::{Browser, Target};
 use super::project::slug;
 use super::tools::{Drag, Tool};
 use super::view::{Pixel, CENTER};
@@ -45,10 +46,18 @@ impl Editor {
             Cmd::Exit => return self.leave(Leave::Exit, false),
             Cmd::New => return self.leave(Leave::New, false),
             Cmd::Open => {
-                self.modal = Some(Modal::Open(super::browser::Browser::new(
+                self.modal = Some(Modal::Open(Browser::new(
                     self.project.entries(),
                     self.clock.as_millis() as u64,
                 )))
+            }
+            Cmd::Find => {
+                self.modal = Some(Modal::Open(Browser::find(self)));
+            }
+            Cmd::CycleSearch => {
+                if let Some(Modal::Open(browser)) = &mut self.modal {
+                    browser.cycle();
+                }
             }
             Cmd::Save => {
                 self.project.save(&mut self.doc)?;
@@ -83,8 +92,32 @@ impl Editor {
             }
             Cmd::Load(i) => {
                 if let Some(Modal::Open(browser)) = &self.modal {
-                    let location = browser.location(i).context("No such map")?.clone();
-                    return self.leave(Leave::Load(location), false);
+                    let target = browser.target(i).context("No such result")?.clone();
+                    match target {
+                        Target::Map(location) => return self.leave(Leave::Load(location), false),
+                        Target::Object(id) => {
+                            if self.doc.sliced
+                                && !self.doc.marks.iter().any(|&(other, _)| id == other)
+                            {
+                                self.doc.change_layer(0, true)?;
+                            }
+                            self.modal = None;
+                            self.select(id, false);
+                        }
+                        Target::Image(i) | Target::Mesh(i) => {
+                            let image = matches!(target, Target::Image(_));
+                            self.modal = None;
+                            self.tab = super::Tab::Assets;
+                            self.scroll = i.saturating_sub(6);
+                            self.browse_images = image;
+                            self.stamp = None;
+                            self.tool = Tool::Select;
+                            self.view.logic = false;
+                            self.view.pins = None;
+                            return self
+                                .perform(if image { Cmd::Image(i) } else { Cmd::Asset(i) }, false);
+                        }
+                    }
                 }
             }
             Cmd::Undo | Cmd::Redo => {
@@ -268,6 +301,7 @@ impl Editor {
     fn hotkey(&mut self, code: KeyCode, control: bool, shift: bool) -> Result<Option<Cmd>> {
         let cmd = if control {
             match code {
+                KeyF => Cmd::Find,
                 KeyS if shift => Cmd::SaveAs,
                 KeyS => Cmd::Save,
                 KeyO => Cmd::Open,

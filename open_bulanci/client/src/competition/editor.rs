@@ -78,6 +78,8 @@ enum Cmd {
     Confirm,
     Accept,
     Load(usize),
+    Find,
+    CycleSearch,
     Undo,
     Redo,
     Clone,

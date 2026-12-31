@@ -20,6 +20,82 @@ fn paint(editor: &mut Editor, kind: Kind, a: [f32; 3], b: [f32; 3]) -> Result<()
 }
 
 #[test]
+fn find_reaches_hidden_objects_and_pack_assets_without_mutating_the_map() -> Result<()> {
+    use winit::keyboard::KeyCode::*;
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "rooftops")?;
+    let source = e.doc.source.clone();
+    let find = |e: &mut Editor, query: &str| -> Result<()> {
+        let mut input = Input::default();
+        for (code, down) in [
+            (ControlLeft, true),
+            (KeyF, true),
+            (KeyF, false),
+            (ControlLeft, false),
+        ] {
+            input.key(code, down);
+        }
+        e.refresh(&input, Duration::ZERO)?;
+        assert!(matches!(e.modal, Some(Modal::Open(_))));
+        let mut input = Input::default();
+        input.text = query.into();
+        e.refresh(&input, Duration::ZERO)?;
+        Ok(())
+    };
+    let (i, part) = e
+        .doc
+        .full
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.min.z > 0)
+        .unwrap();
+    let tag = part.tag.to_owned();
+    e.doc.change_layer(0, true)?;
+    let target = Id(Kind::Part, i);
+    assert!(!e.doc.marks.iter().any(|&(id, _)| id == target));
+    find(&mut e, &format!("breakable {tag} #{}", i + 1))?;
+    assert!(matches!(&e.modal,Some(Modal::Open(b)) if b.len()==1));
+    key(&mut e, Enter)?;
+    assert_eq!(e.doc.active(), Some(target));
+    assert!(!e.doc.sliced);
+    let name = e
+        .meshes
+        .iter()
+        .copied()
+        .find(|name| name.contains('/'))
+        .unwrap();
+    find(&mut e, &format!("model {name}"))?;
+    key(&mut e, Enter)?;
+    assert_eq!(e.tool, Tool::Mesh);
+    assert_eq!(e.meshes[e.asset], name);
+    let path = e
+        .images
+        .iter()
+        .copied()
+        .find(|path| path.ends_with("/bird.png"))
+        .unwrap();
+    let title = &bulanci_core::arena::content::info(
+        (0..Map::count())
+            .find(|&id| {
+                path.starts_with(&format!(
+                    "maps/{}/",
+                    bulanci_core::arena::content::info(id).slug
+                ))
+            })
+            .unwrap(),
+    )
+    .name;
+    find(&mut e, &format!("{title} bird.png"))?;
+    assert!(matches!(&e.modal,Some(Modal::Open(b)) if b.len()==0));
+    key(&mut e, Tab)?;
+    key(&mut e, Enter)?;
+    assert!(matches!(&e.modal,Some(Modal::Image(sheet)) if sheet.path==path));
+    assert_eq!(e.doc.source, source);
+    Ok(())
+}
+
+#[test]
 fn portal_pairs_route_players_between_edited_landings_and_remap_after_deletion() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut e = dir.blank()?;

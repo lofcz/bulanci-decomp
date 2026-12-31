@@ -4,7 +4,7 @@ mod logic;
 mod overlay;
 mod panel;
 
-use super::browser::ROWS as FILE_ROWS;
+use super::browser::{Filter, Target, ROWS as FILE_ROWS};
 use super::document::Kind;
 use super::project::Location;
 use super::tools::Tool;
@@ -247,12 +247,21 @@ impl Editor {
                                 .active(i == browser.selected),
                         );
                     }
-                    b.push(Button::new(
-                        [197, 473, 118, 30],
-                        "New map",
-                        Cmd::New,
-                        "Start with an empty map",
-                    ));
+                    if browser.filter == Filter::Maps {
+                        b.push(Button::new(
+                            [197, 473, 118, 30],
+                            "New map",
+                            Cmd::New,
+                            "Start with an empty map",
+                        ));
+                    } else {
+                        b.push(Button::new(
+                            [197, 473, 118, 30],
+                            format!("{}  >", browser.filter.label()),
+                            Cmd::CycleSearch,
+                            "Filter by objects, models or images   Tab",
+                        ));
+                    }
                     b.push(
                         Button::new(
                             [332, 473, 38, 30],
@@ -578,7 +587,18 @@ impl Editor {
             }
             Modal::Open(browser) => {
                 panel(c, [174, 59, 452, 482]);
-                f.text(c, 197, 75, "Open map", ACCENT);
+                let maps = browser.filter == Filter::Maps;
+                f.text(
+                    c,
+                    197,
+                    75,
+                    if maps {
+                        "Open map"
+                    } else {
+                        "Find objects and assets"
+                    },
+                    ACCENT,
+                );
                 let total = browser.len();
                 let range = if total > 0 {
                     format!(
@@ -593,25 +613,54 @@ impl Editor {
                 f.text(c, 603 - f.width(&range), 75, &range, MUTED);
                 self.draw_input(c, f, [195, 103, 410, 35], &browser.line, &browser.query);
                 if browser.query.is_empty() {
-                    f.text(c, 212, 113, "Filter by name, filename or #ID", MUTED);
+                    let text = if maps {
+                        "Filter by name, filename or #ID"
+                    } else {
+                        "Name, tag, material or #ID    /    Tab filters"
+                    };
+                    f.text(c, 212, 113, text, MUTED);
                 }
                 if total == 0 {
-                    f.center(c, 400, 282, "No matching map", PAPER);
+                    f.center(
+                        c,
+                        400,
+                        282,
+                        if maps {
+                            "No matching map"
+                        } else {
+                            "No results"
+                        },
+                        PAPER,
+                    );
                     f.center(c, 400, 311, "Try a shorter search", MUTED);
                 }
                 for (i, loc, _) in browser.visible() {
                     let (name, color) = match loc {
-                        Location::Template(id) => (format!("Pack   #{id}"), BLUE),
-                        Location::File(_) => ("Source".to_owned(), GOLD),
+                        Target::Map(Location::Template(id)) => (format!("Pack   #{id}"), BLUE),
+                        Target::Map(Location::File(_)) => ("Source".to_owned(), GOLD),
+                        Target::Object(id) => (id.0.label().to_owned(), BLUE),
+                        Target::Mesh(_) => ("Model".to_owned(), GOLD),
+                        Target::Image(_) => ("Image".to_owned(), ACCENT),
                     };
                     f.text(c, 197, 156 + (i - browser.start) as i32 * 28, &name, color);
                 }
-                let detail = match browser.location(browser.selected) {
-                    Some(Location::File(path)) => path.display().to_string(),
-                    Some(Location::Template(id)) => {
+                let detail = match browser.target(browser.selected) {
+                    Some(Target::Object(id)) => {
+                        let [x, y, z] = id.position(&self.doc.source);
+                        format!(
+                            "{}   #{}    /    X {x:.0}   Y {y:.0}   Z {z:.0}",
+                            id.0.label(),
+                            id.1 + 1
+                        )
+                    }
+                    Some(Target::Mesh(i)) => format!("Place model    /    {}", self.meshes[*i]),
+                    Some(Target::Image(i)) => self.images[*i].to_owned(),
+                    Some(Target::Map(Location::File(path))) => path.display().to_string(),
+                    Some(Target::Map(Location::Template(id))) => {
                         format!("maps/{}.json", bulanci_core::arena::content::info(*id).slug)
                     }
-                    None => self.project.folder().display().to_string(),
+                    None if maps => self.project.folder().display().to_string(),
+                    None => "Tab switches the search filter".to_owned(),
                 };
                 f.text(c, 197, 512, &trim(f, &detail, 408), MUTED);
             }
@@ -635,11 +684,12 @@ impl Editor {
                     ("Ctrl + Z   /   Ctrl + Y", "Undo or redo"),
                     ("Ctrl + N O S", "New, open and save JSON"),
                     ("Ctrl + B   /   F5", "Compile a .pack or playtest"),
+                    ("Ctrl + F    Tab", "Find objects or assets, switch filter"),
                     ("I    V", "Gameplay tools and walkable floors"),
                     ("K    J    [  ]", "Play effects, rewind or step one tick"),
                 ];
                 for (i, (key, label)) in rows.into_iter().enumerate() {
-                    let y = 106 + i as i32 * 22;
+                    let y = 106 + i as i32 * 21;
                     f.text(c, 130, y, key, BLUE);
                     f.text(c, 323, y, &trim(f, label, 353), PAPER);
                 }
