@@ -647,6 +647,61 @@ fn keyboard_chords_survive_press_and_release_between_two_frames() -> Result<()> 
 }
 
 #[test]
+fn keyboard_shortcuts_keep_their_order_across_frame_boundaries() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let mut input = Input::default();
+    use KeyCode::*;
+    for (key, down) in [
+        (ControlLeft, true),
+        (KeyN, true),
+        (KeyN, false),
+        (ControlLeft, false),
+        (Digit6, true),
+        (Digit6, false),
+    ] {
+        input.key(key, down);
+    }
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert_eq!(editor.doc.map.name, "Untitled");
+    assert_eq!(editor.tool, Tool::Deck);
+    input.reset();
+    let grid = editor.view.grid;
+    for (key, down) in [
+        (KeyN, true),
+        (KeyN, false),
+        (ControlLeft, true),
+        (KeyN, true),
+        (KeyN, false),
+        (ControlLeft, false),
+        (Delete, true),
+        (Delete, false),
+    ] {
+        input.key(key, down);
+    }
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert_ne!(grid, editor.view.grid);
+    assert!(matches!(editor.modal, Some(Modal::Confirm(Leave::New))));
+    Ok(())
+}
+
+#[test]
+fn applying_a_field_includes_text_typed_in_the_same_frame() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    drag(&mut editor, [728., 138.], [728., 138.])?;
+    assert!(matches!(editor.modal, Some(Modal::Edit { .. })));
+    let mut input = Input::default();
+    input.text.push_str("Noční dvůr");
+    input.key(KeyCode::Enter, true);
+    input.key(KeyCode::Enter, false);
+    editor.refresh(&input, Duration::from_millis(32))?;
+    assert!(editor.modal.is_none());
+    assert_eq!(editor.doc.map.name, "Noční dvůr");
+    Ok(())
+}
+
+#[test]
 fn lighting_cycles_through_pack_profiles_and_survives_reopen() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = dir.editor()?;

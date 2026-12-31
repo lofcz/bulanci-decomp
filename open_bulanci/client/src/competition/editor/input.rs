@@ -225,106 +225,65 @@ impl Editor {
         Ok(Action::None)
     }
 
-    fn hotkey(&mut self, input: &Input, dt: f32) -> Result<Option<Cmd>> {
-        let key = |code| input.just_pressed(code);
-        if key(Escape) || input.right_pressed_at.is_some() {
-            if self.drag.take().is_some() {
-                return Ok(None);
-            }
-            if self.tool != Tool::Select || !self.doc.selected.is_empty() {
-                self.reset();
-                self.doc.selected.clear();
-                return Ok(None);
-            }
-            if key(Escape) {
-                return Ok(Some(Cmd::Exit));
-            }
-        }
-        if self.drag.is_some() {
-            return Ok(None);
-        }
-        let first = input
-            .pressed
-            .iter()
-            .copied()
-            .find(|k| !CONTROL.contains(k) && !SHIFT.contains(k) && !ALT.contains(k));
-        let held = |keys| {
-            first.map_or_else(
-                || modifier(input, keys),
-                |code| input.modifier_at_press(code, keys),
-            )
-        };
-        let cmd = if held(CONTROL) {
-            match first {
-                Some(KeyS) if held(SHIFT) => Cmd::SaveAs,
-                Some(KeyS) => Cmd::Save,
-                Some(KeyO) => Cmd::Open,
-                Some(KeyN) => Cmd::New,
-                Some(KeyB) => Cmd::Compile,
-                Some(KeyD) => Cmd::Clone,
-                Some(KeyZ) if held(SHIFT) => Cmd::Redo,
-                Some(KeyY) => Cmd::Redo,
-                Some(KeyZ) => Cmd::Undo,
+    fn hotkey(&mut self, code: KeyCode, control: bool, shift: bool) -> Result<Option<Cmd>> {
+        let cmd = if control {
+            match code {
+                KeyS if shift => Cmd::SaveAs,
+                KeyS => Cmd::Save,
+                KeyO => Cmd::Open,
+                KeyN => Cmd::New,
+                KeyB => Cmd::Compile,
+                KeyD => Cmd::Clone,
+                KeyZ if shift => Cmd::Redo,
+                KeyY => Cmd::Redo,
+                KeyZ => Cmd::Undo,
                 _ => return Ok(None),
             }
         } else {
-            for (key_code, tool) in [
-                Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0,
-            ]
-            .into_iter()
-            .zip(Tool::ALL)
-            {
-                if key(key_code) {
-                    return Ok(Some(Cmd::Tool(tool)));
+            match code {
+                KeyH | F1 => Cmd::Help,
+                F5 => Cmd::Play,
+                KeyF => Cmd::Focus,
+                Home => Cmd::Fit,
+                KeyG => Cmd::Grid,
+                KeyN => Cmd::Snap,
+                KeyM => Cmd::Markers,
+                KeyK => Cmd::Animate,
+                KeyJ => Cmd::Rewind,
+                BracketLeft => Cmd::Step(-1),
+                BracketRight => Cmd::Step(1),
+                KeyP => Cmd::Top,
+                PageUp => Cmd::Floor(1),
+                PageDown => Cmd::Floor(-1),
+                KeyL => Cmd::Slice,
+                Delete | Backspace => Cmd::Delete,
+                Minus => Cmd::Zoom(-1),
+                Equal => Cmd::Zoom(1),
+                ArrowRight | ArrowLeft | ArrowDown | ArrowUp => {
+                    let x = i32::from(code == ArrowRight) - i32::from(code == ArrowLeft);
+                    let y = i32::from(code == ArrowDown) - i32::from(code == ArrowUp);
+                    if self.doc.selected.is_empty() {
+                        self.view.pan([0., 0.], [-32. * x as f32, -32. * y as f32]);
+                    } else if shift {
+                        self.doc
+                            .translate([0., 0., ((x - y) * self.view.grid) as f32])?;
+                    } else {
+                        let step = self.horizontal_grid() as f32;
+                        self.doc.translate([x as f32 * step, y as f32 * step, 0.])?;
+                    }
+                    return Ok(None);
+                }
+                _ => {
+                    let digits = [
+                        Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+                        Digit0,
+                    ];
+                    return Ok(digits
+                        .iter()
+                        .position(|&digit| code == digit)
+                        .map(|i| Cmd::Tool(Tool::ALL[i])));
                 }
             }
-            let turn = i32::from(input.down(KeyE)) - i32::from(input.down(KeyQ));
-            if turn != 0 {
-                self.view.orbit(turn as f32 * dt * 1.6, 0.);
-            }
-            let arrow = |a, b| i32::from(key(a)) - i32::from(key(b));
-            let (x, y) = (arrow(ArrowRight, ArrowLeft), arrow(ArrowDown, ArrowUp));
-            if x != 0 || y != 0 {
-                let step = if held(SHIFT) {
-                    self.view.grid
-                } else {
-                    self.horizontal_grid()
-                } as f32;
-                if self.doc.selected.is_empty() {
-                    self.view.pan([0., 0.], [-32. * x as f32, -32. * y as f32]);
-                } else if held(SHIFT) {
-                    self.doc.translate([0., 0., (x - y) as f32 * step])?;
-                } else {
-                    self.doc.translate([x as f32 * step, y as f32 * step, 0.])?;
-                }
-                return Ok(None);
-            }
-            let shortcuts = [
-                (KeyH, Cmd::Help),
-                (F1, Cmd::Help),
-                (F5, Cmd::Play),
-                (KeyF, Cmd::Focus),
-                (Home, Cmd::Fit),
-                (KeyG, Cmd::Grid),
-                (KeyN, Cmd::Snap),
-                (KeyM, Cmd::Markers),
-                (KeyK, Cmd::Animate),
-                (KeyJ, Cmd::Rewind),
-                (BracketLeft, Cmd::Step(-1)),
-                (BracketRight, Cmd::Step(1)),
-                (KeyP, Cmd::Top),
-                (PageUp, Cmd::Floor(1)),
-                (PageDown, Cmd::Floor(-1)),
-                (KeyL, Cmd::Slice),
-                (Delete, Cmd::Delete),
-                (Backspace, Cmd::Delete),
-                (Minus, Cmd::Zoom(-1)),
-                (Equal, Cmd::Zoom(1)),
-            ];
-            let Some((_, cmd)) = shortcuts.into_iter().find(|&(code, _)| key(code)) else {
-                return Ok(None);
-            };
-            cmd
         };
         Ok(Some(cmd))
     }
@@ -332,6 +291,15 @@ impl Editor {
     fn handle_modal(&mut self, input: &Input, press: Option<Pixel>) -> Result<Action> {
         if input.just_pressed(Escape) || input.right_pressed_at.is_some() {
             return self.perform(Cmd::Cancel, false);
+        }
+        if let Some(Modal::Edit { line, draft, .. }) = &mut self.modal {
+            line.edit(
+                draft,
+                input,
+                self.clock.as_millis() as u64,
+                |c| !c.is_control(),
+                |s| s.len() <= 160,
+            );
         }
         if let Some(cmd) = press.and_then(|at| self.button_at(at)) {
             return self.perform(cmd, false);
@@ -349,15 +317,6 @@ impl Editor {
         }
         if input.wheel != 0. {
             self.scroll_panel(-input.wheel.round() as i32 * 2);
-        }
-        if let Some(Modal::Edit { line, draft, .. }) = &mut self.modal {
-            line.edit(
-                draft,
-                input,
-                self.clock.as_millis() as u64,
-                |c| !c.is_control(),
-                |s| s.len() <= 160,
-            );
         }
         Ok(Action::None)
     }
@@ -385,10 +344,40 @@ impl Editor {
         if self.clean_view {
             return Ok(Action::None);
         }
-        if let Some(cmd) = self.hotkey(input, dt)? {
-            return self.perform(cmd, shift(input));
+        if input.just_pressed(Escape) || input.right_pressed_at.is_some() {
+            if self.drag.take().is_some() {
+                return Ok(Action::None);
+            }
+            if self.tool != Tool::Select || !self.doc.selected.is_empty() {
+                self.reset();
+                self.doc.selected.clear();
+                return Ok(Action::None);
+            }
+            if input.just_pressed(Escape) {
+                return self.perform(Cmd::Exit, false);
+            }
         }
         if self.drag.is_none() {
+            if !control(input) {
+                let turn = i32::from(input.down(KeyE)) - i32::from(input.down(KeyQ));
+                if turn != 0 {
+                    self.view.orbit(turn as f32 * dt * 1.6, 0.);
+                }
+            }
+            for (at, &code) in input.pressed.iter().enumerate() {
+                if CONTROL.contains(&code) || SHIFT.contains(&code) || ALT.contains(&code) {
+                    continue;
+                }
+                let ctrl = input.modifier_at_press(at, CONTROL);
+                let shift = input.modifier_at_press(at, SHIFT);
+                if let Some(cmd) = self.hotkey(code, ctrl, shift)? {
+                    let action = self.perform(cmd, shift)?;
+                    if self.modal.is_some() || self.job.is_some() || !matches!(action, Action::None)
+                    {
+                        return Ok(action);
+                    }
+                }
+            }
             if self.inside && input.wheel != 0. {
                 if self.cursor[0] >= super::ui::PANEL as f32 {
                     self.scroll_panel(

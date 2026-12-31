@@ -18,12 +18,16 @@ pub(crate) struct ButtonChange {
 
 impl Input {
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-    pub(crate) fn modifier_at_press(&self, key: KeyCode, modifiers: &[KeyCode]) -> bool {
+    pub(crate) fn modifier_at_press(&self, index: usize, modifiers: &[KeyCode]) -> bool {
+        let key = self.pressed[index];
+        let previous = self.pressed[..index].iter().filter(|&&k| k == key).count();
         let after = self
             .changes
             .iter()
-            .position(|event| event.pressed && event.source == Source::Key(key))
-            .map_or(&[][..], |at| &self.changes[at + 1..]);
+            .enumerate()
+            .filter(|(_, event)| event.pressed && event.source == Source::Key(key))
+            .nth(previous)
+            .map_or(&[][..], |(at, _)| &self.changes[at + 1..]);
         modifiers.iter().any(|&modifier| {
             after
                 .iter()
