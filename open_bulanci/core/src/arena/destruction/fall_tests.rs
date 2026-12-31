@@ -32,6 +32,53 @@ fn result(height: i32, material: Material, mass: u32, escape: bool) -> Frame {
 }
 
 #[test]
+fn a_fast_falling_load_cannot_cross_an_airborne_player_between_ticks() {
+    let flight = (1..HZ * 10)
+        .find(|&t| drop_distance(t) - drop_distance(t - 1) > HEIGHT + 2)
+        .unwrap();
+    let height = drop_distance(flight);
+    let mut scene = shelf(height, Material::Timber, 42_000);
+    break_part(&mut scene, 0);
+    let last = (1..HZ * 10)
+        .find(|&t| {
+            scene
+                .destruction
+                .falling(scene.map(), t)
+                .next()
+                .unwrap()
+                .drop
+                >= height
+        })
+        .unwrap();
+    scene.tick = last - 1;
+    scene.players[0].pos.z = 2;
+    assert!(scene.terrain().fits(scene.players[0].pos));
+    tick(&mut Combat::default(), &mut scene, &[]);
+    assert!(scene.players[0].pos.z > 0);
+    assert_eq!(scene.players[0].hp, 0);
+    assert!(!scene.destruction.has_falls());
+}
+
+#[test]
+fn riding_on_top_of_a_thin_falling_platform_never_counts_as_a_crush() {
+    let mut scene = panel_range(json!([
+        {"min":[80,112,0],"max":[96,144,128],"material":"Glass","tag":"support"},
+        {"min":[80,112,128],"max":[168,144,130],"material":"Steel","mass_grams":42000,"tag":"platform"}
+    ]));
+    let atop = Point::new(132, 128, 130);
+    scene.players[0].spawn(atop, 0);
+    assert_eq!(scene.terrain().support(atop), atop.z);
+    break_part(&mut scene, 0);
+    let mut combat = Combat::default();
+    for _ in 0..HZ {
+        tick(&mut combat, &mut scene, &[]);
+        assert_eq!(scene.players[0].hp, MAX_HEALTH);
+    }
+    assert!(!scene.destruction.has_falls());
+    assert_eq!(scene.players[0].pos.z, 0);
+}
+
+#[test]
 fn overhead_load_scales_with_mass_height_and_stiffness_but_allows_a_dash() {
     let heavy = result(80, Material::Timber, 42_000, false);
     let low = result(48, Material::Timber, 42_000, false);

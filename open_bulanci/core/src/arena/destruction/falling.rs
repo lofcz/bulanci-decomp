@@ -297,7 +297,13 @@ fn direct_damage(power: i32, gap: i32) -> i32 {
     power * (RADIUS - gap).max(0) / RADIUS
 }
 
-fn land(frame: &mut Frame, fall: Falling, part: &Part, loads: &mut [Compression]) -> bool {
+fn land(
+    frame: &mut Frame,
+    fall: Falling,
+    previous_z: i32,
+    part: &Part,
+    loads: &mut [Compression],
+) -> bool {
     let z = part.min.z - fall.drop;
     let on_ground = z == fall.floor;
     let mut collision = on_ground;
@@ -314,7 +320,7 @@ fn land(frame: &mut Frame, fall: Falling, part: &Part, loads: &mut [Compression]
             || !actor.visible
             || head < z
             || head <= fall.floor
-            || feet.z > z
+            || (feet.z > z && head > previous_z)
             || feet.x <= part.min.x - reach
             || feet.x >= part.max.x + reach
             || feet.y <= part.min.y - reach
@@ -324,11 +330,11 @@ fn land(frame: &mut Frame, fall: Falling, part: &Part, loads: &mut [Compression]
         }
         let (point, gap) = contact(part, feet);
         let direct = gap < RADIUS;
-        if !direct && (!on_ground || gap >= reach) {
+        if !direct && (!on_ground || gap >= reach || feet.z > z) {
             continue;
         }
 
-        let source = Point::new(point.x, point.y, z + 1);
+        let source = Point::new(point.x, point.y, z.max(feet.z) + 1);
         if !terrain.clear(source, combat::aim_at(actor)) {
             continue;
         }
@@ -377,7 +383,8 @@ pub(in crate::arena) fn settle(frame: &mut Frame, local: Option<u8>) {
         if fall.drop == 0 {
             return true;
         }
-        !land(frame, fall, part, &mut loads)
+        let previous_z = part.min.z - body.sample(map, frame.tick.wrapping_sub(1)).drop;
+        !land(frame, fall, previous_z, part, &mut loads)
     });
 
     frame.destruction.falls = bodies;
