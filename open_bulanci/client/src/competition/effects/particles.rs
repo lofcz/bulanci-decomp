@@ -1,6 +1,7 @@
 use super::super::studio::kickback;
 use super::{
     atlas, bearing, offset, scaled, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, PIVOT,
+    TRACER_TICKS,
 };
 use crate::gfx::Color;
 use bulanci_core::arena::{Frame, Point, Weapon, HZ};
@@ -61,7 +62,7 @@ impl View<'_> {
                 let count = 2 + usize::from(damage) / 26;
                 self.feathers(frame, pos, seed + f32::from(victim), age, count, false);
             }
-            Cue::Death(victim) => {
+            Cue::Death { victim, .. } => {
                 let fade = 1. - unit(age, HZ);
                 if let Some(texture) = self.art.fray.get(age as usize) {
                     let anchor = pos + Point::new(0, 0, 14);
@@ -133,8 +134,8 @@ impl View<'_> {
         } else {
             origin + scaled(to - origin, barrel + jet)
         };
-        if weapon == Weapon::Sniper && age < HZ / 4 {
-            let fade = 1. - unit(age, HZ / 4);
+        if weapon == Weapon::Sniper && age < TRACER_TICKS {
+            let fade = 1. - unit(age, TRACER_TICKS);
             self.scene.streak(
                 muzzle,
                 to,

@@ -166,6 +166,33 @@ fn scoped_mouse_peeks_on_decks_show_a_hittable_target() -> Result<()> {
         feed.focus(SILENT, Duration::from_secs_f32(1. / 60.));
         let impact = render(&feed, &format!("{slug}_impact"))?;
         assert_ne!(scoped, impact);
+        assert_eq!(
+            feed.effects.sniper_impact(&frame, 0),
+            Some((target, 1.)),
+            "{slug}"
+        );
+        assert!(feed.effects.sniper_impact(&frame, 1).is_none());
+        if slug == "rooftops" {
+            frame.events.clear();
+            frame.tick += HZ / 8;
+            feed.from_game(SILENT, &frame, Some(0));
+            let burst = render(&feed, "rooftops_burst")?;
+            let (_, strength) = feed.effects.sniper_impact(&frame, 0).unwrap();
+            assert!((0. ..1.).contains(&strength));
+            frame.tick += HZ / 4;
+            feed.from_game(SILENT, &frame, Some(0));
+            let settled = render(&feed, "rooftops_settled")?;
+            assert!(feed.effects.sniper_impact(&frame, 0).is_none());
+            let changed = burst
+                .enumerate_pixels()
+                .filter(|(x, y, p)| {
+                    (*x as f32 - cx).abs() < radius
+                        && (*y as f32 - cy).abs() < radius
+                        && **p != settled[(*x, *y)]
+                })
+                .count();
+            assert!(changed > 200, "only {changed} pixels of the visible impact");
+        }
     }
     Ok(())
 }

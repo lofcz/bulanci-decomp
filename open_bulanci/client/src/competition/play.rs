@@ -434,7 +434,7 @@ impl Feed {
         if let Some(actor) = seat.and_then(|id| frame.player(id)) {
             scene.focus(actor.pos);
             if self.local == seat {
-                scene.exposure = optics::exposure(&self.controls, frame, actor);
+                scene.exposure = optics::exposure(&self.controls, frame, actor, &self.effects);
             }
         }
         cast.scene(&mut scene, camera, frame, seat);

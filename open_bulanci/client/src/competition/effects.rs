@@ -24,6 +24,7 @@ const EXPLOSION_TRACK: u32 = 0x100b2;
 const FRAY_TRACK: u32 = 0x100cc;
 const DEBRIS_START_FRAME: usize = 3;
 const PULSE_TICKS: u32 = HZ / 10;
+const TRACER_TICKS: u32 = HZ / 4;
 
 pub(super) fn charge_lit(frame: &Frame) -> bool {
     frame.phase == Phase::Live
@@ -160,6 +161,26 @@ impl View<'_> {
 }
 
 impl Effects {
+    pub fn sniper_impact(&self, frame: &Frame, shooter: u8) -> Option<(Point, f32)> {
+        self.history.active(frame).find_map(|(mark, age)| {
+            let Cue::Death {
+                victim,
+                sniper: Some(owner),
+            } = mark.cue
+            else {
+                return None;
+            };
+            if owner != shooter
+                || age >= TRACER_TICKS
+                || frame.player(victim).is_some_and(|p| p.alive())
+            {
+                return None;
+            }
+            let center = mark.pos + Point::new(0, 0, combat::HEIGHT / 2);
+            Some((center, 1. - unit(age, TRACER_TICKS).powi(2)))
+        })
+    }
+
     pub fn scene(&self, scene: &mut Scene, frame: &Frame, camera: Camera, cast: &Cast) {
         let mut view = View {
             scene,
@@ -210,7 +231,7 @@ impl Effects {
         };
         if !player.alive() {
             if let Some((_, age)) = self.history.active(frame).find(|(mark, age)| {
-                *age < HZ && matches!(mark.cue,Cue::Death(victim) if victim==player.id)
+                *age < HZ && matches!(mark.cue,Cue::Death { victim, .. } if victim==player.id)
             }) {
                 let fade = 1. - unit(age, HZ);
                 shade(canvas, tint([74, 12, 16], 0.7 * fade));

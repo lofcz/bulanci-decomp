@@ -143,7 +143,7 @@ impl Residue {
                     );
                 }
             }
-            Cue::Death(_) => {
+            Cue::Death { .. } => {
                 let origin = mark.pos + Point::new(0, 0, 10);
                 settle(
                     origin,

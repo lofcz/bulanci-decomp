@@ -229,6 +229,7 @@ pub(super) struct Sample {
     cells: Vec<u128>,
     columns: usize,
     teams: [u128; 2],
+    killed: u128,
     visibility: Vec<OnceLock<u128>>,
     clusters: Vec<Option<usize>>,
 }
@@ -248,12 +249,17 @@ impl Sample {
                 *team |= bit(actor.id);
             }
         }
+        let killed = frame.events.iter().fold(0, |mask, event| match event {
+            Event::Kill { victim, .. } => mask | bit(*victim),
+            _ => mask,
+        });
         let visibility = (0..frame.players.len()).map(|_| OnceLock::new()).collect();
         Self {
             frame,
             cells,
             columns,
             teams,
+            killed,
             visibility,
             clusters: Vec::new(),
         }
@@ -298,6 +304,7 @@ impl Sample {
             viewer,
             recipient,
             mask,
+            killed: self.killed,
             can_see,
             check_contacts: can_see && cached.is_none(),
         }
@@ -331,6 +338,7 @@ pub(super) struct Scope<'a> {
     viewer: Option<&'a Actor>,
     recipient: Option<u8>,
     pub mask: u128,
+    killed: u128,
     can_see: bool,
     check_contacts: bool,
 }
@@ -342,7 +350,11 @@ impl Scope<'_> {
                 && self.frame.player(id).is_some_and(|p| {
                     p.connected
                         && p.visible
-                        && self.sees_at(combat::aim_at(p), Some(usize::from(id)), p.alive())
+                        && self.sees_at(
+                            combat::aim_at(p),
+                            Some(usize::from(id)),
+                            p.alive() || self.killed & bit(id) != 0,
+                        )
                 })
     }
 
@@ -724,6 +736,56 @@ mod tests {
             actor.spawn(Point::new(80, 260 + 2 * i32::from(actor.id), 0), 0);
         }
         frame
+    }
+
+    #[test]
+    fn a_partial_peek_keeps_its_hit_visible_for_the_death_tick_only() {
+        let mut frame = crowd();
+        frame.players.truncate(2);
+        frame.map = crate::arena::map_id("rooftops").unwrap();
+        frame.players[0].spawn(Point::new(1996, 1560, 106), 0);
+        frame.players[1].spawn(Point::new(1996, 1302, 0), 0);
+        frame.players[0].weapon = Weapon::Sniper;
+        let eye = combat::aim_at(&frame.players[0]);
+        let center = combat::aim_at(&frame.players[1]);
+        assert!(!combat::visible(&frame, eye, center));
+        let target = combat::body_target(&frame, eye, center).unwrap();
+        combat::Combat::default().step(
+            &mut frame,
+            &[crate::arena::Command {
+                aim: target,
+                fire: true,
+                scoped: true,
+                ..Default::default()
+            }],
+        );
+        assert!(!frame.players[1].alive());
+        let sees_hit = |f: &Frame| {
+            let view = perspective(f, 0).0;
+            assert!(view
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::Kill { victim: 1, .. })));
+            let hit = view
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::Hit { victim: 1, .. }));
+            assert_eq!(view.players[1].visible, hit);
+            hit
+        };
+        assert!(sees_hit(&frame));
+        frame.players[0].flash_until = frame.tick + 1;
+        assert!(!sees_hit(&frame));
+        frame.players[0].flash_until = 0;
+        frame.smokes.push(crate::arena::Smoke {
+            pos: frame.players[1].pos,
+            expires: frame.tick + combat::SMOKE_TICKS / 2,
+        });
+        assert!(!sees_hit(&frame));
+        frame.smokes.clear();
+        frame.tick += 1;
+        frame.events.clear();
+        assert!(!perspective(&frame, 0).0.players[1].visible);
     }
 
     #[test]

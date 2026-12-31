@@ -19,13 +19,13 @@ pub(super) enum Cue {
     Blast(Weapon, bool),
     Impact(Impact),
     Hurt(u8, u8, Point),
-    Death(u8),
+    Death { victim: u8, sniper: Option<u8> },
 }
 
 impl Cue {
     fn lifetime(self) -> u32 {
         match self {
-            Self::Fired(Weapon::Sniper, ..) => HZ / 4,
+            Self::Fired(Weapon::Sniper, ..) => super::TRACER_TICKS,
             Self::Fired(..) => 11,
             Self::Dash(_) => 13,
             Self::Portal => super::portal::TICKS,
@@ -35,7 +35,7 @@ impl Cue {
             Self::Impact(_) => 28,
             Self::Blast(..) => LONGEST,
             Self::Hurt(..) => 36,
-            Self::Death(_) => 78,
+            Self::Death { .. } => 78,
         }
     }
 }
@@ -173,9 +173,15 @@ impl History {
                         add(pos, Cue::Hurt(victim, damage, incoming));
                     }
                 }
-                Event::Kill { victim, .. } => {
+                Event::Kill {
+                    victim,
+                    killer,
+                    weapon,
+                } => {
                     if let Some(p) = frame.player(victim).filter(|p| p.visible) {
-                        add(p.pos, Cue::Death(victim));
+                        let sniper =
+                            (weapon == Weapon::Sniper && killer != victim).then_some(killer);
+                        add(p.pos, Cue::Death { victim, sniper });
                     }
                 }
                 _ => {}
@@ -192,7 +198,13 @@ impl History {
                 Cue::Hurt(subject, strength, patrol.impact()),
             );
             if !patrol.alive() {
-                add(patrol.pos, Cue::Death(subject));
+                add(
+                    patrol.pos,
+                    Cue::Death {
+                        victim: subject,
+                        sniper: None,
+                    },
+                );
             }
         }
         for player in &frame.players {

@@ -1,7 +1,12 @@
 use super::*;
 use bulanci_core::arena::{combat, Actor, Weapon};
 
-pub(super) fn exposure(controls: &Controls, frame: &Frame, actor: &Actor) -> Option<(Point, f32)> {
+pub(super) fn exposure(
+    controls: &Controls,
+    frame: &Frame,
+    actor: &Actor,
+    effects: &Effects,
+) -> Option<(Point, f32)> {
     if !controls.scoped
         || actor.weapon != Weapon::Sniper
         || !actor.alive()
@@ -14,24 +19,28 @@ pub(super) fn exposure(controls: &Controls, frame: &Frame, actor: &Actor) -> Opt
     let radius = (combat::HEIGHT / 2 + combat::RADIUS) as f32 * camera.zoom;
     let mut best = (radius * 1.5).powi(2);
     let mut opening = None;
-    for other in &frame.players {
-        if !other.visible || !other.alive() || actor.allied(other) {
-            continue;
-        }
-        let center = aim_at(other);
+    let mut reveal = |center: Point, strength: f32| {
         let [x, y] = camera.project(center);
         let distance = (x - controls.reticle[0]).powi(2) + (y - controls.reticle[1]).powi(2);
         if distance >= best || eye.distance_squared(center) > i64::from(combat::SNIPER_RANGE).pow(2)
         {
-            continue;
+            return;
         }
         if let Some(target) = combat::body_target(frame, eye, center) {
             if combat::friendly_blocker(frame, actor, target) {
-                continue;
+                return;
             }
             best = distance;
-            opening = Some((target, radius));
+            opening = Some((target, radius * strength));
         }
+    };
+    for other in &frame.players {
+        if other.visible && other.alive() && !actor.allied(other) {
+            reveal(aim_at(other), 1.);
+        }
+    }
+    if let Some((at, strength)) = effects.sniper_impact(frame, actor.id) {
+        reveal(at, strength);
     }
     opening
 }
@@ -156,7 +165,9 @@ fn scoped_foreground_only_opens_near_an_exposed_opponent() -> Result<()> {
     let feet = scene.players[1].pos;
     let mut scope = Controls::new(None);
     scope.camera.center = [center.x as f32, center.y as f32, center.z as f32];
-    let opening = |view: &Controls, frame: &Frame| exposure(view, frame, &frame.players[0]);
+    let effects = Effects::new()?;
+    let opening =
+        |view: &Controls, frame: &Frame| exposure(view, frame, &frame.players[0], &effects);
     assert_eq!(opening(&scope, &scene), None);
     scope.scoped = true;
     assert_eq!(
