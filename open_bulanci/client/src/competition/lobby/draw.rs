@@ -47,7 +47,7 @@ fn label(d: &mut Deck, mut x: i32, y: i32, text: &str, color: Color) {
                 src.width * 2.,
                 src.height * 2.,
             );
-            d.canvas.sprite(&face.atlas, Some(src), dst, color);
+            d.canvas.glyph(&face.atlas, src, dst, color);
         }
         x += if glyph.width == 0 {
             face.default_width as i32 / 2

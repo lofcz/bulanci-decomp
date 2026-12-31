@@ -7,7 +7,10 @@ struct Vertex {
     @location(1) @interpolate(flat) tint: vec4f,
     @location(2) disc: vec2f,
     @location(3) @interpolate(flat) shape: u32,
+    @location(4) @interpolate(flat) bounds: vec4f,
 }
+
+const GLYPH = 3u;
 
 const corners = array<vec2f, 4>(
     vec2f(0,0), vec2f(1,0), vec2f(0,1), vec2f(1,1)
@@ -24,12 +27,44 @@ fn quad(@builtin(vertex_index) vertex: u32,
         @location(4) tint: vec4f, @location(5) shape: u32) -> Vertex {
     let c = corners[vertex];
     let position = (origin + c.x * across + c.y * down) / vec2f(800,600);
-    let uv = region.xy + c * region.zw;
+    var uv = region.xy + c * region.zw;
+    if shape == GLYPH {
+        let step = region.zw / (vec2f(across.x, down.y) - 2.0);
+        uv += (c * 2.0 - 1.0) * step;
+    }
     let disc = select(vec2f(0.0), c * 2.0 - 1.0, shape == 2u);
-    return Vertex(clip(position), uv, tint, disc, shape);
+    return Vertex(clip(position), uv, tint, disc, shape, vec4f(region.xy, region.xy + region.zw));
 }
 
-fn blend(v: Vertex) -> vec4f {
+fn glyph_sample(p: vec2i, bounds: vec4f) -> vec4f {
+    if any(p < vec2i(bounds.xy)) || any(p >= vec2i(bounds.zw)) {
+        return vec4f(0.0);
+    }
+    let c = textureLoad(atlas, p, 0);
+    return vec4f(c.rgb * c.a, c.a);
+}
+
+fn glyph(v: Vertex, width: vec2f) -> vec4f {
+    let start = v.uv - width * 0.5;
+    let p = vec2i(floor(start));
+    let weight = saturate((fract(start) + width - 1.0) / width);
+    let upper = mix(glyph_sample(p, v.bounds),
+                    glyph_sample(p + vec2i(1, 0), v.bounds), weight.x);
+    let lower = mix(glyph_sample(p + vec2i(0, 1), v.bounds),
+                    glyph_sample(p + vec2i(1, 1), v.bounds), weight.x);
+    return mix(upper, lower, weight.y) * vec4f(v.tint.rgb, 1.0) * v.tint.a;
+}
+
+fn blend(v: Vertex, filter_text: bool) -> vec4f {
+    let width = fwidth(v.uv);
+    if v.shape == GLYPH {
+        if filter_text && textureDimensions(background).x % 800u != 0u {
+            return glyph(v, width);
+        }
+        if any(v.uv < v.bounds.xy) || any(v.uv >= v.bounds.zw) {
+            discard;
+        }
+    }
     if dot(v.disc, v.disc) > 1.0 {
         discard;
     }
@@ -60,7 +95,7 @@ fn blend(v: Vertex) -> vec4f {
     }
     let previous = textureLoad(background, vec2i(v.position.xy), 0);
     let dst = vec3i(round(previous.rgb * 255.0));
-    let fill = v.shape != 0u;
+    let fill = v.shape == 1u || v.shape == 2u;
     let base = select(dst, src, fill);
     let change = select((src - dst) * alpha, (dst - src) * (255 - alpha), fill);
     let color = base + change / vec3i(255);
@@ -69,19 +104,19 @@ fn blend(v: Vertex) -> vec4f {
 
 @fragment
 fn sprite(v: Vertex) -> @location(0) vec4f {
-    return blend(v);
+    return blend(v, true);
 }
 
 @fragment
 fn sprite_rgb565(v: Vertex) -> @location(0) vec4f {
-    let rgb = vec3i(round(blend(v).rgb * 255.0)) & vec3i(248, 252, 248);
+    let rgb = vec3i(round(blend(v, false).rgb * 255.0)) & vec3i(248, 252, 248);
     return vec4f(vec3f(rgb) / 255.0, 1.0);
 }
 
 @vertex
 fn screen(@builtin(vertex_index) vertex: u32) -> Vertex {
     let c = corners[vertex];
-    return Vertex(clip(c), c * vec2f(textureDimensions(atlas)), vec4f(1.0), vec2f(0.0), 0u);
+    return Vertex(clip(c), c * vec2f(textureDimensions(atlas)), vec4f(1.0), vec2f(0.0), 0u, vec4f(0.0));
 }
 
 fn screen_color(uv: vec2f) -> vec4f {

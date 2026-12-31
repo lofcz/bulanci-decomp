@@ -163,6 +163,7 @@ pub(crate) struct Quad {
 }
 
 impl Quad {
+    const GLYPH: u32 = 3;
     const CHANNEL_FILL: u32 = 1 << 24;
 
     pub(crate) fn blends(&self) -> bool {
@@ -215,6 +216,23 @@ impl Canvas {
             texture: texture.clone(),
             range: index..index + 1,
         });
+    }
+
+    pub(crate) fn glyph(&mut self, atlas: &Texture, src: Rect, dest: Rect, tint: Color) {
+        if self.world.is_none() {
+            return self.sprite(atlas, Some(src), dest, tint);
+        }
+        self.emit(
+            Some(atlas),
+            Quad {
+                origin: [dest.x - 1., dest.y - 1.],
+                across: [dest.width + 2., 0.],
+                down: [0., dest.height + 2.],
+                region: [src.x, src.y, src.width, src.height],
+                tint,
+                shape: Quad::GLYPH,
+            },
+        );
     }
 
     pub fn sprite(&mut self, texture: &Texture, source: Option<Rect>, mut dest: Rect, tint: Color) {

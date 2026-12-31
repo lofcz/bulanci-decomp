@@ -440,7 +440,8 @@ fn pipeline(
             compilation_options: Default::default(),
             targets: &[Some(gpu::ColorTargetState {
                 format: surface.unwrap_or(FORMAT),
-                blend: None,
+                blend: (surface.is_none() && depth == ColorDepth::TrueColor)
+                    .then_some(gpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 write_mask: gpu::ColorWrites::ALL,
             })],
         }),

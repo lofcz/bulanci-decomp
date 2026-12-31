@@ -123,6 +123,52 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     #[ignore = "requires a wgpu adapter"]
+    fn thin_glyphs_keep_their_weight_without_sampling_the_next_character() -> anyhow::Result<()> {
+        use crate::competition::world::Scene;
+        use crate::gfx::{Canvas, Color, Rect, Texture};
+        use bulanci_core::arena::Frame;
+
+        let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+        let mut canvas = Canvas::new();
+        canvas.world = Some(Scene::new(Default::default(), &Frame::default()));
+        canvas.draw_rectangle(480, 12, 150, 42, Color::new(0, 0, 0, 255));
+        let sheet = Texture::from_rgba(
+            3,
+            5,
+            [0, 255, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255].repeat(5),
+        )?;
+        let stems = [(500, 255), (511, 255), (522, 128), (533, 255), (544, 255)];
+        for (x, a) in stems {
+            canvas.glyph(
+                &sheet,
+                Rect::new(1., 0., 1., 5.),
+                Rect::new(x as f32, 30., 1., 5.),
+                Color::new(255, 255, 255, a),
+            );
+        }
+        for scale in [1., 1.005, 1.4, 1.5, 1.8, 2.] {
+            renderer.set_arena_scale(Some(scale));
+            renderer.draw(&canvas)?;
+            let capture = renderer.capture()?;
+            for (x, alpha) in stems {
+                let left = scale * x as f32;
+                let right = left + scale;
+                for column in left as u32 - 1..=right.ceil() as u32 {
+                    let [red, green, blue, a] = capture.get_pixel(column, (32. * scale) as u32).0;
+                    let fraction =
+                        (right.min((column + 1) as f32) - left.max(column as f32)).max(0.);
+                    let expected = (fraction * f32::from(alpha)).round() as u8;
+                    assert!(red.abs_diff(expected) <= 1, "scale {scale}, stem {x}, column {column} measured {red}, expected {expected}");
+                    assert_eq!([green, blue, a], [0, 0, 255]);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter"]
     fn resizing_preserves_lighting_translucent_hud_and_classic_resolution() -> anyhow::Result<()> {
         use crate::competition::world::{Camera, Scene};
         use crate::gfx::{Canvas, Color};

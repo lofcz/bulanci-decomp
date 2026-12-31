@@ -150,7 +150,7 @@ impl BitmapFont {
                 let src_h = (m.height as u16 - m.offset_y as u16) as f32;
                 let src = Rect::new(m.offset_x as f32, m.offset_y as f32, m.width as f32, src_h);
                 let dest = Rect::new(pen_x, y + m.offset_y as f32, src.width, src.height);
-                d.sprite(atlas, Some(src), dest, color);
+                d.glyph(atlas, src, dest, color);
             }
             pen_x += (self.char_advance(b) + char_spacing) as f32;
         }
