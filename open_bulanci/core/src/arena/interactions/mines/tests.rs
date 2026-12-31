@@ -1,0 +1,119 @@
+use super::*;
+use crate::arena::{content::Playtest, map_id, Command, Event, Phase, Weapon, SOLO};
+use serde_json::json;
+use std::sync::Arc;
+
+fn map(points: Vec<Point>) -> Frame {
+    let id = map_id("retail_exitus").unwrap();
+    let mut source = Map::source(id);
+    source["interactions"] = json!({"mines":points});
+    let map = Arc::new(Map::preview(&source).unwrap());
+    Frame {
+        map: id,
+        playtest: Some(Playtest(map)),
+        phase: Phase::Live,
+        ..Default::default()
+    }
+}
+
+fn world_step(combat: &mut Combat, frame: &mut Frame) -> usize {
+    frame.tick += 1;
+    frame.events.clear();
+    let commands = vec![Command::default(); frame.players.len()];
+    combat.step(frame, &commands);
+    assert!(frame
+        .interactions
+        .valid(frame.map(), frame.players.len(), frame.tick));
+    frame
+        .events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e,
+                Event::Blast {
+                    weapon: Weapon::Mine,
+                    ..
+                }
+            )
+        })
+        .count()
+}
+
+#[test]
+fn clusters_are_indexed_once_and_fire_only_after_two_seconds_of_live_play() {
+    let ground = Point::new(768, 672, 0);
+    let far = Point::new(1104, 272, 0);
+    let mut frame = map(vec![ground, ground, far]);
+    let mut combat = Combat::default();
+    let mut player = Actor {
+        connected: true,
+        team: SOLO,
+        ..Default::default()
+    };
+    player.spawn(ground, 0);
+    frame.players.push(player);
+    for _ in 1..MINE_ARM_TICKS {
+        assert_eq!(world_step(&mut combat, &mut frame), 0);
+        assert!(frame.ordnance.is_empty());
+        assert_eq!(frame.mines_near(ground, 30).count(), 2);
+        assert_eq!(frame.mines().count(), 3);
+    }
+    assert_eq!(world_step(&mut combat, &mut frame), 2);
+    assert_eq!(frame.mines().count(), 1);
+    assert!(!frame.players[0].alive());
+    assert_eq!(frame.players[0].kills, 0);
+    frame.tick += 90 * crate::arena::HZ;
+    assert_eq!(world_step(&mut combat, &mut frame), 0);
+    assert_eq!(frame.mines().count(), 1);
+}
+
+#[test]
+fn blast_chains_are_bounded_and_resume_at_the_same_detonation_after_seek() {
+    let ground = Point::new(768, 672, 0);
+    let count = 1253;
+    let mut frame = map(vec![ground; count]);
+    let mut combat = Combat::default();
+    world_step(&mut combat, &mut frame);
+    frame.tick = MINE_ARM_TICKS;
+    frame.ordnance.push(Projectile {
+        pos: ground + Point::new(12, 0, 1),
+        owner: 0,
+        weapon: Weapon::Explosive,
+        expires: frame.tick,
+        ..Default::default()
+    });
+    let mut total = world_step(&mut combat, &mut frame);
+    assert_eq!(total, CHAIN_BUDGET);
+    let packed = postcard::to_allocvec(&frame.interactions).unwrap();
+    assert!(packed.len() < 512);
+    let mut replay = frame.clone();
+    replay.interactions = postcard::from_bytes(&packed).unwrap();
+    let mut rewind = combat.clone();
+    for _ in 0..count.div_ceil(CHAIN_BUDGET) {
+        let n = world_step(&mut combat, &mut frame);
+        assert!(n <= CHAIN_BUDGET);
+        total += n;
+        assert_eq!(n, world_step(&mut rewind, &mut replay));
+        assert_eq!(frame, replay);
+    }
+    assert_eq!(total, count);
+    assert_eq!(frame.mines().count(), 0);
+}
+
+#[test]
+fn the_viewer_only_receives_known_live_mines() {
+    let mut frame = map(vec![Point::new(768, 672, 0), Point::new(1008, 672, 0)]);
+    let mut actor = Actor {
+        connected: true,
+        team: SOLO,
+        ..Actor::default()
+    };
+    actor.spawn(Point::new(608, 672, 0), 0);
+    frame.players.push(actor);
+    world_step(&mut Combat::default(), &mut frame);
+    let mut scoped = frame.clone();
+    let field = scoped.interactions.minefield.as_mut().unwrap();
+    field.restrict(&frame, frame.player(0), |pos| pos.x < 900);
+    assert_eq!(scoped.mines().count(), 1);
+    assert_eq!(frame.mines().count(), 2);
+}

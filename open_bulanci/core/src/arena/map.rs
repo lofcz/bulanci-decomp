@@ -117,6 +117,7 @@ pub struct Hit {
 
 #[derive(Debug, Default, Clone)]
 struct Sector {
+    mines: Vec<u16>,
     parts: Vec<u16>,
     solids: Vec<u16>,
     areas: Vec<u16>,
@@ -173,6 +174,8 @@ pub struct Map {
     pub width: i32,
     pub height: i32,
     pub solids: Vec<Solid>,
+    #[serde(default)]
+    pub walkable: Vec<u16>,
     pub lights: Vec<Light>,
     pub spawns: [Vec<Point>; 2],
     pub flags: [Point; 2],
@@ -271,6 +274,10 @@ impl Map {
         let width = self.width / SECTOR;
         let height = self.height / SECTOR;
         self.sectors = vec![Sector::default(); (width * height) as usize];
+        for (i, p) in self.interactions.mines.iter().enumerate() {
+            let slot = p.x / SECTOR + p.y / SECTOR * width;
+            self.sectors[slot as usize].mines.push(i as u16);
+        }
         let bins = |lo: i32, hi: i32, count: i32| {
             0.max((lo - NAV_INSET) / SECTOR)..=(count - 1).min((hi + NAV_INSET) / SECTOR)
         };
@@ -295,6 +302,24 @@ impl Map {
                 }
             }
         }
+    }
+
+    pub(super) fn mine_indices(&self, pos: Point, radius: i32) -> impl Iterator<Item = usize> + '_ {
+        let radius = radius.max(0);
+        let bins = |v: i32, limit: i32| {
+            v.saturating_sub(radius).max(0) / SECTOR
+                ..=v.saturating_add(radius).min(limit - 1) / SECTOR
+        };
+        let cols = bins(pos.x, self.width);
+        let rows = bins(pos.y, self.height);
+        rows.flat_map(move |y| {
+            cols.clone().flat_map(move |x| {
+                self.sectors[(x + y * (self.width / SECTOR)) as usize]
+                    .mines
+                    .iter()
+                    .map(|&i| usize::from(i))
+            })
+        })
     }
 
     fn bin(&self, x: i32, y: i32) -> &Sector {

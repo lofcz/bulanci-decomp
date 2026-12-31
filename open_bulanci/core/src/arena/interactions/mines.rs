@@ -1,0 +1,198 @@
+use super::{Frame, Map, Point, Projectile};
+use crate::arena::{
+    combat::{view_range, Combat, MINE_ARM_TICKS},
+    Actor,
+};
+use serde::{Deserialize, Serialize};
+
+#[cfg(test)]
+mod tests;
+
+const CHAIN_BUDGET: usize = 32;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(in crate::arena) struct Minefield {
+    start: u32,
+    active: Vec<u64>,
+    primed: Vec<u64>,
+}
+
+fn flag(index: usize) -> u64 {
+    1 << (index % 64)
+}
+
+impl Minefield {
+    fn new(map: &Map, start: u32) -> Self {
+        let count = map.interactions.mines.len();
+        let words = count.div_ceil(64);
+        let mut active = vec![u64::MAX; words];
+        if !count.is_multiple_of(64) {
+            active[words - 1] = flag(count) - 1;
+        }
+        Self {
+            start,
+            active,
+            primed: vec![0; words],
+        }
+    }
+
+    pub(super) fn valid(&self, map: &Map, tick: u32) -> bool {
+        let count = map.interactions.mines.len();
+        let words = count.div_ceil(64);
+        count > 0
+            && self.start <= tick
+            && self.active.len() == words
+            && self.primed.len() == words
+            && (count.is_multiple_of(64) || self.active[words - 1] < flag(count))
+            && self
+                .primed
+                .iter()
+                .zip(&self.active)
+                .all(|(&fuse, &present)| fuse & !present == 0)
+    }
+
+    fn armed(&self, tick: u32) -> bool {
+        tick.saturating_sub(self.start) >= MINE_ARM_TICKS
+    }
+
+    fn contains(&self, id: usize) -> bool {
+        self.active
+            .get(id / 64)
+            .is_some_and(|bits| *bits & flag(id) != 0)
+    }
+
+    fn projectile(&self, map: &Map, id: usize) -> Projectile {
+        Projectile::map_mine(id as u32, map.interactions.mines[id], self.start)
+    }
+
+    pub(in crate::arena) fn restrict(
+        &mut self,
+        frame: &Frame,
+        viewer: Option<&Actor>,
+        sees: impl Fn(Point) -> bool,
+    ) {
+        self.active.fill(0);
+        self.primed.fill(0);
+        if let Some(viewer) = viewer {
+            for p in frame.mines_near(
+                crate::arena::combat::aim_at(viewer),
+                view_range(viewer.weapon),
+            ) {
+                if sees(p.pos) {
+                    let i = p.id as usize;
+                    self.active[i / 64] |= flag(i);
+                }
+            }
+        }
+    }
+
+    fn prime(
+        &mut self,
+        map: &Map,
+        terrain: crate::arena::destruction::Terrain<'_>,
+        pos: Point,
+        radius: i32,
+        from: Point,
+    ) {
+        for i in map.mine_indices(pos, radius) {
+            let bit = flag(i);
+            let block = i / 64;
+            if self.active[block] & !self.primed[block] & bit == 0 {
+                continue;
+            }
+            let point = self.projectile(map, i).pos;
+            if point.distance_squared(pos) < i64::from(radius).pow(2) && terrain.clear(from, point)
+            {
+                self.primed[block] |= bit;
+            }
+        }
+    }
+}
+
+impl super::State {
+    pub fn mines<'a>(&'a self, map: &'a Map) -> impl Iterator<Item = Projectile> + 'a {
+        let field = self.minefield.as_ref();
+        map.interactions
+            .mines
+            .iter()
+            .enumerate()
+            .filter(move |&(id, _)| field.is_none_or(|m| m.contains(id)))
+            .map(move |(id, &pos)| {
+                Projectile::map_mine(id as u32, pos, field.map_or(0, |m| m.start))
+            })
+    }
+}
+
+impl Frame {
+    pub fn mines(&self) -> impl Iterator<Item = Projectile> + '_ {
+        self.interactions.mines(self.map())
+    }
+
+    pub fn mines_near(&self, pos: Point, radius: i32) -> impl Iterator<Item = Projectile> + '_ {
+        let map = self.map();
+        self.interactions.minefield.iter().flat_map(move |field| {
+            map.mine_indices(pos, radius)
+                .filter(|&id| field.contains(id))
+                .map(move |id| field.projectile(map, id))
+                .filter(move |p| p.pos.distance_squared(pos) <= i64::from(radius).pow(2))
+        })
+    }
+}
+
+pub(in crate::arena) fn blast(frame: &mut Frame, pos: Point, radius: i32) {
+    let Some(mut field) = frame.interactions.minefield.take() else {
+        return;
+    };
+    if field.armed(frame.tick) {
+        field.prime(frame.map(), frame.terrain(), pos, radius, pos);
+    }
+    frame.interactions.minefield = Some(field);
+}
+
+pub(in crate::arena) fn tick(combat: &Combat, frame: &mut Frame, radius: i32) {
+    let map = frame.map();
+    if map.interactions.mines.is_empty() {
+        return;
+    }
+    let Some(mut field) = frame.interactions.minefield.take() else {
+        frame.interactions.minefield =
+            Some(Minefield::new(frame.map(), frame.tick.saturating_sub(1)));
+        return;
+    };
+    if !field.armed(frame.tick) {
+        frame.interactions.minefield = Some(field);
+        return;
+    }
+    let map = frame.map();
+    let terrain = frame.terrain();
+    for actor in &frame.players {
+        if actor.alive() {
+            field.prime(
+                map,
+                terrain,
+                actor.pos,
+                radius,
+                crate::arena::combat::aim_at(actor),
+            );
+        }
+    }
+    for v in &frame.interactions.vampires {
+        if v.alive() {
+            field.prime(map, terrain, v.pos, radius, v.center());
+        }
+    }
+    let mut blasts = Vec::new();
+    for slot in (0..field.primed.len()).rev() {
+        while field.primed[slot] != 0 && blasts.len() < CHAIN_BUDGET {
+            let bit = 63 - field.primed[slot].leading_zeros() as usize;
+            let index = slot * 64 + bit;
+            field.active[slot] &= !flag(index);
+            field.primed[slot] &= !flag(index);
+            blasts.push(field.projectile(map, index));
+        }
+    }
+    frame.interactions.minefield = Some(field);
+    for blast in blasts {
+        combat.explode(frame, &blast);
+    }
+}

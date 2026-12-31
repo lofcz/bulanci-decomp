@@ -5,6 +5,9 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
 mod animation;
+pub(in crate::arena) mod mines;
+pub mod opponents;
+pub use opponents::Opponent;
 mod sentry;
 pub mod vampire;
 pub use animation::{on_break, Animation, Cel, Reaction};
@@ -24,6 +27,9 @@ pub struct Layout {
     pub animations: Vec<Animation>,
     pub sentries: Vec<Sentry>,
     pub vampires: Option<vampire::Nest>,
+    pub mines: Vec<Point>,
+    #[serde(default)]
+    pub opponents: Vec<Opponent>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,12 +70,18 @@ pub struct State {
     pub watches: Vec<Watch>,
     pub reactions: Vec<Reaction>,
     pub vampires: Vec<vampire::Vampire>,
+    #[serde(default)]
+    pub(in crate::arena) minefield: Option<mines::Minefield>,
 }
 
 impl State {
     pub(super) fn valid(&self, map: &Map, roster: usize, tick: u32) -> bool {
         let layout = &map.interactions;
         if !vampire::valid(&self.vampires, map, tick)
+            || self
+                .minefield
+                .as_ref()
+                .is_some_and(|field| !field.valid(map, tick))
             || self.reactions.len() > layout.animations.len()
             || self.reactions.windows(2).any(|w| w[0].part >= w[1].part)
             || self.reactions.iter().any(|r| {
@@ -148,6 +160,10 @@ impl Layout {
         for sentry in &self.sentries {
             sentry.validate(map)?;
         }
+        ensure!(
+            self.opponents.len() <= 4 && self.opponents.iter().all(Opponent::valid),
+            "invalid training opponents"
+        );
         if let Some(nest) = &self.vampires {
             nest.validate(map)?;
         }
@@ -175,8 +191,7 @@ impl Layout {
                 "invalid portal bounds {i}"
             );
             ensure!(
-                !portal.exits.is_empty()
-                    && portal.exits.len() <= self.portals.len()
+                portal.exits.len() <= self.portals.len()
                     && portal
                         .exits
                         .iter()
@@ -202,10 +217,9 @@ impl Layout {
 
 pub fn teleport(frame: &Frame, actor: &mut Actor, start: Point) -> bool {
     let portals = &frame.map().interactions.portals;
-    let Some(source) = portals
-        .iter()
-        .find(|p| inside(actor.pos, p.min, p.max) && !inside(start, p.min, p.max))
-    else {
+    let Some(source) = portals.iter().find(|p| {
+        !p.exits.is_empty() && inside(actor.pos, p.min, p.max) && !inside(start, p.min, p.max)
+    }) else {
         return false;
     };
     let roll = frame.seed ^ (u64::from(frame.tick) << 8) ^ u64::from(actor.id);

@@ -21,6 +21,15 @@ impl Map {
             "map dimensions must be multiples of 128"
         );
         ensure!(
+            self.interactions.mines.len() <= 8192
+                && self.interactions.mines.iter().all(|p| {
+                    (0..self.width).contains(&p.x)
+                        && (0..self.height).contains(&p.y)
+                        && (0..=4096).contains(&p.z)
+                }),
+            "invalid minefield"
+        );
+        ensure!(
             self.solids.len() < u16::MAX as usize
                 && self.parts.len() < u16::MAX as usize
                 && self.lights.len() <= 64,

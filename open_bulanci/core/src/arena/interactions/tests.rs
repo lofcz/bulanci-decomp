@@ -111,6 +111,26 @@ fn the_nest_lands_even_if_the_bird_was_hit_before_its_branch_gave_way() {
 }
 
 #[test]
+fn landing_only_exits_do_not_teleport_or_hide_an_overlapping_source() {
+    let mut frame = scene("retail_eight_bit");
+    let mut src = Map::source(frame.map);
+    let portals = src["interactions"]["portals"].as_array_mut().unwrap();
+    portals[0]["exits"] = serde_json::json!([]);
+    portals[1]["exits"] = serde_json::json!([0]);
+    portals.insert(1, portals[1].clone());
+    portals[1]["exits"] = serde_json::json!([]);
+    let map = std::sync::Arc::new(Map::preview(&src).unwrap());
+    map.interactions.validate(&map).unwrap();
+    frame.playtest = Some(crate::arena::content::Playtest(map.clone()));
+    let portals = &map.interactions.portals;
+    let mut actor = Actor::default();
+    actor.spawn(portals[1].landing, 0);
+    assert!(teleport(&frame, &mut actor, Point::default()));
+    assert_eq!(actor.pos, portals[0].landing);
+    assert!(!teleport(&frame, &mut actor, Point::default()));
+}
+
+#[test]
 fn portal_crossings_predict_the_same_exit_and_keep_aim_without_phantom_steps() {
     let source = scene("retail_eight_bit");
     let portals = &source.map().interactions.portals;

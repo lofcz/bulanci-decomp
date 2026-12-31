@@ -2,8 +2,8 @@ use super::motion::{knockback, limit_speed};
 use super::trace::{Hit, Target};
 use super::{
     aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Combat, Event, Frame,
-    Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS, SMOKE_TICKS,
-    SNIPER_RANGE, SUBPIXEL,
+    Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS,
+    MINE_PROXIMITY, SMOKE_TICKS, SNIPER_RANGE, SUBPIXEL,
 };
 use crate::arena::{
     content::tuning,
@@ -15,7 +15,6 @@ pub(in crate::arena) const PELLETS: u8 = 5;
 const ROCKET_SPEED: i32 = 10 * SUBPIXEL;
 pub(in crate::arena) const BULLET_LIFETIME: u32 = HZ * 2;
 const MINE_LIFETIME: u32 = HZ * 90;
-const MINE_PROXIMITY: i32 = 30;
 pub(super) const GRENADE_RADIUS: i32 = 2;
 
 mod throws;
@@ -59,6 +58,17 @@ impl super::Tuning {
 }
 
 impl Projectile {
+    pub(in crate::arena) fn map_mine(id: u32, pos: Point, start: u32) -> Self {
+        Self {
+            id,
+            owner: crate::arena::MAX_PLAYERS as u8,
+            weapon: Weapon::Mine,
+            pos: pos + Point::new(0, 0, 1),
+            expires: start.saturating_add(MINE_LIFETIME),
+            ..Self::default()
+        }
+    }
+
     const LOSS_BITS: u32 = u8::BITS - destruction::MAX_PENETRATIONS.next_power_of_two().ilog2();
     const LOSS_MASK: u8 = (1 << Self::LOSS_BITS) - 1;
 
@@ -156,6 +166,7 @@ impl Combat {
             _ => self.bullet(frame, p),
         });
         frame.ordnance = active;
+        crate::arena::interactions::mines::tick(self, frame, MINE_PROXIMITY);
     }
 
     fn bullet(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
@@ -362,7 +373,7 @@ pub fn detonate_charge(frame: &mut Frame, pos: Point) {
 }
 
 impl Combat {
-    fn explode(&self, frame: &mut Frame, p: &Projectile) {
+    pub(in crate::arena) fn explode(&self, frame: &mut Frame, p: &Projectile) {
         let radius = blast_radius(p.weapon);
         let nearby = self.history.back().unwrap().actors.nearby(p.pos, radius);
         let peak = tuning().weapons[p.weapon as usize]
@@ -403,7 +414,12 @@ fn damage_at(
     peak * (radius2 - distance2) * exposure / (radius2 * 10 * 100)
 }
 
-pub(crate) fn blast_exposure(terrain: Terrain<'_>, source: Point, center: Point, aim: Point) -> i64 {
+pub(crate) fn blast_exposure(
+    terrain: Terrain<'_>,
+    source: Point,
+    center: Point,
+    aim: Point,
+) -> i64 {
     let up = Point::new(0, 0, super::HEIGHT / 2 - 1);
     let facing = aim - center;
     let side = if facing.x == 0 && facing.y == 0 {
@@ -476,6 +492,7 @@ fn explode(
                 break_light(frame, i);
             }
         }
+        crate::arena::interactions::mines::blast(frame, pos, radius);
         destruction::blast(frame, pos, radius, peak);
     }
 }

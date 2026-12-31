@@ -434,6 +434,11 @@ impl Scope<'_> {
         };
         state.objectives.bomb = self.bomb(frame.objectives.bomb);
         if self.mask != u128::MAX {
+            if let Some(field) = &mut state.interactions.minefield {
+                field.restrict(frame, self.viewer.filter(|_| self.can_see), |pos| {
+                    self.sees(pos)
+                });
+            }
             state
                 .interactions
                 .shots
