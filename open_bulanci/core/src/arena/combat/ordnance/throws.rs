@@ -230,6 +230,55 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point, Point) -> O
     }
 }
 
+fn forecast_contact(
+    map: Terrain<'_>,
+    targets: &mut Targets<'_>,
+    damage: &mut Option<destruction::State>,
+    from: Point,
+    to: Point,
+    velocity: Point,
+) -> Option<Bounce> {
+    let terrain = map.projected(damage.as_ref(), 0);
+    let bounce = collide(terrain, targets, from, to, velocity)?;
+    if let Target::Light(index) = bounce.hit.target {
+        targets.lamps &= !(1 << index);
+    }
+    if let Some(impact) = bounce.impact {
+        if let Some(id) = impact.part {
+            let state =
+                damage.get_or_insert_with(|| map.damage_state().cloned().unwrap_or_default());
+            state.harm(&map, id, impact.energy);
+        }
+    }
+    Some(bounce)
+}
+
+impl Projectile {
+    pub(in crate::arena) fn predict_kick(&mut self, frame: &Frame) -> Option<destruction::State> {
+        let map = frame.terrain();
+        if self.expires <= frame.tick || resting(map, self).is_some() {
+            return None;
+        }
+        let mut players = 0;
+        for (i, p) in frame.players.iter().enumerate() {
+            if p.visible && p.alive() && p.id != self.owner {
+                players |= 1 << i;
+            }
+        }
+        let mut targets = Targets {
+            actors: &frame.players,
+            vampires: &frame.interactions.vampires,
+            players,
+            lamps: lamps(map),
+        };
+        let mut damage = None;
+        toss_step(self, |from, to, velocity| {
+            forecast_contact(map, &mut targets, &mut damage, from, to, velocity)
+        });
+        damage
+    }
+}
+
 fn forecast(
     map: Terrain<'_>,
     mut p: Projectile,
@@ -246,18 +295,8 @@ fn forecast(
             return (p.pos, normal, earliest.max(ahead));
         }
         toss_step(&mut p, |a, b, velocity| {
-            let current = map.projected(forecast.as_ref(), ahead);
-            let bounce = collide(current, &targets, a, b, velocity)?;
-            if let Target::Light(index) = bounce.hit.target {
-                targets.lamps &= !(1 << index);
-            }
-            if let Some(impact) = bounce.impact {
-                if let Some(id) = impact.part {
-                    let state = forecast
-                        .get_or_insert_with(|| map.damage_state().cloned().unwrap_or_default());
-                    state.harm(&map, id, impact.energy);
-                }
-            }
+            let current = map.projected(None, ahead);
+            let bounce = forecast_contact(current, &mut targets, &mut forecast, a, b, velocity)?;
             record(bounce.hit.pos, true);
             Some(bounce)
         });

@@ -319,3 +319,213 @@ fn a_kick_needs_a_grounded_grenade_in_front_on_the_same_walkway() {
     }
     assert!(walk.players[0].pos.x > p.pos.x);
 }
+
+#[test]
+fn predicted_kicks_survive_delayed_acks_and_reject_a_missed_dash() -> anyhow::Result<()> {
+    use crate::arena::net::{Client, Peer, Replicator, SNAPSHOT_INTERVAL};
+    for accepted in [false, true] {
+        for owner in [0, 1] {
+            let from = Point::new(442, 558, 0);
+            let mut scene = actors(from, Point::new(694, 466, 0));
+            let original = loose(
+                &mut scene,
+                Weapon::Explosive,
+                owner,
+                from + Point::new(28, 0, 2),
+            );
+            let mut combat = Combat::default();
+            let mut host = Replicator::default();
+            let mut peer = Peer::new(Some(0));
+            let mut client = Client::new(Some(0));
+            host.begin_tick(&scene);
+            for packet in host.try_packets(&mut peer)? {
+                client.receive(&packet)?;
+            }
+            assert_eq!(client.latest().unwrap().ordnance, [original]);
+            let mut prediction = scene.clone();
+            let mut local = Combat::default();
+            for elapsed in 1..=12 * SNAPSHOT_INTERVAL {
+                let cmd = if elapsed == 1 {
+                    rush()
+                } else {
+                    Command::default()
+                };
+                client.command(scene.tick + 1, cmd);
+                tick(&mut local, &mut prediction, &[cmd]);
+                tick(
+                    &mut combat,
+                    &mut scene,
+                    if accepted {
+                        std::slice::from_ref(&cmd)
+                    } else {
+                        &[]
+                    },
+                );
+                let delivered = elapsed >= 2 * SNAPSHOT_INTERVAL;
+                if delivered && elapsed.is_multiple_of(SNAPSHOT_INTERVAL) {
+                    host.begin_tick(&scene);
+                    for packet in host.try_packets(&mut peer)? {
+                        client.receive(&packet)?;
+                    }
+                }
+
+                let expected = if delivered { &scene } else { &prediction };
+                let draw = client.view(f64::from(scene.tick)).unwrap();
+                assert_eq!(
+                    draw.ordnance, expected.ordnance,
+                    "{elapsed} accepted {accepted} owner {owner}"
+                );
+                if !delivered {
+                    assert_eq!(client.latest().unwrap().ordnance, [original]);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_predicted_grenade_can_break_a_window_before_the_dashing_actor_reaches_it(
+) -> anyhow::Result<()> {
+    use crate::arena::net::{Client, Peer, Replicator};
+    let (mut scene, pane) = window();
+    scene.tick = HZ;
+    let at = scene.players[0].pos + Point::new(0, -28, 2);
+    let initial = loose(&mut scene, Weapon::Explosive, 0, at);
+    let mut combat = Combat::default();
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    host.begin_tick(&scene);
+    for packet in host.try_packets(&mut peer)? {
+        client.receive(&packet)?;
+    }
+    assert!(!client.latest().unwrap().players[1].visible);
+    let mut visible = scene.clone();
+    visible.players.pop();
+    let mut prediction = Combat::default();
+    let mut shattered = false;
+    for elapsed in 1..=dash_ticks() {
+        let cmd = Command {
+            my: -1,
+            dash: elapsed == 1,
+            ..Default::default()
+        };
+        client.command(scene.tick + 1, cmd);
+        tick(&mut combat, &mut scene, &[cmd]);
+        tick(&mut prediction, &mut visible, &[cmd]);
+        let draw = client.view(f64::from(scene.tick)).unwrap();
+        assert_eq!(draw.destruction, scene.destruction);
+        assert_eq!(draw.players[0].pos, visible.players[0].pos);
+        assert_eq!(draw.ordnance, visible.ordnance);
+        if scene.destruction.broken(pane) && !shattered {
+            let wall = &scene.map().parts[pane];
+            assert!(scene.players[0].pos.y > wall.max.y + RADIUS);
+            shattered = true;
+        }
+    }
+    assert!(shattered);
+    let saved = client.latest().unwrap();
+    assert!(!saved.destruction.broken(pane));
+    assert_eq!(saved.ordnance, [initial]);
+    assert_ne!(visible.players[0].pos, scene.players[0].pos);
+    host.begin_tick(&scene);
+    for packet in host.try_packets(&mut peer)? {
+        client.receive(&packet)?;
+    }
+    let corrected = client.view(f64::from(scene.tick)).unwrap();
+    assert!(corrected.players[1].visible);
+    assert_eq!(corrected.players[0].pos, scene.players[0].pos);
+    assert_eq!(corrected.ordnance, scene.ordnance);
+    Ok(())
+}
+
+#[test]
+fn a_short_throw_and_dash_redirect_the_same_grenade_across_tape_seeks() -> anyhow::Result<()> {
+    use crate::arena::{
+        tape::{IndexedPlayback, Recorder, Tape},
+        Arena, Settings,
+    };
+    let settings = Settings {
+        map: crate::arena::map_id("mill")?,
+        seats: 4,
+        ..Settings::new(Mode::Lives)
+    };
+    let mut game = Arena::new(settings)?;
+    let mut recording = Recorder::new(settings);
+    let mut commands = vec![Command::default(); game.frame.players.len()];
+    let mut frames = Vec::new();
+    let mut step = |game: &mut Arena, commands: &mut [Command]| -> anyhow::Result<()> {
+        game.step(commands);
+        recording.append(&game.frame, &[], commands)?;
+        commands.fill(Command::default());
+        frames.push(game.frame.clone());
+        Ok(())
+    };
+    step(&mut game, &mut commands)?;
+    let mut direction = None;
+    for (i, p) in game.frame.players.iter().enumerate() {
+        for (x, y) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            if game
+                .frame
+                .terrain()
+                .clear_pose(p.pos, p.pos + Point::new(168 * x, 168 * y, 0))
+            {
+                direction = Some((i, x, y));
+                break;
+            }
+        }
+        if direction.is_some() {
+            break;
+        }
+    }
+    let (i, x, y) = direction.unwrap();
+    let from = game.frame.players[i].pos;
+    commands[i] = Command {
+        weapon: Some(Weapon::Explosive),
+        aim: from + Point::new(24 * x, 24 * y, 2),
+        fire: true,
+        ..Default::default()
+    };
+    step(&mut game, &mut commands)?;
+    let original = game.frame.ordnance[0];
+    while game.frame.ordnance[0].velocity != Point::default() {
+        step(&mut game, &mut commands)?;
+    }
+    let resting = game.frame.ordnance[0];
+
+    let dash_at = game.frame.tick + 1;
+    commands[i] = Command {
+        mx: x as i8,
+        my: y as i8,
+        dash: true,
+        ..Default::default()
+    };
+    let mut flight = 0;
+    while game.frame.tick < original.expires {
+        step(&mut game, &mut commands)?;
+        if let Some(p) = game.frame.ordnance.first() {
+            assert_eq!(p.id, original.id);
+            assert_eq!(p.expires, original.expires);
+            flight = flight.max(p.pos.distance_squared(resting.pos));
+        }
+    }
+    assert!(flight > 100_i64.pow(2), "{from:?} {resting:?} {flight}");
+    assert!(game.frame.events.iter().any(|e| matches!(
+        e,
+        Event::Blast {
+            weapon: Weapon::Explosive,
+            ..
+        }
+    )));
+    let tape = Tape::decode(&recording.finish()?.encode()?)?;
+    let mut replay = IndexedPlayback::new(tape)?;
+    for tick in [dash_at + 3, dash_at - 1, 1] {
+        replay.restore(tick)?;
+        while replay.frame().tick < replay.duration() {
+            let frame = replay.advance()?;
+            assert_eq!(*frame, frames[frame.tick as usize - 1]);
+        }
+    }
+    Ok(())
+}

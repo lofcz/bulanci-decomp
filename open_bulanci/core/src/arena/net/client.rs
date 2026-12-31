@@ -1,7 +1,7 @@
 use super::super::{
     combat::{self, Combat, HEIGHT, RADIUS},
     destruction::{State, Terrain},
-    Actor, Command, Frame, Phase, Point, HZ,
+    Actor, Command, Frame, Phase, Point, Projectile, HZ,
 };
 use super::{
     interest::bit, packet::Receiver, peer, Feed, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION,
@@ -31,6 +31,7 @@ pub struct Client {
     missing: Option<u32>,
     restoring: bool,
     correction: Point,
+    local_grenades: Vec<u32>,
 }
 
 impl Client {
@@ -46,12 +47,14 @@ impl Client {
             missing: None,
             restoring: false,
             correction: Point::default(),
+            local_grenades: Vec::new(),
         }
     }
 
     pub(crate) fn reconnect(&mut self) {
         self.receiver = Receiver::default();
         self.pending.clear();
+        self.local_grenades.clear();
         self.correction = Point::default();
         self.sounds.clear();
         self.missing = None;
@@ -181,6 +184,15 @@ impl Client {
             self.frames.clear();
             self.correction = Point::default();
         }
+        if self
+            .latest()
+            .is_none_or(|f| f.map != state.map || f.round != state.round)
+        {
+            self.local_grenades.clear();
+        } else {
+            self.local_grenades
+                .retain(|id| state.ordnance.iter().any(|p| *id == p.id));
+        }
         self.feed = feed;
         let last = self
             .frames
@@ -244,10 +256,22 @@ impl Client {
         {
             return Point::default();
         }
-        let Some(old) = predict(prev, id, &self.pending, target).map(|p| p.actor) else {
+        let Some(old) = predict(prev, id, &self.pending, target, &self.local_grenades) else {
             return Point::default();
         };
-        let corrected = predict(state, id, &self.pending, target).map(|p| p.actor);
+        for (_, shot) in old.grenades {
+            if !self.local_grenades.contains(&shot.id)
+                && state
+                    .ordnance
+                    .iter()
+                    .any(|p| p.id == shot.id && p.velocity != Point::default())
+            {
+                self.local_grenades.push(shot.id);
+            }
+        }
+        let old = old.actor;
+        let corrected =
+            predict(state, id, &self.pending, target, &self.local_grenades).map(|p| p.actor);
         let Some(next) = corrected
             .as_ref()
             .or_else(|| state.player(id))
@@ -270,9 +294,16 @@ impl Client {
 
     pub fn view(&self, render_tick: f64) -> Option<Frame> {
         let mut frame = self.latest()?.clone();
+        let mut local_grenades = self.local_grenades.clone();
         if let (Some(id), Some(&(tick, _))) = (self.seat, self.pending.back()) {
-            if let Some(predicted) = predict(&mut frame, id, &self.pending, tick) {
+            if let Some(predicted) = predict(&mut frame, id, &self.pending, tick, &local_grenades) {
                 frame.players[usize::from(id)] = predicted.actor;
+                for (i, p) in predicted.grenades {
+                    frame.ordnance[i] = p;
+                    if !local_grenades.contains(&p.id) {
+                        local_grenades.push(p.id);
+                    }
+                }
                 if let Some(state) = predicted.damage {
                     frame.destruction = state;
                 }
@@ -309,14 +340,22 @@ impl Client {
                 .frames
                 .range(right..)
                 .fold(u128::MAX, |mask, f| mask & f.visible);
-            blend(&mut frame, &a.frame, &b.frame, alpha, self.seat, continuous);
+            blend(
+                &mut frame,
+                &a.frame,
+                &b.frame,
+                alpha,
+                self.seat,
+                continuous,
+                &local_grenades,
+            );
         }
         Some(frame)
     }
 }
 
 pub fn interpolate(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>) {
-    blend(frame, a, b, alpha, local, u128::MAX);
+    blend(frame, a, b, alpha, local, u128::MAX, &[]);
 }
 
 fn can_smooth(frame: &Frame, id: u8, pos: Point) -> bool {
@@ -363,7 +402,15 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
     }
 }
 
-fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>, continuous: u128) {
+fn blend(
+    frame: &mut Frame,
+    a: &Frame,
+    b: &Frame,
+    alpha: f64,
+    local: Option<u8>,
+    continuous: u128,
+    local_grenades: &[u32],
+) {
     if [a, b].iter().any(|f| {
         f.map != frame.map || f.round != frame.round || f.seed != frame.seed || f.mode != frame.mode
     }) {
@@ -449,6 +496,9 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
     let mut before = a.ordnance.iter().peekable();
     let mut after = b.ordnance.iter().peekable();
     for shot in &mut frame.ordnance {
+        if local_grenades.contains(&shot.id) {
+            continue;
+        }
         while before.next_if(|s| s.id < shot.id).is_some() {}
         while after.next_if(|s| s.id < shot.id).is_some() {}
         let Some(left) = before.peek().filter(|s| s.id == shot.id) else {
@@ -464,6 +514,7 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
 struct Prediction {
     actor: Actor,
     damage: Option<State>,
+    grenades: Vec<(usize, Projectile)>,
 }
 
 fn known_exit(frame: &Frame, actor: &Actor, baseline: u32, landing: Point) -> bool {
@@ -482,6 +533,7 @@ fn predict(
     id: u8,
     pending: &VecDeque<(u32, Command)>,
     through: u32,
+    local_grenades: &[u32],
 ) -> Option<Prediction> {
     let mut actor = frame.player(id)?.clone();
     if frame.phase != Phase::Live || !actor.alive() || through <= frame.tick {
@@ -496,6 +548,14 @@ fn predict(
         .peekable();
     let mut held = Command::default();
     let mut baseline = None;
+    let mut grenades = Vec::new();
+    if !local_grenades.is_empty() {
+        for (i, p) in frame.ordnance.iter().enumerate() {
+            if local_grenades.contains(&p.id) {
+                grenades.push((i, *p));
+            }
+        }
+    }
     for tick in start + 1..=end {
         let cmd = if let Some((_, cmd)) = inputs.next_if(|(t, _)| *t == tick) {
             held = cmd;
@@ -512,6 +572,24 @@ fn predict(
                 frame.destruction.harm(&map, part, hit.energy);
             }
         }
+        for (index, velocity) in movement.kicks {
+            if !grenades.iter().any(|(i, _)| *i == index) {
+                grenades.push((index, frame.ordnance[index]));
+            }
+            frame.ordnance[index].velocity = velocity;
+        }
+        if !grenades.is_empty() {
+            std::mem::swap(&mut actor, &mut frame.players[usize::from(id)]);
+            for &(index, _) in &grenades {
+                let mut flight = frame.ordnance[index];
+                if let Some(damage) = flight.predict_kick(frame) {
+                    let before = std::mem::replace(&mut frame.destruction, damage);
+                    baseline.get_or_insert(before);
+                }
+                frame.ordnance[index] = flight;
+            }
+            std::mem::swap(&mut actor, &mut frame.players[usize::from(id)]);
+        }
         if let Some(entry) = movement.portal_entry {
             if !known_exit(frame, &frame.players[usize::from(id)], start, actor.pos) {
                 actor.aim = actor.aim + (entry - actor.pos);
@@ -522,7 +600,14 @@ fn predict(
     }
     frame.tick = start;
     let damage = baseline.map(|original| std::mem::replace(&mut frame.destruction, original));
-    Some(Prediction { actor, damage })
+    for (index, shot) in &mut grenades {
+        std::mem::swap(shot, &mut frame.ordnance[*index]);
+    }
+    Some(Prediction {
+        actor,
+        damage,
+        grenades,
+    })
 }
 
 fn fade(correction: Point, elapsed: f64) -> Point {
