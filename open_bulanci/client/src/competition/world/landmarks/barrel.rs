@@ -1,6 +1,6 @@
 use super::super::Camera;
 use super::{Rect, Texture};
-use bulanci_core::arena::Point;
+use bulanci_core::arena::{interactions::Animation, map::Map, Point};
 
 impl super::Scene {
     pub(in crate::competition) fn sentry_muzzle(
@@ -38,6 +38,7 @@ impl super::Scene {
             .iter()
             .find(|clip| !clip.on_break && clip.trigger == Some([watch.index, watch.lane]))?;
         let (feet, frame) = clip.placement(map, tick, seed, state, damage)?;
+        let feet = anchor(self.camera, map, clip, feet);
         let texture = super::SHEETS.with_borrow_mut(|s| s.get(&clip.texture))?;
         let src = Rect::new(
             f32::from(frame.left),
@@ -48,6 +49,22 @@ impl super::Scene {
         let scale = f32::from(clip.scale) * 0.001;
         origin(self.camera, &texture, src, feet, scale, lane.facing)
     }
+}
+
+pub(super) fn anchor(camera: Camera, map: &Map, clip: &Animation, feet: Point) -> Point {
+    let Some(part) = clip.part else { return feet };
+    if camera.yaw == 0. || !map.interactions.sentries.iter().any(|s| s.body == part) {
+        return feet;
+    }
+    let pivot = map.parts[usize::from(part)].center();
+    let (s, c) = camera.yaw.sin_cos();
+    let x = (feet.x - pivot.x) as f32 * if c < 0. { -1. } else { 1. };
+    let y = (feet.y - pivot.y) as f32;
+    Point::new(
+        pivot.x + (c * x - s * y).round() as i32,
+        pivot.y + (s * x + c * y).round() as i32,
+        feet.z,
+    )
 }
 
 pub(super) fn flip(camera: Camera, lead: Point) -> bool {

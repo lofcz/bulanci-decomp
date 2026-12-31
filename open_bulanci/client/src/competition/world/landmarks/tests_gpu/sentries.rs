@@ -131,6 +131,13 @@ fn every_sentry_shows_its_aim_before_firing_and_clears_the_glint() -> anyhow::Re
                 let shot = draw_shot(&mut gallery, &frame, &fx, &cast, camera)?;
                 let charged = windup.unwrap();
                 let mut control = Scene::new(camera, &charged);
+                let center = map.parts[usize::from(sentry.body)].center();
+                let height = |view: &Scene| {
+                    let [_, body] = view.camera.project(center);
+                    let [_, tip] = view.camera.project(view.flashes[0].pos);
+                    body - tip
+                };
+                let clearance = height(&control);
                 assert!(
                     attached(&control, control.sprites.len()),
                     "{slug}/{direction} detached"
@@ -165,6 +172,10 @@ fn every_sentry_shows_its_aim_before_firing_and_clears_the_glint() -> anyhow::Re
                         ..camera
                     };
                     let mut view = Scene::new(turn, &charged);
+                    assert!(
+                        (height(&view) - clearance).abs() < 2.5,
+                        "{slug}/{direction} lifted away from its cover at {yaw} degrees"
+                    );
                     assert!(
                         attached(&view, view.sprites.len()),
                         "{slug}/{direction} detached at {yaw}"

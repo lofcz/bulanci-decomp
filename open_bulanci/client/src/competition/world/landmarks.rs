@@ -69,6 +69,7 @@ impl Scene {
             let Some((feet, frame)) = clip.placement(map, self.tick, seed, state, damage) else {
                 continue;
             };
+            let feet = barrel::anchor(self.camera, map, clip, feet);
             let [x, y] = self.camera.project(feet);
             let scale = f32::from(clip.scale) * self.camera.zoom * 0.001;
             let src = Rect::new(
