@@ -5,6 +5,7 @@ use bulanci_core::{
         host::Host,
         map_id,
         net::{perspective, Feed, SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
+        rules::ObjectiveEvent,
         tape::Tape,
         wire::{bind_udp, CommandClock, Link, Packet, Update},
         Command, Event, Frame, Mode, Phase, Point, Settings, HZ, MAX_PLAYERS,
@@ -210,21 +211,47 @@ impl Seat {
                 sample.tick == live && sample.player(id) == source.player(id),
                 "predicted state entered authoritative snapshot"
             );
+            let viewer = source.player(id).context("missing seat")?;
+            if sample.mode == Mode::Ctf {
+                ensure!(
+                    sample.scores == source.scores
+                        && sample.objectives.flags == source.objectives.flags,
+                    "flag state diverged at {live}"
+                );
+            }
             let mut shown = 0;
             for (p, truth) in sample.players.iter().zip(&source.players) {
                 if p.id == id {
                     continue;
                 }
-                ensure!(
-                    p.ammo == [0; 10]
-                        && p.cash == 0
-                        && p.fire_ready == 0
-                        && p.reload_ready == 0
-                        && p.dash_ready == 0
-                );
+                let ally = viewer.allied(truth);
+                if ally {
+                    ensure!(
+                        p.visible
+                            && p.ammo == truth.ammo
+                            && p.cash == truth.cash
+                            && p.fire_ready == truth.fire_ready
+                            && p.reload_ready == truth.reload_ready
+                            && p.dash_ready == truth.dash_ready
+                            && p.motion == truth.motion,
+                        "teammate {} state diverged at {live}",
+                        p.id
+                    );
+                } else {
+                    ensure!(
+                        p.ammo == [0; 10]
+                            && p.cash == 0
+                            && p.fire_ready == 0
+                            && p.reload_ready == 0
+                            && p.dash_ready == 0
+                            && p.motion == Default::default(),
+                        "opponent {} exposed private state at {live}",
+                        p.id
+                    );
+                }
                 if p.visible {
                     ensure!(p.pos == truth.pos);
-                    shown += 1;
+                    shown += u32::from(!ally);
                 } else {
                     ensure!(p.pos == Point::default() && p.aim == Point::default());
                 }
@@ -392,9 +419,19 @@ fn main() -> Result<()> {
 }
 
 fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
-    let mut settings = Settings::new(Mode::BattleRoyale);
-    settings.map = map_id(args.next().as_deref().unwrap_or("grove"))?;
+    let map = map_id(args.next().as_deref().unwrap_or("grove"))?;
     let scenario = args.next().unwrap_or_else(|| "normal".into());
+    let mode = match scenario.as_str() {
+        "normal" | "crowd" => Mode::BattleRoyale,
+        "ctf" => Mode::Ctf,
+        "tdm" => Mode::Tdm,
+        _ => bail!("expected normal, crowd, ctf or tdm"),
+    };
+    let mut settings = Settings {
+        map,
+        seats: MAX_PLAYERS as u8,
+        ..Settings::new(mode)
+    };
     let limit = args.next().as_deref().unwrap_or("36000").parse::<u32>()?;
     settings.seed = args.next().as_deref().unwrap_or("1").parse()?;
     let pace = args.next().unwrap_or_else(|| "fast".into());
@@ -406,11 +443,10 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
         _ => bail!("expected lan, wan or late"),
     };
     ensure!(
-        matches!(scenario.as_str(), "normal" | "crowd")
-            && matches!(pace.as_str(), "fast" | "realtime")
+        matches!(pace.as_str(), "fast" | "realtime")
             && (8 * HZ + 1..=u32::MAX - LOBBY - TAIL).contains(&limit)
             && args.next().is_none(),
-        "usage: arena_udp [map] [normal|crowd] [ticks] [seed] [fast|realtime] [wan|lan|late]"
+        "usage: arena_udp [map] [normal|crowd|ctf|tdm] [ticks] [seed] [fast|realtime] [wan|lan|late]"
     );
     let mut host = Host::bind(BIND, settings, None, true)?;
     let map = host.frame().map();
@@ -442,6 +478,7 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
         .collect::<Result<Vec<_>>>()?;
     let mut report = Report::default();
     let mut history = VecDeque::new();
+    let (mut takes, mut returns, mut captures) = (0u32, 0u32, 0u32);
     let start = Instant::now();
     let mut game_start = start;
     let mut ended = None;
@@ -482,6 +519,9 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
                 match event {
                     Event::Shot { .. } => report.shots += 1,
                     Event::Hit { .. } => report.hits += 1,
+                    Event::Objective(ObjectiveEvent::FlagTaken { .. }) => takes += 1,
+                    Event::Objective(ObjectiveEvent::FlagReturned { .. }) => returns += 1,
+                    Event::Objective(ObjectiveEvent::Captured { .. }) => captures += 1,
                     _ => {}
                 }
             }
@@ -528,6 +568,13 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
         frame.players.iter().filter(|p| p.alive()).count(),
         frame.phase
     );
+    if mode == Mode::Ctf {
+        println!(
+            "{takes} flag takes, {returns} returns, {captures} captures, score {:?}",
+            frame.scores
+        );
+        ensure!(captures == frame.scores.iter().copied().map(u32::from).sum::<u32>());
+    }
     report.print(frame.tick, game_start.elapsed());
     let (sent, failed) = host.counts();
     ensure!(
@@ -597,6 +644,16 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
 fn full_rosters_and_late_handoffs_survive_early_eliminations() -> Result<()> {
     for profile in ["wan", "late"] {
         let args = ["retail_eight_bit", "normal", "600", "2", "fast", profile];
+        run(args.into_iter().map(str::to_owned))?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore]
+fn team_modes_keep_allied_loadouts_private_from_opponents() -> Result<()> {
+    for (mode, profile) in [("ctf", "lan"), ("tdm", "wan")] {
+        let args = ["rooftops", mode, "600", "5", "fast", profile];
         run(args.into_iter().map(str::to_owned))?;
     }
     Ok(())
