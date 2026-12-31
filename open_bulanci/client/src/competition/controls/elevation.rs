@@ -10,7 +10,7 @@ pub(super) fn exposed(frame: &Frame, from: Point, pos: Point, part: Option<u16>)
 }
 
 pub(super) fn landmarks(frame: &Frame, mut sample: impl FnMut(Point, i32, Option<u16>)) {
-    for v in &frame.interactions.vampires {
+    for v in &frame.interactions.patrols {
         if v.alive() && v.opacity(frame.tick) > 0 {
             sample(v.center(), RADIUS, None);
         }
@@ -132,7 +132,7 @@ mod tests {
     fn vampire_elevation_tracks_visible_patrols_without_leaking_hidden_or_fallen_bodies() {
         let mut frame = view("retail_exitus", Point::new(768, 672, 58));
         Combat::default().step(&mut frame, &[Command::default()]);
-        let v = &mut frame.interactions.vampires[0];
+        let v = &mut frame.interactions.patrols[0];
         v.pos = Point::new(948, 672, 0);
         let target = v.center();
         let flat = aim_at(&frame.players[0]).z;
@@ -143,7 +143,7 @@ mod tests {
         });
         both(&frame, target, flat);
         frame.smokes.clear();
-        frame.interactions.vampires[0].action = interactions::vampire::Action::Fall;
+        frame.interactions.patrols[0].action = interactions::patrol::Action::Fall;
         both(&frame, target, flat);
     }
 

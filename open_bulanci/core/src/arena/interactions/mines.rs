@@ -194,7 +194,7 @@ pub(in crate::arena) fn tick(combat: &Combat, frame: &mut Frame, radius: i32) {
             );
         }
     }
-    for v in &frame.interactions.vampires {
+    for v in &frame.interactions.patrols {
         if v.alive() {
             field.prime(map, terrain, v.pos, radius, v.center());
         }

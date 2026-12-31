@@ -6,7 +6,7 @@ pub(super) const SCALE: i64 = 1 << 20;
 pub(super) enum Target {
     Wall,
     Player(usize),
-    Vampire(usize),
+    Patrol(usize),
     Light(usize),
 }
 
@@ -157,27 +157,27 @@ impl Combat {
             segment.intersect::<HULL>(center, RADIUS, HEIGHT / 2, Target::Player(i));
         }
         if source.is_some() {
-            for (i, vampire) in frame.interactions.vampires.iter().enumerate() {
-                if !vampire.alive() {
+            for (i, patrol) in frame.interactions.patrols.iter().enumerate() {
+                if !patrol.alive() {
                     continue;
                 }
                 let center = if rewind {
                     let Some(&(_, _, pos)) = past
-                        .vampires
+                        .patrols
                         .iter()
-                        .find(|&&(id, born, _)| id == vampire.id && born == vampire.spawned)
+                        .find(|&&(id, born, _)| id == patrol.id && born == patrol.spawned)
                     else {
                         continue;
                     };
                     if past.saw(frame.map(), owner, pos) {
                         pos + Point::new(0, 0, HEIGHT / 2)
                     } else {
-                        vampire.center()
+                        patrol.center()
                     }
                 } else {
-                    vampire.center()
+                    patrol.center()
                 };
-                segment.intersect::<HULL>(center, RADIUS, HEIGHT / 2, Target::Vampire(i));
+                segment.intersect::<HULL>(center, RADIUS, HEIGHT / 2, Target::Patrol(i));
             }
         }
         let lamps = self.lamps.along(from, end) & !frame.broken_lights;

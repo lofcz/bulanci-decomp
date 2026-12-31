@@ -65,7 +65,7 @@ struct Bounce {
 
 struct Targets<'a> {
     actors: &'a [Actor],
-    vampires: &'a [crate::arena::interactions::vampire::Vampire],
+    patrols: &'a [crate::arena::interactions::patrol::Patrol],
     players: u128,
     lamps: u64,
 }
@@ -88,9 +88,9 @@ fn collide(
             Target::Player(player),
         );
     }
-    for (i, v) in targets.vampires.iter().enumerate() {
+    for (i, v) in targets.patrols.iter().enumerate() {
         if v.alive() {
-            segment.intersect::<GRENADE_RADIUS>(v.center(), RADIUS, HEIGHT / 2, Target::Vampire(i));
+            segment.intersect::<GRENADE_RADIUS>(v.center(), RADIUS, HEIGHT / 2, Target::Patrol(i));
         }
     }
     for lamp in indices(targets.lamps.into()) {
@@ -104,7 +104,7 @@ fn collide(
     let physics = &tuning().grenade;
     if let Some((hit, elapsed)) = segment.first() {
         let factor = match hit.target {
-            Target::Player(_) | Target::Vampire(_) => physics.body_elasticity,
+            Target::Player(_) | Target::Patrol(_) => physics.body_elasticity,
             Target::Light(_) => 100,
             Target::Wall => unreachable!(),
         };
@@ -267,7 +267,7 @@ impl Projectile {
         }
         let mut targets = Targets {
             actors: &frame.players,
-            vampires: &frame.interactions.vampires,
+            patrols: &frame.interactions.patrols,
             players,
             lamps: lamps(map),
         };
@@ -358,7 +358,7 @@ pub(crate) fn predict_detonation(frame: &Frame, p: &Projectile) -> Point {
 fn landing(map: Terrain<'_>, p: Projectile, ticks: u32) -> Point {
     let targets = Targets {
         actors: &[],
-        vampires: &[],
+        patrols: &[],
         players: 0,
         lamps: lamps(map),
     };
@@ -386,16 +386,16 @@ pub fn throw_preview(frame: &Frame, actor: &Actor, aim: Point) -> Option<ThrowPr
         }
     }
     let map = frame.terrain();
-    let vampires: Vec<_> = frame
+    let patrols: Vec<_> = frame
         .interactions
-        .vampires
+        .patrols
         .iter()
         .filter(|v| v.alive() && visible(frame, from, v.center()))
         .copied()
         .collect();
     let targets = Targets {
         actors: &frame.players,
-        vampires: &vampires,
+        patrols: &patrols,
         players,
         lamps: lamps(map),
     };
@@ -420,6 +420,30 @@ pub fn throw_preview(frame: &Frame, actor: &Actor, aim: Point) -> Option<ThrowPr
     })
 }
 
+impl Actor {
+    pub fn recovering_throw(&self, frame: &Frame) -> bool {
+        if !matches!(
+            self.weapon,
+            Weapon::Flash | Weapon::Smoke | Weapon::Explosive
+        ) {
+            return false;
+        }
+        let last = self.motion.last_shot(self.weapon).or_else(|| {
+            let lifetime = tuning().grenade.lifetime(self.weapon);
+            frame
+                .ordnance
+                .iter()
+                .rev()
+                .find(|p| p.owner == self.id && p.weapon == self.weapon)
+                .and_then(|p| p.expires.checked_sub(lifetime))
+                .filter(|&at| at >= self.spawned)
+        });
+        last.is_some_and(|at| {
+            frame.tick.saturating_sub(at) < crate::arena::combat::fire_interval(self.weapon)
+        })
+    }
+}
+
 impl Combat {
     pub(super) fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
         let physics = &tuning().grenade;
@@ -438,7 +462,7 @@ impl Combat {
         toss_step(p, |from, to, velocity| {
             let targets = Targets {
                 actors: &frame.players,
-                vampires: &frame.interactions.vampires,
+                patrols: &frame.interactions.patrols,
                 players: players.along(from, to) & !(1 << owner),
                 lamps: self.lamps.along(from, to) & !frame.broken_lights,
             };
@@ -450,11 +474,11 @@ impl Combat {
                     }
                 }
                 Target::Light(i) => break_light(frame, i),
-                Target::Vampire(i) => {
+                Target::Patrol(i) => {
                     if physics.body_damage > 0
                         && -dot(velocity, bounce.hit.normal) > i64::from(physics.sleep_speed)
                     {
-                        frame.interactions.vampires[i].hit(frame.tick, velocity);
+                        frame.interactions.patrols[i].hit(frame.tick, velocity);
                     }
                 }
                 Target::Player(i) => {

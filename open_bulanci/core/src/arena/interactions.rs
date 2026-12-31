@@ -8,6 +8,7 @@ mod animation;
 pub(in crate::arena) mod mines;
 pub mod opponents;
 pub use opponents::Opponent;
+pub mod patrol;
 mod sentry;
 pub mod vampire;
 pub use animation::{on_break, Animation, Cel, Reaction};
@@ -69,7 +70,7 @@ pub struct State {
     pub shots: Vec<Delivery>,
     pub watches: Vec<Watch>,
     pub reactions: Vec<Reaction>,
-    pub vampires: Vec<vampire::Vampire>,
+    pub patrols: Vec<patrol::Patrol>,
     #[serde(default)]
     pub(in crate::arena) minefield: Option<mines::Minefield>,
 }
@@ -77,7 +78,7 @@ pub struct State {
 impl State {
     pub(super) fn valid(&self, map: &Map, roster: usize, tick: u32) -> bool {
         let layout = &map.interactions;
-        if !vampire::valid(&self.vampires, map, tick)
+        if !patrol::valid(&self.patrols, map, tick)
             || self
                 .minefield
                 .as_ref()
@@ -161,7 +162,7 @@ impl Layout {
             sentry.validate(map)?;
         }
         ensure!(
-            self.opponents.len() <= 4 && self.opponents.iter().all(Opponent::valid),
+            self.opponents.len() <= Opponent::LIMIT && self.opponents.iter().all(Opponent::valid),
             "invalid training opponents"
         );
         if let Some(nest) = &self.vampires {
@@ -315,14 +316,15 @@ pub(super) fn tick(frame: &mut Frame) {
     if frame.interactions.shots.is_empty()
         && layout.sentries.is_empty()
         && layout.vampires.is_none()
+        && layout.opponents.is_empty()
     {
         return;
     }
     let map = frame.level();
     let mut slot = PLAYER_SLOTS;
     sentry::tick(frame, &map, &mut slot);
-    if let Some(nest) = &map.interactions.vampires {
-        vampire::tick(frame, nest, &mut slot);
+    if map.interactions.vampires.is_some() || !map.interactions.opponents.is_empty() {
+        patrol::tick(frame, &map, &mut slot);
     }
     let mut shots = std::mem::take(&mut frame.interactions.shots);
     shots.retain(|shot| {

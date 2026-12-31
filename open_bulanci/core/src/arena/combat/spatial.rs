@@ -183,7 +183,7 @@ pub(super) struct Positions {
     poses: Vec<Pose>,
     smokes: Vec<Smoke>,
     destruction: State,
-    pub vampires: Vec<(u8, u32, Point)>,
+    pub patrols: Vec<(u8, u32, Point)>,
 }
 
 impl Positions {
@@ -217,11 +217,11 @@ impl Positions {
     }
 
     pub fn record_view(&mut self, frame: &Frame) {
-        self.vampires.clear();
-        self.vampires.extend(
+        self.patrols.clear();
+        self.patrols.extend(
             frame
                 .interactions
-                .vampires
+                .patrols
                 .iter()
                 .filter(|v| v.alive())
                 .map(|v| (v.id, v.spawned, v.pos)),

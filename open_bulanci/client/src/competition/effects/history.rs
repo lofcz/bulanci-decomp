@@ -95,6 +95,10 @@ impl History {
                 pieces,
             });
         }
+        let previous = self
+            .last
+            .filter(|(_, round)| *round == frame.round)
+            .map_or(now.saturating_sub(1), |(tick, _)| tick);
         let mut add = |pos, cue| {
             if self.marks.len() == RECORD_LIMIT {
                 self.marks.pop_front();
@@ -172,6 +176,20 @@ impl History {
                     }
                 }
                 _ => {}
+            }
+        }
+        for patrol in &frame.interactions.patrols {
+            if patrol.is_vampire() || patrol.hurt_at <= previous || patrol.hurt_at > now {
+                continue;
+            }
+            let subject = bulanci_core::arena::MAX_PLAYERS as u8 + patrol.id;
+            let strength = if patrol.alive() { 30 } else { 100 };
+            add(
+                patrol.center(),
+                Cue::Hurt(subject, strength, patrol.impact()),
+            );
+            if !patrol.alive() {
+                add(patrol.pos, Cue::Death(subject));
             }
         }
         for player in &frame.players {

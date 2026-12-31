@@ -6,6 +6,7 @@ use bulanci_core::arena::content::{
     self,
     atlas::{HandSockets, Sheet as Layer, VIEWS},
 };
+use bulanci_core::arena::interactions::patrol::{Action, Patrol};
 use bulanci_core::arena::{Actor, Frame, Mode, Point, Weapon, HZ};
 
 pub(super) const ACTOR_SIDE: f32 = 78.;
@@ -296,6 +297,42 @@ impl Pose {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Figure {
+    pose: Pose,
+    motion: Motion,
+    weapon: Weapon,
+    released: bool,
+    impulse: f32,
+    tint: Color,
+}
+
+impl Figure {
+    fn guard(camera: Camera, actor: &Patrol, tick: u32) -> Self {
+        let v = actor.facing_vector();
+        let pose = Pose::new(camera, actor.pos, (v.y as f32).atan2(v.x as f32), scale());
+        let motion = match actor.action {
+            Action::Patrol if (tick / WALK_FRAME + u32::from(actor.id)) & 1 == 0 => Motion::Left,
+            Action::Patrol => Motion::Right,
+            _ => Motion::Idle,
+        };
+        let impulse = if actor.shot_at == 0 {
+            0.
+        } else {
+            kickback(actor.weapon, tick.saturating_sub(actor.shot_at))
+        };
+        let [r, g, b] = crate::arena::player_color(actor.color);
+        Self {
+            pose: pose.recoil(camera, impulse * 0.62),
+            motion,
+            weapon: actor.weapon,
+            released: false,
+            impulse,
+            tint: Color::new(r, g, b, actor.opacity(tick)),
+        }
+    }
+}
+
 pub(super) struct Cast {
     sockets: Sockets,
     body: Sheet,
@@ -439,6 +476,18 @@ impl Cast {
 
     pub fn scene(&self, scene: &mut Scene, camera: Camera, frame: &Frame, local: Option<u8>) {
         self.objectives(scene, camera, frame);
+        for guard in frame
+            .interactions
+            .patrols
+            .iter()
+            .filter(|v| !v.is_vampire() && v.alive())
+        {
+            let figure = Figure::guard(camera, guard, frame.tick);
+            if figure.tint.a > 0 {
+                scene.shadow(guard.pos, 21.);
+                self.figure(scene, camera, figure);
+            }
+        }
         for actor in frame.players.iter().filter(|a| a.visible && a.alive()) {
             self.actor(scene, camera, frame, actor, local == Some(actor.id));
         }
@@ -458,8 +507,6 @@ impl Cast {
         let pose = pose
             .compress(actor.motion.landing_ticks(frame.tick))
             .recoil(camera, impulse * 0.62);
-        let primary = actor.weapon as usize;
-        let special = gear_row(actor.weapon);
         let tint = dye(if frame.mode.team_play() {
             usize::from(actor.team)
         } else {
@@ -469,7 +516,36 @@ impl Cast {
         if local {
             scene.light(actor.pos + Point::new(0, 0, 26), [255, 236, 176], 52., 0.22);
         }
-        if let (Motion::Idle, Some(index)) = (motion, special) {
+        self.figure(
+            scene,
+            camera,
+            Figure {
+                pose,
+                motion,
+                weapon: actor.weapon,
+                released: actor.recovering_throw(frame),
+                tint,
+                impulse,
+            },
+        );
+    }
+
+    fn figure(&self, scene: &mut Scene, camera: Camera, figure: Figure) {
+        let Figure {
+            pose,
+            motion,
+            weapon,
+            released,
+            tint,
+            impulse,
+        } = figure;
+        let primary = weapon as usize;
+        let special = gear_row(weapon);
+        let gear_color = Color {
+            a: tint.a,
+            ..Color::WHITE
+        };
+        if let (Motion::Idle, Some(index), false) = (motion, special, released) {
             let pose = if pose.faces_left() {
                 pose.mirror()
             } else {
@@ -489,8 +565,8 @@ impl Cast {
             .grip(pose, motion as usize)
             .recoil(camera, impulse * 0.38);
         let behind = (5..=7).contains(&pose.column);
-        if behind {
-            sheet.emit(scene, grip, row, Color::WHITE);
+        if behind && !released {
+            sheet.emit(scene, grip, row, gear_color);
         }
         match motion {
             Motion::Rise | Motion::Tuck | Motion::Brace => {
@@ -499,8 +575,8 @@ impl Cast {
             }
             _ => self.body.emit(scene, pose, motion as usize, tint),
         }
-        if !behind {
-            sheet.emit(scene, grip, row, Color::WHITE);
+        if !behind && !released {
+            sheet.emit(scene, grip, row, gear_color);
         }
     }
 }

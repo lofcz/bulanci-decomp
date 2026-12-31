@@ -330,7 +330,7 @@ fn the_nest_drops_to_the_grass_when_the_support_is_shot_away() -> anyhow::Result
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<()> {
-    use bulanci_core::arena::{interactions::vampire::Action, map_id, Actor, Command, Point, SOLO};
+    use bulanci_core::arena::{interactions::patrol::Action, map_id, Actor, Command, Point, SOLO};
     use std::sync::Arc;
     let mut gallery = Gallery::new()?;
     let id = map_id("retail_exitus").unwrap();
@@ -343,7 +343,7 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
     let preview = Arc::new(Map::preview(&Map::source(id))?);
     let mut combat = Combat::default();
     combat.step(&mut frame, &[]);
-    let v = &mut frame.interactions.vampires[0];
+    let v = &mut frame.interactions.patrols[0];
     v.pos = Point::new(768, 672, 0);
     v.facing = bulanci_core::RIGHT;
     let mut target = Actor {
@@ -354,7 +354,7 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
     target.spawn(Point::new(948, 672, 0), 0);
     frame.players.push(target);
     let mut capture_state = |tag: &str, frame: &Frame, yaw: f32| -> anyhow::Result<()> {
-        let v = frame.interactions.vampires[0];
+        let v = frame.interactions.patrols[0];
         let [x, y, z] = vector(v.pos);
         let camera = Camera {
             center: [x, y, z + 30.],
@@ -372,7 +372,7 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
             &frame.destruction,
         ))?;
         let mut hidden = frame.clone();
-        hidden.interactions.vampires.clear();
+        hidden.interactions.patrols.clear();
         let base = gallery.draw(Scene::new(camera, &hidden))?;
         if let Some(dir) = &gallery.capture {
             live.save(dir.join(format!("vampire-{tag}.png")))?;
@@ -395,15 +395,15 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
     }
     frame.tick += 2 * HZ;
     combat.step(&mut frame, &[Command::default()]);
-    assert_eq!(frame.interactions.vampires[0].action, Action::Aim);
+    assert_eq!(frame.interactions.patrols[0].action, Action::Aim);
     capture_state("aim", &frame, 0.)?;
     for _ in 0..HZ / 2 + 5 {
         frame.tick += 1;
         combat.step(&mut frame, &[Command::default()]);
     }
-    assert_eq!(frame.interactions.vampires[0].action, Action::Burst);
+    assert_eq!(frame.interactions.patrols[0].action, Action::Burst);
     capture_state("burst", &frame, 0.)?;
-    let aim = frame.interactions.vampires[0].center();
+    let aim = frame.interactions.patrols[0].center();
     for t in 0..HZ / 2 {
         frame.tick += 1;
         combat.step(
@@ -414,11 +414,11 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
                 ..Default::default()
             }],
         );
-        if !frame.interactions.vampires[0].alive() {
+        if !frame.interactions.patrols[0].alive() {
             break;
         }
     }
-    assert_eq!(frame.interactions.vampires[0].action, Action::Fall);
+    assert_eq!(frame.interactions.patrols[0].action, Action::Fall);
     for age in 1..=158 {
         frame.tick += 1;
         combat.step(&mut frame, &[Command::default()]);
@@ -430,5 +430,107 @@ fn vampire_visible_in_play_and_preview_from_patrol_to_ghost() -> anyhow::Result<
             _ => {}
         }
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn opponent_identity_shots_and_impacts_reach_the_final_image() -> anyhow::Result<()> {
+    use crate::competition::{effects::Effects, studio::Cast};
+    use bulanci_core::arena::{content, map_id, Actor, Command, Point, Weapon, SOLO};
+    let mut gallery = Gallery::new()?;
+    let id = map_id("retail_exitus").unwrap();
+    let mut source = Map::source(id);
+    source["interactions"]["vampires"] = json!(null);
+    source["interactions"]["opponents"] = json!([
+        {"color":0,"weapon":"Pistol","hits":1,"speed_percent":100},
+        {"color":1,"weapon":"Shotgun","hits":3,"speed_percent":100},
+        {"color":5,"weapon":"MachineGun","hits":4,"speed_percent":150},
+        {"color":4,"weapon":"Rocket","hits":1,"speed_percent":50}
+    ]);
+    let mut frame = Frame {
+        playtest: Some(content::playtest(&source)?),
+        map: id,
+        phase: Phase::Live,
+        tick: 1,
+        ..Frame::default()
+    };
+    let mut combat = Combat::default();
+    let cast = Cast::load()?;
+    let mut effects = Effects::new()?;
+    combat.step(&mut frame, &[]);
+    let start = Point::new(768, 672, 0);
+    let mut player = Actor {
+        connected: true,
+        visible: true,
+        team: SOLO,
+        ..Actor::default()
+    };
+    player.spawn(start + Point::new(180, 0, 0), 0);
+    player.weapon = Weapon::Sniper;
+    player.aim = start + Point::new(0, 0, bulanci_core::arena::combat::HEIGHT / 2);
+    frame.players.push(player);
+
+    for (p, offset) in frame.interactions.patrols.iter_mut().zip([0, -76, 76, 152]) {
+        p.pos = start + Point::new(0, offset, 0);
+        p.facing = bulanci_core::RIGHT;
+    }
+    let camera = Camera {
+        center: [780., 702., 20.],
+        zoom: 2.5,
+        yaw: -std::f32::consts::FRAC_PI_3,
+        ..Camera::default()
+    };
+    let mut draw = |tag: &str, frame: &Frame, effects: &Effects| -> anyhow::Result<_> {
+        let mut scene = Scene::new(camera, frame);
+        cast.scene(&mut scene, camera, frame, None);
+        effects.scene(&mut scene, frame, camera, &cast);
+        let image = gallery.draw(scene)?;
+        if let Some(dir) = &gallery.capture {
+            image.save(dir.join(format!("patrol_{tag}.png")))?;
+        }
+        Ok(image)
+    };
+
+    effects.observe(&frame);
+    let initial = draw("ready", &frame, &effects)?;
+    let difference = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        a.pixels().zip(b.pixels()).filter(|(p, q)| p != q).count()
+    };
+    for i in 0..4 {
+        let mut hidden = frame.clone();
+        let p = hidden.interactions.patrols.remove(i);
+        assert!(frame.terrain().fits(p.pos));
+        let mut changed = frame.clone();
+        changed.interactions.patrols[i].weapon = if p.weapon == Weapon::Pistol {
+            Weapon::Shotgun
+        } else {
+            Weapon::Pistol
+        };
+        let weapon = draw(&format!("change{i}"), &changed, &effects)?;
+        assert!(difference(&initial, &weapon) > 40, "missing weapon {i}");
+        let absent = draw(&format!("hide{i}"), &hidden, &effects)?;
+        assert!(difference(&initial, &absent) > 500, "missing patrol {i}");
+    }
+    let fire = Command {
+        fire: true,
+        aim: frame.players[0].aim,
+        ..Command::default()
+    };
+    frame.tick += 1;
+    frame.events.clear();
+    combat.step(&mut frame, &[fire]);
+    effects.observe(&frame);
+    assert!(!frame.interactions.patrols[0].alive());
+    assert_eq!(frame.players.len(), 1);
+    for _ in 0..8 {
+        frame.tick += 1;
+        frame.events.clear();
+        combat.step(&mut frame, &[Command::default()]);
+        effects.observe(&frame);
+    }
+    let landed = draw("down", &frame, &effects)?;
+    let plain = draw("without_fx", &frame, &Effects::new()?)?;
+    assert!(difference(&landed, &plain) > 200);
     Ok(())
 }

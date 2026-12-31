@@ -222,9 +222,9 @@ impl Combat {
                     damage(frame, p.owner, i, p.weapon, energy as i16);
                     return false;
                 }
-                Target::Vampire(i) => {
+                Target::Patrol(i) => {
                     if energy > 0 {
-                        frame.interactions.vampires[i].hit(frame.tick, to - origin);
+                        frame.interactions.patrols[i].hit(frame.tick, to - origin);
                     }
                     return false;
                 }
@@ -293,7 +293,7 @@ impl Combat {
                 .unwrap()
                 .actors
                 .nearby(p.pos, MINE_PROXIMITY);
-            let triggered = frame.interactions.vampires.iter().any(|v| {
+            let triggered = frame.interactions.patrols.iter().any(|v| {
                 v.alive()
                     && v.pos.distance_squared(p.pos) < i64::from(MINE_PROXIMITY).pow(2)
                     && frame.terrain().clear(p.pos, v.center())
@@ -484,12 +484,11 @@ fn explode(
         }
     }
     if weapon != Weapon::Flash {
-        for i in 0..frame.interactions.vampires.len() {
-            let vampire = frame.interactions.vampires[i];
-            let center = vampire.center();
-            if vampire.alive() && damage_at(frame.terrain(), pos, center, center, radius, peak) > 0
-            {
-                frame.interactions.vampires[i].hit(frame.tick, center - pos);
+        for i in 0..frame.interactions.patrols.len() {
+            let patrol = frame.interactions.patrols[i];
+            let center = patrol.center();
+            if patrol.alive() && damage_at(frame.terrain(), pos, center, center, radius, peak) > 0 {
+                frame.interactions.patrols[i].hit(frame.tick, center - pos);
             }
         }
         let map = &*frame.level();

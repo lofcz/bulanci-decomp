@@ -391,10 +391,16 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
         reaction.start = reaction.start.saturating_add(elapsed);
         reaction.detached = reaction.detached.map(|start| start.saturating_add(elapsed));
     }
-    for vampire in &mut frame.interactions.vampires {
-        vampire.start = vampire.start.saturating_add(elapsed);
-        if vampire.spawned != 0 {
-            vampire.spawned = vampire.spawned.saturating_add(elapsed);
+    for patrol in &mut frame.interactions.patrols {
+        patrol.start = patrol.start.saturating_add(elapsed);
+        for stamp in [
+            &mut patrol.spawned,
+            &mut patrol.shot_at,
+            &mut patrol.hurt_at,
+        ] {
+            if *stamp != 0 {
+                *stamp = stamp.saturating_add(elapsed);
+            }
         }
     }
     for shot in &mut frame.interactions.shots {
@@ -465,14 +471,14 @@ fn blend(
             player.aim = lerp(left.aim, right.aim, alpha);
         }
     }
-    for actor in &mut frame.interactions.vampires {
+    for actor in &mut frame.interactions.patrols {
         if !actor.alive() {
             continue;
         }
         let current = |group: &Frame| {
             group
                 .interactions
-                .vampires
+                .patrols
                 .iter()
                 .find(|v| v.id == actor.id && v.alive())
                 .copied()

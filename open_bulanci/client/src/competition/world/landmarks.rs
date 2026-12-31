@@ -50,8 +50,15 @@ impl Scene {
             let terrain = destruction::Terrain::new(map, damage);
             super::super::effects::mines::field(self, self.camera, terrain, state, self.tick);
         }
-        if !state.vampires.is_empty() {
+        if !state.patrols.is_empty() {
             self.vampires(state);
+            self.clearings.extend(
+                state
+                    .patrols
+                    .iter()
+                    .filter(|v| !v.is_vampire() && v.alive())
+                    .map(|v| v.pos),
+            );
         }
         for i in 0..self.scenery.level().interactions.animations.len() {
             let map = self.scenery.level();
@@ -107,7 +114,7 @@ impl Scene {
         let scale = self.camera.zoom * (2 * combat::RADIUS) as f32 / (hitbox.x2 - hitbox.x1) as f32;
         let w = vampire::WIDTH as f32;
         let h = vampire::HEIGHT as f32;
-        for actor in &state.vampires {
+        for actor in state.patrols.iter().filter(|v| v.is_vampire()) {
             let opacity = actor.opacity(self.tick);
             if opacity == 0 {
                 continue;

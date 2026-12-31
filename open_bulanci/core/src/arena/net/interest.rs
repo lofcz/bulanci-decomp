@@ -443,10 +443,7 @@ impl Scope<'_> {
                 .interactions
                 .shots
                 .retain(|shot| self.owns(shot.owner));
-            state
-                .interactions
-                .vampires
-                .retain(|v| self.sees(v.center()));
+            state.interactions.patrols.retain(|v| self.sees(v.center()));
             state.interactions.watches.retain(|watch| {
                 frame
                     .map()
@@ -687,7 +684,7 @@ mod tests {
         frame.players.truncate(2);
         frame.map = crate::arena::map_id("retail_exitus").unwrap();
         crate::arena::interactions::tick(&mut frame);
-        frame.interactions.vampires[0].pos = Point::new(768, 672, 0);
+        frame.interactions.patrols[0].pos = Point::new(768, 672, 0);
         frame.players[0].pos = Point::new(608, 672, 0);
         frame.players[1].pos = Point::new(1720, 1350, 0);
         let sample = Sample::new(frame);
@@ -700,7 +697,7 @@ mod tests {
         ] {
             let state = sample.scope(seat, recipient).state();
             assert_eq!(
-                state.interactions.vampires.len(),
+                state.interactions.patrols.len(),
                 expected,
                 "{seat:?} {recipient:?}"
             );

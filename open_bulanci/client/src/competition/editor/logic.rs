@@ -296,10 +296,10 @@ impl Editor {
                     .and_then(|nest| nest.spawns.get(i))
                 {
                     use bulanci_core::{
-                        arena::interactions::vampire::Vampire, DOWN, LEFT, RIGHT, UP,
+                        arena::interactions::patrol::Patrol, DOWN, LEFT, RIGHT, UP,
                     };
                     let heading = [RIGHT, DOWN, LEFT, UP][self.logic.key % 4];
-                    state.vampires.push(Vampire::preview(p, heading));
+                    state.patrols.push(Patrol::preview(p, heading));
                 }
             }
             Some(Id(Kind::Sentry, i)) => {
