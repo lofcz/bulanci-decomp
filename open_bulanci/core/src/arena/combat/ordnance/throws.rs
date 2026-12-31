@@ -42,6 +42,17 @@ pub struct ThrowPreview {
     pub ticks: u32,
 }
 
+fn contact_point(center: Point, normal: Point) -> Point {
+    let offset = Point::new(normal.x.signum(), normal.y.signum(), normal.z.signum());
+    center - scale(offset, GRENADE_RADIUS.into(), 1)
+}
+
+impl ThrowPreview {
+    pub fn surface(&self) -> Point {
+        contact_point(self.landing, self.normal)
+    }
+}
+
 #[derive(Copy, Clone)]
 struct Bounce {
     hit: Hit,
@@ -52,6 +63,7 @@ struct Bounce {
 
 struct Targets<'a> {
     actors: &'a [Actor],
+    vampires: &'a [crate::arena::interactions::vampire::Vampire],
     players: u128,
     lamps: u64,
 }
@@ -74,6 +86,11 @@ fn collide(
             Target::Player(player),
         );
     }
+    for (i, v) in targets.vampires.iter().enumerate() {
+        if v.alive() {
+            segment.intersect::<GRENADE_RADIUS>(v.center(), RADIUS, HEIGHT / 2, Target::Vampire(i));
+        }
+    }
     for lamp in indices(targets.lamps.into()) {
         segment.intersect::<GRENADE_RADIUS>(
             terrain.lights[lamp].pos,
@@ -85,7 +102,7 @@ fn collide(
     let physics = &tuning().grenade;
     if let Some((hit, elapsed)) = segment.first() {
         let factor = match hit.target {
-            Target::Player(_) => physics.body_elasticity,
+            Target::Player(_) | Target::Vampire(_) => physics.body_elasticity,
             Target::Light(_) => 100,
             Target::Wall => unreachable!(),
         };
@@ -117,25 +134,30 @@ fn collide(
         impact: None,
     };
 
-    let Some(id) = collision.part.filter(|id| terrain.damageable(*id)) else {
-        return Some(bounce);
-    };
     let incoming = -dot(velocity, hit.normal).min(0);
     let speed2 = incoming.pow(2) / dot(hit.normal, hit.normal);
     let energy = (physics.impact_damage * speed2 / i64::from(physics.speed).pow(2))
         .min(i64::from(u16::MAX)) as u16;
     if energy > 0 {
-        let index = usize::from(id);
-        let needed = terrain.damage_state()?.remaining(&terrain, index);
-        bounce.impact = Some(destruction::Impact {
-            pos: terrain.parts[index].closest(hit.pos),
+        let part = collision.part.filter(|id| terrain.damageable(*id));
+        let mut impact = destruction::Impact {
+            pos: contact_point(hit.pos, hit.normal),
             normal: hit.normal,
             energy,
             material: surface.material,
-            part: Some(id),
-            broken: energy >= needed,
-        });
-        if energy >= needed {
+            part,
+            broken: false,
+        };
+        let Some(id) = part else {
+            bounce.impact = Some(impact);
+            return Some(bounce);
+        };
+        let index = usize::from(id);
+        let needed = terrain.damage_state()?.remaining(&terrain, index);
+        impact.pos = terrain.parts[index].closest(hit.pos);
+        impact.broken = energy >= needed;
+        bounce.impact = Some(impact);
+        if impact.broken {
             let residual = i64::from(energy - needed) * 10000 / i64::from(energy);
             bounce.after = scale(
                 velocity,
@@ -274,6 +296,7 @@ pub(crate) fn predict_throw_moving<'a>(
     let map = map.into();
     let targets = Targets {
         actors: &[],
+        vampires: &[],
         players: 0,
         lamps: lamps(map),
     };
@@ -301,8 +324,16 @@ pub fn throw_preview(frame: &Frame, actor: &Actor, aim: Point) -> Option<ThrowPr
         }
     }
     let map = frame.terrain();
+    let vampires: Vec<_> = frame
+        .interactions
+        .vampires
+        .iter()
+        .filter(|v| v.alive() && visible(frame, from, v.center()))
+        .copied()
+        .collect();
     let targets = Targets {
         actors: &frame.players,
+        vampires: &vampires,
         players,
         lamps: lamps(map),
     };
@@ -350,6 +381,7 @@ impl Combat {
         toss_step(p, |from, to, velocity| {
             let targets = Targets {
                 actors: &frame.players,
+                vampires: &frame.interactions.vampires,
                 players: players.along(from, to) & !(1 << owner),
                 lamps: self.lamps.along(from, to) & !frame.broken_lights,
             };
@@ -361,6 +393,13 @@ impl Combat {
                     }
                 }
                 Target::Light(i) => break_light(frame, i),
+                Target::Vampire(i) => {
+                    if physics.body_damage > 0
+                        && -dot(velocity, bounce.hit.normal) > i64::from(physics.sleep_speed)
+                    {
+                        frame.interactions.vampires[i].hit(frame.tick, velocity);
+                    }
+                }
                 Target::Player(i) => {
                     if -dot(velocity, bounce.hit.normal) > i64::from(physics.sleep_speed) {
                         damage(frame, owner, i, weapon, physics.body_damage);

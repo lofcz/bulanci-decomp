@@ -60,6 +60,34 @@ fn throw(frame: &mut Frame, weapon: Weapon, aim: Point) -> ThrowPreview {
 }
 
 #[test]
+fn a_hard_bank_creates_one_material_impact_on_the_actual_wall() {
+    let mut frame = range(json!([[[270, 100, 0], [286, 440, 116], "Flat", "Steel"]]));
+    let mut combat = Combat::default();
+    let command = Command {
+        aim: Point::new(448, 320, 16),
+        fire: true,
+        weapon: Some(Weapon::Smoke),
+        ..Default::default()
+    };
+    tick(&mut combat, &mut frame, &[command]);
+    let mut hits = Vec::new();
+    for _ in 0..24 {
+        tick(&mut combat, &mut frame, &[]);
+        for event in &frame.events {
+            if let Event::Impact(hit) = event {
+                if hit.material == Material::Steel {
+                    hits.push(*hit);
+                }
+            }
+        }
+    }
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].pos.x, 270);
+    assert_eq!(hits[0].normal, Point::new(-1, 0, 0));
+    assert!(hits[0].energy > 0 && !hits[0].broken && hits[0].part.is_none());
+}
+
+#[test]
 fn oblique_bank_shots_respond_to_all_pack_materials() {
     let mut rebounds = Vec::new();
     for surface in &Map::get(0).surfaces {
@@ -308,4 +336,42 @@ fn aiming_does_not_disclose_a_hidden_player() {
     let forecast = throw_preview(&frame, &frame.players[0], aim).unwrap();
     assert_eq!(forecast.path, bare.path);
     assert_eq!(forecast.contacts, bare.contacts);
+}
+
+#[test]
+fn a_resting_smoke_grenade_wakes_when_a_sniper_removes_its_support() {
+    use crate::arena::Projectile;
+    let mut frame = panel_range(json!([
+        {"min":[64,124,0],"max":[192,132,22],"material":"Glass","tag":"support"},
+        {"min":[64,124,22],"max":[192,132,42],"material":"Timber","tag":"deck"}
+    ]));
+    frame.players.truncate(1);
+    let at = Point::new(132, 128, 44);
+    let smoke = Projectile {
+        pos: at,
+        weapon: Weapon::Smoke,
+        expires: HZ * 3,
+        ..Default::default()
+    };
+    frame.ordnance.push(smoke);
+    let mut combat = Combat::default();
+    tick(&mut combat, &mut frame, &[]);
+    assert_eq!(frame.ordnance[0], smoke);
+    let shoot = Command {
+        weapon: Some(Weapon::Sniper),
+        aim: Point::new(132, 128, 12),
+        fire: true,
+        scoped: true,
+        ..Default::default()
+    };
+    tick(&mut combat, &mut frame, &[shoot]);
+    assert!(frame.destruction.broken(0) && frame.destruction.broken(1));
+    assert!(frame.ordnance[0].velocity.z < 0);
+    for _ in frame.tick..smoke.expires {
+        tick(&mut combat, &mut frame, &[]);
+        if !frame.smokes.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(frame.smokes[0].pos, Point::new(132, 128, 2));
 }
