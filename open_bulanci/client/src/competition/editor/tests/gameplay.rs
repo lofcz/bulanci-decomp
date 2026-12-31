@@ -458,6 +458,145 @@ fn guarded_animations_only_offer_compatible_owners() -> Result<()> {
     Ok(())
 }
 #[test]
+fn variant_groups_follow_their_frames_and_sound_markers_through_edits() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "retail_bedtime_story")?;
+    let (id, clip) = e
+        .doc
+        .full
+        .interactions
+        .animations
+        .iter()
+        .enumerate()
+        .find(|(_, a)| {
+            a.variants.len() >= 2 && a.cues.as_ref().is_some_and(|c| !c.markers.is_empty())
+        })
+        .unwrap();
+    let before = clip.clone();
+    let [cue_frame, sample] = before.cues.as_ref().unwrap().markers[0];
+    e.select(Id(Kind::Actor, id), false);
+    e.modify(field(&e, "Insert"), 0, None)?;
+    let expanded = &e.doc.full.interactions.animations[id];
+    assert_eq!(
+        expanded.duration(),
+        before.duration() + before.frames[0].end_ms
+    );
+    assert_eq!(expanded.variants[1], before.variants[1] + 1);
+    assert_eq!(
+        expanded.cues.as_ref().unwrap().markers[0],
+        [cue_frame + 1, sample]
+    );
+    e.modify(field(&e, "Remove"), 0, None)?;
+    assert_eq!(e.doc.full.interactions.animations[id], before);
+    e.modify(field(&e, "Seek cue"), 1, None)?;
+    assert_eq!(e.logic.key, usize::from(cue_frame));
+    e.modify(field(&e, "On frame"), 1, None)?;
+    let edited = e.doc.full.interactions.animations[id]
+        .cues
+        .as_ref()
+        .unwrap()
+        .markers[0];
+    assert_ne!(edited[1], sample);
+    e.modify(field(&e, "Remove"), 0, None)?;
+    assert!(e.doc.full.interactions.animations[id]
+        .cues
+        .as_ref()
+        .unwrap()
+        .markers
+        .is_empty());
+    e.doc.undo(false)?;
+    e.modify(field(&e, "Order"), 0, None)?;
+    assert!(e.doc.full.interactions.animations[id].variants.is_empty());
+    e.modify(field(&e, "Group"), 0, None)?;
+    assert_eq!(
+        e.doc.full.interactions.animations[id].variants,
+        [0, cue_frame]
+    );
+    e.modify(field(&e, "Variant"), 1, None)?;
+    assert_eq!(e.logic.key, 0);
+    for _ in 0..4 {
+        e.modify(field(&e, "Shuffle"), 0, None)?;
+        let clip = &e.doc.full.interactions.animations[id];
+        let cel = clip.sample(
+            e.timeline as u32,
+            0,
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(cel, Some(&clip.frames[e.logic.key]));
+    }
+    let arena = game(&e)?;
+    let saved = &arena.frame().map().interactions.animations[id];
+    assert_eq!(saved.cues.as_ref().unwrap().markers[0], edited);
+    assert_eq!(saved.variants, [0, cue_frame]);
+    e.modify(field(&e, "Guard"), 1, None)?;
+    let clip = &e.doc.full.interactions.animations[id];
+    assert!(clip.trigger.is_some() && clip.variants.is_empty());
+    e.modify(field(&e, "On shot"), 1, None)?;
+    e.modify(field(&e, "Break FX"), 1, None)?;
+    e.modify(field(&e, "Guard"), -1, None)?;
+    for _ in 0..=before.part.unwrap() {
+        e.modify(field(&e, "Bound to"), -1, None)?;
+    }
+    let clip = &e.doc.full.interactions.animations[id];
+    let cues = clip.cues.as_ref().unwrap();
+    assert_eq!((cues.shot, cues.broken), (None, None));
+    assert_eq!(cues.markers[0], edited);
+    Ok(())
+}
+#[test]
+fn inserting_damage_poses_and_cutting_them_restores_the_original_track() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "retail_eight_bit")?;
+    let id = e
+        .doc
+        .full
+        .interactions
+        .animations
+        .iter()
+        .position(|a| a.stages.len() > 1)
+        .unwrap();
+    let clip = e.doc.full.interactions.animations[id].clone();
+    e.select(Id(Kind::Actor, id), false);
+    e.modify(field(&e, "Insert"), 0, None)?;
+    let expanded = &e.doc.full.interactions.animations[id];
+    assert_eq!(expanded.stages[1], clip.stages[1] / 2);
+    assert_eq!(&expanded.stages[2..], &clip.stages[1..]);
+    e.modify(field(&e, "Remove"), 0, None)?;
+    assert_eq!(e.doc.full.interactions.animations[id], clip);
+    Ok(())
+}
+
+#[test]
+fn pipe_sounds_follow_the_active_bank_in_playtest() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    paint(&mut e, Kind::Pipe, [384., 640., 0.], [1024., 864., 0.])?;
+    e.modify(field(&e, "Bank"), 1, None)?;
+    let (bank, _) = interactions::cues::banks().next().unwrap();
+    let samples = interactions::cues::samples(bank)
+        .map(|pair| pair.0)
+        .collect::<Vec<_>>();
+    e.modify(field(&e, "Intake"), 1, None)?;
+    e.modify(field(&e, "Outlet FX"), -1, None)?;
+    e.modify(field(&e, "Centered"), 0, None)?;
+    let arena = game(&e)?;
+    let cues = arena.frame().map().interactions.pipes[0]
+        .cues
+        .as_ref()
+        .unwrap();
+    assert_eq!(cues.bank, bank);
+    assert_eq!(cues.hit, samples.first().copied());
+    assert_eq!(cues.shot, samples.last().copied());
+    assert!(cues.centered);
+    e.modify(field(&e, "Bank"), -1, None)?;
+    assert!(e.doc.full.interactions.pipes[0].cues.is_none());
+    e.doc.undo(false)?;
+    assert_eq!(e.doc.full.interactions.pipes[0].cues.as_ref(), Some(cues));
+    Ok(())
+}
+
+#[test]
 fn ambient_delays_and_damage_pose_thresholds_drive_the_same_samples_as_the_game() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut e = template(&dir, "retail_bedtime_story")?;
@@ -470,6 +609,10 @@ fn ambient_delays_and_damage_pose_thresholds_drive_the_same_samples_as_the_game(
         .position(|a| a.part.is_none() && a.trigger.is_none())
         .expect("ambient");
     e.select(Id(Kind::Actor, i), false);
+    if !e.doc.full.interactions.animations[i].variants.is_empty() {
+        e.modify(field(&e, "Order"), 0, None)?;
+        assert!(e.doc.full.interactions.animations[i].variants.is_empty());
+    }
     e.modify(field(&e, "Wait"), 0, None)?;
     e.modify(field(&e, "Pause ms"), 0, Some("115000"))?;
     e.modify(field(&e, "Wait"), 0, None)?;

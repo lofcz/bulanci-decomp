@@ -1,3 +1,5 @@
+mod sound;
+mod track;
 use super::super::document::{index, vector, Id};
 use super::*;
 
@@ -7,6 +9,8 @@ pub(super) enum Control {
     Link(String, Kind, bool),
     Facing(String),
     Pause(usize),
+    Variant,
+    Sound(sound::Sound),
     Damage,
     Trigger,
 }
@@ -21,6 +25,9 @@ pub(super) enum Press {
     FitArea,
     FitMine,
     Pause(bool),
+    Group,
+    Ordered,
+    NextLoop,
     Stage(bool),
 }
 
@@ -151,6 +158,7 @@ impl Editor {
                     rows.push(button("View", "Go to", Press::GoTo(Id(Kind::Pipe, i))));
                 }
                 rows.push(preview);
+                self.sound_rows(rows, id);
             }
             Kind::Flow => {
                 rows.push(num("radius", "Radius", 1.));
@@ -303,7 +311,7 @@ impl Editor {
                     if !clip.stages.is_empty() {
                         rows.push(button("Reduce", "Cut pose", Press::Stage(false)));
                     }
-                } else if clip.trigger.is_none() {
+                } else if clip.trigger.is_none() && clip.variants.is_empty() {
                     rows.push(Row::title("Idle delays"));
                     let count = clip.pauses_ms.len();
                     if count > 0 {
@@ -322,6 +330,7 @@ impl Editor {
                     }
                     rows.push(button("Wait", "Add delay", Press::Pause(true)));
                 }
+                self.group_rows(rows, id);
                 rows.push(Row::title("Source image"));
                 let fits = super::super::interactions::actor_atlas(
                     &self.doc.full.interactions.animations[id.1],
@@ -334,6 +343,7 @@ impl Editor {
                 ));
                 rows.push(num("width", "Width", 1.));
                 rows.push(num("height", "Height", 1.));
+                self.sound_rows(rows, id);
             }
             _ => {}
         }
@@ -344,6 +354,7 @@ impl Editor {
         let key = self.logic.key;
         let v = id.value(&self.doc.source);
         match action {
+            Control::Sound(field) => self.change_sound(id, field, by)?,
             Control::Button(Press::GoTo(target)) => self.select(target, false),
             Control::Button(Press::InsertLane) => self.logic_tool(Kind::Sentry)?,
             Control::Button(Press::Preview) => {
@@ -371,6 +382,13 @@ impl Editor {
                     );
                     self.seek_actor(id.1);
                 }
+            }
+            Control::Variant => self.select_variant(id, by)?,
+            Control::Button(action @ (Press::Group | Press::Ordered | Press::NextLoop)) => {
+                self.change_groups(id, action)?
+            }
+            Control::Button(action @ (Press::Add | Press::Remove)) if id.0 == Kind::Actor => {
+                self.splice_frame(id, matches!(action, Press::Add))?;
             }
             Control::Pause(count) => {
                 self.logic.pause = (self.logic.pause as i32 + by).rem_euclid(count as i32) as usize;
@@ -471,7 +489,16 @@ impl Editor {
                 }
                 let current = self.doc.source.pointer(&path).unwrap_or(&Value::Null);
                 let target = step(&options, current, by)?;
-                self.doc.edit("Link", |src, _| write(src, &path, target))?;
+                self.doc.edit("Link", |src, _| {
+                    if id.0 == Kind::Actor && target.is_null() {
+                        let clip = &mut id.0.items(src)?[id.1];
+                        if let Some(cues) = clip.get_mut("cues").and_then(Value::as_object_mut) {
+                            cues.remove("hit");
+                            cues.remove("broken");
+                        }
+                    }
+                    write(src, &path, target)
+                })?;
                 if id.0 == Kind::Actor && !self.doc.sliced {
                     self.seek_actor(id.1);
                 }
@@ -500,6 +527,10 @@ impl Editor {
                     let actor = &mut id.0.items(src)?[id.1];
                     if !target.is_null() {
                         actor["pauses_ms"] = json!([]);
+                        actor["variants"] = json!([]);
+                    } else if let Some(cues) = actor.get_mut("cues").and_then(Value::as_object_mut)
+                    {
+                        cues.remove("shot");
                     }
                     actor["trigger"] = target;
                     Ok(())
@@ -570,6 +601,7 @@ fn change(src: &mut Value, id: Id, key: &mut usize, action: Press) -> Result<()>
             v["on_break"] = json!(broken);
             if broken {
                 v["pauses_ms"] = json!([]);
+                v["variants"] = json!([]);
             } else {
                 v["hold_last"] = json!(false);
             }
@@ -588,7 +620,6 @@ fn change(src: &mut Value, id: Id, key: &mut usize, action: Press) -> Result<()>
                 Kind::Flow => "path",
                 Kind::Portal => "exits",
                 Kind::Sentry => "lanes",
-                Kind::Actor => "frames",
                 _ => anyhow::bail!("Select an interaction"),
             };
             let seq = v[field].as_array_mut().context("Missing keys")?;
@@ -634,19 +665,6 @@ fn change(src: &mut Value, id: Id, key: &mut usize, action: Press) -> Result<()>
                             std::array::from_fn(|i| ((p[i] + q[i]) * 0.5).round() as i32);
                         seq.insert(a + 1, json!(mid));
                         *key = a + 1;
-                    }
-                    Kind::Actor => {
-                        let frame = seq[at].clone();
-                        seq.insert(at + 1, frame);
-                        *key = at + 1;
-                        for cel in &mut seq[at + 1..] {
-                            let t = if cel.is_array() {
-                                &mut cel[0]
-                            } else {
-                                &mut cel["end_ms"]
-                            };
-                            *t = json!(index(t).context("Invalid time")? + 100);
-                        }
                     }
                     _ => anyhow::bail!("Choose a path or actor"),
                 }

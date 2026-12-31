@@ -182,6 +182,16 @@ impl Editor {
                         "Opponents spawn at free landing points"
                     } else if row.label == "Hits" {
                         "Hits required to defeat this opponent"
+                    } else if row.label == "Bank" {
+                        "Changing the bank clears the current sound assignments"
+                    } else if row.label == "On frame" {
+                        "Sound effect on the selected frame"
+                    } else if row.label == "Group" {
+                        "Start a new variant at this frame or join the previous one"
+                    } else if row.label == "Order" {
+                        "Remove variant boundaries to play the frames in order"
+                    } else if row.label == "Shuffle" {
+                        "Preview the next randomized loop"
                     } else if row.label == "Health" {
                         "Hit points   0 uses surface strength"
                     } else if row.label == "Mode" {

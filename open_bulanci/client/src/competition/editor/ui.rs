@@ -490,8 +490,21 @@ impl Editor {
         self.draw_panel(c, f);
         fill(c, [0, BOTTOM, 800, 600 - BOTTOM], INK);
         fill(c, [0, BOTTOM, 800, 1], RIM);
-        let hint = hover.map(|b| b.tip).unwrap_or_else(|| self.tool.hint());
-        f.text(c, 12, 579, &trim(f, hint, 562), MUTED);
+        let tip = hover.map(|b| b.tip).unwrap_or_else(|| self.tool.hint());
+        let value = match hover.map(|b| b.cmd) {
+            Some(Cmd::Property(row, _)) => buttons.iter().find(|b| b.cmd == Cmd::Property(row, 0)),
+            _ => None,
+        };
+        let hint = value
+            .filter(|b| f.width(&b.label) > b.rect[2] - 4)
+            .map(|b| format!("{}    /    {tip}", b.label));
+        f.text(
+            c,
+            12,
+            579,
+            &trim(f, hint.as_deref().unwrap_or(tip), 562),
+            MUTED,
+        );
         let [x, y, z] = self.view.at(self.cursor, self.doc.floor as f32);
         let status = if world {
             format!("X {x:.0}   Y {y:.0}   Z {z:.0}")
