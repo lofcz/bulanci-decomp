@@ -3,6 +3,9 @@ use winit::keyboard::KeyCode::*;
 
 impl Lobby {
     pub(super) fn begin(&mut self, field: Field) {
+        if field == Field::Search {
+            self.picker.reset(self.settings().map);
+        }
         let draft = self.value(field);
         let mut line = LineEdit::default();
         line.focus(draft.len(), self.clock.as_millis() as u64, true);
@@ -17,6 +20,7 @@ impl Lobby {
         let broker = self.via_broker();
         let settings = &mut self.presets[self.selected];
         match field {
+            Field::Search => (),
             Field::Name => self.name = draft.trim().to_owned(),
             Field::Room => self.room = draft.trim().to_owned(),
             Field::Address if self.route == Route::Lan => {
@@ -79,6 +83,10 @@ impl Lobby {
         if !self.enabled(target) {
             return None;
         }
+        if self.searching() {
+            self.pick(target);
+            return None;
+        }
         self.error = None;
         self.commit();
         if self.error.is_some() {
@@ -121,6 +129,7 @@ impl Lobby {
             Target::Economy => {
                 self.presets[self.selected].economy = !self.settings().economy;
             }
+            Target::Result(_) | Target::SearchPage(_) | Target::CloseSearch => (),
             Target::Map(id) => self.presets[self.selected].map = id,
             Target::MapPage(dir) => {
                 let pages = i32::from(Level::count().div_ceil(MAPS_PER_PAGE));
@@ -162,6 +171,7 @@ impl Lobby {
             Target::Game(self.lan.index().unwrap_or_default() % ROWS),
             Target::Mode(settings.mode),
             Target::Map(settings.map),
+            Target::Edit(Field::Search),
             Target::Skill,
             Target::Edit(Field::Players),
             Target::Economy,
@@ -209,7 +219,10 @@ impl Lobby {
                     }
                 }
             }
-            Target::RoomAction => return,
+            Target::RoomAction
+            | Target::Result(_)
+            | Target::SearchPage(_)
+            | Target::CloseSearch => return,
             Target::Game(_) | Target::Page(_) => {
                 self.lan.advance(dir);
                 self.focus = Target::Game(self.lan.index().unwrap_or_default() % ROWS);
@@ -261,6 +274,10 @@ impl Lobby {
         let key = |k| input.just_pressed(k);
         let shift = input.down(ShiftLeft) || input.down(ShiftRight);
         let enter = key(Enter) || key(NumpadEnter);
+        if key(Escape) && self.searching() {
+            self.pick(Target::CloseSearch);
+            return None;
+        }
         if key(Escape) {
             if self.editing.is_some() || self.error.is_some() {
                 self.editing = None;
@@ -276,7 +293,7 @@ impl Lobby {
                 input,
                 self.clock.as_millis() as u64,
                 |ch| match field {
-                    Field::Name | Field::Room => !ch.is_control(),
+                    Field::Name | Field::Room | Field::Search => !ch.is_control(),
                     Field::Address if self.route == Route::Lan => ch.is_ascii_digit(),
                     Field::Address => !ch.is_control() && !ch.is_whitespace(),
                     Field::Players | Field::Limit => ch.is_ascii_digit(),
@@ -285,6 +302,7 @@ impl Lobby {
                     s.len()
                         <= match field {
                             Field::Name => NAME_LIMIT,
+                            Field::Search => 128,
                             Field::Address if self.route == Route::Lan => 5,
                             Field::Address | Field::Room => 256,
                             Field::Players => 3,
@@ -295,7 +313,9 @@ impl Lobby {
             if !input.text.is_empty() || !input.edit_keys.is_empty() {
                 self.error = None;
             }
-            if key(Tab) || key(ArrowUp) || key(ArrowDown) {
+            if field == Field::Search {
+                self.search_keys(input);
+            } else if key(Tab) || key(ArrowUp) || key(ArrowDown) {
                 self.navigate(key(ArrowUp) || shift);
             } else if enter {
                 self.commit();
@@ -334,6 +354,8 @@ impl Lobby {
             } else {
                 self.focus
             });
+        } else if key(KeyF) || key(Slash) {
+            return self.activate(Target::Edit(Field::Search));
         } else if key(KeyR) {
             return self.activate(Target::Replay);
         } else if key(KeyB) {
@@ -384,7 +406,7 @@ impl Lobby {
         if input.left_pressed {
             self.pressed = self.hit(input.pressed_at.unwrap_or(input.mouse));
             self.held = Duration::ZERO;
-            if self.pressed.is_none() {
+            if self.pressed.is_none() && !self.searching() {
                 self.commit();
             }
         }
@@ -409,6 +431,10 @@ impl Lobby {
             }
         }
         if input.wheel.is_finite() && input.wheel != 0. {
+            if self.searching() {
+                self.search_keys(input);
+                return None;
+            }
             let hovered = self.hover.or_else(|| {
                 (input.mouse.0 < 416. && self.route.setup())
                     .then_some(Target::Map(self.settings().map))

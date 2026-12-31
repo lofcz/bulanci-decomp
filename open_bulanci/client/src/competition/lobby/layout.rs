@@ -95,6 +95,13 @@ impl Target {
             Game(row) => Area::new(436, 230 + 66 * row as i32, 324, 61),
             Edit(Field::Room) => Area::new(24, 88, 272, 42),
             RoomAction => Area::new(302, 88, 94, 42),
+            Edit(Field::Search) if Level::count() > MAPS_PER_PAGE => {
+                Area::new(178, Gallery::new(Level::count()).filters() - 2, 58, 44)
+            }
+            Edit(Field::Search) => Area::new(204, Gallery::new(Level::count()).filters(), 192, 40),
+            SearchPage(dir) => Area::new(if dir < 0 { 304 } else { 352 }, 138, 44, 44),
+            CloseSearch => Area::new(352, 88, 44, 44),
+            Result(index) => Area::new(24, 188 + index as i32 * 48, 372, 45),
             Edit(Field::Name) => Area::new(436, 86, 324, 40),
             Edit(Field::Address) => Area::new(436, 132, 324, 40),
             Mode(mode) => {
@@ -123,7 +130,14 @@ impl Target {
                 44,
                 44,
             ),
-            Skill => Area::new(24, Gallery::new(Level::count()).filters(), 173, 40),
+            Skill => {
+                let width = if Level::count() > MAPS_PER_PAGE {
+                    148
+                } else {
+                    173
+                };
+                Area::new(24, Gallery::new(Level::count()).filters(), width, 40)
+            }
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             EditMap => Area::new(338, 534, 64, 44),
             Back => Area::new(24, 534, 110, 44),
@@ -161,6 +175,10 @@ impl Lobby {
             Target::Edit(Field::Address) => self.route != Route::Local,
             Target::Edit(Field::Name) => true,
             Target::MapPage(_) => self.route.setup() && Level::count() > MAPS_PER_PAGE,
+            Target::Edit(Field::Search) => self.route.setup() && Level::count() > 1,
+            Target::Result(row) => self.searching() && row < self.picker.rows().len(),
+            Target::SearchPage(_) => self.searching() && self.picker.len() > picker::ROWS,
+            Target::CloseSearch => self.searching(),
             Target::Skill => self.route.setup(),
             Target::Economy => self.route.setup() && self.settings().mode == Mode::Competitive,
             Target::Edit(Field::Players) | Target::Step(Field::Players, _) => {
@@ -175,6 +193,15 @@ impl Lobby {
 
     pub(super) fn hit(&self, p: (f32, f32)) -> Option<Target> {
         use Target::*;
+        if self.searching() {
+            if !Area::new(14, 78, 392, 450).contains(p) {
+                return Some(CloseSearch);
+            }
+            return [CloseSearch, SearchPage(-1), SearchPage(1)]
+                .into_iter()
+                .chain((0..self.picker.rows().len()).map(Result))
+                .find(|&t| self.enabled(t) && t.area().contains(p));
+        }
         TABS.into_iter()
             .map(Tab)
             .chain([
@@ -193,7 +220,7 @@ impl Lobby {
                     .flat_map(|f| [Step(f, -1), Edit(f), Step(f, 1)]),
             )
             .chain(self.maps().map(Map))
-            .chain([Skill, MapPage(-1), MapPage(1)])
+            .chain([Skill, Edit(Field::Search), MapPage(-1), MapPage(1)])
             .chain([
                 Play,
                 Broadcast,

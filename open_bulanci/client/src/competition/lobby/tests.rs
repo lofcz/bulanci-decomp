@@ -374,3 +374,72 @@ fn lan_discovery_is_independent_of_direct_servers_rooms_and_local_settings() {
     click(&mut lobby, Target::Tab(Route::Local));
     assert_eq!(lobby.settings(), original);
 }
+
+#[test]
+fn find_map_tracks_the_chosen_mode_and_requires_confirmation() {
+    let mut lobby = Lobby::default();
+    click(&mut lobby, Target::Mode(Mode::Competitive));
+    let before = lobby.settings();
+    key(&mut lobby, KeyF);
+    assert_eq!(lobby.text_input_mode(), Some("text"));
+    let mut text = Input::default();
+    text.text = "MESTEM pradel".into();
+    lobby.update(&text, Duration::ZERO);
+    let roofs = bulanci_core::arena::map_id("rooftops").unwrap();
+    assert_eq!(lobby.picker.rows(), &[roofs]);
+    assert_eq!(lobby.settings(), before);
+    assert!(key(&mut lobby, Enter).is_none());
+    assert_eq!(lobby.text_input_mode(), None);
+    assert_eq!(
+        lobby.settings(),
+        Settings {
+            map: roofs,
+            ..before
+        }
+    );
+    key(&mut lobby, Slash);
+    text.text = "missing location".into();
+    lobby.update(&text, Duration::ZERO);
+    assert!(lobby.picker.rows().is_empty());
+    assert!(key(&mut lobby, Enter).is_none());
+    assert!(lobby.searching());
+    assert!(key(&mut lobby, Escape).is_none());
+    assert!(!lobby.searching());
+    assert_eq!(lobby.settings().map, roofs);
+    type_in(&mut lobby, Field::Search, "castle");
+    assert_eq!(
+        lobby.settings().map,
+        bulanci_core::arena::map_id("castle").unwrap()
+    );
+}
+
+#[test]
+fn find_map_wraps_sparse_pages_and_disarms_the_match_buttons() {
+    let mut lobby = Lobby::default();
+    let before = lobby.settings();
+    click(&mut lobby, Target::Edit(Field::Search));
+    click(&mut lobby, Target::SearchPage(-1));
+    let end = Level::count() - 1;
+    let last = usize::from(end) % picker::ROWS;
+    assert_eq!(lobby.picker.rows().last(), Some(&end));
+    assert_eq!(
+        lobby.hit(point(Target::Result(last))),
+        Some(Target::Result(last))
+    );
+    assert!(click(&mut lobby, Target::Play).is_none());
+    assert_eq!(lobby.settings(), before);
+    assert!(!lobby.searching());
+    key(&mut lobby, KeyF);
+    key(&mut lobby, PageUp);
+    click(&mut lobby, Target::Result(last));
+    assert_eq!(lobby.settings().map, end);
+    key(&mut lobby, KeyF);
+    key(&mut lobby, ArrowDown);
+    key(&mut lobby, Enter);
+    assert_eq!(lobby.settings().map, 0);
+    type_in(&mut lobby, Field::Search, &format!("#{end}"));
+    assert_eq!(lobby.settings().map, end);
+    click(&mut lobby, Target::Tab(Route::Join));
+    key(&mut lobby, KeyF);
+    assert!(!lobby.searching());
+}

@@ -172,6 +172,10 @@ impl Lobby {
             self.modes(&mut d);
         }
         self.actions(&mut d);
+        if self.searching() {
+            self.map_picker(&mut d);
+            return;
+        }
         if let Some(message) = &self.error {
             d.panel(24, 171, 372, 70, PAPER);
             d.fill(24, 173, 3, 66, RED);
@@ -211,6 +215,78 @@ impl Lobby {
             d.fill(a.x, a.y, a.w, a.h, Color::new(0, 0, 0, 56));
         }
         (a, fg)
+    }
+
+    fn map_picker(&self, d: &mut Deck) {
+        d.fill(0, 0, 800, 600, Color::new(4, 9, 15, 137));
+        d.panel(14, 78, 392, 450, DARK);
+        self.field(d, Field::Search, "Find map");
+        for (t, key) in [
+            (Target::CloseSearch, "X"),
+            (Target::SearchPage(-1), "<"),
+            (Target::SearchPage(1), ">"),
+        ] {
+            let (a, ink) = self.button(d, t, false);
+            d.center(a.cx(), a.cy(), key, ink);
+        }
+        let count = self.picker.len();
+        if count == 0 {
+            d.text(35, 160, "No maps found", GOLD);
+            d.center(210, 302, "Try a title, file name or map number.", PALE);
+            d.center(210, 326, "Accents are optional.", MUTED);
+            return;
+        }
+        let page = self.picker.page();
+        let start = page * picker::ROWS;
+        let end = start + self.picker.rows().len();
+        let summary = if count == 1 {
+            "1 map".into()
+        } else {
+            format!("{} - {end} of {count} maps", start + 1)
+        };
+        d.text(35, 160, &summary, PALE);
+        for (row, &id) in self.picker.rows().iter().enumerate() {
+            let t = Target::Result(row);
+            let a = t.area();
+            let level = content::info(id);
+            let on = self.picker.selected() == Some(id);
+            let hot = self.highlight(t);
+            let tint = map_color(id);
+            d.panel(a.x, a.y, a.w, a.h, if hot || on { SOFT } else { REST });
+            icons::map(d.canvas, a.x + 40, a.cy(), level.badge.as_ref(), tint);
+            d.text(103, a.cy() - 9, &d.fit(&level.name, 274), WHITE);
+            d.text(
+                103,
+                a.cy() + 10,
+                &d.fit(&format!("#{id}     {}", level.slug), 274),
+                PALE,
+            );
+            if on {
+                d.fill(a.x, a.y + 2, 3, a.h - 4, GOLD);
+            }
+        }
+    }
+
+    fn find_button(&self, d: &mut Deck) {
+        let t = Target::Edit(Field::Search);
+        if !self.enabled(t) {
+            return;
+        }
+        let (a, tint) = self.button(d, t, false);
+        let short = Map::count() > MAPS_PER_PAGE;
+        let x = if short { a.x + 17 } else { a.x + 26 };
+        let y = a.cy() - 2;
+        d.canvas.draw_circle(x, y, 7., tint);
+        d.canvas
+            .draw_circle(x, y, 5., if self.highlight(t) { SOFT } else { REST });
+        d.canvas
+            .line((x + 4) as f32, (y + 4) as f32, 6., 6., 2., tint);
+        if short {
+            d.text(a.x + 38, a.cy(), "F", tint);
+        } else {
+            d.text(a.x + 50, a.cy(), "Find map", tint);
+            d.text(a.x + a.w - 22, a.cy(), "F", MUTED);
+        }
     }
 
     fn hero(&self, d: &mut Deck) {
@@ -287,10 +363,12 @@ impl Lobby {
             d.fill(button.x + 55, button.y + 9, 1, 22, LINE);
             d.text(button.x + 70, button.cy(), &bots, ink);
             d.text(button.x + button.w - 21, button.cy(), ">", MUTED);
+            self.find_button(d);
             if Map::count() > MAPS_PER_PAGE {
                 let page = 1 + map.id / MAPS_PER_PAGE;
                 let total = Map::count().div_ceil(MAPS_PER_PAGE);
-                d.center(250, button.cy(), &format!("{page} / {total}"), WHITE);
+                d.panel(240, button.y, 60, button.h, PAPER);
+                d.center(270, button.cy(), &format!("{page}/{total}"), WHITE);
                 for (dir, key) in [(-1, "<"), (1, ">")] {
                     let (a, tint) = self.button(d, Target::MapPage(dir), false);
                     d.center(a.cx(), a.cy(), key, tint);
@@ -345,7 +423,11 @@ impl Lobby {
 
     fn field(&self, d: &mut Deck, field: Field, title: &str) {
         let t = Target::Edit(field);
-        let a = t.area();
+        let a = if field == Field::Search {
+            Area::new(24, 88, 322, 44)
+        } else {
+            t.area()
+        };
         let highlighted = self.highlight(t);
         d.panel(a.x, a.y, a.w, a.h, if highlighted { SOFT } else { REST });
         let numeric = matches!(field, Field::Limit | Field::Players);

@@ -1,3 +1,29 @@
+use bulanci_core::arena::{content, map::Map};
+use std::sync::OnceLock;
+
+pub(super) fn find_maps(query: &str) -> Vec<u8> {
+    static LABELS: OnceLock<Vec<String>> = OnceLock::new();
+    let labels = LABELS.get_or_init(|| {
+        (0..Map::count())
+            .map(|id| {
+                let map = content::info(id);
+                fold_map_name(&format!("{} {} {}", map.name, map.title(), map.slug))
+            })
+            .collect()
+    });
+    let text = fold_map_name(query);
+    (0..Map::count())
+        .filter(|&id| {
+            text.split_whitespace()
+                .all(|word| match word.strip_prefix('#') {
+                    Some(s) if !s.is_empty() => s.parse::<u8>() == Ok(id),
+                    Some(_) => true,
+                    None => labels[usize::from(id)].contains(word),
+                })
+        })
+        .collect()
+}
+
 pub(super) fn fold_map_name(input: &str) -> String {
     input
         .chars()

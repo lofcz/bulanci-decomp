@@ -1,6 +1,8 @@
 mod draw;
 mod input;
 mod layout;
+mod picker;
+use picker::Picker;
 const MAPS_PER_PAGE: u8 = 12;
 #[cfg(test)]
 use bulanci_core::arena::map::MAP_COUNT;
@@ -63,6 +65,7 @@ enum Field {
     Room,
     Players,
     Limit,
+    Search,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -76,6 +79,9 @@ enum Target {
     Mode(Mode),
     Map(u8),
     MapPage(i8),
+    Result(usize),
+    SearchPage(i8),
+    CloseSearch,
     Skill,
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     EditMap,
@@ -113,6 +119,7 @@ pub(super) struct Lobby {
     pressed: Option<Target>,
     held: Duration,
     editing: Option<Editing>,
+    picker: Picker,
     clock: Duration,
     logo: OnceCell<Option<Texture>>,
 }
@@ -153,6 +160,7 @@ impl Default for Lobby {
             pressed: None,
             held: Duration::ZERO,
             editing: None,
+            picker: Picker::default(),
             clock: Duration::ZERO,
             logo: OnceCell::new(),
         }
@@ -210,6 +218,7 @@ impl Lobby {
 
     fn value(&self, field: Field) -> String {
         match field {
+            Field::Search => String::new(),
             Field::Name => self.name.clone(),
             Field::Address if self.route == Route::Lan => self.lan.port.to_string(),
             Field::Address => self.address().to_owned(),
@@ -280,7 +289,7 @@ impl Lobby {
 
     pub fn text_input_mode(&self) -> Option<&'static str> {
         Some(match self.editing.as_ref()?.field {
-            Field::Name | Field::Room => "text",
+            Field::Name | Field::Room | Field::Search => "text",
             Field::Address if self.route == Route::Lan => "numeric",
             Field::Address => "url",
             Field::Players | Field::Limit => "numeric",
