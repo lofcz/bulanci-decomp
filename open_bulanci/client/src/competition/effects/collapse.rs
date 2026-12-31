@@ -2,6 +2,64 @@ use super::*;
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn dropping_a_shipping_crate_breaks_the_lower_glass_counter_and_releases_the_spool() -> Result<()> {
+    use bulanci_core::arena::{content, map::Map};
+    use serde_json::json;
+    let mut source = Map::source(0);
+    let parts = source["parts"].as_array_mut().unwrap();
+    let base = parts.len();
+    parts.extend([
+        json!({"min":[1104,100,0],"max":[1120,140,106],"material":"Glass","tag":"tower","mass_grams":26500}),
+        json!({"min":[1104,100,106],"max":[1184,140,128],"material":"Timber","tag":"shipping crate","mass_grams":44500,"mesh":"crate"}),
+        json!({"min":[1120,68,36],"max":[1168,140,42],"material":"Glass","tag":"lower deck","mass_grams":15200}),
+        json!({"min":[1168,100,0],"max":[1184,140,42],"material":"Steel","tag":"beam","mass_grams":16200}),
+        json!({"min":[1124,70,42],"max":[1152,96,66],"material":"Timber","tag":"yarn spool","mass_grams":18400,"mesh":"spool"}),
+        json!({"min":[1154,69,0],"max":[1167,81,36],"material":"Steel","tag":"counter leg","mass_grams":11900}),
+        json!({"min":[1154,127,0],"max":[1167,139,36],"material":"Steel","tag":"counter leg","mass_grams":11900}),
+    ]);
+    let mut frame = match_at(&[Point::new(1112, 190, 0)]);
+    frame.playtest = Some(content::playtest(&source)?);
+    let mut preview = Preview::new(Point::new(1144, 120, 56), 3.2)?;
+    preview.camera.pitch = 35_f32.to_radians();
+    preview.camera.yaw = 40_f32.to_radians();
+    let intact = preview.draw(&frame, None, "counter_loaded")?;
+    let mut combat = combat::Combat::default();
+    let shot = Command {
+        fire: true,
+        weapon: Some(Weapon::Pistol),
+        aim: Point::new(1112, 120, 18),
+        ..Default::default()
+    };
+    ticks(&mut combat, &mut preview.fx, &mut frame, shot);
+    for _ in 0..HZ {
+        if frame.destruction.descending((base + 4) as u16) {
+            break;
+        }
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    assert!(frame.destruction.shattered(base + 1));
+    assert!(frame.destruction.shattered(base + 2));
+    assert!(frame.destruction.descending((base + 4) as u16));
+    assert!(!frame.destruction.broken(base + 3));
+    let broken = frame.clone();
+    let burst = preview.draw(&broken, None, "counter_strike")?;
+    assert!(difference(&intact, &burst) > 500);
+    for _ in 0..HZ / 3 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    let falling = preview.draw(&frame, None, "counter_drop")?;
+    for _ in 0..HZ / 3 {
+        ticks(&mut combat, &mut preview.fx, &mut frame, Command::default());
+    }
+    assert!(frame.destruction.shattered(base + 4));
+    let floor = preview.draw(&frame, None, "counter_fallen")?;
+    assert!(difference(&falling, &floor) > 500);
+    assert_eq!(burst, preview.draw(&broken, None, "")?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn shoulder_charge_through_heavy_glass_leaves_a_shorter_trail() -> Result<()> {
     use bulanci_core::arena::{
         content,
