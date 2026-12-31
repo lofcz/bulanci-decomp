@@ -1,6 +1,38 @@
 use super::*;
 use bulanci_core::arena::{combat, Actor, Weapon};
 
+pub(super) fn exposure(controls: &Controls, frame: &Frame, actor: &Actor) -> Option<(Point, f32)> {
+    if !controls.scoped
+        || actor.weapon != Weapon::Sniper
+        || !actor.alive()
+        || actor.flash_until > frame.tick
+    {
+        return None;
+    }
+    let eye = aim_at(actor);
+    let camera = controls.camera;
+    let radius = (combat::HEIGHT / 2 + combat::RADIUS) as f32 * camera.zoom;
+    let mut best = (radius * 1.5).powi(2);
+    let mut opening = None;
+    for other in &frame.players {
+        if !other.visible || !other.alive() || actor.allied(other) {
+            continue;
+        }
+        let center = aim_at(other);
+        let [x, y] = camera.project(center);
+        let distance = (x - controls.reticle[0]).powi(2) + (y - controls.reticle[1]).powi(2);
+        if distance >= best || eye.distance_squared(center) > i64::from(combat::SNIPER_RANGE).pow(2)
+        {
+            continue;
+        }
+        if let Some(target) = combat::body_target(frame, eye, center) {
+            best = distance;
+            opening = Some((target, radius));
+        }
+    }
+    opening
+}
+
 fn label_x(width: i32, player: [i32; 2], target: [i32; 2]) -> i32 {
     let edge = 24 + width / 2;
     [400, 800 - edge, edge]
@@ -91,4 +123,53 @@ fn magnification_label_keeps_the_shooter_and_scope_clear() {
             assert!((x - u).abs() > width / 2 + 88);
         }
     }
+}
+
+#[test]
+fn scoped_foreground_only_opens_near_an_exposed_opponent() -> Result<()> {
+    use bulanci_core::arena::{map_id, Smoke, SOLO};
+    let mut scene = Frame {
+        map: map_id("rooftops")?,
+        tick: HZ,
+        phase: Phase::Live,
+        ..Default::default()
+    };
+    for pos in [Point::new(1996, 1560, 106), Point::new(1996, 1302, 0)] {
+        let mut actor = Actor {
+            connected: true,
+            visible: true,
+            team: SOLO,
+            id: scene.players.len() as u8,
+            ..Default::default()
+        };
+        actor.spawn(pos, 0);
+        actor.weapon = Weapon::Sniper;
+        scene.players.push(actor);
+    }
+    let center = aim_at(&scene.players[1]);
+    let feet = scene.players[1].pos;
+    let mut scope = Controls::new(None);
+    scope.camera.center = [center.x as f32, center.y as f32, center.z as f32];
+    let opening = |view: &Controls, frame: &Frame| exposure(view, frame, &frame.players[0]);
+    assert_eq!(opening(&scope, &scene), None);
+    scope.scoped = true;
+    assert_eq!(
+        opening(&scope, &scene).unwrap().0,
+        feet + Point::new(0, 0, 2)
+    );
+    scope.reticle = [40., 200.];
+    assert_eq!(opening(&scope, &scene), None);
+    scope.reticle = scope.camera.project(center);
+    scene.players[1].visible = false;
+    assert_eq!(opening(&scope, &scene), None);
+    scene.players[1].visible = true;
+    scene.players[0].flash_until = scene.tick + 1;
+    assert_eq!(opening(&scope, &scene), None);
+    scene.players[0].flash_until = scene.tick;
+    scene.smokes.push(Smoke {
+        pos: feet,
+        expires: scene.tick + combat::SMOKE_TICKS / 2,
+    });
+    assert_eq!(opening(&scope, &scene), None);
+    Ok(())
 }

@@ -208,6 +208,7 @@ struct Streak {
 pub struct Scene {
     camera: Camera,
     focus: Option<Point>,
+    pub(super) exposure: Option<(Point, f32)>,
     clearings: Vec<Point>,
     scenery: Scenery,
     broken_lights: u64,
@@ -294,6 +295,7 @@ impl Scene {
         Self {
             camera,
             focus: None,
+            exposure: None,
             clearings: Vec::new(),
             scenery,
             broken_lights: 0,

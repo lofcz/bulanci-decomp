@@ -39,6 +39,7 @@ impl Uniforms {
             || self.right != previous.right
             || self.down != previous.down
             || self.focus != previous.focus
+            || self.exposure != previous.exposure
             || self.passage != previous.passage
             || self.zone != previous.zone
             || self.next_zone != previous.next_zone

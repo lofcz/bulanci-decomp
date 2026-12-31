@@ -40,6 +40,7 @@ pub(super) struct Uniforms {
     down: Vector,
     eye: Vector,
     focus: Vector,
+    exposure: Vector,
     ambient: Vector,
     sun: Vector,
     daylight: Vector,
@@ -214,6 +215,9 @@ impl Uniforms {
         }
         self.clearings(scene);
         self.focus = scene.cutaway();
+        self.exposure = scene
+            .exposure
+            .map_or([0.; 4], |(at, radius)| extend(vector(at), radius));
         self.crossings(scene, map);
         self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);

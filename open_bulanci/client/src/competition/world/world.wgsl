@@ -14,6 +14,7 @@ struct Scene {
     down: vec4f,
     eye: vec4f,
     focus: vec4f,
+    exposure: vec4f,
     ambient: vec4f,
     sun: vec4f,
     daylight: vec4f,
@@ -828,6 +829,16 @@ fn paint_surface(v:Surface, overlay:bool) -> vec4f {
     let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
     let in_passage=scene.lens.w>0. && distance(v.pixel.xy,scene.lens.xy)<scene.lens.z && suspended(v.pos);
     if overlay!=in_passage {discard;}
+    if scene.exposure.w>0. {
+        let cover=v.pos-scene.exposure.xyz;
+        if cover.z>2. && dot(cover,scene.eye.xyz)>4. {
+            let radius=scene.exposure.w;
+            let edge=distance(v.pixel.xy,project(scene.exposure.xyz));
+            if smoothstep(0.74*radius,radius,edge)<grain(v.pixel.xy) {
+                discard;
+            }
+        }
+    }
     let opening=mix(min(scene.focus.w,14.*scene.center.w),scene.focus.w,smoothstep(55.,136.,sight.z));
     if !overlay && !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
        dot(focus,focus)<opening*opening {
