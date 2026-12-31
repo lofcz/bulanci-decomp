@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn studio_meshes_preserve_dye_masks_and_share_vertices_between_placements() {
+    fn studio_meshes_preserve_dye_masks_and_wind_weights_between_placements() {
         for name in scenery::meshes() {
             let model = model(name).unwrap();
             let mut mesh = Builder::default();
@@ -293,14 +293,22 @@ mod tests {
             assert_eq!(geometry.instances[2].tint, [255; 4]);
             assert_eq!(geometry.vertices.len(), model.vertices.len());
             assert_eq!(geometry.indices.len(), model.indices.len());
-            for v in &geometry.vertices {
+            let packed = scenery::mesh(name).unwrap().vertices;
+            for (v, source) in geometry
+                .vertices
+                .iter()
+                .zip(packed.chunks_exact(scenery::VERTEX_BYTES))
+            {
                 assert!(v.pos.into_iter().chain(v.uv).all(f32::is_finite));
                 assert!((dot(v.normal, v.normal) - 1.).abs() < 1e-3);
                 assert!(
                     v.surface < scenery::SURFACE_COUNT
                         || matches!(v.surface, scenery::SPARK | scenery::BREEZE)
                 );
-                assert!(matches!(v.tint[3], 0 | 255));
+                assert_eq!(v.tint, source[32..36], "{name} lost its vertex weights");
+                if v.surface != scenery::BREEZE {
+                    assert!(matches!(v.tint[3], 0 | 255));
+                }
             }
             for cell in &geometry.models[0].chunks {
                 for i in cell.range.clone() {
