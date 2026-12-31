@@ -40,6 +40,17 @@ struct Ray {
     to: Point,
 }
 
+impl Ray {
+    fn overlaps(self, min: Point, max: Point) -> bool {
+        self.from.z.min(self.to.z) <= max.z
+            && self.from.z.max(self.to.z) >= min.z
+            && self.from.x.min(self.to.x) <= max.x
+            && self.from.x.max(self.to.x) >= min.x
+            && self.from.y.min(self.to.y) <= max.y
+            && self.from.y.max(self.to.y) >= min.y
+    }
+}
+
 struct Clip {
     enter: Fraction,
     leave: Fraction,
@@ -278,6 +289,7 @@ impl Terrain<'_> {
     }
 
     fn cast<const ANY: bool, const HULL: i32>(&self, ray: Ray) -> Option<Contact> {
+        const { assert!(!ANY || HULL == 0) }
         let mut surface = None;
         let mut object = None;
         let a = ray.from;
@@ -317,15 +329,15 @@ impl Terrain<'_> {
         loop {
             let index = col.index + row.index * (self.width / SECTOR);
             let sector = &self.sectors[index as usize];
-            let static_solids = sector
-                .solids
-                .iter()
-                .map(|&id| (self.solids[usize::from(id)], None));
-            let parts = sector
-                .parts
-                .iter()
-                .filter(|&&id| self.intact(id))
-                .map(|&id| (self.parts[usize::from(id)].solid(), Some(id)));
+            let static_solids = sector.solids.iter().filter_map(|&id| {
+                let solid = &self.solids[usize::from(id)];
+                (!ANY || ray.overlaps(solid.min, solid.max)).then_some((*solid, None))
+            });
+            let parts = sector.parts.iter().filter_map(|&id| {
+                let part = &self.parts[usize::from(id)];
+                ((!ANY || ray.overlaps(part.min, part.max)) && self.intact(id))
+                    .then(|| (part.solid(), Some(id)))
+            });
             for (solid, part) in static_solids.chain(parts) {
                 let Some(clip) = solid.intersect::<HULL>(ray, nearest) else {
                     continue;
@@ -373,5 +385,61 @@ impl Terrain<'_> {
             part: object,
             at: nearest,
         })
+    }
+}
+
+#[test]
+fn sight_agrees_with_first_contact_on_layered_and_fractured_maps() {
+    use crate::arena::destruction::State;
+    for id in 0..super::MAP_COUNT {
+        let map = Map::get(id);
+        let intact = State::default();
+        let damage = State::preview(
+            map,
+            (0..map.parts.len())
+                .step_by(2)
+                .map(|i| (i as u16, u16::MAX)),
+        );
+        let compare = |a: Point, b: Point| {
+            for terrain in [
+                Terrain::base(map),
+                Terrain::new(map, &intact),
+                Terrain::new(map, &damage),
+            ] {
+                for (from, to) in [(a, b), (b, a)] {
+                    assert_eq!(
+                        terrain.clear(from, to),
+                        terrain.trace(from, to).is_none(),
+                        "{} {from:?} -> {to:?}",
+                        map.name
+                    );
+                }
+            }
+        };
+        for solid in map
+            .solids
+            .iter()
+            .copied()
+            .chain(map.parts.iter().map(|p| p.solid()))
+        {
+            for z in [solid.min.z, solid.max.z, solid.max.z + 1] {
+                let edge = Point::new(solid.min.x, solid.min.y, z);
+                compare(edge - Point::new(SECTOR, 0, 0), edge);
+                compare(edge, Point::new(solid.max.x, solid.max.y, z));
+            }
+            compare(
+                solid.min - Point::new(1, 1, 1),
+                solid.max + Point::new(1, 1, 1),
+            );
+        }
+        let mut seed = u32::from(id) + 1;
+        let mut sample = |size| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 8) as i32 % size
+        };
+        let mut point = || Point::new(sample(map.width), sample(map.height), sample(192));
+        for _ in 0..1024 {
+            compare(point(), point());
+        }
     }
 }
