@@ -130,7 +130,13 @@ impl Observer {
                 let x = LEFT + i as i32 * 100;
                 let level = m.radar.level(map, pos) + 1;
                 d.panel(x, TARGETS, 92, 42, LINE);
-                d.center(x + 46, TARGETS + 21, &format!("{label}  L{level}"), GOLD);
+                let title = format!("{label}  L{level}");
+                if let Some(zone) = map.callout(pos) {
+                    d.center(x + 46, TARGETS + 12, &title, GOLD);
+                    d.center(x + 46, TARGETS + 30, &d.fit(zone, 84), WHITE);
+                } else {
+                    d.center(x + 46, TARGETS + 21, &title, GOLD);
+                }
             }
         } else {
             d.panel(LEFT, TARGETS, WIDTH, 42, LINE);

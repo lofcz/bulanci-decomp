@@ -54,8 +54,13 @@ impl Stat {
     }
 }
 
+fn locations(f: &Frame) -> bool {
+    f.mode.team_play() && !f.map().zones.is_empty()
+}
+
 fn columns(f: &Frame, s: Section<'_>) -> impl Iterator<Item = (Stat, i32)> {
     let compact = s.w < WIDTH;
+    let start = LEFT + if locations(f) { 345 } else { 284 };
     let stats: &[Stat] = match f.mode {
         Mode::Competitive if f.economy => {
             &[Health, Cash, Kills, Assists, Deaths, Damage, Awards, Score]
@@ -70,7 +75,6 @@ fn columns(f: &Frame, s: Section<'_>) -> impl Iterator<Item = (Stat, i32)> {
         let center = if compact {
             x + [203, 242, 292, 337][i]
         } else {
-            let start = LEFT + 284;
             let end = LEFT + WIDTH - 34;
             start + (end - start) * i as i32 / (stats.len() - 1) as i32
         };
@@ -129,7 +133,17 @@ impl Deck<'_> {
         let y = (TABLE + TOP) / 2;
         self.text(LEFT + 15, y, f.mode.name(), GOLD);
         self.fill(LEFT + 153, TOP + 12, 1, 18, LINE);
-        self.text(LEFT + 169, y, &self.fit(&f.map().name, 155), WHITE);
+        let area = viewer
+            .current()
+            .filter(|_| !f.mode.team_play())
+            .and_then(|id| f.player(id))
+            .and_then(|actor| viewer.location(f, actor));
+        if let Some(zone) = area {
+            self.text(LEFT + 169, y - 9, &self.fit(&f.map().name, 155), WHITE);
+            self.text(LEFT + 169, y + 9, &self.fit(zone, 155), AQUA);
+        } else {
+            self.text(LEFT + 169, y, &self.fit(&f.map().name, 155), WHITE);
+        }
         self.text(LEFT + 348, y, &self.fit(&title(f, &board, page), 166), PALE);
         if let Some((actor, rank, mine)) = board.locate(viewer) {
             let label = match viewer {
@@ -220,7 +234,10 @@ impl Deck<'_> {
             self.fill(x, s.y, 48, HEADER, tint);
             self.center(x + 24, y, &f.scores[usize::from(id)].to_string(), DARK);
             self.text(x + 59, y, &format!("{name}{}", role(f, id)), tint);
-            self.text(x + 178, y, &format!("{alive} alive"), WHITE);
+            self.text(x + 154, y, &format!("{alive} alive"), WHITE);
+            if locations(f) {
+                self.text(x + 218, y, "Location", PALE);
+            }
         } else {
             self.fill(x, s.y, s.w, HEADER, BAR);
             self.center(x + 23, y, "#", PALE);
@@ -287,7 +304,17 @@ impl Deck<'_> {
             self.center(start + 17, y, label, DARK);
             start += 40;
         }
-        let mut right = if compact { x + 182 } else { 281 };
+        let mut right = if compact { x + 182 } else { x + 247 };
+        if locations(f) {
+            let zone = viewer.location(f, p);
+            self.text(
+                x + 218,
+                y,
+                &self.fit(zone.unwrap_or("-"), 102),
+                if current { AQUA } else { PALE },
+            );
+            right = x + 205;
+        }
         if !compact {
             if let Some((label, tint)) = badge(f, p, detail) {
                 let left = right - self.font.width(label);

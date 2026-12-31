@@ -43,6 +43,14 @@ impl Viewer {
                 Self::Broadcast(_) => true,
             }
     }
+
+    fn location<'a>(self, frame: &'a Frame, actor: &Actor) -> Option<&'a str> {
+        if self.detail(frame, actor) && actor.alive() {
+            frame.map().callout(actor.pos)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

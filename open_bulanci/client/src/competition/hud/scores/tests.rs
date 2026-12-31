@@ -29,6 +29,27 @@ fn game(mode: Mode, seats: usize) -> Frame {
 }
 
 #[test]
+fn locations_follow_visible_living_teammates_and_separate_stacked_floors() {
+    use bulanci_core::arena::{map_id, Point};
+    let mut f = game(Mode::Competitive, 10);
+    f.map = map_id("castle").unwrap();
+    let player = Viewer::Player(0);
+    let broadcast = Viewer::Broadcast(Some(1));
+    for (z, zone) in [(0, "Low Crossing"), (64, "Gallery"), (128, "High Bridge")] {
+        let pos = Point::new(1456, 1200, z);
+        f.players[1].pos = pos;
+        f.players[2].pos = pos;
+        assert_eq!(player.location(&f, &f.players[2]), Some(zone));
+        assert_eq!(player.location(&f, &f.players[1]), None);
+        assert_eq!(broadcast.location(&f, &f.players[1]), Some(zone));
+    }
+    f.players[2].visible = false;
+    f.players[1].hp = 0;
+    assert_eq!(player.location(&f, &f.players[2]), None);
+    assert_eq!(broadcast.location(&f, &f.players[1]), None);
+}
+
+#[test]
 fn a_buy_period_does_not_count_as_an_extra_round_of_damage() {
     let mut f = game(Mode::Competitive, 10);
     f.players[0].damage = 293;
@@ -220,6 +241,7 @@ fn rendered_rosters_keep_private_values_off_the_other_teams_screen() -> anyhow::
     };
     let mut f = game(Mode::Competitive, 10);
     f.economy = true;
+    f.map = bulanci_core::arena::map_id("castle")?;
     f.phase = Phase::Live;
     f.scores = [8, 6];
     f.round = 15;
@@ -239,6 +261,14 @@ fn rendered_rosters_keep_private_values_off_the_other_teams_screen() -> anyhow::
     let broadcast = Viewer::Broadcast(Some(1));
     let public = render(&f, player, 0, "allies")?;
     let full = render(&f, broadcast, 0, "broadcast")?;
+    let (enemy, ally) = (f.players[1].pos, f.players[2].pos);
+    f.players[1].pos = bulanci_core::arena::Point::new(1456, 1200, 128);
+    assert!(public == render(&f, player, 0, "enemy-moved")?);
+    assert!(full != render(&f, broadcast, 0, "high-bridge")?);
+    f.players[2].pos = f.players[1].pos;
+    assert!(public != render(&f, player, 0, "ally-moved")?);
+    f.players[1].pos = enemy;
+    f.players[2].pos = ally;
     f.players[1].hp = 11;
     f.players[1].cash = 392;
     f.objectives.bomb.kit = Some(1);

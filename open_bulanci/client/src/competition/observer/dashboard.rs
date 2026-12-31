@@ -343,10 +343,18 @@ impl Deck<'_> {
                 }
             }
             self.fill(12, 484, 4, 50, ink);
-            let name = self.fit(&p.name, 154);
-            self.text(26, 496, &name, ink);
             let kills = format!("{} K   {} D", p.kills, p.deaths);
-            self.center(269, 496, &kills, WHITE);
+            let edge = 352 - self.font.width(&kills);
+            self.text(edge, 496, &kills, WHITE);
+            let limit = if let Some(zone) = f.map().callout(p.pos) {
+                let area = self.fit(zone, 112);
+                let left = edge - self.font.width(&area) - 18;
+                self.text(left, 496, &area, AQUA);
+                left - 38
+            } else {
+                edge - 38
+            };
+            self.text(26, 496, &self.fit(&p.name, limit), ink);
             let hp = p.hp.clamp(0, MAX_HEALTH);
             self.fill(26, 516, 76, 5, LINE);
             self.fill(

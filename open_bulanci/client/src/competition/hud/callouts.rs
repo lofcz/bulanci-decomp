@@ -102,6 +102,9 @@ fn pin(d: &mut Deck, [x, y]: [i32; 2], dir: Option<[f32; 2]>, color: Color) {
 
 pub(crate) fn callouts(d: &mut Deck, f: &Frame, camera: Camera, local: Option<u8>) {
     let listener = local.and_then(|id| f.player(id));
+    if local.is_some() && listener.is_none() {
+        return;
+    }
     let mut occupied = Vec::new();
     for call in f.objectives.radio.iter().rev() {
         let Some(sender) = f.player(call.player) else {
@@ -121,7 +124,9 @@ pub(crate) fn callouts(d: &mut Deck, f: &Frame, camera: Camera, local: Option<u8
             &sender.name
         };
         let name = d.fit(player, 90);
-        let width = d.font.width(label) + d.font.width(&name) + 36;
+        let location = f.map().callout(call.pos).map(|zone| d.fit(zone, 106));
+        let extra = location.as_ref().map_or(0, |zone| d.font.width(zone) + 18);
+        let width = d.font.width(label) + extra + d.font.width(&name) + 36;
         if let Some(tag) = Tag::place([x, y], width, &occupied, f, camera) {
             occupied.push(tag);
             let Tag { left, top, .. } = tag;
@@ -143,7 +148,11 @@ pub(crate) fn callouts(d: &mut Deck, f: &Frame, camera: Camera, local: Option<u8
             } else {
                 team(call.team)
             };
-            d.text(split + 9, top + 13, &name, name_color);
+            if let Some(zone) = location {
+                d.text(split + 9, top + 13, &zone, WHITE);
+                d.fill(split + extra, top + 6, 1, 14, LINE);
+            }
+            d.text(split + extra + 9, top + 13, &name, name_color);
             let remaining = (call.expires - f.tick).min(RADIO_LIFETIME);
             let bar = (width - 4) * remaining as i32 / RADIO_LIFETIME as i32;
             d.fill(left + 2, top + TAG_HEIGHT - 2, bar.max(1), 2, color);
