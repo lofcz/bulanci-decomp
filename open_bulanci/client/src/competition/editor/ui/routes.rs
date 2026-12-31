@@ -1,4 +1,4 @@
-use super::super::routes::{length, travelled, Action, End};
+use super::super::routes::{length, Action, End};
 use super::*;
 use bulanci_core::arena::HZ;
 
@@ -130,13 +130,13 @@ impl Editor {
                 [737, 541, 24, 26],
                 "<",
                 Cmd::Step(-1),
-                "Previous tick   [",
+                "Previous tick   [      Shift for previous event",
             ));
             b.push(Button::new(
                 [764, 541, 25, 26],
                 ">",
                 Cmd::Step(1),
-                "Next tick   ]",
+                "Next tick   ]      Shift for next event",
             ));
         }
     }
@@ -195,7 +195,7 @@ impl Editor {
                 c,
                 216,
                 &format!("Nav  {}", length(plan)),
-                &format!("Bot  {}", travelled(replay)),
+                &format!("Bot  {}", replay.distance()),
                 BLUE,
             );
         } else {
@@ -272,6 +272,11 @@ impl Editor {
         let mut last = 0;
         for i in 1..samples.len() {
             let px = x(i);
+            if trace.portal_entry(i as u32).is_some() {
+                c.draw_circle(px as i32, y(samples[i].pos.z) as i32, 3., BLUE);
+                last = i;
+                continue;
+            }
             let jump = samples[i].motion.airborne();
             if i < count && px - x(last) < 1. && jump == samples[last].motion.airborne() {
                 continue;
@@ -296,6 +301,8 @@ impl Editor {
         f.text(c, 783 - f.width(&elapsed), 396, &elapsed, PAPER);
         let (pose, color) = if !actor.alive() {
             ("Down", RED)
+        } else if let Some(event) = routes.event(tick) {
+            (event, if actor.motion.airborne() { GOLD } else { BLUE })
         } else if actor.motion.airborne() {
             ("Airborne", GOLD)
         } else if actor.motion.landing(tick) {

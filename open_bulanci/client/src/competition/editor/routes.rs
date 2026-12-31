@@ -116,20 +116,6 @@ pub(super) fn length(points: &[Point]) -> i64 {
         .round() as i64
 }
 
-pub(super) fn continuous(a: Point, b: Point) -> bool {
-    a.distance_squared(b) <= i64::from(HEIGHT * 2).pow(2)
-}
-
-pub(super) fn travelled(replay: &RouteTrace) -> i64 {
-    replay
-        .actors
-        .windows(2)
-        .filter(|p| continuous(p[0].pos, p[1].pos))
-        .map(|p| (p[0].pos.distance_squared(p[1].pos) as f64).sqrt())
-        .sum::<f64>()
-        .round() as i64
-}
-
 fn path(map: &Map, start: Point, end: Point) -> Vec<Point> {
     let mut points = map.route(start, end);
     if !points.is_empty() {
@@ -199,6 +185,44 @@ impl Routes {
         self.replay
             .as_ref()
             .map_or(0, |r| r.actors.len().saturating_sub(1) as u32)
+    }
+
+    pub fn event(&self, tick: u32) -> Option<&'static str> {
+        let trace = self.replay.as_ref()?;
+        let prev = self.actor(tick.checked_sub(1)?)?;
+        let actor = self.actor(tick)?;
+        if !actor.alive() && prev.alive() {
+            Some("Down")
+        } else if trace.portal_entry(tick).is_some() {
+            Some("Portal")
+        } else if actor.hp < prev.hp {
+            Some("Hit")
+        } else if trace.impacts.binary_search_by_key(&tick, |p| p.0).is_ok() {
+            Some("Impact")
+        } else if actor.motion.airborne() != prev.motion.airborne() {
+            Some(if actor.motion.airborne() {
+                "Jump"
+            } else {
+                "Landing"
+            })
+        } else if actor.dash_until > tick && prev.dash_until < tick {
+            Some("Dash")
+        } else {
+            None
+        }
+    }
+
+    pub fn seek_event(&self, tick: u32, forward: bool) -> u32 {
+        if forward {
+            (tick.saturating_add(1)..=self.ticks())
+                .find(|&at| self.event(at).is_some())
+                .unwrap_or_else(|| self.ticks())
+        } else {
+            (1..tick)
+                .rev()
+                .find(|&at| self.event(at).is_some())
+                .unwrap_or_default()
+        }
     }
 
     pub fn frame(&self, tick: u32) -> Option<Frame> {

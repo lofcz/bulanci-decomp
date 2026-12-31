@@ -201,7 +201,48 @@ fn rewinding_a_bot_that_dashes_through_a_pane_restores_intact_cover() -> Result<
         .unwrap()
         .destruction
         .broken(index));
+    let mut keyframe = |code| -> Result<_> {
+        let mut input = Input::default();
+        input.key(KeyCode::ShiftLeft, true);
+        input.key(code, true);
+        input.key(code, false);
+        input.key(KeyCode::ShiftLeft, false);
+        editor.refresh(&input, Duration::ZERO)?;
+        assert!(!editor.running);
+        Ok(editor.timeline as u32)
+    };
+    let dash = keyframe(KeyCode::BracketRight)?;
+    assert!(dash < tick);
+    assert_eq!(keyframe(KeyCode::BracketRight)?, tick);
+    assert_eq!(keyframe(KeyCode::BracketLeft)?, dash);
+    assert_eq!(keyframe(KeyCode::BracketLeft)?, 0);
+    assert_eq!(editor.routes.event(dash), Some("Dash"));
+    assert_eq!(editor.routes.event(tick), Some("Impact"));
     Ok(())
+}
+
+fn through_portal(dir: &Sandbox) -> Result<Editor> {
+    let mut editor = Editor::open(&dir.0, bulanci_core::arena::map_id("retail_eight_bit")?)?;
+    key(&mut editor, KeyCode::KeyR)?;
+    for _ in 0..6 {
+        if editor.routes.ends.unwrap()[1] == End::Marker(Id(Kind::Red, 0)) {
+            break;
+        }
+        editor.route_action(Route::Kind(1))?;
+    }
+    wait(&mut editor)?;
+    assert_eq!(
+        editor.routes.ends.unwrap()[1],
+        End::Marker(Id(Kind::Red, 0))
+    );
+    editor.route_action(Route::Run)?;
+    wait(&mut editor)?;
+    let tick = (1..=editor.routes.ticks())
+        .find(|&at| editor.routes.event(at) == Some("Portal"))
+        .context("portal on the path from blue to red")?;
+    editor.timeline = f64::from(tick);
+    editor.running = false;
+    Ok(editor)
 }
 
 fn rooftops(dir: &Sandbox) -> Result<Editor> {
@@ -294,9 +335,7 @@ pub(super) fn render(
     draw(&pane, "pane-fired")?;
     let mut tower = rooftops(&dir)?;
     let replay = tower.routes.replay.as_ref().unwrap();
-    assert!(
-        super::super::routes::travelled(replay) < super::super::routes::length(&tower.routes.plan)
-    );
+    assert!(replay.distance() < super::super::routes::length(&tower.routes.plan));
     let mut launches = Vec::new();
     for (i, pair) in replay.actors.windows(2).enumerate() {
         if !pair[0].motion.airborne() && pair[1].motion.airborne() {
@@ -356,5 +395,9 @@ pub(super) fn render(
     graveyard.routes.replay.as_mut().unwrap().interactions = updates;
     let restored = draw(&graveyard, "route-patrol-restored")?;
     assert!(with == restored);
+    let mut hub = through_portal(&dir)?;
+    draw(&hub, "route-portal-exit")?;
+    key(&mut hub, KeyCode::BracketLeft)?;
+    draw(&hub, "route-portal-entry")?;
     Ok(())
 }

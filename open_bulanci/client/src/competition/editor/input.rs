@@ -188,6 +188,10 @@ impl Editor {
                     self.logic.damage = u16::MAX;
                 }
             }
+            Cmd::Step(by) if append && self.tab == super::Tab::Routes => {
+                self.running = false;
+                self.timeline = f64::from(self.routes.seek_event(self.timeline as u32, by > 0));
+            }
             Cmd::Step(by) => {
                 self.running = false;
                 self.timeline = (self.timeline.floor() + f64::from(by)).max(0.);

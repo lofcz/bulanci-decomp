@@ -1,5 +1,5 @@
 use super::*;
-use crate::competition::editor::{routes::continuous, view::dist};
+use crate::competition::editor::view::dist;
 use bulanci_core::arena::Point;
 
 impl Editor {
@@ -51,6 +51,15 @@ impl Editor {
                 let b = &replay.actors[i];
                 let start = cam.project(a.pos);
                 let end = cam.project(b.pos);
+                if let Some(point) = replay.portal_entry(i as u32) {
+                    let entrance = cam.project(point);
+                    line(c, start, entrance, 2., ACCENT);
+                    for [x, y] in [entrance, end] {
+                        c.draw_circle(x as i32, y as i32, 4., GOLD);
+                    }
+                    last = i;
+                    continue;
+                }
                 if i + 1 < replay.actors.len()
                     && dist(start, end) < 2.
                     && b.motion.airborne() == a.motion.airborne()
@@ -58,13 +67,7 @@ impl Editor {
                     continue;
                 }
                 let ink = if b.motion.airborne() { GOLD } else { ACCENT };
-                if !continuous(a.pos, b.pos) {
-                    for [x, y] in [start, end] {
-                        c.draw_circle(x as i32, y as i32, 4., GOLD);
-                    }
-                } else {
-                    line(c, start, end, if i <= tick { 2.8 } else { 1. }, ink);
-                }
+                line(c, start, end, if i <= tick { 2.8 } else { 1. }, ink);
                 last = i;
             }
             if let Some(actor) = self.routes.actor(tick as u32) {
