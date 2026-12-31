@@ -422,9 +422,9 @@ impl Deck<'_> {
         let inset = if mode == Mode::Competitive {
             0
         } else if mode.team_play() {
-            24
+            20
         } else {
-            60
+            52
         };
         self.panel(136, 82 + inset, 528, 432 - inset * 2, INK);
         self.text(160, 108 + inset, "Touch controls", GOLD);
@@ -433,11 +433,12 @@ impl Deck<'_> {
         let mut row = |key: &str, action: &str| {
             self.text(160, y, key, AQUA);
             self.text(345, y, action, WHITE);
-            y += 23;
+            y += 22;
         };
         row("Left stick", "Walk inside the ring, run outside");
         row("Right stick", "Aim inside the ring, fire outside");
         row("Grenades", "Drag for range, release to throw");
+        row("Cancel a throw", "Slide back to the center of the stick");
         row("Up arrow", "Jump, or run first for more height");
         row("Double arrow", "Dash when ready");
         row("Crosshair   /   + and -", "Toggle scope or zoom");

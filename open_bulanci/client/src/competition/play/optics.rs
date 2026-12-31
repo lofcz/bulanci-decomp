@@ -24,10 +24,11 @@ pub(super) fn sight(
         return;
     }
     let from = aim_at(actor);
-    let to = controls.target(frame, actor);
+    let cover = controls.scope_cover();
+    let to = cover.unwrap_or_else(|| controls.target(frame, actor));
     let length = from.distance_squared(to).isqrt();
     let range = combat::SNIPER_RANGE as i64;
-    let blocked = length > range || !combat::visible(frame, from, to);
+    let blocked = cover.is_some() || length > range || !combat::visible(frame, from, to);
     let ready = actor.fire_ready <= frame.tick;
     let steady = combat::accuracy(frame, actor).spread == 0;
     let color = if blocked {

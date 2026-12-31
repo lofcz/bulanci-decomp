@@ -350,7 +350,11 @@ impl TouchPad {
                 radius * 2.,
                 radius * 2.,
             ),
-            if finger.is_some() { PRESSED } else { BORDER },
+            if finger.is_some_and(|f| f.outer) {
+                PRESSED
+            } else {
+                BORDER
+            },
         );
         let (dx, dy) = direction.unwrap_or_default();
         let active = if direction.is_none() {

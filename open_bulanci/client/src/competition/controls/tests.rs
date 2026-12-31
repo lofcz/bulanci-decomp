@@ -146,6 +146,43 @@ fn scoped_touch_players_stay_clear_of_both_sticks_at_every_map_edge() -> anyhow:
     Ok(())
 }
 
+#[test]
+fn scoped_sticks_frame_the_near_boundary_and_the_player_at_each_zoom() -> anyhow::Result<()> {
+    let frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    let mut actor = frame.players[0].clone();
+    actor.weapon = Weapon::Sniper;
+    let (w, h) = (frame.map().width, frame.map().height);
+    for (x, y, dx, dy) in [
+        (RADIUS, h / 2, -1, 0),
+        (w - RADIUS, h / 2, 1, 0),
+        (w / 2, RADIUS, 0, -1),
+        (w / 2, h - RADIUS, 0, 1),
+    ] {
+        actor.pos = Point::new(x, y, 0);
+        let eye = aim_at(&actor);
+        let aim = eye + Point::new(dx * SNIPER_RANGE, dy * SNIPER_RANGE, 0);
+        let stop = frame.terrain().trace(eye, aim).unwrap().pos;
+        for zoom in ZOOM_LIMITS {
+            let mut view = Controls::new(Some(zoom));
+            view.touch_pad = true;
+            view.focus(&frame, &actor, Duration::ZERO);
+            view.steering = true;
+            view.scoped = true;
+            view.command.aim = aim;
+            for _ in 0..30 {
+                view.focus(&frame, &actor, Duration::from_secs_f32(1. / 60.));
+                let [px, py] = view.camera.project(eye);
+                let radius = RADIUS as f32 * view.camera.zoom;
+                assert!(px - radius >= 238. && px + radius <= WIDTH as f32 - 238.);
+                assert!(py - radius > 68. && py + radius < 520.);
+                assert_eq!(view.scope_cover(), Some(stop));
+                assert_eq!(view.reticle, view.camera.project(stop));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn exercise(turns: u32, dt: Duration) -> anyhow::Result<()> {
     let frame = Arena::new(Settings::new(Mode::BattleRoyale))?.frame;
     let mut actor = frame.players[0].clone();

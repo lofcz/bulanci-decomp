@@ -34,7 +34,7 @@ pub(super) struct Controls {
     pointing: bool,
     touch_pad: bool,
     steering: bool,
-    throw_queued: bool,
+    shot_queued: bool,
 }
 
 pub(super) fn available(actor: &Actor, weapon: Weapon) -> bool {
@@ -124,7 +124,7 @@ impl Controls {
             pointing: false,
             touch_pad: false,
             steering: false,
-            throw_queued: false,
+            shot_queued: false,
         }
     }
 
@@ -197,6 +197,11 @@ impl Controls {
         self.keep_in_view(frame, origin);
     }
 
+    fn touch_margins(zoom: f32) -> [f32; 2] {
+        let body = (RADIUS as f32 + 7.) * zoom;
+        [238. + body, (80. + body).max(134.)]
+    }
+
     fn keep_in_view(&mut self, frame: &Frame, origin: Point) {
         let camera = &mut self.camera;
         let map = frame.map();
@@ -205,12 +210,15 @@ impl Controls {
         let top = camera.unproject([0., 0.], 0.);
         let bottom = camera.unproject([w, h], 0.);
         let eye = camera.project(origin);
-        let sides = if self.touch_pad {
-            238. + (RADIUS as f32 + 7.) * camera.zoom
+        let [sides, ends] = if self.touch_pad {
+            Self::touch_margins(camera.zoom)
         } else {
-            184.
+            [184., 134.]
         };
-        let safe_area = [(map.width, w, sides.min(w / 2.)), (map.height, h, 134.)];
+        let safe_area = [
+            (map.width, w, sides.min(w / 2.)),
+            (map.height, h, ends.min(h / 2.)),
+        ];
         for (i, (limit, axis, pad)) in safe_area.into_iter().enumerate() {
             let span = bottom[i] - top[i];
             let edge = (limit as f32 - span).max(0.);
@@ -234,7 +242,7 @@ impl Controls {
         let active = input.focused() && actor.alive();
         if blocked || !active {
             self.steering = false;
-            self.throw_queued = false;
+            self.shot_queued = false;
             self.command = Command {
                 vote: self.command.vote,
                 drop_bomb: active && self.command.drop_bomb,
@@ -319,19 +327,19 @@ impl Controls {
                 || input.right_pressed_at.is_some());
         let weapon = select(actor, cmd);
         cmd.scoped = self.scoped && weapon == Weapon::Sniper;
-        if self.throw_queued {
+        if self.shot_queued && touch.aim.is_none() {
             return;
         }
         self.steering = touch.aim.is_some() && !touch.released;
         if let Some((x, y)) = touch.aim {
             self.pointing = false;
             cmd.aim = sticks::target(frame, actor, self.camera, weapon, (x, y), touch.pull);
-            if sticks::throwable(weapon) {
-                self.throw_queued = touch.released;
-                cmd.fire |= touch.released;
+            cmd.fire |= if sticks::throwable(weapon) {
+                touch.released
             } else {
-                cmd.fire |= touch.fire;
-            }
+                touch.fire
+            };
+            self.shot_queued = cmd.fire;
         } else if self.pointing && input.inside {
             let at = input.pressed_at.unwrap_or(input.mouse);
             self.reticle = [at.0, at.1];
@@ -366,6 +374,10 @@ impl Controls {
         self.camera.zoom / self.zoom
     }
 
+    pub fn scope_cover(&self) -> Option<Point> {
+        self.sight.cover
+    }
+
     pub fn equip(&mut self, weapon: Weapon) {
         self.command.weapon = Some(weapon);
     }
@@ -394,7 +406,7 @@ impl Controls {
     }
 
     pub fn consume(&mut self) {
-        self.throw_queued = false;
+        self.shot_queued = false;
         self.command = Command {
             aim: self.command.aim,
             scoped: self.command.scoped,
@@ -403,9 +415,10 @@ impl Controls {
     }
 
     pub fn clear(&mut self) {
+        self.sight.reset();
         self.command = Command::default();
         self.scoped = false;
         self.steering = false;
-        self.throw_queued = false;
+        self.shot_queued = false;
     }
 }

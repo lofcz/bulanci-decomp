@@ -30,7 +30,7 @@ pub(super) fn target(
     let delta =
         |length: f32| Point::new((x * length).round() as i32, (y * length).round() as i32, 0);
     if throwable(weapon) {
-        let far = throw_range().min(16383);
+        let far = throw_range();
         let near = (RADIUS * 2).min(far);
         let point = actor.pos + delta(near as f32 + pull * (far - near) as f32);
         return aim(frame, actor, camera, camera.project(point), weapon);
@@ -46,7 +46,13 @@ pub(super) fn target(
 impl Controls {
     pub(super) fn stick_reticle(&mut self, actor: &Actor) {
         let weapon = select(actor, &self.command);
-        let target = self.camera.project(self.command.aim);
+        let scoped = self.steering && weapon == Weapon::Sniper && self.scoped;
+        let aim = if scoped {
+            self.sight.cover.unwrap_or(self.command.aim)
+        } else {
+            self.command.aim
+        };
+        let target = self.camera.project(aim);
         if throwable(weapon) {
             self.reticle = target;
             return;
@@ -54,7 +60,11 @@ impl Controls {
         let [x, y] = self.camera.project(aim_at(actor));
         let (dx, dy) = (target[0] - x, target[1] - y);
         let distance = dx.hypot(dy).max(1.);
-        let range = if self.steering && weapon == Weapon::Sniper && self.scoped {
+        let range = if scoped {
+            if (target[0] - 400.).abs() <= 132. && (target[1] - 300.).abs() <= 124. {
+                self.reticle = target;
+                return;
+            }
             let at_center = ((400. - x) * dx + (300. - y) * dy) / distance;
             at_center.max(120.)
         } else {
@@ -66,9 +76,10 @@ impl Controls {
 
     pub(super) fn track_scope(&mut self, frame: &Frame, eye: Point, dt: Duration, blend: f32) {
         let aim = self.command.aim;
-        let stop = frame.terrain().trace(eye, aim).map_or(aim, |hit| hit.pos);
         self.camera.zoom += ((self.zoom * 2.35).min(4.5) - self.camera.zoom) * blend;
-        self.sight.pan_along(frame, &mut self.camera, eye, stop, dt);
+        if self.sight.pan_along(frame, &mut self.camera, eye, aim, dt) {
+            self.keep_in_view(frame, eye);
+        }
     }
 
     pub(super) fn track_throw(&mut self, frame: &Frame, eye: Point, blend: f32) {

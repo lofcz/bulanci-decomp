@@ -6,6 +6,7 @@ const EDGE: f32 = 86.;
 #[derive(Default)]
 pub(super) struct Scope {
     eye: Option<Point>,
+    pub(super) cover: Option<Point>,
 }
 
 fn edge_speed(cursor: f32, span: f32) -> f32 {
@@ -16,7 +17,7 @@ fn edge_speed(cursor: f32, span: f32) -> f32 {
 
 impl Scope {
     pub fn reset(&mut self) {
-        self.eye = None;
+        *self = Self::default();
     }
 
     pub fn pan(
@@ -28,6 +29,7 @@ impl Scope {
         cursor: [f32; 2],
         dt: Duration,
     ) {
+        self.cover = None;
         let previous = self.eye.replace(eye).unwrap_or(eye);
         let width = WIDTH as f32;
         let height = SCREEN_HEIGHT as f32;
@@ -55,21 +57,29 @@ impl Scope {
         eye: Point,
         target: Point,
         dt: Duration,
-    ) {
+    ) -> bool {
         let previous = self.eye.replace(eye).unwrap_or(eye);
+        self.cover = frame.terrain().trace(eye, target).map(|hit| hit.pos);
+        let target = self.cover.unwrap_or(target);
         let offset = target - eye;
         let (x, y) = (offset.x as f32, offset.y as f32);
         let distance = x.hypot(y).max(1.);
         let dx = camera.center[0] - previous.x as f32;
         let dy = camera.center[1] - previous.y as f32;
         let along = ((x * dx + y * dy) / distance).max(0.);
-        let travel = ((along + PAN_SPEED * dt.as_secs_f32()) / distance).min(1.);
+        let [a, b] = camera.project(target);
+        let [u, v] = camera.project(eye);
+        let span = (a - u).hypot(b - v);
+        let clear = WIDTH as f32 - 2. * Controls::touch_margins(camera.zoom)[0];
+        let focus = 0.5 + ((span - clear) / clear).clamp(0., 0.5);
+        let travel = ((along + PAN_SPEED * dt.as_secs_f32()) / distance).min(focus);
         camera.center = [
             eye.x as f32 + x * travel,
             eye.y as f32 + y * travel,
             eye.z as f32 + offset.z as f32 * travel,
         ];
         Self::constrain(frame, camera);
+        span <= clear
     }
 
     fn constrain(frame: &Frame, camera: &mut Camera) {
