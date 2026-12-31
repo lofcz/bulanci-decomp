@@ -14,6 +14,14 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 
+const GRAVITY: i32 = 18;
+const UNITS_PER_METER: i32 = 32;
+
+pub(super) fn drop_distance(ticks: u32) -> i32 {
+    let t = i64::from(ticks.min(10 * super::HZ));
+    (i64::from(GRAVITY * UNITS_PER_METER) * t * t / (2 * i64::from(super::HZ).pow(2))) as i32
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Impact {
     pub pos: Point,

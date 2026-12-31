@@ -7,7 +7,7 @@ use crate::arena::{
 use rapier3d::prelude::*;
 use std::{collections::VecDeque, sync::Arc};
 
-const UNITS_PER_METER: f32 = 32.;
+const UNITS_PER_METER: f32 = super::UNITS_PER_METER as f32;
 const MAX_SHARDS: usize = 96;
 const MAX_SHARDS_PER_BREAK: usize = 16;
 const LIFETIME: u32 = HZ * 4;
@@ -173,7 +173,7 @@ impl World {
         let level = frame.level();
         let map = &*level;
         let mut physics = PhysicsWorld {
-            gravity: Vector::new(0., 0., -18.),
+            gravity: Vector::new(0., 0., -super::GRAVITY as f32),
             integration_parameters: IntegrationParameters {
                 dt: 1. / HZ as f32,
                 ..Default::default()
@@ -552,14 +552,22 @@ mod tests {
         let mut debris = Debris::default();
         debris.observe(&frame);
         let world = debris.world.as_ref().unwrap();
-        let mut total = 0.;
+        let mut mass = vec![0.; level.parts.len()];
         for shard in &world.shards {
+            let parent = shard.id as usize / MAX_SHARDS_PER_BREAK;
             let body = &world.physics.bodies[shard.body];
-            assert!(shard.half.max_element() * UNITS_PER_METER <= 9.);
-            assert!(shard.half.min_element() * UNITS_PER_METER < 1.);
-            total += body.mass();
+            if parent == index {
+                assert!(shard.half.max_element() * UNITS_PER_METER <= 9.);
+                assert!(shard.half.min_element() * UNITS_PER_METER < 1.);
+            }
+            mass[parent] += body.mass();
         }
-        assert!((total * 1000. - bush.mass_grams as f32).abs() < 0.1);
+        assert!(frame.destruction.broken(index));
+        for (i, part) in level.parts.iter().enumerate() {
+            if frame.destruction.broken(i) && part.mass_grams > 0 {
+                assert!((mass[i] * 1000. - part.mass_grams as f32).abs() < 0.1);
+            }
+        }
     }
 
     #[test]
