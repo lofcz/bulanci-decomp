@@ -151,11 +151,7 @@ pub(super) fn validate_assets(
 ) -> Result<()> {
     let mut meshes = BTreeSet::new();
     for (path, bytes) in assets {
-        if let Some(mesh) = path
-            .strip_prefix("meshes/")
-            .or_else(|| path.strip_prefix("studio/props/"))
-            .and_then(|p| p.strip_suffix(".obms"))
-        {
+        if let Some(mesh) = super::mesh_id(path) {
             Mesh::decode(bytes).with_context(|| format!("bad mesh {mesh}"))?;
             meshes.insert(mesh);
         }

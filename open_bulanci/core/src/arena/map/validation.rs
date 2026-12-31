@@ -106,6 +106,34 @@ impl Map {
         Ok(())
     }
 
+    fn check_art_owner(
+        &self,
+        kind: &str,
+        index: usize,
+        solid: Option<u16>,
+        part: Option<u16>,
+        light: Option<u8>,
+    ) -> Result<()> {
+        let owners = [solid.is_some(), part.is_some(), light.is_some()];
+        ensure!(
+            owners.into_iter().filter(|linked| *linked).count() <= 1,
+            "{kind} {index} has conflicting owners"
+        );
+        ensure!(
+            solid.is_none_or(|i| usize::from(i) < self.solids.len()),
+            "unknown solid"
+        );
+        ensure!(
+            part.is_none_or(|i| usize::from(i) < self.parts.len()),
+            "unknown breakable"
+        );
+        ensure!(
+            light.is_none_or(|i| usize::from(i) < self.lights.len()),
+            "unknown light"
+        );
+        Ok(())
+    }
+
     fn validate_artwork(&self) -> Result<()> {
         for material in std::iter::once(self.ground)
             .chain(self.solids.iter().map(|m| m.material))
@@ -122,33 +150,19 @@ impl Map {
                 "breakable fixtures require tags"
             );
         }
-        let links = |solid: Option<u16>, part: Option<u16>, light: Option<u8>| -> Result<()> {
-            ensure!(
-                solid.is_none_or(|i| usize::from(i) < self.solids.len()),
-                "unknown solid"
-            );
-            ensure!(
-                part.is_none_or(|i| usize::from(i) < self.parts.len()),
-                "unknown breakable"
-            );
-            ensure!(
-                light.is_none_or(|i| usize::from(i) < self.lights.len()),
-                "unknown light"
-            );
-            Ok(())
-        };
-        for s in &self.scenery {
+        for (index, s) in self.scenery.iter().enumerate() {
             s.validate()?;
-            links(s.solid, s.part, s.light)?;
+            self.check_art_owner("mesh", index, s.solid, s.part, s.light)?;
         }
-        for b in &self.brushes {
+        for (index, b) in self.brushes.iter().enumerate() {
             b.validate()?;
-            links(b.solid, b.part, b.light)?;
+            self.check_art_owner("brush", index, b.solid, b.part, b.light)?;
         }
 
-        for c in &self.cutouts {
+        for (index, c) in self.cutouts.iter().enumerate() {
             c.validate()?;
-            links(c.solid, c.part, None)?;
+            let solid = c.solid.or_else(|| c.solids.first().copied());
+            self.check_art_owner("cutout", index, solid, c.part, None)?;
             ensure!(
                 c.covered_solids().all(|i| i < self.solids.len()),
                 "unknown cutout owner"

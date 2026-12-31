@@ -1,10 +1,23 @@
 from collections import Counter
 import unittest
 
+from builder import Arena
 from retail import SCALE_X, SCALE_Y, TILT, bedtime_story, dj_slaughter, eight_bit, exitus, malaria
 
 
 class ProjectedScenery(unittest.TestCase):
+    def test_scenery_owners_are_exclusive_even_on_a_wall_group(self):
+        source = dj_slaughter().source()
+        stage = next(p for p in source["cutouts"] if p.get("solids"))
+        self.assertNotIn("props", source)
+        stage["part"] = 0
+        with self.assertRaisesRegex(AssertionError, "conflicting owners"):
+            Arena.bake(source)
+        del stage["part"]
+        source["scenery"].append(dict(mesh="crate", light=0, solid=0))
+        with self.assertRaisesRegex(AssertionError, "conflicting owners"):
+            Arena.bake(source)
+
     def test_stage_faces_close_at_the_floor_even_when_rotated(self):
         stage = next(p for p in dj_slaughter().cutouts if p.get("solids"))
         points, indices = stage["vertices"], stage["indices"]

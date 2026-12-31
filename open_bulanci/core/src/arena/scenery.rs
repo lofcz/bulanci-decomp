@@ -9,7 +9,6 @@ pub const SURFACE_COUNT: u32 = 24;
 pub const SPARK: u32 = 88;
 pub const BREEZE: u32 = 89;
 const HEADER_BYTES: usize = 12;
-const FOLDERS: [&str; 2] = ["studio/props/", "meshes/"];
 const MAX_VERTICES: usize = 1 << 20;
 const MAX_INDICES: usize = 3 << 21;
 const MAX_TRANSFORM: f32 = 65_536.;
@@ -68,7 +67,11 @@ impl MeshInstance {
     }
 
     pub fn validate(&self) -> Result<()> {
-        ensure!(valid_name(&self.mesh), "invalid mesh name {:?}", self.mesh);
+        ensure!(
+            content::valid_mesh_id(&self.mesh),
+            "invalid mesh name {:?}",
+            self.mesh
+        );
         ensure!(
             valid_position(self.origin) && valid_size(self.size) && self.yaw.is_finite(),
             "invalid placement of {}",
@@ -82,17 +85,6 @@ impl MeshInstance {
         );
         Ok(())
     }
-}
-
-fn valid_name(name: &str) -> bool {
-    name.split('/').all(|segment| {
-        !segment.is_empty()
-            && segment
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
-            && segment != "."
-            && segment != ".."
-    })
 }
 
 fn valid_position(origin: [f32; 3]) -> bool {
@@ -297,12 +289,9 @@ impl<'a> Mesh<'a> {
 
 static LIBRARY: LazyLock<BTreeMap<&'static str, Mesh<'static>>> = LazyLock::new(|| {
     let mut meshes = BTreeMap::new();
-    for prefix in FOLDERS {
+    for prefix in content::MESH_DIRS {
         for path in content::files(prefix) {
-            let Some(name) = path
-                .strip_prefix(prefix)
-                .and_then(|p| p.strip_suffix(".obms"))
-            else {
+            let Some(name) = content::mesh_id(path) else {
                 continue;
             };
             if let Some(data) = content::read(path) {
@@ -451,9 +440,9 @@ mod tests {
         let names = meshes();
         assert!(!names.is_empty());
         assert!(names.windows(2).all(|pair| pair[0] < pair[1]));
-        for folder in FOLDERS {
+        for folder in content::MESH_DIRS {
             for path in content::files(folder) {
-                let Some(name) = path[folder.len()..].strip_suffix(".obms") else {
+                let Some(name) = content::mesh_id(path) else {
                     continue;
                 };
                 let mesh = Mesh::decode(content::read(path).unwrap())

@@ -50,6 +50,31 @@ fn playtest_checks_part_models_and_every_frame_against_the_actual_sheet() -> Res
 }
 
 #[test]
+fn artwork_has_one_kind_of_owner_while_cutouts_may_span_several_solids() -> Result<()> {
+    let mut source = copy();
+    source["props"] = json!([[[16, 16, 0], "Pillow", 37]]);
+    source["cutouts"] = json!([{"solid":0,"solids":[1,2]}]);
+    let map = Map::preview(&source)?;
+    assert!(map.cutouts[0].covered_solids().eq([0, 1, 2]));
+    assert_eq!(
+        map.scenery.len(),
+        source["scenery"].as_array().unwrap().len()
+    );
+    for (field, item) in [
+        ("scenery", json!({"mesh":"crate","solid":0,"part":0})),
+        ("scenery", json!({"mesh":"crate","light":0,"part":0})),
+        ("brushes", json!({"shape":"runner","solid":0,"light":0})),
+        ("cutouts", json!({"solids":[2,1],"part":0})),
+    ] {
+        let mut bad = source.clone();
+        bad[field] = json!([item]);
+        let error = Map::preview(&bad).unwrap_err();
+        assert!(error.to_string().contains("conflicting owners"), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
 fn invalid_authoring_data_fails_before_it_can_replace_the_current_map() -> Result<()> {
     let mut source = copy();
     source["solids"][0][1][0] = source["solids"][0][0][0].clone();
@@ -96,6 +121,31 @@ fn custom_packs_validate_new_meshes_routes_and_network_identity() -> Result<()> 
     assert_ne!(new.simulation, simulation_id());
     *bytes.last_mut().unwrap() ^= 1;
     assert!(Library::open(bytes.into(), true).is_err());
+    Ok(())
+}
+
+#[test]
+fn pack_mesh_ids_are_unambiguous_on_case_insensitive_filesystems() -> Result<()> {
+    let model = active().assets["studio/props/crate.obms"].clone();
+    let mut assets = Entries::new();
+    assets.insert("studio/props/crate.obms".into(), model.clone());
+    assets.insert("meshes/harbor/crate.obms".into(), model.clone());
+    assets.insert("meshes/crate.obms".into(), model.clone());
+    format::encode(&assets)?;
+    let invalid = [
+        ("meshes/harbor/Crate.obms", model.clone()),
+        ("meshes/loose crate.obms", model),
+        (
+            "meshes/crate.obms",
+            active().assets["studio/props/sign.obms"].clone(),
+        ),
+    ];
+    for (name, data) in invalid {
+        let mut sources = assets.clone();
+        sources.insert(name.into(), data);
+        let error = format::encode(&sources).unwrap_err();
+        assert!(error.to_string().contains(name), "{error}");
+    }
     Ok(())
 }
 

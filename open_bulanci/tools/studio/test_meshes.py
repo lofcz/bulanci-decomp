@@ -140,9 +140,12 @@ class MeshImport(unittest.TestCase):
             np.testing.assert_array_equal(data["pos"].max(axis=0), [1, 3, 3])
             self.assertTrue((data["surface"] == WINDOW).all())
             self.assertTrue((data["color"] == [193, 104, 35, 0]).all())
-            (folder / "brass-stud.sculta").touch()
-            with self.assertRaisesRegex(ValueError, "share identifier"):
-                meshes.sources(folder.parent)
+            for name in ("Brass-Stud.sculta", "brass-stud.sculta"):
+                alternative = folder / name
+                alternative.touch()
+                with self.assertRaisesRegex(ValueError, "share identifier"):
+                    meshes.sources(folder.parent)
+                alternative.unlink()
 
     def test_bad_material_and_recursive_nodes_are_rejected(self):
         doc = model().model

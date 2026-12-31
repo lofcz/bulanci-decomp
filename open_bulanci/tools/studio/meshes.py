@@ -215,6 +215,7 @@ def encode(model, options=None):
 
 def sources(root):
     paths = {}
+    identifiers = {}
     files = [root] if root.is_file() else sorted(root.rglob("*"))
     for path in files:
         if path.suffix.lower() not in (".glb", ".sculta") or not path.is_file():
@@ -222,8 +223,10 @@ def sources(root):
         key = path.relative_to(root if root.is_dir() else root.parent).with_suffix("")
         if not all(re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", part) for part in key.parts):
             raise ValueError(f"invalid model name {key}")
-        if key in paths:
-            raise ValueError(f"two source meshes share identifier {key}")
+        identifier = key.as_posix().lower()
+        if identifier in identifiers:
+            raise ValueError(f"{identifiers[identifier]} and {path} share identifier {identifier}")
+        identifiers[identifier] = path
         paths[key] = path
     if not paths:
         raise ValueError(f"no GLB or Sculta sources in {root}")

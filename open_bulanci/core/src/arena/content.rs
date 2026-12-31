@@ -18,6 +18,7 @@ pub use compiler::{
     standalone, PackInfo, Playtest,
 };
 pub use format::MAX_BYTES as MAX_PACK_BYTES;
+pub(super) use format::{mesh_id, valid_mesh_id, MESH_DIRS};
 mod format;
 
 static BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arenas.pack"));

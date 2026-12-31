@@ -10,6 +10,43 @@ pub(super) const HEADER: &str = "open_bulanci.arenas";
 
 pub type Entries = BTreeMap<String, bytes::Bytes>;
 
+pub(crate) const MESH_DIRS: [&str; 2] = ["studio/props/", "meshes/"];
+
+pub(crate) fn mesh_id(path: &str) -> Option<&str> {
+    MESH_DIRS
+        .iter()
+        .find_map(|dir| path.strip_prefix(*dir))?
+        .strip_suffix(".obms")
+}
+
+pub(crate) fn valid_mesh_id(name: &str) -> bool {
+    name.split('/').all(|segment| {
+        !segment.is_empty()
+            && segment
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+            && segment != "."
+            && segment != ".."
+    })
+}
+
+fn check_mesh_ids(entries: &Entries) -> Result<()> {
+    let mut ids = BTreeMap::new();
+    for (path, data) in entries {
+        let Some(id) = mesh_id(path) else {
+            continue;
+        };
+        ensure!(valid_mesh_id(id), "invalid mesh identifier in {path}");
+        if let Some((previous, bytes)) = ids.insert(id.to_ascii_lowercase(), (path, data)) {
+            ensure!(
+                mesh_id(previous) == Some(id) && bytes == data,
+                "conflicting mesh identifiers in {previous} and {path}"
+            );
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn key(name: &str) -> u64 {
     u64::from_be_bytes(Blake2b::<U8>::digest(name.as_bytes()).into())
 }
@@ -34,6 +71,7 @@ pub(super) fn identity(entries: &Entries) -> [u8; 32] {
 }
 
 pub fn encode(entries: &Entries) -> Result<Vec<u8>> {
+    check_mesh_ids(entries)?;
     ensure!(
         (1..=MAX_FILES).contains(&entries.len()),
         "invalid file count"

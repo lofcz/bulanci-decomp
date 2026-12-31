@@ -303,6 +303,10 @@ def validate(data, floors):
             if left <= x < right and top <= y < bottom:
                 assert z < base or z - 8 >= plane(brush, x, y), (slug, "buried light", x, y, z)
     for instance in data["cutouts"] + data["scenery"] + data["brushes"]:
+        owners = {key for key in ("solid", "light", "part") if instance.get(key) is not None}
+        if instance.get("solids"):
+            owners.add("solid")
+        assert len(owners) <= 1, (slug, "conflicting owners", instance)
         for key in ("solid", "part", "light"):
             if key in instance and instance[key] is not None:
                 assert 0 <= instance[key] < len(data[key + "s"]), (slug, instance)
