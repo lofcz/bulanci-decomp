@@ -3,7 +3,7 @@ use super::*;
 
 const CLEARANCE: i32 = MINE_PROXIMITY + WAYPOINT;
 
-fn trips(from: Point, to: Point, mine: Point) -> bool {
+pub(super) fn trips(from: Point, to: Point, mine: Point) -> bool {
     let v = to - from;
     let d = mine - from;
     let along = i64::from(d.x) * i64::from(v.x)
@@ -24,7 +24,7 @@ fn detour(
     goal: Point,
     threat: Point,
     mines: &[Point],
-) -> Option<Point> {
+) -> Option<(bool, Point)> {
     let terrain = frame.terrain();
     let mut best = None;
     for radius in [CLEARANCE + RADIUS, 2 * CLEARANCE] {
@@ -48,7 +48,7 @@ fn detour(
             }
         }
     }
-    best.map(|(_, turn)| turn)
+    best.map(|((blocked, _), turn)| (blocked, turn))
 }
 
 impl Mind {
@@ -61,6 +61,7 @@ impl Mind {
     ) {
         if style.skill < 50
             || actor.flash_until > frame.tick
+            || self.travel.committed(frame.tick)
             || cmd.interact
             || cmd.jump
             || actor.motion.airborne()
@@ -128,7 +129,17 @@ impl Mind {
         let goal = self.path.front().copied().unwrap_or(ahead);
         if !mines.iter().any(|&p| trips(actor.pos, goal, p)) {
             steer(cmd, goal);
-        } else if let Some(turn) = detour(frame, actor, goal, threat, &mines) {
+            return;
+        }
+        let around = detour(frame, actor, goal, threat, &mines);
+        if around.is_none_or(|(blocked, _)| blocked)
+            && self.target.is_none()
+            && style.jump >= 55
+            && self.travel.clear_mines(frame, actor, goal, &mines, cmd)
+        {
+            return;
+        }
+        if let Some((_, turn)) = around {
             self.mine_turn = Some((turn, frame.tick + HZ / 2));
             steer(cmd, turn);
         }
@@ -197,6 +208,44 @@ mod tests {
             );
             assert_eq!(world.mines().count() + world.ordnance.len(), 1);
         }
+    }
+
+    #[test]
+    fn a_scout_clears_the_mined_market_passage_in_one_timed_jump() {
+        let mut world = encounter();
+        world.map = crate::arena::map_id("fair").unwrap();
+        world.mode = Mode::Ctf;
+        world.players.truncate(1);
+        world.tick = MINE_ARM_TICKS;
+        let start = Point::new(369, 1014, 0);
+        let trap = Point::new(417, 1012, 0);
+        let goal = Point::new(528, 1040, 0);
+        world.players[0].spawn(start, 0);
+        world.objectives.flags[0].pos = world.map().flags[0];
+        world.objectives.flags[1].pos = goal;
+        world.objectives.flags[1].return_at = world.tick + HZ * 5;
+        world.ordnance.push(mine(trap));
+        let mut squad = Squad::default();
+        squad.configure(&world, 0, "scout", 500).unwrap();
+        let mut commands = [Command::default()];
+        let mut combat = Combat::default();
+        let mut leaps = 0;
+        for _ in 0..HZ * 3 {
+            squad.command(&world, &mut commands);
+            leaps += u32::from(commands[0].jump);
+            world.tick += 1;
+            combat.step(&mut world, &commands);
+            assert_eq!(world.players[0].hp, MAX_HEALTH);
+            if at(world.players[0].pos, goal, RADIUS) {
+                break;
+            }
+        }
+        assert!(
+            at(world.players[0].pos, goal, RADIUS),
+            "{:?}",
+            world.players[0].pos
+        );
+        assert_eq!(leaps, 1);
     }
 
     #[test]

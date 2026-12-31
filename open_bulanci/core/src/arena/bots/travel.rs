@@ -1,9 +1,15 @@
-use super::super::combat::Combat;
+use super::super::combat::{Combat, MINE_PROXIMITY};
 use super::*;
 
 const APPROACH: i32 = 6 * RADIUS;
 const PROBE_PERIOD: u32 = HZ / 15;
 const MAX_FLIGHT: u32 = HZ / 2;
+
+#[derive(Clone, Copy)]
+enum Obstacle<'a> {
+    Cover(crate::arena::map::Solid),
+    Minefield(&'a [Point]),
+}
 
 #[derive(Clone, Copy)]
 struct Jump {
@@ -78,7 +84,7 @@ impl Jump {
         frame: &Frame,
         actor: &Actor,
         goal: Point,
-        obstacle: crate::arena::map::Solid,
+        obstacle: Obstacle<'_>,
         recovered: u32,
         delay: u32,
     ) -> Option<Self> {
@@ -107,11 +113,23 @@ impl Jump {
                 return None;
             }
             let pos = traveler.pos;
-            crossed |= pos.z >= obstacle.max.z
-                && pos.x + RADIUS > obstacle.min.x
-                && pos.x - RADIUS < obstacle.max.x
-                && pos.y + RADIUS > obstacle.min.y
-                && pos.y - RADIUS < obstacle.max.y;
+            match obstacle {
+                Obstacle::Cover(solid) => {
+                    crossed |= pos.z >= solid.max.z
+                        && pos.x + RADIUS > solid.min.x
+                        && pos.x - RADIUS < solid.max.x
+                        && pos.y + RADIUS > solid.min.y
+                        && pos.y - RADIUS < solid.max.y;
+                }
+                Obstacle::Minefield(mines) => {
+                    for &mine in mines {
+                        if pos.distance_squared(mine) < i64::from(MINE_PROXIMITY + 1).pow(2) {
+                            return None;
+                        }
+                        crossed |= within(pos, mine, MINE_PROXIMITY);
+                    }
+                }
+            }
             let in_air = traveler.motion.airborne();
             if tick < launch {
                 if in_air {
@@ -121,8 +139,8 @@ impl Jump {
                 if tick == launch || !crossed {
                     return None;
                 }
-                jump.climb = pos.z >= obstacle.max.z;
-                if !jump.climb {
+                jump.climb = matches!(obstacle, Obstacle::Cover(solid) if pos.z >= solid.max.z);
+                if matches!(obstacle, Obstacle::Cover(_)) && !jump.climb {
                     let step = pos - actor.pos;
                     let walked = world.terrain().walk(actor.pos, step.x, step.y);
                     if at(walked, pos, WAYPOINT) {
@@ -154,6 +172,57 @@ pub(super) fn route_length(from: Point, route: impl IntoIterator<Item = Point>) 
 }
 
 impl Travel {
+    pub(super) fn committed(&self, tick: u32) -> bool {
+        self.jump.is_some_and(|jump| tick < jump.arrival)
+    }
+
+    pub(super) fn clear_mines(
+        &mut self,
+        frame: &Frame,
+        actor: &Actor,
+        goal: Point,
+        mines: &[Point],
+        cmd: &mut Command,
+    ) -> bool {
+        if actor.dash_until > frame.tick
+            || self.recovered > frame.tick
+            || self.next_probe > frame.tick
+            || cmd.fire
+        {
+            return false;
+        }
+        let movement = &crate::arena::content::tuning().movement;
+        let apex = (movement.running_jump_speed + movement.gravity / 2) / movement.gravity;
+        let distance = mines
+            .iter()
+            .filter(|&&p| mines::trips(actor.pos, goal, p))
+            .map(|&mine| flat_sq(actor.pos, mine).isqrt())
+            .min();
+        let Some(distance) = distance else {
+            return false;
+        };
+        let delay = (distance as i32 * SUBPIXEL / movement.run_speed - apex).max(0) as u32;
+        self.next_probe = frame.tick + PROBE_PERIOD;
+        if delay > MAX_FLIGHT {
+            return false;
+        }
+        for delay in [delay, delay + 1, delay + 2] {
+            if let Some(jump) = Jump::predict(
+                frame,
+                actor,
+                goal,
+                Obstacle::Minefield(mines),
+                self.recovered,
+                delay,
+            ) {
+                jump.apply(frame.tick, cmd);
+                self.jump = Some(jump);
+                return true;
+            }
+        }
+        false
+    }
+
     fn find_jump(
         &mut self,
         frame: &Frame,
@@ -210,7 +279,14 @@ impl Travel {
         let timings = [delay, delay + adjustment, delay.saturating_sub(adjustment)];
         let tries = if style.jump > 60 { 3 } else { 1 };
         for delay in timings.into_iter().take(tries) {
-            if let Some(plan) = Jump::predict(frame, actor, goal, solid, self.recovered, delay) {
+            if let Some(plan) = Jump::predict(
+                frame,
+                actor,
+                goal,
+                Obstacle::Cover(solid),
+                self.recovered,
+                delay,
+            ) {
                 return Some(plan);
             }
         }
