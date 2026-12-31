@@ -40,6 +40,7 @@ pub const HEIGHT: i32 = 32;
 pub const RADIUS: i32 = 13;
 pub const LIGHT_RADIUS: i32 = 8;
 pub const MINE_ARM_TICKS: u32 = 2 * HZ;
+pub const MINE_PROXIMITY: i32 = 30;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Motion {
