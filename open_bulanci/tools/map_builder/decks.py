@@ -77,4 +77,6 @@ class Walkway:
                 start, end = self.point(x - 4, y - 2, -3), self.point(x + 4, y + 6, 12)
                 self.arena.brushes.append(dict(shape="block", solid=self.index, lo=start,
                                                hi=end, edge=1.5, tint=[107, 73, 42]))
-                self.stripe(x - 6, x + 6, y + 1, 3, rope, z=16)
+                self.arena.brushes.append(dict(shape="block", solid=self.index,
+                                               lo=[start[0] - 2, start[1] + 2, end[2] - 1],
+                                               hi=[end[0] + 2, end[1] - 2, end[2] + 2], edge=0.6, tint=rope))

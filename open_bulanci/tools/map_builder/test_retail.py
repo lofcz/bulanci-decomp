@@ -1,10 +1,21 @@
 from collections import Counter
 import unittest
 
-from retail import SCALE_X, SCALE_Y, TILT, eight_bit, exitus, malaria
+from retail import SCALE_X, SCALE_Y, TILT, bedtime_story, eight_bit, exitus, malaria
 
 
 class ProjectedScenery(unittest.TestCase):
+    def test_plank_bindings_touch_their_posts_on_both_ramps(self):
+        for level in (bedtime_story(), malaria()):
+            blocks = [b for b in level.brushes if b["shape"] == "block"]
+            slopes = set()
+            for post, strip in zip(blocks[::2], blocks[1::2], strict=True):
+                self.assertEqual(post["solid"], strip["solid"])
+                slopes.add(level.solids[post["solid"]][2])
+                self.assertLessEqual(strip["lo"][2], post["hi"][2])
+                self.assertGreater(strip["hi"][2], post["hi"][2])
+            self.assertEqual(slopes, {"East", "Flat", "West"})
+
     def test_wireframe_vertices_follow_the_original_projected_pixels(self):
         grid = eight_bit()
         for item in grid.cutouts:
