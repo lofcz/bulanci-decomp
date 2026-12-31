@@ -246,9 +246,10 @@ def bedtime_story():
     rabbit = meadow.part(46, 35, 2, 3, 44, "Canvas", "rabbit", health=34)
     meadow.animation("rabbit", 617, 345, 20, part=rabbit)
     meadow.animation("rabbit_fall", 617, 345, 20, part=rabbit, on_break=True)
-    nest = meadow.breakable("Grass", "nest bush", 73, (161, 341, 288, 404), 69)
-    meadow.sprite("nest_bush", 154, 306, 73, part=nest, profile=lambda u, v: 76 * dome(u, v))
-    bird = meadow.part(18, 28, 1, 1, 64, "Canvas", "nestling", health=34)
+    branch = 73
+    nest = meadow.breakable("Grass", "nest bush", branch, (161, 341, 288, 404), 69)
+    meadow.sprite("nest_bush", 154, 306, branch, part=nest, profile=lambda u, v: 76 * dome(u, v))
+    bird = meadow.part(18.25, 30.5, 1, 1, 64, "Canvas", "nestling", health=34, base=branch)
     meadow.animation("bird", 236, 307, 83, part=bird)
     meadow.animation("bird_fall", 236, 307, 83, part=bird, on_break=True)
     mouse = meadow.part(18, 9, 1, 1, 42, "Stone", "mouse burrow", health=34)

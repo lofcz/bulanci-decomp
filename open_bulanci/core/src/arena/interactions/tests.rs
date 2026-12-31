@@ -25,6 +25,75 @@ fn add_player(frame: &mut Frame, pos: Point) {
 }
 
 #[test]
+fn the_nest_lands_even_if_the_bird_was_hit_before_its_branch_gave_way() {
+    use crate::arena::destruction::{record_impact, Impact};
+    for prior in [false, true] {
+        let mut frame = scene("retail_bedtime_story");
+        let map = frame.level();
+        let body = map.parts.iter().position(|p| p.tag == "nestling").unwrap();
+        let branch = usize::from(map.parts[body].supports()[0]);
+        let fall = map
+            .interactions
+            .animations
+            .iter()
+            .find(|c| c.on_break && c.part == Some(body as u16))
+            .unwrap();
+        let hit = |frame: &mut Frame, id: usize| {
+            let part = &map.parts[id];
+            record_impact(
+                frame,
+                Impact {
+                    part: Some(id as u16),
+                    pos: part.center(),
+                    normal: Point::new(-1, 0, 0),
+                    energy: u16::MAX,
+                    material: part.material,
+                    broken: false,
+                },
+            );
+        };
+        let altitude = |frame: &Frame| {
+            fall.placement(
+                &map,
+                frame.tick,
+                frame.seed,
+                &frame.interactions,
+                &frame.destruction,
+            )
+            .unwrap()
+            .0
+            .z
+        };
+        if prior {
+            hit(&mut frame, body);
+            frame.tick += HZ;
+            assert_eq!(altitude(&frame), fall.anchor.z);
+        }
+        hit(&mut frame, branch);
+        assert!(frame.destruction.broken(body));
+        assert_eq!(altitude(&frame), fall.anchor.z);
+        let reaction = &frame.interactions.reactions[0];
+        assert_eq!(reaction.start, frame.tick - HZ * u32::from(prior));
+        assert_eq!(reaction.detached, Some(frame.tick));
+        assert!(frame.interactions.valid(&map, 0, frame.tick));
+        let before = frame.clone();
+        frame.tick += HZ / 2;
+        assert!((1..fall.anchor.z).contains(&altitude(&frame)));
+        let after = frame.clone();
+        let mut view = frame.clone();
+        crate::arena::net::interpolate(&mut view, &before, &after, 0.5, None);
+        assert!(altitude(&view) > altitude(&after));
+        assert!(altitude(&view) < altitude(&before));
+        frame.tick += HZ;
+        assert_eq!(altitude(&frame), 0);
+        let packed = postcard::to_allocvec(&frame).unwrap();
+        let replay: Frame = postcard::from_bytes(&packed).unwrap();
+        assert_eq!(replay, frame);
+        assert_eq!(altitude(&replay), 0);
+    }
+}
+
+#[test]
 fn portal_crossings_predict_the_same_exit_and_keep_aim_without_phantom_steps() {
     let source = scene("retail_eight_bit");
     let portals = &source.map().interactions.portals;

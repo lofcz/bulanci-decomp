@@ -358,6 +358,7 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
     }
     for reaction in &mut frame.interactions.reactions {
         reaction.start = reaction.start.saturating_add(elapsed);
+        reaction.detached = reaction.detached.map(|start| start.saturating_add(elapsed));
     }
     for vampire in &mut frame.interactions.vampires {
         vampire.start = vampire.start.saturating_add(elapsed);

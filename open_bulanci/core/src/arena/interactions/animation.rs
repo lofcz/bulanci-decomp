@@ -30,10 +30,32 @@ pub struct Reaction {
     pub part: u16,
     pub trigger: Option<[u16; 2]>,
     pub start: u32,
+    #[serde(default)]
+    pub detached: Option<u32>,
+}
+
+fn unsupported(map: &super::Map, damage: &destruction::State, part: u16) -> bool {
+    let supports = map.parts[usize::from(part)].supports();
+    !supports.is_empty() && supports.iter().all(|&id| damage.broken(usize::from(id)))
 }
 
 pub fn on_break(frame: &mut super::Frame, part: u16) {
     let map = frame.level();
+    let Some(body) = map.parts.get(usize::from(part)) else {
+        return;
+    };
+    for &load in body.loads() {
+        if unsupported(&map, &frame.destruction, load) {
+            if let Some(record) = frame
+                .interactions
+                .reactions
+                .iter_mut()
+                .find(|r| r.part == load)
+            {
+                record.detached.get_or_insert(frame.tick);
+            }
+        }
+    }
     for animation in &map.interactions.animations {
         if !animation.on_break || animation.part != Some(part) {
             continue;
@@ -56,6 +78,7 @@ pub fn on_break(frame: &mut super::Frame, part: u16) {
                     part,
                     trigger: animation.trigger,
                     start: frame.tick,
+                    detached: unsupported(&map, &frame.destruction, part).then_some(frame.tick),
                 },
             );
         }
@@ -150,6 +173,37 @@ impl Animation {
             self.frames
                 .partition_point(|f| u64::from(f.end_ms) <= local),
         )
+    }
+
+    pub fn placement(
+        &self,
+        map: &super::Map,
+        tick: u32,
+        seed: u64,
+        state: &State,
+        damage: &destruction::State,
+    ) -> Option<(Point, &Cel)> {
+        let cel = self.sample(tick, seed, state, damage)?;
+        let mut anchor = self.anchor;
+        if let Some(part) = self.part {
+            let detached = state
+                .reactions
+                .iter()
+                .find(|r| r.part == part)
+                .and_then(|r| r.detached);
+            if detached.is_some() || unsupported(map, damage, part) {
+                if !self.on_break {
+                    return None;
+                }
+                let terrain = destruction::Terrain::new(map, damage);
+                let ground = terrain.floor(anchor);
+                let drop = detached.map_or(anchor.z, |t| {
+                    destruction::drop_distance(tick.saturating_sub(t))
+                });
+                anchor.z = (anchor.z - drop).max(ground);
+            }
+        }
+        Some((anchor + cel.offset, cel))
     }
 
     pub(super) fn validate(&self, map: &super::Map, layout: &super::Layout) -> Result<()> {

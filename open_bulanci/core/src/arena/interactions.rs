@@ -74,6 +74,14 @@ impl State {
             || self.reactions.windows(2).any(|w| w[0].part >= w[1].part)
             || self.reactions.iter().any(|r| {
                 r.start > tick
+                    || r.detached.is_some_and(|t| {
+                        t < r.start
+                            || t > tick
+                            || map
+                                .parts
+                                .get(usize::from(r.part))
+                                .is_none_or(|p| p.supports().is_empty())
+                    })
                     || !layout.animations.iter().any(|clip| {
                         clip.on_break && clip.part == Some(r.part) && clip.trigger == r.trigger
                     })
@@ -240,6 +248,19 @@ pub fn pipe(frame: &mut Frame, owner: u8, from: Point, hit: Point) -> bool {
 
 const PROJECTILE_SLOTS: u32 = 1 << 10;
 const PLAYER_SLOTS: u32 = MAX_PLAYERS as u32 * 8;
+
+pub fn exposed(frame: &Frame, from: Point, part: u16) -> bool {
+    let Some(body) = frame.map().parts.get(usize::from(part)) else {
+        return false;
+    };
+    can_damage(frame, part)
+        && frame
+            .terrain()
+            .contact(from, body.center())
+            .is_some_and(|hit| {
+                hit.part == Some(part) && !super::combat::obscured(frame, from, hit.hit.pos)
+            })
+}
 
 fn launch(
     frame: &mut Frame,
