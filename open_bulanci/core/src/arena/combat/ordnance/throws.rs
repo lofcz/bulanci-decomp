@@ -10,6 +10,8 @@ use crate::arena::{
     Actor,
 };
 
+mod kick;
+
 const MAX_BOUNCES_PER_TICK: usize = 4;
 const MAX_ELASTICITY: i64 = 90;
 
@@ -383,13 +385,7 @@ impl Combat {
     pub(super) fn grenade(&self, frame: &mut Frame, p: &mut Projectile) -> bool {
         let physics = &tuning().grenade;
         let stopped = resting(frame.terrain(), p).is_some();
-        if p.expires <= frame.tick
-            || (p.weapon == Weapon::Smoke
-                && stopped
-                && frame.tick
-                    >= p.expires
-                        .saturating_sub(physics.smoke_fuse_ticks - physics.fuse_ticks))
-        {
+        if p.ready_to_detonate(frame.tick, stopped) {
             self.explode(frame, p);
             return false;
         }

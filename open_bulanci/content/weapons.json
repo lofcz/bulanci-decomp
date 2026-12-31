@@ -3,6 +3,8 @@
     "speed": 2560,
     "gravity": 64,
     "carry_percent": 125,
+    "kick_percent": 85,
+    "kick_lift_percent": 16,
     "min_flight_ticks": 14,
     "max_flight_ticks": 52,
     "fuse_ticks": 90,

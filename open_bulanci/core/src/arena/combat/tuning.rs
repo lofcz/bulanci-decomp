@@ -34,6 +34,10 @@ pub(super) struct Grenade {
     pub speed: i32,
     pub gravity: i32,
     pub carry_percent: i64,
+    #[serde(default)]
+    pub kick_percent: i64,
+    #[serde(default)]
+    pub kick_lift_percent: i64,
     pub min_flight_ticks: u32,
     pub max_flight_ticks: u32,
     pub fuse_ticks: u32,
@@ -263,6 +267,10 @@ impl Grenade {
                 && (1..=self.speed).contains(&self.sleep_speed)
                 && (0..=200).contains(&self.carry_percent),
             "invalid throw speed, carry or sleep speed"
+        );
+        ensure!(
+            (0..=100).contains(&self.kick_percent) && (0..=100).contains(&self.kick_lift_percent),
+            "invalid kick speed or lift percentage"
         );
         ensure!(
             (2..=512).contains(&self.gravity) && self.gravity % 2 == 0,

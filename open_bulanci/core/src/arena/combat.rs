@@ -214,6 +214,7 @@ fn equip(actor: &mut Actor, selected: Option<Weapon>) {
 pub(super) struct Movement {
     dashed: bool,
     push: Option<motion::Push>,
+    pub(super) kicks: Vec<(usize, Point)>,
     pub(super) impacts: Vec<Impact>,
     pub(super) portal_entry: Option<Point>,
 }
@@ -240,6 +241,11 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Move
         super::content::tuning().movement.dash_speed,
     );
     let entrance = actor.pos;
+    let kicks = if frame.tick < actor.dash_until {
+        Projectile::kicks(frame, start, entrance)
+    } else {
+        Vec::new()
+    };
     let teleported = super::interactions::teleport(frame, actor, start);
     if teleported {
         actor.aim = actor.aim + (actor.pos - entrance);
@@ -250,6 +256,7 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Move
     Movement {
         dashed,
         push,
+        kicks,
         impacts,
         portal_entry: teleported.then_some(entrance),
     }
@@ -354,6 +361,9 @@ impl Combat {
             let movement = prepare(frame, &mut player, command(i), nearby);
             if let Some(push) = movement.push {
                 pushes[push.target] = pushes[push.target] + push.impulse;
+            }
+            for (index, velocity) in movement.kicks {
+                frame.ordnance[index].velocity = velocity;
             }
             if movement.dashed {
                 frame.events.push(Event::Dash { player: player.id });

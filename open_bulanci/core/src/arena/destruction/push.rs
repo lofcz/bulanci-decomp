@@ -233,3 +233,89 @@ fn the_defender_reconciles_a_lost_shove_and_predicts_the_remaining_slide() -> an
     );
     Ok(())
 }
+
+fn loose(frame: &mut Frame, weapon: Weapon, owner: u8, pos: Point) -> Projectile {
+    let projectile = Projectile {
+        id: frame.ordnance.len() as u32 + 1,
+        owner,
+        weapon,
+        pos,
+        expires: frame.tick + if weapon == Weapon::Smoke { 3 * HZ } else { HZ },
+        ..Default::default()
+    };
+    frame.ordnance.push(projectile);
+    projectile
+}
+
+#[test]
+fn a_rushing_player_can_redirect_each_type_of_live_grenade_without_resetting_it() {
+    for weapon in [Weapon::Flash, Weapon::Smoke, Weapon::Explosive] {
+        for owner in [0, 1] {
+            let from = Point::new(442, 558, 0);
+            let mut frame = actors(from, Point::new(694, 466, 0));
+            let original = loose(&mut frame, weapon, owner, from + Point::new(28, 0, 2));
+            let mut combat = Combat::default();
+            tick(&mut combat, &mut frame, &[rush()]);
+            let launched = frame.ordnance[0];
+            assert_eq!(launched.id, original.id);
+            assert_eq!(launched.expires, original.expires);
+            assert_eq!(launched.owner, owner);
+            assert_eq!(launched.weapon, weapon);
+            assert!(launched.velocity.x > 0 && launched.velocity.z > 0);
+            assert!(launched.pos.x > original.pos.x && launched.pos.z > original.pos.z);
+            let mut farthest = launched.pos.x;
+            while !frame.ordnance.is_empty() {
+                assert!(frame.tick < original.expires);
+                let shot = frame.ordnance[0];
+                assert_eq!(shot.expires, original.expires);
+                assert!(shot.pos.x <= 736);
+                farthest = farthest.max(shot.pos.x);
+                tick(&mut combat, &mut frame, &[]);
+            }
+            assert!(farthest > from.x + 150);
+            assert!(frame
+                .events
+                .iter()
+                .any(|e| matches!(e,Event::Blast{weapon:w,..} if *w == weapon)));
+        }
+    }
+}
+
+#[test]
+fn a_kick_needs_a_grounded_grenade_in_front_on_the_same_walkway() {
+    let mut scene = panel_range(json!([
+        {"min":[64,40,HEIGHT],"max":[250,200,HEIGHT+6],"material":"Timber","tag":"walkway"}
+    ]));
+    let from = Point::new(90, 80, 0);
+    scene.players[0].spawn(from, 0);
+    scene.players[1].spawn(Point::new(192, 144, 0), 0);
+    for location in [
+        Point::new(-8, 0, 2),
+        Point::new(26, 0, HEIGHT + 8),
+        Point::new(20, RADIUS + 3, 2),
+    ] {
+        loose(&mut scene, Weapon::Explosive, 1, from + location);
+    }
+    let resting = scene.ordnance.clone();
+    let mut combat = Combat::default();
+    for _ in 0..dash_ticks() {
+        tick(&mut combat, &mut scene, &[rush()]);
+        assert_eq!(scene.ordnance, resting);
+    }
+
+    let mut walk = actors(Point::new(442, 558, 0), Point::new(694, 466, 0));
+    let p = loose(&mut walk, Weapon::Flash, 1, Point::new(463, 558, 2));
+    let mut combat = Combat::default();
+    for _ in 0..12 {
+        tick(
+            &mut combat,
+            &mut walk,
+            &[Command {
+                mx: 1,
+                ..Default::default()
+            }],
+        );
+        assert_eq!(walk.ordnance, [p]);
+    }
+    assert!(walk.players[0].pos.x > p.pos.x);
+}
