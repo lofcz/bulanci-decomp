@@ -208,8 +208,9 @@ class Community(Retail):
         if layout["frame"] != [FRAME_WIDTH, FRAME_HEIGHT]:
             raise ValueError("source dimensions differ from the classic playfield")
         name = " ".join(layout["title"].split()) or slug
+        ground = layout.get("materials", {}).get("ground", "Stone")
         for scale in range(1, MAX_SCALE + 1):
-            Arena.__init__(self, index, name, "Grove", "Stone", WIDTH * scale, HEIGHT * scale)
+            Arena.__init__(self, index, name, "Grove", ground, WIDTH * scale, HEIGHT * scale)
             self.scale = scale
             self.barriers(layout)
             floors, graph = self.navigation
@@ -260,8 +261,11 @@ class Community(Retail):
 
     def barriers(self, layout):
         blocked = set()
+        materials = layout.get("materials", {})
+        wall = materials.get("wall", "Stone")
+        low = materials.get("low_cover", "Glass")
         for x, y, right, bottom, height in partition(list(footprints(layout, self.scale))):
-            material = "Glass" if height == THROUGH_HEIGHT else "Stone"
+            material = low if height == THROUGH_HEIGHT else wall
             self.brushes.append(dict(shape="clip", solid=len(self.solids), replace=True))
             self.solids.append(([x, y, 0], [right, bottom, height], "Flat", material))
             for row in range(y // UNIT, (bottom - 1) // UNIT + 1):

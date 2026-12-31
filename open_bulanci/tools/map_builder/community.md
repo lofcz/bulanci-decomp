@@ -75,7 +75,9 @@ Each input gets a numbered directory with `encounters.json`. The importer does n
 
 The 800 × 515 playfield normally maps onto 1,792 × 1,408 world units. If the largest connected region cannot fit both teams, pickups and 100 landings, the importer enlarges the playfield and adjusts the camera zoom by the same factor. The default 55° camera preserves the painted perspective. Sprite placements reuse atlas tiles. Foreground roofs fade only near players. The importer clips overlapping walls into disjoint boxes and rounds their coordinates to world units. Invisible `clip` brushes preserve collision where a wall is already painted into the scene.
 
-The classic map format does not supply arena materials or teams. The importer uses stone for solid cover and low glass barriers for obstacles the classic engine lets players shoot through. Set the materials and heights in Studio for the intended jump, firing and penetration behavior. An obstacle covering the entire field prevents every original spawn. The importer warns and preserves such a record in `disabled_eap_obstacles` for review.
+The classic map format does not supply arena materials or teams. The decoder marks a field as grass when most of the ground shows fine green texture. Other fields default to stone. This choice affects footsteps and how planted mines settle into the ground. Solid cover defaults to stone and low cover that allows shots through defaults to glass. In the decoded `layout.json` you can set `materials.ground`, `materials.wall` and `materials.low_cover` before converting a map. Adjust individual materials and heights in Studio to tune jumps and bullet penetration.
+
+An obstacle covering the entire field prevents every original spawn. The importer warns and preserves such a record in `disabled_eap_obstacles` for review.
 
 The engine samples 512 legal player placements. Team starts use those positions near opposite ends of the largest connected navigation region. The importer adds objectives, pickups and 100 distinct airborne landing points. Per-map `layout.json` in the work directory retains sampled positions, sprite placements and original collision rectangles.
 

@@ -17,6 +17,8 @@ use std::{env, fs};
 
 #[path = "art/atlas.rs"]
 mod atlas;
+#[path = "art/ground.rs"]
+mod ground;
 #[path = "art/matte.rs"]
 mod matte;
 #[path = "art/routes.rs"]
@@ -210,6 +212,7 @@ fn extract(game: Option<&RetailAssets>, input: &Path, work: &Path) -> Result<()>
     let starts = samples(&mut sim)?;
     let report = json!({
         "title": title,
+        "materials": { "ground": ground::ground(&ground) },
         "key": state.map_key(),
         "frame": [ARENA_WIDTH, ARENA_HEIGHT],
         "player": [PLAYER_WIDTH, PLAYER_HEIGHT],

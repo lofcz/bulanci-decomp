@@ -104,6 +104,15 @@ class CommunityImport(unittest.TestCase):
             (folder / "layout.json").write_text(json.dumps(data))
             (folder / "atlas.json").write_text(json.dumps(sheet))
             level = Community(0, "test_map", folder).source()
+            data["materials"] = dict(ground="Grass", wall="Steel", low_cover="Timber")
+            bounds = dict(x1=400, x2=429, y1=240, y2=260)
+            data["obstacles"].append(dict(bounds=bounds, fire_through=True))
+            (folder / "layout.json").write_text(json.dumps(data))
+            painted = Community(0, "test_map", folder).source()
+        self.assertEqual(level["ground"], "Stone")
+        self.assertEqual(painted["ground"], "Grass")
+        self.assertEqual({s[1][2]: s[3] for s in painted["solids"]},
+                         {COVER_HEIGHT: "Steel", THROUGH_HEIGHT: "Timber"})
         allowed = {(round(x*SCALE_X), round(y*SCALE_Y), 0) for x, y in starts}
         teams = [p for team in level["spawns"] for p in team]
         self.assertEqual(len(set(teams)), 2 * TEAM_SIZE)
