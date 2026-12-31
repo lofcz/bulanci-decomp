@@ -1,3 +1,4 @@
+pub(super) mod collection;
 use super::document::Document;
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::arena::{content, map::Map, Settings};
@@ -304,33 +305,40 @@ impl Project {
     }
 
     pub fn start(&self, doc: &Document, settings: Option<Settings>) -> Result<Worker> {
-        let (sender, receiver) = mpsc::channel();
         let source = doc.source.clone();
         let path = self.path.with_extension("pack");
-        std::thread::Builder::new()
-            .name("arena-compiler".into())
-            .spawn(move || {
-                let result = (|| -> Result<Option<(Settings, content::Playtest)>> {
-                    if let Some(settings) = settings {
-                        Ok(Some((settings, content::playtest(&source)?)))
-                    } else {
-                        if let Some(dir) = path.parent() {
-                            fs::create_dir_all(dir)?;
-                        }
-                        content::compile(&path, &source)?;
-                        Ok(None)
-                    }
-                })();
-                let _ = sender.send(result);
-            })?;
-        Ok(Worker {
-            receiver,
-            play: settings.is_some(),
+        Worker::spawn(settings.is_none().then(|| path.clone()), move || {
+            if let Some(settings) = settings {
+                Ok(Some((settings, content::playtest(&source)?)))
+            } else {
+                if let Some(dir) = path.parent() {
+                    fs::create_dir_all(dir)?;
+                }
+                content::compile(&path, &source)?;
+                Ok(None)
+            }
         })
     }
 }
 
+type Build = Result<Option<(Settings, content::Playtest)>>;
+
 pub(super) struct Worker {
-    pub receiver: Receiver<Result<Option<(Settings, content::Playtest)>>>,
-    pub play: bool,
+    pub receiver: Receiver<Build>,
+    pub output: Option<PathBuf>,
+}
+
+impl Worker {
+    fn spawn(
+        output: Option<PathBuf>,
+        task: impl FnOnce() -> Build + Send + 'static,
+    ) -> Result<Self> {
+        let (sender, receiver) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("arena-compiler".into())
+            .spawn(move || {
+                let _ = sender.send(task());
+            })?;
+        Ok(Self { receiver, output })
+    }
 }

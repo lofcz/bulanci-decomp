@@ -1,3 +1,4 @@
+mod collection;
 mod icons;
 pub(super) mod images;
 mod logic;
@@ -86,12 +87,16 @@ impl Button {
         self
     }
     fn draw(&self, c: &mut Canvas, f: &Font, mouse: Pixel) {
+        use super::project::collection::Edit;
+        if matches!(self.cmd, Cmd::PackEdit(Edit::Name | Edit::Toggle(_))) {
+            return;
+        }
         let [x, y, w, h] = self.rect;
         let over = self.enabled && contains(self.rect, mouse);
         let danger = matches!(self.cmd, Cmd::Delete | Cmd::Confirm | Cmd::Locate);
         let primary = matches!(
             self.cmd,
-            Cmd::Play | Cmd::Accept | Cmd::Confirm | Cmd::Sprite
+            Cmd::Play | Cmd::Accept | Cmd::Confirm | Cmd::Sprite | Cmd::PackEdit(Edit::Export)
         );
         let tab = matches!(self.cmd, Cmd::Tab(_));
         let color = if !self.enabled {
@@ -123,7 +128,7 @@ impl Button {
             RED
         } else if self.active {
             ACCENT
-        } else if matches!(self.cmd, Cmd::Compile) {
+        } else if matches!(self.cmd, Cmd::Compile | Cmd::Pack) {
             BLUE
         } else if tab && !over {
             MUTED
@@ -216,6 +221,7 @@ impl Editor {
             let mut b = Vec::with_capacity(FILE_ROWS + 4);
             match modal {
                 Modal::Image(sheet) => sheet.buttons(self, &mut b),
+                Modal::Pack(pack) => pack.buttons(&mut b),
                 Modal::Help => b.push(Button::new([337, 491, 126, 30], "Close", Cmd::Cancel, "")),
                 Modal::Confirm(_) => {
                     b.push(Button::new([261, 326, 130, 30], "Cancel", Cmd::Cancel, ""));
@@ -302,21 +308,28 @@ impl Editor {
             (309, 55, "Save", Cmd::Save, "Save editable JSON   Ctrl+S"),
             (
                 368,
-                74,
+                65,
                 "Save as",
                 Cmd::SaveAs,
                 "Save a copy   Ctrl+Shift+S",
             ),
             (
-                457,
-                92,
+                437,
+                71,
                 "Compile",
                 Cmd::Compile,
                 "Compile a playable .pack from this document   Ctrl+B",
             ),
             (
-                553,
-                98,
+                512,
+                52,
+                "Pack",
+                Cmd::Pack,
+                "Combine several maps into a pack   Ctrl+Shift+B",
+            ),
+            (
+                568,
+                86,
                 "Playtest",
                 Cmd::Play,
                 "Test the current map and rules   F5",
@@ -539,7 +552,7 @@ impl Editor {
         if let Some(worker) = &self.job {
             fill(c, [0, 0, 800, 600], SHADE);
             panel(c, [212, 261, 376, 78]);
-            let title = if worker.play {
+            let title = if worker.output.is_none() {
                 "Preparing playtest"
             } else {
                 "Compiling pack"
@@ -563,6 +576,7 @@ impl Editor {
         fill(c, [0, 0, 800, 600], Color::new(4, 8, 14, 188));
         match modal {
             Modal::Image(sheet) => sheet.draw(self, c, f),
+            Modal::Pack(pack) => pack.draw(self, c, f),
             Modal::Confirm(_) => {
                 panel(c, [195, 224, 410, 154]);
                 f.center(c, 400, 245, "Unsaved map", GOLD);
@@ -685,12 +699,13 @@ impl Editor {
                     ("Ctrl + Z   /   Ctrl + Y", "Undo or redo"),
                     ("Ctrl + N O S", "New, open and save JSON"),
                     ("Ctrl + B   /   F5", "Compile a .pack or playtest"),
+                    ("Ctrl + Shift + B", "Combine several maps into a pack"),
                     ("Ctrl + F    Tab", "Find objects or assets, switch filter"),
                     ("I    V", "Gameplay tools and walkable floors"),
                     ("K    J    [  ]", "Play effects, rewind or step one tick"),
                 ];
                 for (i, (key, label)) in rows.into_iter().enumerate() {
-                    let y = 106 + i as i32 * 21;
+                    let y = 100 + i as i32 * 19;
                     f.text(c, 130, y, key, BLUE);
                     f.text(c, 323, y, &trim(f, label, 353), PAPER);
                 }

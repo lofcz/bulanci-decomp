@@ -1,5 +1,8 @@
 use super::browser::{Browser, Target};
-use super::project::slug;
+use super::project::{
+    collection::{Collection, Edit},
+    slug,
+};
 use super::tools::{Drag, Tool};
 use super::view::{Pixel, CENTER};
 use super::{Action, Cmd, Editor, Leave, Modal};
@@ -66,6 +69,18 @@ impl Editor {
             Cmd::SaveAs => {
                 let name = self.project.next_name(slug(&self.doc.source));
                 self.prompt(None, "Save a copy", name);
+            }
+            Cmd::Pack => {
+                self.modal = Some(Modal::Pack(Collection::open(&self.project, &self.doc)?));
+            }
+            Cmd::PackEdit(edit) => {
+                if let Some(Modal::Pack(pack)) = &mut self.modal {
+                    if edit == Edit::Export {
+                        self.job = pack.start(&self.project, &self.doc)?;
+                    } else {
+                        pack.apply(edit, self.clock.as_millis() as u64);
+                    }
+                }
             }
             Cmd::Play | Cmd::Compile => {
                 let settings = (cmd == Cmd::Play).then(|| Settings::new(self.mode));
@@ -301,6 +316,7 @@ impl Editor {
                 KeyS => Cmd::Save,
                 KeyO => Cmd::Open,
                 KeyN => Cmd::New,
+                KeyB if shift => Cmd::Pack,
                 KeyB => Cmd::Compile,
                 KeyD => Cmd::Clone,
                 KeyZ if shift => Cmd::Redo,
@@ -359,9 +375,66 @@ impl Editor {
         Ok(Some(cmd))
     }
 
+    fn handle_collection(&mut self, input: &Input, press: Option<Pixel>) -> Result<Action> {
+        if let Some(cmd) = press.and_then(|at| self.button_at(at)) {
+            return self.perform(cmd, false);
+        }
+        let Some(Modal::Pack(pack)) = &mut self.modal else {
+            return Ok(Action::None);
+        };
+        let now = self.clock.as_millis() as u64;
+        if pack.typing {
+            pack.line.edit(
+                &mut pack.stem,
+                input,
+                now,
+                |ch| !ch.is_control(),
+                |s| s.len() <= 80,
+            );
+        }
+        for (i, key) in input.pressed.iter().copied().enumerate() {
+            if key == KeyB && input.modifier_at_press(i, CONTROL) {
+                return self.perform(Cmd::PackEdit(Edit::Export), false);
+            }
+            if pack.typing {
+                if matches!(key, Tab | Enter | NumpadEnter) {
+                    pack.typing = false;
+                }
+                continue;
+            }
+            match key {
+                Tab => pack.apply(Edit::Name, now),
+                Space | Enter | NumpadEnter => pack.apply(Edit::Toggle(pack.cursor), now),
+                ArrowUp | ArrowDown => {
+                    let by = if key == ArrowUp { -1 } else { 1 };
+                    if input.modifier_at_press(i, SHIFT) {
+                        pack.apply(Edit::Move(by), now);
+                    } else {
+                        pack.navigate(by);
+                    }
+                }
+                PageUp => pack.apply(Edit::Page(-1), now),
+                PageDown => pack.apply(Edit::Page(1), now),
+                Home => pack.navigate(i32::MIN),
+                End => pack.navigate(i32::MAX),
+                KeyA if input.modifier_at_press(i, CONTROL) && !pack.loading() => {
+                    pack.apply(Edit::All(true), now)
+                }
+                _ => {}
+            }
+        }
+        if input.wheel != 0. {
+            pack.scroll(-input.wheel.round() as i32 * 2);
+        }
+        Ok(Action::None)
+    }
+
     fn handle_modal(&mut self, input: &Input, press: Option<Pixel>) -> Result<Action> {
         if input.just_pressed(Escape) || input.right_pressed_at.is_some() {
             return self.perform(Cmd::Cancel, false);
+        }
+        if matches!(self.modal, Some(Modal::Pack(_))) {
+            return self.handle_collection(input, press);
         }
         if let Some(Modal::Open(browser)) = &mut self.modal {
             browser.type_search(input, self.clock.as_millis() as u64);

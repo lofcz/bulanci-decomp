@@ -55,6 +55,7 @@ enum Modal {
     Image(ui::images::Sheet),
     Help,
     Open(browser::Browser),
+    Pack(project::collection::Collection),
     Confirm(Leave),
     Edit {
         field: Option<usize>,
@@ -71,6 +72,8 @@ enum Cmd {
     Save,
     SaveAs,
     Compile,
+    Pack,
+    PackEdit(project::collection::Edit),
     Play,
     Exit,
     Help,
@@ -248,22 +251,22 @@ impl Editor {
         }
         self.cursor = input.mouse.into();
         self.inside = input.inside;
+        if let Some(Modal::Pack(pack)) = &mut self.modal {
+            pack.poll();
+        }
         if let Some(worker) = &self.job {
             let msg = worker.receiver.try_recv();
             if let Err(TryRecvError::Empty) = msg {
                 return Ok(Action::None);
             }
+            let output = worker.output.clone();
             self.job = None;
             if let Some((settings, playtest)) = msg.context("Map compiler stopped")?? {
                 return Ok(Action::Play(settings, playtest));
             }
-            self.announce(
-                format!(
-                    "Built {}",
-                    self.project.path.with_extension("pack").display()
-                ),
-                false,
-            );
+            self.modal = None;
+            let file = output.context("Missing pack filename")?;
+            self.announce(format!("Built {}", file.display()), false);
             return Ok(Action::None);
         }
         self.handle(input, dt.as_secs_f32())
