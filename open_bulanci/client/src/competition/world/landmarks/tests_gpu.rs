@@ -166,6 +166,75 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn wildlife_takes_keep_the_same_pose_in_studio_and_play_after_seeking() -> anyhow::Result<()> {
+    let mut gallery = Gallery::new()?;
+    let id = bulanci_core::arena::map_id("retail_bedtime_story").unwrap();
+    let mut frame = Frame {
+        map: id,
+        phase: Phase::Live,
+        ..Default::default()
+    };
+    let map = frame.level();
+    let mut poses = 0;
+    for clip in &map.interactions.animations {
+        if clip.variants.is_empty() {
+            continue;
+        }
+        let epoch = |n: u32| (clip.duration() * n * HZ).div_ceil(1000);
+        let mut keys = clip
+            .variants
+            .iter()
+            .enumerate()
+            .map(|(i, &first)| {
+                let from = usize::from(first);
+                let end = clip
+                    .variants
+                    .get(i + 1)
+                    .map_or(clip.frames.len(), |&v| usize::from(v));
+                (from + end) / 2
+            })
+            .collect::<Vec<_>>();
+        let mut gallery_frames = Vec::new();
+        for tick in epoch(8)..epoch(9) {
+            let cel = clip
+                .sample(tick, 0, &frame.interactions, &frame.destruction)
+                .unwrap();
+            let Some(i) = keys.iter().position(|&id| &clip.frames[id] == cel) else {
+                continue;
+            };
+            gallery_frames.push((tick, keys.swap_remove(i), clip.anchor + cel.offset));
+        }
+        assert!(keys.is_empty());
+        for (tick, key, feet) in gallery_frames.into_iter().rev() {
+            frame.tick = tick;
+            let [x, y, z] = vector(feet);
+            let height = f32::from(clip.height) * f32::from(clip.scale) * 0.001;
+            let camera = Camera {
+                center: [x, y, z + height * 0.6],
+                zoom: (250. / height).min(4.0),
+                ..Camera::default()
+            };
+            let scene = Scene::new(camera, &frame);
+            assert!(scene.sprites.iter().any(|s| s.feet == feet));
+            let live = gallery.draw(scene)?;
+            let edited = gallery.draw(Scene::preview_at(camera, map.clone(), 1, tick))?;
+            assert!(live == edited, "{} frame {key}", clip.texture);
+            if let Some(dir) = &gallery.capture {
+                let name = std::path::Path::new(&clip.texture)
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy();
+                live.save(dir.join(format!("{name}-{key}.png")))?;
+            }
+            poses += 1;
+        }
+    }
+    assert!(poses >= 3);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn minefield_blinks_in_studio_and_play_and_clears_after_a_contact_blast() -> anyhow::Result<()> {
     use bulanci_core::arena::{
         combat::MINE_ARM_TICKS, content, map_id, Actor, Command, Event, Point, Weapon,

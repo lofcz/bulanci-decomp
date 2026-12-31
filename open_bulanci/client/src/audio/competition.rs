@@ -1,3 +1,4 @@
+mod landmarks;
 mod response;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -91,7 +92,11 @@ impl AudioManager {
         let listener = Listener { frame, ear, yaw };
         audio.voices.retain(|(voice, _)| !voice.finished());
         for &event in &frame.events {
-            if let Some(cue) = listener.event(event) {
+            if let Some(cue) = listener
+                .landmark_event(event)
+                .filter(|cue| cue.clip.load(assets).is_some())
+                .or_else(|| listener.event(event))
+            {
                 audio.queue(cue);
             }
         }
@@ -100,6 +105,7 @@ impl AudioManager {
         } else {
             last
         };
+        listener.landmarks(&mut audio, last_heard);
         if let Some(cue) = listener.radio(last_heard) {
             audio.queue(cue);
         }
