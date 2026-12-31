@@ -51,6 +51,7 @@ pub(super) struct Uniforms {
     zone: Vector,
     next_zone: Vector,
     motion: Vector,
+    pub(super) raster: Vector,
     lights: [Light; LAMPS + FLASHES],
     tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
     coverage: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],

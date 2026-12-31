@@ -64,7 +64,7 @@ fn stain(v:Stamp) -> @location(0) vec4f {
     let p=v.pos;
     let xy=v.disc;
     let d=length(xy);
-    let uv=v.pixel.xy/(midpoint*2.);
+    let uv=v.pixel.xy/scene.raster.zw;
     let tolerance=v.bounds.z/(65536.*max(0.35,dot(v.normal,scene.eye.xyz)));
     let front=textureSampleCompareLevel(arena_depth,depth_test,uv,v.pixel.z-tolerance);
     let back=textureSampleCompareLevel(arena_depth,depth_test,uv,v.pixel.z+tolerance);

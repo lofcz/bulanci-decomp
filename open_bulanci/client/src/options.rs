@@ -22,6 +22,7 @@ pub const HELP: &str = "Open Bulánci
   --observer                  join the delayed spectator feed or watch bots
   --camera MODE               auto, follow, overview, free or macro
   --zoom SCALE                player view scale
+  --arena-scale 1..3          arena render resolution, default fits the window
   --total 2..100              arena seats, empty slots use bots
   --players 1..3              local players, one for training
   --mode kills|time|lives     victory condition
@@ -58,6 +59,7 @@ pub struct Options {
     pub(crate) observer: bool,
     pub(crate) camera: Option<u8>,
     pub(crate) zoom: Option<f32>,
+    pub(crate) arena_scale: Option<f32>,
     #[cfg(target_os = "android")]
     pub(crate) archive: std::sync::Arc<Vec<u8>>,
     #[cfg(target_arch = "wasm32")]
@@ -165,6 +167,14 @@ impl Options {
                     opts.observer = true;
                 }
                 "--zoom" => opts.zoom = Some(value()?.parse()?),
+                "--arena-scale" => {
+                    let scale = value()?.parse::<f32>()?;
+                    ensure!(
+                        (1.0..=3.0).contains(&scale),
+                        "choose an arena render scale from 1 to 3"
+                    );
+                    opts.arena_scale = Some(scale);
+                }
                 "--maps" => opts.maps = Some(value()?.into()),
                 "--level" | "--map" => opts.level = Some(value()?),
                 "--players" => opts.players = Some(value()?.parse()?),

@@ -645,27 +645,16 @@ pub(crate) struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(device: &gpu::Device, queue: &gpu::Queue) -> Result<Self> {
-        let pipelines = Pipelines::new(device);
-        let materials = textures::materials(
-            device,
-            queue,
-            [&pipelines.terrain, &pipelines.ground, &pipelines.bridge],
-        )?;
-        let leaves = device.create_bind_group(&gpu::BindGroupDescriptor {
-            label: Some("Overhead foliage"),
-            layout: &pipelines.canopy.get_bind_group_layout(1),
-            entries: &[gpu::BindGroupEntry {
-                binding: 2,
-                resource: gpu::BindingResource::Sampler(&textures::sampler(device)),
-            }],
-        });
-        let sheets = Sheets::new(device, queue, &pipelines.sprites);
+    fn depth_target(
+        device: &gpu::Device,
+        pipelines: &Pipelines,
+        [width, height]: [u32; 2],
+    ) -> (gpu::TextureView, gpu::BindGroup) {
         let depth = device
             .create_texture(&descriptor(
                 "Scene depth",
-                WIDTH,
-                HEIGHT,
+                width,
+                height,
                 DEPTH,
                 gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::TEXTURE_BINDING,
             ))
@@ -689,6 +678,26 @@ impl Renderer {
                 },
             ],
         });
+        (depth, depth_reader)
+    }
+
+    pub fn new(device: &gpu::Device, queue: &gpu::Queue, size: [u32; 2]) -> Result<Self> {
+        let pipelines = Pipelines::new(device);
+        let materials = textures::materials(
+            device,
+            queue,
+            [&pipelines.terrain, &pipelines.ground, &pipelines.bridge],
+        )?;
+        let leaves = device.create_bind_group(&gpu::BindGroupDescriptor {
+            label: Some("Overhead foliage"),
+            layout: &pipelines.canopy.get_bind_group_layout(1),
+            entries: &[gpu::BindGroupEntry {
+                binding: 2,
+                resource: gpu::BindingResource::Sampler(&textures::sampler(device)),
+            }],
+        });
+        let sheets = Sheets::new(device, queue, &pipelines.sprites);
+        let (depth, depth_reader) = Self::depth_target(device, &pipelines, size);
         let uniforms = device.create_buffer(&gpu::BufferDescriptor {
             label: Some("Arena camera and lights"),
             size: std::mem::size_of::<Uniforms>() as _,
@@ -983,6 +992,12 @@ impl Renderer {
         target: &gpu::TextureView,
         scene: &Scene,
     ) {
+        let texture = target.texture();
+        let size = [texture.width(), texture.height()];
+        if self.depth.texture().size() != texture.size() {
+            (self.depth, self.depth_reader) = Self::depth_target(device, &self.pipelines, size);
+            self.background = None;
+        }
         let map = scene.scenery.terrain();
         let layers = self.prepare(device, queue, scene, map);
         if self
@@ -1008,6 +1023,12 @@ impl Renderer {
             level.retained = false;
         }
         let previous = level.uniforms;
+        level.uniforms.raster = [
+            WIDTH as f32 / size[0] as f32,
+            HEIGHT as f32 / size[1] as f32,
+            size[0] as f32,
+            size[1] as f32,
+        ];
         let flashes = level.uniforms.update(scene, &map);
         let changed = level
             .lamps
@@ -1024,8 +1045,8 @@ impl Renderer {
                 device
                     .create_texture(&descriptor(
                         "Retained terrain",
-                        WIDTH,
-                        HEIGHT,
+                        size[0],
+                        size[1],
                         COLOR,
                         gpu::TextureUsages::RENDER_ATTACHMENT | gpu::TextureUsages::COPY_SRC,
                     ))
@@ -1047,7 +1068,11 @@ impl Renderer {
                     Some(gpu::StoreOp::Store),
                     gpu::LoadOp::Load,
                 );
-                pass.set_scissor_rect(region.left, region.top, region.width, region.height);
+                let [x, y, width, height] = crate::gpu::raster::region(
+                    [region.left, region.top, region.width, region.height],
+                    size,
+                );
+                pass.set_scissor_rect(x, y, width, height);
                 self.terrain(&mut pass, level, region.camera(scene.camera));
             }
             commands.copy_texture_to_texture(

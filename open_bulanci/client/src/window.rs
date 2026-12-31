@@ -344,6 +344,7 @@ impl Player {
             self.app
                 .draw_arena_shortcut(&mut self.canvas, self.input.mouse);
             self.input.draw_touch(&mut self.canvas);
+            renderer.set_arena_scale(self.options.arena_scale);
             renderer.draw(&self.canvas)?;
         }
         Ok(done)

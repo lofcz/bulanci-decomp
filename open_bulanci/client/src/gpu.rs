@@ -2,6 +2,7 @@
 use crate::android::Window;
 use crate::gfx::{Canvas, Coverage, Image, Quad, Rect, Texture, HEIGHT, WIDTH};
 use anyhow::{bail, Context, Result};
+pub(crate) mod raster;
 use std::collections::{hash_map::Entry, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -118,19 +119,24 @@ impl Bounds {
 
     fn copy(&self, encoder: &mut gpu::CommandEncoder, from: &gpu::Texture, to: &gpu::Texture) {
         let mut src = from.as_image_copy();
+        let [x, y, width, height] = raster::region(
+            [
+                self.left,
+                self.top,
+                self.right - self.left,
+                self.bottom - self.top,
+            ],
+            [from.width(), from.height()],
+        );
         let mut dst = to.as_image_copy();
-        src.origin = gpu::Origin3d {
-            x: self.left,
-            y: self.top,
-            z: 0,
-        };
+        src.origin = gpu::Origin3d { x, y, z: 0 };
         dst.origin = src.origin;
         encoder.copy_texture_to_texture(
             src,
             dst,
             gpu::Extent3d {
-                width: self.right - self.left,
-                height: self.bottom - self.top,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
         );
@@ -350,10 +356,8 @@ pub struct Renderer {
     sheets: HashMap<usize, SpriteSheet>,
     sheet_byte_budget: u64,
     instance_buffer: gpu::Buffer,
-    logical: gpu::Texture,
-    target: gpu::TextureView,
-    background: gpu::Texture,
-    background_binding: gpu::BindGroup,
+    targets: raster::Targets,
+    arena_scale: Option<f32>,
     plan: DrawPlan,
     previous: Option<CachedCanvas>,
     display: Option<Display>,
@@ -573,21 +577,7 @@ impl Renderer {
             source: gpu::ShaderSource::Wgsl(include_str!("sprites.wgsl").into()),
         });
         let sprites = pipeline(&device, &module, None, depth);
-        let mut desc = image_descriptor(WIDTH, HEIGHT, "Game canvas");
-        desc.usage |= gpu::TextureUsages::RENDER_ATTACHMENT
-            | gpu::TextureUsages::COPY_SRC
-            | gpu::TextureUsages::COPY_DST;
-        let logical = device.create_texture(&desc);
-        let target = logical.create_view(&Default::default());
-        let mut desc = image_descriptor(WIDTH, HEIGHT, "Sprite background");
-        desc.usage |= gpu::TextureUsages::COPY_DST;
-        let background = device.create_texture(&desc);
-        let background_binding = bind(
-            &device,
-            &sprites,
-            &background.create_view(&Default::default()),
-            1,
-        );
+        let targets = raster::Targets::new(&device, &sprites, [WIDTH, HEIGHT]);
         let display = if let (Some(surface), Some(window)) = (surface, window) {
             let size = window.inner_size();
             let mut config = surface
@@ -603,7 +593,7 @@ impl Renderer {
             }
             config.present_mode = gpu::PresentMode::AutoVsync;
             let pipeline = pipeline(&device, &module, Some(config.format), depth);
-            let binding = bind(&device, &pipeline, &target, 0);
+            let binding = bind(&device, &pipeline, &targets.view, 0);
             Some(Display {
                 window,
                 surface,
@@ -626,10 +616,8 @@ impl Renderer {
             sheets: HashMap::new(),
             sheet_byte_budget: SHEET_BYTE_BUDGET,
             instance_buffer,
-            logical,
-            target,
-            background,
-            background_binding,
+            targets,
+            arena_scale: None,
             plan: DrawPlan::default(),
             previous: None,
             display,
@@ -700,12 +688,16 @@ impl Renderer {
                 continue;
             }
             if let Some(area) = layer.background {
-                area.copy(commands, &self.logical, &self.background);
+                area.copy(commands, &self.targets.canvas, &self.targets.background);
             }
-            let mut pass = pass(commands, &self.target, clear && layer.background.is_none());
+            let mut pass = pass(
+                commands,
+                &self.targets.view,
+                clear && layer.background.is_none(),
+            );
             pass.set_pipeline(&self.sprites);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
-            pass.set_bind_group(1, &self.background_binding, &[]);
+            pass.set_bind_group(1, &self.targets.binding, &[]);
             for (key, range) in &layer.draws {
                 pass.set_bind_group(0, &self.sheets[key].binding, &[]);
                 pass.draw(0..4, range.clone());
@@ -731,6 +723,7 @@ impl Renderer {
         } else {
             None
         };
+        self.fit_canvas(canvas.world.is_some());
         let redraw = self.prepare_canvas(canvas)?;
         if !redraw && frame.is_none() {
             return Ok(());
@@ -742,13 +735,14 @@ impl Renderer {
                     self.world = Some(crate::competition::world::Renderer::new(
                         &self.device,
                         &self.queue,
+                        [self.targets.canvas.width(), self.targets.canvas.height()],
                     )?);
                 }
                 self.world.as_mut().unwrap().draw(
                     &self.device,
                     &self.queue,
                     &mut commands,
-                    &self.target,
+                    &self.targets.view,
                     scene,
                 );
             } else {
@@ -787,16 +781,18 @@ impl Renderer {
         if self.is_lost() {
             bail!("graphics device lost");
         }
-        let row = (WIDTH * 4).next_multiple_of(gpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let width = self.targets.canvas.width();
+        let height = self.targets.canvas.height();
+        let row = (width * 4).next_multiple_of(gpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let readback = self.device.create_buffer(&gpu::BufferDescriptor {
             label: Some("Screenshot"),
-            size: u64::from(row) * u64::from(HEIGHT),
+            size: u64::from(row) * u64::from(height),
             usage: gpu::BufferUsages::COPY_DST | gpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
         let mut commands = self.device.create_command_encoder(&Default::default());
         commands.copy_texture_to_buffer(
-            self.logical.as_image_copy(),
+            self.targets.canvas.as_image_copy(),
             gpu::TexelCopyBufferInfo {
                 buffer: &readback,
                 layout: gpu::TexelCopyBufferLayout {
@@ -804,7 +800,7 @@ impl Renderer {
                     ..Default::default()
                 },
             },
-            self.logical.size(),
+            self.targets.canvas.size(),
         );
         let submission = self.queue.submit([commands.finish()]);
         let (tx, rx) = std::sync::mpsc::channel();
@@ -814,10 +810,10 @@ impl Renderer {
         self.wait_for_submission(submission)?;
         rx.recv()??;
         let pixels = readback.slice(..).get_mapped_range()?;
-        let mut image = image::RgbaImage::new(WIDTH, HEIGHT);
+        let mut image = image::RgbaImage::new(width, height);
         for (src, dst) in pixels
             .chunks_exact(row as usize)
-            .zip(image.chunks_exact_mut(WIDTH as usize * 4))
+            .zip(image.chunks_exact_mut(width as usize * 4))
         {
             dst.copy_from_slice(&src[..dst.len()]);
         }
@@ -1092,7 +1088,7 @@ mod tests {
         let sheet = SpriteSheet::new(&renderer.device, &renderer.queue, &display, &stripes)?;
         let mut commands = renderer.device.create_command_encoder(&Default::default());
         {
-            let mut draw = pass(&mut commands, &renderer.target, true);
+            let mut draw = pass(&mut commands, &renderer.targets.view, true);
             draw.set_pipeline(&display);
             draw.set_bind_group(0, &sheet.binding, &[]);
             for size in [2, 3, 4, 8] {

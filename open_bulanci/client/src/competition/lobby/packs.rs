@@ -23,6 +23,9 @@ impl Switch {
     pub(crate) fn command(&self, options: &Options) -> Result<Command> {
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--arenas");
+        if let Some(scale) = options.arena_scale {
+            command.arg("--arena-scale").arg(scale.to_string());
+        }
         command.arg("--bot-skill").arg(self.bot_skill.to_string());
         for (flag, path) in [
             ("--data", &options.data),

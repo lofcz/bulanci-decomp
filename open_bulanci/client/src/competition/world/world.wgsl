@@ -25,6 +25,7 @@ struct Scene {
     zone: vec4f,
     next_zone: vec4f,
     motion: vec4f,
+    raster: vec4f,
     lights: array<Light, 96>,
     tiles: array<vec4u, 160>,
     coverage:array<vec4u,160>,
@@ -49,6 +50,10 @@ struct Scene {
 
 const midpoint = vec2f(400., 300.);
 const up = vec3f(0.,0.,1.);
+
+fn logical(p: vec2f) -> vec2f {
+    return p * scene.raster.xy;
+}
 
 fn to_clip(p: vec2f) -> vec2f {
     return p * vec2f(2.,-2.) + vec2f(-1.,1.);
@@ -146,7 +151,7 @@ fn noise(p:vec2f) -> f32 {
 
 @fragment
 fn sky(@builtin(position) pixel:vec4f) -> @location(0) vec4f {
-    let uv = pixel.xy/midpoint - 1.;
+    let uv = logical(pixel.xy)/midpoint - 1.;
     let mist = saturate(0.63+uv.y*0.39-0.18*dot(uv,uv));
     return vec4f(mix(scene.sky.rgb,scene.haze.rgb,mist)+(grain(pixel.xy)-0.5)/140.,1.);
 }
@@ -306,7 +311,7 @@ fn smoke_color(v:Sprite,p:vec3f,field:vec3f)->vec3f {
     let fill=mix(sky,vec3f(dot(sky,vec3f(0.3,0.58,0.12))),0.56);
     let sun=scene.daylight.rgb*v.sunlight*transport(normal,scene.sun.xyz,thin);
     var radiance=pigment*(fill+sun);
-    let cell=vec2u(v.pixel.xy/vec2f(80.,75.));
+    let cell=vec2u(logical(v.pixel.xy)/vec2f(80.,75.));
     let tile=(cell.x+cell.y*10u)*2u;
     for (var i=0u;i<8u;i++) {
         let handle=scene.tiles[tile+i/4u][i%4u];
@@ -452,7 +457,7 @@ fn illuminate(p:vec3f, n:vec3f, pixel:vec2f, pigment:vec3f, gloss:f32, exposure:
     let ambient = scene.ambient.rgb * (0.78+0.22*n.z);
     var diffuse = ambient + sun*side;
     var shine = sun * specular(n,scene.sun.xyz);
-    let slot = vec2u(pixel/vec2f(80.,75.));
+    let slot = vec2u(logical(pixel)/vec2f(80.,75.));
     let tile = (slot.x + slot.y*10u)*2u;
     for (var j=0u; j<8u; j++) {
         let handle = scene.tiles[tile+j/4u][j%4u];
@@ -766,10 +771,10 @@ fn foreground(v:Surface)->bool {
 }
 
 fn opacity(v:Surface)->f32 {
-    let slot=vec2u(v.pixel.xy/vec2f(80.,75.));
+    let slot=vec2u(logical(v.pixel.xy)/vec2f(80.,75.));
     let tile=(slot.x+slot.y*10u)*2u;
     let interest=mix(midpoint,project(scene.focus.xyz),select(0.,0.22,scene.focus.w>0.));
-    let field=(v.pixel.xy-interest)/vec2f(425.,302.);
+    let field=(logical(v.pixel.xy)-interest)/vec2f(425.,302.);
     let gust=noise(v.pos.xy/107.);
     let d=length(field)+0.085*(gust-0.5);
     let rim=smoothstep(0.42,1.22,d);
@@ -785,7 +790,7 @@ fn opacity(v:Surface)->f32 {
         if v.pos.z<opening.z+34. {
             continue;
         }
-        let shift=(v.pixel.xy-opening.xy)/opening.w;
+        let shift=(logical(v.pixel.xy)-opening.xy)/opening.w;
         let edge=length(shift)+0.09*(gust-0.5);
         alpha=min(alpha,mix(0.015,1.,smoothstep(0.12,1.,edge)));
     }
@@ -812,14 +817,14 @@ fn scope_mask(v:Surface)->f32 {
     if scene.exposure.w<=0. {return 1.;}
     let cover=v.pos-scene.exposure.xyz;
     if cover.z<=2. || dot(cover,scene.eye.xyz)<=4. {return 1.;}
-    let edge=distance(v.pixel.xy,project(scene.exposure.xyz));
+    let edge=distance(logical(v.pixel.xy),project(scene.exposure.xyz));
     return smoothstep(0.54*scene.exposure.w,scene.exposure.w,edge);
 }
 
 @fragment
 fn bridge(v:Surface) -> Figure {
     let c=paint_surface(v,true);
-    let edge=distance(v.pixel.xy,scene.lens.xy)-scene.lens.z;
+    let edge=distance(logical(v.pixel.xy),scene.lens.xy)-scene.lens.z;
     let feather=max(1.,min(scene.lens.z*0.33,46.*scene.center.w));
     let mask=smoothstep(-feather,0.,edge);
     let alpha=min(mix(0.115,1.,mask),mix(0.046,1.,scope_mask(v)));
@@ -843,9 +848,9 @@ fn paint_surface(v:Surface, overlay:bool) -> vec4f {
         return vec4f(surroundings(v,shore),1.);
     }
     let sight = v.pos-scene.focus.xyz;
-    let focus = v.pixel.xy-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
+    let focus = logical(v.pixel.xy)-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
     let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
-    let in_passage=scene.lens.w>0. && distance(v.pixel.xy,scene.lens.xy)<scene.lens.z && suspended(v.pos);
+    let in_passage=scene.lens.w>0. && distance(logical(v.pixel.xy),scene.lens.xy)<scene.lens.z && suspended(v.pos);
     if overlay!=(in_passage || scope_mask(v)<1.) {discard;}
     let opening=mix(min(scene.focus.w,14.*scene.center.w),scene.focus.w,smoothstep(55.,136.,sight.z));
     if !overlay && !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
