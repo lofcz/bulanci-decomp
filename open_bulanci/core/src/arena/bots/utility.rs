@@ -211,6 +211,10 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
     if style.skill < 50 || actor.flash_until > frame.tick {
         return;
     }
+    if cmd.interact {
+        hazards::grenades(frame, actor, style, cmd);
+        return;
+    }
     hazards::sentries(frame, actor, style, cmd);
     let eye = aim_at(actor);
     for p in &frame.ordnance {
@@ -232,34 +236,8 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
                 cmd.dash = false;
             }
         }
-        if !matches!(p.weapon, Weapon::Flash | Weapon::Explosive)
-            || p.expires > frame.tick + HZ / 4
-            || !within(p.pos, actor.pos, blast_radius(p.weapon))
-            || !visible(frame, eye, p.pos)
-        {
-            continue;
-        }
-        let away = eye - p.pos;
-        match p.weapon {
-            Weapon::Flash => {
-                cmd.aim = eye + Point::new(away.x, away.y, 0);
-                cmd.fire = false;
-                return;
-            }
-            Weapon::Explosive => {
-                cmd.mx = away.x.signum() as i8;
-                cmd.my = away.y.signum() as i8;
-                cmd.dash = frame.tick >= actor.dash_ready;
-                if matches!(
-                    cmd.weapon.unwrap_or(actor.weapon),
-                    Weapon::Flash | Weapon::Explosive | Weapon::Smoke
-                ) {
-                    cmd.fire = false;
-                }
-            }
-            _ => {}
-        }
     }
+    hazards::grenades(frame, actor, style, cmd);
 }
 
 pub(super) fn mine_target(frame: &Frame, actor: &Actor, target: Contact) -> bool {

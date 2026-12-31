@@ -373,12 +373,37 @@ impl Combat {
     }
 }
 
-pub(crate) fn blast_exposure(
+pub(crate) fn blast_damage(
     terrain: Terrain<'_>,
-    source: Point,
+    pos: Point,
+    weapon: Weapon,
     center: Point,
     aim: Point,
 ) -> i64 {
+    let Some(blast) = &tuning().weapons[weapon as usize].blast else {
+        return 0;
+    };
+    damage_at(terrain, pos, center, aim, blast.radius, blast.damage)
+}
+
+fn damage_at(
+    terrain: Terrain<'_>,
+    pos: Point,
+    center: Point,
+    aim: Point,
+    radius: i32,
+    peak: i64,
+) -> i64 {
+    let radius2 = i64::from(radius).pow(2);
+    let distance2 = pos.distance_squared(center);
+    if distance2 >= radius2 {
+        return 0;
+    }
+    let exposure = blast_exposure(terrain, pos, center, aim);
+    peak * (radius2 - distance2) * exposure / (radius2 * 10 * 100)
+}
+
+pub(crate) fn blast_exposure(terrain: Terrain<'_>, source: Point, center: Point, aim: Point) -> i64 {
     let up = Point::new(0, 0, super::HEIGHT / 2 - 1);
     let facing = aim - center;
     let side = if facing.x == 0 && facing.y == 0 {
@@ -426,12 +451,7 @@ fn explode(
             continue;
         }
         let center = aim_at(actor);
-        let d2 = pos.distance_squared(center);
-        if d2 >= radius2 {
-            continue;
-        }
-        let exposed = blast_exposure(frame.terrain(), pos, center, actor.aim);
-        let amount = peak * (radius2 - d2) * exposed / (radius2 * 10 * 100);
+        let amount = damage_at(frame.terrain(), pos, center, actor.aim, radius, peak);
         if amount > 0 && (owner == actor.id || frame.player(owner).is_none_or(|a| !a.allied(actor)))
         {
             let force = amount * 8 * i64::from(SUBPIXEL) / i64::from(crate::arena::MAX_HEALTH);
@@ -445,12 +465,9 @@ fn explode(
         for i in 0..frame.interactions.vampires.len() {
             let vampire = frame.interactions.vampires[i];
             let center = vampire.center();
-            let d2 = pos.distance_squared(center);
-            if vampire.alive() && d2 < radius2 {
-                let exposed = blast_exposure(frame.terrain(), pos, center, center);
-                if peak * (radius2 - d2) * exposed >= radius2 * 10 * 100 {
-                    frame.interactions.vampires[i].hit(frame.tick, center - pos);
-                }
+            if vampire.alive() && damage_at(frame.terrain(), pos, center, center, radius, peak) > 0
+            {
+                frame.interactions.vampires[i].hit(frame.tick, center - pos);
             }
         }
         let map = &*frame.level();

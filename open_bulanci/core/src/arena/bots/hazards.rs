@@ -1,6 +1,109 @@
-use super::super::combat::{view_range, BULLET_SPEED};
+use super::super::combat::{
+    blast_damage, blast_radius, predict_detonation, view_range, Combat, BULLET_SPEED,
+};
 use super::super::interactions::{can_damage_at, Lane, Sentry};
 use super::*;
+
+fn escape(frame: &Frame, actor: &Actor, point: Point, ticks: u32, cmd: &mut Command) {
+    let terrain = frame.terrain();
+    let harm = |player: &Actor| {
+        blast_damage(
+            terrain,
+            point,
+            Weapon::Explosive,
+            aim_at(player),
+            player.aim,
+        )
+    };
+    if cmd.interact && harm(actor) < i64::from(actor.hp) {
+        return;
+    }
+    let mut world = travel::forecast(frame);
+    let mut simulate = |input: Command| {
+        let mut runner = actor.clone();
+        let movement = Command {
+            fire: false,
+            ..input
+        };
+        for step in 1..=ticks {
+            world.tick = frame.tick + step;
+            Combat::predict(&world, &mut runner, movement);
+        }
+        let risk = harm(&runner);
+        let distance = point.distance_squared(aim_at(&runner));
+        (runner.pos, (risk, -distance))
+    };
+    let (_, mut best) = simulate(*cmd);
+    if best.0 == 0 {
+        return;
+    }
+    let dash = actor.dash_ready <= frame.tick + 1 && !actor.motion.airborne();
+    for &(x, y) in &tactics::DIRECTIONS {
+        let turn = Command {
+            mx: x.signum() as i8,
+            my: y.signum() as i8,
+            walk: false,
+            scoped: false,
+            interact: false,
+            jump: false,
+            fire: false,
+            dash,
+            ..*cmd
+        };
+        let (spot, score) = simulate(turn);
+        if score < best && travel::landing_safe(frame, actor, spot) {
+            best = score;
+            *cmd = turn;
+        }
+    }
+}
+
+pub(super) fn grenades(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Command) {
+    let eye = aim_at(actor);
+    let warning = HZ / 6 + HZ * style.utility / 400;
+    let mut blast = None;
+    let mut flash = None;
+    for p in &frame.ordnance {
+        let ticks = p.expires.saturating_sub(frame.tick);
+        if !matches!(p.weapon, Weapon::Explosive | Weapon::Flash)
+            || ticks > warning
+            || !within(eye, p.pos, view_range(actor.weapon))
+            || !visible(frame, eye, p.pos)
+        {
+            continue;
+        }
+        let point = predict_detonation(frame, p);
+        let radius = blast_radius(p.weapon);
+        match p.weapon {
+            Weapon::Explosive => {
+                if p.owner != actor.id && frame.player(p.owner).is_some_and(|p| actor.allied(p)) {
+                    continue;
+                }
+                if within(eye, point, radius + 2 * RADIUS)
+                    && blast.is_none_or(|(left, _)| ticks < left)
+                {
+                    blast = Some((ticks, point));
+                }
+            }
+            Weapon::Flash => {
+                if eye.distance_squared(point) < i64::from(radius).pow(2)
+                    && flash.is_none_or(|(left, _)| ticks < left)
+                {
+                    flash = Some((ticks, point));
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some((ticks, point)) = blast {
+        escape(frame, actor, point, ticks.max(1), cmd);
+    }
+    if let Some((_, point)) = flash {
+        cmd.aim = eye + (eye - point);
+        cmd.fire = false;
+        cmd.scoped = false;
+    }
+}
 
 fn sidestep(frame: &Frame, actor: &Actor, lane: &Lane, cmd: &mut Command) {
     let horizontal = lane.facing.x != 0;
@@ -113,8 +216,94 @@ mod tests {
     use crate::arena::{
         bots::tests::encounter,
         combat::{Combat, SMOKE_TICKS},
-        map_id, Event, Smoke,
+        map_id, Event, Projectile, Smoke,
     };
+
+    #[test]
+    fn a_bot_pinned_against_the_boundary_can_escape_along_it() {
+        let mut frame = encounter();
+        frame.players[0].pos.x = RADIUS + 1;
+        let from = frame.players[0].pos;
+        let grenade = Projectile {
+            owner: 1,
+            weapon: Weapon::Explosive,
+            pos: from + Point::new(28, 0, 2),
+            expires: HZ / 4,
+            ..Projectile::default()
+        };
+        frame.ordnance.push(grenade);
+        let mark = predict_detonation(&frame, &grenade);
+        let mut pinned = frame.clone();
+        let mut combat = Combat::default();
+        let mut stationary = Combat::default();
+        let style = Style {
+            skill: 95,
+            utility: 95,
+            ..Style::default()
+        };
+        while frame.tick < grenade.expires {
+            let mut cmd = Command::default();
+            utility::avoid(&frame, &frame.players[0], style, &mut cmd);
+            if frame.tick == 0 {
+                assert!(cmd.dash && cmd.my > 0);
+            }
+            frame.tick += 1;
+            pinned.tick += 1;
+            combat.step(&mut frame, &[cmd]);
+            stationary.step(&mut pinned, &[]);
+        }
+        assert!(frame
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::Blast {pos, ..} if *pos == mark)));
+        assert!(!pinned.players[0].alive());
+        assert!(frame.players[0].alive() && frame.players[0].pos.y > from.y + 80);
+    }
+
+    #[test]
+    fn a_flash_crossing_overhead_is_countered_at_the_detonation_side() {
+        let mut frame = encounter();
+        let eye = aim_at(&frame.players[0]);
+        let flash = Projectile {
+            weapon: Weapon::Flash,
+            owner: 1,
+            pos: eye + Point::new(80, 0, 48),
+            velocity: Point::new(-10 * SUBPIXEL, 0, 0),
+            expires: HZ / 4,
+            ..Projectile::default()
+        };
+        frame.ordnance.push(flash);
+        let mark = predict_detonation(&frame, &flash);
+        assert!(mark.x < eye.x && flash.pos.x > eye.x);
+        let mut cmd = Command::default();
+        let style = Style {
+            skill: 95,
+            utility: 95,
+            ..Style::default()
+        };
+        utility::avoid(&frame, &frame.players[0], style, &mut cmd);
+        assert!(cmd.aim.x > eye.x);
+        let mut blindsided = frame.clone();
+        let mut combat = Combat::default();
+        let mut other = Combat::default();
+        while frame.tick < flash.expires {
+            frame.tick += 1;
+            blindsided.tick += 1;
+            combat.step(&mut frame, &[cmd]);
+            other.step(
+                &mut blindsided,
+                &[Command {
+                    aim: mark,
+                    ..Command::default()
+                }],
+            );
+        }
+        assert!(frame
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::Blast {pos, ..} if *pos == mark)));
+        assert!(frame.players[0].flash_until < blindsided.players[0].flash_until);
+    }
 
     fn guard_scenario(name: &str, index: usize) -> Frame {
         let mut frame = encounter();

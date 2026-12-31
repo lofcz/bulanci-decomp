@@ -444,6 +444,12 @@ impl Mind {
     fn command(&mut self, frame: &Frame, actor: &Actor) -> mlua::Result<Command> {
         self.relocate(frame, actor);
         let style = self.agent.as_ref().unwrap().style;
+        let mut cmd = self.intent(frame, actor, style)?;
+        utility::avoid(frame, actor, style, &mut cmd);
+        Ok(cmd)
+    }
+
+    fn intent(&mut self, frame: &Frame, actor: &Actor, style: Style) -> mlua::Result<Command> {
         let target = self.look(frame, actor, style);
         if should_use(frame, actor) {
             self.lining_up = None;
@@ -482,10 +488,8 @@ impl Mind {
         let weapon = order.weapon;
         if order.action == program::Action::Peek && !tactics::urgent(frame, actor) {
             if let (Some(enemy), Some(gun)) = (target, weapon) {
-                if let Some(mut angle) = shooting::firing_lane(frame, actor, enemy, gun, order.left)
-                {
+                if let Some(angle) = shooting::firing_lane(frame, actor, enemy, gun, order.left) {
                     self.steady_since = None;
-                    utility::avoid(frame, actor, style, &mut angle);
                     return Ok(angle);
                 }
             }
@@ -561,7 +565,6 @@ impl Mind {
         if order.action == program::Action::Trap {
             self.trap(frame, actor, &mut cmd);
         }
-        utility::avoid(frame, actor, style, &mut cmd);
         Ok(cmd)
     }
 }

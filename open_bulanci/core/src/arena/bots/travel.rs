@@ -31,7 +31,7 @@ fn approach(actor: &Actor, goal: Point) -> (i8, i8) {
     (axis(v.x), axis(v.y))
 }
 
-fn landing_safe(frame: &Frame, actor: &Actor, pos: Point) -> bool {
+pub(super) fn landing_safe(frame: &Frame, actor: &Actor, pos: Point) -> bool {
     if frame.mode == Mode::BattleRoyale
         && frame.objectives.zone.contains(actor.pos)
         && !frame.objectives.zone.contains(pos)
@@ -46,6 +46,17 @@ fn landing_safe(frame: &Frame, actor: &Actor, pos: Point) -> bool {
     })
 }
 
+pub(super) fn forecast(frame: &Frame) -> Frame {
+    Frame {
+        map: frame.map,
+        playtest: frame.playtest.clone(),
+        tick: frame.tick,
+        seed: frame.seed,
+        destruction: frame.destruction.clone(),
+        ..Frame::default()
+    }
+}
+
 impl Jump {
     fn apply(self, tick: u32, cmd: &mut Command) {
         cmd.mx = self.mx;
@@ -57,14 +68,7 @@ impl Jump {
 
     fn predict(frame: &Frame, actor: &Actor, goal: Point, delay: u32) -> Option<Self> {
         let (mx, my) = approach(actor, goal);
-        let mut world = Frame {
-            map: frame.map,
-            playtest: frame.playtest.clone(),
-            tick: frame.tick,
-            seed: frame.seed,
-            destruction: frame.destruction.clone(),
-            ..Frame::default()
-        };
+        let mut world = forecast(frame);
         let mut traveler = actor.clone();
         let launch = frame.tick + delay;
         let mut jump = Self {
