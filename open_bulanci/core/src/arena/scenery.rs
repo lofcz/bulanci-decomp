@@ -535,34 +535,43 @@ mod tests {
 
     #[test]
     fn authored_scenery_uses_valid_brushes_and_registered_meshes() {
-        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../content/scene");
-        for entry in std::fs::read_dir(sources).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_none_or(|ext| ext != "json") {
+        use crate::arena::map::Map;
+        let sources = content::files("scene/");
+        assert!(!sources.is_empty());
+        for path in sources {
+            let Some(name) = path
+                .strip_prefix("scene/")
+                .and_then(|file| file.strip_suffix(".json"))
+            else {
                 continue;
-            }
-            let data = std::fs::read(&path).unwrap();
-            let filename = path.file_name().unwrap().to_string_lossy();
-            if let Some(slug) = filename.strip_suffix(".zones.json") {
+            };
+            let data = content::read(path).unwrap();
+            if let Some(slug) = name.strip_suffix(".zones") {
                 let id = crate::arena::map_id(slug).unwrap();
-                let authored: serde_json::Value = serde_json::from_slice(&data).unwrap();
-                assert_eq!(
-                    crate::arena::map::Map::source(id)["zones"],
-                    authored,
-                    "{slug}"
-                );
-            } else if filename.ends_with(".brushes.json") {
-                for brush in serde_json::from_slice::<Vec<Brush>>(&data).unwrap() {
+                let authored: serde_json::Value = serde_json::from_slice(data).unwrap();
+                assert_eq!(Map::source(id)["zones"], authored, "{slug}");
+            } else if let Some(slug) = name.strip_suffix(".brushes") {
+                let id = crate::arena::map_id(slug).unwrap();
+                let brushes: Vec<Brush> = serde_json::from_slice(data).unwrap();
+                for brush in &brushes {
                     brush
                         .validate()
-                        .unwrap_or_else(|e| panic!("{path:?} {brush:?}: {e}"));
+                        .unwrap_or_else(|e| panic!("{path} {brush:?}: {e}"));
                 }
+                assert!(Map::get(id).brushes == brushes, "stale brushes in {slug}");
             } else {
-                for item in serde_json::from_slice::<Vec<MeshInstance>>(&data).unwrap() {
+                let id = crate::arena::map_id(name).unwrap();
+                let scenery: Vec<MeshInstance> = serde_json::from_slice(data).unwrap();
+                for item in &scenery {
                     item.validate()
-                        .unwrap_or_else(|e| panic!("{path:?} {item:?}: {e}"));
-                    assert!(mesh(&item.mesh).is_some(), "missing asset {}", item.mesh);
+                        .unwrap_or_else(|e| panic!("{path} {item:?}: {e}"));
+                    assert!(
+                        mesh(&item.mesh).is_some(),
+                        "{path} missing asset {}",
+                        item.mesh
+                    );
                 }
+                assert!(Map::get(id).scenery == scenery, "stale scenery in {name}");
             }
         }
     }
