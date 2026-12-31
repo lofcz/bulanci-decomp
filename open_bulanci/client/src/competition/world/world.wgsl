@@ -101,7 +101,8 @@ fn altitude(v:ShadowSample) -> @location(0) vec4f {
             discard;
         }
     }
-    return vec4f(v.pixel.z);
+    let ground=smoothstep(2.,7.5,v.pixel.z*510.-32.-1.25);
+    return vec4f(v.pixel.z,ground,0.,1.);
 }
 
 @vertex
@@ -143,6 +144,19 @@ fn sunshine(p:vec3f) -> f32 {
     let fraction = fract(at);
     let row = mix(occlusion.xz,occlusion.yw,fraction.x);
     return 1.-mix(row.x,row.y,fraction.y);
+}
+
+fn ground_light(p:vec3f) -> f32 {
+    let uv=sun_uv(p);
+    let texel=0.79/vec2f(textureDimensions(sunlight));
+    let center=textureSampleLevel(sunlight,fabric,uv,0.).rg;
+    let a=textureSampleLevel(sunlight,fabric,uv-texel,0.).rg;
+    let b=textureSampleLevel(sunlight,fabric,uv+vec2f(texel.x,-texel.y),0.).rg;
+    let c=textureSampleLevel(sunlight,fabric,uv+vec2f(-texel.x,texel.y),0.).rg;
+    let d=textureSampleLevel(sunlight,fabric,uv+texel,0.).rg;
+    let height=510.*max(center.x,max(max(a.x,b.x),max(c.x,d.x)))-32.;
+    let penumbra=0.82*smoothstep(8.,40.,height);
+    return 1.-mix(center.y,0.25*(a.y+b.y+c.y+d.y),penumbra);
 }
 
 struct Sprite {
@@ -552,7 +566,14 @@ fn illustration(v:Surface, dx:vec2f, dy:vec2f, px:vec3f, py:vec3f) -> vec4f {
     let tint=paint.rgb*v.tint.rgb/max(0.01,paint.a);
     let incident=scene.ambient.rgb*(0.78+0.22*v.normal.z)+scene.daylight.rgb*max(0.,dot(v.normal,scene.sun.xyz));
     let pigment=tint*relief_shade/mix(vec3f(1.),incident,0.84);
-    let exposure=0.14+0.86*sunshine(v.pos+1.25*n);
+    let receiver=v.pos+1.25*n;
+    var shade=0.;
+    if v.kind==painted_ground {
+        shade=ground_light(receiver);
+    } else {
+        shade=sunshine(receiver);
+    }
+    let exposure=0.14+0.86*shade;
     var rgb=illuminate(v.pos,n,v.pixel.xy,pigment,0.095,exposure);
     if (v.kind & 255u)==wind_cutout {
         let flicker=sin(dot(v.pos,vec3f(0.054,0.032,0.067))-scene.motion.x*7.);
@@ -604,7 +625,7 @@ fn ground(v:Surface) -> @location(0) vec4f {
     let material = cloth(v,dx,dy);
     let n=normalize(material.detail*vec3f(0.82,-0.82,1.));
     let gloss=select(0.065,0.32,v.kind==2u || v.kind==3u || v.kind==7u);
-    let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss,sunshine(v.pos+n*1.25));
+    let rgb = illuminate(v.pos,n,v.pixel.xy,material.base,gloss,ground_light(v.pos+n*1.25));
     return stream(v.pos.xy,shaded(v.pos,rgb));
 }
 

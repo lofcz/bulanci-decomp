@@ -11,7 +11,7 @@ use std::ops::Range;
 use wgpu::{self as gpu, util::DeviceExt};
 
 const DEPTH: gpu::TextureFormat = gpu::TextureFormat::Depth24Plus;
-const MASK: gpu::TextureFormat = gpu::TextureFormat::R8Unorm;
+const SUNLIGHT: gpu::TextureFormat = gpu::TextureFormat::Rg8Unorm;
 const COLOR: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
 const SHADOW_SIDE: u32 = 2048;
 const CONTACT: u32 = 2;
@@ -223,7 +223,7 @@ impl Pipelines {
                 "sun_projection",
                 "altitude",
                 &[Some(Vertex::format()), Some(Instance::format())],
-                MASK,
+                SUNLIGHT,
                 Some(gpu::BlendState {
                     color: max,
                     alpha: max,
@@ -340,7 +340,7 @@ impl Level {
                 "Sunlight",
                 SHADOW_SIDE,
                 SHADOW_SIDE,
-                MASK,
+                SUNLIGHT,
                 gpu::TextureUsages::TEXTURE_BINDING | gpu::TextureUsages::RENDER_ATTACHMENT,
             ))
             .create_view(&Default::default());

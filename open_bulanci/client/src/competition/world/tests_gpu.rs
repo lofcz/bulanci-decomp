@@ -445,6 +445,65 @@ fn uphill_sprite_and_contact_shadow_clear_the_same_inclined_surface() -> anyhow:
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn raising_cover_softens_its_shadow_at_ground_level() -> anyhow::Result<()> {
+    use serde_json::json;
+
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let mut source = Map::source(0);
+    for field in ["cutouts", "parts", "lights", "solids", "brushes", "scenery"] {
+        source[field] = json!([]);
+    }
+    source["interactions"] = json!({});
+    let camera = Camera {
+        center: [512., 512., 0.],
+        zoom: 8.,
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    let mut sample = |height: i32, end: i32| {
+        let x = end - height;
+        source["brushes"] = json!([{
+            "shape":"block", "lo":[x-96,440,height-1], "hi":[x,592,height], "edge":0.
+        }]);
+        let mut map = Map::preview(&source)?;
+        map.lighting.sun = [-1., 0.];
+        let revision = (height * 1024 + end) as u64;
+        draw(
+            Scene::preview(camera, Arc::new(map), revision),
+            &mut canvas,
+            &mut renderer,
+        )
+    };
+    let light = sample(112, 448)?;
+    let shadow = sample(112, 550)?;
+    let transition = |view: &image::RgbaImage| {
+        let brightness = |image: &image::RgbaImage, x| {
+            image.get_pixel(x, 300).0[..3]
+                .iter()
+                .map(|&v| i32::from(v))
+                .sum::<i32>()
+        };
+        (340..460)
+            .filter(|&x| {
+                let dark = brightness(&shadow, x);
+                let range = brightness(&light, x) - dark;
+                let shade = brightness(view, x) - dark;
+                10 * shade > range && 10 * shade < 9 * range
+            })
+            .count()
+    };
+    let near = transition(&sample(16, 512)?);
+    let far = transition(&sample(112, 512)?);
+    assert!(
+        near > 1 && far > near + 3,
+        "penumbra widths {near} and {far}"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn landing_ring_tracks_the_ramp_and_stays_hidden_under_a_bridge() -> anyhow::Result<()> {
     use bulanci_core::arena::map::Ramp;
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
