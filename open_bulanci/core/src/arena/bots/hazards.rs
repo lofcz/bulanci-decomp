@@ -105,6 +105,105 @@ pub(super) fn grenades(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Com
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Warning {
+    id: u8,
+    life: u32,
+    facing: u8,
+    since: u32,
+}
+
+impl Mind {
+    pub(super) fn avoid_patrols(
+        &mut self,
+        frame: &Frame,
+        actor: &Actor,
+        style: Style,
+        cmd: &mut Command,
+    ) {
+        use crate::arena::interactions::patrol::Action;
+        let previous = self.warning.take();
+        if frame.interactions.patrols.is_empty()
+            || self.target.is_some()
+            || self.alert_until > frame.tick
+            || self.retreat.is_some_and(|(_, until)| frame.tick < until)
+            || self.lining_up.is_some()
+            || self
+                .last_known
+                .is_some_and(|(_, seen)| frame.tick.saturating_sub(seen) < HZ)
+            || actor.flash_until > frame.tick
+            || actor.motion.airborne()
+            || self.travel.committed(frame.tick)
+            || actor.dash_until > frame.tick
+            || cmd.interact
+            || cmd.fire
+            || cmd.jump
+            || tactics::urgent(frame, actor)
+        {
+            return;
+        }
+        let eye = aim_at(actor);
+        let Some(threat) = frame
+            .interactions
+            .patrols
+            .iter()
+            .filter(|p| {
+                if !matches!(p.action, Action::Aim | Action::Burst) || p.opacity(frame.tick) == 0 {
+                    return false;
+                }
+                let d = eye - p.center();
+                let facing = p.facing_vector();
+                let range = view_range(actor.weapon).min(view_range(p.weapon));
+                d.z.abs() <= HEIGHT / 2
+                    && d.x * facing.x + d.y * facing.y > 0
+                    && (d.y * facing.x - d.x * facing.y).abs() <= RADIUS
+                    && eye.distance_squared(p.center()) <= i64::from(range).pow(2)
+                    && perception::in_cone(actor.aim - eye, p.center() - eye)
+                    && visible(frame, eye, p.center())
+            })
+            .min_by_key(|p| eye.distance_squared(p.center()))
+        else {
+            return;
+        };
+        let watch = previous
+            .filter(|w| w.id == threat.id && w.life == threat.spawned && w.facing == threat.facing)
+            .unwrap_or(Warning {
+                id: threat.id,
+                life: threat.spawned,
+                facing: threat.facing,
+                since: frame.tick,
+            });
+        self.warning = Some(watch);
+        if frame.tick - watch.since < style.reaction
+            || style.roll(watch.since.wrapping_add(u32::from(watch.id)), 100) >= style.attention
+        {
+            return;
+        }
+        let horizontal = threat.facing_vector().x != 0;
+        let (offset, lateral, forward) = if horizontal {
+            (actor.pos.y - threat.pos.y, cmd.my, cmd.mx)
+        } else {
+            (actor.pos.x - threat.pos.x, cmd.mx, cmd.my)
+        };
+        if !cmd.walk
+            && i32::from(lateral) * offset >= 0
+            && lateral != 0
+            && i32::from(lateral).abs() * 3 >= i32::from(forward).abs()
+        {
+            return;
+        }
+        step_aside(
+            frame,
+            actor,
+            horizontal,
+            RADIUS + offset,
+            RADIUS - offset,
+            threat.weapon == Weapon::Rocket,
+            cmd,
+        );
+    }
+}
+
 fn sidestep(frame: &Frame, actor: &Actor, lane: &Lane, cmd: &mut Command) {
     let horizontal = lane.facing.x != 0;
     let (near, far) = if horizontal {
@@ -120,22 +219,30 @@ fn sidestep(frame: &Frame, actor: &Actor, lane: &Lane, cmd: &mut Command) {
     if !forward || near.min(far) < 0 || !(lane.min.z..=lane.max.z).contains(&actor.pos.z) {
         return;
     }
+    step_aside(frame, actor, horizontal, near, far, true, cmd);
+}
+
+fn step_aside(
+    frame: &Frame,
+    actor: &Actor,
+    horizontal: bool,
+    near: i32,
+    far: i32,
+    dash: bool,
+    cmd: &mut Command,
+) {
     let mut options = [(-1, near), (1, far)];
     options.sort_by_key(|&(_, distance)| distance);
     for (sign, distance) in options {
         let (mx, my) = if horizontal { (0, sign) } else { (sign, 0) };
         let travel = distance + RADIUS;
         let edge = frame.terrain().walk(actor.pos, mx * travel, my * travel);
-        if within(actor.pos, edge, distance)
-            || frame.mode == Mode::BattleRoyale
-                && frame.objectives.zone.contains(actor.pos)
-                && !frame.objectives.zone.contains(edge)
-        {
+        if within(actor.pos, edge, distance) || !travel::landing_safe(frame, actor, edge) {
             continue;
         }
         cmd.mx = mx as i8;
         cmd.my = my as i8;
-        cmd.dash = frame.tick >= actor.dash_ready;
+        cmd.dash = dash && frame.tick >= actor.dash_ready;
         cmd.scoped = false;
         cmd.walk = false;
         cmd.fire = false;
@@ -218,6 +325,100 @@ mod tests {
         combat::{Combat, SMOKE_TICKS},
         map_id, Event, Projectile, Smoke,
     };
+
+    fn patrolled_lane() -> Frame {
+        use crate::arena::interactions::patrol::{Action, Patrol};
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.map = map_id("retail_exitus").unwrap();
+        frame.mode = Mode::Lives;
+        frame.tick = HZ;
+        let mut patrol = Patrol::preview(Point::new(768, 672, 0), crate::RIGHT);
+        patrol.action = Action::Aim;
+        patrol.start = frame.tick;
+        frame.players[0].spawn(patrol.pos + Point::new(180, 0, 0), 0);
+        frame.players[0].aim = patrol.center();
+        frame.interactions.patrols.push(patrol);
+        frame
+    }
+
+    #[test]
+    fn a_patrol_telegraph_prompts_a_delayed_sidestep_without_redirecting_fire() {
+        let start = patrolled_lane();
+        let style = Style {
+            reaction: HZ / 4,
+            attention: 100,
+            ..Style::default()
+        };
+        let aim = start.interactions.patrols[0].center() + Point::new(0, 40, 0);
+        for avoid in [false, true] {
+            let mut frame = start.clone();
+            let mut brain = Mind::default();
+            let mut combat = Combat::default();
+            let mut first = None;
+            let mut shots = 0;
+            for step in 0..HZ + HZ / 4 {
+                let mut cmd = Command {
+                    aim,
+                    ..Command::default()
+                };
+                if avoid {
+                    brain.avoid_patrols(&frame, &frame.players[0], style, &mut cmd);
+                    assert_eq!(cmd.aim, aim);
+                    assert!(!cmd.fire && !cmd.dash);
+                    if cmd.my != 0 {
+                        first.get_or_insert(step);
+                    }
+                }
+                frame.tick += 1;
+                frame.events.clear();
+                combat.step(&mut frame, &[cmd]);
+                shots += frame
+                    .events
+                    .iter()
+                    .filter(|e| matches!(e, Event::Shot { .. }))
+                    .count();
+            }
+            assert_eq!(shots, 4);
+            assert_eq!(first, avoid.then_some(style.reaction));
+            assert_eq!(frame.players[0].hp == start.players[0].hp, avoid);
+        }
+    }
+
+    #[test]
+    fn occlusion_fire_and_a_player_alert_override_patrol_avoidance() {
+        let mut frame = patrolled_lane();
+        let style = Style {
+            reaction: 0,
+            attention: 100,
+            ..Style::default()
+        };
+        let dodge = |f: &Frame, mut mind: Mind, mut input: Command| {
+            mind.avoid_patrols(f, &f.players[0], style, &mut input);
+            input
+        };
+        let still = Command::default();
+        assert_ne!(dodge(&frame, Mind::default(), still), still);
+        let fire = Command {
+            fire: true,
+            ..still
+        };
+        assert_eq!(dodge(&frame, Mind::default(), fire), fire);
+        let alert = Mind {
+            alert_until: frame.tick + HZ,
+            ..Mind::default()
+        };
+        assert_eq!(dodge(&frame, alert, still), still);
+        let aim = frame.players[0].aim;
+        frame.players[0].aim = frame.players[0].pos + Point::new(100, 0, HEIGHT / 2);
+        assert_eq!(dodge(&frame, Mind::default(), still), still);
+        frame.players[0].aim = aim;
+        frame.smokes.push(Smoke {
+            pos: Point::new(856, 672, 0),
+            expires: frame.tick + HZ,
+        });
+        assert_eq!(dodge(&frame, Mind::default(), still), still);
+    }
 
     #[test]
     fn a_bot_pinned_against_the_boundary_can_escape_along_it() {
