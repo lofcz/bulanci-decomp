@@ -611,3 +611,52 @@ fn local_corrections_never_take_a_shortcut_through_another_player() -> anyhow::R
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "profiles simultaneous dashes at loose grenades in a full lobby"]
+fn full_lobby_kick_budget() {
+    use crate::arena::MAX_PLAYERS;
+    use std::time::Instant;
+    let mut scene = panel_range(json!([]));
+    scene.mode = Mode::BattleRoyale;
+    scene.players.clear();
+    let cols = MAX_PLAYERS.isqrt();
+    let stride_x = scene.map().width / cols as i32;
+    let stride_y = scene.map().height / MAX_PLAYERS.div_ceil(cols) as i32;
+    for i in 0..MAX_PLAYERS {
+        let start = Point::new(
+            (i % cols) as i32 * stride_x + stride_x / 2,
+            (i / cols) as i32 * stride_y + stride_y / 2,
+            0,
+        );
+        let id = i as u8;
+        scene.players.push(participant(id, start));
+        loose(
+            &mut scene,
+            Weapon::Explosive,
+            id,
+            start + Point::new(28, 0, 2),
+        );
+    }
+    let commands = [rush(); MAX_PLAYERS];
+    let mut timings = Vec::new();
+    for _ in 0..HZ {
+        let mut frame = scene.clone();
+        let mut combat = Combat::default();
+        let start = Instant::now();
+        tick(&mut combat, &mut frame, &commands);
+        timings.push(start.elapsed());
+        assert_eq!(frame.ordnance.len(), MAX_PLAYERS);
+        assert!(frame
+            .ordnance
+            .iter()
+            .all(|p| p.velocity.x > 0 && p.velocity.z > 0));
+    }
+    timings.sort_unstable();
+    println!(
+        "{MAX_PLAYERS} simultaneous grenade kicks, median {:?}, p95 {:?}, max {:?}",
+        timings[timings.len() / 2],
+        timings[timings.len() * 95 / 100],
+        timings.last().unwrap()
+    );
+}

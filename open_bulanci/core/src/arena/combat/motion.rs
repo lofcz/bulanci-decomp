@@ -100,15 +100,14 @@ pub(super) struct Push {
 }
 
 fn blocker(players: &[Actor], nearby: u128, from: Point, to: Point) -> Option<usize> {
-    indices(nearby).find_map(|i| {
+    indices(nearby).find(|&i| {
         let other = &players[i];
         if !other.alive() || !other.visible || (other.pos.z - to.z).abs() >= HEIGHT {
-            return None;
+            return false;
         }
         let distance = horizontal_distance(to, other.pos);
         let stacked = (other.pos.z - from.z).abs() >= HEIGHT;
-        (distance < CONTACT.pow(2) && (stacked || distance < horizontal_distance(from, other.pos)))
-            .then_some(i)
+        distance < CONTACT.pow(2) && (stacked || distance < horizontal_distance(from, other.pos))
     })
 }
 
