@@ -231,16 +231,34 @@ impl Scene {
     }
 
     pub fn preview_at(camera: Camera, map: Arc<Map>, revision: u64, tick: u32) -> Self {
+        Self::preview_state(
+            camera,
+            map,
+            revision,
+            tick,
+            &Default::default(),
+            &Default::default(),
+        )
+    }
+
+    pub fn preview_state(
+        camera: Camera,
+        map: Arc<Map>,
+        revision: u64,
+        tick: u32,
+        state: &bulanci_core::arena::interactions::State,
+        damage: &State,
+    ) -> Self {
         let scenery = Scenery {
             map: map.id,
             banners: true,
             preview: Some(map),
             revision,
-            ..Scenery::default()
+            fractures: damage.fractures(),
         };
         let mut scene = Self::empty(camera, scenery);
         scene.tick = tick;
-        scene.landmarks(0, &Default::default(), &Default::default());
+        scene.landmarks(0, state, damage);
         scene
     }
 
