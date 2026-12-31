@@ -191,6 +191,7 @@ pub(super) fn validate_scene(
         .into_iter()
         .filter(|f| !f.is_empty())
         .chain(map.interactions.animations.iter().map(|a| &a.texture))
+        .chain(map.interactions.vampires.iter().map(|v| &v.texture))
     {
         let data = assets
             .get(file)
@@ -205,6 +206,17 @@ pub(super) fn validate_scene(
                 "invalid dimensions for {file}"
             );
         }
+    }
+    if let Some(nest) = &map.interactions.vampires {
+        let data = &assets[&nest.texture];
+        let width = u32::from_be_bytes(data[16..20].try_into()?);
+        let height = u32::from_be_bytes(data[20..24].try_into()?);
+        ensure!(
+            [width, height] == crate::arena::interactions::vampire::SIZE,
+            "{} has an invalid vampire atlas {}",
+            map.slug,
+            nest.texture
+        );
     }
     for clip in &map.interactions.animations {
         let data = &assets[&clip.texture];

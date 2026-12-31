@@ -183,6 +183,7 @@ pub(super) struct Positions {
     poses: Vec<Pose>,
     smokes: Vec<Smoke>,
     destruction: State,
+    pub vampires: Vec<(u8, u32, Point)>,
 }
 
 impl Positions {
@@ -216,6 +217,15 @@ impl Positions {
     }
 
     pub fn record_view(&mut self, frame: &Frame) {
+        self.vampires.clear();
+        self.vampires.extend(
+            frame
+                .interactions
+                .vampires
+                .iter()
+                .filter(|v| v.alive())
+                .map(|v| (v.id, v.spawned, v.pos)),
+        );
         self.smokes.clone_from(&frame.smokes);
         self.destruction.clone_from(&frame.destruction);
         for (pose, player) in self.poses.iter_mut().zip(&frame.players) {

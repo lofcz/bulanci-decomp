@@ -359,6 +359,12 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
     for reaction in &mut frame.interactions.reactions {
         reaction.start = reaction.start.saturating_add(elapsed);
     }
+    for vampire in &mut frame.interactions.vampires {
+        vampire.start = vampire.start.saturating_add(elapsed);
+        if vampire.spawned != 0 {
+            vampire.spawned = vampire.spawned.saturating_add(elapsed);
+        }
+    }
     for shot in &mut frame.interactions.shots {
         shot.due = shot.due.saturating_add(elapsed);
     }
@@ -416,6 +422,34 @@ fn blend(frame: &mut Frame, a: &Frame, b: &Frame, alpha: f64, local: Option<u8>,
             }
             player.pos = pos;
             player.aim = lerp(left.aim, right.aim, alpha);
+        }
+    }
+    for actor in &mut frame.interactions.vampires {
+        if !actor.alive() {
+            continue;
+        }
+        let current = |group: &Frame| {
+            group
+                .interactions
+                .vampires
+                .iter()
+                .find(|v| v.id == actor.id && v.alive())
+                .copied()
+        };
+        let (Some(left), Some(right)) = (current(a), current(b)) else {
+            continue;
+        };
+        if left.spawned != right.spawned
+            || (local_live && actor.spawned != right.spawned)
+            || left.pos.distance_squared(right.pos) > MAX_INTERPOLATION.pow(2)
+        {
+            continue;
+        }
+        let next = lerp(left.pos, right.pos, alpha);
+        if (alpha >= 1. || left.pos == next || clear_pose(history, left.pos, next))
+            && (!different_cover || rendered.fits(next))
+        {
+            actor.pos = next;
         }
     }
     let mut before = a.ordnance.iter().peekable();

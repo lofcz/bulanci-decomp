@@ -438,6 +438,10 @@ impl Scope<'_> {
                 .interactions
                 .shots
                 .retain(|shot| self.owns(shot.owner));
+            state
+                .interactions
+                .vampires
+                .retain(|v| self.sees(v.center()));
             state.interactions.watches.retain(|watch| {
                 frame
                     .map()
@@ -670,6 +674,32 @@ mod tests {
             actor.spawn(Point::new(80, 260 + 2 * i32::from(actor.id), 0), 0);
         }
         frame
+    }
+
+    #[test]
+    fn roaming_vampires_follow_the_viewer_and_observer_scope() {
+        let mut frame = crowd();
+        frame.players.truncate(2);
+        frame.map = crate::arena::map_id("retail_exitus").unwrap();
+        crate::arena::interactions::tick(&mut frame);
+        frame.interactions.vampires[0].pos = Point::new(768, 672, 0);
+        frame.players[0].pos = Point::new(608, 672, 0);
+        frame.players[1].pos = Point::new(1720, 1350, 0);
+        let sample = Sample::new(frame);
+        for (seat, recipient, expected) in [
+            (None, None, 1),
+            (Some(0), Some(0), 1),
+            (Some(1), Some(1), 0),
+            (Some(1), Some(0), 0),
+            (Some(0), Some(1), 1),
+        ] {
+            let state = sample.scope(seat, recipient).state();
+            assert_eq!(
+                state.interactions.vampires.len(),
+                expected,
+                "{seat:?} {recipient:?}"
+            );
+        }
     }
 
     #[test]

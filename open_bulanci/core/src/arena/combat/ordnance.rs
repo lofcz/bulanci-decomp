@@ -205,6 +205,12 @@ impl Combat {
                     damage(frame, p.owner, i, p.weapon, energy as i16);
                     return false;
                 }
+                Target::Vampire(i) => {
+                    if energy > 0 {
+                        frame.interactions.vampires[i].hit(frame.tick, to - origin);
+                    }
+                    return false;
+                }
                 Target::Light(i) => {
                     break_light(frame, i);
                     return false;
@@ -270,7 +276,11 @@ impl Combat {
                 .unwrap()
                 .actors
                 .nearby(p.pos, MINE_PROXIMITY);
-            let triggered = indices(nearby).any(|i| {
+            let triggered = frame.interactions.vampires.iter().any(|v| {
+                v.alive()
+                    && v.pos.distance_squared(p.pos) < i64::from(MINE_PROXIMITY).pow(2)
+                    && frame.terrain().clear(p.pos, v.center())
+            }) || indices(nearby).any(|i| {
                 let actor = &frame.players[i];
                 actor.alive()
                     && actor.pos.distance_squared(p.pos) < i64::from(MINE_PROXIMITY).pow(2)
@@ -427,6 +437,17 @@ fn explode(
         }
     }
     if weapon != Weapon::Flash {
+        for i in 0..frame.interactions.vampires.len() {
+            let vampire = frame.interactions.vampires[i];
+            let center = vampire.center();
+            let d2 = pos.distance_squared(center);
+            if vampire.alive() && d2 < radius2 {
+                let exposed = blast_exposure(frame.terrain(), pos, center, center);
+                if peak * (radius2 - d2) * exposed >= radius2 * 10 * 100 {
+                    frame.interactions.vampires[i].hit(frame.tick, center - pos);
+                }
+            }
+        }
         let map = &*frame.level();
         for (i, light) in map.lights.iter().enumerate() {
             if pos.distance_squared(light.pos) <= radius2 && frame.terrain().clear(pos, light.pos) {

@@ -425,6 +425,11 @@ def eight_bit():
 
 def exitus():
     yard = Retail(9, "exitus", "Exitus", "Grove", "Grass", 65862)
+    yard.interactions["vampires"] = dict(
+        texture=f"maps/{yard.slug}/vampires.png", speed=96, limit=4,
+        spawns=[[1024, 480, 0], [1248, 352, 0], [416, 944, 0], [672, 1168, 0],
+                [1440, 752, 0], [1056, 224, 0], [304, 1024, 0], [1536, 864, 0]],
+    )
     yard.interactions["currents"] = [
         dict(path=[[0, 488, 0], [120, 439, 0], [241, 411, 0], [338, 348, 0],
                    [392, 211, 0], [463, 88, 0], [496, 0, 0]], radius=35)

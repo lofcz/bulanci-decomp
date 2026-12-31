@@ -23,6 +23,7 @@ pub struct Layout {
     pub music: Option<u32>,
     pub animations: Vec<Animation>,
     pub sentries: Vec<Sentry>,
+    pub vampires: Option<vampire::Nest>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,12 +63,14 @@ pub struct State {
     pub shots: Vec<Delivery>,
     pub watches: Vec<Watch>,
     pub reactions: Vec<Reaction>,
+    pub vampires: Vec<vampire::Vampire>,
 }
 
 impl State {
     pub(super) fn valid(&self, map: &Map, roster: usize, tick: u32) -> bool {
         let layout = &map.interactions;
-        if self.reactions.len() > layout.animations.len()
+        if !vampire::valid(&self.vampires, map, tick)
+            || self.reactions.len() > layout.animations.len()
             || self.reactions.windows(2).any(|w| w[0].part >= w[1].part)
             || self.reactions.iter().any(|r| {
                 r.start > tick
@@ -136,6 +139,9 @@ impl Layout {
         }
         for sentry in &self.sentries {
             sentry.validate(map)?;
+        }
+        if let Some(nest) = &self.vampires {
+            nest.validate(map)?;
         }
         for pulse in &self.pulses {
             ensure!(
@@ -270,12 +276,19 @@ fn launch(
 }
 
 pub(super) fn tick(frame: &mut Frame) {
-    if frame.interactions.shots.is_empty() && frame.map().interactions.sentries.is_empty() {
+    let layout = &frame.map().interactions;
+    if frame.interactions.shots.is_empty()
+        && layout.sentries.is_empty()
+        && layout.vampires.is_none()
+    {
         return;
     }
     let map = frame.level();
     let mut slot = PLAYER_SLOTS;
     sentry::tick(frame, &map, &mut slot);
+    if let Some(nest) = &map.interactions.vampires {
+        vampire::tick(frame, nest, &mut slot);
+    }
     let mut shots = std::mem::take(&mut frame.interactions.shots);
     shots.retain(|shot| {
         if shot.due > frame.tick || slot >= PROJECTILE_SLOTS {
