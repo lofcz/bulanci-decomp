@@ -141,6 +141,8 @@ impl Lobby {
             Target::Skill => self.change_skill(1),
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             Target::EditMap => return Some(Action::EditMap(self.settings().map)),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            Target::Packs => self.show_packs(None),
             Target::Play => return self.start(false),
             Target::Broadcast => return self.start(true),
             Target::Back => return Some(Action::Back),
@@ -180,6 +182,8 @@ impl Lobby {
             Target::Broadcast,
             Target::Back,
             Target::Replay,
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            Target::Packs,
             #[cfg(target_os = "android")]
             Target::Open,
         ];
@@ -234,7 +238,7 @@ impl Lobby {
             }
             Target::MapPage(_) => Target::MapPage(dir as i8),
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-            Target::EditMap => return,
+            Target::EditMap | Target::Packs => return,
             Target::Map(_) => Target::Map(
                 (i32::from(settings.map) + dir).rem_euclid(i32::from(Level::count())) as u8,
             ),
@@ -323,6 +327,10 @@ impl Lobby {
             }
             return None;
         }
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        if key(KeyO) {
+            return self.activate(Target::Packs);
+        }
         if matches!(self.focus, Target::Game(_)) && (key(ArrowDown) || key(ArrowUp)) {
             self.cycle(self.focus, if key(ArrowDown) { 1 } else { -1 });
         } else if key(Tab) || key(ArrowDown) || key(ArrowUp) {
@@ -375,6 +383,10 @@ impl Lobby {
 
     pub fn update(&mut self, input: &Input, dt: Duration) -> Option<Action> {
         self.clock += dt;
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        if self.packs.is_some() {
+            return self.pack_input(input);
+        }
         if self.route == Route::Lan && self.pressed.is_none() && !input.left_pressed {
             self.lan.poll();
         }

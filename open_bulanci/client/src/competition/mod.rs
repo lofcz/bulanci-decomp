@@ -281,6 +281,10 @@ impl Competition {
             self.finish(storage)?;
         } else if let Some(action) = self.lobby.update(input, dt) {
             if matches!(action, Action::Back) {
+                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+                if self.lobby.switch.is_some() {
+                    self.direct = true;
+                }
                 return Ok(true);
             }
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
@@ -304,6 +308,29 @@ impl Competition {
 }
 
 impl ClientApp {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    pub(crate) fn dropped_pack(&mut self, path: std::path::PathBuf) {
+        if let Some(arena) = &mut self.competition {
+            if arena.current.is_none()
+                && arena.editor.is_none()
+                && path
+                    .extension()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("pack"))
+            {
+                arena.lobby.show_packs(Some(path));
+            }
+        }
+    }
+
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    pub(crate) fn pack_command(&self, options: &Options) -> Result<Option<std::process::Command>> {
+        self.competition
+            .as_ref()
+            .and_then(|arena| arena.lobby.switch.as_ref())
+            .map(|switch| switch.command(options))
+            .transpose()
+    }
+
     #[cfg(target_os = "android")]
     pub(crate) fn can_open_recording(&self) -> bool {
         self.exit_at_ms.is_none()

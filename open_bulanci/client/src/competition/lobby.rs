@@ -1,6 +1,8 @@
 mod draw;
 mod input;
 mod layout;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+mod packs;
 mod picker;
 use picker::Picker;
 const MAPS_PER_PAGE: u8 = 12;
@@ -85,6 +87,8 @@ enum Target {
     Skill,
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     EditMap,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    Packs,
     Play,
     Broadcast,
     RoomAction,
@@ -101,6 +105,10 @@ struct Editing {
 }
 
 pub(super) struct Lobby {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    packs: Option<packs::Browser>,
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    pub(super) switch: Option<packs::Switch>,
     #[cfg(target_os = "android")]
     pub(super) open_replay: bool,
     pub(super) last_replay: bool,
@@ -127,6 +135,10 @@ pub(super) struct Lobby {
 impl Default for Lobby {
     fn default() -> Self {
         Self {
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            packs: None,
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            switch: None,
             #[cfg(target_os = "android")]
             open_replay: false,
             last_replay: false,
@@ -179,6 +191,9 @@ impl Lobby {
             preset.bot_skill = options.bot_skill;
         }
         if options.arenas {
+            if let Some(name) = options.name.as_deref() {
+                self.name = bulanci_core::arena::Pilot::human(0, name).name;
+            }
             if let Some(label) = &options.level {
                 self.presets[self.selected].map = bulanci_core::arena::map_id(label)?;
             }

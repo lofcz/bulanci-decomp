@@ -573,6 +573,11 @@ impl Desktop {
         self.player.input.command_time = self.player.elapsed();
         self.player.input.handle(&event, viewport);
         match event {
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            WindowEvent::DroppedFile(path) => {
+                self.player.app.dropped_pack(path);
+                window.request_redraw();
+            }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                 self.player.input.remap(viewport);
                 window.request_redraw();
@@ -753,6 +758,16 @@ pub fn run(options: Options) -> Result<()> {
         event_loop.run_app(&mut app)?;
         if let Some(e) = app.error {
             return Err(e);
+        }
+        if let Some(mut command) = app.player.app.pack_command(&app.player.options)? {
+            drop(app);
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                return Err(command.exec().into());
+            }
+            #[cfg(not(unix))]
+            command.spawn()?;
         }
     }
     #[cfg(target_arch = "wasm32")]

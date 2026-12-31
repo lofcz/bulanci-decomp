@@ -26,7 +26,7 @@ impl Area {
         self.y + self.h / 2
     }
 
-    fn contains(self, (x, y): (f32, f32)) -> bool {
+    pub(super) fn contains(self, (x, y): (f32, f32)) -> bool {
         (self.x as f32..(self.x + self.w) as f32).contains(&x)
             && (self.y as f32..(self.y + self.h) as f32).contains(&y)
     }
@@ -140,6 +140,8 @@ impl Target {
             }
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             EditMap => Area::new(338, 534, 64, 44),
+            #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+            Packs => Area::new(24, 78, 372, 38),
             Back => Area::new(24, 534, 110, 44),
             Replay => Area::new(146, 534, 184, 44),
             #[cfg(target_os = "android")]
@@ -228,6 +230,8 @@ impl Lobby {
                 Replay,
                 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
                 EditMap,
+                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+                Packs,
                 #[cfg(target_os = "android")]
                 Open,
             ])

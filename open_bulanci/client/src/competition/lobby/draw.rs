@@ -1,4 +1,6 @@
 mod icons;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+mod packs;
 
 use super::super::hud::widgets::{Deck, AQUA, BLUE, GOLD, LINE, PALE, RED, WHITE};
 use super::super::world::{Camera, Scene};
@@ -106,6 +108,8 @@ impl Lobby {
         canvas.world = Some(self.preview());
         let mut d = Deck { canvas, font };
         self.hero(&mut d);
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        self.draw_pack_button(&mut d);
         d.panel(416, 18, 364, 564, PAPER);
         for route in TABS {
             let t = Target::Tab(route);
@@ -172,6 +176,11 @@ impl Lobby {
             self.modes(&mut d);
         }
         self.actions(&mut d);
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        if let Some(browser) = &self.packs {
+            browser.draw(&mut d);
+            return;
+        }
         if self.searching() {
             self.map_picker(&mut d);
             return;

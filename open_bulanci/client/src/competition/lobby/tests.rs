@@ -443,3 +443,22 @@ fn find_map_wraps_sparse_pages_and_disarms_the_match_buttons() {
     key(&mut lobby, KeyF);
     assert!(!lobby.searching());
 }
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[test]
+fn chooser_owns_the_pointer_and_shortcuts_until_closed() {
+    let mut lobby = Lobby::default();
+    assert!(click(&mut lobby, Target::Packs).is_none());
+    assert!(lobby.packs.is_some());
+    assert!(click(&mut lobby, Target::Play).is_none());
+    assert!(key(&mut lobby, KeyP).is_none());
+    assert!(lobby.packs.is_some());
+    key(&mut lobby, Escape);
+    assert!(lobby.packs.is_none());
+    assert!(lobby.switch.is_none());
+    assert!(key(&mut lobby, KeyO).is_none());
+    key(&mut lobby, Home);
+    key(&mut lobby, Enter);
+    assert!(lobby.packs.is_none());
+    assert!(lobby.switch.is_none());
+}
