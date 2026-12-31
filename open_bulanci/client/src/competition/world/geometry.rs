@@ -157,6 +157,14 @@ pub(super) struct Geometry {
 }
 
 impl Geometry {
+    pub fn ceiling(&self) -> f32 {
+        self.chunks
+            .iter()
+            .chain(self.models.iter().flat_map(|batch| &batch.chunks))
+            .map(|chunk| chunk.center[2] + chunk.half[2])
+            .fold(0., f32::max)
+    }
+
     pub fn new(scenery: &Scenery) -> Self {
         let map = scenery.level();
         let mut mesh = Builder::default();

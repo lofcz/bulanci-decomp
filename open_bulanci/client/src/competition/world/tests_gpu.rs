@@ -2,6 +2,7 @@ use super::*;
 use crate::gfx::Canvas;
 use crate::gpu::Renderer;
 
+mod altitude;
 mod clouds;
 mod moving;
 

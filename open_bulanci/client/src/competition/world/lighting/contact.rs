@@ -125,7 +125,8 @@ impl Contacts {
                     sample[0] = sample[0].max(value);
                 } else if sample[1] < value {
                     sample[1] = value;
-                    sample[2] = lo.z.min(255) as u8;
+                    sample[2..]
+                        .copy_from_slice(&(lo.z.clamp(0, u16::MAX as i32) as u16).to_le_bytes());
                 }
             }
         }

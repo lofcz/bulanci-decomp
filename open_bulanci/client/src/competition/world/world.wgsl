@@ -108,7 +108,7 @@ struct ShadowSample {
 @vertex
 fn sun_projection(@location(0) p:vec3f, @location(2) uv:vec2f, @location(4) kind:u32, item:Placement) -> ShadowSample {
     let pos=transform(p,item);
-    let pixel=vec4f(to_clip(sun_uv(pos)), max(0.,(pos.z+32.)/510.), 1.);
+    let pixel=vec4f(to_clip(sun_uv(pos)), max(0.,(pos.z+32.)/scene.sun.w), 1.);
     return ShadowSample(pixel,uv,kind);
 }
 
@@ -121,7 +121,7 @@ fn altitude(v:ShadowSample) -> @location(0) vec4f {
             discard;
         }
     }
-    let ground=smoothstep(2.,7.5,v.pixel.z*510.-32.-1.25);
+    let ground=smoothstep(2.,7.5,v.pixel.z*scene.sun.w-32.-1.25);
     return vec4f(v.pixel.z,ground,0.,1.);
 }
 
@@ -159,8 +159,9 @@ fn sunshine(p:vec3f) -> f32 {
         textureLoad(sunlight,base+vec2i(1,0),0).r,
         textureLoad(sunlight,base+vec2i(0,1),0).r,
         textureLoad(sunlight,base+vec2i(1,1),0).r
-    )*510.;
-    let occlusion = smoothstep(vec4f(2.0),vec4f(7.5),heights-(p.z+32.));
+    )*scene.sun.w;
+    let bias=max(2.,scene.sun.w/510.+0.5);
+    let occlusion = smoothstep(vec4f(bias),vec4f(bias+5.5),heights-(p.z+32.));
     let fraction = fract(at);
     let row = mix(occlusion.xz,occlusion.yw,fraction.x);
     return 1.-mix(row.x,row.y,fraction.y);
@@ -174,7 +175,7 @@ fn ground_light(p:vec3f) -> f32 {
     let b=textureSampleLevel(sunlight,fabric,uv+vec2f(texel.x,-texel.y),0.).rg;
     let c=textureSampleLevel(sunlight,fabric,uv+vec2f(-texel.x,texel.y),0.).rg;
     let d=textureSampleLevel(sunlight,fabric,uv+texel,0.).rg;
-    let height=510.*max(center.x,max(max(a.x,b.x),max(c.x,d.x)))-32.;
+    let height=scene.sun.w*max(center.x,max(max(a.x,b.x),max(c.x,d.x)))-32.;
     let penumbra=0.82*smoothstep(8.,40.,height);
     return 1.-mix(center.y,0.25*(a.y+b.y+c.y+d.y),penumbra);
 }
@@ -709,9 +710,10 @@ fn ground(v:Surface) -> @location(0) vec4f {
 
 fn shaded(p:vec3f, rgb:vec3f) -> vec4f {
     let uv=clamp(p.xy*scene.bounds.xy,vec2f(0.001),vec2f(0.999));
-    let occlusion=textureSampleLevel(contacts,fabric,uv,0.).rgb;
+    let occlusion=textureSampleLevel(contacts,fabric,uv,0.);
     let ground=occlusion.r*(1.-smoothstep(0.,18.,p.z));
-    let deck=occlusion.g*(1.-smoothstep(0.,6.,abs(occlusion.b*255.-p.z)));
+    let contact_z=dot(occlusion.ba,vec2f(255.,65280.));
+    let deck=occlusion.g*(1.-smoothstep(0.,6.,abs(contact_z-p.z)));
     let contact=max(ground,deck);
     return vec4f(danger(p.xy,rgb*(1.-contact*0.49)),1.);
 }

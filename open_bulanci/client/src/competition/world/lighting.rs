@@ -19,7 +19,8 @@ const COLUMNS: usize = 10;
 const ROWS: usize = 8;
 const LIGHTS_PER_TILE: usize = 8;
 const TILE_COUNT: usize = COLUMNS * ROWS;
-const SUN_SLOPE: f32 = 432.;
+const MIN_CEILING: f32 = 432.;
+const SHADOW_PADDING: f32 = 78.;
 const BANK: f32 = 245.;
 
 type Vector = [f32; 4];
@@ -77,7 +78,7 @@ impl Uniforms {
         let mut hi = [0_f32; 2];
         for x in [0., WIDTH as f32] {
             for y in [0., HEIGHT as f32] {
-                for z in [0., 510.] {
+                for z in [0., self.sun[3]] {
                     let p = camera.unproject([x, y], z);
                     for i in 0..2 {
                         lo[i] = lo[i].min(p[i]).max(0.);
@@ -132,7 +133,7 @@ impl Uniforms {
         }
     }
 
-    pub fn new(map: &Map) -> Self {
+    pub fn new(map: &Map, ceiling: f32) -> Self {
         let mut frame = Self::zeroed();
         frame.bounds = [
             1. / map.width as f32,
@@ -159,14 +160,15 @@ impl Uniforms {
         frame.sky = extend(light.sky, 1.);
         frame.haze = extend(light.haze, 1.);
         let direction = [light.sun[0], light.sun[1], 1.];
-        frame.sun = extend(unit(direction), 0.);
-        let w = map.width as f32 + direction[0].abs() * SUN_SLOPE + 2. * BANK;
-        let h = map.height as f32 + direction[1].abs() * SUN_SLOPE + 2. * BANK;
+        let height = ceiling.max(MIN_CEILING);
+        frame.sun = extend(unit(direction), height + SHADOW_PADDING);
+        let w = map.width as f32 + direction[0].abs() * height + 2. * BANK;
+        let h = map.height as f32 + direction[1].abs() * height + 2. * BANK;
         frame.shadow_uv = [
             1. / w,
             1. / h,
-            (BANK + direction[0].max(0.) * SUN_SLOPE) / w,
-            (BANK + direction[1].max(0.) * SUN_SLOPE) / h,
+            (BANK + direction[0].max(0.) * height) / w,
+            (BANK + direction[1].max(0.) * height) / h,
         ];
         frame
     }

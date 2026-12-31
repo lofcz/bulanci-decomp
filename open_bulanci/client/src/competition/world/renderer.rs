@@ -380,7 +380,7 @@ impl Level {
         let level = Self {
             scenery: scenery.clone(),
             retained: false,
-            uniforms: Uniforms::new(map),
+            uniforms: Uniforms::new(map, geometry.ceiling()),
             vertex,
             index,
             loads: Loads::new(device, &geometry, map),
