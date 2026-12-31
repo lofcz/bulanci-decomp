@@ -97,6 +97,16 @@ cargo test --locked -p bulanci_core --test crossplay
 node web/verify_replays.mjs
 ```
 
+To include native touch input, keep the same build and environment and capture the stick, jump, scope and grenade tests in a fresh directory. The verifier checks each recording against its native final state and rejects truncated recordings and incompatible simulation identifiers.
+
+```sh
+export BULANCI_TOUCH_CAPTURE_DIR="$(mktemp -d)"
+cargo test --locked -p bulanci_client --lib -- competition::play::tests::analog:: --include-ignored --test-threads=1
+node web/verify_replays.mjs
+```
+
+Omit `--include-ignored` on hosts without a graphics adapter. This skips the rendered touch scenarios. Pass the extracted browser directory as the first argument to `web/verify_replays.mjs` to test a packaged build.
+
 ## Script comparisons
 
 Python reads the CDSScript resources directly from the executable. No unpacked directory is required. The following commands generate community scripts in a temporary directory, exercise them in each network role, and compare the six handwritten levels against the original callback traces.
