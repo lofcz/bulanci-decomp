@@ -1,7 +1,7 @@
 use super::{Frame, Map, Point, Projectile};
 use crate::arena::{
-    combat::{view_range, Combat, MINE_ARM_TICKS},
-    Actor,
+    combat::{armed, view_range, Combat, MINE_ARM_TICKS},
+    Actor, Weapon,
 };
 use serde::{Deserialize, Serialize};
 
@@ -146,6 +146,18 @@ impl Frame {
 }
 
 pub(in crate::arena) fn blast(frame: &mut Frame, pos: Point, radius: i32) {
+    let due = frame.tick.saturating_add(1);
+    for i in 0..frame.ordnance.len() {
+        let p = &frame.ordnance[i];
+        if p.weapon == Weapon::Mine
+            && p.expires > due
+            && armed(p, frame.tick)
+            && pos.distance_squared(p.pos) < i64::from(radius).pow(2)
+            && frame.terrain().clear(pos, p.pos)
+        {
+            frame.ordnance[i].expires = due;
+        }
+    }
     let Some(mut field) = frame.interactions.minefield.take() else {
         return;
     };

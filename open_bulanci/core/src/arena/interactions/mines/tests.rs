@@ -101,6 +101,74 @@ fn blast_chains_are_bounded_and_resume_at_the_same_detonation_after_seek() {
 }
 
 #[test]
+fn deployed_and_authored_mines_relay_blasts_without_igniting_fresh_charges() {
+    let left = Point::new(768, 672, 0);
+    let right = left + Point::new(60, 0, 0);
+    for (fixed, planted) in [(left, right), (right, left)] {
+        let mut frame = map(vec![fixed]);
+        let mut combat = Combat::default();
+        world_step(&mut combat, &mut frame);
+        frame.tick = MINE_ARM_TICKS;
+        let fresh = Projectile {
+            owner: 1,
+            ..Projectile::map_mine(3, right + Point::new(24, 0, 0), frame.tick)
+        };
+        frame.ordnance = vec![
+            fresh,
+            Projectile {
+                owner: 1,
+                ..Projectile::map_mine(2, planted, 0)
+            },
+            Projectile {
+                id: 1,
+                weapon: Weapon::Rocket,
+                pos: left + Point::new(-72, 0, 1),
+                expires: frame.tick,
+                ..Default::default()
+            },
+        ];
+        let total: usize = (0..3).map(|_| world_step(&mut combat, &mut frame)).sum();
+        assert_eq!(total, 2);
+        assert_eq!(frame.mines().count(), 0);
+        assert_eq!(frame.ordnance, vec![fresh]);
+    }
+}
+
+#[test]
+fn only_damaging_blasts_prime_armed_player_mines_in_either_projectile_order() {
+    let ground = Point::new(768, 672, 0);
+    for weapon in [Weapon::Explosive, Weapon::Flash, Weapon::Smoke] {
+        for reverse in [false, true] {
+            let mut frame = map(vec![]);
+            frame.tick = MINE_ARM_TICKS;
+            let mut combat = Combat::default();
+            let planted = Projectile {
+                owner: 1,
+                ..Projectile::map_mine(1, ground, 0)
+            };
+            frame.ordnance = vec![
+                planted,
+                Projectile {
+                    pos: ground + Point::new(40, 0, 2),
+                    weapon,
+                    expires: frame.tick,
+                    ..Default::default()
+                },
+            ];
+            if reverse {
+                frame.ordnance.reverse();
+            }
+            assert_eq!(world_step(&mut combat, &mut frame), 0);
+            assert_eq!(frame.ordnance[0].owner, planted.owner);
+            assert_eq!(frame.ordnance[0].id, planted.id);
+            let detonates = weapon == Weapon::Explosive;
+            assert_eq!(world_step(&mut combat, &mut frame), usize::from(detonates));
+            assert_eq!(frame.ordnance.is_empty(), detonates);
+        }
+    }
+}
+
+#[test]
 fn observers_see_the_arm_light_only_once_their_playhead_reaches_the_deadline() {
     let ground = Point::new(768, 672, 0);
     let mut before = map(vec![ground]);

@@ -159,13 +159,19 @@ impl Combat {
     }
 
     pub(super) fn advance_ordnance(&self, frame: &mut Frame) {
-        let mut active = std::mem::take(&mut frame.ordnance);
-        active.retain_mut(|p| match p.weapon {
-            Weapon::Flash | Weapon::Smoke | Weapon::Explosive => self.grenade(frame, p),
-            Weapon::Mine => self.mine(frame, p),
-            _ => self.bullet(frame, p),
-        });
-        frame.ordnance = active;
+        for i in 0..frame.ordnance.len() {
+            let mut p = frame.ordnance[i];
+            let active = match p.weapon {
+                Weapon::Flash | Weapon::Smoke | Weapon::Explosive => self.grenade(frame, &mut p),
+                Weapon::Mine => self.mine(frame, &mut p),
+                _ => self.bullet(frame, &mut p),
+            };
+            if !active {
+                p.expires = frame.tick;
+            }
+            frame.ordnance[i] = p;
+        }
+        frame.ordnance.retain(|p| p.expires > frame.tick);
         crate::arena::interactions::mines::tick(self, frame, MINE_PROXIMITY);
     }
 
