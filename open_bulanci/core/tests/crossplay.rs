@@ -101,7 +101,13 @@ fn record_arena(digest: &mut Blake2s256, name: &str) -> Result<()> {
         let live = tick.saturating_sub(warmup);
         let signal = settings.mode.team_play() && tick == warmup + 5 * HZ;
         if !player.bot {
-            let (mx, my) = [(1, 0), (0, 1), (-1, 0), (0, -1)][(tick / HZ % 4) as usize];
+            let (x, y) = [(1, 0), (0, 1), (-1, 0), (0, -1)][(tick / HZ % 4) as usize];
+            let (mx, my) = if matches!(settings.mode, Mode::Tdm | Mode::Ctf) {
+                let turn = (tick % HZ) as i16 - HZ as i16 / 2;
+                arena::Command::direction(x * HZ as i16 - y * turn, y * HZ as i16 + x * turn)
+            } else {
+                (x as i8, y as i8)
+            };
             game.set(
                 0,
                 arena::Command {
