@@ -7,6 +7,8 @@ use std::collections::VecDeque;
 
 mod accuracy;
 #[cfg(test)]
+mod exposure;
+#[cfg(test)]
 mod jump_tests;
 mod motion;
 mod ordnance;
@@ -158,6 +160,31 @@ pub fn visible(frame: &Frame, from: Point, to: Point) -> bool {
 
 pub(super) fn unoccluded(frame: &Frame, from: Point, to: Point) -> bool {
     !obscured(frame, from, to) && frame.terrain().clear(from, to)
+}
+
+pub fn body_target(frame: &Frame, eye: Point, center: Point) -> Option<Point> {
+    if !frame.map().potentially_visible(eye, center) {
+        return None;
+    }
+    exposed_body(frame, eye, center)
+}
+
+pub(super) fn exposed_body(frame: &Frame, eye: Point, center: Point) -> Option<Point> {
+    body_sample(frame.terrain(), &frame.smokes, frame.tick, eye, center)
+}
+
+fn body_sample(
+    terrain: Terrain<'_>,
+    smoke: &[Smoke],
+    tick: u32,
+    eye: Point,
+    center: Point,
+) -> Option<Point> {
+    const INSET: i32 = 2;
+    let span = Point::new(0, 0, HEIGHT / 2 - INSET);
+    [center, center + span, center - span]
+        .into_iter()
+        .find(|&at| terrain.clear(eye, at) && !through_smoke(terrain, smoke, tick, eye, at))
 }
 
 #[derive(Clone, Debug, Default)]

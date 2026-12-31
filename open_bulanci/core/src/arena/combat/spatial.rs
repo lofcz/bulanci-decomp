@@ -236,6 +236,14 @@ impl Positions {
     }
 
     pub fn saw(&self, map: &Map, owner: u8, target: Point) -> bool {
+        self.sightline(map, owner, target, true)
+    }
+
+    pub fn saw_patrol(&self, map: &Map, owner: u8, target: Point) -> bool {
+        self.sightline(map, owner, target, false)
+    }
+
+    fn sightline(&self, map: &Map, owner: u8, target: Point, body: bool) -> bool {
         let viewer = self.poses[usize::from(owner)];
         if viewer.range == 0
             || viewer.feet.distance_squared(target) > i64::from(viewer.range).pow(2)
@@ -247,7 +255,11 @@ impl Positions {
         let center = target + height;
         let mut map = Terrain::new(map, &self.destruction);
         map.tick = self.tick;
-        !through_smoke(map, &self.smokes, self.tick, eye, center) && map.clear(eye, center)
+        if body {
+            super::body_sample(map, &self.smokes, self.tick, eye, center).is_some()
+        } else {
+            !through_smoke(map, &self.smokes, self.tick, eye, center) && map.clear(eye, center)
+        }
     }
 }
 

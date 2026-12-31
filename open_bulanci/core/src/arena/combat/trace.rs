@@ -169,7 +169,7 @@ impl Combat {
                     else {
                         continue;
                     };
-                    if past.saw(frame.map(), owner, pos) {
+                    if past.saw_patrol(frame.map(), owner, pos) {
                         pos + Point::new(0, 0, HEIGHT / 2)
                     } else {
                         patrol.center()

@@ -342,7 +342,7 @@ impl Scope<'_> {
                 && self.frame.player(id).is_some_and(|p| {
                     p.connected
                         && p.visible
-                        && self.sees_at(combat::aim_at(p), Some(usize::from(id)))
+                        && self.sees_at(combat::aim_at(p), Some(usize::from(id)), p.alive())
                 })
     }
 
@@ -353,10 +353,10 @@ impl Scope<'_> {
     }
 
     fn sees(&self, pos: Point) -> bool {
-        self.sees_at(pos, None)
+        self.sees_at(pos, None, false)
     }
 
-    fn sees_at(&self, pos: Point, slot: Option<usize>) -> bool {
+    fn sees_at(&self, pos: Point, slot: Option<usize>, body: bool) -> bool {
         if self.mask == u128::MAX {
             return true;
         }
@@ -371,12 +371,19 @@ impl Scope<'_> {
         if distance > i64::from(combat::view_range(viewer.weapon)).pow(2) {
             return false;
         }
-        if let Some(&target) = slot.and_then(|index| self.clusters.get(index)) {
+        let possible = if let Some(&target) = slot.and_then(|index| self.clusters.get(index)) {
             let from = self.clusters[usize::from(viewer.id)];
             self.frame.map().visible_clusters(from, target, distance)
-                && combat::unoccluded(self.frame, eye, pos)
         } else {
-            combat::visible(self.frame, eye, pos)
+            self.frame.map().potentially_visible(eye, pos)
+        };
+        if !possible {
+            return false;
+        }
+        if body {
+            combat::exposed_body(self.frame, eye, pos).is_some()
+        } else {
+            combat::unoccluded(self.frame, eye, pos)
         }
     }
 
@@ -508,7 +515,7 @@ impl Scope<'_> {
         }
         let mut slot = frame.players.len();
         state.objectives.supplies.retain(|supply| {
-            let visible = self.sees_at(supply.pos + EAR, Some(slot));
+            let visible = self.sees_at(supply.pos + EAR, Some(slot), false);
             slot += 1;
             visible
         });
