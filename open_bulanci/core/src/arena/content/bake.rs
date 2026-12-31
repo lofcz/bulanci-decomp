@@ -213,7 +213,14 @@ impl Layout {
                 .clone()
                 .find(|&i| nodes[i].z == z)
         };
-        let Some(start) = find(self.flags[0]) else {
+        let Some(start) = self
+            .flags
+            .iter()
+            .chain(&self.sites)
+            .chain(self.spawns.iter().flatten())
+            .find_map(|&p| find(p))
+            .or_else(|| (!nodes.is_empty()).then_some(0))
+        else {
             report(LayoutIssue::MissingFloor(self.flags[0]))?;
             return Ok(Vec::new());
         };
@@ -260,7 +267,7 @@ impl Layout {
     }
 }
 
-fn regions(nodes: &mut [Floor]) -> Result<(Vec<Area>, Vec<Portal>)> {
+pub(super) fn regions(nodes: &mut [Floor]) -> Result<(Vec<Area>, Vec<Portal>)> {
     let mut by_layer = BTreeMap::<Layer, usize>::new();
     let mut groups = Vec::<(Layer, BTreeMap<(i32, i32), usize>)>::new();
     for (i, node) in nodes
@@ -433,6 +440,7 @@ pub fn compile(source: &Value) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{navigation_planes, NavigationPlane};
     use super::*;
 
     #[test]
@@ -457,10 +465,31 @@ mod tests {
             ]
         );
         assert!(compile(&source).is_err());
+        assert_eq!(
+            navigation_planes(&source)?,
+            [NavigationPlane {
+                min: [0, 0],
+                max: [96, 128],
+                solid: None
+            }]
+        );
         source["solids"] = json!([[[85, 33, 0], [108, 64, 32], "Flat", "Brick"]]);
         source["walkable"] = json!([]);
         assert!(super::super::validate_layout(&source)?.is_empty());
         assert!(compile(&source).is_ok());
+        source["flags"][0] = json!([96, 48, 0]);
+        assert!(compile(&source).is_err());
+        let planes = navigation_planes(&source)?;
+        assert!(planes
+            .iter()
+            .all(|p| p.max[0] <= 64 || p.min[0] >= 128 || p.max[1] <= 32 || p.min[1] >= 64));
+        assert_eq!(
+            planes
+                .iter()
+                .map(|p| (p.max[0] - p.min[0]) * (p.max[1] - p.min[1]))
+                .sum::<i32>(),
+            256 * 128 - 2 * CELL * CELL
+        );
         Ok(())
     }
 

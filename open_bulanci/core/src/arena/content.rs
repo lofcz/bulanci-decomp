@@ -24,6 +24,31 @@ pub fn read(path: &str) -> Option<&'static [u8]> {
     active().assets.get(path).map(AsRef::as_ref)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NavigationPlane {
+    pub min: [i32; 2],
+    pub max: [i32; 2],
+    pub solid: Option<u16>,
+}
+
+pub fn navigation_planes(source: &serde_json::Value) -> Result<Vec<NavigationPlane>> {
+    let layout: bake::Layout = serde::Deserialize::deserialize(source)?;
+    let mut floors = layout.inspect(|issue| match issue {
+        LayoutIssue::Overlap(..) | LayoutIssue::OffGrid(_) => anyhow::bail!("{issue}"),
+        _ => Ok(()),
+    })?;
+    let (areas, _) = bake::regions(&mut floors)?;
+    const HALF: i32 = NAVIGATION_CELL / 2;
+    Ok(areas
+        .into_iter()
+        .map(|(x, y, u, v, solid, _)| NavigationPlane {
+            min: [x - HALF, y - HALF],
+            max: [u + HALF, v + HALF],
+            solid,
+        })
+        .collect())
+}
+
 pub fn validate_layout(source: &serde_json::Value) -> Result<Vec<LayoutIssue>> {
     let layout: bake::Layout = serde::Deserialize::deserialize(source)?;
     let mut issues = Vec::new();

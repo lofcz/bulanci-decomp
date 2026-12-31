@@ -131,6 +131,13 @@ pub struct View {
     pub orbit: f32,
 }
 
+#[derive(Debug, Clone, Deserialize, Eq, PartialEq)]
+pub struct Callout {
+    pub name: String,
+    pub min: Point,
+    pub max: Point,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Map {
     pub id: u8,
@@ -152,6 +159,8 @@ pub struct Map {
     pub brushes: Vec<super::scenery::Brush>,
     #[serde(default)]
     pub interactions: super::interactions::Layout,
+    #[serde(default)]
+    pub zones: Vec<Callout>,
     pub name: String,
     #[serde(default)]
     pub short_name: String,
@@ -181,6 +190,24 @@ pub struct Map {
 }
 
 impl Map {
+    pub fn callout(&self, p: Point) -> Option<&str> {
+        self.zones
+            .iter()
+            .filter(|z| {
+                p.x >= z.min.x
+                    && p.x < z.max.x
+                    && p.y >= z.min.y
+                    && p.y < z.max.y
+                    && p.z >= z.min.z
+                    && p.z < z.max.z
+            })
+            .min_by_key(|z| {
+                let size = z.max - z.min;
+                i64::from(size.x) * i64::from(size.y) * i64::from(size.z)
+            })
+            .map(|z| z.name.as_str())
+    }
+
     pub fn title(&self) -> &str {
         if self.short_name.trim().is_empty() {
             &self.name

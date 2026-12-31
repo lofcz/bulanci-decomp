@@ -1,6 +1,24 @@
 use super::*;
 use std::collections::HashSet;
 
+#[test]
+fn callouts_follow_floors_and_prefer_the_smallest_containing_volume() -> Result<()> {
+    let mut source = Map::source(0);
+    source["zones"] = serde_json::json!([
+        {"name":"North", "min":[0,0,0], "max":[512,512,256]},
+        {"name":"Dílna", "min":[96,128,0], "max":[192,256,96]},
+        {"name":"Bridge", "min":[96,128,96], "max":[192,256,176]}
+    ]);
+    let map = Map::preview(&source)?;
+    assert_eq!(map.callout(Point::new(96, 128, 95)), Some("Dílna"));
+    assert_eq!(map.callout(Point::new(96, 128, 96)), Some("Bridge"));
+    assert_eq!(map.callout(Point::new(192, 128, 96)), Some("North"));
+    assert_eq!(map.callout(Point::new(512, 128, 96)), None);
+    source["zones"][1]["name"] = serde_json::json!("   ");
+    assert!(Map::preview(&source).is_err());
+    Ok(())
+}
+
 fn walk_route(map: &Map, from: Point, to: Point) -> i64 {
     let waypoints = map.route(from, to);
     assert_eq!(waypoints.last(), Some(&to));

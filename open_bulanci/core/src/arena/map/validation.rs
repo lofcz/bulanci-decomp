@@ -43,6 +43,13 @@ impl Map {
         for (i, p) in self.parts.iter().enumerate() {
             ensure!(bounds(p.min, p.max), "invalid bounds of breakable {i}");
         }
+        for (i, z) in self.zones.iter().enumerate() {
+            ensure!(bounds(z.min, z.max), "invalid bounds of callout {i}");
+            ensure!(
+                !z.name.trim().is_empty() && !z.name.chars().any(char::is_control),
+                "invalid callout name {i}"
+            );
+        }
         for light in &self.lights {
             ensure!(
                 (0..=self.width).contains(&light.pos.x)
