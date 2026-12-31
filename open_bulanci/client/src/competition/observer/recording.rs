@@ -41,6 +41,19 @@ impl Highlights {
 }
 
 impl Observer {
+    pub fn restart_recording(&mut self, previous: &mut Self, total: u32) {
+        self.set_recording(total);
+        if previous.recording.is_some_and(|tape| tape.total == total) {
+            self.highlights = std::mem::take(&mut previous.highlights);
+            self.highlights.pending = None;
+            self.browser = std::mem::take(&mut previous.browser);
+        }
+    }
+
+    pub fn showing_results(&self) -> bool {
+        self.at_end() && !self.browsing() && self.recording.is_some_and(|tape| tape.seek.is_none())
+    }
+
     pub fn index_recording(&mut self, frame: &Frame) {
         let Some(tape) = self.recording else {
             return;

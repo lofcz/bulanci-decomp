@@ -55,13 +55,22 @@ impl Stat {
 }
 
 fn locations(f: &Frame) -> bool {
-    f.mode.team_play() && !f.map().zones.is_empty()
+    f.phase != Phase::Finished && f.mode.team_play() && !f.map().zones.is_empty()
 }
 
 fn columns(f: &Frame, s: Section<'_>) -> impl Iterator<Item = (Stat, i32)> {
     let compact = s.w < WIDTH;
     let start = LEFT + if locations(f) { 345 } else { 284 };
     let stats: &[Stat] = match f.mode {
+        Mode::Competitive if f.phase == Phase::Finished => {
+            &[Kills, Assists, Deaths, Damage, Awards, Score]
+        }
+        Mode::Ctf | Mode::Tdm if f.phase == Phase::Finished => {
+            &[Kills, Assists, Deaths, Damage, Score]
+        }
+        _ if f.phase == Phase::Finished && f.mode == Mode::BattleRoyale => {
+            &[Kills, Deaths, Damage, Score]
+        }
         Mode::Competitive if f.economy => {
             &[Health, Cash, Kills, Assists, Deaths, Damage, Awards, Score]
         }
@@ -83,7 +92,7 @@ fn columns(f: &Frame, s: Section<'_>) -> impl Iterator<Item = (Stat, i32)> {
 }
 
 fn role(f: &Frame, team: u8) -> &'static str {
-    if f.mode != Mode::Competitive {
+    if f.mode != Mode::Competitive || f.phase == Phase::Finished {
         ""
     } else if f.objectives.bomb.attackers == team {
         "    Attack"
@@ -115,7 +124,7 @@ fn badge(f: &Frame, p: &Actor, private: bool) -> Option<(&'static str, Color)> {
     p.bot.then_some(("BOT", SOFT))
 }
 
-pub(super) fn damage(f: &Frame, p: &Actor) -> u32 {
+pub(crate) fn damage(f: &Frame, p: &Actor) -> u32 {
     if f.mode != Mode::Competitive {
         return p.damage;
     }
@@ -165,6 +174,13 @@ impl Deck<'_> {
                 format!("{} K    {} D", actor.kills, actor.deaths)
             };
             self.text(JUMP.end - 10 - self.font.width(&line), y, &line, WHITE);
+        } else if f.phase == Phase::Finished {
+            self.center(
+                (JUMP.start + JUMP.end) / 2,
+                y,
+                "Select a player for stats",
+                AQUA,
+            );
         } else if matches!(viewer, Viewer::Broadcast(_)) && board.pages > 1 {
             self.center(
                 (JUMP.start + JUMP.end) / 2,
@@ -188,7 +204,8 @@ impl Deck<'_> {
             }
         } else {
             let hint = match viewer {
-                Viewer::Broadcast(_) => "Select a live player to follow",
+                _ if f.phase == Phase::Finished => "Select a player for detailed match statistics",
+                Viewer::Broadcast(_) if f.phase != Phase::Finished => "Select a live player to follow",
                 _ if f.mode == Mode::Competitive => "K   Kills       A   Assists       D   Deaths       ADR   Damage per round       MVP   Round awards",
                 _ if f.mode.team_play() => "K   Kills       A   Assists       D   Deaths       DMG   Damage dealt",
                 _ => "K   Kills       D   Deaths       DMG   Damage dealt",
@@ -200,7 +217,15 @@ impl Deck<'_> {
                 PALE,
             );
         }
-        self.score_button(CLOSE, "Close", false);
+        self.score_button(
+            CLOSE,
+            if f.phase == Phase::Finished {
+                "Results"
+            } else {
+                "Close"
+            },
+            false,
+        );
     }
 
     fn score_button(&mut self, bounds: Range<i32>, label: &str, active: bool) {

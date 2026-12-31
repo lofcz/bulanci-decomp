@@ -187,6 +187,10 @@ impl IndexedPlayback {
         self.tape.ticks
     }
 
+    pub fn into_tape(self) -> Tape {
+        self.tape
+    }
+
     pub fn frame(&self) -> &Frame {
         &self.player.arena.frame
     }

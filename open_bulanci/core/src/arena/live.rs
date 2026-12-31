@@ -82,6 +82,10 @@ impl Match {
         Ok(&self.arena.frame)
     }
 
+    pub fn recording(&self) -> bool {
+        self.recorder.is_some()
+    }
+
     pub fn finish(&mut self) -> Result<Option<Tape>> {
         self.recorder.take().map(Recorder::finish).transpose()
     }

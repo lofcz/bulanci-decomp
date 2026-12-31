@@ -1,5 +1,6 @@
 mod optics;
 mod pause;
+mod results;
 #[cfg(test)]
 mod tests;
 mod waiting;
@@ -111,6 +112,14 @@ impl Source {
         }
     }
 
+    fn recorded(&self) -> bool {
+        match self {
+            Self::Local(game) => game.recording(),
+            Self::Remote(_) => false,
+            _ => true,
+        }
+    }
+
     fn step(&mut self, local: Option<u8>, command: Command) -> Result<&Frame> {
         Ok(match self {
             Self::Local(game) => {
@@ -147,6 +156,7 @@ struct Feed {
     review_tick: Option<u32>,
     camera: Option<u8>,
     screen: Option<Frame>,
+    result: Option<Box<Frame>>,
 }
 
 impl Feed {
@@ -169,6 +179,7 @@ impl Feed {
             review_tick: None,
             camera,
             screen: None,
+            result: None,
         })
     }
 
@@ -214,7 +225,9 @@ impl Feed {
             self.hud = Hud::default();
             self.controls.clear();
             self.local = seat;
+            self.result = None;
         }
+        self.capture_result(frame);
         self.director.push_with_sound(frame, extra);
         if self.route == Perspective::Delayed && seat.is_some() {
             self.director.set_delay(net::SPECTATOR_DELAY / HZ);
@@ -237,6 +250,14 @@ impl Feed {
             }
         }
         self.listen(media, frame, extra);
+    }
+
+    fn capture_result(&mut self, frame: &Frame) {
+        if frame.phase != Phase::Finished {
+            self.result = None;
+        } else if self.result.is_none() {
+            self.result = Some(Box::new(frame.clone()));
+        }
     }
 
     fn from_game(&mut self, media: Media<'_>, frame: &Frame, seat: Option<u8>) {
@@ -401,12 +422,14 @@ impl Feed {
         }
     }
 
-    fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
-        let Some((frame, camera, seat)) = self.view() else {
-            canvas.draw_rectangle(0, 0, 800, 600, INK);
-            font.center(canvas, 400, 270, "Connecting to arena", WHITE);
-            return;
-        };
+    fn scene(
+        &self,
+        canvas: &mut Canvas,
+        cast: &Cast,
+        frame: &Frame,
+        camera: Camera,
+        seat: Option<u8>,
+    ) {
         let mut scene = Scene::new(camera, frame);
         if let Some(actor) = seat.and_then(|id| frame.player(id)) {
             scene.focus(actor.pos);
@@ -414,6 +437,15 @@ impl Feed {
         cast.scene(&mut scene, camera, frame, seat);
         self.effects.scene(&mut scene, frame, camera, cast);
         canvas.world = Some(scene);
+    }
+
+    fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
+        let Some((frame, camera, seat)) = self.view() else {
+            canvas.draw_rectangle(0, 0, 800, 600, INK);
+            font.center(canvas, 400, 270, "Connecting to arena", WHITE);
+            return;
+        };
+        self.scene(canvas, cast, frame, camera, seat);
         self.effects.overlay(canvas, frame, camera, seat);
         if let Some(id) = self.local.filter(|_| seat.is_some()) {
             if self.alive && !self.hud.modal() {
@@ -447,6 +479,7 @@ pub(super) struct Play {
     budget: u128,
     seek: Option<u32>,
     finished: Option<u32>,
+    results: results::Summary,
     name: String,
     stats: bool,
     frame_time: f32,
@@ -478,6 +511,7 @@ impl Play {
             budget: 0,
             seek: None,
             finished: None,
+            results: results::Summary::default(),
             name,
             stats: false,
             frame_time: 0.,
@@ -485,7 +519,11 @@ impl Play {
     }
 
     pub fn touch_mode(&self) -> TouchMode {
-        if self.menu.is_some() || self.feed.observing() || self.feed.hud.modal() || !self.feed.alive
+        if self.show_results()
+            || self.menu.is_some()
+            || self.feed.observing()
+            || self.feed.hud.modal()
+            || !self.feed.alive
         {
             TouchMode::Pointer
         } else {
@@ -564,6 +602,7 @@ impl Play {
             let nearby = (now..=now + PREVIEW).contains(&target);
             if !nearby || self.seek.is_some() {
                 let restored = archive.restore(target.saturating_sub(PREVIEW))?;
+                self.feed.capture_result(restored);
                 self.feed.director.reset_timeline();
                 self.feed.director.push_with_sound(restored, &[]);
                 self.feed.effects.observe(restored);
@@ -582,6 +621,7 @@ impl Play {
 
         while archive.frame().tick < target {
             let frame = archive.advance()?;
+            self.feed.capture_result(frame);
             if frame.tick + PREVIEW >= target {
                 self.feed.director.push_with_sound(frame, &[]);
                 self.feed.effects.observe(frame);
@@ -594,6 +634,9 @@ impl Play {
         }
         if archive.frame().tick == target {
             self.seek = None;
+            if std::mem::take(&mut self.results.events) {
+                self.feed.director.key(KeyB, true);
+            }
             self.feed.focus(media, Duration::ZERO);
         }
         Ok(true)
@@ -624,6 +667,9 @@ impl Play {
             if self.capture_click {
                 return Ok(false);
             }
+        }
+        if self.show_results() {
+            return self.result_input(media, input);
         }
         if input.just_pressed(F9) && matches!(self.source, Source::Local(_)) && !self.ended() {
             self.set_role(media)?;
@@ -698,7 +744,7 @@ impl Play {
             }
             return Ok(true);
         }
-        if (paused || self.menu.is_some()) && !self.online() {
+        if self.show_results() || (paused || self.menu.is_some()) && !self.online() {
             return Ok(false);
         }
         if let Source::Replay(archive) = &mut self.source {
@@ -751,10 +797,23 @@ impl Play {
                     ..Command::default()
                 };
                 self.budget -= TICK_UNITS;
+                if self.ended() {
+                    self.budget = 0;
+                    break;
+                }
             }
         }
         self.feed.focus(media, dt.min(MAX_ADVANCE));
         Ok(false)
+    }
+
+    pub fn close(mut self) -> Result<Option<Tape>> {
+        if self.results.save {
+            if let Source::Replay(archive) = self.source {
+                return Ok(Some(archive.into_tape()));
+            }
+        }
+        self.finish()
     }
 
     pub fn finish(&mut self) -> Result<Option<Tape>> {
@@ -784,6 +843,10 @@ impl Play {
                 waiting::draw(canvas, font, link, self.elapsed);
                 return;
             }
+        }
+        if self.show_results() {
+            self.draw_results(canvas, font, cast);
+            return;
         }
         self.feed.draw(canvas, font, cast);
         if !self.feed.observing() && (!self.touch_pad || self.touch_mode() == TouchMode::Pointer) {

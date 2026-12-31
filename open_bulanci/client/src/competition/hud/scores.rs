@@ -1,8 +1,9 @@
 mod draw;
+pub(crate) use draw::damage;
 #[cfg(test)]
 mod tests;
 
-use bulanci_core::arena::{Actor, Frame, Mode};
+use bulanci_core::arena::{Actor, Frame, Mode, Phase};
 use std::cmp::Reverse;
 use std::ops::Range;
 
@@ -37,7 +38,8 @@ impl Viewer {
     }
 
     fn detail(self, frame: &Frame, actor: &Actor) -> bool {
-        actor.visible
+        frame.phase != Phase::Finished
+            && actor.visible
             && match self {
                 Self::Player(id) => frame.player(id).is_some_and(|p| p.allied(actor)),
                 Self::Broadcast(_) => true,
@@ -96,6 +98,11 @@ impl<'a> Standings<'a> {
         players.sort_unstable_by_key(|p| {
             (
                 teams.then_some(p.team),
+                Reverse(
+                    !teams
+                        && frame.phase == Phase::Finished
+                        && frame.objectives.winner == Some(p.id),
+                ),
                 Reverse(frame.mode == Mode::BattleRoyale && p.alive()),
                 Reverse((frame.mode == Mode::Lives).then_some(p.lives)),
                 Reverse(p.score),
@@ -202,7 +209,11 @@ pub(crate) fn pages(frame: &Frame) -> usize {
     Standings::new(frame).pages
 }
 
-pub(super) fn player_page(frame: &Frame, local: u8) -> usize {
+pub(crate) fn leaders(frame: &Frame) -> Vec<&Actor> {
+    Standings::new(frame).players
+}
+
+pub(crate) fn player_page(frame: &Frame, local: u8) -> usize {
     Standings::new(frame)
         .locate(Viewer::Player(local))
         .map_or(0, |(_, _, page)| page)
@@ -210,6 +221,14 @@ pub(super) fn player_page(frame: &Frame, local: u8) -> usize {
 
 pub(crate) fn turn(page: usize, count: usize, previous: bool) -> usize {
     (page.min(count - 1) + if previous { count - 1 } else { 1 }) % count
+}
+
+pub(crate) fn inspect(frame: &Frame, page: usize, (x, y): (i32, i32)) -> Option<u8> {
+    let board = Standings::new(frame);
+    let player = board
+        .sections(page)
+        .find_map(|section| section.at(x, y).map(|p| p.id));
+    player
 }
 
 pub(crate) fn click(frame: &Frame, page: usize, viewer: Viewer, (x, y): (i32, i32)) -> Action {
@@ -237,7 +256,7 @@ pub(crate) fn click(frame: &Frame, page: usize, viewer: Viewer, (x, y): (i32, i3
             }
         }
     }
-    if matches!(viewer, Viewer::Broadcast(_)) {
+    if frame.phase != Phase::Finished && matches!(viewer, Viewer::Broadcast(_)) {
         for section in standings.sections(page) {
             if let Some(p) = section.at(x, y).filter(|p| p.visible && p.alive()) {
                 return Action::Follow(p.id);

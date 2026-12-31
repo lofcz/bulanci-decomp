@@ -164,10 +164,10 @@ impl Competition {
     }
 
     pub(crate) fn finish(&mut self, storage: &dyn SettingsStore) -> Result<()> {
-        let Some(mut play) = self.current.take() else {
+        let Some(play) = self.current.take() else {
             return Ok(());
         };
-        let Some(tape) = play.finish()? else {
+        let Some(tape) = play.close()? else {
             return Ok(());
         };
         if tape.ticks == 0 {

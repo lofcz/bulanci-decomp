@@ -51,6 +51,9 @@ pub(crate) fn outcome(frame: &Frame) -> Option<String> {
         Some(EndReason::Detonated) => "   /   Bomb detonated",
         Some(EndReason::Forfeit) => "   /   Forfeit",
         Some(EndReason::Time) => "   /   Time expired",
+        Some(EndReason::Eliminated) => "   /   Elimination",
+        Some(EndReason::Kills) => "   /   Kill limit",
+        Some(EndReason::Captures) => "   /   Capture limit",
         _ => "",
     };
     Some(format!("{team} wins the {prize}{reason}"))
