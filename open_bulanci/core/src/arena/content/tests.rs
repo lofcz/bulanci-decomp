@@ -184,6 +184,62 @@ fn the_map_browser_reads_custom_badges_and_rejects_out_of_bounds_art() -> Result
 }
 
 #[test]
+fn malformed_tuning_fails_both_compilation_and_mount() -> Result<()> {
+    use std::fs;
+    let root = std::env::temp_dir().join(format!("arena-tuning-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let source = root.join("source");
+    fs::create_dir(&source)?;
+    let output = root.join("match.pack");
+    fs::write(&output, b"preserve")?;
+    for (name, field, value, reason) in [
+        ("movement.json", "/gravity", json!(129), "gravity"),
+        (
+            "weapons.json",
+            "/machine_gun/gun/recoil",
+            json!([0, 1001]),
+            "recoil",
+        ),
+    ] {
+        let mut files = active().assets.clone();
+        let mut config: serde_json::Value = serde_json::from_slice(&files[name])?;
+        *config.pointer_mut(field).unwrap() = value;
+        let data = serde_json::to_vec(&config)?;
+        let path = source.join(name);
+        fs::write(&path, &data)?;
+        let error = build(&source, &output).unwrap_err();
+        assert!(format!("{error:#}").contains(reason), "{error:#}");
+        assert_eq!(fs::read(&output)?, b"preserve");
+        fs::remove_file(path)?;
+        files.insert(name.into(), data.into());
+        let error = mount_bytes(format::encode(&files)?).unwrap_err();
+        assert!(format!("{error:#}").contains(reason), "{error:#}");
+    }
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn tuning_respects_the_limits_used_by_prediction_and_ballistics() -> Result<()> {
+    use crate::arena::combat::Tuning;
+    for (name, field, value) in [
+        ("movement.json", "/run_speed", 0),
+        ("movement.json", "/dash_cooldown_ticks", 1),
+        ("weapons.json", "/aim/movement_start_percent", 95),
+        ("weapons.json", "/pistol/fire_ticks", 0),
+        ("weapons.json", "/machine_gun/gun/damage", 65),
+        ("weapons.json", "/rocket/blast/radius", 0),
+    ] {
+        let mut files = active().assets.clone();
+        let mut config: serde_json::Value = serde_json::from_slice(&files[name])?;
+        *config.pointer_mut(field).unwrap() = json!(value);
+        files.insert(name.into(), serde_json::to_vec(&config)?.into());
+        assert!(Tuning::load(&files).is_err(), "{name} {field}");
+    }
+    Ok(())
+}
+
+#[test]
 fn lighting_comes_from_the_candidate_pack_before_mount() -> Result<()> {
     let mut files = active().assets.clone();
     let mut source = copy();
