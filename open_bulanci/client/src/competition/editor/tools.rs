@@ -61,6 +61,10 @@ impl Tool {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Drag {
+    Probe {
+        anchor: usize,
+        floor_only: bool,
+    },
     Handle {
         start: Pixel,
         vertical: bool,
@@ -91,6 +95,9 @@ pub(super) struct Draft {
 
 impl Editor {
     pub(super) fn choose_tool(&mut self, tool: Tool) {
+        if self.tab == Tab::Probe {
+            self.reset()
+        }
         self.tool = tool;
         self.drag = None;
         self.view.logic = matches!(tool, Tool::Logic(_));

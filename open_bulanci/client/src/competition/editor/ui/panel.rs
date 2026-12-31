@@ -18,6 +18,7 @@ impl Editor {
     fn panel_len(&self) -> usize {
         match self.tab {
             Tab::Logic => 14,
+            Tab::Probe => 1,
             Tab::Scene => self.scene_ids().count(),
             Tab::Inspect => self.rows().len(),
             Tab::Assets if self.browse_images => self.images.len(),
@@ -54,6 +55,7 @@ impl Editor {
                     match tab {
                         Tab::Inspect => "Inspect a selection or change map settings",
                         Tab::Logic => "Edit map rules, hazards and markers   I",
+                        Tab::Probe => "Test a shot through cover   T",
                         Tab::Scene => "Select and frame an object by name",
                         Tab::Assets => "Browse meshes and textures from this pack",
                     },
@@ -84,6 +86,7 @@ impl Editor {
             );
         }
         match self.tab {
+            Tab::Probe => self.probe_buttons(b),
             Tab::Logic => self.logic_palette(b),
             Tab::Scene => {
                 b.push(Button::new(
@@ -340,7 +343,11 @@ impl Editor {
         let count = self.panel_len();
         let scroll = self.offset(count);
         let mut title = match self.tab {
-            Tab::Logic => "Gameplay".into(),
+            Tab::Probe => {
+                self.draw_probe(c, f);
+                "Shot test".into()
+            }
+            Tab::Logic => String::new(),
             Tab::Scene => self.filter.map_or("All items", Kind::label).to_owned(),
             Tab::Assets => String::new(),
             Tab::Inspect => self
@@ -400,7 +407,7 @@ impl Editor {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
-                Tab::Logic | Tab::Scene | Tab::Assets => return,
+                Tab::Probe | Tab::Logic | Tab::Scene | Tab::Assets => return,
             };
             f.center(c, 692, 551, &trim(f, &status, 193), MUTED);
         }

@@ -1,4 +1,5 @@
 mod gameplay;
+mod probe;
 use super::*;
 use crate::competition::editor::{
     document::{Document, Id},
@@ -121,6 +122,10 @@ impl Editor {
         let cam = self.view.camera;
         self.grid(c);
         self.plane_overlay(c, f);
+        if self.tab == Tab::Probe {
+            self.probe_overlay(c, f);
+            return;
+        }
         for &(id, b) in &doc.marks {
             if self.view.marker(id) {
                 draw_marker(c, f, cam.project_f32(b.lo), id, doc);

@@ -2,6 +2,12 @@ use super::*;
 
 impl Editor {
     pub(super) fn logic_palette(&self, b: &mut Vec<Button>) {
+        b.push(Button::new(
+            [596, 91, 193, 25],
+            "Shot test    T",
+            Cmd::Probe(super::super::probe::Action::Open),
+            "Test cover and inspect the objects a shot hits",
+        ));
         for (i, kind) in [
             Kind::Zone,
             Kind::Portal,

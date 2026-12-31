@@ -7,6 +7,7 @@ mod input;
 mod interactions;
 mod logic;
 mod navigation;
+mod probe;
 mod project;
 mod properties;
 mod tools;
@@ -42,6 +43,7 @@ enum Tab {
     Scene,
     Logic,
     Assets,
+    Probe,
 }
 
 #[derive(Clone)]
@@ -112,6 +114,7 @@ enum Cmd {
     AnimateImage,
     LogicList(document::Kind),
     Planes,
+    Probe(probe::Action),
     FitPins,
     Opponents,
     Property(usize, i32),
@@ -141,6 +144,7 @@ pub(super) struct Editor {
     scroll: usize,
     filter: Option<document::Kind>,
     logic: logic::Controls,
+    probe: probe::Probe,
     cursor: Pixel,
     drag: Option<Drag>,
     modal: Option<Modal>,
@@ -180,6 +184,7 @@ impl Editor {
             scroll: 0,
             filter: None,
             logic: logic::Controls::default(),
+            probe: probe::Probe::default(),
             cursor: view::CENTER,
             drag: None,
             modal: None,
@@ -214,6 +219,7 @@ impl Editor {
         self.doc = doc;
         self.project = project;
         self.view = View::new(&self.doc);
+        self.probe = probe::Probe::default();
         self.timeline = 0.;
         self.running = false;
         self.reset();

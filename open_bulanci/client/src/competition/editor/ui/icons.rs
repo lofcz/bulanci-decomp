@@ -27,6 +27,24 @@ pub(super) fn stack(c: &mut Canvas, at: [i32; 2], color: Color) {
 pub(super) fn draw(c: &mut Canvas, cmd: Cmd, at: [i32; 2], color: Color) {
     let mut path = |pts: &[[i32; 2]]| stroke(c, at, color, pts);
     match cmd {
+        Cmd::Probe(_) => {
+            path(&[[-10, 0], [-4, 0]]);
+            path(&[[10, 0], [4, 0]]);
+            path(&[[0, -10], [0, -4]]);
+            path(&[[0, 10], [0, 4]]);
+            path(&[
+                [-7, 0],
+                [-5, -5],
+                [0, -7],
+                [5, -5],
+                [7, 0],
+                [5, 5],
+                [0, 7],
+                [-5, 5],
+                [-7, 0],
+            ]);
+            c.draw_circle(at[0], at[1], 1.6, color);
+        }
         Cmd::Tool(Tool::Select) => path(&[
             [-7, -9],
             [-6, 7],

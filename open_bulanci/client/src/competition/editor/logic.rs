@@ -287,6 +287,30 @@ impl Editor {
         let mut state = State::default();
         let mut impacts = Vec::new();
         let mut watch = None;
+        if self.tab == super::Tab::Probe {
+            if let Some(shot) = &self.probe.shot {
+                for impact in &shot.impacts {
+                    if let Some(part) = impact.part {
+                        impacts.push((part, impact.energy));
+                        if impact.broken {
+                            if let Some(clip) = map
+                                .interactions
+                                .animations
+                                .iter()
+                                .find(|a| a.part == Some(part) && a.on_break)
+                            {
+                                state.reactions.push(Reaction {
+                                    part,
+                                    trigger: clip.trigger,
+                                    start: 0,
+                                    detached: None,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
         match self.doc.active() {
             Some(Id(Kind::Vampire, i)) => {
                 if let Some(&p) = map

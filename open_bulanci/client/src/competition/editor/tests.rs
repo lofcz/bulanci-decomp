@@ -1,5 +1,6 @@
 mod collections;
 mod gameplay;
+mod probe;
 use super::document::{Id, Kind};
 use super::view::{dist, CENTER};
 use super::*;
@@ -752,6 +753,47 @@ fn applying_a_field_includes_text_typed_in_the_same_frame() -> Result<()> {
     editor.refresh(&input, Duration::from_millis(32))?;
     assert!(editor.modal.is_none());
     assert_eq!(editor.doc.map.name, "Noční dvůr");
+    Ok(())
+}
+
+#[test]
+fn typing_in_the_frame_a_field_opens_never_activates_a_placement_tool() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = dir.editor()?;
+    let mut input = Input::default();
+    input.mouse = (737., 137.);
+    input.left_pressed = true;
+    input.inside = true;
+    input.text = "Node 0".into();
+    for code in [
+        KeyCode::KeyN,
+        KeyCode::KeyO,
+        KeyCode::KeyD,
+        KeyCode::KeyE,
+        KeyCode::Space,
+        KeyCode::Digit0,
+        KeyCode::Enter,
+    ] {
+        input.key(code, true);
+        input.key(code, false);
+    }
+    let grid = editor.view.grid;
+    editor.refresh(&input, Duration::from_secs(1))?;
+    assert_eq!(editor.doc.full.name, "Node 0");
+    assert_eq!(editor.tool, Tool::Select);
+    assert_eq!(editor.view.grid, grid);
+    assert!(editor.modal.is_none());
+    let mut input = Input::default();
+    input.key(KeyCode::ControlLeft, true);
+    input.key(KeyCode::KeyO, true);
+    input.key(KeyCode::KeyO, false);
+    input.key(KeyCode::ControlLeft, false);
+    input.text = "#0".into();
+    editor.refresh(&input, Duration::from_secs(1))?;
+    let Some(Modal::Open(browser)) = &editor.modal else {
+        panic!("browser")
+    };
+    assert_eq!(browser.query, "#0");
     Ok(())
 }
 

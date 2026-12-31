@@ -4,6 +4,7 @@ pub(super) mod images;
 mod logic;
 mod overlay;
 mod panel;
+mod probe;
 
 use super::browser::{Filter, Target, ROWS as FILE_ROWS};
 use super::document::Kind;
@@ -88,7 +89,11 @@ impl Button {
     }
     fn draw(&self, c: &mut Canvas, f: &Font, mouse: Pixel) {
         use super::project::collection::Edit;
-        if matches!(self.cmd, Cmd::PackEdit(Edit::Name | Edit::Toggle(_))) {
+        if matches!(
+            self.cmd,
+            Cmd::PackEdit(Edit::Name | Edit::Toggle(_))
+                | Cmd::Probe(super::probe::Action::Inspect(_))
+        ) {
             return;
         }
         let [x, y, w, h] = self.rect;
@@ -204,7 +209,7 @@ impl Editor {
 
     pub(super) fn over_world(&self, point: Pixel) -> bool {
         contains([0, TOP, PANEL, BOTTOM - TOP], point)
-            && !contains([8, 59, 40, 468], point)
+            && !contains([8, 59, 40, 507], point)
             && !contains([56, 530, 520, 36], point)
             && !(self.timeline_visible() && contains([371, 494, 201, 34], point))
     }
@@ -346,6 +351,15 @@ impl Editor {
                     .active(tool == self.tool),
             );
         }
+        b.push(
+            Button::new(
+                [12, 528, 32, 33],
+                "",
+                Cmd::Probe(super::probe::Action::Open),
+                "Test a shot through cover    T",
+            )
+            .active(self.tab == Tab::Probe),
+        );
         for (y, cmd, tip, redo) in [
             (451, Cmd::Undo, "Undo   Ctrl+Z", false),
             (488, Cmd::Redo, "Redo   Ctrl+Y", true),
@@ -485,7 +499,7 @@ impl Editor {
             .iter()
             .find(|b| b.enabled && contains(b.rect, mouse));
         let world = self.over_world(mouse) && self.modal.is_none();
-        let target = if world && self.tool == Tool::Select {
+        let target = if world && self.tool == Tool::Select && self.tab != Tab::Probe {
             self.view.under(&self.doc, mouse).first().copied()
         } else {
             None
@@ -502,7 +516,7 @@ impl Editor {
         if self.doc.dirty {
             c.draw_circle(239, 22, 3., GOLD);
         }
-        panel(c, [8, 59, 40, 468]);
+        panel(c, [8, 59, 40, 507]);
         for y in [174, 444] {
             fill(c, [15, y, 26, 1], RIM);
         }
@@ -513,7 +527,13 @@ impl Editor {
         self.draw_panel(c, f);
         fill(c, [0, BOTTOM, 800, 600 - BOTTOM], INK);
         fill(c, [0, BOTTOM, 800, 1], RIM);
-        let tip = hover.map(|b| b.tip).unwrap_or_else(|| self.tool.hint());
+        let tip = hover.map(|b| b.tip).unwrap_or_else(|| {
+            if self.tab == Tab::Probe {
+                "Drag a line or an endpoint    Ctrl uses this floor    Escape exits"
+            } else {
+                self.tool.hint()
+            }
+        });
         let value = match hover.map(|b| b.cmd) {
             Some(Cmd::Property(row, _)) => buttons.iter().find(|b| b.cmd == Cmd::Property(row, 0)),
             _ => None,
@@ -702,10 +722,11 @@ impl Editor {
                     ("Ctrl + Shift + B", "Combine several maps into a pack"),
                     ("Ctrl + F    Tab", "Find objects or assets, switch filter"),
                     ("I    V", "Gameplay tools and walkable floors"),
+                    ("T", "Test a shot through cover"),
                     ("K    J    [  ]", "Play effects, rewind or step one tick"),
                 ];
                 for (i, (key, label)) in rows.into_iter().enumerate() {
-                    let y = 100 + i as i32 * 19;
+                    let y = 100 + i as i32 * 18;
                     f.text(c, 130, y, key, BLUE);
                     f.text(c, 323, y, &trim(f, label, 353), PAPER);
                 }

@@ -152,6 +152,10 @@ impl Editor {
                 self.doc.delete()?;
                 self.reset();
             }
+            Cmd::Probe(action) => self.probe_action(action)?,
+            Cmd::Focus if self.tab == super::Tab::Probe => {
+                self.probe_action(super::probe::Action::Frame)?
+            }
             Cmd::Focus => self.view.frame_selection(&self.doc),
             Cmd::Fit => self.view.fit(&self.doc),
             Cmd::Top => self.view.top(),
@@ -193,6 +197,9 @@ impl Editor {
                 self.view.camera.center[2] += (self.doc.floor - old) as f32;
             }
             Cmd::Tab(tab) => {
+                if self.tab == super::Tab::Probe {
+                    self.reset()
+                }
                 self.scroll = 0;
                 self.tab = tab;
                 self.view.logic = tab == super::Tab::Logic;
@@ -341,6 +348,7 @@ impl Editor {
                 KeyM => Cmd::Markers,
                 KeyI => Cmd::Tab(super::Tab::Logic),
                 KeyV => Cmd::Planes,
+                KeyT => Cmd::Probe(super::probe::Action::Open),
                 KeyK => Cmd::Animate,
                 KeyJ => Cmd::Rewind,
                 BracketLeft => Cmd::Step(-1),
@@ -383,7 +391,10 @@ impl Editor {
 
     fn handle_collection(&mut self, input: &Input, press: Option<Pixel>) -> Result<Action> {
         if let Some(cmd) = press.and_then(|at| self.button_at(at)) {
-            return self.perform(cmd, false);
+            let action = self.perform(cmd, false)?;
+            if input.text.is_empty() || cmd != Cmd::PackEdit(Edit::Name) {
+                return Ok(action);
+            }
         }
         let Some(Modal::Pack(pack)) = &mut self.modal else {
             return Ok(Action::None);
@@ -504,7 +515,10 @@ impl Editor {
             if self.drag.take().is_some() {
                 return Ok(Action::None);
             }
-            if self.tool != Tool::Select || !self.doc.selected.is_empty() {
+            if self.tab == super::Tab::Probe
+                || self.tool != Tool::Select
+                || !self.doc.selected.is_empty()
+            {
                 self.reset();
                 self.doc.selected.clear();
                 return Ok(Action::None);
@@ -520,6 +534,21 @@ impl Editor {
                     self.view.orbit(turn as f32 * dt * 1.6, 0.);
                 }
             }
+            if !input.text.is_empty() {
+                if let Some(cmd) = press.and_then(|at| self.button_at(at)) {
+                    let editing = match cmd {
+                        Cmd::Property(row, 0) => {
+                            self.rows().get(row).is_some_and(|field| field.editable())
+                        }
+                        Cmd::SaveAs | Cmd::Open | Cmd::Find => true,
+                        _ => false,
+                    };
+                    if editing {
+                        self.perform(cmd, false)?;
+                        return self.handle_modal(input, None);
+                    }
+                }
+            }
             for (at, &code) in input.pressed.iter().enumerate() {
                 if CONTROL.contains(&code) || SHIFT.contains(&code) || ALT.contains(&code) {
                     continue;
@@ -528,6 +557,11 @@ impl Editor {
                 let shift = input.modifier_at_press(at, SHIFT);
                 if let Some(cmd) = self.hotkey(code, ctrl, shift)? {
                     let action = self.perform(cmd, shift)?;
+                    if !input.text.is_empty()
+                        && matches!(self.modal, Some(Modal::Open(_) | Modal::Edit { .. }))
+                    {
+                        return self.handle_modal(input, None);
+                    }
                     if self.modal.is_some() || self.job.is_some() || !matches!(action, Action::None)
                     {
                         return Ok(action);
@@ -554,6 +588,8 @@ impl Editor {
                     self.drag = Some(Drag::Pan(at));
                 } else if alt(input) || self.tool == Tool::Orbit {
                     self.drag = Some(Drag::Orbit(at));
+                } else if self.tab == super::Tab::Probe {
+                    self.start_probe(at, control(input));
                 } else if self.tool.places() {
                     let point = self.placement(at, control(input));
                     self.drag = Some(Drag::Place { point, start: at });
@@ -564,6 +600,7 @@ impl Editor {
         }
         if let Some(drag) = self.drag {
             match drag {
+                Drag::Probe { anchor, floor_only } => self.drag_probe(anchor, floor_only),
                 Drag::Orbit(at) => {
                     self.view.orbit(
                         (self.cursor[0] - at[0]) * 0.011,
