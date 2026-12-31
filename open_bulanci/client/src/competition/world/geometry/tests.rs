@@ -241,6 +241,31 @@ fn atlas_cutouts_keep_shared_normals_uvs_and_weighted_wind_edges() {
 }
 
 #[test]
+fn grounded_patch_normals_meet_the_floor_without_flattening_the_crest() {
+    use bulanci_core::arena::scenery::Cutout;
+    let slope = |cast_shadow| {
+        let mut mesh = Builder::default();
+        mesh.cutout(&Cutout {
+            cast_shadow,
+            vertices: vec![
+                [0., 0., 0., 0., 0.],
+                [24., 0., 0., 1., 0.],
+                [0., 24., 12., 0., 1.],
+            ],
+            indices: vec![0, 1, 2],
+            ..Default::default()
+        });
+        mesh.vertices
+    };
+    let patch = slope(false);
+    let separate = slope(true);
+    assert_eq!(patch[0].normal, UP);
+    assert_eq!(patch[1].normal, UP);
+    assert_ne!(patch[2].normal, UP);
+    assert!(separate.iter().all(|v| v.normal == patch[2].normal));
+}
+
+#[test]
 fn translucent_images_keep_painted_order_across_cells_and_culled_gaps() {
     use bulanci_core::arena::scenery::Cutout;
     let mut scene = Builder::default();
