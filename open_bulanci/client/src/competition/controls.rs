@@ -1,9 +1,10 @@
 mod elevation;
 mod recoil;
 mod scope;
-mod throws;
+mod sticks;
 #[cfg(test)]
 mod tests;
+mod throws;
 
 use super::world::Camera;
 use crate::gfx::{HEIGHT as SCREEN_HEIGHT, WIDTH};
@@ -32,6 +33,8 @@ pub(super) struct Controls {
     command: Command,
     pointing: bool,
     touch_pad: bool,
+    steering: bool,
+    throw_queued: bool,
 }
 
 pub(super) fn available(actor: &Actor, weapon: Weapon) -> bool {
@@ -69,13 +72,13 @@ fn aim(frame: &Frame, actor: &Actor, camera: Camera, cursor: [f32; 2], weapon: W
     let eye = aim_at(actor);
     let mut height = eye.z;
     let mut best = f32::MAX;
-    let mut sample = |p: Point, r: f32| {
+    let mut sample = |p: Point, r: f32, part| {
         let [x, y] = camera.project(p);
         let d = (cursor[0] - x).powi(2) + (cursor[1] - y).powi(2);
         if d <= (camera.zoom * r).powi(2)
             && d < best
             && actor.flash_until <= frame.tick
-            && bulanci_core::arena::combat::visible(frame, eye, p)
+            && elevation::exposed(frame, eye, p, part)
         {
             best = d;
             height = p.z;
@@ -83,15 +86,18 @@ fn aim(frame: &Frame, actor: &Actor, camera: Camera, cursor: [f32; 2], weapon: W
     };
     for other in &frame.players {
         if !actor.allied(other) && other.visible && other.alive() {
-            sample(aim_at(other), (HEIGHT / 2 + RADIUS / 3) as f32);
+            sample(aim_at(other), (HEIGHT / 2 + RADIUS / 3) as f32, None);
         }
     }
     for (i, lamp) in frame.map().lights.iter().enumerate() {
         if frame.broken_lights & (1 << i) == 0 {
-            sample(lamp.pos, 10.);
+            sample(lamp.pos, 10., None);
         }
     }
 
+    elevation::landmarks(frame, |point, radius, part| {
+        sample(point, radius as f32, part)
+    });
     if best == f32::MAX && matches!(weapon, Weapon::Explosive | Weapon::Flash | Weapon::Smoke) {
         let start = plane(camera, cursor, actor.pos.z + 192);
         let end = plane(camera, cursor, 0);
@@ -117,6 +123,8 @@ impl Controls {
             command: Command::default(),
             pointing: false,
             touch_pad: false,
+            steering: false,
+            throw_queued: false,
         }
     }
 
@@ -126,6 +134,9 @@ impl Controls {
         }
         self.track(frame, actor, dt);
         self.kick(frame, actor);
+        if self.touch_pad && !self.pointing {
+            self.stick_reticle(actor);
+        }
     }
 
     fn track(&mut self, frame: &Frame, actor: &Actor, dt: Duration) {
@@ -133,8 +144,7 @@ impl Controls {
         let changed = life != self.life;
         self.life = life;
         if changed {
-            self.scoped = false;
-            self.command = Command::default();
+            self.clear();
         }
         let origin = aim_at(actor);
         let mut center = [origin.x as f32, origin.y as f32, origin.z as f32];
@@ -144,6 +154,25 @@ impl Controls {
             1. - (-dt.as_secs_f32() * 14.).exp()
         };
         let mut zoom = self.zoom;
+        if self.steering {
+            let weapon = select(actor, &self.command);
+            if self.scoped && weapon == Weapon::Sniper {
+                self.track_scope(frame, origin, dt, blend);
+                return;
+            }
+            if sticks::throwable(weapon) {
+                self.track_throw(frame, origin, blend);
+                return;
+            }
+            if !self.scoped {
+                let delta = self.command.aim - origin;
+                let x = delta.x as f32;
+                let y = delta.y as f32;
+                let ahead = (78. / zoom).min(x.hypot(y) * 0.5) / x.hypot(y).max(1.);
+                center[0] += x * ahead;
+                center[1] += y * ahead;
+            }
+        }
         if self.scoped {
             let sniper = select(actor, &self.command) == Weapon::Sniper;
             zoom = (zoom * if sniper { 2.35 } else { 1.45 }).min(4.5);
@@ -204,6 +233,8 @@ impl Controls {
         }
         let active = input.focused() && actor.alive();
         if blocked || !active {
+            self.steering = false;
+            self.throw_queued = false;
             self.command = Command {
                 vote: self.command.vote,
                 drop_bomb: active && self.command.drop_bomb,
@@ -222,20 +253,19 @@ impl Controls {
         let walk = |a, b| i8::from(held(a) || held(b));
         let horizontal = walk(KeyD, ArrowRight) - walk(KeyA, ArrowLeft);
         let vertical = walk(KeyS, ArrowDown) - walk(KeyW, ArrowUp);
-        let axis = |key: i8, stick: i8| if stick == 0 { key } else { stick };
         let cmd = &mut self.command;
-        let mx = axis(horizontal, touch.mx);
-        let my = axis(vertical, touch.my);
-        if mx != 0 {
-            cmd.mx = mx;
-        }
-        if my != 0 {
-            cmd.my = my;
+        let (mx, my) = if (touch.mx, touch.my) == (0, 0) {
+            (horizontal, vertical)
+        } else {
+            sticks::movement(self.camera, touch.mx, touch.my)
+        };
+        if (mx, my) != (0, 0) {
+            (cmd.mx, cmd.my) = (mx, my);
         }
         cmd.dash |= pressed(Space) || touch.dash;
         cmd.jump |= pressed(KeyV) || touch.jump;
         cmd.walk |= held(ShiftLeft) || held(ShiftRight) || touch.walk;
-        cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft) || touch.fire;
+        cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft);
         cmd.interact |= held(KeyE) || touch.interact;
         cmd.drop_bomb |= pressed(KeyG) && frame.objectives.bomb.carrier == Some(actor.id);
         let can_mark = cmd.radio.is_none()
@@ -287,31 +317,29 @@ impl Controls {
                 || (cmd.radio.is_some() && cmd.radio_at.is_none())
                 || input.left_pressed
                 || input.right_pressed_at.is_some());
-        let eye = aim_at(actor);
         let weapon = select(actor, cmd);
         cmd.scoped = self.scoped && weapon == Weapon::Sniper;
+        if self.throw_queued {
+            return;
+        }
+        self.steering = touch.aim.is_some() && !touch.released;
         if let Some((x, y)) = touch.aim {
             self.pointing = false;
-            let range = if weapon == Weapon::Sniper {
-                SNIPER_RANGE as f32
+            cmd.aim = sticks::target(frame, actor, self.camera, weapon, (x, y), touch.pull);
+            if sticks::throwable(weapon) {
+                self.throw_queued = touch.released;
+                cmd.fire |= touch.released;
             } else {
-                260.
-            };
-            let dir = Point::new((x * range) as i32, (y * range) as i32, 0);
-            cmd.aim = elevation::along(frame, actor, dir, weapon);
-            let to = cmd.aim - eye;
-            let reach = (to.x as f32).hypot(to.y as f32).max(1.);
-            let along = |axis: i32| (104. * axis as f32 / reach) as i32;
-            self.reticle = self
-                .camera
-                .project(eye + Point::new(along(to.x), along(to.y), along(to.z)));
+                cmd.fire |= touch.fire;
+            }
         } else if self.pointing && input.inside {
             let at = input.pressed_at.unwrap_or(input.mouse);
             self.reticle = [at.0, at.1];
             cmd.aim = aim(frame, actor, self.camera, self.reticle, weapon);
         } else {
             cmd.aim = if mx != 0 || my != 0 {
-                let dir = Point::new(i32::from(mx) * 180, i32::from(my) * 180, 0);
+                let span = i32::from(mx).abs().max(i32::from(my).abs());
+                let dir = Point::new(i32::from(mx) * 180 / span, i32::from(my) * 180 / span, 0);
                 elevation::along(frame, actor, dir, weapon)
             } else {
                 actor.aim
@@ -320,6 +348,9 @@ impl Controls {
         }
         if cmd.radio.is_some() && cmd.radio_at.is_none() {
             cmd.radio_at = Some(cmd.aim);
+        }
+        if touch.aim.is_some() {
+            self.stick_reticle(actor);
         }
     }
 
@@ -363,6 +394,7 @@ impl Controls {
     }
 
     pub fn consume(&mut self) {
+        self.throw_queued = false;
         self.command = Command {
             aim: self.command.aim,
             scoped: self.command.scoped,
@@ -373,5 +405,7 @@ impl Controls {
     pub fn clear(&mut self) {
         self.command = Command::default();
         self.scoped = false;
+        self.steering = false;
+        self.throw_queued = false;
     }
 }

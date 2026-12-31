@@ -435,10 +435,10 @@ impl Deck<'_> {
             self.text(345, y, action, WHITE);
             y += 23;
         };
-        row("Left stick", "Move in any direction");
-        row("Inner left stick", "Walk quietly");
-        row("Right stick", "Drag to aim and fire");
-        row("Up arrow   /   V", "Jump");
+        row("Left stick", "Walk inside the ring, run outside");
+        row("Right stick", "Aim inside the ring, fire outside");
+        row("Grenades", "Drag for range, release to throw");
+        row("Up arrow", "Jump, or run first for more height");
         row("Double arrow", "Dash when ready");
         row("Crosshair   /   + and -", "Toggle scope or zoom");
         row("Opposing arrows", "Cycle weapons");

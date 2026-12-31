@@ -45,10 +45,37 @@ impl Scope {
         dy /= scale;
         camera.center[0] += eye.x as f32 + dx - at[0];
         camera.center[1] += eye.y as f32 + dy - at[1];
+        Self::constrain(frame, camera);
+    }
 
+    pub fn pan_along(
+        &mut self,
+        frame: &Frame,
+        camera: &mut Camera,
+        eye: Point,
+        target: Point,
+        dt: Duration,
+    ) {
+        let previous = self.eye.replace(eye).unwrap_or(eye);
+        let offset = target - eye;
+        let (x, y) = (offset.x as f32, offset.y as f32);
+        let distance = x.hypot(y).max(1.);
+        let dx = camera.center[0] - previous.x as f32;
+        let dy = camera.center[1] - previous.y as f32;
+        let along = ((x * dx + y * dy) / distance).max(0.);
+        let travel = ((along + PAN_SPEED * dt.as_secs_f32()) / distance).min(1.);
+        camera.center = [
+            eye.x as f32 + x * travel,
+            eye.y as f32 + y * travel,
+            eye.z as f32 + offset.z as f32 * travel,
+        ];
+        Self::constrain(frame, camera);
+    }
+
+    fn constrain(frame: &Frame, camera: &mut Camera) {
         let map = frame.map();
         let lower = camera.unproject([0., 0.], 0.);
-        let upper = camera.unproject([width, height], 0.);
+        let upper = camera.unproject([WIDTH as f32, SCREEN_HEIGHT as f32], 0.);
         for (i, bound) in [map.width, map.height].into_iter().enumerate() {
             let slack = bound as f32 - (upper[i] - lower[i]);
             let start = if slack >= 0. {

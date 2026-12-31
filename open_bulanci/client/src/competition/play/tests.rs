@@ -2,6 +2,9 @@ use super::*;
 use bulanci_core::arena::Mode;
 use winit::keyboard::KeyCode;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod analog;
+
 const SILENT: Media<'static> = Media {
     audio: None,
     assets: None,

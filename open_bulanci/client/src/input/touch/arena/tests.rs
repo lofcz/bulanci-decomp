@@ -49,9 +49,13 @@ fn web_contacts_move_diagonally_and_aim_continuously_in_a_letterboxed_canvas() {
         input.arena_touch(),
         Some(ArenaTouch {
             mx: 1,
+            aim: Some((-1., 0.)),
+            pull: 1.,
+            released: true,
             ..ArenaTouch::default()
         })
     );
+    input.reset();
     send(&mut input, 11, Cancelled, 400., 402.);
     assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
     assert!(!input.left_pressed && !input.left_released);
@@ -69,6 +73,7 @@ fn android_pointer_transitions_keep_the_other_thumb_in_control() {
         Some(ArenaTouch {
             mx: 1,
             aim: Some((0., -1.)),
+            pull: (54. - DEAD_ZONE) / (STICK_RADIUS as f32 - DEAD_ZONE),
             fire: true,
             ..ArenaTouch::default()
         })
@@ -80,6 +85,7 @@ fn android_pointer_transitions_keep_the_other_thumb_in_control() {
         input.arena_touch(),
         Some(ArenaTouch {
             aim: Some((1., 0.)),
+            pull: (50. - DEAD_ZONE) / (STICK_RADIUS as f32 - DEAD_ZONE),
             fire: true,
             ..ArenaTouch::default()
         })
@@ -305,6 +311,28 @@ fn the_inside_of_the_stick_walks_quietly_before_the_outer_ring_runs() {
     let run = pad.arena_touch().unwrap();
     assert!(!run.walk && !run.dash);
     assert_eq!((run.mx, run.my), (1, 0));
+}
+
+#[test]
+fn noisy_thumb_motion_at_the_ring_does_not_repeat_fire_or_change_pace() {
+    let mut pad = arena();
+    let area = Rect::viewport(800, 600);
+    for (i, radius) in [24., 41., 40., 42., 51., 39., 41., 35.]
+        .into_iter()
+        .enumerate()
+    {
+        let phase = if i == 0 { Started } else { Moved };
+        for (finger, button) in [(0, MOVE), (1, AIM)] {
+            let (x, y) = center(button);
+            pad.touch(finger, phase, (x + radius, y), area);
+        }
+        let sample = pad.arena_touch().unwrap();
+        let outer = (4..7).contains(&i);
+        assert_eq!(sample.walk, !outer);
+        assert_eq!(sample.fire, outer);
+        assert_eq!(sample.aim, Some((1., 0.)));
+        pad.reset();
+    }
 }
 
 #[test]

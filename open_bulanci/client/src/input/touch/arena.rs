@@ -2,13 +2,16 @@ use super::{arrow, ArenaTouch, Button, Canvas, Contact, Input, KeyCode, TouchMod
 use super::{BORDER, DEAD_ZONE, FILL, INK, PRESSED};
 use crate::gfx::{Color, Rect, Texture};
 use crate::input::TouchMark;
+use bulanci_core::arena::Command;
 use std::sync::OnceLock;
 
 #[cfg(test)]
 mod tests;
 
 const STICK_RADIUS: i32 = 74;
-const WALK_RADIUS: f32 = STICK_RADIUS as f32 * 0.55;
+const INNER_RADIUS: f32 = STICK_RADIUS as f32 * 0.55;
+const HYSTERESIS: f32 = 3.;
+const PRECISE: Color = Color::new(101, 223, 195, 220);
 const MOVE: Button = Button::new(89, 401, STICK_RADIUS);
 const AIM: Button = Button::new(711, 398, STICK_RADIUS);
 const PAUSE: Button = Button::new(748, 48, 28);
@@ -83,27 +86,33 @@ impl Control {
         (length > DEAD_ZONE && length.is_finite()).then(|| (x / length, y / length))
     }
 
-    fn apply(self, touch: &mut ArenaTouch, point: (f32, f32)) {
+    fn distance(self, point: (f32, f32)) -> f32 {
+        let (x, y) = self.button().distance(point);
+        x.hypot(y)
+    }
+
+    fn apply(self, touch: &mut ArenaTouch, point: (f32, f32), outer: bool) {
         match self {
             Move => {
                 if let Some((x, y)) = self.direction(point) {
-                    let axis = |axis: f32, other: f32| {
-                        if axis.abs() < (std::f32::consts::SQRT_2 - 1.) * other.abs() {
+                    let axis = |axis: f32| {
+                        if axis.abs() < 0.02 {
                             0
                         } else {
-                            axis.signum() as i8
+                            (axis * i16::MAX as f32).round() as i16
                         }
                     };
-                    touch.mx = axis(x, y);
-                    touch.my = axis(y, x);
-                    let (dx, dy) = self.button().distance(point);
-                    touch.walk = dx.hypot(dy) <= WALK_RADIUS;
+                    (touch.mx, touch.my) = Command::direction(axis(x), axis(y));
+                    touch.walk = !outer;
                 }
             }
             Aim => {
                 if let Some(direction) = self.direction(point) {
                     touch.aim = Some(direction);
-                    touch.fire = true;
+                    touch.pull = ((self.distance(point) - DEAD_ZONE)
+                        / (STICK_RADIUS as f32 - DEAD_ZONE))
+                        .clamp(0., 1.);
+                    touch.fire = outer;
                 }
             }
             Switch => touch.cycle = true,
@@ -128,6 +137,7 @@ pub(super) struct Finger {
     control: Control,
     point: (f32, f32),
     pending: Option<(f32, f32)>,
+    outer: bool,
 }
 
 impl Finger {
@@ -136,10 +146,15 @@ impl Finger {
             control,
             point,
             pending: Some(point),
+            outer: control.distance(point) > INNER_RADIUS,
         }
     }
 
     pub(super) fn drag(&mut self, point: (f32, f32)) {
+        if matches!(self.control, Move | Aim) {
+            let threshold = if self.outer { -HYSTERESIS } else { HYSTERESIS };
+            self.outer = self.control.distance(point) > INNER_RADIUS + threshold;
+        }
         if matches!(self.control, Move | Aim)
             && self.control.direction(point).is_some()
             && (self.pending.is_some() || self.control.direction(self.point).is_none())
@@ -167,12 +182,18 @@ impl Finger {
     pub(super) fn complete(&self, touch: &mut ArenaTouch) {
         if self.control == Mark {
             if (0.0..800.).contains(&self.point.0) && (0.0..600.).contains(&self.point.1) {
-                self.control.apply(touch, self.point);
+                self.control.apply(touch, self.point, self.outer);
             }
             return;
         }
+        if self.control == Aim {
+            self.control
+                .apply(touch, self.point, self.outer && self.pending.is_some());
+            touch.released = touch.aim.is_some();
+            return;
+        }
         if let Some(point) = self.pending {
-            self.control.apply(touch, point);
+            self.control.apply(touch, point, self.outer);
         }
     }
 
@@ -180,9 +201,10 @@ impl Finger {
         if self.control == Mark {
             return;
         }
-        self.complete(touch);
         if matches!(self.control, Move | Aim | Use) {
-            self.control.apply(touch, self.point);
+            self.control.apply(touch, self.point, self.outer);
+        } else {
+            self.complete(touch);
         }
     }
 }
@@ -331,6 +353,28 @@ impl TouchPad {
             if finger.is_some() { PRESSED } else { BORDER },
         );
         let (dx, dy) = direction.unwrap_or_default();
+        let active = if direction.is_none() {
+            BORDER
+        } else if finger.is_some_and(|f| f.outer) {
+            PRESSED
+        } else {
+            PRECISE
+        };
+        canvas.sprite(
+            stick_rim(),
+            None,
+            Rect::new(
+                button.x as f32 - INNER_RADIUS,
+                button.y as f32 - INNER_RADIUS,
+                INNER_RADIUS * 2.,
+                INNER_RADIUS * 2.,
+            ),
+            if direction.is_some() && finger.is_some_and(|f| !f.outer) {
+                PRECISE
+            } else {
+                BORDER
+            },
+        );
         let travel = finger.map_or(0., |f| {
             let (x, y) = button.distance(f.point);
             x.hypot(y).min((button.radius - 24) as f32)
@@ -348,14 +392,9 @@ impl TouchPad {
                     INK,
                 );
             }
-            canvas.draw_circle(
-                x,
-                y,
-                20.,
-                if direction.is_some() { PRESSED } else { BORDER },
-            );
+            canvas.draw_circle(x, y, 20., active);
         } else {
-            let color = if direction.is_some() { PRESSED } else { INK };
+            let color = if direction.is_some() { active } else { INK };
             canvas.draw_circle(x, y, 17., color);
             canvas.draw_circle(x, y, 14., FILL);
             canvas.draw_circle(x, y, 4., color);

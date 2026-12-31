@@ -71,6 +71,8 @@ pub(crate) struct ArenaTouch {
     pub my: i8,
     pub walk: bool,
     pub aim: Option<(f32, f32)>,
+    pub pull: f32,
+    pub released: bool,
     pub fire: bool,
     pub cycle: bool,
     pub dash: bool,
