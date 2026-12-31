@@ -1,6 +1,6 @@
 use super::*;
 use crate::arena::{
-    combat::{predict_throw, throw_preview, ThrowPreview},
+    combat::{blast_exposure, predict_detonation, predict_throw, throw_preview, ThrowPreview},
     content::Playtest,
 };
 use serde_json::{json, Value};
@@ -42,6 +42,14 @@ fn throw(frame: &mut Frame, weapon: Weapon, aim: Point) -> ThrowPreview {
     let first = frame.tick;
     while let Some(p) = frame.ordnance.first() {
         assert!(p.pos.z >= 2);
+        if frame.players.len() == 1 {
+            assert_eq!(
+                predict_detonation(frame, p),
+                preview.landing,
+                "tick {}",
+                frame.tick
+            );
+        }
         assert!(
             preview.path.contains(&p.pos),
             "{:?} missing in {:?}",
@@ -57,6 +65,35 @@ fn throw(frame: &mut Frame, weapon: Weapon, aim: Point) -> ThrowPreview {
         .iter()
         .any(|e| matches!(e,Event::Blast{pos,weapon:w} if *pos==preview.landing && *w==weapon)));
     preview
+}
+
+#[test]
+fn an_airburst_uses_only_the_ticks_remaining_before_the_fuse() {
+    let mut frame = range(json!([]));
+    let mut combat = Combat::default();
+    let launch = Command {
+        aim: Point::new(575, 192, 20),
+        fire: true,
+        weapon: Some(Weapon::Explosive),
+        ..Default::default()
+    };
+    tick(&mut combat, &mut frame, &[launch]);
+    frame.ordnance[0].expires = frame.tick + 2;
+    let expected = predict_detonation(&frame, &frame.ordnance[0]);
+    assert!(expected.x > frame.ordnance[0].pos.x && expected.z > frame.ordnance[0].pos.z);
+    tick(&mut combat, &mut frame, &[]);
+    let p = &frame.ordnance[0];
+    assert_eq!(p.pos, expected);
+    assert_eq!(predict_detonation(&frame, p), expected);
+    assert_eq!(
+        blast_exposure(frame.terrain(), p.pos, aim_at(&frame.players[0]), p.pos),
+        1000
+    );
+    tick(&mut combat, &mut frame, &[]);
+    assert!(frame
+        .events
+        .iter()
+        .any(|e| matches!(e,Event::Blast{pos,..} if *pos==expected)));
 }
 
 #[test]
@@ -374,4 +411,87 @@ fn a_resting_smoke_grenade_wakes_when_a_sniper_removes_its_support() {
         }
     }
     assert_eq!(frame.smokes[0].pos, Point::new(132, 128, 2));
+}
+
+#[test]
+#[ignore = "profiles a full lobby of simultaneous throws"]
+fn full_royale_utility_budget() {
+    use crate::arena::MAX_PLAYERS;
+    use std::{hint::black_box, time::Instant};
+    let mut frame = Frame {
+        map: crate::arena::map_id("grove").unwrap(),
+        mode: Mode::BattleRoyale,
+        phase: Phase::Live,
+        ..Default::default()
+    };
+    let level = frame.level();
+    frame.players = level
+        .drops
+        .iter()
+        .enumerate()
+        .map(|(i, &pos)| {
+            let mut actor = participant(i as u8, pos);
+            actor.visible = true;
+            actor.weapon = Weapon::Explosive;
+            actor
+        })
+        .collect();
+    assert_eq!(frame.players.len(), MAX_PLAYERS);
+    let commands = frame
+        .players
+        .iter()
+        .map(|actor| {
+            let dx = if actor.pos.x < level.width / 2 { 1 } else { -1 };
+            let dy = if actor.pos.y < level.height / 2 {
+                1
+            } else {
+                -1
+            };
+            Command {
+                aim: actor.pos + Point::new(dx * 355, dy * 177, 0),
+                fire: true,
+                ..Default::default()
+            }
+        })
+        .collect::<Vec<_>>();
+    let mut combat = Combat::default();
+    let mut ticks = Vec::new();
+    let mut projections = Vec::new();
+    for (actor, cmd) in frame.players.iter().zip(&commands) {
+        let start = Instant::now();
+        black_box(throw_preview(&frame, actor, cmd.aim).unwrap());
+        projections.push(start.elapsed());
+    }
+    tick(&mut combat, &mut frame, &commands);
+    assert_eq!(frame.ordnance.len(), MAX_PLAYERS);
+    while !frame.ordnance.is_empty() {
+        let start = Instant::now();
+        tick(&mut combat, &mut frame, &[]);
+        ticks.push(start.elapsed());
+        assert!(ticks.len() <= 3 * HZ as usize);
+    }
+
+    let blasts = frame
+        .events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e,
+                Event::Blast {
+                    weapon: Weapon::Explosive,
+                    ..
+                }
+            )
+        })
+        .count();
+    assert_eq!(blasts, MAX_PLAYERS);
+    for (name, mut samples) in [("aim", projections), ("combat", ticks)] {
+        samples.sort_unstable();
+        println!(
+            "{MAX_PLAYERS} grenades, {name} median {:?}, p95 {:?}, max {:?}",
+            samples[samples.len() / 2],
+            samples[samples.len() * 95 / 100],
+            samples.last().unwrap()
+        );
+    }
 }

@@ -232,15 +232,16 @@ fn forecast(
     map: Terrain<'_>,
     mut p: Projectile,
     mut targets: Targets<'_>,
+    ticks: u32,
     mut record: impl FnMut(Point, bool),
 ) -> (Point, Point, u32) {
     let mut forecast = None;
     let physics = &tuning().grenade;
-    let ticks = physics.lifetime(p.weapon);
+    let earliest = ticks.saturating_sub(physics.lifetime(p.weapon) - physics.fuse_ticks);
     for ahead in 0..ticks {
         let current = map.projected(forecast.as_ref(), ahead);
         if let Some(normal) = resting(current, &p) {
-            return (p.pos, normal, physics.fuse_ticks.max(ahead));
+            return (p.pos, normal, earliest.max(ahead));
         }
         toss_step(&mut p, |a, b, velocity| {
             let current = map.projected(forecast.as_ref(), ahead);
@@ -293,14 +294,34 @@ pub(crate) fn predict_throw_moving<'a>(
     aim: Point,
     momentum: Point,
 ) -> Point {
-    let map = map.into();
+    landing(
+        map.into(),
+        thrown(weapon, from, aim, momentum),
+        tuning().grenade.lifetime(weapon),
+    )
+}
+
+pub(crate) fn predict_detonation(frame: &Frame, p: &Projectile) -> Point {
+    if !matches!(p.weapon, Weapon::Flash | Weapon::Smoke | Weapon::Explosive) {
+        return p.pos;
+    }
+    let ticks = p.expires.saturating_sub(frame.tick.saturating_add(1));
+    let terrain = frame.terrain();
+    landing(
+        terrain.projected(None, 1),
+        *p,
+        ticks.min(tuning().grenade.lifetime(p.weapon)),
+    )
+}
+
+fn landing(map: Terrain<'_>, p: Projectile, ticks: u32) -> Point {
     let targets = Targets {
         actors: &[],
         vampires: &[],
         players: 0,
         lamps: lamps(map),
     };
-    forecast(map, thrown(weapon, from, aim, momentum), targets, |_, _| {}).0
+    forecast(map, p, targets, ticks, |_, _| {}).0
 }
 
 pub fn throw_preview(frame: &Frame, actor: &Actor, aim: Point) -> Option<ThrowPreview> {
@@ -340,7 +361,8 @@ pub fn throw_preview(frame: &Frame, actor: &Actor, aim: Point) -> Option<ThrowPr
     let p = thrown(actor.weapon, from, aim, actor.velocity);
     let mut path = vec![from];
     let mut contacts = Vec::new();
-    let (landing, normal, ticks) = forecast(map, p, targets, |pos, contact| {
+    let ticks = tuning().grenade.lifetime(actor.weapon);
+    let (landing, normal, ticks) = forecast(map, p, targets, ticks, |pos, contact| {
         if path.last() != Some(&pos) {
             path.push(pos);
         }

@@ -22,7 +22,8 @@ pub use ordnance::{
     armed, blast_radius, detonate_charge, throw_preview, ThrowPreview, CHARGE_RADIUS,
 };
 pub(super) use ordnance::{
-    launch_velocity, predict_throw, predict_throw_moving, BULLET_LIFETIME, BULLET_SPEED, PELLETS,
+    blast_exposure, launch_velocity, predict_detonation, predict_throw, predict_throw_moving,
+    BULLET_LIFETIME, BULLET_SPEED, PELLETS,
 };
 
 pub const SMOKE_TICKS: u32 = 12 * HZ;

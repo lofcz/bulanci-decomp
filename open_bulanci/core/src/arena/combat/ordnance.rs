@@ -20,7 +20,7 @@ pub(super) const GRENADE_RADIUS: i32 = 2;
 
 mod throws;
 use throws::throw_velocity;
-pub(crate) use throws::{predict_throw, predict_throw_moving};
+pub(crate) use throws::{predict_detonation, predict_throw, predict_throw_moving};
 pub use throws::{throw_preview, ThrowPreview};
 
 pub fn armed(mine: &Projectile, tick: u32) -> bool {
@@ -373,7 +373,12 @@ impl Combat {
     }
 }
 
-fn blast_exposure(terrain: Terrain<'_>, source: Point, center: Point, aim: Point) -> i64 {
+pub(crate) fn blast_exposure(
+    terrain: Terrain<'_>,
+    source: Point,
+    center: Point,
+    aim: Point,
+) -> i64 {
     let up = Point::new(0, 0, super::HEIGHT / 2 - 1);
     let facing = aim - center;
     let side = if facing.x == 0 && facing.y == 0 {
