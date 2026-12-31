@@ -22,6 +22,15 @@ local function maneuver(bot, world, gun)
     if gun == weapon.Sniper then
         return "hold"
     end
+    if not world.airborne and not world.enemyAirborne and world.distance > 150 then
+        local patient = bot.patience > bot.aggression
+        if world.height >= bodyHeight and (patient or world.duty == "anchor") then
+            return "hold"
+        end
+        if world.height <= -bodyHeight then
+            return if patient and not world.squad then "cover" else "flank"
+        end
+    end
     if world.squad and world.roll < bot.teamwork and world.distance > 150 then
         return if bot.patience > bot.aggression then "hold" else "flank"
     end
@@ -48,7 +57,7 @@ local function reset(bot, world, memory)
         return nil, "peek", memory.left
     end
     if world.report then
-        local covering = bot.patience >= 80 and world.holding == weapon.Sniper
+        local covering = world.duty == "anchor" or bot.patience >= 80 and world.holding == weapon.Sniper
         if covering or world.health < 40 then
             return nil, "watch"
         end

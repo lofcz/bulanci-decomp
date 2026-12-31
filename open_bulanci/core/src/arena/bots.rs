@@ -44,6 +44,9 @@ struct Style {
     teamwork: u32,
     patience: u32,
     utility: u32,
+    anchor: u32,
+    scout: u32,
+    duty: tactics::Duty,
 }
 
 impl Style {
@@ -208,11 +211,20 @@ impl Squad {
                     ..Mind::default()
                 };
             }
-            if frame.phase == Phase::Live {
-                *cmd = mind.command(frame, actor)?;
-            }
         }
-        if frame.phase == Phase::Warmup {
+        if frame.phase == Phase::Live {
+            tactics::deploy(frame, &mut self.minds);
+            for ((actor, cmd), mind) in frame
+                .players
+                .iter()
+                .zip(&mut *commands)
+                .zip(&mut self.minds)
+            {
+                if mind.agent.is_some() {
+                    *cmd = mind.command(frame, actor)?;
+                }
+            }
+        } else if frame.phase == Phase::Warmup {
             economy::orders(frame, commands, &self.minds)?;
         }
         Ok(())
@@ -278,12 +290,12 @@ struct Relay {
 }
 
 impl Relay {
-    fn goal(&mut self, frame: &Frame, actor: &Actor) -> Point {
+    fn goal(&mut self, frame: &Frame, actor: &Actor, style: Style) -> Point {
         let map = frame.terrain();
         let role = usize::from(actor.id) / 2;
         let home = actor.team as usize;
         let enemy = home ^ 1;
-        let guard = role % 4 == 1;
+        let guard = style.duty == tactics::Duty::Anchor;
         let flags = frame.objectives.flags;
         let carrying = flags[enemy].carrier == Some(actor.id);
         if self.returning != carrying {
@@ -472,7 +484,7 @@ impl Mind {
             .filter(|(pos, tick)| frame.tick - *tick < 3 * HZ && !at(actor.pos, *pos, RADIUS));
         let goal = match frame.mode {
             Mode::Competitive => self.competitive_goal(frame, actor, style),
-            Mode::Ctf => self.relay.goal(frame, actor),
+            Mode::Ctf => self.relay.goal(frame, actor, style),
             Mode::BattleRoyale => self.royale_goal(frame, actor, style)?,
             Mode::Tdm | Mode::Lives => {
                 pursue.map_or_else(|| self.roam(frame, actor, style), |pair| pair.0)
@@ -511,7 +523,24 @@ impl Mind {
             cmd.my = v.y.signum() as i8;
             cmd.walk = true;
         } else if !at(actor.pos, destination, WAYPOINT) {
-            self.navigate(frame, actor, destination, &mut cmd);
+            let fighting = target.is_some()
+                && response.is_none()
+                && !tactics::urgent(frame, actor)
+                && !self.travel.committed(frame.tick)
+                && (self.retreat.is_some()
+                    || matches!(
+                        order.action,
+                        program::Action::Strafe | program::Action::Flank
+                    ));
+            let delta = destination - actor.pos;
+            if fighting && frame.terrain().walk(actor.pos, delta.x, delta.y) == destination {
+                (cmd.mx, cmd.my) = Command::direction(delta.x as i16, delta.y as i16);
+                self.path.clear();
+                self.destination = None;
+                self.next_route = frame.tick;
+            } else {
+                self.navigate(frame, actor, destination, &mut cmd);
+            }
         } else {
             cmd.aim = self
                 .sweep

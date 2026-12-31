@@ -76,12 +76,12 @@ impl Sweep {
         let map = frame.terrain();
         let sites = map.sites;
         let areas = [sites[0], sites[1], map.spawns[usize::from(attacking)][0]];
-        let mut teammates = frame
+        let teammates = frame
             .players
             .iter()
             .filter(|p| p.id != actor.id && actor.allied(p) && p.alive());
-        let solo = teammates.clone().next().is_none();
-        let chase = attacking || !teammates.any(|p| p.bot && p.id > actor.id);
+        let solo = teammates.count() == 0;
+        let chase = attacking || solo || style.duty == tactics::Duty::Scout;
         let next = || {
             [primary, primary ^ 1, ENTRY]
                 .into_iter()
@@ -205,10 +205,10 @@ impl Mind {
             {
                 return self.sweep.guard(frame, actor, site, style);
             }
-            plan ^ usize::from(role % 4 == 1)
+            plan ^ usize::from(style.duty == tactics::Duty::Scout)
         } else {
             let spawns = &frame.map().spawns[1];
-            let offset = spawns[role] - spawns[0];
+            let offset = spawns[role % spawns.len()] - spawns[0];
             let axis = sites[1] - sites[0];
             let lane = offset.x * axis.x + offset.y * axis.y;
             usize::from(lane > 0 || lane == 0 && style.roll(0, 2) != 0)

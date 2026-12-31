@@ -134,7 +134,8 @@ impl Mind {
         let around = detour(frame, actor, goal, threat, &mines);
         if around.is_none_or(|(blocked, _)| blocked)
             && self.target.is_none()
-            && style.jump >= 55
+            && style.jump > 0
+            && (style.jump >= 55 || self.stuck >= 2 || style.skill >= 90)
             && self.travel.clear_mines(frame, actor, goal, &mines, cmd)
         {
             return;

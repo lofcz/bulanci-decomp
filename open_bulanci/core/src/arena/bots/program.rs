@@ -68,6 +68,8 @@ pub(super) struct Agent {
     health: i16,
     urgent: bool,
     request: bool,
+    duty: tactics::Duty,
+    airborne: bool,
 }
 
 pub(super) fn explain(error: Error) -> anyhow::Error {
@@ -147,6 +149,7 @@ impl Program {
         env.raw_set("magazine", magazine)?;
         env.raw_set("weapon", guns)?;
         env.raw_set("hz", HZ)?;
+        env.raw_set("bodyHeight", HEIGHT)?;
         env.raw_set("sniperRange", crate::arena::combat::SNIPER_RANGE)?;
         env.raw_set("require", &require)?;
         env.set_readonly(true);
@@ -214,6 +217,17 @@ impl Program {
             }
             Ok(n)
         };
+        let preference = |name: &str, fallback: &str| {
+            trait_value(
+                if profile.contains_key(name)? {
+                    name
+                } else {
+                    fallback
+                },
+                0,
+                100,
+            )
+        };
         let style = Style {
             seed: identity.seed ^ u32::from(frame.round).wrapping_mul(0x85ebca6b) ^ actor.spawned,
             skill: trait_value("aim", 0, 100)?,
@@ -229,8 +243,11 @@ impl Program {
             teamwork: trait_value("teamwork", 0, 100)?,
             patience: trait_value("patience", 0, 100)?,
             utility: trait_value("utility", 0, 100)?,
+            anchor: preference("anchor", "patience")?,
+            scout: preference("scout", "aggression")?,
+            duty: tactics::Duty::Support,
         };
-        let world = self.lua.create_table_with_capacity(0, 24)?;
+        let world = self.lua.create_table_with_capacity(0, 28)?;
         let ammo = self.lua.create_table_with_capacity(Weapon::ALL.len(), 1)?;
         world.raw_set("ammo", &ammo)?;
         world.raw_set("id", actor.id)?;
@@ -249,6 +266,8 @@ impl Program {
             health: 0,
             urgent: false,
             request: false,
+            duty: tactics::Duty::Support,
+            airborne: false,
         })
     }
 }
@@ -382,6 +401,8 @@ impl Agent {
             && self.health == actor.hp
             && self.urgent == urgent
             && self.request == request
+            && self.duty == self.style.duty
+            && self.airborne == actor.motion.airborne()
             && !staggered(frame, actor, LOOK_INTERVAL)
         {
             return Ok(self.order);
@@ -418,7 +439,17 @@ impl Agent {
         )?;
         world.raw_set("lastSeen", last_seen)?;
         world.raw_set("alert", alert)?;
-        world.raw_set("airborne", actor.velocity.z != 0)?;
+        world.raw_set("airborne", actor.motion.airborne())?;
+        world.raw_set("height", target.map_or(0, |t| actor.pos.z - t.pos.z))?;
+        world.raw_set("enemyAirborne", target.is_some_and(|t| t.airborne))?;
+        world.raw_set(
+            "duty",
+            match self.style.duty {
+                tactics::Duty::Anchor => "anchor",
+                tactics::Duty::Scout => "scout",
+                tactics::Duty::Support => "support",
+            },
+        )?;
         world.raw_set("roll", self.style.roll(frame.tick / (HZ * 2), 100))?;
         self.policy.budget.set(4_000);
         let (gun, action, left): (Option<u8>, mlua::LuaString, Option<bool>) =
@@ -445,6 +476,8 @@ impl Agent {
         self.health = actor.hp;
         self.urgent = urgent;
         self.request = request;
+        self.duty = self.style.duty;
+        self.airborne = actor.motion.airborne();
         self.order = Order {
             weapon,
             action,

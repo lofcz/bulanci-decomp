@@ -54,5 +54,7 @@ return function(name, skill, roll)
     bot.recoil = grade(12, 72, 95)
     bot.jump = math.floor(bot.mobility * grade(19, 84, 100) / 100)
     bot.burst = grade(6, 4, 3)
+    bot.anchor = math.floor((2 * bot.patience + bot.teamwork + 100 - bot.aggression) / 4)
+    bot.scout = math.floor((2 * bot.mobility + bot.aggression + bot.attention + 100 - bot.teamwork) / 5)
     return table.freeze(bot)
 end

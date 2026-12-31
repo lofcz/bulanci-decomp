@@ -12,6 +12,65 @@ pub(super) const DIRECTIONS: [(i32, i32); 8] = [
 ];
 const COVER_DISTANCE: i32 = 165;
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(super) enum Duty {
+    Anchor,
+    Scout,
+    #[default]
+    Support,
+}
+
+pub(super) fn deploy(frame: &Frame, minds: &mut [Mind]) {
+    if !matches!(frame.mode, Mode::Competitive | Mode::Ctf) {
+        return;
+    }
+    for team in 0..2 {
+        let players = frame.players.iter().filter(|p| p.team == team && p.alive());
+        let bots = players.clone().filter_map(|p| {
+            let style = minds.get(p.id as usize)?.agent.as_ref()?.style;
+            let carrying = match frame.mode {
+                Mode::Competitive => {
+                    frame.objectives.bomb.attackers == team
+                        && frame.objectives.bomb.carrier == Some(p.id)
+                }
+                Mode::Ctf => frame.objectives.flags[1 - team as usize].carrier == Some(p.id),
+                _ => false,
+            };
+            (!carrying).then_some((p.id, style))
+        });
+        let anchor = if players.count() >= 3 && bots.clone().count() > 1 {
+            bots.clone()
+                .max_by_key(|(_, style)| (style.anchor, style.seed))
+                .map(|(id, _)| id)
+        } else {
+            None
+        };
+        let scout = bots
+            .filter(|(id, _)| Some(*id) != anchor)
+            .max_by_key(|(_, style)| (style.scout, style.seed))
+            .map(|(id, _)| id);
+        for (actor, mind) in frame.players.iter().zip(&mut *minds) {
+            if actor.team != team {
+                continue;
+            }
+            let Some(agent) = mind.agent.as_mut() else {
+                continue;
+            };
+            let duty = if Some(actor.id) == anchor {
+                Duty::Anchor
+            } else if Some(actor.id) == scout {
+                Duty::Scout
+            } else {
+                Duty::Support
+            };
+            if agent.style.duty != duty {
+                agent.style.duty = duty;
+                mind.sweep = competitive::Sweep::default();
+            }
+        }
+    }
+}
+
 pub(super) fn urgent(frame: &Frame, actor: &Actor) -> bool {
     match frame.mode {
         Mode::Ctf => frame
@@ -50,12 +109,13 @@ fn shelter(frame: &Frame, actor: &Actor, enemy: Contact, style: Style) -> Option
             continue;
         }
         for step in [COVER_DISTANCE / 20, COVER_DISTANCE / 10] {
-            let mut spot = actor.pos + Point::new(x * step, y * step, 0);
-            spot.z = map.support(spot);
-            if !map.fits(spot) || (spot.z - actor.pos.z).abs() > HEIGHT {
-                continue;
-            }
-            if frame.mode == Mode::BattleRoyale && !frame.objectives.zone.contains(spot) {
+            let spot = map.walk(actor.pos, x * step, y * step);
+            if within(actor.pos, spot, 2 * RADIUS)
+                || spot.z != map.support(spot)
+                || (spot.z - actor.pos.z).abs() > HEIGHT
+                || !travel::landing_safe(frame, actor, spot)
+                || map.walk(actor.pos, spot.x - actor.pos.x, spot.y - actor.pos.y) != spot
+            {
                 continue;
             }
             let covered = !map.clear(enemy.pos + EYES, spot + EYES);
@@ -160,7 +220,8 @@ impl Mind {
             } else {
                 90
             };
-            let side = Point::new(-turn * v.y.signum() * step, turn * v.x.signum() * step, 0);
+            let span = flat_sq(actor.pos, target.pos).isqrt().max(1) as i32;
+            let side = Point::new(-turn * v.y * step / span, turn * v.x * step / span, 0);
             let forward = if order.action == Action::Flank {
                 Point::new(v.x / 3, v.y / 3, 0)
             } else {

@@ -209,3 +209,101 @@ fn skill_profiles_change_results_across_both_spawn_sides() {
     eprintln!("{count} mirrored matches. Novice/expert totals: scores {scores:?}, kills {kills:?}, shots {shots:?}");
     assert!(scores[1] > scores[0] && kills[1] > kills[0]);
 }
+
+#[test]
+fn the_squad_reassigns_duties_on_pickups_deaths_and_human_handoffs() {
+    use tactics::Duty;
+    let mut frame = crate::arena::Arena::new(Settings {
+        seats: 8,
+        ..Settings::new(Mode::Ctf)
+    })
+    .unwrap()
+    .frame;
+    frame.phase = Phase::Live;
+    let mut inputs = [Command::default(); 8];
+    let mut squad = Squad::default();
+    for (id, name) in [(0, "entry"), (2, "support"), (4, "anchor"), (6, "scout")] {
+        squad.configure(&frame, id, name, 500).unwrap();
+    }
+    let duty = |s: &Squad, i: usize| s.minds[i].agent.as_ref().unwrap().style.duty;
+    squad.command(&frame, &mut inputs);
+    assert_eq!(duty(&squad, 4), Duty::Anchor);
+    assert_eq!(duty(&squad, 6), Duty::Scout);
+    frame.objectives.flags[1].carrier = Some(6);
+    frame.objectives.flags[1].pos = frame.players[6].pos;
+    frame.tick += 1;
+    squad.command(&frame, &mut inputs);
+    assert_eq!(duty(&squad, 6), Duty::Support);
+    assert_eq!(duty(&squad, 0), Duty::Scout);
+    frame.players[4].hp = 0;
+    frame.tick += 1;
+    squad.command(&frame, &mut inputs);
+    assert_eq!(duty(&squad, 2), Duty::Anchor);
+    frame.players[2].bot = false;
+    frame.tick += 1;
+    squad.command(&frame, &mut inputs);
+    assert!(squad.minds[2].agent.is_none());
+    assert_eq!(duty(&squad, 0), Duty::Scout);
+}
+
+#[test]
+fn rooftop_lookouts_hold_high_ground_and_break_exposure_from_below() {
+    let high = Point::new(1696, 944, 64);
+    let low = Point::new(1696, 690, 0);
+    for (seat, target, role, action) in [
+        (high, low, "anchor", Action::Hold),
+        (low, high, "anchor", Action::Cover),
+        (low, high, "entry", Action::Flank),
+    ] {
+        let mut frame = crate::arena::bots::tests::encounter();
+        frame.map = crate::arena::map_id("rooftops").unwrap();
+        frame.mode = Mode::Tdm;
+        frame.players[0].spawn(seat, 0);
+        frame.players[1].spawn(target, 0);
+        frame.players[0].aim = target + EYES;
+        frame.players[0].ammo.fill(0);
+        frame.players[0].ammo[Weapon::MachineGun as usize] = 60;
+        for player in &frame.players {
+            assert_eq!(player.pos.z, frame.terrain().support(player.pos));
+            assert!(frame.terrain().fits(player.pos));
+        }
+        let mut squad = Squad::default();
+        squad.configure(&frame, 0, role, 500).unwrap();
+        let mut inputs = [Command::default(); 2];
+        for tick in 0..HZ {
+            frame.tick = tick;
+            squad.command(&frame, &mut inputs);
+            if squad.minds[0].agent.as_ref().unwrap().seen.is_some() {
+                break;
+            }
+        }
+        let brain = squad.minds[0].agent.as_ref().unwrap();
+        assert_eq!(brain.seen, Some(1));
+        assert_eq!(brain.order.action, action);
+        let mut combat = crate::arena::combat::Combat::default();
+        let mut fired = false;
+        for _ in 0..HZ / 2 {
+            fired |= inputs[0].fire;
+            frame.tick += 1;
+            combat.step(&mut frame, &inputs);
+            if !frame.players[1].alive() {
+                break;
+            }
+            squad.command(&frame, &mut inputs);
+        }
+        let pos = frame.players[0].pos;
+        assert!(fired);
+        match action {
+            Action::Hold => assert_eq!(pos, seat),
+            Action::Cover => assert!(
+                !at(pos, seat, RADIUS),
+                "failed to get out of the open at {pos:?}"
+            ),
+            Action::Flank => assert!(
+                (pos.x - seat.x).abs() > RADIUS,
+                "failed to flank at {pos:?}"
+            ),
+            _ => unreachable!(),
+        }
+    }
+}
