@@ -48,6 +48,12 @@ fn scoped_hits_at_a_visible_head_or_feet_are_also_visible_on_the_wire() {
             14,
         ),
         (
+            "castle",
+            Point::new(1726, 58, 112),
+            Point::new(1984, 316, 157),
+            14,
+        ),
+        (
             "rooftops",
             Point::new(1996, 1560, 106),
             Point::new(1996, 1302, 0),

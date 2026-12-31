@@ -113,8 +113,14 @@ impl Combat {
             to,
         });
         if weapon == Weapon::Sniper {
-            to = from + normalized(to - from, SNIPER_RANGE);
-            let trace = self.impact(frame, player, from, to, rewind);
+            let aim = to;
+            to = from + normalized(aim - from, SNIPER_RANGE);
+            let trace = if from.distance_squared(aim) < i64::from(SNIPER_RANGE).pow(2) {
+                self.impact(frame, player, from, aim, rewind)
+                    .or_else(|| self.impact(frame, player, aim, to, rewind))
+            } else {
+                self.impact(frame, player, from, to, rewind)
+            };
             let mut slug = Projectile {
                 owner: player,
                 weapon,
