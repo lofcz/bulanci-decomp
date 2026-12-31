@@ -8,6 +8,7 @@ use bulanci_core::arena::Point;
 pub(super) struct Handle {
     id: Id,
     key: usize,
+    corner: Option<(usize, &'static str)>,
     pub point: Point,
 }
 
@@ -20,30 +21,39 @@ impl Editor {
         let layout = &self.doc.full.interactions;
         let mut nearest = None;
         let mut radius = 8.;
-        let mut offer = |key, point| {
+        let mut offer = |key, point, corner| {
             let d = dist(self.view.camera.project(point), cursor);
             if d < radius || d == radius && key == self.logic.key {
-                nearest = Some(Handle { id, key, point });
+                nearest = Some(Handle {
+                    id,
+                    key,
+                    point,
+                    corner,
+                });
                 radius = d;
             }
         };
         match id.0 {
             Kind::Flow => {
                 for (i, &p) in layout.currents[id.1].path.iter().enumerate() {
-                    offer(i, p)
+                    offer(i, p, None)
                 }
             }
             Kind::Sentry => {
                 for (i, lane) in layout.sentries[id.1].lanes.iter().enumerate() {
-                    offer(i, lane.muzzle)
+                    offer(i, lane.muzzle, None)
+                }
+                for (i, zone) in layout.sentries[id.1].exclusions.iter().enumerate() {
+                    offer(self.logic.key, zone.min, Some((i, "min")));
+                    offer(self.logic.key, zone.max, Some((i, "max")));
                 }
             }
-            Kind::Pipe => offer(0, layout.pipes[id.1].exit),
+            Kind::Pipe => offer(0, layout.pipes[id.1].exit, None),
             Kind::Actor if !self.running && !self.doc.sliced => {
                 let clip = &layout.animations[id.1];
                 for (i, frame) in clip.frames.iter().enumerate() {
                     if frame.offset != Point::default() || self.logic.preview {
-                        offer(i, clip.anchor + frame.offset);
+                        offer(i, clip.anchor + frame.offset, None);
                     }
                 }
             }
@@ -68,7 +78,10 @@ impl Editor {
             let item = &mut id.0.items(level)?[id.1];
             let point = match id.0 {
                 Kind::Flow => &mut item["path"][key],
-                Kind::Sentry => &mut item["lanes"][key]["muzzle"],
+                Kind::Sentry => match handle.corner {
+                    Some((index, name)) => &mut item["exclusions"][index][name],
+                    None => &mut item["lanes"][key]["muzzle"],
+                },
                 Kind::Pipe => &mut item["exit"],
                 Kind::Actor => {
                     let frame = &mut item["frames"][key];

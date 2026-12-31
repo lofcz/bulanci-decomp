@@ -128,6 +128,12 @@ pub(super) fn move_item(kind: Kind, item: &mut Value, delta: Vec3) -> Result<()>
                     move_point(&mut lane[key]);
                 }
             }
+            if let Some(zones) = item.get_mut("exclusions").and_then(Value::as_array_mut) {
+                for zone in zones {
+                    move_point(&mut zone["min"]);
+                    move_point(&mut zone["max"]);
+                }
+            }
         }
         Kind::Flow => {
             for p in item["path"].as_array_mut().context("Missing stream")? {
@@ -157,16 +163,20 @@ pub(super) fn shift_part(level: &mut Value, part: usize, delta: Vec3) {
             .iter_mut()
             .filter(|v| index(&v["body"]) == Some(part))
         {
-            let Some(lanes) = sentry["lanes"].as_array_mut() else {
-                continue;
-            };
-            for lane in lanes {
-                shift(&mut lane["muzzle"], delta, false);
-                for field in ["min", "max"] {
-                    shift(&mut lane[field], delta, false);
-                    for i in 0..3 {
-                        let n = lane[field][i].as_i64().unwrap_or_default();
-                        lane[field][i] = json!(n.clamp(0, limit[i]));
+            for name in ["lanes", "exclusions"] {
+                let Some(zones) = sentry.get_mut(name).and_then(Value::as_array_mut) else {
+                    continue;
+                };
+                for zone in zones {
+                    if let Some(muzzle) = zone.get_mut("muzzle") {
+                        shift(muzzle, delta, false);
+                    }
+                    for field in ["min", "max"] {
+                        shift(&mut zone[field], delta, false);
+                        for i in 0..3 {
+                            let n = zone[field][i].as_i64().unwrap_or_default();
+                            zone[field][i] = json!(n.clamp(0, limit[i]));
+                        }
                     }
                 }
             }

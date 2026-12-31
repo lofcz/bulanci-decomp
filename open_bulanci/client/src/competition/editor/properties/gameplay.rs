@@ -2,6 +2,7 @@ mod sound;
 mod track;
 use super::super::document::{index, vector, Id};
 use super::*;
+use bulanci_core::arena::interactions::Sentry;
 
 pub(super) enum Control {
     Button(Press),
@@ -23,6 +24,8 @@ pub(super) enum Press {
     SelectSupports,
     ToggleBreak,
     InsertLane,
+    AddExclusion,
+    RemoveExclusion(usize),
     FitArea,
     FitMine,
     Pause(bool),
@@ -250,6 +253,29 @@ impl Editor {
                 rows.extend(triple(&format!("{lane}/max"), ["Max X", "Max Y", "Max Z"]));
                 rows.push(button("Expand", "Add lane", Press::InsertLane));
                 rows.push(button("Delete", "Cut lane", Press::Remove));
+                rows.push(Row::title("Hold fire"));
+                rows.push(Row::toggle(
+                    "If flanked",
+                    v["crossfire_lockout"] == true,
+                    Field::Toggle(path("crossfire_lockout")),
+                ));
+                let zones = list(v, "/exclusions");
+                if zones.len() < Sentry::MAX_EXCLUSIONS {
+                    rows.push(button("Add zone", "Around body", Press::AddExclusion));
+                }
+                for n in 0..zones.len() {
+                    let zone = format!("exclusions/{n}");
+                    rows.push(button(
+                        "Remove",
+                        &format!("Zone {}", n + 1),
+                        Press::RemoveExclusion(n),
+                    ));
+                    rows.extend(triple(
+                        &format!("{zone}/min"),
+                        ["From X", "From Y", "From Z"],
+                    ));
+                    rows.extend(triple(&format!("{zone}/max"), ["To X", "To Y", "To Z"]));
+                }
             }
             Kind::Mine => {
                 rows.push(preview);
@@ -401,6 +427,27 @@ impl Editor {
                 self.view.frame_selection(&self.doc);
             }
             Control::Button(Press::InsertLane) => self.logic_tool(Kind::Sentry)?,
+            Control::Button(Press::AddExclusion) => {
+                let map = &self.doc.full;
+                let body = &map.parts[usize::from(map.interactions.sentries[id.1].body)];
+                let zone = json!({
+                    "min":[(body.min.x-32).max(0),(body.min.y-32).max(0),body.min.z],
+                    "max":[(body.max.x+32).min(map.width),(body.max.y+32).min(map.height),body.max.z]
+                });
+                self.doc.edit("Add hold-fire zone", |src, _| {
+                    let entry = &mut id.0.items(src)?[id.1]["exclusions"];
+                    if entry.is_null() {
+                        *entry = json!([]);
+                    }
+                    let zones = entry.as_array_mut().context("Missing hold-fire zones")?;
+                    ensure!(
+                        zones.len() < Sentry::MAX_EXCLUSIONS,
+                        "Too many hold-fire zones"
+                    );
+                    zones.push(zone);
+                    Ok(())
+                })?;
+            }
             Control::Button(Press::Preview) => {
                 ensure!(
                     !self.doc.sliced,
@@ -640,6 +687,13 @@ fn change(src: &mut Value, id: Id, key: &mut usize, action: Press) -> Result<()>
     let v = &mut id.0.items(src)?[id.1];
 
     match action {
+        Press::RemoveExclusion(n) => {
+            let zones = v["exclusions"]
+                .as_array_mut()
+                .context("Missing hold-fire zones")?;
+            ensure!(n < zones.len(), "Missing hold-fire zone");
+            zones.remove(n);
+        }
         Press::ToggleBreak => {
             let broken = v["on_break"] != true;
             v["on_break"] = json!(broken);

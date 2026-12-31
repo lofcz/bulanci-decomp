@@ -347,6 +347,105 @@ fn connect_ramp_to_named_floor_and_refit_only_blocked_markers() -> Result<()> {
 }
 
 #[test]
+#[ignore = "requires a wgpu adapter"]
+fn sentry_exclusion_handles_and_labels_reach_the_viewport_and_undo_cleanly() -> Result<()> {
+    use crate::{font::load_bitmap_font_from_bytes, gpu::Renderer};
+    let font = load_bitmap_font_from_bytes(
+        include_bytes!("../../../../../assets/fonts/bitmap/font_large.png"),
+        include_bytes!("../../../../../assets/fonts/bitmap/font_large.json"),
+    )?;
+    let font = Font(&font);
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let cast = crate::competition::studio::Cast::load()?;
+    let mut canvas = Canvas::new();
+    let mut draw = |e: &Editor, name: &str| -> Result<image::RgbaImage> {
+        canvas.clear();
+        e.draw(&mut canvas, &font, &cast);
+        renderer.draw(&canvas)?;
+        let image = renderer.capture()?;
+        if let Some(folder) = std::env::var_os("BULANCI_EDITOR_CAPTURE") {
+            image.save(Path::new(&folder).join(format!("{name}.png")))?;
+        }
+        Ok(image)
+    };
+    let dir = Sandbox::new()?;
+    let mut e = template(&dir, "retail_eight_bit")?;
+    e.select(Id(Kind::Sentry, 0), false);
+    e.view.logic = true;
+    e.view.frame_selection(&e.doc);
+    e.scroll = field(&e, "If flanked").saturating_sub(1);
+    let pair = draw(&e, "cover-zones")?;
+    e.modify(field(&e, "Remove"), 0, None)?;
+    let single = draw(&e, "cover-zone")?;
+    let changed = pair
+        .enumerate_pixels()
+        .filter(|(x, y, p)| *x < 500 && (70..500).contains(y) && *p != single.get_pixel(*x, *y))
+        .count();
+    assert!(changed > 60, "Only {changed} pixels shown in the 3D view");
+    e.doc.undo(false)?;
+    let restored = draw(&e, "cover-restored")?;
+    assert!(restored
+        .enumerate_pixels()
+        .all(|(x, y, p)| x < 50 || p == pair.get_pixel(x, y)));
+    Ok(())
+}
+
+#[test]
+fn guard_hold_fire_zones_follow_the_body_and_survive_a_round_trip() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut e = dir.blank()?;
+    paint(&mut e, Kind::Sentry, [384., 640., 0.], [1024., 640., 0.])?;
+    e.modify(field(&e, "If flanked"), 0, None)?;
+    e.modify(field(&e, "Add zone"), 0, None)?;
+    let guard = &e.doc.full.interactions.sentries[0];
+    assert!(guard.crossfire_lockout);
+    let initial = guard.exclusions[0].clone();
+    let lane = guard.lanes[0].clone();
+    let body = Id(Kind::Part, usize::from(guard.body));
+    let cursor = e.view.camera.project(initial.min);
+    let handle = e.handle_at(cursor).unwrap();
+    let delta = Point::new(-32, -64, 0);
+    e.move_handle(handle, [-32., -64., 0.])?;
+    let guard = &e.doc.full.interactions.sentries[0];
+    assert_eq!(guard.exclusions[0].min, initial.min + delta);
+    assert_eq!(guard.exclusions[0].max, initial.max);
+    assert_eq!(guard.lanes[0], lane);
+    assert!(e
+        .view
+        .under(&e.doc, e.view.camera.project(initial.min))
+        .contains(&Id(Kind::Sentry, 0)));
+    e.modify(field(&e, "To Z"), 0, Some("85"))?;
+    e.modify(field(&e, "Remove"), 0, None)?;
+    assert!(e.doc.full.interactions.sentries[0].exclusions.is_empty());
+    e.doc.undo(false)?;
+    e.select(body, false);
+    let move_by = [128., 32., 0.];
+    e.doc.translate(move_by)?;
+    let zone = &e.doc.full.interactions.sentries[0].exclusions[0];
+    assert_eq!(zone.min, initial.min + delta + Point::new(128, 32, 0));
+    assert_eq!(zone.max.z, 85);
+    e.doc.duplicate(128)?;
+    let guards = &e.doc.full.interactions.sentries;
+    let [original, copy] = guards.as_slice() else {
+        panic!("missing duplicated guard")
+    };
+    let displacement = copy.lanes[0].muzzle - original.lanes[0].muzzle;
+    assert_ne!(displacement, Point::default());
+    assert_eq!(
+        copy.exclusions[0].min,
+        original.exclusions[0].min + displacement
+    );
+    assert_eq!(
+        copy.exclusions[0].max,
+        original.exclusions[0].max + displacement
+    );
+    e.project.save(&mut e.doc)?;
+    let saved = Editor::open(&e.project.path, 0)?;
+    assert_eq!(saved.doc.full.interactions, e.doc.full.interactions);
+    Ok(())
+}
+
+#[test]
 fn moving_actor_frame_edits_and_sentry_triggers_survive_save() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut e = dir.blank()?;

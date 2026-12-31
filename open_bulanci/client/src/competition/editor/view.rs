@@ -327,6 +327,12 @@ impl View {
                         .for_each(&mut include);
                     include(cam.project(lane.muzzle));
                 }
+                for zone in &map.sentries[id.1].exclusions {
+                    Bounds::between(zone.min, zone.max)
+                        .faces(cam)
+                        .into_iter()
+                        .for_each(&mut include);
+                }
             }
             _ => {}
         }
@@ -428,10 +434,17 @@ impl View {
                 continue;
             }
             if id.0 == Kind::Sentry {
-                let hit = doc.full.interactions.sentries[id.1]
+                let guard = &doc.full.interactions.sentries[id.1];
+                let hit = guard
                     .lanes
                     .iter()
                     .filter_map(|lane| Bounds::between(lane.min, lane.max).hit(ray))
+                    .chain(
+                        guard
+                            .exclusions
+                            .iter()
+                            .filter_map(|zone| Bounds::between(zone.min, zone.max).hit(ray)),
+                    )
                     .max_by(f32::total_cmp);
                 if let Some(depth) = hit {
                     hits.push((id, depth, 0.))

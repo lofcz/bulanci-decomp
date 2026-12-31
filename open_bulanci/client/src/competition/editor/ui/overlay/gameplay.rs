@@ -275,6 +275,26 @@ impl Editor {
                 }
 
                 Kind::Sentry => {
+                    for (n, zone) in list(v, "/exclusions").iter().enumerate() {
+                        let region = box_of(zone).translate(move_by);
+                        draw_box(c, cam, region, if selected { ACCENT } else { dim });
+                        if selected {
+                            dot(c, project(region.lo), ACCENT, 4.);
+                            dot(c, project(region.hi), ACCENT, 4.);
+                            let name = format!("Hold {}", n + 1);
+                            let mut label = project(region.center());
+                            let left = region
+                                .faces(cam)
+                                .iter()
+                                .map(|p| p[0])
+                                .fold(label[0], f32::min);
+                            let width = f.width(&name) as f32;
+                            if label[0] - left < width * 0.5 + 12. && left > width + 65. {
+                                label[0] = left - width * 0.5 - 12.;
+                            }
+                            caption(c, f, label, &name, ACCENT);
+                        }
+                    }
                     let lanes = list(v, "/lanes");
                     for (n, lane) in lanes.iter().enumerate() {
                         let active = selected && n == self.logic.key % lanes.len();
