@@ -99,12 +99,12 @@ impl View<'_> {
                     .streak(at((t - 1.42).max(0.)), pos, 1.48, tint(color, fade));
                 self.dab(Brush::Chip, pos, 2.1, 2.1, tint(INCANDESCENT, fade));
             } else if finish == Finish::Rip {
-                self.dab(
+                self.tumble(
                     Brush::Feather,
                     pos,
-                    6.,
-                    7.,
+                    [6., 7.],
                     tint(pigment, 1. - unit(age, 28)),
+                    a + t * (0.13 + 0.18 * c),
                 );
             } else {
                 let half = if finish == Finish::Splinter {

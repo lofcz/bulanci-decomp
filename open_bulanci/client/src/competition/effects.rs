@@ -142,6 +142,11 @@ impl View<'_> {
             .billboard(&self.art.atlas, Some(brush.rect()), area, color, pos);
     }
 
+    fn tumble(&mut self, brush: Brush, pos: Point, size: [f32; 2], color: Color, roll: f32) {
+        self.scene
+            .tumble(&self.art.atlas, brush.rect(), size, color, pos, roll);
+    }
+
     fn glow(&mut self, pos: Point, reach: f32, color: [u8; 3], strength: f32) {
         self.dab(Brush::Haze, pos, reach, reach, tint(color, strength));
     }

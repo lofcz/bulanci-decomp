@@ -581,6 +581,42 @@ fn landing_ring_tracks_the_ramp_and_stays_hidden_under_a_bridge() -> anyhow::Res
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn tumbling_debris_rotates_around_its_center_without_piercing_cover() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let camera = Camera {
+        center: [1024., 768., 96.],
+        pitch: std::f32::consts::FRAC_PI_2,
+        ..Default::default()
+    };
+    let tag = Texture::from_rgba(1, 1, vec![255, 0, 255, 255])?;
+    let empty = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+    let mut particle = |z, roll| {
+        let mut scene = Scene::new(camera, &frame);
+        scene.tumble(
+            &tag,
+            Rect::new(0., 0., 1., 1.),
+            [-32., 6.],
+            Color::WHITE,
+            Point::new(1024, 768, z),
+            roll,
+        );
+        draw(scene, &mut canvas, &mut renderer)
+    };
+    let a = particle(125, 0.)?;
+    let b = particle(125, std::f32::consts::FRAC_PI_2)?;
+    for (x, y) in [(388, 288), (412, 312)] {
+        assert_ne!(a.get_pixel(x, 300), empty.get_pixel(x, 300));
+        assert_eq!(b.get_pixel(x, 300), empty.get_pixel(x, 300));
+        assert_ne!(b.get_pixel(400, y), empty.get_pixel(400, y));
+    }
+    assert_eq!(empty, particle(38, 1.3)?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn falling_fabric_and_wood_have_frayed_edges_and_snapped_ends() -> anyhow::Result<()> {
     use bulanci_core::arena::map::Material;
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;

@@ -147,6 +147,13 @@ impl Camera {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Projection {
+    Upright,
+    Tumble(f32),
+    Volume(u32),
+}
+
 struct Sprite {
     base: Texture,
     relief: Option<(Texture, Texture)>,
@@ -154,7 +161,7 @@ struct Sprite {
     screen: Rect,
     tint: Color,
     feet: Point,
-    volume: Option<u32>,
+    projection: Projection,
 }
 
 struct Flash {
@@ -296,6 +303,32 @@ impl Scene {
         self.push_sprite(texture, None, source, screen, tint, feet);
     }
 
+    pub(super) fn tumble(
+        &mut self,
+        texture: &Texture,
+        source: Rect,
+        size: [f32; 2],
+        tint: Color,
+        center: Point,
+        roll: f32,
+    ) {
+        let [w, h] = size.map(|length| length * self.camera.zoom);
+        let [x, y] = self.camera.project(center);
+        let bounds = |w: f32, h: f32| Rect::new(x - 0.5 * w, y - 0.5 * h, w, h);
+        let span = w.hypot(h);
+        if let Some(sprite) = self.push_sprite(
+            texture,
+            None,
+            Some(source),
+            bounds(span, span),
+            tint,
+            center,
+        ) {
+            sprite.projection = Projection::Tumble(roll);
+            sprite.screen = bounds(w, h);
+        }
+    }
+
     pub(super) fn plume(
         &mut self,
         texture: &Texture,
@@ -316,7 +349,7 @@ impl Scene {
             return;
         }
         if let Some(sprite) = self.push_sprite(texture, None, source, screen, tint, center) {
-            sprite.volume = Some(slot as u32);
+            sprite.projection = Projection::Volume(slot as u32);
             if slot == next {
                 self.volumes.push(origin);
             }
@@ -372,7 +405,7 @@ impl Scene {
             screen,
             tint,
             feet,
-            volume: None,
+            projection: Projection::Upright,
         });
         self.sprites.last_mut()
     }

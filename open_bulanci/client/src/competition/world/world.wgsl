@@ -159,6 +159,8 @@ fn ground_light(p:vec3f) -> f32 {
     return 1.-mix(center.y,0.25*(a.y+b.y+c.y+d.y),penumbra);
 }
 
+const tumble=6u;
+
 struct Sprite {
     @builtin(position) pixel:vec4f,
     @location(0) pos:vec3f,
@@ -201,11 +203,15 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
         let width = max(area.w,1.5/scene.center.w);
         let side = (scene.right.xyz*left.x+scene.down.xyz*left.y)*(disc.y*width*0.5);
         p = mix(feet,area.xyz,c.x) + side;
+    } else if kind==tumble {
+        let reach=area.zw*disc*0.5/scene.center.w;
+        let r=vec2f(slope.y,slope.x)*reach.x+vec2f(-slope.x,slope.y)*reach.y;
+        p=feet+scene.right.xyz*r.x+scene.down.xyz*r.y;
     } else {
         let screen = area.xy + area.zw*c;
         let shift = (screen-project(feet))/scene.center.w;
         p = feet + scene.right.xyz*shift.x + scene.down.xyz*shift.y;
-        if kind>=6u {
+        if kind>tumble {
             p += scene.eye.xyz*slope.x;
             let shift_to_center = (area.zw*(0.5-c))/scene.center.w;
             let middle = p+scene.right.xyz*shift_to_center.x+scene.down.xyz*shift_to_center.y;
@@ -280,7 +286,7 @@ fn figure(v:Sprite) -> Figure {
     let texel = vec2i(floor(v.uv));
     let uv=v.uv/vec2f(textureDimensions(base_sheet));
     var dye=vec4f(0.);
-    if v.kind==1u {
+    if v.kind==1u || v.kind==tumble {
         dye=textureSampleLevel(base_sheet,portrait,uv,v.mip);
     } else {
         dye=textureLoad(base_sheet,texel,0);
@@ -292,7 +298,7 @@ fn figure(v:Sprite) -> Figure {
     var n = scene.eye.xyz;
     var p = v.pos;
     var gloss = 0.1;
-    if v.kind>=6u {
+    if v.kind>tumble {
         p+=scene.eye.xyz*max(0.,(v.source.z+0.65-p.z)/max(0.07,scene.eye.z));
         let ray=p-v.source.xyz;
         let open=visible(v.kind,ray,length(ray),v.source.w);
@@ -314,7 +320,7 @@ fn figure(v:Sprite) -> Figure {
         p += scene.eye.xyz*channels.r*12.;
     }
     var sunlight_amount=v.sunlight;
-    if v.kind<6u {
+    if v.kind<=tumble {
         sunlight_amount=sunshine(p+n*1.25);
     }
     let lit=illuminate(p,n,v.pixel.xy,diffuse.rgb,gloss,sunlight_amount);

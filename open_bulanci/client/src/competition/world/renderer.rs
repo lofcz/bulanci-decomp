@@ -1,7 +1,9 @@
 use super::geometry::{Batch, Chunk, Geometry, Instance, Vertex};
 use super::lighting::{self, Uniforms};
 use super::textures::{self, descriptor, paint::Artwork, Key, Sheets};
-use super::{delta, dot, vector, Decal, Finish, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH};
+use super::{
+    delta, dot, vector, Decal, Finish, Projection, Scene, Vec3, HEIGHT, VOLUME_RANGE, WIDTH,
+};
 use crate::gfx::{Color, Rect};
 use anyhow::Result;
 use bulanci_core::arena::destruction::{Fragment, Terrain};
@@ -18,6 +20,7 @@ const CONTACT: u32 = 2;
 const GLOW: u32 = 3;
 const STREAK: u32 = 4;
 const CAST_SHADOW: u32 = 5;
+const TUMBLE: u32 = 6;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -488,6 +491,14 @@ fn batch_by_sheet(sprites: &mut [(u32, Key, Billboard)]) {
     };
     for (layer, _, item) in sprites.iter_mut() {
         let [x, y, w, h] = item.area;
+        let [x, y, w, h] = if item.kind == TUMBLE {
+            let [s, c] = item.slope;
+            let rw = (c * w).abs() + (s * h).abs();
+            let rh = (s * w).abs() + (c * h).abs();
+            [x + (w - rw) * 0.5, y + (h - rh) * 0.5, rw, rh]
+        } else {
+            item.area
+        };
         let columns = span(x, x + w, COLS);
         let rows = span(y, y + h, ROWS);
         let range = |row: usize| row * COLS + columns.start()..=row * COLS + columns.end();
@@ -737,20 +748,25 @@ impl Renderer {
                 continue;
             };
             let area = |r: Rect| [r.x, r.y, r.width, r.height];
-            let (feet, kind, slope) = if let Some(index) = item.volume {
-                let source = vector(scene.volumes[index as usize]);
-                let offset = dot(delta(vector(item.feet), source), front);
-                (
-                    source,
-                    lighting::FIRST_VOLUME + index,
-                    [offset, VOLUME_RANGE],
-                )
-            } else {
-                (
+            let (feet, kind, slope) = match item.projection {
+                Projection::Volume(index) => {
+                    let source = vector(scene.volumes[index as usize]);
+                    let offset = dot(delta(vector(item.feet), source), front);
+                    (
+                        source,
+                        lighting::FIRST_VOLUME + index,
+                        [offset, VOLUME_RANGE],
+                    )
+                }
+                Projection::Tumble(roll) => {
+                    let (s, c) = roll.sin_cos();
+                    (vector(item.feet), TUMBLE, [s, c])
+                }
+                Projection::Upright => (
                     vector(item.feet),
                     u32::from(item.relief.is_some()),
                     floor_gradient(map, item.feet),
-                )
+                ),
             };
             self.layers.push((
                 0,

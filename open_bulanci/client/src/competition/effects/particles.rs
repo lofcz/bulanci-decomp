@@ -53,7 +53,7 @@ impl View<'_> {
             Cue::Hurt(victim, damage, incoming) => {
                 self.spray(frame, pos, incoming, seed, age, damage);
                 let count = 2 + usize::from(damage) / 26;
-                self.feathers(pos, seed + f32::from(victim), age, count, false);
+                self.feathers(frame, pos, seed + f32::from(victim), age, count, false);
             }
             Cue::Death(victim) => {
                 let fade = 1. - unit(age, HZ);
@@ -81,6 +81,7 @@ impl View<'_> {
                     );
                 }
                 self.feathers(
+                    frame,
                     pos + Point::new(0, 0, 14),
                     seed + f32::from(victim),
                     age,
@@ -237,22 +238,31 @@ impl View<'_> {
                 color
             };
             let size = 4. + twinkle * 4.;
-            self.dab(
+            self.tumble(
                 Brush::Shard,
                 shard,
-                size,
-                size * 1.6,
+                [size * (0.39 + 0.61 * twinkle), size * 1.6],
                 tint(ink, 1. - unit(age, 35)),
+                angle + t * (0.13 + 0.22 * c),
             );
         }
     }
 
-    fn feathers(&mut self, pos: Point, seed: f32, age: u32, count: usize, death: bool) {
+    fn feathers(
+        &mut self,
+        frame: &Frame,
+        pos: Point,
+        seed: f32,
+        age: u32,
+        count: usize,
+        death: bool,
+    ) {
         let lifespan = if death { 78 } else { 36 };
         if age >= lifespan || self.camera.zoom < 0.25 {
             return;
         }
         let t = unit(age, lifespan);
+        let terrain = frame.terrain();
         let width = if death { 85. } else { 38. };
         let height = if death { 59. } else { 31. };
         for i in 0..count {
@@ -265,17 +275,16 @@ impl View<'_> {
             let point = offset(pos, reach * c + drift, reach * s, hop + t * wave * 5.);
             let side = if i % 2 == 0 { 1. } else { -1. };
             let size = if death { 11.6 } else { 8. };
-            let mut area = self.area(point, size * (0.75 + 0.22 * wave), size, PIVOT);
-            if side < 0. {
-                area.x += area.width;
-                area.width = -area.width;
-            }
-            self.scene.billboard(
-                &self.art.atlas,
-                Some(Brush::Feather.rect()),
-                area,
-                tint([255, 252, 237], (1. - t * t).min(1.)),
-                point,
+            let center = terrain
+                .trace(pos, point)
+                .map_or(point, |hit| hit.pos + scaled(hit.normal, 2.));
+            let roll = angle - self.camera.yaw + side * (4.8 * t + 0.93 * wave);
+            self.tumble(
+                Brush::Feather,
+                center,
+                [size * side * (0.78 + 0.25 * wave), size],
+                tint([255, 252, 237], 1. - t * t),
+                roll,
             );
         }
     }
