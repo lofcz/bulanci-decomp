@@ -192,6 +192,46 @@ fn observers_see_the_arm_light_only_once_their_playhead_reaches_the_deadline() {
 }
 
 #[test]
+fn shopping_time_never_starts_the_arming_clock() {
+    use crate::arena::{Arena, Mode, Settings};
+
+    let level = Map::get(map_id("retail_exitus").unwrap());
+    let point = *level
+        .drops
+        .iter()
+        .find(|p| {
+            level
+                .spawns
+                .iter()
+                .flatten()
+                .all(|s| p.distance_squared(*s) > i64::from(MINE_PROXIMITY).pow(2))
+        })
+        .unwrap();
+    let settings = Settings {
+        economy: true,
+        ..Settings::new(Mode::Competitive)
+    };
+    let mut game = Arena::create(settings, map(vec![point]).playtest).unwrap();
+    let commands = vec![Command::default(); game.frame.players.len()];
+    let wait = |arena: &Arena| {
+        arena
+            .frame
+            .mines()
+            .next()
+            .unwrap()
+            .mine_arm_ticks_left(arena.frame.tick)
+    };
+    while game.frame.phase == Phase::Warmup {
+        assert_eq!(wait(&game), MINE_ARM_TICKS);
+        game.step(&commands);
+    }
+    for left in (0..MINE_ARM_TICKS).rev() {
+        assert_eq!(wait(&game), left);
+        game.step(&commands);
+    }
+}
+
+#[test]
 fn the_viewer_only_receives_known_live_mines() {
     let mut frame = map(vec![Point::new(768, 672, 0), Point::new(1008, 672, 0)]);
     let mut actor = Actor {

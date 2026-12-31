@@ -204,7 +204,10 @@ impl Arena {
             frame.interactions = Default::default();
         }
         match frame.phase {
-            Phase::Warmup => Combat::ready(frame, commands),
+            Phase::Warmup => {
+                super::interactions::mines::freeze(frame);
+                Combat::ready(frame, commands);
+            }
             Phase::Live => self.combat.step(frame, commands),
             Phase::RoundOver | Phase::Finished => {}
         }

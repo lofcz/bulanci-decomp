@@ -218,6 +218,14 @@ pub(in crate::arena) fn blast(frame: &mut Frame, pos: Point, radius: i32) {
     frame.interactions.minefield = Some(field);
 }
 
+pub(in crate::arena) fn freeze(frame: &mut Frame) {
+    if let Some(field) = &mut frame.interactions.minefield {
+        field.start = frame.tick;
+    } else if !frame.map().interactions.mines.is_empty() {
+        frame.interactions.minefield = Some(Minefield::new(frame.map(), frame.tick));
+    }
+}
+
 pub(in crate::arena) fn tick(combat: &Combat, frame: &mut Frame, radius: i32) {
     let map = frame.map();
     if map.interactions.mines.is_empty() {

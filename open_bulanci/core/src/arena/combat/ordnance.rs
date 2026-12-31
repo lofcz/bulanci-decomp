@@ -23,7 +23,7 @@ pub(crate) use throws::{predict_detonation, predict_throw, predict_throw_moving}
 pub use throws::{throw_preview, ThrowPreview};
 
 pub fn armed(mine: &Projectile, tick: u32) -> bool {
-    tick >= mine.expires.saturating_sub(MINE_LIFETIME) + MINE_ARM_TICKS
+    mine.mine_arm_ticks_left(tick) == 0
 }
 
 pub(in crate::arena) fn launch_velocity(
@@ -58,6 +58,13 @@ impl super::Tuning {
 }
 
 impl Projectile {
+    pub fn mine_arm_ticks_left(&self, tick: u32) -> u32 {
+        self.expires
+            .saturating_sub(MINE_LIFETIME)
+            .saturating_add(MINE_ARM_TICKS)
+            .saturating_sub(tick)
+    }
+
     pub(in crate::arena) fn map_mine(id: u32, pos: Point, start: u32) -> Self {
         Self {
             id,
