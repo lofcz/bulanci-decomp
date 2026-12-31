@@ -153,6 +153,10 @@ impl Editor {
                 self.reset();
             }
             Cmd::Probe(action) => self.probe_action(action)?,
+            Cmd::Route(action) => self.route_action(action)?,
+            Cmd::Focus if self.tab == super::Tab::Routes => {
+                self.route_action(super::routes::Action::Frame)?
+            }
             Cmd::Focus if self.tab == super::Tab::Probe => {
                 self.probe_action(super::probe::Action::Frame)?
             }
@@ -170,6 +174,10 @@ impl Editor {
             }
             Cmd::Markers => self.view.markers = !self.view.markers,
             Cmd::Animate => {
+                if self.tab == super::Tab::Routes && self.timeline >= f64::from(self.routes.ticks())
+                {
+                    self.timeline = 0.;
+                }
                 self.running = !self.running;
                 if self.running
                     && matches!(
@@ -183,6 +191,9 @@ impl Editor {
             Cmd::Step(by) => {
                 self.running = false;
                 self.timeline = (self.timeline.floor() + f64::from(by)).max(0.);
+                if self.tab == super::Tab::Routes {
+                    self.timeline = self.timeline.min(f64::from(self.routes.ticks()))
+                }
                 self.sync_actor();
             }
             Cmd::Rewind => {
@@ -197,7 +208,7 @@ impl Editor {
                 self.view.camera.center[2] += (self.doc.floor - old) as f32;
             }
             Cmd::Tab(tab) => {
-                if self.tab == super::Tab::Probe {
+                if matches!(self.tab, super::Tab::Probe | super::Tab::Routes) {
                     self.reset()
                 }
                 self.scroll = 0;
@@ -349,6 +360,7 @@ impl Editor {
                 KeyI => Cmd::Tab(super::Tab::Logic),
                 KeyV => Cmd::Planes,
                 KeyT => Cmd::Probe(super::probe::Action::Open),
+                KeyR => Cmd::Route(super::routes::Action::Open),
                 KeyK => Cmd::Animate,
                 KeyJ => Cmd::Rewind,
                 BracketLeft => Cmd::Step(-1),
@@ -515,7 +527,7 @@ impl Editor {
             if self.drag.take().is_some() {
                 return Ok(Action::None);
             }
-            if self.tab == super::Tab::Probe
+            if matches!(self.tab, super::Tab::Probe | super::Tab::Routes)
                 || self.tool != Tool::Select
                 || !self.doc.selected.is_empty()
             {
@@ -585,9 +597,12 @@ impl Editor {
                     return Ok(Action::None);
                 }
                 if input.down(Space) || self.tool == Tool::Pan {
+                    self.routes.follow = false;
                     self.drag = Some(Drag::Pan(at));
                 } else if alt(input) || self.tool == Tool::Orbit {
                     self.drag = Some(Drag::Orbit(at));
+                } else if self.tab == super::Tab::Routes {
+                    self.start_route(at, control(input));
                 } else if self.tab == super::Tab::Probe {
                     self.start_probe(at, control(input));
                 } else if self.tool.places() {
@@ -600,6 +615,7 @@ impl Editor {
         }
         if let Some(drag) = self.drag {
             match drag {
+                Drag::Seek => self.seek_route(),
                 Drag::Probe { anchor, floor_only } => self.drag_probe(anchor, floor_only),
                 Drag::Orbit(at) => {
                     self.view.orbit(

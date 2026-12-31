@@ -5,6 +5,7 @@ mod logic;
 mod overlay;
 mod panel;
 mod probe;
+mod routes;
 
 use super::browser::{Filter, Target, ROWS as FILE_ROWS};
 use super::document::Kind;
@@ -93,6 +94,7 @@ impl Button {
             self.cmd,
             Cmd::PackEdit(Edit::Name | Edit::Toggle(_))
                 | Cmd::Probe(super::probe::Action::Inspect(_))
+                | Cmd::Route(super::routes::Action::Seek)
         ) {
             return;
         }
@@ -192,6 +194,9 @@ impl Editor {
     }
 
     fn timeline_visible(&self) -> bool {
+        if self.tab == Tab::Routes {
+            return false;
+        }
         let map = &self.doc.map;
         self.running
             || self.logic.preview
@@ -499,7 +504,10 @@ impl Editor {
             .iter()
             .find(|b| b.enabled && contains(b.rect, mouse));
         let world = self.over_world(mouse) && self.modal.is_none();
-        let target = if world && self.tool == Tool::Select && self.tab != Tab::Probe {
+        let target = if world
+            && self.tool == Tool::Select
+            && !matches!(self.tab, Tab::Probe | Tab::Routes)
+        {
             self.view.under(&self.doc, mouse).first().copied()
         } else {
             None
@@ -528,7 +536,9 @@ impl Editor {
         fill(c, [0, BOTTOM, 800, 600 - BOTTOM], INK);
         fill(c, [0, BOTTOM, 800, 1], RIM);
         let tip = hover.map(|b| b.tip).unwrap_or_else(|| {
-            if self.tab == Tab::Probe {
+            if self.tab == Tab::Routes {
+                "Drag a route or either endpoint    Ctrl uses this floor    Escape exits"
+            } else if self.tab == Tab::Probe {
                 "Drag a line or an endpoint    Ctrl uses this floor    Escape exits"
             } else {
                 self.tool.hint()
@@ -722,7 +732,7 @@ impl Editor {
                     ("Ctrl + Shift + B", "Combine several maps into a pack"),
                     ("Ctrl + F    Tab", "Find objects or assets, switch filter"),
                     ("I    V", "Gameplay tools and walkable floors"),
-                    ("T", "Test a shot through cover"),
+                    ("T    R", "Test cover or run a route with a bot"),
                     ("K    J    [  ]", "Play effects, rewind or step one tick"),
                 ];
                 for (i, (key, label)) in rows.into_iter().enumerate() {

@@ -1,6 +1,7 @@
 mod collections;
 mod gameplay;
 mod probe;
+mod routes;
 use super::document::{Id, Kind};
 use super::view::{dist, CENTER};
 use super::*;
@@ -927,9 +928,10 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
     let font = Font(&font);
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
     let mut canvas = Canvas::new();
+    let cast = super::super::studio::Cast::load()?;
     let mut draw = |editor: &Editor, name: &str| -> Result<image::RgbaImage> {
         canvas.clear();
-        editor.draw(&mut canvas, &font);
+        editor.draw(&mut canvas, &font, &cast);
         renderer.draw(&canvas)?;
         let image = renderer.capture()?;
         if let Some(folder) = std::env::var_os("BULANCI_EDITOR_CAPTURE") {
@@ -937,6 +939,7 @@ fn live_editor_preview_rebuilds_and_undo_restores_the_rendered_scene() -> Result
         }
         Ok(image)
     };
+    routes::render(&mut draw)?;
     let dir = Sandbox::new()?;
     for index in 0..Map::count() {
         let template = Editor::open(&dir.0, index)?;

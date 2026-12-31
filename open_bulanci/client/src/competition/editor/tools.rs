@@ -61,6 +61,12 @@ impl Tool {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Drag {
+    Route {
+        start: Pixel,
+        anchor: Option<usize>,
+        floor_only: bool,
+    },
+    Seek,
     Probe {
         anchor: usize,
         floor_only: bool,
@@ -95,7 +101,7 @@ pub(super) struct Draft {
 
 impl Editor {
     pub(super) fn choose_tool(&mut self, tool: Tool) {
-        if self.tab == Tab::Probe {
+        if matches!(self.tab, Tab::Probe | Tab::Routes) {
             self.reset()
         }
         self.tool = tool;
@@ -408,6 +414,11 @@ impl Editor {
 
     pub(super) fn end_drag(&mut self, drag: Drag, repeat: bool) -> Result<()> {
         match drag {
+            Drag::Route {
+                start,
+                anchor,
+                floor_only,
+            } => self.end_route(start, anchor, floor_only)?,
             Drag::Place { point, start } => {
                 let draft = self.draft(point, start)?;
                 if let Tool::Logic(kind) = self.tool {

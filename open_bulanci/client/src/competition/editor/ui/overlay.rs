@@ -1,5 +1,6 @@
 mod gameplay;
 mod probe;
+mod routes;
 use super::*;
 use crate::competition::editor::{
     document::{Document, Id},
@@ -122,6 +123,10 @@ impl Editor {
         let cam = self.view.camera;
         self.grid(c);
         self.plane_overlay(c, f);
+        if self.tab == Tab::Routes {
+            self.route_overlay(c, f);
+            return;
+        }
         if self.tab == Tab::Probe {
             self.probe_overlay(c, f);
             return;

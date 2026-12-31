@@ -10,6 +10,7 @@ mod navigation;
 mod probe;
 mod project;
 mod properties;
+mod routes;
 mod tools;
 mod ui;
 mod view;
@@ -44,6 +45,7 @@ enum Tab {
     Logic,
     Assets,
     Probe,
+    Routes,
 }
 
 #[derive(Clone)]
@@ -115,6 +117,7 @@ enum Cmd {
     LogicList(document::Kind),
     Planes,
     Probe(probe::Action),
+    Route(routes::Action),
     FitPins,
     Opponents,
     Property(usize, i32),
@@ -145,6 +148,7 @@ pub(super) struct Editor {
     filter: Option<document::Kind>,
     logic: logic::Controls,
     probe: probe::Probe,
+    routes: routes::Routes,
     cursor: Pixel,
     drag: Option<Drag>,
     modal: Option<Modal>,
@@ -185,6 +189,7 @@ impl Editor {
             filter: None,
             logic: logic::Controls::default(),
             probe: probe::Probe::default(),
+            routes: routes::Routes::default(),
             cursor: view::CENTER,
             drag: None,
             modal: None,
@@ -220,6 +225,7 @@ impl Editor {
         self.project = project;
         self.view = View::new(&self.doc);
         self.probe = probe::Probe::default();
+        self.routes = routes::Routes::default();
         self.timeline = 0.;
         self.running = false;
         self.reset();
@@ -230,7 +236,7 @@ impl Editor {
 
     fn reset(&mut self) {
         self.stamp = None;
-        if self.logic.preview {
+        if self.logic.preview || self.tab == Tab::Routes {
             self.running = false;
         }
         self.logic = logic::Controls::default();
@@ -248,6 +254,7 @@ impl Editor {
             self.timeline += dt.as_secs_f64() * f64::from(bulanci_core::arena::HZ);
             self.sync_actor();
         }
+        self.poll_route();
         if self
             .notice
             .as_ref()
@@ -293,8 +300,28 @@ impl Editor {
         }
     }
 
-    pub(super) fn draw(&self, canvas: &mut Canvas, font: &Font) {
-        canvas.world = Some(self.preview_scene());
+    pub(super) fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &super::studio::Cast) {
+        let runner = if self.tab == Tab::Routes && !self.doc.sliced {
+            self.routes.frame(self.timeline as u32)
+        } else {
+            None
+        };
+        canvas.world = Some(if let Some(frame) = runner {
+            let camera = self.view.camera;
+            let mut scene = world::Scene::preview_state(
+                camera,
+                self.doc.map.clone(),
+                self.doc.revision,
+                frame.tick,
+                &frame.interactions,
+                &frame.destruction,
+            );
+            scene.focus(frame.players[0].pos);
+            cast.scene(&mut scene, camera, &frame, None);
+            scene
+        } else {
+            self.preview_scene()
+        });
         if !self.clean_view || self.modal.is_some() || self.job.is_some() {
             self.paint(canvas, font);
         }

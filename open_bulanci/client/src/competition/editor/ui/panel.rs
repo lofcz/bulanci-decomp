@@ -18,7 +18,7 @@ impl Editor {
     fn panel_len(&self) -> usize {
         match self.tab {
             Tab::Logic => 14,
-            Tab::Probe => 1,
+            Tab::Probe | Tab::Routes => 1,
             Tab::Scene => self.scene_ids().count(),
             Tab::Inspect => self.rows().len(),
             Tab::Assets if self.browse_images => self.images.len(),
@@ -56,11 +56,32 @@ impl Editor {
                         Tab::Inspect => "Inspect a selection or change map settings",
                         Tab::Logic => "Edit map rules, hazards and markers   I",
                         Tab::Probe => "Test a shot through cover   T",
+                        Tab::Routes => "Test routes and spawn points    R",
                         Tab::Scene => "Select and frame an object by name",
                         Tab::Assets => "Browse meshes and textures from this pack",
                     },
                 )
                 .active(self.tab == tab),
+            );
+        }
+        if matches!(self.tab, Tab::Logic | Tab::Probe | Tab::Routes) {
+            b.push(
+                Button::new(
+                    [596, 91, 93, 25],
+                    "Shot test   T",
+                    Cmd::Probe(super::super::probe::Action::Open),
+                    "Test cover and inspect the objects a shot hits",
+                )
+                .active(self.tab == Tab::Probe),
+            );
+            b.push(
+                Button::new(
+                    [696, 91, 93, 25],
+                    "Routes   R",
+                    Cmd::Route(super::super::routes::Action::Open),
+                    "Compare spawn routes and test the path with one bot",
+                )
+                .active(self.tab == Tab::Routes),
             );
         }
         if matches!(self.tab, Tab::Scene | Tab::Assets) {
@@ -87,6 +108,7 @@ impl Editor {
         }
         match self.tab {
             Tab::Probe => self.probe_buttons(b),
+            Tab::Routes => self.route_buttons(b),
             Tab::Logic => self.logic_palette(b),
             Tab::Scene => {
                 b.push(Button::new(
@@ -345,7 +367,11 @@ impl Editor {
         let mut title = match self.tab {
             Tab::Probe => {
                 self.draw_probe(c, f);
-                "Shot test".into()
+                return;
+            }
+            Tab::Routes => {
+                self.draw_route_panel(c, f);
+                return;
             }
             Tab::Logic => String::new(),
             Tab::Scene => self.filter.map_or("All items", Kind::label).to_owned(),
@@ -407,7 +433,7 @@ impl Editor {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
-                Tab::Probe | Tab::Logic | Tab::Scene | Tab::Assets => return,
+                Tab::Routes | Tab::Probe | Tab::Logic | Tab::Scene | Tab::Assets => return,
             };
             f.center(c, 692, 551, &trim(f, &status, 193), MUTED);
         }

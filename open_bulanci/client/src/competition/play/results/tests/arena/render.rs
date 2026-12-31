@@ -128,7 +128,10 @@ fn final_frames_review_and_editor_return() -> Result<()> {
         let mut app = Competition::new(&options, SILENT, &store)?;
         let render = |app: &Competition| {
             let mut canvas = Canvas::new();
-            app.editor.as_ref().unwrap().draw(&mut canvas, &font);
+            app.editor
+                .as_ref()
+                .unwrap()
+                .draw(&mut canvas, &font, &app.cast);
             canvas
         };
         let pristine = capture(&render(&app), "pristine")?;

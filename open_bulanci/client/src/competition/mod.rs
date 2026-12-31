@@ -132,7 +132,7 @@ impl Competition {
         } else {
             #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
             if let Some(editor) = &self.editor {
-                return editor.draw(canvas, &font);
+                return editor.draw(canvas, &font, &self.cast);
             }
             self.lobby.draw(canvas, &font);
         }

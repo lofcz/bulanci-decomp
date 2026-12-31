@@ -148,7 +148,7 @@ impl Editor {
         Ok(())
     }
 
-    fn probe_position(&self, p: Pixel, floor_only: bool) -> Point {
+    pub(super) fn probe_position(&self, p: Pixel, floor_only: bool) -> Point {
         let map = &self.doc.full;
         let z = if floor_only {
             self.doc.floor as f32
