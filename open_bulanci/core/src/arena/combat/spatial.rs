@@ -253,6 +253,9 @@ impl Positions {
         let height = Point::new(0, 0, HEIGHT / 2);
         let eye = viewer.feet + height;
         let center = target + height;
+        if !map.potentially_visible(eye, center) {
+            return false;
+        }
         let mut map = Terrain::new(map, &self.destruction);
         map.tick = self.tick;
         if body {

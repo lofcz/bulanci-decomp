@@ -27,6 +27,7 @@ pub(super) use ordnance::{
     blast_damage, launch_velocity, predict_detonation, predict_throw, predict_throw_moving,
     BULLET_LIFETIME, BULLET_SPEED, PELLETS,
 };
+pub use trace::friendly_blocker;
 
 pub const SMOKE_TICKS: u32 = 12 * HZ;
 pub const SMOKE_RADIUS: i32 = 116;
@@ -182,9 +183,22 @@ fn body_sample(
 ) -> Option<Point> {
     const INSET: i32 = 2;
     let span = Point::new(0, 0, HEIGHT / 2 - INSET);
-    [center, center + span, center - span]
+    let clear =
+        |&at: &Point| terrain.clear(eye, at) && !through_smoke(terrain, smoke, tick, eye, at);
+    if let Some(point) = [center, center + span, center - span]
         .into_iter()
-        .find(|&at| terrain.clear(eye, at) && !through_smoke(terrain, smoke, tick, eye, at))
+        .find(clear)
+    {
+        return Some(point);
+    }
+    let view = center - eye;
+    if view.x == 0 && view.y == 0 {
+        return None;
+    }
+    let shoulder = normalized(Point::new(view.y, -view.x, 0), RADIUS - INSET);
+    [center + shoulder, center - shoulder]
+        .into_iter()
+        .find(clear)
 }
 
 #[derive(Clone, Debug, Default)]

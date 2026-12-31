@@ -88,6 +88,116 @@ fn scoped_hits_at_a_visible_head_or_feet_are_also_visible_on_the_wire() {
 }
 
 #[test]
+fn a_visible_shoulder_survives_the_snapshot_without_steering_a_center_shot_around_cover() {
+    for (slug, a, b) in [
+        (
+            "castle",
+            Point::new(976, 2352, 0),
+            Point::new(1015, 2077, 0),
+        ),
+        ("mill", Point::new(368, 1488, 0), Point::new(241, 1258, 0)),
+        (
+            "rooftops",
+            Point::new(1264, 176, 0),
+            Point::new(1222, 295, 0),
+        ),
+        ("fair", Point::new(2288, 496, 0), Point::new(2113, 655, 0)),
+    ] {
+        let frame = scene(slug, a, b);
+        let eye = aim_at(&frame.players[0]);
+        let center = aim_at(&frame.players[1]);
+        for height in [-14, 0, 14] {
+            assert!(!visible(&frame, eye, center + Point::new(0, 0, height)));
+        }
+        let exposed = body_target(&frame, eye, center).unwrap();
+        assert_eq!(exposed.z, center.z);
+        assert!(exposed.distance_squared(center) < i64::from(RADIUS).pow(2));
+        assert!(perspective(&frame, 0).0.players[1].visible);
+        let mut blocked = frame.clone();
+        Combat::default().step(
+            &mut blocked,
+            &[Command {
+                aim: center,
+                scoped: true,
+                fire: true,
+                ..Default::default()
+            }],
+        );
+        assert!(
+            blocked.events.iter().any(|e| matches!(e, Event::Impact(_))),
+            "{slug} {:?}",
+            blocked.events
+        );
+        let mut duel = frame.clone();
+        Combat::default().step(
+            &mut duel,
+            &[Command {
+                aim: exposed,
+                scoped: true,
+                fire: true,
+                ..Default::default()
+            }],
+        );
+        assert!(!duel.players[1].alive(), "{slug} {:?}", duel.events);
+        assert!(
+            !duel.events.iter().any(|e| matches!(e, Event::Impact(_))),
+            "{slug} {:?}",
+            duel.events
+        );
+    }
+}
+
+#[test]
+fn the_nearest_body_blocks_only_its_own_level_of_the_firing_lane() {
+    let low = Point::new(1664, 1314, 0);
+    let high = Point::new(1664, 1056, 64);
+    for (a, b, ally, blocks) in [
+        (low, high, Point::new(1664, 1278, 0), true),
+        (low, high, Point::new(1664, 1278, 64), false),
+        (
+            Point::new(1456, 1200, 0),
+            Point::new(1456, 1456, 0),
+            Point::new(1456, 1228, 0),
+            true,
+        ),
+        (
+            Point::new(1456, 1200, 0),
+            Point::new(1456, 1336, 0),
+            Point::new(1456, 1456, 0),
+            false,
+        ),
+    ] {
+        let mut frame = scene("castle", a, b);
+        frame.mode = Mode::Tdm;
+        frame.players[0].team = 0;
+        frame.players[1].team = 1;
+        let mut mate = frame.players[0].clone();
+        mate.id = 2;
+        mate.spawn(ally, 0);
+        assert!(frame.terrain().fits(ally));
+        frame.players.push(mate);
+        let eye = aim_at(&frame.players[0]);
+        let aim = body_target(&frame, eye, aim_at(&frame.players[1])).unwrap();
+        let view = perspective(&frame, 0).0;
+        assert_eq!(friendly_blocker(&view, &view.players[0], aim), blocks);
+        let fire = Command {
+            aim,
+            scoped: true,
+            fire: true,
+            ..Default::default()
+        };
+        Combat::default().step(&mut frame, &[fire]);
+        assert_eq!(frame.players[2].hp, 100);
+        assert_eq!(
+            frame.players[1].alive(),
+            blocks,
+            "{a:?} {b:?} {ally:?} {:?}",
+            frame.events
+        );
+    }
+}
+
+#[test]
 fn a_fast_peek_under_the_bridge_rewinds_only_a_visible_target() {
     let low = Point::new(1664, 1314, 0);
     let high = Point::new(1664, 1056, 64);

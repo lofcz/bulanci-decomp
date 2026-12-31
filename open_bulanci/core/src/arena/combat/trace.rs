@@ -1,4 +1,6 @@
-use super::{indices, scale, Combat, Frame, Point, HEIGHT, LIGHT_RADIUS, MAX_REWIND, RADIUS};
+use super::{
+    aim_at, indices, scale, Actor, Combat, Frame, Point, HEIGHT, LIGHT_RADIUS, MAX_REWIND, RADIUS,
+};
 
 pub(super) const SCALE: i64 = 1 << 20;
 
@@ -104,6 +106,20 @@ impl Segment {
             });
         }
     }
+}
+
+pub fn friendly_blocker(frame: &Frame, shooter: &Actor, aim: Point) -> bool {
+    if !frame.mode.team_play() || !shooter.alive() || shooter.flash_until > frame.tick {
+        return false;
+    }
+    let eye = aim_at(shooter);
+    let mut segment = Segment::sweep(eye, aim, None);
+    for (i, p) in frame.players.iter().enumerate() {
+        if p.id != shooter.id && p.visible && p.alive() {
+            segment.intersect::<0>(aim_at(p), RADIUS, HEIGHT / 2, Target::Player(i));
+        }
+    }
+    matches!(segment.hit, Some(Hit {target:Target::Player(i),..}) if shooter.allied(&frame.players[i]))
 }
 
 impl Combat {
