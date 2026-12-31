@@ -103,6 +103,16 @@ fn smoke_turns_under_side_light_and_loses_the_glow_from_a_broken_lamp() -> anyho
         "stationary highlights {follow:?}"
     );
     assert!(embers > 500, "lamp colored {embers} pixels");
-    assert!(clear != west);
+    let rim = |range| camera.project(origin + Point::new(range, 0, 0))[0].round() as u32;
+    let start = rim(combat::SMOKE_RADIUS * 5 / 4);
+    let end = rim(combat::SMOKE_RADIUS * 4 / 3);
+    let shaded = (start..end)
+        .flat_map(|x| (250..350).map(move |y| (x, y)))
+        .filter(|&(x, y)| clear.get_pixel(x, y)[1] > west.get_pixel(x, y)[1].saturating_add(12))
+        .count();
+    assert!(
+        shaded > 1000,
+        "cloud shaded only {shaded} pixels beyond its outline"
+    );
     Ok(())
 }
