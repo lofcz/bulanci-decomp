@@ -97,6 +97,36 @@ fn spawn_routes_use_the_draft_and_refresh_after_geometry_changes() -> Result<()>
 }
 
 #[test]
+fn framing_on_the_orbit_release_frame_uses_the_final_camera_angle() -> Result<()> {
+    let dir = Sandbox::new()?;
+    let mut editor = climb(&dir)?;
+    editor.view.fit(&editor.doc);
+    let initial = editor.view.camera;
+    let mut input = Input::default();
+    input.inside = true;
+    input.mouse = CENTER.into();
+    input.key(KeyCode::AltLeft, true);
+    input.button(true);
+    editor.refresh(&input, Duration::ZERO)?;
+    input.reset();
+    input.mouse = (CENTER[0] - 40., CENTER[1] - 50.);
+    input.button(false);
+    input.key(KeyCode::AltLeft, false);
+    input.key(KeyCode::KeyF, true);
+    input.key(KeyCode::KeyF, false);
+    editor.refresh(&input, Duration::ZERO)?;
+    let camera = editor.view.camera;
+    assert!(editor.drag.is_none());
+    assert_ne!(camera.yaw, initial.yaw);
+    assert_ne!(camera.pitch, initial.pitch);
+    assert!(camera.zoom > initial.zoom);
+    for point in editor.routes.points(&editor.doc).unwrap() {
+        assert!(editor.over_world(camera.project(point)));
+    }
+    Ok(())
+}
+
+#[test]
 fn route_replay_exposes_ground_elevation_and_timeline_steps() -> Result<()> {
     let dir = Sandbox::new()?;
     let mut editor = climb(&dir)?;

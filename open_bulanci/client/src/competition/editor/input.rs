@@ -543,6 +543,9 @@ impl Editor {
                 return self.perform(Cmd::Exit, false);
             }
         }
+        if self.drag.is_some() && !input.left_down {
+            self.track_drag(input)?;
+        }
         if self.drag.is_none() {
             if !control(input) {
                 let turn = i32::from(input.down(KeyE)) - i32::from(input.down(KeyQ));
@@ -617,6 +620,11 @@ impl Editor {
                 }
             }
         }
+        self.track_drag(input)?;
+        Ok(Action::None)
+    }
+
+    fn track_drag(&mut self, input: &Input) -> Result<()> {
         if let Some(drag) = self.drag {
             match drag {
                 Drag::Seek => self.seek_route(),
@@ -641,6 +649,6 @@ impl Editor {
                 }
             }
         }
-        Ok(Action::None)
+        Ok(())
     }
 }
