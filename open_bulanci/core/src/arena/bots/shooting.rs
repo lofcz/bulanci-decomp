@@ -1,5 +1,5 @@
 use super::super::combat::{
-    blast_radius, fire_interval, gravity, run_speed, BULLET_LIFETIME, BULLET_SPEED,
+    blast_radius, body_target, fire_interval, gravity, run_speed, BULLET_LIFETIME, BULLET_SPEED,
 };
 use super::*;
 
@@ -35,7 +35,11 @@ fn intercept(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, styl
         let predicted = (point.z + displacement / SUBPIXEL).max(floor).min(ceiling);
         point.z += (predicted - point.z) * style.lead as i32 / 100;
     }
-    point + EYES
+    let center = point + EYES;
+    if target.subject.guard || matches!(weapon, Weapon::Smoke | Weapon::Explosive | Weapon::Flash) {
+        return center;
+    }
+    body_target(frame, aim_at(actor), center).unwrap_or(center)
 }
 
 fn steady(
@@ -70,6 +74,35 @@ fn steady(
     cmd.mx = brake(actor.velocity.x);
     cmd.my = brake(actor.velocity.y);
     speed < SUBPIXEL
+}
+
+#[test]
+fn a_close_peek_reacts_to_the_exposed_head_until_cover_closes() {
+    let mut frame = super::tests::encounter();
+    frame.map = crate::arena::map_id("castle").unwrap();
+    frame.players[0].spawn(Point::new(1392, 336, 48), 0);
+    frame.players[1].spawn(Point::new(1359, 303, 0), 0);
+    let mut mind = Mind::default();
+    let style = Style::default();
+    let actor = &frame.players[0];
+    let center = aim_at(&frame.players[1]);
+    assert!(!visible(&frame, aim_at(actor), center));
+    let contact = (0..HZ)
+        .find_map(|tick| {
+            frame.tick = tick;
+            mind.look(&frame, &frame.players[0], style)
+        })
+        .unwrap();
+    assert!(contact.ready > contact.acquired);
+    let aim = intercept(&frame, &frame.players[0], contact, Weapon::Sniper, style);
+    assert!(aim.z > center.z);
+    assert!(visible(&frame, aim_at(&frame.players[0]), aim));
+    frame.players[0].pos = Point::new(1456, 1200, 0);
+    frame.players[1].pos = Point::new(1456, 1200, 64);
+    for _ in 0..HZ {
+        frame.tick += 1;
+        assert!(mind.look(&frame, &frame.players[0], style).is_none());
+    }
 }
 
 fn estimate(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, style: Style) -> Point {

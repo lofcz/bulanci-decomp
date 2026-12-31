@@ -436,6 +436,7 @@ fn teams_keep_searching_when_a_human_holds_the_charge_at_spawn() {
         assert_eq!(game.frame.objectives.bomb.carrier, Some(0));
         game.frame.players[0].bot = false;
         let home = game.frame.players[0].pos;
+        let mut knocked_back = false;
         let mut checked = game.frame.players.clone();
         let mut recent = 0;
         for _ in 0..HZ * 90 {
@@ -447,7 +448,14 @@ fn teams_keep_searching_when_a_human_holds_the_charge_at_spawn() {
             if f.phase != Phase::Live || !f.players[0].alive() {
                 break;
             }
-            assert_eq!(f.players[0].pos, home);
+            assert_eq!(commands[0], Command::default());
+            knocked_back |= f.players[0].velocity != Point::default()
+                && f.events
+                    .iter()
+                    .any(|e| matches!(e, Event::Hit { victim: 0, .. }));
+            if !knocked_back {
+                assert_eq!(f.players[0].pos, home);
+            }
             assert_eq!(f.objectives.bomb.carrier, Some(0));
             if f.players
                 .iter()

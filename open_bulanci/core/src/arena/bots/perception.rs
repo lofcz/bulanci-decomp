@@ -1,4 +1,4 @@
-use super::super::combat::view_range;
+use super::super::combat::{body_target, view_range};
 use super::super::{
     net::{Sound, SoundKind},
     steps::Step,
@@ -80,7 +80,7 @@ fn perceivable(frame: &Frame, actor: &Actor, opponent: &Actor) -> bool {
         && opponent.visible
         && !actor.allied(opponent)
         && actor.pos.distance_squared(opponent.pos) <= i64::from(view_range(actor.weapon)).pow(2)
-        && visible(frame, aim_at(actor), aim_at(opponent))
+        && body_target(frame, aim_at(actor), aim_at(opponent)).is_some()
 }
 
 fn cue(frame: &Frame, actor: &Actor, event: Event) -> Option<Sound> {
@@ -208,7 +208,7 @@ impl Mind {
             if !close && roll >= probability.clamp(6, 100) as u32 {
                 continue;
             }
-            if !visible(frame, aim_at(actor), aim_at(enemy)) {
+            if body_target(frame, aim_at(actor), aim_at(enemy)).is_none() {
                 continue;
             }
             nearest = Some(enemy);
