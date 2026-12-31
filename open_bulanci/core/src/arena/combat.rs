@@ -213,6 +213,7 @@ fn equip(actor: &mut Actor, selected: Option<Weapon>) {
 #[derive(Default)]
 pub(super) struct Movement {
     dashed: bool,
+    push: Option<motion::Push>,
     pub(super) impacts: Vec<Impact>,
     pub(super) portal_entry: Option<Point>,
 }
@@ -231,7 +232,7 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Move
     }
     actor.motion.scoped = !busy && cmd.scoped && actor.weapon == Weapon::Sniper;
     let start = actor.pos;
-    let (dashed, incoming) = motion::advance(frame, actor, cmd, nearby, busy);
+    let (dashed, incoming, push) = motion::advance(frame, actor, cmd, nearby, busy);
     let impacts = destruction::dash(
         frame,
         actor,
@@ -248,6 +249,7 @@ fn prepare(frame: &Frame, actor: &mut Actor, cmd: Command, nearby: u128) -> Move
     }
     Movement {
         dashed,
+        push,
         impacts,
         portal_entry: teleported.then_some(entrance),
     }
@@ -337,6 +339,7 @@ impl Combat {
         self.bodies.fill(&frame.players);
         self.strides.resize(frame.players.len(), Stride::default());
         let speed = &super::content::tuning().movement;
+        let mut pushes = [Point::default(); super::MAX_PLAYERS];
         let stride = (speed.dash_speed.max(speed.max_knockback) + SUBPIXEL - 1) / SUBPIXEL;
         let command = |i| commands.get(i).copied().unwrap_or_default();
         for i in 0..frame.players.len() {
@@ -349,6 +352,9 @@ impl Combat {
             let vertical_speed = player.velocity.z;
             let nearby = self.bodies.nearby(player.pos, 2 * stride + HEIGHT);
             let movement = prepare(frame, &mut player, command(i), nearby);
+            if let Some(push) = movement.push {
+                pushes[push.target] = pushes[push.target] + push.impulse;
+            }
             if movement.dashed {
                 frame.events.push(Event::Dash { player: player.id });
             }
@@ -372,6 +378,11 @@ impl Combat {
                 });
             }
             frame.players[i] = player;
+        }
+        for (actor, impulse) in frame.players.iter_mut().zip(pushes) {
+            if impulse != Point::default() {
+                motion::knockback(actor, impulse);
+            }
         }
         self.record(frame);
         for i in 0..frame.players.len() {
@@ -421,6 +432,13 @@ fn damage(frame: &mut Frame, owner: u8, victim: usize, weapon: Weapon, amount: i
         victim: player.id,
         damage: actual as u8,
     });
+    if let Some(gun) = &super::content::tuning().weapons[weapon as usize].gun {
+        let full = i64::from(gun.damage);
+        let loss = gun.tagging_percent * i64::from(actual).min(full);
+        let velocity = scale(player.velocity, 100 * full - loss, 100 * full);
+        player.velocity.x = velocity.x;
+        player.velocity.y = velocity.y;
+    }
     if player.hp == 0 {
         player.velocity = Point::default();
         player.dash_until = 0;

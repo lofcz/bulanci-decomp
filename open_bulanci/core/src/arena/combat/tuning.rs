@@ -63,6 +63,8 @@ pub(super) struct Settings {
 #[serde(deny_unknown_fields)]
 pub(super) struct Gun {
     pub damage: u16,
+    #[serde(default)]
+    pub tagging_percent: i64,
     pub penetration: i32,
     pub spread: Spread,
     pub scoped: Option<Spread>,
@@ -116,6 +118,8 @@ pub(in crate::arena) struct Movement {
     pub max_knockback: i32,
     pub max_lift: i32,
     pub dash_speed: i32,
+    #[serde(default)]
+    pub dash_transfer_percent: i64,
     pub dash_ticks: u32,
     pub dash_cooldown_ticks: u32,
 }
@@ -204,6 +208,10 @@ impl Settings {
                 "gun damage must be 1..={maximum}"
             );
             ensure!((0..=96).contains(&gun.penetration), "invalid penetration");
+            ensure!(
+                (0..=100).contains(&gun.tagging_percent),
+                "invalid tagging percentage"
+            );
             ensure!(
                 gun.scoped.is_some() == (weapon == Sniper),
                 "only the sniper needs scoped spread"
@@ -303,6 +311,10 @@ impl Movement {
                 && (1..=60).contains(&self.dash_ticks)
                 && (self.dash_ticks..=3600).contains(&self.dash_cooldown_ticks),
             "invalid dash speed, duration or cooldown"
+        );
+        ensure!(
+            (0..=100).contains(&self.dash_transfer_percent),
+            "invalid dash momentum transfer"
         );
         for rate in [
             self.stop_acceleration,

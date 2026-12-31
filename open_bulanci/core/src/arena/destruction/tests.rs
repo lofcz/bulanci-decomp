@@ -4,6 +4,8 @@ use super::*;
 mod collapse;
 #[path = "multiplayer.rs"]
 mod multiplayer;
+#[path = "push.rs"]
+mod push;
 #[path = "throws.rs"]
 mod throws;
 use crate::arena::{

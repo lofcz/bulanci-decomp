@@ -94,7 +94,12 @@ fn horizontal_distance(a: Point, b: Point) -> i32 {
     (a.x - b.x).pow(2) + (a.y - b.y).pow(2)
 }
 
-fn blocker(players: &[Actor], nearby: u128, from: Point, to: Point) -> Option<Point> {
+pub(super) struct Push {
+    pub target: usize,
+    pub impulse: Point,
+}
+
+fn blocker(players: &[Actor], nearby: u128, from: Point, to: Point) -> Option<usize> {
     indices(nearby).find_map(|i| {
         let other = &players[i];
         if !other.alive() || !other.visible || (other.pos.z - to.z).abs() >= HEIGHT {
@@ -103,7 +108,7 @@ fn blocker(players: &[Actor], nearby: u128, from: Point, to: Point) -> Option<Po
         let distance = horizontal_distance(to, other.pos);
         let stacked = (other.pos.z - from.z).abs() >= HEIGHT;
         (distance < CONTACT.pow(2) && (stacked || distance < horizontal_distance(from, other.pos)))
-            .then_some(other.pos)
+            .then_some(i)
     })
 }
 
@@ -140,7 +145,14 @@ fn ceiling(frame: &Frame, nearby: u128, pos: Point) -> i32 {
     ceiling
 }
 
-fn slide(frame: &Frame, nearby: u128, actor: &mut Actor, movement: Point, grounded: bool) -> Point {
+fn slide(
+    frame: &Frame,
+    nearby: u128,
+    actor: &mut Actor,
+    movement: Point,
+    grounded: bool,
+) -> (Point, Option<Push>) {
+    let mut push = None;
     let map = frame.terrain();
     let mut pos = actor.pos;
     let mut left = Point::new(movement.x, movement.y, 0);
@@ -158,7 +170,7 @@ fn slide(frame: &Frame, nearby: u128, actor: &mut Actor, movement: Point, ground
             actor.velocity.y = 0;
             left.y = next.y - pos.y;
         }
-        let Some(other) = blocker(&frame.players, nearby, pos, next) else {
+        let Some(target) = blocker(&frame.players, nearby, pos, next) else {
             left.x -= next.x - pos.x;
             left.y -= next.y - pos.y;
             pos = next;
@@ -176,11 +188,21 @@ fn slide(frame: &Frame, nearby: u128, actor: &mut Actor, movement: Point, ground
                 break;
             }
         }
-        let normal = Point::new(pos.x - other.x, pos.y - other.y, 0);
+        let other = &frame.players[target];
+        let normal = Point::new(pos.x - other.pos.x, pos.y - other.pos.y, 0);
         if dot(left, normal) >= 0 {
             actor.velocity.x = 0;
             actor.velocity.y = 0;
             break;
+        }
+        if push.is_none() && frame.tick < actor.dash_until && !actor.allied(other) {
+            let speed = dot(actor.velocity, normal);
+            let closing = dot(actor.velocity - other.velocity, normal).max(speed);
+            if closing < 0 {
+                let fraction = tuning().movement.dash_transfer_percent;
+                let impulse = scale(normal, closing * fraction, 100 * dot(normal, normal));
+                push = Some(Push { target, impulse });
+            }
         }
         let tangent = Point::new(-normal.y, normal.x, 0);
         let clip = |v| scale(tangent, dot(v, tangent), dot(tangent, tangent));
@@ -189,7 +211,7 @@ fn slide(frame: &Frame, nearby: u128, actor: &mut Actor, movement: Point, ground
         actor.velocity.y = velocity.y;
         left = clip(left);
     }
-    pos
+    (pos, push)
 }
 
 pub(super) fn face(actor: &mut Actor, aim: Point) {
@@ -208,7 +230,7 @@ pub(super) fn advance(
     cmd: Command,
     nearby: u128,
     busy: bool,
-) -> (bool, Point) {
+) -> (bool, Point, Option<Push>) {
     let physics = &tuning().movement;
     let nearby = nearby & !(1 << actor.id);
     let from = actor.pos;
@@ -217,7 +239,7 @@ pub(super) fn advance(
     face(actor, cmd.aim);
     let mut dashed = false;
     let horizontal = if busy {
-        Point::default()
+        walk_velocity(frame, actor, Point::default(), grounded, true)
     } else if frame.tick < actor.dash_until {
         actor.velocity
     } else if grounded && cmd.dash && frame.tick >= actor.dash_ready {
@@ -278,7 +300,7 @@ pub(super) fn advance(
         actor.velocity.z = (actor.velocity.z - physics.gravity / 2).max(-physics.terminal_speed);
     }
     let delta = integrate(actor.velocity, &mut actor.remainder);
-    let mut pos = slide(frame, nearby, actor, delta, !airborne);
+    let (mut pos, push) = slide(frame, nearby, actor, delta, !airborne);
     if pos.x - from.x != delta.x || actor.velocity.x != horizontal.x {
         actor.remainder.x = 0;
     }
@@ -319,5 +341,5 @@ pub(super) fn advance(
         actor.aim = actor.aim + (pos - from);
     }
     actor.pos = pos;
-    (dashed, horizontal)
+    (dashed, horizontal, push)
 }
