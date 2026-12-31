@@ -23,7 +23,7 @@ impl View<'_> {
                 let strength = 1. - unit(age, 13);
                 let heading = bearing(self.camera, direction);
                 self.scene.billboard(
-                    &self.art.ghost,
+                    &self.cast.ghost,
                     Some(atlas(0, heading)),
                     self.area(
                         pos,

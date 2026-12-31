@@ -20,7 +20,6 @@ use bulanci_core::arena::{combat, Frame, Phase, Point, Projectile, Weapon, HZ};
 use history::{Cue, History, Mark};
 
 const PIVOT: f32 = 0.5;
-const DASH_POSE: usize = 3;
 const EXPLOSION_TRACK: u32 = 0x100b2;
 const FRAY_TRACK: u32 = 0x100cc;
 const DEBRIS_START_FRAME: usize = 3;
@@ -53,25 +52,12 @@ fn atlas(row: usize, view: usize) -> Rect {
     Rect::new(view as f32 * cell, row as f32 * cell, cell, cell)
 }
 
-fn dash_strip() -> Result<Texture> {
-    let actors = sheet_texture(Sheet::Actors, "")?;
-    let layout = content::atlas();
-    let row = actors.width() as usize * layout.cell as usize * 4;
-    let pixels = actors
-        .0
-        .rgba
-        .get(DASH_POSE * row..(DASH_POSE + 1) * row)
-        .ok_or_else(|| anyhow::anyhow!("missing dash pose in actor sheet"))?;
-    Texture::from_rgba(actors.width(), layout.cell, pixels.to_vec())
-}
-
 fn bearing(camera: Camera, dir: Point) -> usize {
     let angle = (dir.y as f32).atan2(dir.x as f32) - camera.yaw;
     (angle / std::f32::consts::FRAC_PI_4).round().rem_euclid(8.) as usize
 }
 
 pub(super) struct Effects {
-    ghost: Texture,
     payload: mines::Payload,
     portal: [Option<Texture>; portal::FRAMES],
     flames: Vec<Texture>,
@@ -82,7 +68,6 @@ pub(super) struct Effects {
 impl Effects {
     pub fn new() -> Result<Self> {
         Ok(Self {
-            ghost: dash_strip()?,
             payload: mines::Payload::load()?,
             portal: Default::default(),
             flames: Vec::new(),
@@ -367,12 +352,18 @@ impl View<'_> {
                 anchor.z += 4;
             }
         }
+        let payload = &self.art.payload;
+        let cell = row * content::atlas::VIEWS + heading;
+        let area = self.area(anchor, side, side, PIVOT);
+        let Some((source, screen)) = payload.grid.place(cell, area) else {
+            return;
+        };
         self.scene.relief(
-            &self.art.payload.color,
-            &self.art.payload.normals,
-            &self.art.payload.relief,
-            Some(atlas(row, heading)),
-            self.area(anchor, side, side, PIVOT),
+            &payload.color,
+            &payload.normals,
+            &payload.relief,
+            Some(source),
+            screen,
             Color::WHITE,
             anchor,
         );

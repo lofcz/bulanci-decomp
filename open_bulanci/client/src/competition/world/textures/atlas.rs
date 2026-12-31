@@ -1,9 +1,8 @@
 use super::image;
-use crate::gfx::{Rect, Texture};
+use crate::competition::tiles::RELIEF_MIPS;
+pub(super) use crate::competition::tiles::{bounds, placement};
+use crate::gfx::Texture;
 use wgpu as gpu;
-
-const RELIEF_MIPS: u32 = 3;
-const PADDING: u32 = 1 << (RELIEF_MIPS - 1);
 
 pub(super) fn downsample(pixels: &mut Vec<u8>, mut w: usize, mut h: usize, levels: u32) {
     for _ in 0..levels {
@@ -46,58 +45,10 @@ pub(super) fn upload(
     image(device, queue, &desc, &bytes)
 }
 
-pub(super) fn bounds(sheet: &Texture, source: Rect) -> Option<Rect> {
-    if [source.x, source.y, source.width, source.height]
-        .iter()
-        .any(|v| *v < 0. || v.fract() != 0.)
-        || source.x + source.width > sheet.width() as f32
-        || source.y + source.height > sheet.height() as f32
-    {
-        return Some(source);
-    }
-    let (left, top) = (source.x as u32, source.y as u32);
-    let (w, h) = (source.width as u32, source.height as u32);
-    let (mut x0, mut x1, mut y0, mut y1) = (w, 0, h, 0);
-    for y in 0..h {
-        let start = (((top + y) * sheet.width() + left) * 4) as usize;
-        let row = sheet.0.rgba[start..start + w as usize * 4].chunks_exact(4);
-        if let Some(first) = row.clone().position(|p| p[3] != 0) {
-            let last = row.rev().position(|p| p[3] != 0).unwrap();
-            x0 = x0.min(first as u32);
-            x1 = x1.max(w - last as u32);
-            y0 = y0.min(y);
-            y1 = y + 1;
-        }
-    }
-    if x0 >= x1 {
-        return None;
-    }
-    x0 = x0.saturating_sub(PADDING);
-    x1 = (x1 + PADDING).min(w);
-    y0 = y0.saturating_sub(PADDING);
-    y1 = (y1 + PADDING).min(h);
-    Some(Rect::new(
-        (left + x0) as f32,
-        (top + y0) as f32,
-        (x1 - x0) as f32,
-        (y1 - y0) as f32,
-    ))
-}
-
-pub(super) fn placement(screen: Rect, source: Rect, bounds: Rect) -> Rect {
-    let a = screen.width / source.width;
-    let b = screen.height / source.height;
-    Rect::new(
-        screen.x + (bounds.x - source.x) * a,
-        screen.y + (bounds.y - source.y) * b,
-        bounds.width * a,
-        bounds.height * b,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::Rect;
 
     #[test]
     fn empty_frame_is_skipped_and_tight_bounds_keep_mirrored_pivots() {

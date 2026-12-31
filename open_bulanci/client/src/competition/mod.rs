@@ -14,6 +14,7 @@ mod portal_tests;
 mod rendezvous;
 mod search;
 mod studio;
+mod tiles;
 pub(crate) mod world;
 
 use crate::app::ClientApp;

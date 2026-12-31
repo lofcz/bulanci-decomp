@@ -1,3 +1,4 @@
+use super::tiles::Grid;
 use super::world::{Camera, Scene};
 use crate::gfx::{Color, Rect, Texture};
 use anyhow::{ensure, Context, Result};
@@ -119,6 +120,7 @@ fn dye(index: usize) -> Color {
 }
 
 struct Sheet {
+    grid: Grid,
     color: Texture,
     normals: Texture,
     depth: Texture,
@@ -155,55 +157,29 @@ pub(super) fn sheet_texture(layer: Layer, suffix: &str) -> Result<Texture> {
 
 impl Sheet {
     fn load(layer: Layer) -> Result<Self> {
+        Self::new(layer, sheet_texture(layer, "")?)
+    }
+
+    fn new(layer: Layer, color: Texture) -> Result<Self> {
+        let grid = Grid::new(&color, content::atlas().cell);
         Ok(Self {
-            color: sheet_texture(layer, "")?,
-            normals: sheet_texture(layer, "_normals")?,
-            depth: sheet_texture(layer, "_depth")?,
+            color: grid.pack(color)?,
+            normals: grid.pack(sheet_texture(layer, "_normals")?)?,
+            depth: grid.pack(sheet_texture(layer, "_depth")?)?,
+            grid,
         })
     }
 
-    fn tile(&self, row: usize, column: usize) -> Rect {
-        let size = cell();
-        Rect::new(column as f32 * size, row as f32 * size, size, size)
-    }
-
-    fn silhouette(&self, row: usize, column: usize) -> Rect {
-        let tile = self.tile(row, column);
-        let (x, y, side) = (tile.x as usize, tile.y as usize, tile.width as usize);
-        let mut left = x + side;
-        let mut top = y + side;
-        let mut right = x;
-        let mut bottom = y;
-        for v in y..y + side {
-            let start = (v * self.color.width() as usize + x) * 4;
-            for (offset, px) in self.color.0.rgba[start..start + side * 4]
-                .chunks_exact(4)
-                .enumerate()
-            {
-                if px[3] != 0 {
-                    left = left.min(x + offset);
-                    right = right.max(x + offset + 1);
-                    top = top.min(v);
-                    bottom = v + 1;
-                }
-            }
-        }
-        Rect::new(
-            left as f32,
-            top as f32,
-            right.saturating_sub(left) as f32,
-            bottom.saturating_sub(top) as f32,
-        )
-    }
-
     fn emit(&self, scene: &mut Scene, pose: Pose, row: usize, tint: Color) {
-        let source = self.tile(row, pose.column);
+        let Some((source, screen)) = self.grid.place(row * VIEWS + pose.column, pose.area) else {
+            return;
+        };
         scene.relief(
             &self.color,
             &self.normals,
             &self.depth,
             Some(source),
-            pose.area,
+            screen,
             tint,
             pose.feet,
         );
@@ -333,13 +309,31 @@ impl Figure {
     }
 }
 
+fn dash_strip(actors: &Texture) -> Result<Texture> {
+    let cell = content::atlas().cell;
+    let row = actors.width() as usize * cell as usize * 4;
+    let offset = Motion::Dash as usize * row;
+    let pixels = actors
+        .0
+        .rgba
+        .get(offset..offset + row)
+        .context("missing dash pose in actor sheet")?;
+    Texture::from_rgba(actors.width(), cell, pixels.to_vec())
+}
+
+struct Icon {
+    source: Rect,
+    barrel: f32,
+}
+
 pub(super) struct Cast {
+    pub(super) ghost: Texture,
     sockets: Sockets,
     body: Sheet,
     jump: Sheet,
     weapons: Sheet,
     gear: Sheet,
-    icons: [Rect; Weapon::ALL.len()],
+    icons: [Icon; Weapon::ALL.len()],
     objectives: Sheet,
 }
 
@@ -377,8 +371,7 @@ fn gear_row(weapon: Weapon) -> Option<usize> {
 
 impl Cast {
     pub(super) fn barrel(&self, weapon: Weapon) -> f32 {
-        let icon = self.icons[weapon as usize];
-        (icon.x + icon.width - anchor()[0]) * scale()
+        self.icons[weapon as usize].barrel
     }
 
     pub fn weapon_icon(&self, weapon: Weapon) -> (&Texture, Rect) {
@@ -387,7 +380,7 @@ impl Cast {
         } else {
             &self.weapons
         };
-        (&sheet.color, self.icons[weapon as usize])
+        (&sheet.color, self.icons[weapon as usize].source)
     }
 
     pub fn load() -> Result<Self> {
@@ -400,15 +393,23 @@ impl Cast {
                 weapon,
                 Weapon::Detonator | Weapon::Flash | Weapon::Smoke | Weapon::Explosive
             ));
-            sheet.silhouette(row, column)
+            let (source, right) = sheet.grid.silhouette(row * VIEWS + column);
+            Icon {
+                source,
+                barrel: (right - anchor()[0]) * scale(),
+            }
         });
         ensure!(
-            icons.iter().all(|rect| rect.width > 0. && rect.height > 0.),
+            icons
+                .iter()
+                .all(|icon| icon.source.width > 0. && icon.source.height > 0.),
             "empty weapon sprite"
         );
+        let actors = sheet_texture(Layer::Actors, "")?;
         Ok(Self {
+            ghost: dash_strip(&actors)?,
             sockets: Sockets::load(),
-            body: Sheet::load(Layer::Actors)?,
+            body: Sheet::new(Layer::Actors, actors)?,
             jump: Sheet::load(Layer::Jump)?,
             weapons,
             gear,

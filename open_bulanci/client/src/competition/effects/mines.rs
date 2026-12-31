@@ -2,6 +2,7 @@ use super::{
     atlas, brushes, sheet_texture, Brush, Camera, Color, Point, Projectile, Rect, Result, Scene,
     Sheet, Texture, HEIGHT, HZ, WIDTH,
 };
+use crate::competition::tiles::Grid;
 use bulanci_core::arena::{destruction::Terrain, interactions::State};
 use std::cell::OnceCell;
 
@@ -10,6 +11,7 @@ use burial::Burial;
 
 #[derive(Clone)]
 pub(super) struct Payload {
+    pub(super) grid: Grid,
     pub(super) color: Texture,
     pub(super) normals: Texture,
     pub(super) relief: Texture,
@@ -30,11 +32,13 @@ impl Payload {
             let color = sheet_texture(Sheet::Payload, "")?;
             let normals = sheet_texture(Sheet::Payload, "_normals")?;
             let relief = sheet_texture(Sheet::Payload, "_depth")?;
+            let grid = Grid::new(&color, super::content::atlas().cell);
             let sheets = Self {
                 burial: Burial::from_payload(&color, &normals, &relief)?,
-                color,
-                normals,
-                relief,
+                color: grid.pack(color)?,
+                normals: grid.pack(normals)?,
+                relief: grid.pack(relief)?,
+                grid,
                 atlas: brushes::brushes()?,
             };
             let _ = cache.set(sheets.clone());
