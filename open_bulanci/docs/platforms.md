@@ -24,7 +24,7 @@ The tests read the tracked `orig/bulanci.exe` and `orig/*.eap` as data. Both Lin
 
 The Linux x64 job rebuilds the menu and level packs and checks them against the committed files. It runs the client library's ignored tests, `guard_reference` and `training_reference` serially. These cover rendering, playback, media decoding, training, local duels and the 8-bit guard encounter. The separate `arena_reference` integration tests and `levels_corpus` scan need local captures or community archives outside the repository.
 
-The browser job extracts the ZIP, compares its files against the packaging directory and verifies six native replays with the extracted WebAssembly module.
+The browser job extracts the ZIP, compares its files against the packaging directory and verifies six classic and six arena recordings from native builds with the extracted WebAssembly module.
 
 The packaging tests rebuild `bulanci.dat` from versions 1.80 and 1.82. They decompress every resource, check that only the embedded program was replaced with `PLAYER.PAL`, and verify desktop and browser ZIP contents. Run them with `python3 -B -m unittest discover -s scripts -p test_package.py`.
 
@@ -33,7 +33,7 @@ The packaging tests rebuild `bulanci.dat` from versions 1.80 and 1.82. They deco
 On a Mac with Python 3.11 or newer, build the release client and package it for Finder.
 
 ```sh
-cargo build --locked --release -p bulanci_client -p bulanci_server
+cargo build --locked --release -p bulanci_client -p bulanci_server -p bulanci_core --bins
 python3 -B scripts/package.py --data ../orig/bulanci.exe --macos-dir target/release --out-dir dist/mac --zip dist/mac.zip
 ```
 
@@ -53,6 +53,8 @@ adb install -r ../build/rust/dist/bulanci.apk
 The packager uses the Android debug key for local installation. Use `--unsigned` to sign separately or `--abi arm64-v8a` to build for ARM alone. For silent testing append `--launch --mute` to the packaging command. Arguments following `--launch` are stored in that APK. Relative paths start in the game's files directory. For example, `--launch --mute --level 2 --players 2 --record round.obr --ticks 600` saves a ten-second recording next to `last-match.obr`. A relative `.eap` filename also looks in the selected maps folder.
 
 Tap a text field to edit it with the Android keyboard. Use the left stick to move, the crosshair to shoot and the arrows to switch weapons. Android Back opens pause during play.
+
+For a custom arena collection, pass `--pack workshop.pack` before `--launch` when packaging. Install that build on each Android device and use the same `.pack` on the server and other clients. The APK embeds one arena collection. To play the built-in collection again, install a build made without the pack option.
 
 Tap **ARÉNY** on the main menu for arena games. Hold the left stick near its center to walk quietly. Drag the right stick to aim and fire. Tap the weapon strip to pick a weapon, then use the crosshair button beside the left stick to toggle the sniper scope. In team games, tap the pin to mark your position or drag it to point out a location while firing.
 

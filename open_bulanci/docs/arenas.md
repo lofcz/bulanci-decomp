@@ -2,7 +2,15 @@
 
 Open **Arény** from the main menu with F4 or choose **Arenas** in the browser. Choose **Local** to practise, **Host** to run a match, **LAN** to browse nearby games or **Join** for a server address or room code. **Play** takes a seat. **Broadcast** opens the observer dashboard. Bots fill vacant seats.
 
-The six original levels and community `.eap` maps still use the classic rules. These arenas have their own maps, movement, network protocol and replay format.
+The lobby includes 11 maps. Six use the original levels’ scenery and scripted encounters in a new 3D layout. The five purpose-built arenas add longer approaches, stacked decks, jumps and new objective sites. Classic matches still run the original six level scripts and community `.eap` maps with their own rules.
+
+## Choose a map or pack
+
+Press **F** or **/** to search by title, short name, slug or a number such as `#10`. You can omit accents. Select **Bots** to switch between mixed opponents and a fixed skill. For a repeatable test, pass `--bot-skill 300 --seed 91`. Skills range from 100 to 500. Zero mixes strengths.
+
+On desktop, press **O** or choose **Packs**. Drop a `.pack` file onto the lobby or keep files in `Maps` or `Packs` beside the game. Choose a file and press **Enter** to check it. Switching packs restarts the client in the lobby. Return to this menu and select **Built-in arenas** to switch back. The active pack’s short identifier appears at the top.
+
+For browser play, choose **Arena pack** before starting. On Android, include the pack [when building the APK](platforms.md#android). The host, players and observers need the same pack and build. A custom recording needs the pack used to record it.
 
 ## Start a match
 
@@ -11,6 +19,7 @@ Run the [client](../README.md#play-a-local-match) from a packaged build or a mat
 ```sh
 bulanci_client --arenas
 bulanci_client --arena tdm --map fair --limit 30
+bulanci_client --arena competitive --map rooftops --bot-skill 400
 bulanci_client --arena ctf --map mill --total 8
 bulanci_client --arena competitive --economy --map castle --record final.obr
 bulanci_client --arena lives --total 4 --limit 5
@@ -29,11 +38,19 @@ bulanci_client --arena royale --camera overview --seed 441
 
 `--total` includes bots. Choose 2–100 seats outside competitive play. `--limit` sets kills, captures, rounds to win, lives or the zone schedule in seconds, respectively. A standard 5v5 game can finish tied at 15–15.
 
+On desktop, Arenas and Studio follow the window resolution up to 1600×1200. Android and browser builds scale up to 1200×900 automatically. For a fixed resolution, use `--arena-scale 1.8` for 1440×1080 or `--arena-scale 1` for 800×600. Classic play stays at 800×600. The field of view is the same at every resolution.
+
 ### Competitive rounds
 
 Choose **Full arsenal** to start with every weapon or switch **Loadout** to **Round buys** (`--economy`). With buying enabled, use **I** during the 12-second countdown. Tap a price or use the arrow keys and Enter to buy. Each half starts with a pistol and $800. Purchases refill a weapon and equip it. Mines come with a detonator. Survivors carry ammunition into the next round. Kills, objectives, round results and consecutive losses affect payouts. Balances cap at $16,000.
 
 Attackers have 115 seconds to reach A or B. Stand on the site and hold **E** for three seconds to plant. **G** passes the charge forward. Defenders have 40 seconds after the plant. Hold **E** by the charge for ten seconds to defuse it, or five with the kit. Jumping interrupts either action. After the plant, defenders still have to defuse if all attackers fall.
+
+### Movement and cover
+
+On **Rooftops** (`rooftops`), reach the high deck up the ramps or chain two running jumps over the laundry yard. A standing jump reaches a lower ledge. You can steer a little in the air or land on a teammate for a boost. Walk to keep quiet, then stop to steady a shot. The spread indicator widens when you sprint or jump. Fire short bursts or compensate for the weapon’s recoil while firing continuously.
+
+Bullets can lose power passing through thin material. Multiple obstructions add resistance. A pane that stops a pistol round can still crack and break on the next shot. Damage a support to drop its load. A falling crate can crush a player and break the next support. Heavier cover costs more dash speed to smash through. Loose splinters and glass fragments are visual effects.
 
 ## Controls
 
@@ -52,9 +69,11 @@ Attackers have 115 seconds to reach A or B. Stand on the site and hold **E** for
 | H, F3, Esc | Help, network statistics, match menu |
 | F9 | Switch between playing and observing in a local match |
 
-On touchscreens use the left stick for movement. Walk using the inner ring. Drag the right stick to aim and shoot. Tap the weapon strip to equip gear. Pinch to zoom. Tap the team marker to mark your position, or drag it to the destination and release. A visible enemy under the marker produces a danger callout. Marking keeps your firing direction intact.
+Press **F2** to rebind actions, change walk and scope between hold and toggle, or set the wheel to jump. With wheel jump active, use **Alt** and the wheel to zoom. **Apply** saves these choices locally.
 
-Only connected human players vote. The eligible voters are fixed when a ballot opens. A kick vote is limited to the target’s team. Ballots last 15 seconds. The scoreboard and vote controls remain available while spectating after death.
+On touchscreens use the left stick for movement. Walk using the inner ring. Drag the right stick a little to aim and farther to fire. With a grenade, set the range and release to throw. Pull back to the center to cancel. Tap the weapon strip to equip gear. Pinch to zoom. Tap the team marker to mark your position, or drag it to the destination and release. A visible enemy under the marker produces a danger callout. Marking keeps your firing direction intact.
+
+Press **B** to open voting. Use **F** to search for a map or an eligible player. Only connected human players vote. The eligible voters are fixed when a ballot opens. A kick vote is limited to the target’s team. Ballots last 15 seconds. The scoreboard and vote controls remain available while spectating after death.
 
 ## Watch a match
 
@@ -70,16 +89,17 @@ Select **Broadcast** or pass `--observer`. The online broadcast has a three-seco
 | Space, left or right arrows | Pause or resume, skip three seconds |
 | [ or ] | Change replay speed |
 | Home, End, L | Go to the start, go to the end, return to live play |
+| B, P | Open the event list, filter it by player |
 | V, H | Hide the interface, view controls |
 
-Drag the timeline to seek. In recordings, comma and period step by a single simulation tick. The local player or native host can use **Replay last match** from the lobby. A joining player receives a filtered view. Use the host’s recording to review the whole match.
+Drag the timeline to seek. In the event list, select a kill, objective or round and press **Enter** to watch the lead-up. In recordings, comma and period step by a single simulation tick. The local player or native host can use **Replay last match** from the lobby. A joining player receives a filtered view. Use the host’s recording to review the whole match.
 
 ```sh
 bulanci_client --replay final.obr --camera auto
 bulanci_client --verify-replay final.obr
 ```
 
-Recordings store the settings, seat changes, actual commands including bot decisions and a state digest for every tick. Use a matching build. Arena files start with `OBRA` and keep a simulation identifier separate from the live protocol version. Changing a transport implementation alone does not invalidate a recording.
+Recordings store the settings, seat changes, actual commands including bot decisions and a state digest for every tick. Use a matching build and pack. Add `--pack file.pack` to either replay command for a custom arena. Arena files start with `OBRA` and keep a simulation identifier separate from the live protocol version. Changing a transport implementation alone does not invalidate a recording.
 
 ## Host and join
 
@@ -103,6 +123,8 @@ bulanci_server --broker --hosted-rooms 4
 bulanci_client --arena ctf --host --broker 192.168.1.20:34569 --room blue
 bulanci_client --arena ctf --join --broker 192.168.1.20:34569 --room blue
 ```
+
+For custom arenas, add `--pack file.pack` to each client and to the game server or broker hosting the room.
 
 The [browser client](platforms.md#browser-build) also accepts launch options in the URL. Browser hosts request an authoritative room on the broker. The broker shares its hosted-room limit between classic games and arenas. Hosts can reconnect for 30 seconds after losing the connection.
 
@@ -130,15 +152,34 @@ A match advances at 60 ticks per second on one authority. Clients predict their 
 
 The separation follows the CS:GO recipient filters, multicast selection, visibility compiler and shared movement code. This engine uses the baked arena regions and fixed-step Bulánci simulation. It has no dependency on a Source checkout. For background on 100-player servers see [Epic’s replication graph overview](https://www.unrealengine.com/tech-blog/replication-graph-overview-and-proper-replication-methods).
 
-## Build a map and check a match
+## Build and play a pack
 
-Run from `open_bulanci`. The [map guide](../tools/map_builder/README.md) covers editable JSON, pack compilation, destructible cover and animation. The Rust compiler bakes navigation, visibility and sound tables for the four original arenas and six layouts adapted from the retail game. See [Castle](../content/maps/castle.json) for stacked walkways and tunnels. The [studio guide](../tools/studio/README.md) covers Sculta rigs, UVs, sprites, normal maps and depth.
+Choose a map and click **Studio** in the desktop lobby. **Ctrl+S** saves editable JSON. **F5** tests the current draft. **Ctrl+B** compiles one file and **Ctrl+Shift+B** opens the multi-map pack builder. See the [editor controls](studio.md) for object placement, diagnostics and the inspector.
+
+The command-line compiler can export the bundled sources, replace selected entries or build a complete collection with its own map list. Export into a new directory. Edit the JSON, Luau or art there, then compile it.
+
+```sh
+arena_pack --export workshop
+arena_pack --standalone workshop workshop.pack
+arena_pack --inspect workshop.pack
+bulanci_client --pack workshop.pack --arenas
+bulanci_server --pack workshop.pack --arena ctf --map mill --record-dir replays
+```
+
+To add a single map or replace an existing slot, use `arena_pack Maps/my_map.json local.pack`. To extract a custom pack, use `arena_pack --export local.pack local-sources`. Rebuilding generates navigation, sight and sound tables. For a standalone map list, number the maps from zero and set the five defaults in `rotation.json`.
+
+The [map guide](../tools/map_builder/README.md) covers 3D geometry, materials and importing community maps. See [Rooftops](../content/maps/rooftops.json) for stacked walkways and tunnels. The [art guide](../tools/studio/README.md) covers Sculta rigs, UVs, sprites, normal maps and depth.
+
+## Check a match
+
+Run from `open_bulanci`.
 
 ```sh
 python3 tools/map_builder/build.py --check
 cargo test --locked --release -p bulanci_core --lib -- arena::
 cargo test --locked --release -p bulanci_core --test arena_wire
 cargo run --locked --release -p bulanci_core --example arena_profile -- royale 3600
+cargo run --locked --release -p bulanci_core --example arena_udp -- rooftops tdm 3600 5 realtime lan
 ```
 
 After editing JSON, rebuild the pack and use it on all clients and the server. Use `--author` only to replace map JSON from the Python layouts. The profile includes bot simulation, in-process replication and replay verification. Use the [platform checks](platforms.md#cross-play-checks) to compare native and browser playback.

@@ -8,14 +8,16 @@ Play Bulánci on a shared keyboard, over a LAN or in an online room. The Rust cl
 
 Press **F4** at the menu, choose **Arény** on a touchscreen or click **Arenas** in the browser. Try a 5v5 bomb round on Castle, capture the flag in the Warehouse, play Team Deathmatch at the Market or survive a 100-player match in the Grove. **Broadcast** opens a camera director, a tactical map and instant replays.
 
-The [arena guide](docs/arenas.md) covers controls, round purchases, voting, servers and replay controls. The [art studio](tools/studio/README.md) builds the rigged sprites and scenery.
+The lobby has **11 arenas**, including six adaptations of the classic levels. Press **F** to find a map. Try **Rooftops** for running jumps, breakable skylights and fights on three overlapping floors. The [arena guide](docs/arenas.md) covers movement, buying gear, voting, servers and recordings.
+
+On desktop, choose **Studio** to [edit a map](docs/studio.md), **F5** to playtest the draft and **Ctrl+B** to compile it. Press **O** in the lobby or drop a `.pack` file onto the lobby to open a [custom collection](docs/arenas.md#build-and-play-a-pack). The [art tools](tools/studio/README.md) turn rigged models into directional sprites and scenery.
 
 ## Play a local match
 
 For a packaged build, keep `bulanci.dat` beside `bulanci_client` and launch the client. Copy any extra `.eap` maps into a `Maps` directory beside the data file. For a source build, run these commands from `open_bulanci` with Rust and the [platform prerequisites](docs/platforms.md) installed.
 
 ```sh
-cargo build --locked --release -p bulanci_client -p bulanci_server
+cargo build --locked --release -p bulanci_client -p bulanci_server -p bulanci_core --bins
 ./target/release/bulanci_client --data ../orig/bulanci.exe
 ```
 
