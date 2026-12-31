@@ -1,0 +1,8 @@
+def baffle(m,n,c,target="Root") = m | rot(-70.25,0,0) | smooth(39) | unwrap() | mat(n,color=c) | group(target)
+basket = baffle(cyl(50,5,segs=36,at=(0,0,-1.7)) | bevel(all,0.65,segs=1),"Basket",(0.14,0.15,0.18))
+trim = baffle(pipe(49,45,2.1,segs=36,at=(0,0,1.4)),"Nickel",(0.35,0.36,0.37))
+seal = baffle(pipe(45.4,39.6,3.8,segs=36,at=(0,0,1.7)),"Rubber",(0.06,0.08,0.11))
+suspension = baffle(torus(38.9,3.1,segs=36) | move(0,0,4),"Surround",(0.16,0.16,0.18),"Root/Diaphragm")
+paper = baffle(revolve([(37.1,0.1),(37.1,5),(30,3.5),(19,2),(11,1.6)],segs=36),"Graphite",(0.09,0.11,0.16),"Root/Diaphragm")
+dome = baffle(sphere(13.9,segs=24,rings=8) | scale(1,1,0.4) | move(0,0,1.5),"Silk",(0.26,0.27,0.29),"Root/Diaphragm")
+clamps = baffle(cyl(2.35,2.65,segs=8,at=[(42,0,3.6),(-42,0,3.6),(0,42,3.6),(0,-42,3.6),(29.7,29.7,3.6),(-29.7,29.7,3.6),(29.7,-29.7,3.6),(-29.7,-29.7,3.6)]),"Bolt",(0.56,0.51,0.4))

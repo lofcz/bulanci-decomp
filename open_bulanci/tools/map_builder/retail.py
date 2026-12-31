@@ -208,7 +208,7 @@ def dj_slaughter():
         bottom = 0.99 if u > 0.81 else 0.87
         return max(0, min(330, (bottom - v) * 470))
 
-    club.sprite("stage", 0, 0, 330, solids=stage, profile=speakers, grid=(16, 12), cast_shadow=False)
+    club.sprite("stage", 0, 0, 330, solids=stage, profile=speakers, grid=(64, 12), cast_shadow=False)
     club.animation("turntable", 448, 81, 208)
     club.animation("disc_jockey", 463, 63, 237)
     for section in club.span(16, 16, 24, "Steel"):

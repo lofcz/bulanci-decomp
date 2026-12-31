@@ -1,0 +1,12 @@
+{
+  "pivot": "source",
+  "materials": {
+    "Basket": {"surface": "Steel", "color": [57, 55, 67]},
+    "Nickel": {"surface": "Steel", "color": [143, 143, 157]},
+    "Rubber": {"surface": "Paint", "color": [22, 20, 27]},
+    "Surround": {"surface": "Paint", "color": [50, 54, 63]},
+    "Graphite": {"surface": "Canvas", "color": [42, 44, 49]},
+    "Silk": {"surface": "Paint", "color": [84, 82, 91]},
+    "Bolt": {"surface": "Steel", "color": [203, 164, 108]}
+  }
+}
