@@ -1,6 +1,7 @@
 use super::super::{vector, Camera, Scene};
 use crate::{gfx::Canvas, gpu::Renderer};
 use bulanci_core::arena::{
+    combat::Combat,
     interactions::{on_break, Watch},
     map::Map,
     Frame, Phase, HZ,
@@ -111,6 +112,35 @@ fn every_landmark_track_reaches_the_final_image() -> anyhow::Result<()> {
                 "{} is occluded ({changed} pixels)",
                 clip.texture
             );
+            if let Some([index, _]) = clip.trigger.filter(|_| !clip.on_break) {
+                let sentry = &map.interactions.sentries[usize::from(index)];
+                let mut empty = frame.clone();
+                Combat::default().step(&mut empty, &[]);
+                if sentry.retreat_if_empty {
+                    let retract = sentry.exposure.unwrap()[1];
+                    empty.tick += (sentry.duration - retract) / 3;
+                    frame.tick = empty.tick;
+                    let shot = draw(Scene::new(camera, &frame))?;
+                    let empty_lane = draw(Scene::new(camera, &empty))?;
+                    empty.interactions.watches.clear();
+                    let hidden = draw(Scene::new(camera, &empty))?;
+                    if let Some(dir) = &capture {
+                        let name = std::path::Path::new(&clip.texture).file_name().unwrap();
+                        empty_lane.save(dir.join(format!("retreat-{}", name.to_string_lossy())))?;
+                    }
+                    for other in [&hidden, &shot] {
+                        let changed = other
+                            .pixels()
+                            .zip(empty_lane.pixels())
+                            .filter(|(a, b)| a != b)
+                            .count();
+                        assert!(changed > 100, "missing retraction for {}", clip.texture);
+                    }
+                } else {
+                    let empty_lane = draw(Scene::new(camera, &empty))?;
+                    assert!(during == empty_lane, "interrupted {}", clip.texture);
+                }
+            }
             tracks += 1;
         }
     }
