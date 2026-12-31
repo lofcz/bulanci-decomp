@@ -313,13 +313,18 @@ impl World {
         if launches.len() == MAX_SHARDS {
             return;
         }
+        let drop = Point::new(0, 0, (part.min.z - hit.pos.z).max(0));
         let bounds = Piece {
-            lo: meters(part.min),
-            hi: meters(part.max),
+            lo: meters(part.min - drop),
+            hi: meters(part.max - drop),
         };
         let pressure = f32::from(hit.energy).sqrt();
         let point = meters(hit.pos);
-        let inward = -meters(hit.normal).normalize_or_zero();
+        let inward = if drop.z > 0 {
+            Vector::Z * f32::from(map.surface(part.material).restitution) * 0.01
+        } else {
+            -meters(hit.normal).normalize_or_zero()
+        };
         let density = f32::from(map.surface(part.material).density);
         let mass_per_volume = if part.mass_grams == 0 {
             density

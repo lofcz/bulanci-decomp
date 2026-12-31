@@ -1,0 +1,278 @@
+use super::*;
+use crate::arena::combat::HEIGHT;
+use serde_json::json;
+
+fn shelf(height: i32, material: Material, mass: u32) -> Frame {
+    let mut scene = panel_range(json!([
+        {"min":[80,112,0],"max":[96,144,height],"material":"Glass","tag":"support"},
+        {"min":[80,112,height],"max":[168,144,height+18],"material":material,"mass_grams":mass,"tag":"shelf"}
+    ]));
+    scene.players[0].spawn(Point::new(132, 128, 0), 0);
+    scene.players[1].spawn(Point::new(132, 24, 0), 0);
+    assert!(scene.terrain().fits(scene.players[0].pos));
+    scene
+}
+
+fn result(height: i32, material: Material, mass: u32, escape: bool) -> Frame {
+    let mut scene = shelf(height, material, mass);
+    break_part(&mut scene, 0);
+    let mut combat = Combat::default();
+    let command = Command {
+        my: i8::from(escape),
+        dash: escape,
+        ..Default::default()
+    };
+    for _ in 0..HZ {
+        tick(&mut combat, &mut scene, &[command]);
+        if !scene.destruction.has_falls() {
+            return scene;
+        }
+    }
+    panic!("fall should resolve in the first second")
+}
+
+#[test]
+fn overhead_load_scales_with_mass_height_and_stiffness_but_allows_a_dash() {
+    let heavy = result(80, Material::Timber, 42_000, false);
+    let low = result(48, Material::Timber, 42_000, false);
+    let light = result(80, Material::Timber, 12_000, false);
+    let soft = result(80, Material::Canvas, 42_000, false);
+    let lethal = result(96, Material::Steel, 80_000, false);
+    let escaped = result(80, Material::Timber, 42_000, true);
+    let hp = |f: &Frame| f.players[0].hp;
+    assert!((1..MAX_HEALTH).contains(&hp(&heavy)));
+    for lower in [&low, &light, &soft] {
+        assert!(hp(&heavy) < hp(lower) && hp(lower) < MAX_HEALTH);
+    }
+
+    assert_eq!(hp(&lethal), 0);
+    assert!(matches!(
+        lethal.events.last(),
+        Some(Event::Kill {
+            killer: COLLAPSE,
+            victim: 0,
+            ..
+        })
+    ));
+    assert_eq!(hp(&escaped), MAX_HEALTH);
+    assert!(escaped.players[0].pos.y > 144 + RADIUS);
+    assert!(heavy.players[0].velocity.x > low.players[0].velocity.x);
+    assert!(heavy.tick >= HZ / 4 && heavy.tick < escaped.tick);
+    assert!(heavy
+        .events
+        .iter()
+        .any(|e| matches!(e,Event::Impact(hit) if hit.broken && hit.pos.z.abs_diff(HEIGHT) <= 4)));
+    for state in [&heavy, &low, &light, &soft, &lethal, &escaped] {
+        assert_eq!(state.players[1].hp, MAX_HEALTH);
+    }
+}
+
+#[test]
+fn descending_cover_stops_shots_then_strikes_the_platform_above_players() {
+    for (ramp, top) in [("Flat", 64), ("East", 52), ("North", 55)] {
+        let mut source = empty_source();
+        source["solids"] = json!([[[85, 88, 40], [181, 152, 64], ramp, "Steel"]]);
+        source["parts"] = json!([
+            {"min":[64,110,0],"max":[80,146,96],"material":"Glass","tag":"support"},
+            {"min":[70,110,96],"max":[133,146,116],"material":"Stone","tag":"beam","mass_grams":110000}
+        ]);
+        let map = Map::preview(&source).unwrap();
+        let mut frame = Frame {
+            playtest: Some(crate::arena::content::Playtest(std::sync::Arc::new(map))),
+            mode: Mode::Lives,
+            phase: Phase::Live,
+            players: vec![participant(0, Point::new(112, 128, 0))],
+            ..Default::default()
+        };
+        break_part(&mut frame, 0);
+        let mut combat = Combat::default();
+        let mut in_flight = false;
+        while frame.destruction.has_falls() && frame.tick < HZ {
+            tick(&mut combat, &mut frame, &[]);
+            let state = frame.destruction.falling(frame.map(), frame.tick).next();
+
+            if let Some(state) = state {
+                assert_eq!(state.floor, top);
+                if state.drop >= 20 {
+                    let from = Point::new(112, 60, 106 - state.drop);
+                    let to = Point::new(112, 180, 106 - state.drop);
+                    assert!(!frame.terrain().clear(from, to));
+                    assert_eq!(frame.terrain().trace(from, to).unwrap().pos.y, 110);
+                    assert!(frame
+                        .terrain()
+                        .clear(Point::new(112, 60, 106), Point::new(112, 180, 106)));
+                    in_flight = true;
+                }
+            }
+        }
+        assert!(in_flight);
+        assert!(frame
+            .events
+            .iter()
+            .any(|e| matches!(e,Event::Impact(hit) if hit.pos.z==top)));
+        assert_eq!(frame.players[0].hp, MAX_HEALTH);
+        assert_eq!(frame.players[0].velocity, Point::default());
+    }
+}
+
+#[test]
+fn a_second_failure_extends_the_same_fall_without_hanging_in_midair() {
+    let mut scene = panel_range(json!([
+        {"min":[80,112,0],"max":[96,144,92],"material":"Glass","tag":"support"},
+        {"min":[80,112,92],"max":[168,144,110],"material":"Timber","mass_grams":42000,"tag":"shelf"},
+        {"min":[112,112,0],"max":[164,144,56],"material":"Glass","tag":"lower"}
+    ]));
+    break_part(&mut scene, 0);
+    let mut combat = Combat::default();
+    for _ in 0..HZ / 4 {
+        tick(&mut combat, &mut scene, &[]);
+    }
+    let body = scene
+        .destruction
+        .falling(scene.map(), scene.tick)
+        .next()
+        .unwrap();
+    assert!(body.drop > 0);
+    assert_eq!(body.floor, 56);
+    break_part(&mut scene, 2);
+    while scene.tick < HZ && scene.destruction.has_falls() {
+        tick(&mut combat, &mut scene, &[]);
+    }
+    assert!(scene
+        .events
+        .iter()
+        .any(|e| matches!(e,Event::Impact(hit) if hit.pos.z == 0)));
+    assert!(scene.tick < HZ * 3 / 4);
+}
+
+#[test]
+fn adjacent_rafters_combine_into_one_capped_push_and_one_damage_event() {
+    let mut scene = panel_range(json!([
+        {"min":[80,112,0],"max":[96,144,74],"material":"Glass","tag":"post"},
+        {"min":[80,112,74],"max":[168,128,92],"material":"Timber","mass_grams":24000,"tag":"beam"},
+        {"min":[80,128,74],"max":[168,144,92],"material":"Timber","mass_grams":24000,"tag":"beam"}
+    ]));
+    scene.players[0].spawn(Point::new(132, 128, 0), 0);
+    break_part(&mut scene, 0);
+    let mut combat = Combat::default();
+    while scene.tick < HZ && scene.destruction.has_falls() {
+        tick(&mut combat, &mut scene, &[]);
+    }
+    let one = result(74, Material::Timber, 24_000, false);
+    let hurt = |f: &Frame| MAX_HEALTH - f.players[0].hp;
+    assert_eq!(hurt(&scene), 2 * hurt(&one));
+    assert_eq!(broken(&scene), [1, 2]);
+    assert_eq!(
+        scene
+            .events
+            .iter()
+            .filter(|e| matches!(
+                e,
+                Event::Hit {
+                    player: COLLAPSE,
+                    victim: 0,
+                    ..
+                }
+            ))
+            .count(),
+        1
+    );
+    let launch = scene.players[0].velocity;
+    assert!(launch.x > one.players[0].velocity.x);
+    assert_eq!(launch.y, 0);
+    assert!(launch.x <= crate::arena::content::tuning().movement.max_knockback);
+}
+
+#[test]
+fn light_trimmings_fall_as_cosmetic_debris_only() {
+    let mut scene = shelf(80, Material::Canvas, 200);
+    break_part(&mut scene, 0);
+    assert_eq!(broken(&scene), [0, 1]);
+    assert!(!scene.destruction.has_falls());
+    let mut debris = Debris::default();
+    debris.observe(&scene);
+    assert!(debris.fragments().any(|f| f.part() == 1));
+}
+
+fn warehouse_collapse() -> Frame {
+    let mut parts =
+        vec![json!({"min":[64,80,56],"max":[704,720,80],"material":"Glass","tag":"ledger"})];
+
+    let mut players = Vec::new();
+    for seat in 0..crate::arena::MAX_PLAYERS {
+        let x = 96 + 64 * (seat % 10) as i32;
+        let y = 112 + 64 * (seat / 10) as i32;
+        players.push(participant(seat as u8, Point::new(x, y, 0)));
+        parts.push(json!({"min":[x-16,y-16,80],"max":[x+16,y+16,112],"material":"Timber","mass_grams":42000,"tag":"crate"}));
+    }
+    let mut scene = panel_range(serde_json::Value::Array(parts));
+    scene.players = players;
+    scene
+}
+
+#[test]
+fn collapse_size_is_bounded_and_filtering_never_exposes_unseen_parts() {
+    let mut scene = warehouse_collapse();
+    break_part(&mut scene, 0);
+    let count = scene.destruction.falling(scene.map(), scene.tick).len();
+    assert!(count < crate::arena::MAX_PLAYERS);
+    assert_eq!(count + broken(&scene).len(), scene.map().parts.len());
+    let limited = scene.destruction.visible(|p| p == 1);
+    assert!(limited.valid(scene.map()));
+    assert_eq!(limited.falling(scene.map(), scene.tick).len(), 1);
+    assert!(limited.descending(1) && !limited.descending(2));
+    let mut combat = Combat::default();
+    while scene.tick < HZ && scene.destruction.has_falls() {
+        tick(&mut combat, &mut scene, &[]);
+    }
+    assert_eq!(
+        scene.players.iter().filter(|p| p.hp < MAX_HEALTH).count(),
+        count
+    );
+    assert_eq!(broken(&scene).len(), count);
+    assert!(!scene.destruction.has_falls());
+}
+
+#[test]
+#[ignore = "profiles simultaneous rigid loads in a full lobby"]
+fn collapse_budget() {
+    use std::time::{Duration, Instant};
+    let setup = warehouse_collapse();
+    let mut releases = Vec::new();
+    let mut sweep = Vec::new();
+    let mut impacts = Vec::new();
+    for _ in 0..60 {
+        let mut frame = setup.clone();
+        let mut combat = Combat::default();
+        let start = Instant::now();
+        break_part(&mut frame, 0);
+        releases.push(start.elapsed());
+        while frame.tick < HZ && frame.destruction.has_falls() {
+            let start = Instant::now();
+            tick(&mut combat, &mut frame, &[]);
+            let elapsed = start.elapsed();
+            if frame.destruction.has_falls() {
+                sweep.push(elapsed)
+            } else {
+                impacts.push(elapsed)
+            }
+        }
+        assert!(!frame.destruction.has_falls());
+    }
+    for (stage, mut costs) in [
+        ("release", releases),
+        ("flight", sweep),
+        ("impact", impacts),
+    ] {
+        costs.sort_unstable();
+        let p95 = costs[costs.len() * 95 / 100];
+        eprintln!(
+            "100-player collapse {stage} median {:?} p95 {p95:?} max {:?}",
+            costs[costs.len() / 2],
+            costs.last().unwrap()
+        );
+        if !cfg!(debug_assertions) {
+            assert!(p95 < Duration::from_secs(1) / HZ);
+        }
+    }
+}

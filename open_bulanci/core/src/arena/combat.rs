@@ -396,6 +396,7 @@ impl Combat {
                 motion::knockback(actor, impulse);
             }
         }
+        destruction::settle(frame, None);
         self.record(frame);
         for i in 0..frame.players.len() {
             let cmd = command(i);
@@ -422,6 +423,17 @@ fn break_light(frame: &mut Frame, index: usize) {
         frame.broken_lights |= light;
         frame.events.push(Event::Light { index: index as u8 });
     }
+}
+
+pub(super) fn crush(frame: &mut Frame, victim: usize, impulse: Point, amount: i16) {
+    motion::knockback(&mut frame.players[victim], impulse);
+    damage(
+        frame,
+        destruction::COLLAPSE,
+        victim,
+        Weapon::Detonator,
+        amount,
+    );
 }
 
 fn damage(frame: &mut Frame, owner: u8, victim: usize, weapon: Weapon, amount: i16) {

@@ -403,6 +403,7 @@ fn sample_environment(frame: &mut Frame, sample: &Frame, tick: u32) {
     }
     frame.interactions.clone_from(&sample.interactions);
     let elapsed = frame.tick.saturating_sub(tick);
+    frame.destruction.delay_falls(elapsed);
     if let Some(field) = &mut frame.interactions.minefield {
         field.start = field.start.saturating_add(elapsed);
     }
@@ -458,7 +459,8 @@ fn blend(
     }
     let history = sample.terrain();
     let level = frame.level();
-    let rendered = Terrain::new(&level, &frame.destruction);
+    let mut rendered = Terrain::new(&level, &frame.destruction);
+    rendered.tick = frame.tick;
     let different_cover = frame.destruction != sample.destruction;
     for player in &mut frame.players {
         if Some(player.id) == local
@@ -601,7 +603,9 @@ fn predict(
             if let Some(part) = hit.part {
                 baseline.get_or_insert_with(|| frame.destruction.clone());
                 let map = frame.level();
-                frame.destruction.harm(&map, part, hit.energy);
+                frame
+                    .destruction
+                    .harm_at(&map, part, hit.energy, frame.tick);
             }
         }
         for (index, velocity) in movement.kicks {
@@ -609,6 +613,14 @@ fn predict(
                 grenades.push((index, frame.ordnance[index]));
             }
             frame.ordnance[index].velocity = velocity;
+        }
+        if frame.destruction.has_falls() {
+            baseline.get_or_insert_with(|| frame.destruction.clone());
+            let events = frame.events.len();
+            std::mem::swap(&mut actor, &mut frame.players[usize::from(id)]);
+            crate::arena::destruction::settle(frame, Some(id));
+            std::mem::swap(&mut actor, &mut frame.players[usize::from(id)]);
+            frame.events.truncate(events);
         }
         if !grenades.is_empty() {
             std::mem::swap(&mut actor, &mut frame.players[usize::from(id)]);

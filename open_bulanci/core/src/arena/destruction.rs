@@ -1,5 +1,9 @@
 mod debris;
+mod falling;
 mod impact;
+
+pub(super) use falling::settle;
+pub use falling::{Falling, COLLAPSE};
 #[cfg(test)]
 mod tests;
 
@@ -15,7 +19,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 
 const GRAVITY: i32 = 18;
-const UNITS_PER_METER: i32 = 32;
+pub(super) const UNITS_PER_METER: i32 = 32;
 
 pub(super) fn drop_distance(ticks: u32) -> i32 {
     let t = i64::from(ticks.min(10 * super::HZ));
@@ -42,6 +46,8 @@ struct Damage {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     parts: Vec<Damage>,
+    #[serde(default)]
+    falls: Vec<falling::Fall>,
 }
 
 impl State {
@@ -82,6 +88,12 @@ impl State {
                 .copied()
                 .filter(|p| retain(usize::from(p.index)))
                 .collect(),
+            falls: self
+                .falls
+                .iter()
+                .copied()
+                .filter(|f| retain(usize::from(f.index)))
+                .collect(),
         }
     }
 
@@ -93,11 +105,13 @@ impl State {
                 .copied()
                 .filter(|part| part.broken)
                 .collect(),
+            falls: Vec::new(),
         }
     }
 
     pub fn valid(&self, map: &Map) -> bool {
-        self.parts.windows(2).all(|w| w[0].index < w[1].index)
+        self.valid_falls(map)
+            && self.parts.windows(2).all(|w| w[0].index < w[1].index)
             && self.parts.iter().all(|d| {
                 map.parts.get(usize::from(d.index)).is_some_and(|p| {
                     let hp = p.hit_points(map);
@@ -185,7 +199,7 @@ pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
     }
     let map = &*frame.level();
     let fallen = if super::interactions::can_damage(frame, id) {
-        frame.destruction.damage_and_collapse(map, id, hit.energy)
+        frame.destruction.harm_at(map, id, hit.energy, frame.tick)
     } else {
         None
     };
@@ -197,6 +211,9 @@ pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
     super::interactions::on_break(frame, id);
     for id in fallen {
         super::interactions::on_break(frame, id);
+        if frame.destruction.descending(id) {
+            continue;
+        }
         let part = &map.parts[usize::from(id)];
         frame.events.push(super::Event::Impact(Impact {
             pos: part.center(),

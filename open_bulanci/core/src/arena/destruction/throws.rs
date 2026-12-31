@@ -404,13 +404,19 @@ fn a_resting_smoke_grenade_wakes_when_a_sniper_removes_its_support() {
     };
     tick(&mut combat, &mut frame, &[shoot]);
     assert!(frame.destruction.broken(0) && frame.destruction.broken(1));
-    assert!(frame.ordnance[0].velocity.z < 0);
+    assert!(frame.destruction.descending(1));
+    assert_eq!(frame.ordnance[0], smoke);
+    let predicted = crate::arena::combat::predict_detonation(&frame, &smoke);
+    let mut fell = false;
     for _ in frame.tick..smoke.expires {
         tick(&mut combat, &mut frame, &[]);
         if !frame.smokes.is_empty() {
             break;
         }
+        fell |= frame.ordnance[0].velocity.z < 0;
     }
+    assert!(fell);
+    assert_eq!(frame.smokes[0].pos, predicted);
     assert_eq!(frame.smokes[0].pos, Point::new(132, 128, 2));
 }
 

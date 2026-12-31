@@ -1,0 +1,254 @@
+use super::{drop_distance, Frame, Impact, Map, Point, State, GRAVITY, UNITS_PER_METER};
+use crate::arena::{
+    combat::{self, HEIGHT, RADIUS, SUBPIXEL},
+    map::materials::Part,
+    Event, HZ, MAX_PLAYERS,
+};
+use serde::{Deserialize, Serialize};
+
+const MAX_FALLING: usize = 96;
+const MIN_MASS_GRAMS: u32 = 2_000;
+const RELEASE_TICKS: u32 = HZ / 8;
+const JOULES_PER_DAMAGE: i64 = 12;
+pub const COLLAPSE: u8 = (MAX_PLAYERS + 1) as u8;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub(super) struct Fall {
+    pub(super) index: u16,
+    start: u32,
+    floor: u16,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Falling {
+    pub index: u16,
+    pub drop: i32,
+    pub floor: i32,
+}
+
+impl Fall {
+    fn sample(self, map: &Map, tick: u32) -> Falling {
+        let part = &map.parts[usize::from(self.index)];
+        let elapsed = tick
+            .saturating_sub(self.start)
+            .saturating_sub(RELEASE_TICKS);
+        let floor = i32::from(self.floor);
+        Falling {
+            index: self.index,
+            floor,
+            drop: drop_distance(elapsed).min(part.min.z - floor),
+        }
+    }
+}
+
+impl State {
+    pub fn has_falls(&self) -> bool {
+        !self.falls.is_empty()
+    }
+
+    pub(super) fn valid_falls(&self, map: &Map) -> bool {
+        self.falls.len() <= MAX_FALLING
+            && self
+                .falls
+                .windows(2)
+                .all(|pair| pair[0].index < pair[1].index)
+            && self.falls.iter().all(|body| {
+                let index = usize::from(body.index);
+                self.broken(index)
+                    && map.parts.get(index).is_some_and(|p| {
+                        i32::from(body.floor) < p.min.z && !p.supports().is_empty()
+                    })
+            })
+    }
+
+    pub fn falling<'a>(
+        &'a self,
+        map: &'a Map,
+        tick: u32,
+    ) -> impl ExactSizeIterator<Item = Falling> + 'a {
+        self.falls.iter().map(move |body| body.sample(map, tick))
+    }
+
+    pub(in crate::arena) fn fall_at(&self, map: &Map, id: u16, tick: u32) -> Option<Falling> {
+        let i = self
+            .falls
+            .binary_search_by_key(&id, |body| body.index)
+            .ok()?;
+        let body = self.falls[i];
+        let fall = body.sample(map, tick);
+        let distance = map.parts[usize::from(id)].min.z - fall.floor;
+        if fall.drop == distance && body.sample(map, tick.saturating_sub(1)).drop == distance {
+            return None;
+        }
+        Some(fall)
+    }
+
+    pub fn descending(&self, id: u16) -> bool {
+        self.falls
+            .binary_search_by_key(&id, |body| body.index)
+            .is_ok()
+    }
+
+    pub(in crate::arena) fn delay_falls(&mut self, elapsed: u32) {
+        for body in &mut self.falls {
+            body.start = body.start.saturating_add(elapsed);
+        }
+    }
+
+    pub(in crate::arena) fn harm_at(
+        &mut self,
+        map: &Map,
+        index: u16,
+        energy: u16,
+        tick: u32,
+    ) -> Option<Vec<u16>> {
+        let loads = self.damage_and_collapse(map, index, energy)?;
+        for &id in &loads {
+            if self.falls.len() >= MAX_FALLING {
+                break;
+            }
+            let part = &map.parts[usize::from(id)];
+            if part.mass(map) < MIN_MASS_GRAMS {
+                continue;
+            }
+            let floor = map.landing(self, part);
+            if floor < part.min.z {
+                let at = self.falls.partition_point(|other| other.index < id);
+                self.falls.insert(
+                    at,
+                    Fall {
+                        index: id,
+                        start: tick,
+                        floor: floor as u16,
+                    },
+                );
+            }
+        }
+        Some(loads)
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Compression {
+    damage: i32,
+    impulse: Point,
+}
+
+fn strength(map: &Map, part: &Part, distance: i32) -> i32 {
+    let mass = i64::from(part.mass(map));
+    let joules = mass * i64::from(GRAVITY * distance) / i64::from(1000 * UNITS_PER_METER);
+    let surface = map.surface(part.material);
+    let stiffness = i64::from(surface.toughness);
+    let transmission =
+        (100 * stiffness / (stiffness + 50) + i64::from(surface.restitution) / 2).min(100);
+    (joules * transmission / (100 * JOULES_PER_DAMAGE)).min(i64::from(u16::MAX)) as i32
+}
+
+fn contact(part: &Part, pos: Point) -> (Point, i32) {
+    let mut point = part.closest(pos);
+    point.z = pos.z;
+    let gap = point.distance_squared(pos).isqrt() as i32;
+    (point, gap)
+}
+
+fn land(frame: &mut Frame, fall: Falling, part: &Part, loads: &mut [Compression]) -> bool {
+    let z = part.min.z - fall.drop;
+    let on_ground = z == fall.floor;
+    let mut collision = on_ground;
+    let mut center = part.center();
+    center.z = z;
+    let power = strength(frame.map(), part, fall.drop);
+    let speed = power.min(100) * SUBPIXEL / 16;
+    let reach = RADIUS * 3;
+    let terrain = frame.terrain();
+    for (actor, load) in frame.players.iter().zip(loads) {
+        let feet = actor.pos;
+        let head = feet.z + HEIGHT;
+        if !actor.alive()
+            || !actor.visible
+            || head < z
+            || head <= fall.floor
+            || feet.z > z
+            || feet.x <= part.min.x - reach
+            || feet.x >= part.max.x + reach
+            || feet.y <= part.min.y - reach
+            || feet.y >= part.max.y + reach
+        {
+            continue;
+        }
+        let (point, gap) = contact(part, feet);
+        let direct = gap < RADIUS;
+        if !direct && (!on_ground || gap >= reach) {
+            continue;
+        }
+
+        let source = Point::new(point.x, point.y, z + 1);
+        if !terrain.clear(source, combat::aim_at(actor)) {
+            continue;
+        }
+        let radial = if direct {
+            collision = true;
+            load.damage += power * (RADIUS - gap) / RADIUS;
+            Point::new(feet.x - center.x, feet.y - center.y, 0)
+        } else {
+            feet - point
+        };
+        let push = if direct {
+            speed
+        } else {
+            speed * (reach - gap) / (3 * (reach - RADIUS))
+        };
+        let scale = i64::from(push);
+        let length = radial.distance_squared(Point::default()).isqrt().max(1);
+        let axis = |value| (i64::from(value) * scale / length) as i32;
+        let vertical = if direct { -speed / 2 } else { push / 2 };
+        load.impulse = load.impulse + Point::new(axis(radial.x), axis(radial.y), vertical);
+    }
+    if collision {
+        frame.events.push(Event::Impact(Impact {
+            pos: center,
+            normal: Point::new(0, 0, 1),
+            material: part.material,
+            energy: power as u16,
+            part: Some(fall.index),
+            broken: true,
+        }));
+    }
+    collision
+}
+
+pub(in crate::arena) fn settle(frame: &mut Frame, local: Option<u8>) {
+    if !frame.destruction.has_falls() {
+        return;
+    }
+    let map = &*frame.level();
+    let mut loads = [Compression::default(); MAX_PLAYERS];
+    let mut bodies = std::mem::take(&mut frame.destruction.falls);
+    bodies.retain_mut(|body| {
+        let part = &map.parts[usize::from(body.index)];
+        let mut fall = body.sample(map, frame.tick);
+        if fall.drop == 0 {
+            return true;
+        }
+        if fall.drop + fall.floor == part.min.z {
+            body.floor = map.landing(&frame.destruction, part) as u16;
+            fall = body.sample(map, frame.tick);
+        }
+        !land(frame, fall, part, &mut loads)
+    });
+
+    frame.destruction.falls = bodies;
+    for (victim, load) in loads.into_iter().enumerate().take(frame.players.len()) {
+        if local.is_some_and(|id| usize::from(id) != victim) {
+            continue;
+        }
+        if load.damage > 0 || load.impulse != Point::default() {
+            combat::crush(
+                frame,
+                victim,
+                load.impulse,
+                load.damage.min(i32::from(i16::MAX)) as i16,
+            );
+        }
+    }
+}

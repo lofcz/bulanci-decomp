@@ -1,4 +1,6 @@
 use super::*;
+#[path = "fall_tests.rs"]
+mod falling;
 use crate::arena::net::{Client, Peer, Replicator, DATAGRAM_LIMIT};
 
 fn bridge() -> Frame {
@@ -51,14 +53,19 @@ fn overhang_survives_either_post_then_releases_load_and_mine() {
         assert_eq!(frame.players[0].pos, top);
         assert_eq!(frame.ordnance[0].pos.z, top.z + 1);
         break_part(&mut frame, last);
-        assert_eq!(broken(&frame), [last, 2, 0]);
-        assert_eq!(frame.terrain().support(top), 0);
+        assert_eq!(broken(&frame), [last]);
+        assert_eq!(frame.terrain().support(top), top.z);
+        assert_eq!(frame.destruction.falling(frame.map(), frame.tick).len(), 2);
         break_part(&mut frame, 2);
-        assert_eq!(broken(&frame), [last, 2, 0]);
+        assert_eq!(broken(&frame), [last]);
+        let mut landed = Vec::new();
         for _ in 0..HZ {
             tick(&mut combat, &mut frame, &[]);
+            landed.extend(broken(&frame));
+            assert_eq!(frame.players[0].hp, MAX_HEALTH);
             assert!(frame.terrain().fits(frame.players[0].pos));
         }
+        assert_eq!(landed, [2, 0]);
         assert_eq!(frame.players[0].pos.z, 0);
         assert_eq!(frame.ordnance[0].pos.z, 1);
         assert!(frame.destruction.valid(frame.map()));
@@ -144,20 +151,34 @@ fn the_warehouse_drops_its_top_crate_and_cushion_on_both_clients() -> anyhow::Re
             assert_eq!(state.destruction.broken(top), n == 1);
         }
     }
-    let top_height = |debris: &Debris| {
-        let pieces = debris
-            .fragments()
-            .filter(|part| part.part() == top)
-            .collect::<Vec<_>>();
-        assert!(!pieces.is_empty());
-        pieces.iter().map(|p| p.pos[2]).sum::<f32>() / (pieces.len() as f32)
-    };
-    let initial = top_height(&debris);
-    for _ in 0..HZ / 4 {
+    assert!(frame.destruction.descending(top as u16));
+    let release = frame.tick;
+    for _ in 0..HZ {
         tick(&mut combat, &mut frame, &[]);
         debris.observe(&frame);
+        host.begin_tick(&frame);
+        for (peer, client) in peers.iter_mut().zip(clients.iter_mut()) {
+            for packet in host.try_packets(peer)? {
+                assert!(packet.len() <= DATAGRAM_LIMIT);
+                client.receive(&packet)?;
+            }
+            assert_eq!(frame.destruction, client.latest().unwrap().destruction);
+        }
+        let shards = debris.fragments().filter(|part| part.part() == top);
+        if frame.destruction.descending(top as u16) {
+            assert_eq!(shards.count(), 0);
+        } else {
+            assert!(frame.tick - release > HZ / 4);
+            let pieces = shards.collect::<Vec<_>>();
+            assert!(pieces.len() > 1);
+            let shelf = &map.parts[top];
+            assert!(pieces
+                .iter()
+                .all(|p| p.pos[2] <= (shelf.max.z - shelf.min.z) as f32));
+            break;
+        }
     }
-    assert!(top_height(&debris) < initial - 5.);
+    assert!(!frame.destruction.has_falls());
     Ok(())
 }
 
@@ -253,12 +274,18 @@ fn arena_tape_restores_the_market_stall_before_and_after_collapse() -> anyhow::R
         fire: true,
         ..Default::default()
     };
-    for _ in 0..12 {
+    let mut descending = 0;
+    for _ in 0..HZ {
         game.step(&commands);
         recorder.append(&game.frame, &[], &commands)?;
         live.observe(&game.frame);
+        if game.frame.destruction.descending(load as u16) {
+            descending += 1;
+            assert!(!live.fragments().any(|f| f.part() == load));
+        }
         commands.fill(Command::default());
     }
+    assert!(descending > HZ / 4);
     assert!(game.frame.destruction.broken(base));
     assert!(game.frame.destruction.broken(load));
     assert!(live.fragments().any(|f| f.part() == load));
@@ -284,7 +311,8 @@ fn one_blast_releases_each_shared_load_once() {
     blast(&mut frame, Point::new(132, 128, 20), 160, 320);
     let mut ids = broken(&frame);
     ids.sort_unstable();
-    assert_eq!(ids, [0, 1, 2, 3]);
+    assert_eq!(ids, [1, 2, 3]);
+    assert!(frame.destruction.descending(0));
     assert_eq!(
         frame
             .events
@@ -296,6 +324,14 @@ fn one_blast_releases_each_shared_load_once() {
     assert!(frame.destruction.valid(frame.map()));
     let mut debris = Debris::default();
     debris.observe(&frame);
+    let mut combat = Combat::default();
+    while frame.tick < HZ && frame.destruction.has_falls() {
+        tick(&mut combat, &mut frame, &[]);
+        ids.extend(broken(&frame));
+        debris.observe(&frame);
+    }
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 1, 2, 3]);
     for id in ids {
         assert!(debris
             .fragments()

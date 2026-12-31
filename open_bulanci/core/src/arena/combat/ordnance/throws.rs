@@ -247,7 +247,7 @@ fn forecast_contact(
         if let Some(id) = impact.part {
             let state =
                 damage.get_or_insert_with(|| map.damage_state().cloned().unwrap_or_default());
-            state.harm(&map, id, impact.energy);
+            state.harm_at(&map, id, impact.energy, map.tick);
         }
     }
     Some(bounce)
@@ -292,6 +292,9 @@ fn forecast(
     for ahead in 0..ticks {
         let current = map.projected(forecast.as_ref(), ahead);
         if let Some(normal) = resting(current, &p) {
+            if ahead < earliest && current.damage_state().is_some_and(|s| s.has_falls()) {
+                continue;
+            }
             return (p.pos, normal, earliest.max(ahead));
         }
         toss_step(&mut p, |a, b, velocity| {

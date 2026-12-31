@@ -72,6 +72,17 @@ pub struct Part {
 }
 
 impl Part {
+    pub fn mass(&self, map: &Map) -> u32 {
+        if self.mass_grams != 0 {
+            return self.mass_grams;
+        }
+        let size = self.max - self.min;
+        let volume = i64::from(size.x) * i64::from(size.y) * i64::from(size.z);
+        let density = i64::from(map.surface(self.material).density);
+        let meter = i64::from(super::super::destruction::UNITS_PER_METER);
+        (volume.saturating_mul(1000 * density) / meter.pow(3)).clamp(1, i64::from(u32::MAX)) as u32
+    }
+
     fn overlaps(&self, low: Point, high: Point) -> bool {
         self.min.x < high.x && low.x < self.max.x && self.min.y < high.y && low.y < self.max.y
     }
@@ -125,6 +136,37 @@ impl Part {
 }
 
 impl Map {
+    pub(in crate::arena) fn landing(
+        &self,
+        state: &super::super::destruction::State,
+        body: &Part,
+    ) -> i32 {
+        let mut floor = 0;
+        for row in body.min.y / SECTOR..=(body.max.y - 1) / SECTOR {
+            for col in body.min.x / SECTOR..=(body.max.x - 1) / SECTOR {
+                let sector = &self.sectors[(row * (self.width / SECTOR) + col) as usize];
+                for &id in &sector.solids {
+                    let solid = &self.solids[usize::from(id)];
+                    if solid.min.z < body.min.z && body.overlaps(solid.min, solid.max) {
+                        let top = |p: Point| solid.top(p.x, p.y);
+                        floor = floor.max(top(body.min).max(top(body.max)).min(body.min.z));
+                    }
+                }
+                for &id in &sector.parts {
+                    let part = &self.parts[usize::from(id)];
+                    if part.max.z <= body.min.z
+                        && part.max.z > floor
+                        && body.overlaps(part.min, part.max)
+                        && !state.broken(usize::from(id))
+                    {
+                        floor = part.max.z;
+                    }
+                }
+            }
+        }
+        floor
+    }
+
     pub(super) fn resolve_surfaces<'a>(
         &mut self,
         read: impl FnOnce(&str) -> Option<&'a [u8]>,

@@ -7,7 +7,8 @@ pub struct Terrain<'a> {
     pub(super) map: &'a Map,
     pub(super) state: Option<&'a State>,
     pub(in crate::arena) broken_lights: u64,
-    clock: Option<(&'a interactions::State, u32)>,
+    clock: Option<&'a interactions::State>,
+    pub(in crate::arena) tick: u32,
 }
 
 impl<'a> From<&'a Map> for Terrain<'a> {
@@ -31,6 +32,7 @@ impl<'a> Terrain<'a> {
             state: Some(state),
             broken_lights: 0,
             clock: None,
+            tick: 0,
         }
     }
 
@@ -40,6 +42,7 @@ impl<'a> Terrain<'a> {
             state: None,
             broken_lights: 0,
             clock: None,
+            tick: 0,
         }
     }
 
@@ -49,7 +52,8 @@ impl<'a> Terrain<'a> {
         tick: u32,
         broken_lights: u64,
     ) -> Self {
-        self.clock = Some((state, tick));
+        self.clock = Some(state);
+        self.tick = tick;
         self.broken_lights = broken_lights;
         self
     }
@@ -63,15 +67,14 @@ impl<'a> Terrain<'a> {
             map: self.map,
             state: state.or(self.state),
             broken_lights: self.broken_lights,
-            clock: self
-                .clock
-                .map(|(watch, tick)| (watch, tick.saturating_add(ahead))),
+            clock: self.clock,
+            tick: self.tick.saturating_add(ahead),
         }
     }
 
     pub(in crate::arena) fn damageable(&self, id: u16) -> bool {
         self.clock
-            .is_none_or(|(watch, tick)| interactions::can_damage_at(self.map, watch, id, tick))
+            .is_none_or(|watch| interactions::can_damage_at(self.map, watch, id, self.tick))
     }
 
     pub(in crate::arena) fn damage_state(&self) -> Option<&'a State> {
@@ -80,6 +83,28 @@ impl<'a> Terrain<'a> {
 
     pub(super) fn intact(&self, id: u16) -> bool {
         self.state.is_some_and(|s| !s.broken(usize::from(id)))
+    }
+
+    pub(super) fn body(&self, id: u16) -> Option<(Solid, Option<u16>)> {
+        let state = self.state?;
+        let index = usize::from(id);
+        let mut solid = self.parts[index].solid();
+        if !state.broken(index) {
+            return Some((solid, Some(id)));
+        }
+        let fall = state.fall_at(self.map, id, self.tick)?;
+        solid.min.z -= fall.drop;
+        solid.max.z -= fall.drop;
+        Some((solid, None))
+    }
+
+    fn supports(&self, pos: Point) -> impl Iterator<Item = Solid> + '_ {
+        let parts = self
+            .bin(pos.x, pos.y)
+            .parts
+            .iter()
+            .filter_map(|&id| self.body(id).map(|(solid, _)| solid));
+        self.map.nearby(pos).copied().chain(parts)
     }
 
     pub(super) fn nearby(&self, pos: Point) -> impl Iterator<Item = Solid> + '_ {
@@ -96,7 +121,7 @@ impl<'a> Terrain<'a> {
         if pos.z == 0 {
             return Some(self.map.ground);
         }
-        self.nearby(pos)
+        self.supports(pos)
             .find(|s| s.overlaps(pos, RADIUS) && s.min.z <= pos.z && s.top(pos.x, pos.y) == pos.z)
             .map(|s| s.material)
     }
@@ -111,7 +136,7 @@ impl<'a> Terrain<'a> {
 
     fn ground_at(&self, pos: Point, radius: i32) -> i32 {
         let mut height = 0;
-        for solid in self.nearby(pos) {
+        for solid in self.supports(pos) {
             if solid.overlaps(pos, radius) && solid.min.z <= pos.z {
                 let z = solid.top(pos.x, pos.y);
                 if z <= pos.z {

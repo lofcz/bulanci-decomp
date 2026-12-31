@@ -245,7 +245,8 @@ impl Positions {
         let height = Point::new(0, 0, HEIGHT / 2);
         let eye = viewer.feet + height;
         let center = target + height;
-        let map = Terrain::new(map, &self.destruction);
+        let mut map = Terrain::new(map, &self.destruction);
+        map.tick = self.tick;
         !through_smoke(map, &self.smokes, self.tick, eye, center) && map.clear(eye, center)
     }
 }
