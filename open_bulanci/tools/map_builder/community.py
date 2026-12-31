@@ -19,16 +19,19 @@ COVER_HEIGHT = 54
 BACKGROUND, BY_DEPTH, FOREGROUND = range(3)
 DEPTH_SLOPE = SCALE_Y * 0.7
 MAX_RISE = 90
+MAX_EXTENT = 16384
+MIN_CAMERA_ZOOM = 0.05
+MAX_SCALE = min(MAX_EXTENT // (max(WIDTH, HEIGHT) * UNIT), int(1 / (MIN_CAMERA_ZOOM * SCALE_X)))
 
 
-def footprints(layout):
+def footprints(layout, scale=1):
     walls = [(o["bounds"], o["fire_through"]) for o in layout["obstacles"]]
     walls.extend((wall, False) for wall in layout["walls"])
     for bounds, through in walls:
-        x = round(max(bounds["x1"], 0) * SCALE_X)
-        y = round(max(bounds["y1"], 0) * SCALE_Y)
-        right = round(min(bounds["x2"], FRAME_WIDTH) * SCALE_X)
-        bottom = round(min(bounds["y2"], FRAME_HEIGHT) * SCALE_Y)
+        x = round(max(bounds["x1"], 0) * SCALE_X * scale)
+        y = round(max(bounds["y1"], 0) * SCALE_Y * scale)
+        right = round(min(bounds["x2"], FRAME_WIDTH) * SCALE_X * scale)
+        bottom = round(min(bounds["y2"], FRAME_HEIGHT) * SCALE_Y * scale)
         if x < right and y < bottom:
             yield x, y, right, bottom, THROUGH_HEIGHT if through else COVER_HEIGHT
 
@@ -99,15 +102,23 @@ def largest_component(floors, graph):
     return {p: floors[p] for p in floors if p in largest}
 
 
-def anchors(floors, graph, samples):
+def clear(point, used):
+    return all((point[0] - x)**2 + (point[1] - y)**2 >= UNIT**2 for x, y, _ in used)
+
+
+class InsufficientStarts(ValueError):
+    pass
+
+
+def anchors(floors, graph, samples, scale=1):
     candidates = {}
     for u, v in samples:
-        x, y = round(u * SCALE_X), round(v * SCALE_Y)
+        x, y = round(u * SCALE_X * scale), round(v * SCALE_Y * scale)
         cell = x // UNIT, y // UNIT, 0
         if cell in floors:
             candidates.setdefault(cell, (x, y, 0))
     if len(candidates) < 2 * TEAM_SIZE + 2:
-        raise ValueError("the main playable region lacks enough player starts")
+        raise InsufficientStarts("the main playable region lacks enough player starts")
     steps = distances(graph, next(iter(candidates)))
     west = max(candidates, key=steps.get)
     travel = distances(graph, west)
@@ -116,16 +127,13 @@ def anchors(floors, graph, samples):
     left, right = distances(graph, a), distances(graph, b)
     flags = [candidates.pop(a), candidates.pop(b)]
 
-    def clear(point, used):
-        return all((point[0] - x)**2 + (point[1] - y)**2 >= UNIT**2 for x, y, _ in used)
-
     teams = [[], []]
     placed = flags.copy()
     for _ in range(TEAM_SIZE):
         for team, distance in zip(teams, (left, right)):
             possible = [p for p, pos in candidates.items() if clear(pos, placed)]
             if not possible:
-                raise ValueError("the main playable region lacks room for two teams")
+                raise InsufficientStarts("the main playable region lacks room for two teams")
             p = min(possible, key=distance.get)
             team.append(candidates.pop(p))
             placed.append(team[-1])
@@ -147,16 +155,27 @@ class Community(Retail):
         if layout["frame"] != [FRAME_WIDTH, FRAME_HEIGHT]:
             raise ValueError("source dimensions differ from the classic playfield")
         name = " ".join(layout["title"].split()) or slug
-        Arena.__init__(self, index, name, "Grove", "Stone", WIDTH, HEIGHT)
+        for scale in range(1, MAX_SCALE + 1):
+            Arena.__init__(self, index, name, "Grove", "Stone", WIDTH * scale, HEIGHT * scale)
+            self.scale = scale
+            self.barriers(layout)
+            floors, graph = self.navigation
+            if len(floors) < DROP_COUNT + TEAM_SIZE * 2 + self.supply_count + 4:
+                continue
+            try:
+                self.flags, self.spawns, self.sites = anchors(floors, graph, layout["spawns"], scale)
+            except InsufficientStarts:
+                continue
+            occupied = self.flags + self.sites + self.spawns[0] + self.spawns[1]
+            required = DROP_COUNT + self.supply_count
+            if sum(clear(center(*p), occupied) for p in floors) >= required:
+                break
+        else:
+            raise ValueError(f"{name} cannot fit the arena pickup and landing counts")
         self.slug = slug
         self.disabled = layout.get("disabled", [])
         self.ground_texture = f"maps/{slug}/ground.png"
         self.artwork(stage, layout["layers"])
-        self.barriers(layout)
-        floors, graph = self.reachable()
-        if len(floors) < DROP_COUNT + TEAM_SIZE * 2 + self.supply_count + 4:
-            raise ValueError(f"{name} cannot fit the arena pickup and landing counts")
-        self.flags, self.spawns, self.sites = anchors(floors, graph, layout["spawns"])
 
     def artwork(self, stage, layers):
         if not layers:
@@ -179,30 +198,37 @@ class Community(Retail):
                 project_depth(tile, view, *self.sheet["sprites"][name][2:], base)
             if layer == FOREGROUND or rise > 0:
                 tile["roof"] = True
+            if self.scale > 1:
+                tile["origin"] = [c * self.scale for c in tile["origin"]]
+                tile["size"] = [c * self.scale for c in tile["size"]]
+                for point in tile.get("vertices", []):
+                    point[:3] = [c * self.scale for c in point[:3]]
 
     def barriers(self, layout):
-        self.blocked = set()
-        for x, y, right, bottom, height in partition(list(footprints(layout))):
+        blocked = set()
+        for x, y, right, bottom, height in partition(list(footprints(layout, self.scale))):
             material = "Glass" if height == THROUGH_HEIGHT else "Stone"
             self.brushes.append(dict(shape="clip", solid=len(self.solids), replace=True))
             self.solids.append(([x, y, 0], [right, bottom, height], "Flat", material))
             for row in range(y // UNIT, (bottom - 1) // UNIT + 1):
                 for col in range(x // UNIT, (right - 1) // UNIT + 1):
-                    self.blocked.add((col, row))
+                    blocked.add((col, row))
+        floor = {(x, y, 0): None for y in range(self.height) for x in range(self.width)
+                 if (x, y) not in blocked}
+        graph = self.links(floor)
+        self.navigation = largest_component(floor, graph), graph
 
     def reachable(self):
-        floor = {(x, y, 0): None for y in range(self.height) for x in range(self.width)
-                 if (x, y) not in self.blocked}
-        graph = self.links(floor)
-        return largest_component(floor, graph), graph
+        return self.navigation
 
     def source(self):
         data = super().source()
         if self.disabled:
             data["disabled_eap_obstacles"] = self.disabled
         data["preview"] = dict(center=[data["width"] // 2, data["height"] // 2, 0],
-                               zoom=1 / SCALE_X, yaw=0, pitch=55, orbit=0)
+                               zoom=1 / (self.scale * SCALE_X), yaw=0, pitch=55, orbit=0)
         return data
+
 
 def identifier(source, used):
     text = unicodedata.normalize("NFKD", source.stem).encode("ascii", "ignore").decode()
@@ -216,7 +242,7 @@ def identifier(source, used):
     return name
 
 
-def discover(inputs):
+def discover(inputs, limit=255):
     sources = []
     for path in inputs:
         if path.is_dir():
@@ -227,9 +253,20 @@ def discover(inputs):
         else:
             raise ValueError(f"{path} must be an EAP file or directory")
     sources = list(dict.fromkeys(source.resolve() for source in sources))
-    if not sources or len(sources) > 255:
-        raise ValueError("provide between 1 and 255 maps per standalone pack")
+    if not sources:
+        raise ValueError("provide at least one EAP map")
+    if limit is not None and len(sources) > limit:
+        raise ValueError(f"provide at most {limit} maps per standalone pack")
     return sources
+
+
+def save_source(data, directory, output):
+    folder = output / "maps" / data["slug"]
+    folder.mkdir(parents=True, exist_ok=True)
+    for texture in (data["ground_texture"], data["atlas"]):
+        if texture:
+            shutil.copyfile(directory / Path(texture).name, output / texture)
+    (folder.parent / f'{data["slug"]}.json').write_text(readable(data), encoding="utf-8", newline="\n")
 
 
 def write_sources(sources, stage, output):
@@ -239,13 +276,9 @@ def write_sources(sources, stage, output):
         directory = stage / str(i)
         arena = Community(i, slug, directory)
         data = arena.source()
-        folder = output / "maps" / slug
-        folder.mkdir(parents=True, exist_ok=True)
-        for texture in (data["ground_texture"], data["atlas"]):
-            if texture:
-                shutil.copyfile(directory / Path(texture).name, output / texture)
-        (folder.parent / f"{slug}.json").write_text(readable(data), encoding="utf-8")
+        save_source(data, directory, output)
         print(f"{slug}  {len(arena.solids)} collision boxes, {len(arena.cutouts)} sprite placements")
+
 
 def run(name, bin_dir, *args):
     if bin_dir:

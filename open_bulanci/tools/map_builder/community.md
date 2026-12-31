@@ -25,11 +25,34 @@ cargo run -p bulanci_client --bin bulanci_client -- \
   --arena tdm --map eap_tunel
 ```
 
+## Build a collection
+
+Use Python 3.11 or later and a fresh output directory for large collections. The importer accepts files and directories together.
+
+```sh
+cargo build --locked --release -p bulanci_core --bin arena_pack
+cargo build --locked --release -p bulanci_client --example eap_art
+python3 tools/map_builder/collection.py ../build/maps/herniarchiv/files ../orig \
+  --bin-dir "${CARGO_TARGET_DIR:-target}/release" \
+  --out ../build/rust/community-library
+```
+
+By default three workers convert up to 160 maps per volume. Adjust `--workers` and `--maps-per-pack` to fit the machine. Map IDs restart at zero in each volume and the format supports 255 maps per pack. The importer also splits a volume before its source textures exceed 224 MiB. Use `--work` to keep decoded layouts and reference frames between runs. The cache key includes the game data, decoder and EAP file hashes.
+
+The importer exports each compiled pack, checks every map and texture against its source, then rebuilds the pack and compares SHA-256 digests. The verified collection includes `index.json` with volume hashes, map IDs, titles, slugs, original filenames, EAP hashes and conversion details. Byte-identical files share one entry. Different EAPs with identical startup scenes stay independently editable and link to each other through `same_scene_as`.
+
+Edit a map in `volume-01/maps/`, then rebuild that volume separately to keep the original collection intact.
+
+```sh
+cargo run -p bulanci_core --bin arena_pack -- \
+  --standalone ../build/rust/community-library/volume-01 ../build/rust/edited.pack
+```
+
 ## Conversion
 
 The classic engine initializes each level with seed 1. The importer takes a snapshot after the startup events, using the game's own image decoder, masks, layer ordering and obstacle bounds. It copies visual assets only. Scripted events and animation playback after initialization stay in the classic version.
 
-The 800 × 515 playfield maps onto 1,792 × 1,408 world units. The default 55° camera preserves the painted perspective. Sprite placements reuse atlas tiles. Foreground roofs fade only near players. The importer clips overlapping walls into disjoint boxes and rounds their coordinates to world units. Invisible `clip` brushes preserve collision where a wall is already painted into the scene.
+The 800 × 515 playfield normally maps onto 1,792 × 1,408 world units. If the largest connected region cannot fit both teams, pickups and 100 landings, the importer enlarges the playfield and adjusts the camera zoom by the same factor. The default 55° camera preserves the painted perspective. Sprite placements reuse atlas tiles. Foreground roofs fade only near players. The importer clips overlapping walls into disjoint boxes and rounds their coordinates to world units. Invisible `clip` brushes preserve collision where a wall is already painted into the scene.
 
 The classic map format does not supply arena materials or teams. The importer uses stone for solid cover and low glass barriers for obstacles the classic engine lets players shoot through. Set the materials and heights in Studio for the intended jump, firing and penetration behavior. An obstacle covering the entire field prevents every original spawn. The importer warns and preserves such a record in `disabled_eap_obstacles` for review.
 
