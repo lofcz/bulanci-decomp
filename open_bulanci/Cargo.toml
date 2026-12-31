@@ -3,5 +3,9 @@ members = [
     "core",
     "server",
     "client",
+    "studio_ui",
 ]
 resolver = "2"
+
+[workspace.dependencies]
+egui = { version = "=0.36.2", default-features = false, features = ["bytemuck", "default_fonts"] }

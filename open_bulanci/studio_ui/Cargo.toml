@@ -1,0 +1,9 @@
+[package]
+name = "bulanci_studio_ui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+egui.workspace = true
+egui-phosphor = "0.14.0"
