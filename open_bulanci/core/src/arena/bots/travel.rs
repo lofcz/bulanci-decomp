@@ -11,7 +11,18 @@ const MAX_FLIGHT: u32 = HZ / 2;
 pub struct RouteTrace {
     pub actors: Vec<Actor>,
     pub impacts: Vec<(u32, crate::arena::destruction::State)>,
+    pub interactions: Vec<(u32, crate::arena::interactions::State)>,
     pub arrived: bool,
+}
+
+fn record_change<T: Clone + Default + Eq>(updates: &mut Vec<(u32, T)>, tick: u32, current: &T) {
+    let changed = match updates.last() {
+        Some((_, previous)) => previous != current,
+        None => *current != T::default(),
+    };
+    if changed {
+        updates.push((tick, current.clone()));
+    }
 }
 
 pub fn trace_route(
@@ -59,18 +70,18 @@ pub fn trace_route(
     let mut combat = Combat::default();
     let mut actors = Vec::new();
     let mut impacts = Vec::new();
-    let intact = crate::arena::destruction::State::default();
+    let mut interactions = Vec::new();
     loop {
         let actor = &frame.players[0];
         actors.push(actor.clone());
-        if impacts.last().map_or(&intact, |(_, state)| state) != &frame.destruction {
-            impacts.push((frame.tick, frame.destruction.clone()));
-        }
+        record_change(&mut impacts, frame.tick, &frame.destruction);
+        record_change(&mut interactions, frame.tick, &frame.interactions);
         let arrived = actor.alive() && !actor.motion.airborne() && at(actor.pos, end, WAYPOINT);
         if arrived || !actor.alive() || frame.tick == max_ticks {
             return Ok(RouteTrace {
                 actors,
                 impacts,
+                interactions,
                 arrived,
             });
         }
@@ -821,6 +832,29 @@ mod tests {
         let start = Point::new(step.min.x - APPROACH, y, 0);
         let goal = Point::new(deck.min.x + 4 * RADIUS, y, deck.max.z);
         (start, goal, step.max.z)
+    }
+
+    #[test]
+    fn studio_trace_preserves_patrol_motion_and_unchanged_minefields() -> Result<()> {
+        use crate::arena::{content, map::Map, map_id};
+        let exercise = |source| -> Result<_> {
+            let test = content::playtest(&source)?;
+            let map = test.map();
+            trace_route(&test, map.spawns[0][0], map.spawns[1][0], HZ / 2)
+        };
+        let mut source = Map::source(0);
+        assert!(exercise(source.clone())?.interactions.is_empty());
+        source["interactions"]["mines"] = serde_json::json!([source["flags"][1]]);
+        let mined = exercise(source)?;
+        assert_eq!(mined.interactions.len(), 1);
+        assert_eq!(mined.interactions[0].0, 1);
+        let trace = exercise(Map::source(map_id("retail_exitus")?))?;
+        assert!(!trace.interactions[0].1.patrols.is_empty());
+        assert!(trace
+            .interactions
+            .windows(2)
+            .any(|p| { p[0].1.patrols[0].pos != p[1].1.patrols[0].pos }));
+        Ok(())
     }
 
     #[test]
