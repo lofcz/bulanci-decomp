@@ -32,7 +32,7 @@ local function priority(bot, world, gun, score)
             return 0
         end
     elseif gun == weapon.Sniper then
-        if world.airborne or world.urgent and world.distance < 380 then
+        if world.airborne or world.advancing or world.urgent and world.distance < 380 then
             return 0
         end
     elseif gun == weapon.Shotgun then

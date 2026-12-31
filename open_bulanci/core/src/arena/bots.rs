@@ -380,10 +380,11 @@ impl Mind {
         cmd.dash = frame.tick >= actor.dash_ready
             && actor.flash_until <= frame.tick
             && !within(actor.pos, waypoint, CLOSE_QUARTERS)
-            && self
-                .target
-                .or(self.guard)
-                .is_none_or(|t| frame.tick < t.ready)
+            && (self.relay.returning()
+                || self
+                    .target
+                    .or(self.guard)
+                    .is_none_or(|t| frame.tick < t.ready))
             && visible(frame, aim_at(actor), cmd.aim);
         if cmd.dash {
             (cmd.mx, cmd.my) = Command::direction(v.x as i16, v.y as i16);
@@ -397,6 +398,19 @@ impl Mind {
         self.avoid_patrols(frame, actor, style, &mut cmd);
         self.avoid_mines(frame, actor, style, &mut cmd);
         utility::avoid(frame, actor, style, &mut cmd);
+        if self.relay.returning()
+            && actor.weapon == Weapon::Sniper
+            && cmd.weapon.is_none()
+            && !cmd.scoped
+            && !cmd.fire
+            && (cmd.mx != 0 || cmd.my != 0)
+        {
+            cmd.weapon = Some(if actor.ammo[Weapon::MachineGun as usize] != 0 {
+                Weapon::MachineGun
+            } else {
+                Weapon::Pistol
+            });
+        }
         Ok(cmd)
     }
 

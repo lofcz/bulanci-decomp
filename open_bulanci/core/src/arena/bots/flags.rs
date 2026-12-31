@@ -100,6 +100,10 @@ fn leave_base(frame: &Frame, actor: &Actor, style: Style) -> Option<Exit> {
 }
 
 impl Relay {
+    pub(super) fn returning(&self) -> bool {
+        self.returning
+    }
+
     fn goal(&mut self, frame: &Frame, actor: &Actor, style: Style) -> Point {
         let map = frame.terrain();
         let home = actor.team as usize;
@@ -370,6 +374,40 @@ mod tests {
             assert!((goal.y - carrier.pos.y).abs() >= 2 * RADIUS);
             assert_eq!(goal.x < carrier.pos.x, duty == tactics::Duty::Scout);
         }
+    }
+
+    #[test]
+    fn a_running_carrier_holsters_the_rifle_instead_of_waiting_for_a_scope() {
+        let mut frame = encounter();
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("grove").unwrap();
+        let stand = frame.map().flags[0];
+        let runner = stand + Point::new(480, 0, 0);
+        frame.players[0].team = 1;
+        frame.players[0].spawn(runner, 0);
+        frame.players[0].weapon = Weapon::Sniper;
+        frame.players[0].velocity.x = crate::arena::combat::run_speed();
+        frame.players[0].aim = runner + Point::new(700, 0, HEIGHT / 2);
+        frame.players[1].team = 0;
+        frame.players[1].spawn(runner + Point::new(700, 0, 0), 0);
+        frame.objectives.flags[0].carrier = Some(0);
+        frame.objectives.flags[0].pos = runner;
+        frame.objectives.flags[1].pos = frame.map().flags[1];
+        let mut squad = Squad::default();
+        squad.configure(&frame, 0, "sharpshooter", 500).unwrap();
+        let mut commands = [Command::default(); 2];
+        for _ in 0..2 * HZ {
+            squad.command(&frame, &mut commands);
+            if squad.minds[0].target.is_some_and(|t| frame.tick >= t.ready) {
+                let cmd = commands[0];
+                assert!(!cmd.scoped);
+                assert!(cmd.weapon.is_some_and(|w| w != Weapon::Sniper));
+                assert!(cmd.dash);
+                return;
+            }
+            frame.tick += 1;
+        }
+        panic!("no shot opportunity");
     }
 
     #[test]

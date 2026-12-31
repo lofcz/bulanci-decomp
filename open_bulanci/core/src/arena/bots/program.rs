@@ -68,6 +68,7 @@ pub(super) struct Agent {
     seen: Option<perception::Subject>,
     health: i16,
     urgent: bool,
+    advancing: bool,
     request: bool,
     duty: tactics::Duty,
     airborne: bool,
@@ -266,6 +267,7 @@ impl Program {
             seen: None,
             health: 0,
             urgent: false,
+            advancing: false,
             request: false,
             duty: tactics::Duty::Support,
             airborne: false,
@@ -393,6 +395,7 @@ impl Agent {
     ) -> Result<Order> {
         let enemy = target.map(|t| t.subject);
         let urgent = tactics::urgent(frame, actor);
+        let advancing = urgent && (actor.velocity.x != 0 || actor.velocity.y != 0);
         let loaded = self
             .order
             .weapon
@@ -401,6 +404,7 @@ impl Agent {
             && loaded
             && self.health == actor.hp
             && self.urgent == urgent
+            && self.advancing == advancing
             && self.request == request
             && self.duty == self.style.duty
             && self.airborne == actor.motion.airborne()
@@ -434,6 +438,7 @@ impl Agent {
         )?;
         world.raw_set("stage", frame.objectives.zone.stage)?;
         world.raw_set("urgent", urgent)?;
+        world.raw_set("advancing", advancing)?;
         world.raw_set("report", request)?;
         world.raw_set("flagApproach", utility::flag_screen(frame, actor).is_some())?;
         world.raw_set(
@@ -479,6 +484,7 @@ impl Agent {
         self.seen = enemy;
         self.health = actor.hp;
         self.urgent = urgent;
+        self.advancing = advancing;
         self.request = request;
         self.duty = self.style.duty;
         self.airborne = actor.motion.airborne();
