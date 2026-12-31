@@ -141,6 +141,13 @@ fn dash_damage() -> u16 {
 }
 
 impl Tuning {
+    pub(in crate::arena) fn bullet_damage(&self, weapon: Weapon) -> Option<u16> {
+        self.weapons[weapon as usize]
+            .gun
+            .as_ref()
+            .map(|gun| gun.damage)
+    }
+
     pub(in crate::arena) fn load(assets: &BTreeMap<String, bytes::Bytes>) -> Result<Self> {
         fn read<T: serde::de::DeserializeOwned>(
             assets: &BTreeMap<String, bytes::Bytes>,

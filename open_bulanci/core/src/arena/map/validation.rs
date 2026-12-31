@@ -3,6 +3,14 @@ use anyhow::{ensure, Result};
 use std::collections::HashSet;
 
 impl Map {
+    pub const MAX_ELEVATION: i32 = 4096;
+
+    pub fn contains_point(&self, p: super::Point) -> bool {
+        (0..=self.width).contains(&p.x)
+            && (0..=self.height).contains(&p.y)
+            && (0..=Self::MAX_ELEVATION).contains(&p.z)
+    }
+
     pub(super) fn check_shape(&mut self) -> Result<()> {
         if let Some(view) = self.preview {
             ensure!(
@@ -25,7 +33,7 @@ impl Map {
                 && self.interactions.mines.iter().all(|p| {
                     (0..self.width).contains(&p.x)
                         && (0..self.height).contains(&p.y)
-                        && (0..=4096).contains(&p.z)
+                        && (0..=Self::MAX_ELEVATION).contains(&p.z)
                 }),
             "invalid minefield"
         );
@@ -42,9 +50,7 @@ impl Map {
                 && a.x < b.x
                 && a.y < b.y
                 && a.z < b.z
-                && b.x <= self.width
-                && b.y <= self.height
-                && b.z <= 4096
+                && self.contains_point(b)
         };
         for (i, s) in self.solids.iter().enumerate() {
             ensure!(bounds(s.min, s.max), "invalid bounds of solid {i}");
@@ -61,10 +67,7 @@ impl Map {
         }
         for light in &self.lights {
             ensure!(
-                (0..=self.width).contains(&light.pos.x)
-                    && (0..=self.height).contains(&light.pos.y)
-                    && (0..=4096).contains(&light.pos.z)
-                    && (1..=4096).contains(&light.radius),
+                self.contains_point(light.pos) && (1..=4096).contains(&light.radius),
                 "invalid light"
             );
         }
@@ -96,11 +99,7 @@ impl Map {
             .chain(&self.loot)
         {
             ensure!(
-                (0..self.width).contains(&p.x)
-                    && (0..self.height).contains(&p.y)
-                    && (0..=4096).contains(&p.z)
-                    && self.fits(p)
-                    && self.floor(p) == p.z,
+                self.contains_point(p) && self.fits(p) && self.floor(p) == p.z,
                 "marker does not fit at {p:?}"
             );
         }

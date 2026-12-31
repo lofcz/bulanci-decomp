@@ -7,6 +7,7 @@ pub use falling::{Falling, COLLAPSE};
 #[cfg(test)]
 mod tests;
 
+pub use impact::{ballistic, preview_shot, ShotTrace, TraceImpact};
 pub(super) use impact::{blast, strike, MAX_PENETRATIONS};
 
 pub use super::map::materials::Terrain;

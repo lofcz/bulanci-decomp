@@ -1,12 +1,95 @@
-use super::{record_impact, Impact, Terrain};
-use crate::arena::{map::materials::Surface, Frame, Point, Weapon};
+use super::{record_impact, Impact, Map, Material, State, Terrain};
+use crate::arena::{
+    content::tuning,
+    map::{materials::Surface, Solid},
+    Frame, Point, Weapon,
+};
 
 pub(in crate::arena) const MAX_PENETRATIONS: usize = 4;
 const MAX_THICKNESS: i32 = 96;
 const BLAST_POWER: i32 = 24;
 
 fn power(weapon: Weapon) -> i32 {
-    crate::arena::content::tuning().penetration(weapon)
+    tuning().penetration(weapon)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShotTrace {
+    pub energy: u16,
+    pub remaining: u16,
+    pub impacts: Vec<TraceImpact>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TraceImpact {
+    pub entry: Point,
+    pub exit: Option<Point>,
+    pub material: Material,
+    pub part: Option<u16>,
+    pub solid: Option<u16>,
+    pub energy: u16,
+    pub remaining: u16,
+    pub broken: bool,
+}
+
+pub fn ballistic(weapon: Weapon) -> bool {
+    tuning().bullet_damage(weapon).is_some()
+}
+
+struct Crossing {
+    impact: Option<Impact>,
+    solid: Option<Solid>,
+    through: Option<(Point, u16)>,
+}
+
+pub fn preview_shot(map: &Map, mut from: Point, to: Point, weapon: Weapon) -> Option<ShotTrace> {
+    let energy = tuning().bullet_damage(weapon)?;
+    if !map.contains_point(from) || !map.contains_point(to) {
+        return None;
+    }
+    let mut trace = ShotTrace {
+        energy,
+        remaining: energy,
+        impacts: Vec::new(),
+    };
+    let mut state = State::default();
+    for layer in 0..=MAX_PENETRATIONS {
+        if from == to {
+            break;
+        }
+        let terrain = Terrain::new(map, &state);
+        let Some(crossing) = crossing(terrain, from, to, weapon, trace.remaining, false) else {
+            break;
+        };
+        let hit = crossing.impact?;
+        let solid = crossing
+            .solid
+            .filter(|_| hit.part.is_none())
+            .and_then(|wall| map.solids.iter().position(|&s| s == wall))
+            .map(|i| i as u16);
+        let broken = hit
+            .part
+            .is_some_and(|id| state.harm_at(map, id, hit.energy, 0).is_some());
+        let through = crossing.through.filter(|(exit, _)| {
+            layer < MAX_PENETRATIONS && exit.distance_squared(from) <= to.distance_squared(from)
+        });
+        trace.remaining = through.map_or(0, |(_, energy)| energy);
+        trace.impacts.push(TraceImpact {
+            entry: hit.pos,
+            exit: through.map(|(pos, _)| pos),
+            material: hit.material,
+            part: hit.part,
+            solid,
+            energy: hit.energy,
+            remaining: trace.remaining,
+            broken,
+        });
+        let Some((exit, _)) = through else {
+            break;
+        };
+        from = exit;
+    }
+    Some(trace)
 }
 
 impl Surface {
@@ -38,10 +121,25 @@ pub(in crate::arena) fn strike(
     energy: u16,
     continuing: bool,
 ) -> Option<(Point, u16)> {
-    let terrain = frame.terrain();
+    let step = crossing(frame.terrain(), from, to, weapon, energy, continuing)?;
+    if let Some(hit) = step.impact {
+        record_impact(frame, hit);
+    }
+    let (exit, remaining) = step.through?;
+    let within_step = exit.distance_squared(from) < to.distance_squared(from);
+    Some((if within_step { exit } else { to }, remaining))
+}
+
+fn crossing(
+    terrain: Terrain<'_>,
+    from: Point,
+    to: Point,
+    weapon: Weapon,
+    energy: u16,
+    continuing: bool,
+) -> Option<Crossing> {
     let contact = terrain.contact(from, to)?;
-    let map = &*frame.level();
-    let material = contact.solid.map_or(map.ground, |wall| wall.material);
+    let material = contact.solid.map_or(terrain.ground, |wall| wall.material);
     let pos = contact.hit.pos;
     let shielded = contact.part.is_some_and(|id| !terrain.damageable(id));
     if continuing
@@ -55,31 +153,34 @@ pub(in crate::arena) fn strike(
                 && from.z < s.top(from.x, from.y)
         })
     {
-        return Some((contact.exit(from, to).unwrap_or(to), energy));
+        return Some(Crossing {
+            impact: None,
+            solid: contact.solid,
+            through: Some((contact.exit(from, to).unwrap_or(to), energy)),
+        });
     }
-    record_impact(
-        frame,
-        Impact {
-            pos,
-            normal: contact.hit.normal,
-            material,
-            energy,
-            part: contact.part,
-            broken: false,
-        },
-    );
-    if shielded {
-        return None;
-    }
-    let exit = contact.exit(from, probe(from, to))?;
-    if exit == from {
-        return None;
-    }
-    let remaining =
-        map.surface(material)
-            .residual(energy, power(weapon), pos.distance_squared(exit))?;
-    let within_step = exit.distance_squared(from) < to.distance_squared(from);
-    Some((if within_step { exit } else { to }, remaining))
+    let impact = Impact {
+        pos,
+        normal: contact.hit.normal,
+        material,
+        energy,
+        part: contact.part,
+        broken: false,
+    };
+    let through = contact
+        .exit(from, probe(from, to))
+        .filter(|&exit| !shielded && exit != from)
+        .and_then(|exit| {
+            terrain
+                .surface(material)
+                .residual(energy, power(weapon), pos.distance_squared(exit))
+                .map(|remaining| (exit, remaining))
+        });
+    Some(Crossing {
+        impact: Some(impact),
+        solid: contact.solid,
+        through,
+    })
 }
 
 impl Terrain<'_> {

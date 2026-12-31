@@ -434,6 +434,59 @@ fn pistol_contacts(frame: &mut Frame) -> Vec<Impact> {
 }
 
 #[test]
+fn studio_probe_matches_live_impacts_and_retained_damage_across_touching_panels() {
+    let mut frame = panel_range(serde_json::json!([
+        {"min":[80,124,0],"max":[184,128,64],"material":"Glass","tag":"inner"},
+        {"min":[80,128,0],"max":[184,132,64],"material":"Glass","tag":"outer"}
+    ]));
+    let from = aim_at(&frame.players[0]);
+    let to = aim_at(&frame.players[1]);
+    let trace = preview_shot(frame.map(), from, to, Weapon::Pistol).unwrap();
+    assert_eq!(trace.impacts.len(), 2);
+    assert_eq!(trace.impacts[0].energy, trace.energy);
+    assert_eq!(trace.impacts[0].exit, Some(trace.impacts[1].entry));
+    assert_eq!(trace.impacts[0].remaining, trace.impacts[1].energy);
+    assert_eq!(trace.impacts[1].exit.unwrap().y, 124);
+    assert_eq!(trace.impacts[1].remaining, trace.remaining);
+    assert!(!frame.terrain().clear(from, to));
+    let actual = pistol_contacts(&mut frame);
+    assert_eq!(actual.len(), trace.impacts.len());
+    for (hit, preview) in actual.iter().zip(&trace.impacts) {
+        assert_eq!(hit.pos.y, preview.entry.y);
+        assert_eq!(hit.material, preview.material);
+        assert_eq!(hit.energy, preview.energy);
+        assert_eq!(hit.part, preview.part);
+        assert_eq!(hit.broken, preview.broken);
+        assert_eq!(preview.solid, None);
+    }
+    assert_eq!(frame.players[1].hp, MAX_HEALTH - trace.remaining as i16);
+}
+
+#[test]
+fn studio_probe_identifies_static_steel_and_excludes_non_ballistic_tools() {
+    let mut source = empty_source();
+    source["solids"] = serde_json::json!([[[64, 112, 0], [192, 132, 64], "Flat", "Steel"]]);
+    let map = Map::preview(&source).unwrap();
+    let from = Point::new(132, 175, 16);
+    let to = Point::new(132, 80, 16);
+    for weapon in Weapon::ALL {
+        let trace = preview_shot(&map, from, to, weapon);
+        assert_eq!(trace.is_some(), ballistic(weapon));
+        if let Some(trace) = trace {
+            assert_eq!(trace.remaining, 0);
+            assert_eq!(trace.impacts.len(), 1);
+            let wall = trace.impacts[0];
+            assert_eq!(wall.solid, Some(0));
+            assert_eq!(wall.material, Material::Steel);
+            assert_eq!(wall.entry, Point::new(132, 132, 16));
+            assert_eq!(wall.exit, None);
+            assert_eq!(wall.part, None);
+            assert!(!wall.broken);
+        }
+    }
+}
+
+#[test]
 fn adjacent_panes_on_a_sector_boundary_hit_in_order() {
     let mut frame = panel_range(serde_json::json!([
         {"min":[80,124,0],"max":[184,128,64],"material":"Glass","tag":"inner"},
