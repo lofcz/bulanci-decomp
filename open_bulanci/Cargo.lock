@@ -421,6 +421,7 @@ dependencies = [
  "rodio",
  "serde",
  "serde_json",
+ "symphonia",
  "tungstenite",
  "wasm-bindgen",
  "wasm-bindgen-futures",
