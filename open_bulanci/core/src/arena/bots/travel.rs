@@ -231,34 +231,48 @@ impl Travel {
     }
 }
 
-fn bypass(frame: &Frame, actor: &Actor, id: usize, waypoint: Point) -> Option<Point> {
+fn bypass(frame: &Frame, actor: &Actor, id: usize, waypoint: Point) -> Option<(Point, Point)> {
     let terrain = frame.terrain();
     let part = &terrain.parts[id];
     let border = RADIUS + WAYPOINT;
     let low = part.min - Point::new(border, border, 0);
     let high = part.max + Point::new(border, border, 0);
+    let from = actor.pos;
+    let mut corners = [None; 4];
+    for (corner, (x, y)) in corners.iter_mut().zip([
+        (low.x, low.y),
+        (low.x, high.y),
+        (high.x, low.y),
+        (high.x, high.y),
+    ]) {
+        let mut spot = Point::new(x, y, from.z);
+        spot.z = terrain.support(spot);
+        if (spot.z - from.z).abs() <= HEIGHT / 2
+            && terrain.fits(spot)
+            && landing_safe(frame, actor, spot)
+        {
+            *corner = Some(spot);
+        }
+    }
+    let reachable = |a: Point, b: Point| terrain.walk(a, b.x - a.x, b.y - a.y) == b;
     let mut best = None;
     let mut shortest = i64::MAX;
-    let from = actor.pos;
-    for x in [low.x, high.x] {
-        for y in [low.y, high.y] {
-            let mut spot = Point::new(x, y, from.z);
-            spot.z = terrain.support(spot);
-            if !terrain.fits(spot)
-                || at(spot, from, WAYPOINT)
-                || (spot.z - from.z).abs() > HEIGHT / 2
-                || terrain.walk(from, x - from.x, y - from.y) != spot
-                || !landing_safe(frame, actor, spot)
+    for &entry in corners.iter().flatten() {
+        if at(entry, from, WAYPOINT) || !reachable(from, entry) {
+            continue;
+        }
+        for &exit in corners.iter().flatten() {
+            if (entry.x != exit.x && entry.y != exit.y) || entry != exit && !reachable(entry, exit)
             {
                 continue;
             }
-            let cost = route_length(from, [spot, waypoint]);
+            let cost = route_length(from, [entry, exit, waypoint]);
             if cost < shortest
-                && !terrain
-                    .contact_box::<RADIUS>(spot + EYES, waypoint + EYES)
-                    .is_some_and(|hit| hit.part == Some(id as u16))
+                && terrain
+                    .contact_box::<RADIUS>(exit + EYES, waypoint + EYES)
+                    .is_none()
             {
-                best = Some(spot);
+                best = Some((entry, exit));
                 shortest = cost;
             }
         }
@@ -320,8 +334,15 @@ impl Mind {
                 || health > crate::arena::MAX_HEALTH as u16 / 2
                 || style.patience > style.aggression;
             if quiet && self.stuck < 2 {
-                if let Some(around) = bypass(frame, actor, id, waypoint) {
-                    self.path.push_front(around);
+                let resume = self.path.iter().position(|&point| terrain.fits(point));
+                let next = resume.map_or(goal, |i| self.path[i]);
+                if let Some((entry, exit)) = bypass(frame, actor, id, next) {
+                    self.path.drain(..resume.unwrap_or(self.path.len()));
+                    if entry != exit {
+                        self.path.push_front(exit);
+                    }
+                    self.path.push_front(entry);
+                    self.stuck = 0;
                     return false;
                 }
             }
@@ -448,6 +469,37 @@ impl Mind {
 mod tests {
     use super::*;
     use crate::arena::bots::tests::encounter;
+
+    #[test]
+    fn a_recovery_run_passes_the_whole_row_of_cover_at_the_rooftop_site() {
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.mode = Mode::Ctf;
+        frame.map = crate::arena::map_id("rooftops").unwrap();
+        frame.seed = 21;
+        frame.tick = HZ;
+        frame.bot_skill = 500;
+        let map = frame.level();
+        let site = map.sites[1];
+        let start = map.spawns[0][2];
+        frame.players[0].spawn(start, 0);
+        frame.objectives.flags[0].pos = map.flags[0];
+        frame.objectives.flags[1].pos = site;
+        frame.objectives.flags[1].return_at = frame.tick + 30 * HZ;
+        let mut squad = Squad::default();
+        let mut combat = Combat::default();
+        let mut input = [Command::default()];
+        for _ in 0..20 * HZ {
+            squad.command(&frame, &mut input);
+            frame.tick += 1;
+            frame.events.clear();
+            combat.step(&mut frame, &input);
+            if at(frame.players[0].pos, site, RADIUS) {
+                return;
+            }
+        }
+        panic!("lost the route to {site:?} at {:?}", frame.players[0].pos);
+    }
 
     #[test]
     fn zone_excludes_risky_portals_even_when_one_exit_is_safe() {
