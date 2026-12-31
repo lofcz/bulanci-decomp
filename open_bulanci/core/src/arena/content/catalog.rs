@@ -100,7 +100,8 @@ impl Entry {
     fn load(&self, assets: &Entries) -> Result<Map> {
         let nav = assets.get(&self.routes()).context("missing navigation")?;
         let source = assets.get(&self.source()).context("missing map geometry")?;
-        Map::load(source, nav).with_context(|| format!("load {}", self.slug))
+        Map::load(source, nav, |path| assets.get(path).map(AsRef::as_ref))
+            .with_context(|| format!("load {}", self.slug))
     }
 }
 

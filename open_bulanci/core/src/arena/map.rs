@@ -21,12 +21,33 @@ const SECTOR: i32 = 128;
 const STEP: i32 = RADIUS / 2;
 const NAV_INSET: i32 = 16;
 
-#[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq, Hash)]
-pub enum Theme {
-    Mill,
-    Grove,
-    Fair,
-    Castle,
+#[derive(Debug, Copy, Clone, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Lighting {
+    pub ambient: [f32; 3],
+    pub daylight: [f32; 3],
+    pub sky: [f32; 3],
+    pub haze: [f32; 3],
+    pub sun: [f32; 2],
+    pub lamps: f32,
+}
+
+impl Lighting {
+    fn load<'a>(name: &str, read: impl FnOnce(&str) -> Option<&'a [u8]>) -> Result<Self> {
+        let path = format!("lighting/{name}.json");
+        let bytes = read(&path).with_context(|| format!("missing {path}"))?;
+        let sky: Self = serde_json::from_slice(bytes).with_context(|| format!("read {path}"))?;
+        anyhow::ensure!(
+            [sky.ambient, sky.daylight, sky.sky, sky.haze]
+                .into_iter()
+                .flatten()
+                .chain([sky.lamps])
+                .all(|n| (0.0..=4.0).contains(&n))
+                && sky.sun.iter().all(|n| (-4.0..=4.0).contains(n)),
+            "invalid lighting in {path}"
+        );
+        Ok(sky)
+    }
 }
 
 #[derive(Debug, Copy, Clone, Deserialize, serde::Serialize, Eq, PartialEq, Hash)]
@@ -136,7 +157,9 @@ pub struct Map {
     pub short_name: String,
     #[serde(default)]
     pub preview: Option<View>,
-    pub theme: Theme,
+    pub theme: String,
+    #[serde(skip)]
+    pub lighting: Lighting,
     pub ground: Material,
     pub width: i32,
     pub height: i32,
@@ -177,17 +200,23 @@ impl Map {
     }
     pub fn preview(source: &serde_json::Value) -> Result<Self> {
         let mut map: Self = serde_json::from_value(source.clone())?;
+        map.lighting = Lighting::load(&map.theme, super::content::read)?;
         map.check_shape()?;
         map.prepare();
         Ok(map)
     }
-    pub(super) fn load(source: &[u8], routes: &[u8]) -> Result<Self> {
+    pub(super) fn load<'a>(
+        source: &[u8],
+        routes: &[u8],
+        read: impl FnOnce(&str) -> Option<&'a [u8]>,
+    ) -> Result<Self> {
         #[derive(Deserialize)]
         struct Navigation {
             areas: Vec<Area>,
             portals: Vec<Portal>,
         }
         let mut map: Self = serde_json::from_slice(source)?;
+        map.lighting = Lighting::load(&map.theme, read)?;
         map.check_shape()?;
         let bytes = routes
             .strip_prefix(super::content::bake::HEADER)

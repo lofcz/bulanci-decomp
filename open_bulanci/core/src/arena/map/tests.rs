@@ -181,7 +181,7 @@ fn routes_from_open_ground_clear_the_corners_of_narrow_passages() {
 #[test]
 fn castle_defenders_can_reach_either_site_before_attackers_and_rotate() {
     let map = Map::get(super::super::map_id("Peřinový hrad").unwrap());
-    assert_eq!(map.theme, Theme::Castle);
+    assert_eq!(map.theme, "Castle");
     let [throne, cellar] = map.sites;
     assert!(throne.z > cellar.z);
     for site in map.sites {

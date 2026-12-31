@@ -1,6 +1,6 @@
 use super::{delta, dot, unit, vector, Camera, Scene, Vec3, HEIGHT, WIDTH};
 use bulanci_core::arena::{
-    map::{Map, Theme},
+    map::Map,
     scenery::{mesh, CutoutFx},
     Point, HZ,
 };
@@ -151,36 +151,12 @@ impl Uniforms {
         if !map.interactions.currents.is_empty() {
             frame.motion[2] = 1.;
         }
-        let direction = match map.theme {
-            Theme::Castle => {
-                frame.ambient = [0.35, 0.35, 0.59, 1.];
-                frame.daylight = [0.66, 0.57, 0.69, 1.];
-                frame.sky = [0.13, 0.125, 0.32, 1.];
-                frame.haze = [0.68, 0.43, 0.76, 1.];
-                [-0.74, -0.55, 1.]
-            }
-            Theme::Mill => {
-                frame.ambient = [0.37, 0.40, 0.53, 1.];
-                frame.daylight = [0.37, 0.42, 0.51, 1.];
-                frame.sky = [0.09, 0.105, 0.20, 1.];
-                frame.haze = [0.32, 0.27, 0.45, 1.];
-                [-0.62, -0.5, 1.]
-            }
-            Theme::Grove => {
-                frame.ambient = [0.52, 0.61, 0.62, 1.];
-                frame.daylight = [0.69, 0.66, 0.57, 1.];
-                frame.sky = [0.115, 0.32, 0.47, 1.];
-                frame.haze = [0.57, 0.81, 0.83, 1.];
-                [-0.48, -0.43, 1.]
-            }
-            Theme::Fair => {
-                frame.ambient = [0.58, 0.48, 0.53, 1.];
-                frame.daylight = [0.85, 0.71, 0.59, 1.];
-                frame.sky = [0.26, 0.17, 0.32, 1.];
-                frame.haze = [0.90, 0.55, 0.42, 1.];
-                [-0.78, -0.28, 1.]
-            }
-        };
+        let light = &map.lighting;
+        frame.ambient = extend(light.ambient, 1.);
+        frame.daylight = extend(light.daylight, 1.);
+        frame.sky = extend(light.sky, 1.);
+        frame.haze = extend(light.haze, 1.);
+        let direction = [light.sun[0], light.sun[1], 1.];
         frame.sun = extend(unit(direction), 0.);
         let w = map.width as f32 + direction[0].abs() * SUN_SLOPE + 2. * BANK;
         let h = map.height as f32 + direction[1].abs() * SUN_SLOPE + 2. * BANK;
@@ -239,16 +215,7 @@ impl Uniforms {
         let mut tiles = Tiles::default();
         for (i, lamp) in map.lights.iter().enumerate() {
             let enabled = scene.broken_lights & (1u64 << i) == 0;
-            let intensity = if enabled {
-                match map.theme {
-                    Theme::Mill => 1.04,
-                    Theme::Grove => 0.60,
-                    Theme::Fair => 0.92,
-                    Theme::Castle => 1.15,
-                }
-            } else {
-                0.
-            };
+            let intensity = if enabled { map.lighting.lamps } else { 0. };
             let light = Light {
                 origin: extend(vector(lamp.pos), lamp.radius as f32),
                 color: rgb(lamp.color, intensity * scene.modulation(i)),

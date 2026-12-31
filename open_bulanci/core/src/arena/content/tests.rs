@@ -182,3 +182,27 @@ fn the_map_browser_reads_custom_badges_and_rejects_out_of_bounds_art() -> Result
     assert!(catalog::catalog(&files).is_err());
     Ok(())
 }
+
+#[test]
+fn lighting_comes_from_the_candidate_pack_before_mount() -> Result<()> {
+    let mut files = active().assets.clone();
+    let mut source = copy();
+    source["theme"] = json!("BlueHour");
+    compiler::replace(&mut files, &source)?;
+    let levels = catalog::catalog(&files)?;
+    let entry = levels.last().unwrap();
+    assert!(entry.level(&files).is_err());
+    let path = "lighting/BlueHour.json";
+    let mut rig: serde_json::Value = serde_json::from_slice(&files["lighting/Mill.json"])?;
+    rig["lamps"] = json!(-0.2);
+    files.insert(path.into(), serde_json::to_vec(&rig)?.into());
+    assert!(entry.level(&files).is_err());
+    rig["lamps"] = json!(2.5);
+    rig["sun"] = json!([0.24, 0.85]);
+    files.insert(path.into(), serde_json::to_vec(&rig)?.into());
+    let map = entry.level(&files)?;
+    assert_eq!(map.lighting.lamps, 2.5);
+    assert_eq!(map.lighting.sun, [0.24, 0.85]);
+    assert!(Map::preview(&source).is_err());
+    Ok(())
+}

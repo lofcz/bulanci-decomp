@@ -20,7 +20,7 @@ impl Eq for Playtest {}
 pub fn playtest(source: &Value) -> Result<Playtest> {
     let bytes = serde_json::to_vec(source)?;
     let table = bake::compile(source)?;
-    let map = Map::load(&bytes, &table)?;
+    let map = Map::load(&bytes, &table, super::read)?;
     catalog::validate_scene(&active().assets, &map, |name| {
         super::super::scenery::mesh(name).is_some()
     })?;
