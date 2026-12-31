@@ -5,7 +5,10 @@ use crate::arena::{
     Event, Frame, HZ,
 };
 use rapier3d::prelude::*;
-use std::{collections::VecDeque, sync::Arc};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::Arc,
+};
 
 const UNITS_PER_METER: f32 = super::UNITS_PER_METER as f32;
 const MAX_SHARDS: usize = 96;
@@ -122,6 +125,7 @@ struct World {
     level: Arc<Map>,
     physics: PhysicsWorld,
     players: Vec<Option<RigidBodyHandle>>,
+    loads: BTreeMap<u16, RigidBodyHandle>,
     split: Vec<bool>,
     shards: VecDeque<Shard>,
     fixtures: Vec<Option<ColliderHandle>>,
@@ -222,11 +226,33 @@ impl World {
             level,
             physics,
             players: Vec::new(),
+            loads: BTreeMap::new(),
             fixtures,
             shards: VecDeque::with_capacity(MAX_SHARDS),
         };
         world.move_players(frame, 0);
+        world.move_loads(frame, 0);
         world
+    }
+
+    fn move_loads(&mut self, frame: &Frame, ticks: u32) {
+        let map = frame.map();
+        let span = ticks.max(1) as f32;
+        for fall in frame.destruction.falling(map, frame.tick) {
+            let part = &map.parts[usize::from(fall.index)];
+            let half = meters(part.max - part.min) * 0.5;
+            let center = meters(part.min - Point::new(0, 0, fall.drop)) + half;
+            let handle = self.loads.entry(fall.index).or_insert_with(|| {
+                let body = RigidBodyBuilder::kinematic_position_based().translation(center);
+                let shape = ColliderBuilder::cuboid(half.x, half.y, half.z);
+                self.physics
+                    .insert(body, surface(map, part.material, shape))
+                    .0
+            });
+            let body = &mut self.physics.bodies[*handle];
+            let current = body.translation();
+            body.set_next_kinematic_translation(current + (center - current) / span);
+        }
     }
 
     fn move_players(&mut self, frame: &Frame, ticks: u32) {
@@ -274,7 +300,19 @@ impl World {
     }
 
     fn sync(&mut self, frame: &Frame) {
+        self.loads.retain(|&id, handle| {
+            if frame.destruction.descending(id) {
+                return true;
+            }
+            self.physics.remove_body(*handle);
+            false
+        });
+        let mut restored = false;
         for (index, slot) in self.fixtures.iter_mut().enumerate() {
+            if self.split[index] && !frame.destruction.shattered(index) {
+                self.split[index] = false;
+                restored = true;
+            }
             match (*slot, frame.destruction.broken(index)) {
                 (Some(handle), true) => {
                     self.physics.remove_collider(handle);
@@ -285,10 +323,18 @@ impl World {
                     let shape = block(meters(part.min), meters(part.max));
                     let collider = surface(&self.level, part.material, shape);
                     *slot = Some(self.physics.insert_collider(collider, None));
-                    self.split[index] = false;
                 }
                 _ => {}
             }
+        }
+        if restored {
+            self.shards.retain(|shard| {
+                if self.split[shard.id as usize / MAX_SHARDS_PER_BREAK] {
+                    return true;
+                }
+                self.physics.remove_body(shard.body);
+                false
+            });
         }
         while self
             .shards
@@ -447,6 +493,7 @@ impl Debris {
             } else {
                 for ticks in (1..=elapsed).rev() {
                     world.move_players(frame, ticks);
+                    world.move_loads(frame, ticks);
                     world.physics.step();
                 }
             }
@@ -455,7 +502,10 @@ impl Debris {
         let mut launches = Vec::new();
         for event in frame.events.iter().rev() {
             if let Event::Impact(hit) = *event {
-                if let Some(id) = hit.part.filter(|_| hit.broken) {
+                if let Some(id) = hit
+                    .part
+                    .filter(|&id| hit.broken && frame.destruction.shattered(usize::from(id)))
+                {
                     self.world
                         .get_or_insert_with(|| Box::new(World::new(frame)))
                         .fracture(frame, hit, usize::from(id), &mut launches);
@@ -521,6 +571,67 @@ mod tests {
         let first = world.shards.front().unwrap().half;
         assert!(world.shards.iter().any(|shard| shard.half != first));
         (total, fastest)
+    }
+
+    #[test]
+    fn airborne_shards_bounce_off_the_descending_shelf_until_its_real_impact() {
+        let mut frame = panel_range(serde_json::json!([
+            {"min":[64,110,0],"max":[80,150,96],"material":"Glass","tag":"support"},
+            {"min":[64,110,96],"max":[192,150,112],"material":"Timber","tag":"shelf","mass_grams":42000}
+        ]));
+        record_impact(
+            &mut frame,
+            Impact {
+                pos: Point::new(72, 110, 60),
+                normal: Point::new(0, -1, 0),
+                material: Material::Glass,
+                energy: 40,
+                part: Some(0),
+                broken: false,
+            },
+        );
+        let mut debris = Debris::default();
+        debris.observe(&frame);
+        let world = debris.world.as_mut().unwrap();
+        let shard = world.shards.front().unwrap().body;
+        let body = &mut world.physics.bodies[shard];
+        body.set_translation(meters(Point::new(150, 130, 44)), true);
+        body.set_linvel(Vector::Z * 8., true);
+        let mut landed = false;
+        let mut bounced = false;
+        for tick in 1..HZ {
+            frame.tick = tick;
+            frame.events.clear();
+            let before = frame.destruction.clone();
+            super::super::settle(&mut frame, None);
+            debris.observe(&frame);
+            let world = debris.world.as_ref().unwrap();
+            if frame.destruction.descending(1) {
+                let shelf = &world.physics.bodies[world.loads[&1]];
+                let contact = frame.destruction.falling(frame.map(), tick).next().unwrap();
+                let expected = (104 - contact.drop) as f32;
+                assert!((shelf.translation().z * UNITS_PER_METER - expected).abs() < 0.01);
+                let piece = &world.physics.bodies[shard];
+                assert!(piece.translation().z < shelf.translation().z);
+                bounced |= tick < HZ / 3 && piece.linvel().z < 0.;
+                continue;
+            }
+            assert!(world.loads.is_empty());
+            assert!(debris.fragments().any(|f| f.part() == 1));
+            frame.tick += 1;
+            frame.events.clear();
+            frame.destruction = before;
+            frame.destruction.rebase_falls(tick - 1, frame.tick);
+            debris.observe(&frame);
+            assert!(!debris.fragments().any(|f| f.part() == 1));
+            frame.tick += 1;
+            super::super::settle(&mut frame, None);
+            debris.observe(&frame);
+            assert!(debris.fragments().any(|f| f.part() == 1));
+            landed = true;
+            break;
+        }
+        assert!(bounced && landed);
     }
 
     #[test]
