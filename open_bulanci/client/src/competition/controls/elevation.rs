@@ -1,6 +1,50 @@
-use super::{aim_at, Actor, Frame, Point, Weapon, RADIUS};
+use super::{aim_at, plane, Actor, Camera, Frame, Point, Weapon, HEIGHT, RADIUS};
 use bulanci_core::arena::combat::{view_range, visible, LIGHT_RADIUS};
 use bulanci_core::arena::interactions;
+
+pub(super) fn cursor(
+    frame: &Frame,
+    actor: &Actor,
+    camera: Camera,
+    cursor: [f32; 2],
+    weapon: Weapon,
+) -> Point {
+    let eye = aim_at(actor);
+    let mut height = eye.z;
+    let mut best = f32::MAX;
+    let mut sample = |p: Point, r: f32, part| {
+        let [x, y] = camera.project(p);
+        let d = (cursor[0] - x).powi(2) + (cursor[1] - y).powi(2);
+        if d <= (camera.zoom * r).powi(2)
+            && d < best
+            && actor.flash_until <= frame.tick
+            && exposed(frame, eye, p, part)
+        {
+            best = d;
+            height = p.z;
+        }
+    };
+    for other in &frame.players {
+        if !actor.allied(other) && other.visible && other.alive() {
+            sample(aim_at(other), (HEIGHT / 2 + RADIUS / 3) as f32, None);
+        }
+    }
+    for (i, lamp) in frame.map().lights.iter().enumerate() {
+        if frame.broken_lights & (1 << i) == 0 {
+            sample(lamp.pos, 10., None);
+        }
+    }
+
+    landmarks(frame, |point, radius, part| {
+        sample(point, radius as f32, part)
+    });
+    if best == f32::MAX && matches!(weapon, Weapon::Explosive | Weapon::Flash | Weapon::Smoke) {
+        let start = plane(camera, cursor, actor.pos.z + 192);
+        let end = plane(camera, cursor, 0);
+        return frame.terrain().trace(start, end).map_or(end, |hit| hit.pos);
+    }
+    plane(camera, cursor, height)
+}
 
 pub(super) fn exposed(frame: &Frame, from: Point, pos: Point, part: Option<u16>) -> bool {
     part.map_or_else(

@@ -1,3 +1,4 @@
+pub(super) mod bindings;
 mod elevation;
 mod recoil;
 mod scope;
@@ -9,10 +10,12 @@ mod throws;
 use super::world::Camera;
 use crate::gfx::{HEIGHT as SCREEN_HEIGHT, WIDTH};
 use crate::input::{Input, TouchMark};
+use bindings::{Action, Bindings};
 use bulanci_core::arena::{
     combat::{aim_at, HEIGHT, RADIUS, SNIPER_RANGE},
     Actor, Command, Frame, Phase, Point, Radio, VoteCommand, Weapon,
 };
+use elevation::cursor as aim;
 use std::time::Duration;
 use winit::keyboard::KeyCode::{self, *};
 
@@ -28,6 +31,8 @@ pub(super) struct Controls {
     pub camera: Camera,
     pub reticle: [f32; 2],
     pub scoped: bool,
+    pub bindings: Bindings,
+    pub walking: bool,
     sight: scope::Scope,
     steady: Option<[f32; 3]>,
     zoom: f32,
@@ -70,44 +75,6 @@ fn plane(camera: Camera, mouse: [f32; 2], z: i32) -> Point {
     Point::new(at(x), at(y), z)
 }
 
-fn aim(frame: &Frame, actor: &Actor, camera: Camera, cursor: [f32; 2], weapon: Weapon) -> Point {
-    let eye = aim_at(actor);
-    let mut height = eye.z;
-    let mut best = f32::MAX;
-    let mut sample = |p: Point, r: f32, part| {
-        let [x, y] = camera.project(p);
-        let d = (cursor[0] - x).powi(2) + (cursor[1] - y).powi(2);
-        if d <= (camera.zoom * r).powi(2)
-            && d < best
-            && actor.flash_until <= frame.tick
-            && elevation::exposed(frame, eye, p, part)
-        {
-            best = d;
-            height = p.z;
-        }
-    };
-    for other in &frame.players {
-        if !actor.allied(other) && other.visible && other.alive() {
-            sample(aim_at(other), (HEIGHT / 2 + RADIUS / 3) as f32, None);
-        }
-    }
-    for (i, lamp) in frame.map().lights.iter().enumerate() {
-        if frame.broken_lights & (1 << i) == 0 {
-            sample(lamp.pos, 10., None);
-        }
-    }
-
-    elevation::landmarks(frame, |point, radius, part| {
-        sample(point, radius as f32, part)
-    });
-    if best == f32::MAX && matches!(weapon, Weapon::Explosive | Weapon::Flash | Weapon::Smoke) {
-        let start = plane(camera, cursor, actor.pos.z + 192);
-        let end = plane(camera, cursor, 0);
-        return frame.terrain().trace(start, end).map_or(end, |hit| hit.pos);
-    }
-    plane(camera, cursor, height)
-}
-
 impl Controls {
     pub fn new(zoom: Option<f32>) -> Self {
         let zoom = zoom.unwrap_or(BASE_ZOOM);
@@ -118,6 +85,8 @@ impl Controls {
             },
             reticle: [400., 300.],
             scoped: false,
+            bindings: Bindings::default(),
+            walking: false,
             sight: scope::Scope::default(),
             steady: None,
             zoom,
@@ -252,8 +221,11 @@ impl Controls {
         if vote != VoteCommand::None {
             self.command.vote = vote;
         }
-        let active = input.focused() && actor.alive();
+        let active = input.focused() && !input.focus_lost && actor.alive();
         if blocked || !active {
+            if !active {
+                self.walking = false;
+            }
             self.steering = false;
             self.shot_queued = false;
             self.command = Command {
@@ -269,11 +241,14 @@ impl Controls {
         let touch = input.arena_touch();
         self.touch_pad = touch.is_some();
         let touch = touch.unwrap_or_default();
-        let pressed = |key| input.just_pressed(key);
-        let held = |key| input.down(key) || pressed(key);
-        let walk = |a, b| i8::from(held(a) || held(b));
-        let horizontal = walk(KeyD, ArrowRight) - walk(KeyA, ArrowLeft);
-        let vertical = walk(KeyS, ArrowDown) - walk(KeyW, ArrowUp);
+        let bindings = self.bindings;
+        let pressed = |action| bindings.pressed(action, input);
+        let held = |action| bindings.held(action, input);
+        let axis = |action, arrow| {
+            i8::from(held(action) || input.down(arrow) || input.just_pressed(arrow))
+        };
+        let horizontal = axis(Action::Right, ArrowRight) - axis(Action::Left, ArrowLeft);
+        let vertical = axis(Action::Back, ArrowDown) - axis(Action::Forward, ArrowUp);
         let cmd = &mut self.command;
         let (mx, my) = if (touch.mx, touch.my) == (0, 0) {
             (horizontal, vertical)
@@ -283,30 +258,41 @@ impl Controls {
         if (mx, my) != (0, 0) {
             (cmd.mx, cmd.my) = (mx, my);
         }
-        cmd.dash |= pressed(Space) || touch.dash;
-        cmd.jump |= pressed(KeyV) || touch.jump;
-        cmd.walk |= held(ShiftLeft) || held(ShiftRight) || touch.walk;
-        cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft);
-        cmd.interact |= held(KeyE) || touch.interact;
-        cmd.drop_bomb |= pressed(KeyG) && frame.objectives.bomb.carrier == Some(actor.id);
+        cmd.dash |= pressed(Action::Dash) || touch.dash;
+        cmd.jump |= pressed(Action::Jump) || touch.jump;
+        if bindings.toggle_walk {
+            self.walking ^= pressed(Action::Walk);
+        } else {
+            self.walking = held(Action::Walk);
+        }
+        cmd.walk |= self.walking || touch.walk;
+        cmd.fire |= input.left_down || input.left_pressed || held(Action::Fire);
+        cmd.interact |= held(Action::Interact) || touch.interact;
+        cmd.drop_bomb |= pressed(Action::Drop) && frame.objectives.bomb.carrier == Some(actor.id);
         let can_mark = cmd.radio.is_none()
             && frame.mode.team_play()
             && matches!(frame.phase, Phase::Live | Phase::Warmup);
         if can_mark {
-            if pressed(KeyX) {
+            if pressed(Action::Danger) {
                 cmd.radio = Some(Radio::Danger);
-            } else if pressed(KeyF) {
+            } else if pressed(Action::Mark) {
                 cmd.radio = Some(Radio::Mark);
             }
         }
-        if input.right_pressed_at.is_some() || touch.scope {
+        if bindings.hold_scope && !self.touch_pad {
+            self.scoped = input.right_down || input.right_pressed_at.is_some();
+        } else if input.right_pressed_at.is_some() || touch.scope {
             self.scoped = !self.scoped;
         }
         if input.wheel != 0. && input.wheel.is_finite() {
-            self.zoom =
-                (self.zoom * 1.14_f32.powf(input.wheel)).clamp(ZOOM_LIMITS[0], ZOOM_LIMITS[1]);
+            if bindings.wheel.jump(input) {
+                cmd.jump = true;
+            } else {
+                self.zoom =
+                    (self.zoom * 1.14_f32.powf(input.wheel)).clamp(ZOOM_LIMITS[0], ZOOM_LIMITS[1]);
+            }
         }
-        if pressed(KeyQ) || pressed(KeyC) || touch.cycle {
+        if pressed(Action::Cycle) || pressed(Action::Alternate) || touch.cycle {
             cmd.weapon = Some(next_weapon(actor, cmd));
         }
         if let Some(weapon) = weapon_key(actor, input) {
@@ -430,6 +416,7 @@ impl Controls {
     pub fn clear(&mut self) {
         self.sight.reset();
         self.command = Command::default();
+        self.walking = false;
         self.scoped = false;
         self.steering = false;
         self.shot_queued = false;
