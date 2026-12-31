@@ -215,9 +215,11 @@ impl Uniforms {
         }
         self.clearings(scene);
         self.focus = scene.cutaway();
-        self.exposure = scene
-            .exposure
-            .map_or([0.; 4], |(at, radius)| extend(vector(at), radius));
+        self.exposure = scene.exposure.map_or([0.; 4], |(at, radius)| {
+            let floor = scene.scenery.terrain().support(at) as f32;
+            let [x, y] = cam.unproject(cam.project(at), floor);
+            [x, y, floor, radius]
+        });
         self.crossings(scene, map);
         self.zone(scene, map);
         self.tiles.fill([0; LIGHTS_PER_TILE]);

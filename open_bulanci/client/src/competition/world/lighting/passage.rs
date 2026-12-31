@@ -25,6 +25,17 @@ pub(super) struct Passage {
 impl Uniforms {
     pub(in super::super) fn passage_view(&self, camera: Camera) -> Option<Camera> {
         let radius = self.passage.lens[2];
+        if self.exposure[3] > 0. {
+            if radius > 0. {
+                return Some(camera);
+            }
+            let [x, y, z, width] = self.exposure;
+            return Some(Camera {
+                center: [x, y, z],
+                zoom: super::HEIGHT as f32 * 0.5 * self.center[3] / width,
+                ..camera
+            });
+        }
         if radius <= 0. {
             return None;
         }

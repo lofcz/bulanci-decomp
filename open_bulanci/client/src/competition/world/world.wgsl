@@ -808,14 +808,26 @@ fn surface(v:Surface) -> @location(0) vec4f {
     return paint_surface(v,false);
 }
 
+fn scope_mask(v:Surface)->f32 {
+    if scene.exposure.w<=0. {return 1.;}
+    let cover=v.pos-scene.exposure.xyz;
+    if cover.z<=2. || dot(cover,scene.eye.xyz)<=4. {return 1.;}
+    let edge=distance(v.pixel.xy,project(scene.exposure.xyz));
+    return smoothstep(0.54*scene.exposure.w,scene.exposure.w,edge);
+}
+
 @fragment
-fn bridge(v:Surface) -> @location(0) vec4f {
+fn bridge(v:Surface) -> Figure {
     let c=paint_surface(v,true);
     let edge=distance(v.pixel.xy,scene.lens.xy)-scene.lens.z;
     let feather=max(1.,min(scene.lens.z*0.33,46.*scene.center.w));
     let mask=smoothstep(-feather,0.,edge);
-    let alpha=mix(0.115,1.,mask);
-    return vec4f(c.rgb,c.a*alpha);
+    let alpha=min(mix(0.115,1.,mask),mix(0.046,1.,scope_mask(v)));
+    let base=select(scene.focus.z,scene.exposure.z,scope_mask(v)<1.);
+    let height=max(0.,v.pos.z-base);
+    let lift=min(2.,0.15+height/128.);
+    let compressed=v.pos-scene.eye.xyz*((height-lift)/max(0.001,scene.eye.z));
+    return Figure(vec4f(c.rgb,c.a*alpha),depth(compressed));
 }
 
 fn paint_surface(v:Surface, overlay:bool) -> vec4f {
@@ -827,23 +839,14 @@ fn paint_surface(v:Surface, overlay:bool) -> vec4f {
     let outside=max(-v.pos.xy,v.pos.xy-scene.bounds.zw);
     let shore=max(outside.x,outside.y);
     if v.kind==canal || v.kind==woodland {
+        if overlay {discard;}
         return vec4f(surroundings(v,shore),1.);
     }
     let sight = v.pos-scene.focus.xyz;
     let focus = v.pixel.xy-project(scene.focus.xyz)+vec2f(0.,scene.center.w*14.);
     let support=v.normal.z>0.85 && dot(sight,v.normal)<2.5;
     let in_passage=scene.lens.w>0. && distance(v.pixel.xy,scene.lens.xy)<scene.lens.z && suspended(v.pos);
-    if overlay!=in_passage {discard;}
-    if scene.exposure.w>0. {
-        let cover=v.pos-scene.exposure.xyz;
-        if cover.z>2. && dot(cover,scene.eye.xyz)>4. {
-            let radius=scene.exposure.w;
-            let edge=distance(v.pixel.xy,project(scene.exposure.xyz));
-            if smoothstep(0.74*radius,radius,edge)<grain(v.pixel.xy) {
-                discard;
-            }
-        }
-    }
+    if overlay!=(in_passage || scope_mask(v)<1.) {discard;}
     let opening=mix(min(scene.focus.w,14.*scene.center.w),scene.focus.w,smoothstep(55.,136.,sight.z));
     if !overlay && !support && sight.z>2. && dot(sight,scene.eye.xyz)>4. &&
        dot(focus,focus)<opening*opening {

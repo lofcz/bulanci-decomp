@@ -271,7 +271,7 @@ impl Pipelines {
                 &[Some(Vertex::format()), Some(Instance::format())],
                 COLOR,
                 Some(gpu::BlendState::ALPHA_BLENDING),
-                depth(false),
+                depth(true),
             ),
             canopy: build(
                 "mesh",
