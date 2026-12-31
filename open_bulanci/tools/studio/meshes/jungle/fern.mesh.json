@@ -1,0 +1,8 @@
+{
+  "pivot": "source",
+  "materials": {
+    "Stem": {"surface": "Breeze", "color": [129, 141, 49], "wind": [6, 50]},
+    "Shade": {"surface": "Breeze", "color": [66, 119, 42], "wind": [6, 50]},
+    "Lime": {"surface": "Breeze", "color": [113, 152, 52], "wind": [6, 50]}
+  }
+}

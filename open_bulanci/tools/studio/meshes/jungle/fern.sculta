@@ -1,0 +1,6 @@
+def dress(m,n,c,path="Root") = m | smooth(44) | unwrap() | mat(n,color=c) | group(path)
+def frond(x,z,tilt,twist) = sphere(1,segs=7,rings=4) | scale(3.6,1.6,7.2) | rot(-24,tilt,twist) | move(x,2,z)
+def strand(d) = tube([(d,0,51),(d-1,2,43),(d+2,2,32),(d,0,21),(d+2,1,8)],r=1.2,segs=6)
+stalk = dress(strand(0),"Stem",(0.35,0.47,0.12))
+shade = dress([frond(-4,42,45,33),frond(-3,30,39,-24),frond(-5,17,51,13),frond(0,8,7,-24)],"Shade",(0.16,0.36,0.09))
+light = dress([frond(5,37,-50,-11),frond(6,23,-60,-34),frond(5,13,-41,-8)],"Lime",(0.31,0.55,0.14))

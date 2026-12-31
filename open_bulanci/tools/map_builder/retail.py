@@ -381,15 +381,24 @@ def malaria():
     jungle = Retail(7, "malaria", "Malárie", "Grove", "Grass", 65869)
     cliff = jungle.footprint("Stone", 117, (120, 0, 312, 77), (250, 77, 325, 108),
                              (290, 108, 353, 137), (313, 137, 352, 175))
-    jungle.sprite("cliff", 110, 0, 118, solids=cliff, cast_shadow=False,
-                  profile=lambda u, v: 119 * dome(u, v, cx=0.5 + 0.47 * v, cy=0, rx=0.51, ry=1.1))
+    def escarpment(u, v):
+        shelf = dome(u, v, 0.48 + 0.49 * v, 0.1, 0.5, 0.97)
+        edge = min(u, 1 - u, v, 1 - v)
+        return min(117 * shelf, 860 * edge)
+
+    jungle.relief("cliff", 110, 0, 117, cliff, escarpment, (22, 16))
     stones = jungle.footprint("Stone", 64, (334, 376, 395, 445), (395, 354, 454, 406))
-    jungle.sprite("rocks", 317, 347, 69, solids=stones, cast_shadow=False,
-                  profile=lambda u, v: 71 * dome(u + v, 0.5, 0.99, rx=0.39))
+
+    def outcrop(u, v):
+        return max(49 * dome(u, v, 0.26, 0.64, 0.25, 0.32) ** 2,
+                   64 * dome(u, v, 0.48, 0.47, 0.29, 0.32) ** 2,
+                   56 * dome(u, v, 0.73, 0.27, 0.25, 0.25) ** 2)
+
+    jungle.relief("rocks", 317, 347, 64, stones, outcrop, (24, 18))
     roots = jungle.footprint("Timber", 134, (586, 237, 651, 284))
     jungle.sprite("canopy", 432, 61, 190, solids=roots, fx="Wind",
-                  profile=lambda u, v: 148 * (1 - v) + 116 * dome(u, v, cy=0.32, ry=0.41),
-                  grid=(12, 12))
+                  profile=lambda u, v: 174 * (1 - v) + 124 * dome(u, v, cy=0.4, ry=0.46),
+                  grid=(20, 16))
     for name, x, y, base, rise in (
         ("upper_fern", 492, 0, 214, 72), ("left_branch", 0, 0, 206, 129),
         ("top_branch", 280, 0, 234, 117), ("right_branch", 670, 390, 118, 63),
@@ -403,7 +412,7 @@ def malaria():
         Walkway(jungle, section).planks(moss=True)
     for x in (19, 31):
         jungle.wall(x, 16, 1, 1, "Timber", 80)
-    jungle.clusters("hollow branch", "logs", "Timber", 28,
+    jungle.clusters("hollow branch", "jungle/hollow", "Timber", 28,
                     [(15, 23), (16, 23), (38, 27), (39, 27), (34, 34), (11, 33)])
     jungle.clusters("fern", "fern", "Grass", 37, [(12, 12), (31, 10), (37, 26), (23, 31), (33, 33)])
     for x, y, z, color in ((25, 16, 143, (255, 228, 115)), (26, 19, 44, (204, 246, 147)),

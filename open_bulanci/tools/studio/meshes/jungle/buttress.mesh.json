@@ -1,0 +1,8 @@
+{
+  "pivot": "source",
+  "materials": {
+    "Bark": {"surface": "Timber", "color": [81, 64, 43]},
+    "Cut": {"surface": "Timber", "color": [206, 151, 87]},
+    "Moss": {"surface": "Grass", "color": [88, 98, 45]}
+  }
+}

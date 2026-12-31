@@ -4,5 +4,18 @@
   {"mesh":"firefly","origin":[272,784,53],"size":[39,39,42],"yaw":-2.59,"tint":[214,230,111],"light":2,"replace":true},
   {"mesh":"firefly","origin":[1296,656,67],"size":[39,39,42],"yaw":0.05,"tint":[127,185,87],"light":3,"replace":true},
   {"mesh":"firefly","origin":[1136,1072,74],"size":[39,39,42],"yaw":0.67,"tint":[232,247,147],"light":4,"replace":true},
-  {"mesh":"firefly","origin":[1232,272,103],"size":[39,39,42],"yaw":2.42,"tint":[154,216,117],"light":5,"replace":true}
+  {"mesh":"firefly","origin":[1232,272,103],"size":[39,39,42],"yaw":2.42,"tint":[154,216,117],"light":5,"replace":true},
+  {"mesh":"jungle/buttress","origin":[1360,692,0],"solid":6},
+  {"mesh":"jungle/pier","origin":[624,528,0],"solid":10,"replace":true},
+  {"mesh":"jungle/pier","origin":[1008,528,0],"solid":11,"replace":true},
+  {"mesh":"jungle/fern","origin":[624,605,55],"size":[1.15,1,0.74],"yaw":0.28,"solid":8},
+  {"mesh":"jungle/fern","origin":[649,605,45],"size":[1.15,1,0.95],"yaw":-0.23,"solid":8},
+  {"mesh":"jungle/fern","origin":[723,605,64],"size":[1.15,1,0.56],"yaw":0.45,"solid":8},
+  {"mesh":"jungle/fern","origin":[923,605,58],"size":[1.15,1,0.69],"yaw":-0.21,"solid":8},
+  {"mesh":"jungle/fern","origin":[982,605,61],"size":[1.15,1,0.62],"yaw":0.34,"solid":8},
+  {"mesh":"jungle/fern","origin":[1006,605,43],"size":[1.15,1,0.98],"yaw":-0.27,"solid":8},
+  {"mesh":"jungle/fern","origin":[1315,663,71],"size":[0.8,0.8,0.8],"yaw":-0.4,"solid":6},
+  {"mesh":"jungle/fern","origin":[1380,741,46],"size":[1.3,1.3,1.3],"yaw":-0.17,"solid":6},
+  {"mesh":"jungle/fern","origin":[1370,725,45],"size":[0.95,0.95,0.95],"yaw":0.68,"solid":6},
+  {"mesh":"jungle/fern","origin":[1379,673,51],"size":[0.72,0.72,0.72],"yaw":1.8,"solid":6}
 ]

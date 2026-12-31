@@ -1,7 +1,7 @@
 from collections import Counter
 import unittest
 
-from retail import SCALE_X, SCALE_Y, TILT, eight_bit, exitus
+from retail import SCALE_X, SCALE_Y, TILT, eight_bit, exitus, malaria
 
 
 class ProjectedScenery(unittest.TestCase):
@@ -19,7 +19,11 @@ class ProjectedScenery(unittest.TestCase):
                 self.assertAlmostEqual(y_rel, (bottom - v) * grid.sheet["height"] * SCALE_Y, places=3)
 
     def test_painted_terrain_is_continuous_at_its_perimeter(self):
-        yard = exitus()
+        for yard in (exitus(), malaria()):
+            with self.subTest(level=yard.slug):
+                self.check_perimeter(yard)
+
+    def check_perimeter(self, yard):
         reliefs = [patch for patch in yard.cutouts if "vertices" in patch and not patch.get("cast_shadow", True)]
         self.assertTrue(reliefs)
         for patch in reliefs:
