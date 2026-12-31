@@ -58,7 +58,14 @@ impl View<'_> {
                 tint(powder, dust * 0.56),
             );
         }
-        let count = if hard {
+        let foliage = hit
+            .part
+            .filter(|_| hit.broken && finish == Finish::Leaves)
+            .and_then(|id| frame.map().parts.get(usize::from(id)));
+        let count = if let Some(part) = foliage {
+            let span = part.max - part.min;
+            ((span.x + span.y) / 13).clamp(6, 32) as u32
+        } else if hard {
             8
         } else if hit.broken {
             6
@@ -72,17 +79,27 @@ impl View<'_> {
             let (s, c) = a.sin_cos();
             let speed = power * (0.78 + 0.36 * (a * 1.67).cos()) * if hard { 2.8 } else { 1.68 };
             let lift = 1.27 + (a * 3.125).sin();
+            let start = foliage.map_or(spark, |part| {
+                let [w, h, z] = center(part.max - part.min);
+                let radius = (a * 3.1).cos() * 0.16 + 0.29;
+                offset(
+                    part.center(),
+                    w * c * radius,
+                    h * s * radius,
+                    z * 0.4 * (a * 1.72).sin(),
+                )
+            });
             let at = |time: f32| {
                 let along = time * speed;
                 offset(
-                    spark,
+                    start,
                     (c + nx * 1.26) * along,
                     (s + ny * 1.26) * along,
                     (nz * speed + lift - 0.09 * time) * time,
                 )
             };
             let pos = at(t + 0.68);
-            if !terrain.clear(spark, pos) {
+            if !terrain.clear(start, pos) {
                 continue;
             }
             if hard {
@@ -107,10 +124,10 @@ impl View<'_> {
                     a + t * (0.13 + 0.18 * c),
                 );
             } else {
-                let half = if finish == Finish::Splinter {
-                    [2.7, 0.82, 0.55]
-                } else {
-                    [1.4, 1.11, 0.82]
+                let half = match finish {
+                    Finish::Splinter => [2.7, 0.82, 0.55],
+                    Finish::Leaves => [5.6, 3.7, 0.55],
+                    _ => [1.4, 1.11, 0.82],
                 };
                 self.scene.fragment(Fragment {
                     id: seed.to_bits().rotate_left(11) ^ i,
