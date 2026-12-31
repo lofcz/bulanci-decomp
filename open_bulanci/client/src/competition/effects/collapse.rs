@@ -2,6 +2,55 @@ use super::*;
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn shoulder_charge_through_heavy_glass_leaves_a_shorter_trail() -> Result<()> {
+    use bulanci_core::arena::{
+        content,
+        map::{Map, Material},
+    };
+    let mut source = Map::source(0);
+    let (index, pane) = Map::get(0)
+        .parts
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.material == Material::Glass && p.tag == "display pane")
+        .unwrap();
+    let center = pane.center();
+    let start = Point::new(center.x, pane.max.y + combat::RADIUS + 10, pane.min.z);
+    let mut preview = Preview::new(center, 3.8)?;
+    let mut samples = Vec::new();
+    for (mass, name) in [(4000, "light"), (48000, "heavy")] {
+        source["parts"][index]["mass_grams"] = serde_json::json!(mass);
+        let mut frame = match_at(&[start]);
+        frame.playtest = Some(content::playtest(&source)?);
+        preview.fx.reset();
+        let mut combat = combat::Combat::default();
+        let dash = Command {
+            my: -1,
+            dash: true,
+            ..Default::default()
+        };
+        ticks(&mut combat, &mut preview.fx, &mut frame, dash);
+        assert!(frame.destruction.shattered(index));
+        let impact = frame.clone();
+        let burst = preview.draw(&impact, None, &format!("shoulder_{name}_impact"))?;
+        for _ in 1..combat::dash_ticks() {
+            ticks(&mut combat, &mut preview.fx, &mut frame, dash);
+        }
+        let after = preview.draw(&frame, None, &format!("shoulder_{name}_exit"))?;
+        assert!(difference(&burst, &after) > 500);
+        assert_eq!(burst, preview.draw(&impact, None, "")?);
+        samples.push((frame.players[0].pos, after));
+    }
+    let [(light, a), (heavy, b)] = samples.as_slice() else {
+        unreachable!()
+    };
+    assert!(light.y < heavy.y && heavy.y < start.y);
+    assert!(difference(a, b) > 500);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn warehouse_stack_collapses_after_the_second_shot_and_rewinds() -> Result<()> {
     let level = bulanci_core::arena::map::Map::get(0);
     let (index, bridge) = level
